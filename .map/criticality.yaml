@@ -1,0 +1,6 @@
+- subject: flow:checkout
+  level: critical
+- subject: flow:demo-sandbox
+  level: experimental
+- subject: region:orders-svc
+  level: critical

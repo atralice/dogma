@@ -1,0 +1,6 @@
+# subject -> owners (GitHub logins)
+- subject: flow:checkout
+  owners: [atralice]
+  backup: []
+- subject: region:orders-svc
+  owners: [atralice]

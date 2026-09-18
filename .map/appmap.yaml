@@ -1,0 +1,8 @@
+# AppMap workspace meta (example — replace when dogfooding a real product repo)
+version: 1
+name: example
+github: null  # e.g. atralice/bloc
+modes:
+  - eng
+  - product
+  - dashboard

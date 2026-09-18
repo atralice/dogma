@@ -1,2 +1,30 @@
-# appmap
-AppMap — repo-centric software map + CLI + web dashboard for agent-speed teams
+# AppMap
+
+Repo-centric software map for agent-speed teams.
+
+**The map lives in the repo. Any agent harness uses it. Developers keep it honest. Suits verify the operation from a dashboard.**
+
+## Status
+
+Milestone A (skeleton): in progress.
+
+| Piece | Location |
+|---|---|
+| Spec | [`SPEC.md`](./SPEC.md) |
+| Example map schema | [`.map/`](./.map/) |
+| Web + API (soon) | Railway project `appmap` |
+| CLI (soon) | `packages/cli` |
+
+## Shape
+
+- **Source of truth:** `.map/` in each product repo + GitHub (PRs/issues)
+- **Web:** eng map + product/dashboard modes
+- **Local:** thin CLI (`map doctor`, `map pack`, …) — not MCP-first, not a Mac app
+
+## Dogfood
+
+Deferred + Bloc (URLs TBD).
+
+## License
+
+Private — all rights reserved for now.
