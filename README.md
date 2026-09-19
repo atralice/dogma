@@ -65,12 +65,12 @@ Summary:
 ```
 
 Exit codes:
-- `0` = all required CLIs available
-- `1` = CLIs missing that have required capabilities
+- `0` = all declared CLIs available
+- `1` = one or more CLIs missing
 
 #### `map pack <target>`
 
-Emit a token-budgeted context pack for a flow or region. Outputs markdown with flow details, decisions, linked regions, and (optionally) allowed tools for a specific role.
+Emit a context pack for a flow or region. Outputs markdown with flow details, decisions, linked regions, and (optionally) allowed tools for a specific role.
 
 ```bash
 # Pack a flow
@@ -86,7 +86,6 @@ node dist/cli.js pack region:orders-svc
 
 Options:
 - `--role <role>` — Show capabilities and allowed CLIs for this role
-- `--budget <tokens>` — Token budget hint (default: 4000)
 - `--repo-path <path>` — Path to repo root (default: current directory)
 
 #### `map whoowns [subject]`

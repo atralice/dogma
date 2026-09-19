@@ -1,7 +1,8 @@
 import chalk from 'chalk';
 import { MapLoader } from '../lib/map-loader.js';
+import type { AppMapData } from '../types.js';
 
-export async function whoownsCommand(subject?: string, options?: { repoPath?: string }) {
+export function whoownsCommand(subject?: string, options?: { repoPath?: string }): void {
   const loader = new MapLoader(options?.repoPath);
 
   if (!loader.exists()) {
@@ -34,7 +35,6 @@ export async function whoownsCommand(subject?: string, options?: { repoPath?: st
       });
     } else {
       // Look up specific subject
-      // Normalize subject (add prefix if missing)
       const normalizedSubject = normalizeSubject(subject, data);
       
       const ownership = loader.findOwnership(normalizedSubject, data);
@@ -83,7 +83,7 @@ export async function whoownsCommand(subject?: string, options?: { repoPath?: st
   }
 }
 
-function normalizeSubject(subject: string, data: any): string {
+function normalizeSubject(subject: string, data: AppMapData): string {
   // If already has prefix, return as-is
   if (subject.includes(':')) {
     return subject;

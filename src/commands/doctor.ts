@@ -1,9 +1,9 @@
 import chalk from 'chalk';
-import { execSync } from 'child_process';
+import { execFileSync } from 'child_process';
 import { MapLoader } from '../lib/map-loader.js';
 import type { AppMapData } from '../types.js';
 
-export async function doctorCommand(options: { repoPath?: string }) {
+export function doctorCommand(options: { repoPath?: string }): void {
   const loader = new MapLoader(options.repoPath);
 
   if (!loader.exists()) {
@@ -50,26 +50,22 @@ export async function doctorCommand(options: { repoPath?: string }) {
     } else {
       for (const role of roles) {
         const caps = loader.getRoleCaps(role, data);
-        console.log(chalk.cyan(`  ${role}:`), caps.join(', '));
+        if (caps) {
+          console.log(chalk.cyan(`  ${role}:`), caps.join(', '));
+        }
       }
     }
 
     // Summary
     console.log(chalk.bold('\nSummary:'));
-    const hasHardGaps = cliGaps.some(cli => {
-      const cliConfig = data.clis.find(c => c.name === cli);
-      return cliConfig && cliConfig.requires_caps.length > 0;
-    });
-
+    
     if (cliGaps.length === 0) {
       console.log(chalk.green('  ✓ All declared CLIs are available'));
       process.exit(0);
-    } else if (hasHardGaps) {
-      console.log(chalk.red(`  ✗ ${cliGaps.length} CLI(s) missing with required capabilities`));
-      process.exit(1);
     } else {
-      console.log(chalk.yellow(`  ⚠ ${cliGaps.length} CLI(s) missing (non-critical)`));
-      process.exit(0);
+      console.log(chalk.red(`  ✗ ${cliGaps.length} CLI(s) missing`));
+      console.log(chalk.dim(`    Missing: ${cliGaps.join(', ')}`));
+      process.exit(1);
     }
   } catch (error) {
     console.error(chalk.red(`\nError: ${error instanceof Error ? error.message : String(error)}`));
@@ -79,7 +75,8 @@ export async function doctorCommand(options: { repoPath?: string }) {
 
 function checkCLIAvailable(name: string): boolean {
   try {
-    execSync(`which ${name}`, { stdio: 'ignore' });
+    const command = process.platform === 'win32' ? 'where' : 'which';
+    execFileSync(command, [name], { stdio: 'ignore' });
     return true;
   } catch {
     return false;

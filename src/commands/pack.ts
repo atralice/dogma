@@ -1,14 +1,13 @@
 import chalk from 'chalk';
 import { MapLoader } from '../lib/map-loader.js';
-import type { AppMapData, Flow, Decision, Region } from '../types.js';
+import type { AppMapData } from '../types.js';
 
 interface PackOptions {
   repoPath?: string;
   role?: string;
-  budget?: number;
 }
 
-export async function packCommand(target: string, options: PackOptions) {
+export function packCommand(target: string, options: PackOptions): void {
   const loader = new MapLoader(options.repoPath);
 
   if (!loader.exists()) {
@@ -18,15 +17,24 @@ export async function packCommand(target: string, options: PackOptions) {
 
   try {
     const data = loader.load();
-    const budget = options.budget || 4000; // Default token budget
+
+    // Validate role if specified
+    if (options.role) {
+      const caps = loader.getRoleCaps(options.role, data);
+      if (caps === undefined) {
+        console.error(chalk.red(`✗ Unknown role: ${options.role}`));
+        console.error(chalk.dim(`Available roles: ${Object.keys(data.caps.roles).join(', ')}`));
+        process.exit(1);
+      }
+    }
 
     // Parse target (flow:checkout, region:orders-svc, or just "checkout")
     const { type, id } = parseTarget(target, data);
 
     if (type === 'flow') {
-      await packFlow(id, data, loader, options, budget);
+      packFlow(id, data, loader, options);
     } else if (type === 'region') {
-      await packRegion(id, data, loader, options, budget);
+      packRegion(id, data, loader, options);
     } else {
       console.error(chalk.red(`Unknown target type: ${target}`));
       process.exit(1);
@@ -54,13 +62,12 @@ function parseTarget(target: string, data: AppMapData): { type: string; id: stri
   throw new Error(`Target not found: ${target}. Use format 'flow:id' or 'region:id'`);
 }
 
-async function packFlow(
+function packFlow(
   flowId: string,
   data: AppMapData,
   loader: MapLoader,
-  options: PackOptions,
-  budget: number
-) {
+  options: PackOptions
+): void {
   const flow = data.flows.get(flowId);
   if (!flow) {
     throw new Error(`Flow not found: ${flowId}`);
@@ -130,33 +137,16 @@ async function packFlow(
 
   // Allowed tools (if role specified)
   if (options.role) {
-    const caps = loader.getRoleCaps(options.role, data);
-    console.log(`## Allowed Tools for Role: ${options.role}\n`);
-    console.log(`**Capabilities:** ${caps.join(', ')}\n`);
-    
-    const allowedCLIs = data.clis.filter(cli => 
-      cli.requires_caps.length === 0 || 
-      cli.requires_caps.every(cap => caps.includes(cap))
-    );
-    
-    console.log(`**Available CLIs:**\n`);
-    allowedCLIs.forEach(cli => {
-      console.log(`- ${cli.name}`);
-    });
-    console.log('');
+    printAllowedTools(options.role, data, loader);
   }
-
-  console.log(`---\n`);
-  console.log(chalk.dim(`Token budget: ~${budget} (actual count: estimate)`));
 }
 
-async function packRegion(
+function packRegion(
   regionId: string,
   data: AppMapData,
   loader: MapLoader,
-  options: PackOptions,
-  budget: number
-) {
+  options: PackOptions
+): void {
   const region = data.regions.get(regionId);
   if (!region) {
     throw new Error(`Region not found: ${regionId}`);
@@ -213,6 +203,33 @@ async function packRegion(
     console.log('');
   }
 
-  console.log(`---\n`);
-  console.log(chalk.dim(`Token budget: ~${budget} (actual count: estimate)`));
+  // Allowed tools (if role specified)
+  if (options.role) {
+    printAllowedTools(options.role, data, loader);
+  }
+}
+
+function printAllowedTools(role: string, data: AppMapData, loader: MapLoader): void {
+  const caps = loader.getRoleCaps(role, data);
+  if (!caps) {
+    return; // Already validated, but check defensively
+  }
+
+  console.log(`## Allowed Tools for Role: ${role}\n`);
+  console.log(`**Capabilities:** ${caps.join(', ')}\n`);
+  
+  const allowedCLIs = data.clis.filter(cli => 
+    cli.requires_caps.length === 0 || 
+    cli.requires_caps.every(cap => caps.includes(cap))
+  );
+  
+  if (allowedCLIs.length > 0) {
+    console.log(`**Available CLIs:**\n`);
+    allowedCLIs.forEach(cli => {
+      console.log(`- ${cli.name}`);
+    });
+    console.log('');
+  } else {
+    console.log(`**Available CLIs:** none\n`);
+  }
 }

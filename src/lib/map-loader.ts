@@ -13,6 +13,12 @@ import type {
   CLI,
 } from '../types.js';
 
+interface LoadResult<T> {
+  items: Map<string, T>;
+  errors: string[];
+  warnings: string[];
+}
+
 export class MapLoader {
   private mapDir: string;
 
@@ -20,16 +26,10 @@ export class MapLoader {
     this.mapDir = path.join(repoRoot, '.map');
   }
 
-  /**
-   * Check if the .map directory exists
-   */
   exists(): boolean {
     return fs.existsSync(this.mapDir) && fs.statSync(this.mapDir).isDirectory();
   }
 
-  /**
-   * Load all map data
-   */
   load(): AppMapData {
     if (!this.exists()) {
       throw new Error(`.map directory not found in ${path.dirname(this.mapDir)}`);
@@ -37,9 +37,9 @@ export class MapLoader {
 
     return {
       config: this.loadConfig(),
-      flows: this.loadFlows(),
-      decisions: this.loadDecisions(),
-      regions: this.loadRegions(),
+      flows: this.loadDir<Flow>('flows'),
+      decisions: this.loadDir<Decision>('decisions'),
+      regions: this.loadDir<Region>('regions'),
       ownership: this.loadOwnership(),
       criticality: this.loadCriticality(),
       caps: this.loadCaps(),
@@ -53,7 +53,15 @@ export class MapLoader {
       throw new Error(`Required file not found: ${filePath}`);
     }
     const content = fs.readFileSync(fullPath, 'utf8');
-    return yaml.load(content) as T;
+    try {
+      const result = yaml.load(content);
+      if (result === null) {
+        throw new Error(`File is empty or contains only comments: ${filePath}`);
+      }
+      return result as T;
+    } catch (error) {
+      throw new Error(`Failed to parse ${filePath}: ${error instanceof Error ? error.message : String(error)}`);
+    }
   }
 
   private loadYamlOptional<T>(filePath: string, defaultValue: T): T {
@@ -62,62 +70,55 @@ export class MapLoader {
       return defaultValue;
     }
     const content = fs.readFileSync(fullPath, 'utf8');
-    return yaml.load(content) as T;
+    try {
+      const result = yaml.load(content);
+      if (result === null) {
+        return defaultValue;
+      }
+      return result as T;
+    } catch (error) {
+      console.warn(`Warning: Failed to parse ${filePath}, using default: ${error instanceof Error ? error.message : String(error)}`);
+      return defaultValue;
+    }
   }
 
   private loadConfig(): AppMapConfig {
     return this.loadYaml<AppMapConfig>('appmap.yaml');
   }
 
-  private loadFlows(): Map<string, Flow> {
-    const flowsDir = path.join(this.mapDir, 'flows');
-    const flows = new Map<string, Flow>();
+  private loadDir<T extends { id: string }>(dirName: string): Map<string, T> {
+    const dirPath = path.join(this.mapDir, dirName);
+    const items = new Map<string, T>();
+    const seenIds = new Set<string>();
 
-    if (!fs.existsSync(flowsDir)) {
-      return flows;
+    if (!fs.existsSync(dirPath)) {
+      return items;
     }
 
-    const files = fs.readdirSync(flowsDir).filter(f => f.endsWith('.yaml') || f.endsWith('.yml'));
+    const files = fs.readdirSync(dirPath).filter(f => f.endsWith('.yaml') || f.endsWith('.yml'));
+    
     for (const file of files) {
-      const flow = this.loadYaml<Flow>(`flows/${file}`);
-      flows.set(flow.id, flow);
+      const filePath = `${dirName}/${file}`;
+      try {
+        const item = this.loadYaml<T>(filePath);
+        
+        if (!item || typeof item !== 'object' || !('id' in item) || !item.id) {
+          console.warn(`Warning: ${filePath} missing required 'id' field, skipping`);
+          continue;
+        }
+
+        if (seenIds.has(item.id)) {
+          console.warn(`Warning: Duplicate id '${item.id}' in ${filePath}, overwriting previous entry`);
+        }
+
+        seenIds.add(item.id);
+        items.set(item.id, item);
+      } catch (error) {
+        console.warn(`Warning: Failed to load ${filePath}: ${error instanceof Error ? error.message : String(error)}`);
+      }
     }
 
-    return flows;
-  }
-
-  private loadDecisions(): Map<string, Decision> {
-    const decisionsDir = path.join(this.mapDir, 'decisions');
-    const decisions = new Map<string, Decision>();
-
-    if (!fs.existsSync(decisionsDir)) {
-      return decisions;
-    }
-
-    const files = fs.readdirSync(decisionsDir).filter(f => f.endsWith('.yaml') || f.endsWith('.yml'));
-    for (const file of files) {
-      const decision = this.loadYaml<Decision>(`decisions/${file}`);
-      decisions.set(decision.id, decision);
-    }
-
-    return decisions;
-  }
-
-  private loadRegions(): Map<string, Region> {
-    const regionsDir = path.join(this.mapDir, 'regions');
-    const regions = new Map<string, Region>();
-
-    if (!fs.existsSync(regionsDir)) {
-      return regions;
-    }
-
-    const files = fs.readdirSync(regionsDir).filter(f => f.endsWith('.yaml') || f.endsWith('.yml'));
-    for (const file of files) {
-      const region = this.loadYaml<Region>(`regions/${file}`);
-      regions.set(region.id, region);
-    }
-
-    return regions;
+    return items;
   }
 
   private loadOwnership(): Ownership[] {
@@ -136,24 +137,18 @@ export class MapLoader {
     return this.loadYamlOptional<CLI[]>('tooling/clis.yaml', []);
   }
 
-  /**
-   * Find ownership for a subject (e.g., "flow:checkout" or "region:orders-svc")
-   */
   findOwnership(subject: string, data: AppMapData): Ownership | undefined {
     return data.ownership.find(o => o.subject === subject);
   }
 
-  /**
-   * Find criticality for a subject
-   */
   findCriticality(subject: string, data: AppMapData): Criticality | undefined {
     return data.criticality.find(c => c.subject === subject);
   }
 
-  /**
-   * Get capabilities for a role
-   */
-  getRoleCaps(role: string, data: AppMapData): string[] {
-    return data.caps.roles[role] || [];
+  getRoleCaps(role: string, data: AppMapData): string[] | undefined {
+    if (!(role in data.caps.roles)) {
+      return undefined;
+    }
+    return data.caps.roles[role];
   }
 }

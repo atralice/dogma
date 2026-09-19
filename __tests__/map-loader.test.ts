@@ -132,11 +132,11 @@ describe('MapLoader', () => {
       expect(caps).toContain('flows:read');
     });
 
-    it('should return empty array for non-existent role', () => {
+    it('should return undefined for non-existent role', () => {
       const data = loader.load();
       const caps = loader.getRoleCaps('nonexistent', data);
 
-      expect(caps).toEqual([]);
+      expect(caps).toBeUndefined();
     });
   });
 });
