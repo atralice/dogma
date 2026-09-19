@@ -1,0 +1,8 @@
+- name: gh
+  kind: cli
+  requires_caps: []
+  install_hint: brew install gh && gh auth login
+- name: psql
+  kind: cli
+  requires_caps: [db:write]
+  install_hint: Requires DATABASE_URL; senior role for write

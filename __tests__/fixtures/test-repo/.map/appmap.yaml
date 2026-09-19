@@ -1,0 +1,8 @@
+# AppMap workspace meta (test fixture)
+version: 1
+name: test-example
+github: null
+modes:
+  - eng
+  - product
+  - dashboard
