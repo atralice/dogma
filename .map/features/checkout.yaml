@@ -4,7 +4,6 @@ title: Order Placement
 what: User places an order; charge happens asynchronously
 why: Order should stand even if the payment provider is down
 status: shipped
-criticality: critical
 owners: [atralice]
 journey:
   steps:

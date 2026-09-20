@@ -1,0 +1,8 @@
+id: demo-sandbox
+surface: checkout
+title: Demo Sandbox Environment
+what: Isolated sandbox environment for demo and testing purposes
+status: candidate
+owners: [atralice]
+regions: []
+depends_on: []

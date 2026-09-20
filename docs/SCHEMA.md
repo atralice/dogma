@@ -126,28 +126,21 @@ A **Feature** is a shippable capability within a Surface. Features are the prima
 | `depends_on` | string[] | | Feature IDs this depends on |
 | `owners` | string[] | ✓ | GitHub logins of owners |
 | `linear_links` | string[] | | Linear issue URLs or IDs |
-| `journey` | object or string | | Optional: inline steps or pointer to journey file |
+| `journey` | object | | Optional: inline steps object only (no pointer) |
 | `regions` | string[] | | Region IDs this feature touches |
-| `criticality` | enum | | `critical` \| `standard` \| `experimental` (can also live in criticality.yaml) |
 
-**Journey attachment:** A feature MAY have an optional journey describing user steps. Two conventions:
+**Note:** Criticality is stored in `.map/criticality.yaml`, not inline in features.
 
-1. **Inline steps:**
-   ```yaml
-   journey:
-     steps:
-       - cart
-       - payment_method
-       - enqueue_order
-       - confirm_or_fail
-   ```
+**Journey attachment:** A feature MAY have an optional journey describing user steps. Journey is **inline-only** (no pointer union):
 
-2. **Pointer to companion file:**
-   ```yaml
-   journey: journeys/checkout-flow.yaml
-   ```
-
-**Recommendation:** Use inline steps for simple journeys (< 5 steps). Use companion files for complex multi-branch journeys. Document your team's convention.
+```yaml
+journey:
+  steps:
+    - cart
+    - payment_method
+    - enqueue_order
+    - confirm_or_fail
+```
 
 **Example:** `.map/features/checkout.yaml`
 
@@ -158,7 +151,6 @@ title: Order Placement
 what: User places an order; charge happens asynchronously
 why: Order should stand even if the payment provider is down
 status: shipped
-criticality: critical
 owners: [atralice]
 journey:
   steps:
@@ -167,8 +159,6 @@ journey:
     - enqueue_order
     - confirm_or_fail
 regions: [orders-svc, postgres, stripe, trigger]
-linear_links:
-  - https://linear.app/team/issue/ENG-123
 depends_on: []
 ```
 
@@ -205,11 +195,17 @@ deps: [postgres, stripe, trigger]
 
 ### Pattern
 
-A **Pattern** or ADR (Architecture Decision Record) documents technical patterns, conventions, or standards.
+A **Pattern** documents architectural patterns, conventions, or standards that are **not atomic decisions**.
 
 **File:** `.map/patterns/<id>.md`
 
-Patterns are markdown files. Use ADR format or your team's convention. Link to patterns from decisions using `ref: pattern:<id>`.
+Patterns are markdown files for true architectural guidance (e.g., "How we structure API routes", "Database naming conventions"). 
+
+**Important distinction:**
+- **Decisions** = atomic choice records stored as YAML in `.map/decisions/` (e.g., "chosen X over Y because Z")
+- **Patterns** = non-decision architectural documentation stored as markdown in `.map/patterns/`
+
+Link to patterns from decisions using `ref: pattern:<id>` when a decision references architectural guidance.
 
 ---
 
@@ -279,7 +275,6 @@ A **Decision** is an atomic record of a choice made for a feature, surface, regi
 |-------|------|----------|-------------|
 | `id` | string | ✓ | Unique identifier |
 | `subjects` | string[] | ✓ | Subject references (see below) |
-| `scope` | enum | ✓ | `feature` \| `surface` \| `region` \| `workspace` |
 | `status` | enum | ✓ | `confirmed` \| `inferred` \| `superseded` |
 | `chosen` | string | ✓ | What was chosen |
 | `rejected` | string | ✓ | What was rejected (alternatives) |
@@ -287,6 +282,8 @@ A **Decision** is an atomic record of a choice made for a feature, surface, regi
 | `why_rejected` | string | ✓ | Rationale for rejected |
 | `assumption` | object | | Optional assumption with status |
 | `evidence` | object[] | | Evidence (PR links, commits, notes) |
+
+**Note:** Scope is derived from the subjects prefix (`feature:`, `surface:`, `region:`, or `workspace`).
 
 **Subject format:**
 
@@ -301,7 +298,6 @@ A **Decision** is an atomic record of a choice made for a feature, surface, regi
 ```yaml
 id: checkout-queue
 subjects: [feature:checkout]
-scope: feature
 status: confirmed
 chosen: Orders go on a queue
 rejected: Charge the card in the request
@@ -398,28 +394,35 @@ When agents or CLI tools pack context (e.g., `map pack feature:checkout`), they 
    
 2. **Decision subjects:**
    - Old: `flow: <id>` top-level field
-   - New: `subjects: [feature:<id>]` array + `scope: feature`
+   - New: `subjects: [feature:<id>]` array (scope is derived from prefix)
 
 3. **Ownership/criticality subjects:**
    - Old: `subject: flow:<id>`
    - New: `subject: feature:<id>` or `surface:<id>`
 
+4. **Criticality location:**
+   - Old: Inline `criticality` field in feature YAML
+   - New: Centralized in `.map/criticality.yaml` only
+
+5. **Journey format:**
+   - Old: `steps: [...]` top-level array
+   - New: `journey: { steps: [...] }` inline object or pointer to file
+
 **Migration steps:**
 
-1. Bump `schema_version: 2` in `.map/appmap.yaml`
+1. Bump `schema_version: 2` in `.map/appmap.yaml` (remove duplicate `version` field if present)
 2. Create `.map/surfaces/` directory and at least one surface
 3. Move `.map/flows/<id>.yaml` → `.map/features/<id>.yaml`
    - Add `surface: <surface-id>` field
-   - Rename `criticality` to match enum if needed
-   - Optionally rename `steps` to `journey.steps`
+   - Remove inline `criticality` field (move to `.map/criticality.yaml`)
+   - Wrap `steps` array as `journey: { steps: [...] }` if present
 4. Update all `.map/decisions/*.yaml`:
    - Change `flow: <id>` to `subjects: [feature:<id>]`
-   - Add `scope: feature`
+   - Remove `scope` field (derived from subjects prefix)
 5. Update `.map/ownership.yaml` and `.map/criticality.yaml`:
    - Change `flow:<id>` to `feature:<id>` in subjects
 6. Delete `.map/flows/` directory
-7. Create `.map/patterns/` directory for ADRs
-8. Document migration in an ADR (e.g., `patterns/0002-schema-v2-surface-feature.md`)
+7. Use `.map/patterns/` for architectural patterns only; convert ADRs to `.map/decisions/*.yaml`
 
 ---
 
@@ -437,7 +440,7 @@ CLI validation (`map validate`) checks:
 
 ## See Also
 
-- [ADR 0001: Text-based Source of Truth](../patterns/0001-storage-text-sot.md)
-- [ADR 0002: Schema v2 Object Model](../patterns/0002-schema-v2-surface-feature.md)
+- [Decision: Text-based Source of Truth](../.map/decisions/storage-text-sot.yaml)
+- [Decision: Schema v2 Object Model](../.map/decisions/schema-v2-surface-feature.yaml)
 - [SPEC.md](../SPEC.md) — technical architecture
 - [PRODUCT.md](PRODUCT.md) — product vision

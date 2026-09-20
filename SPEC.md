@@ -97,32 +97,15 @@ Product & leadership are day-1 consumers of the calm view, not authors of archit
 
 ### 6.1 Map objects (in repo)
 
-Suggested layout (convention; exact paths TBD):
+**See [docs/SCHEMA.md](docs/SCHEMA.md) for the complete schema v2 reference.**
 
-```
-.map/
-  appmap.yaml          # workspace meta, GitHub link, modes
-  flows/               # capability / user journeys
-  decisions/           # ADRs tied to flows
-  regions/             # eng regions (services, packages, 3p)
-  ownership.yaml       # person/team → region/flow
-  criticality.yaml     # critical | owned | experimental
-  tooling/             # declared inventory (not secrets)
-    skills.md          # or index to .agents/skills
-    clis.yaml
-    caps.yaml          # capability → roles
-```
+Schema v2 uses **Surface** and **Feature** as primary product objects (replacing v1 Flow). The map is organized into three lenses:
 
-| Object | Fields (min) |
-|---|---|
-| **Flow** | id, title, what/why, steps, links→regions, criticality, owners |
-| **Decision** | id, flow_id, chosen, rejected, assumption?, status (confirmed\|inferred), evidence (PR/commit) |
-| **Region** | id, kind (service\|db\|3p\|package), paths[], deps[] |
-| **Ownership** | subject (flow\|region), owners[], backup? |
-| **Criticality** | subject, level: `critical` \| `standard` \| `experimental` |
-| **Coverage** | person × subject: touched (derived) vs explained (explicit) — explained only required if critical+owned |
-| **Tooling decl** | name, kind (cli\|skill\|script), requires_caps[], install_hint |
-| **Caps** | e.g. `db:write`, `aws:readonly`, `preview:deploy` → roles |
+- **Product lens** — Surfaces, Features  
+- **Implementation lens** — Regions, Patterns, Tooling  
+- **Control lens** — Decisions, Ownership, Criticality  
+
+All objects are stored as YAML files under `.map/` in git.
 
 ### 6.2 Derived from GitHub (not hand-authored)
 - Open PRs, previews, CI status  
