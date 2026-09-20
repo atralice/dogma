@@ -2,7 +2,7 @@ id: jev-importance-gates
 title: Importance Classifier with Human Gates
 scope: workspace
 status: confirmed
-chosen: "jev" classifier (0-1 scoring) with user-set threshold for human gates
+chosen: jev classifier with 0-1 scoring and user-set threshold for human gates
 alternatives:
   - Let agents decide everything without gates
   - Require human approval for every decision
@@ -17,7 +17,7 @@ rationale: |
   evolving needs. Threshold approach scales better.
 assumptions:
   - text: Cheap classifier can distinguish trivial from consequential decisions accurately enough
-    status: proposed
+    status: inferred
 subjects:
   - workspace
 importance:

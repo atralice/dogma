@@ -15,7 +15,7 @@ rationale: |
   potential to guide agents to better patterns if hypothesis proves valuable.
 assumptions:
   - text: Structural patterns measurably reduce agent token cost and rework
-    status: proposed
+    status: inferred
 subjects:
   - workspace
 importance:

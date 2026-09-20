@@ -7,7 +7,7 @@ criticality: critical
 owners: [atralice]
 steps:
   - cart
-  - payment_method
-  - enqueue_order
-  - confirm_or_fail
+  - payment-method
+  - enqueue-order
+  - confirm-or-fail
 regions: [orders-svc, postgres, stripe, trigger]

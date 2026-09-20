@@ -15,7 +15,7 @@ rationale: |
   Story-points-only misses opportunity to optimize agent spend if hypothesis proves true.
 assumptions:
   - text: Token cost prediction correlates meaningfully with work prioritization
-    status: proposed
+    status: inferred
 subjects:
   - workspace
 importance:

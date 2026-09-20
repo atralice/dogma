@@ -17,7 +17,7 @@ rationale: |
   multiplier channel.
 assumptions:
   - text: Agencies see value in map maintenance as client service
-    status: proposed
+    status: inferred
 subjects:
   - workspace
 importance:
