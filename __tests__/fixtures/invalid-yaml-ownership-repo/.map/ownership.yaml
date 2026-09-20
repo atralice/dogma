@@ -1,0 +1,3 @@
+- subject: flow:checkout
+  owners: [atralice
+  # Missing closing bracket - invalid YAML

@@ -8,6 +8,8 @@ const MISSING_CLI_REPO = path.join(process.cwd(), '__tests__', 'fixtures', 'miss
 const BROKEN_REPO = path.join(process.cwd(), '__tests__', 'fixtures', 'broken-repo');
 const BAD_OWNERSHIP_REPO = path.join(process.cwd(), '__tests__', 'fixtures', 'bad-ownership-repo');
 const NULL_ROLES_REPO = path.join(process.cwd(), '__tests__', 'fixtures', 'null-roles-repo');
+const INVALID_YAML_OWNERSHIP_REPO = path.join(process.cwd(), '__tests__', 'fixtures', 'invalid-yaml-ownership-repo');
+const ROLES_AS_LIST_REPO = path.join(process.cwd(), '__tests__', 'fixtures', 'roles-as-list-repo');
 const EVIL_REPO = path.join(process.cwd(), '__tests__', 'fixtures', 'evil-repo');
 const MARKER_FILE = '/tmp/appmap-test-PWNED';
 
@@ -81,6 +83,32 @@ describe('CLI Commands', () => {
       expect.assertions(2);
       try {
         execFileSync('node', [CLI_PATH, 'doctor', '-p', NULL_ROLES_REPO], {
+          encoding: 'utf8',
+          stdio: ['pipe', 'pipe', 'pipe'],
+        });
+      } catch (error: any) {
+        expect(error.status).toBe(1);
+        expect(error.stdout).toContain('file load issue');
+      }
+    });
+
+    it('should exit 1 on invalid YAML in ownership.yaml', () => {
+      expect.assertions(2);
+      try {
+        execFileSync('node', [CLI_PATH, 'doctor', '-p', INVALID_YAML_OWNERSHIP_REPO], {
+          encoding: 'utf8',
+          stdio: ['pipe', 'pipe', 'pipe'],
+        });
+      } catch (error: any) {
+        expect(error.status).toBe(1);
+        expect(error.stdout).toContain('file load issue');
+      }
+    });
+
+    it('should exit 1 on caps.yaml with roles as list', () => {
+      expect.assertions(2);
+      try {
+        execFileSync('node', [CLI_PATH, 'doctor', '-p', ROLES_AS_LIST_REPO], {
           encoding: 'utf8',
           stdio: ['pipe', 'pipe', 'pipe'],
         });

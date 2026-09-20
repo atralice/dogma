@@ -104,6 +104,7 @@ export class MapLoader {
       return result as T;
     } catch (error) {
       console.warn(`Warning: Failed to parse ${filePath}, using default: ${error instanceof Error ? error.message : String(error)}`);
+      this.loadStats.files.failed++;
       return defaultValue;
     }
   }
@@ -170,7 +171,7 @@ export class MapLoader {
 
   private loadCaps(): CapabilityConfig {
     const result = this.loadYamlOptional<CapabilityConfig>('tooling/caps.yaml', { roles: {} });
-    if (!result || typeof result !== 'object' || result === null || !('roles' in result) || typeof result.roles !== 'object' || result.roles === null) {
+    if (!result || typeof result !== 'object' || !('roles' in result) || typeof result.roles !== 'object' || !result.roles || Array.isArray(result.roles)) {
       console.warn('Warning: caps.yaml missing roles object, using default');
       this.loadStats.files.failed++;
       return { roles: {} };
