@@ -139,4 +139,27 @@ describe('MapLoader', () => {
       expect(caps).toBeUndefined();
     });
   });
+
+  describe('loadStats', () => {
+    it('should reset counters on each load() call', () => {
+      const brokenRepoPath = path.join(process.cwd(), '__tests__', 'fixtures', 'broken-repo');
+      const brokenLoader = new MapLoader(brokenRepoPath);
+
+      // First load
+      brokenLoader.load();
+      const firstFailed = brokenLoader.loadStats.flows.failed;
+      const firstDuplicates = brokenLoader.loadStats.flows.duplicates;
+      const firstMissingIds = brokenLoader.loadStats.flows.missingIds;
+
+      expect(firstFailed).toBeGreaterThan(0);
+      expect(firstDuplicates).toBeGreaterThan(0);
+      expect(firstMissingIds).toBeGreaterThan(0);
+
+      // Second load - stats should be the same, not doubled
+      brokenLoader.load();
+      expect(brokenLoader.loadStats.flows.failed).toBe(firstFailed);
+      expect(brokenLoader.loadStats.flows.duplicates).toBe(firstDuplicates);
+      expect(brokenLoader.loadStats.flows.missingIds).toBe(firstMissingIds);
+    });
+  });
 });

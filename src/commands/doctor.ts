@@ -20,28 +20,20 @@ export function doctorCommand(options: { repoPath?: string }): void {
     console.log(chalk.bold('Map Structure:'));
     console.log(chalk.green(`  ✓ Config: ${data.config.name} (version ${data.config.version})`));
     
-    const flowStats = loader.loadStats.flows;
-    const flowIssues = flowStats.failed + flowStats.duplicates + flowStats.missingIds;
-    if (flowIssues > 0) {
-      console.log(chalk.yellow(`  ⚠ Flows: ${data.flows.size} (${flowStats.failed} failed, ${flowStats.duplicates} duplicate, ${flowStats.missingIds} missing id)`));
-    } else {
-      console.log(chalk.green(`  ✓ Flows: ${data.flows.size}`));
-    }
+    // Check flows, decisions, and regions
+    const categories = [
+      { name: 'Flows', stats: loader.loadStats.flows, size: data.flows.size },
+      { name: 'Decisions', stats: loader.loadStats.decisions, size: data.decisions.size },
+      { name: 'Regions', stats: loader.loadStats.regions, size: data.regions.size },
+    ];
     
-    const decisionStats = loader.loadStats.decisions;
-    const decisionIssues = decisionStats.failed + decisionStats.duplicates + decisionStats.missingIds;
-    if (decisionIssues > 0) {
-      console.log(chalk.yellow(`  ⚠ Decisions: ${data.decisions.size} (${decisionStats.failed} failed, ${decisionStats.duplicates} duplicate, ${decisionStats.missingIds} missing id)`));
-    } else {
-      console.log(chalk.green(`  ✓ Decisions: ${data.decisions.size}`));
-    }
-    
-    const regionStats = loader.loadStats.regions;
-    const regionIssues = regionStats.failed + regionStats.duplicates + regionStats.missingIds;
-    if (regionIssues > 0) {
-      console.log(chalk.yellow(`  ⚠ Regions: ${data.regions.size} (${regionStats.failed} failed, ${regionStats.duplicates} duplicate, ${regionStats.missingIds} missing id)`));
-    } else {
-      console.log(chalk.green(`  ✓ Regions: ${data.regions.size}`));
+    for (const category of categories) {
+      const issues = category.stats.failed + category.stats.duplicates + category.stats.missingIds;
+      if (issues > 0) {
+        console.log(chalk.yellow(`  ⚠ ${category.name}: ${category.size} (${category.stats.failed} failed, ${category.stats.duplicates} duplicate, ${category.stats.missingIds} missing id)`));
+      } else {
+        console.log(chalk.green(`  ✓ ${category.name}: ${category.size}`));
+      }
     }
     
     console.log(chalk.green(`  ✓ Ownership entries: ${data.ownership.length}`));
@@ -81,7 +73,10 @@ export function doctorCommand(options: { repoPath?: string }): void {
     // Summary
     console.log(chalk.bold('\nSummary:'));
     
-    const totalIssues = flowIssues + decisionIssues + regionIssues;
+    const totalIssues = categories.reduce((sum, cat) => 
+      sum + cat.stats.failed + cat.stats.duplicates + cat.stats.missingIds, 0
+    ) + loader.loadStats.files.failed;
+    
     const hasLoadErrors = totalIssues > 0;
     
     if (cliGaps.length === 0 && !hasLoadErrors) {

@@ -19,12 +19,17 @@ export interface LoadStats {
   missingIds: number;
 }
 
+export interface FileLoadStats {
+  failed: number;
+}
+
 export class MapLoader {
   private mapDir: string;
   public loadStats: {
     flows: LoadStats;
     decisions: LoadStats;
     regions: LoadStats;
+    files: FileLoadStats;
   };
 
   constructor(repoRoot: string = process.cwd()) {
@@ -33,6 +38,7 @@ export class MapLoader {
       flows: { failed: 0, duplicates: 0, missingIds: 0 },
       decisions: { failed: 0, duplicates: 0, missingIds: 0 },
       regions: { failed: 0, duplicates: 0, missingIds: 0 },
+      files: { failed: 0 },
     };
   }
 
@@ -44,6 +50,12 @@ export class MapLoader {
     if (!this.exists()) {
       throw new Error(`.map directory not found in ${path.dirname(this.mapDir)}`);
     }
+
+    // Reset counters for each load() call
+    this.loadStats.flows = { failed: 0, duplicates: 0, missingIds: 0 };
+    this.loadStats.decisions = { failed: 0, duplicates: 0, missingIds: 0 };
+    this.loadStats.regions = { failed: 0, duplicates: 0, missingIds: 0 };
+    this.loadStats.files = { failed: 0 };
 
     return {
       config: this.loadConfig(),
@@ -64,7 +76,7 @@ export class MapLoader {
     }
     const content = fs.readFileSync(fullPath, 'utf8');
     
-    let result: any;
+    let result: unknown;
     try {
       result = yaml.load(content);
     } catch (error) {
@@ -72,7 +84,7 @@ export class MapLoader {
     }
     
     if (result === null) {
-      throw new Error(`File is empty or contains only comments: ${filePath}`);
+      throw new Error(`File is empty or contains only comments`);
     }
     
     return result as T;
@@ -140,6 +152,7 @@ export class MapLoader {
     const result = this.loadYamlOptional<Ownership[]>('ownership.yaml', []);
     if (!Array.isArray(result)) {
       console.warn('Warning: ownership.yaml is not an array, using default');
+      this.loadStats.files.failed++;
       return [];
     }
     return result;
@@ -149,6 +162,7 @@ export class MapLoader {
     const result = this.loadYamlOptional<Criticality[]>('criticality.yaml', []);
     if (!Array.isArray(result)) {
       console.warn('Warning: criticality.yaml is not an array, using default');
+      this.loadStats.files.failed++;
       return [];
     }
     return result;
@@ -156,8 +170,9 @@ export class MapLoader {
 
   private loadCaps(): CapabilityConfig {
     const result = this.loadYamlOptional<CapabilityConfig>('tooling/caps.yaml', { roles: {} });
-    if (!result || typeof result !== 'object' || !('roles' in result) || typeof result.roles !== 'object') {
+    if (!result || typeof result !== 'object' || result === null || !('roles' in result) || typeof result.roles !== 'object' || result.roles === null) {
       console.warn('Warning: caps.yaml missing roles object, using default');
+      this.loadStats.files.failed++;
       return { roles: {} };
     }
     return result;
@@ -167,6 +182,7 @@ export class MapLoader {
     const result = this.loadYamlOptional<CLI[]>('tooling/clis.yaml', []);
     if (!Array.isArray(result)) {
       console.warn('Warning: clis.yaml is not an array, using default');
+      this.loadStats.files.failed++;
       return [];
     }
     return result;
