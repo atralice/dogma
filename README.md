@@ -10,8 +10,10 @@ Milestone A (skeleton): in progress.
 
 | Piece | Location |
 |---|---|
-| Spec | [`SPEC.md`](./SPEC.md) |
-| Example map schema | [`.map/`](./.map/) |
+| Product brief | [`docs/PRODUCT.md`](./docs/PRODUCT.md) |
+| Technical spec | [`SPEC.md`](./SPEC.md) |
+| Schema v2 docs | [`docs/SCHEMA.md`](./docs/SCHEMA.md) |
+| Example map (v2) | [`.map/`](./.map/) |
 | Web + API (soon) | Railway project `appmap` |
 | CLI (soon) | `packages/cli` |
 

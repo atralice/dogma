@@ -1,6 +1,8 @@
-- subject: flow:checkout
+- subject: feature:checkout
   level: critical
-- subject: flow:demo-sandbox
+- subject: surface:checkout
+  level: critical
+- subject: feature:demo-sandbox
   level: experimental
 - subject: region:orders-svc
   level: critical

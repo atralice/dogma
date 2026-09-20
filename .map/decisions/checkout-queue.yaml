@@ -1,5 +1,6 @@
 id: checkout-queue
-flow: checkout
+subjects: [feature:checkout]
+scope: feature
 status: confirmed
 chosen: Orders go on a queue
 rejected: Charge the card in the request
