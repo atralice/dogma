@@ -1,8 +1,10 @@
 # AppMap — Product Brief
 
 **Date:** 2026-09-20  
-**Status:** Working product thesis (dogfood: Bloc first; Deferred later)  
-**Repo:** https://github.com/atralice/appmap  
+**Status:** Product specs complete; architect handoff (`.map/` rewrite + SCHEMA ADR). Dogfood: Bloc first; Deferred later.  
+**Repo:** https://github.com/atralice/appmap
+
+**Note:** Current `.map/` seed examples (strategy-lock flow/decision) are non-canonical pending architect rewrite. See [`MAP_SPEC.md`](./MAP_SPEC.md) for handoff details.  
 
 ---
 
@@ -290,7 +292,9 @@ Product ideas captured from 2026-09-20 follow-up with Antonio. These are **open 
 
 ## Related docs
 
+- [`MAP_SPEC.md`](./MAP_SPEC.md) — tight product spec for `.map/` implementation (architect handoff)
 - [`SPEC.md`](../SPEC.md) — technical / MVP milestones  
+- [`IDEAS.md`](./IDEAS.md) — ideas inbox (not committed roadmap)
 - Research briefs from product discovery (human context layer landscape)
 
 ---
