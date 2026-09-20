@@ -1,0 +1,28 @@
+{
+  "name": "@appmap/cli",
+  "version": "0.1.0",
+  "description": "AppMap CLI - pack and validate your repo map",
+  "type": "module",
+  "bin": {
+    "map": "./dist/index.js"
+  },
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsc --watch",
+    "test": "node --test dist/test/*.test.js",
+    "prepare": "npm run build"
+  },
+  "keywords": ["appmap", "cli", "agent", "map"],
+  "author": "Antonio Tralice",
+  "license": "UNLICENSED",
+  "dependencies": {
+    "yaml": "^2.3.4"
+  },
+  "devDependencies": {
+    "@types/node": "^20.10.0",
+    "typescript": "^5.3.3"
+  },
+  "engines": {
+    "node": ">=18"
+  }
+}
