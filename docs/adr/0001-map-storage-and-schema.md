@@ -177,6 +177,7 @@ One small file per flow/decision/region:
 ## References
 
 - [SCHEMA.md](../SCHEMA.md) — Detailed schema documentation
+- [MAP_SPEC.md](../MAP_SPEC.md) — Product specification with acceptance criteria
 - [PRODUCT.md](../PRODUCT.md) — Product vision
 - [SPEC.md](../../SPEC.md) — Technical spec
 - Main canonical examples: `.map/flows/checkout.yaml`, `.map/decisions/checkout-queue.yaml`

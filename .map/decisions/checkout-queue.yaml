@@ -1,13 +1,25 @@
 id: checkout-queue
-flow: checkout
+title: Use async queue for orders
 status: confirmed
 chosen: Orders go on a queue
-rejected: Charge the card in the request
-why_chosen: Provider can be down; order still stands
-why_rejected: Timeout double-charged in the past
-assumption:
-  text: Webhooks arrive in order
-  status: inferred
+alternatives:
+  - Charge the card in the request
+rationale: |
+  Provider can be down; order still stands.
+  Timeout double-charged in the past.
+assumptions:
+  - text: Webhooks arrive in order
+    status: inferred
+subjects:
+  - flow:checkout
+scope: flow
+importance:
+  jev: 0.8
+  gate: human
+decided_by:
+  actor: human
+  who: atralice
 evidence:
   - type: note
     ref: "Seed example — replace with PR link when dogfooding"
+decided_at: 2026-09-15

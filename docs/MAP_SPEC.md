@@ -311,6 +311,7 @@ The `.map/decisions/2026-09-20-strategy-lock.yaml` and `.map/flows/appmap-produc
 
 ## References
 
+- [`SCHEMA.md`](./SCHEMA.md) — Complete schema documentation with storage architecture, field definitions, and examples
 - [`PRODUCT.md`](./PRODUCT.md) — product brief, pitch, competitive
 - [`IDEAS.md`](./IDEAS.md) — ideas inbox (KPI, ideas surface)
 - [`SPEC.md`](../SPEC.md) — technical milestones, architecture, deploy

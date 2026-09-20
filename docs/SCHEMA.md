@@ -2,12 +2,15 @@
 
 **Date:** 2026-09-20  
 **Status:** Locked architecture decision  
+**Scope:** Schema documentation and `.map/` seed examples only — CLI implementation not included
 
 ---
 
 ## One-liner
 
 **Repo text files are source of truth. Flows = what the product does. Decisions = one choice each. DBs are caches. CLI pack/write is how agents touch the map.**
+
+**Note:** This document defines the schema and provides examples. CLI implementation (`map pack`, validation, etc.) is for the builder after handoff. See [MAP_SPEC.md](./MAP_SPEC.md) §10 for handoff scope.
 
 ---
 
@@ -107,19 +110,26 @@ One small file per flow / decision / region:
 
 **Purpose:** Document **product capabilities and user journeys ONLY** — not team process or strategy rituals.
 
-### Fields
+### Fields (Required)
 
 | Field | Type | Description |
 |-------|------|-------------|
-| `id` | string | Stable slug identifier (e.g. `checkout`) |
-| `title` | string | Human-readable name |
-| `what` | string | What this flow does |
-| `why` | string | Why this flow exists / user value |
+| `id` | slug | Stable identifier; lowercase-hyphen; do not change after confirm |
+| `title` | string | Human-readable name (e.g. "Checkout") |
+| `what` | text | Short — what this flow does |
+| `why` | text | Short — why it exists / business reason |
 | `status` | enum | `candidate` \| `confirmed` \| `deprecated` |
 | `criticality` | enum | `critical` \| `standard` \| `experimental` |
-| `owners` | string[] | Owner handles/emails |
-| `steps` | string[] | Stable step identifiers |
-| `regions` | string[] | Related region ids |
+| `owners` | list | GitHub usernames or team slugs |
+| `steps` | list | Stable step ids (lowercase-hyphen); order matters; machine-readable |
+| `regions` | list | Region ids this flow touches |
+
+### Fields (Optional)
+
+| Field | Type | Description |
+|-------|------|-------------|
+| `assumptions` | list | Open questions / unvalidated beliefs about this flow |
+| `evidence` | list | Links to PRs/commits where flow was built |
 
 ### Example
 
@@ -164,56 +174,65 @@ Each decision file captures:
 
 Meeting notes stay in `docs/` and mint **many decision files**.
 
-### Fields
+### Fields (Required)
 
-| Field | Type | Required | Description |
-|-------|------|----------|-------------|
-| `id` | string | ✓ | Stable slug (e.g. `checkout-queue`) |
-| `flow` | string | ✓ | Parent flow ID (or `scope: workspace` for workspace decisions) |
-| `title` | string |  | Human-readable title |
-| `status` | enum | ✓ | `proposed` \| `confirmed` \| `superseded` |
-| `chosen` | string | ✓ | Short summary of what was chosen |
-| `rejected` | alt[] |  | Alternative options considered |
-| `why_chosen` | string | ✓ | Rationale (1–3 sentences) |
-| `why_rejected` | string |  | Why alternatives didn't work |
-| `assumption` | obj |  | `{text, status}` — key assumptions |
-| `subjects` | string[] |  | `flow:id` or `region:id` (if not using `scope`) |
-| `scope` | enum |  | `workspace` for workspace-level decisions |
-| `importance` | obj |  | `{jev: 0-1, gate: human\|agent}` |
-| `decided_by` | obj |  | `{actor: human\|agent, who: name/email}` |
-| `decided_at` | date |  | ISO date when decided |
-| `evidence` | array |  | `[{type, ref}]` — links to PRs/docs/talks |
-| `supersedes` | string |  | ID of decision this replaces |
-| `superseded_by` | string |  | ID of decision that replaced this |
+| Field | Type | Description |
+|-------|------|-------------|
+| `id` | slug | Stable identifier; lowercase-hyphen; do not change |
+| `title` | string | Short human-readable (e.g. "Use async queue for orders") |
+| `status` | enum | `proposed` \| `confirmed` \| `superseded` |
+| `chosen` | text | The option we picked (short) |
+| `alternatives` | list | Other options considered (short strings) |
+| `rationale` | text | Why chosen, why alternatives rejected (can be multi-line) |
+| `assumptions` | list | Unvalidated beliefs; each has `text` + `status` (`confirmed` \| `inferred`) |
+| `subjects` | list | What this affects: `flow:<id>`, `region:<id>`, or omit if workspace-wide |
+| `scope` | enum | `flow` \| `region` \| `workspace` (use `workspace` for product/architecture-wide) |
+| `importance` | object | `{jev: float, gate: "human" \| "agent"}` — jev = 0–1; gate = who decided |
+| `decided_by` | object | `{actor: "human" \| "agent", who: string}` — who = GitHub username or agent run id |
+| `evidence` | list | Links to PRs, commits, conversations, docs; each has `type` + `ref` |
+| `decided_at` | date | ISO date when locked |
 
-### Alternatives Shape
+### Fields (Optional)
 
-```yaml
-rejected:
-  - id: sync-charge
-    summary: Charge the card synchronously in request
-  - id: eventual-retry
-    summary: Retry failed charges days later
-```
+| Field | Type | Description |
+|-------|------|-------------|
+| `supersedes` | string | ID of the decision this replaces (when status = superseded for the old one) |
+
+### Key Product Rules
+
+1. **Atomic decisions:** ONE chosen, not "we decided A and B and C" — split into multiple decision records.
+2. **Importance gating:** If `importance.jev > threshold` (user-set), then `importance.gate` MUST be `human`.
+3. **Meetings → many decisions:** A single strategy talk may produce 5–10 decision records, not one.
+4. **Subjects = flows/regions OR workspace:** Don't leave empty if it's flow/region-specific. Use `workspace` for product-wide calls.
 
 ### Example (Flow-scoped)
 
 ```yaml
 id: checkout-queue
-flow: checkout
+title: Use async queue for orders
 status: confirmed
 chosen: Orders go on a queue
-rejected:
-  - id: sync-charge
-    summary: Charge the card in the request
-why_chosen: Provider can be down; order still stands
-why_rejected: Timeout double-charged in the past
-assumption:
-  text: Webhooks arrive in order
-  status: inferred
+alternatives:
+  - Charge the card in the request
+rationale: |
+  Provider can be down; order still stands.
+  Timeout double-charged us in the past.
+assumptions:
+  - text: Webhooks arrive in order
+    status: inferred
+subjects:
+  - flow:checkout
+scope: flow
+importance:
+  jev: 0.8
+  gate: human
+decided_by:
+  actor: human
+  who: atralice
 evidence:
-  - type: pr
-    ref: "#42"
+  - type: PR
+    ref: https://github.com/example/repo/pull/42
+decided_at: 2026-09-15
 ```
 
 ### Example (Workspace-scoped)
@@ -224,40 +243,41 @@ title: CLI pack at project setup
 scope: workspace
 status: confirmed
 chosen: map pack as primary agent entry point at project setup
-rejected:
-  - id: doctor-first
-    summary: map doctor as primary CLI entry
-  - id: mcp-only
-    summary: MCP as sole integration layer
-why_chosen: |
+alternatives:
+  - map doctor as primary CLI entry
+  - MCP as sole integration layer without CLI pack
+rationale: |
   Pack provides cheap, focused context slice agents need immediately.
   Doctor felt preachy about workflow; demote to optional tool.
-why_rejected: |
-  Doctor as primary felt like workflow enforcement.
   MCP-only excludes harnesses without MCP support.
+assumptions:
+  - text: Agents can consume packed JSON/Markdown context effectively
+    status: confirmed
+subjects:
+  - workspace
 importance:
-  jev: 0.8
+  jev: 0.75
   gate: human
 decided_by:
   actor: human
   who: atralice
-decided_at: 2026-09-20
 evidence:
   - type: conversation
     ref: "2026-09-20 strategy talk"
+decided_at: 2026-09-20
 ```
 
 ### Meeting Notes → Many Decisions
 
 **Anti-pattern:** One giant `2026-09-20-strategy-lock.yaml` file with 5 decisions inside.
 
-**Pattern:** Meeting produces:
+**Pattern:** A single strategy talk like "2026-09-20 with Antonio" produces MANY atomic decision records:
 - `pitch-mission-control.yaml`
 - `jev-importance-gates.yaml`
 - `cli-pack-first.yaml`
 - `gtm-agency-channel.yaml`
 
-Each file stands alone; each git commit/PR touches only what changed.
+Each file stands alone; each git commit/PR touches only what changed. Meeting notes stay in `docs/` and mint many decision files.
 
 ### Ideas vs Decisions
 
@@ -418,6 +438,7 @@ When bumping schema version:
 
 ## Related Documentation
 
+- [`MAP_SPEC.md`](./MAP_SPEC.md) — Product specification with acceptance criteria (§5) and constraints (§6)
 - [`PRODUCT.md`](./PRODUCT.md) — Product vision and principles
 - [`SPEC.md`](../SPEC.md) — Technical implementation spec
 - [`.map/flows/checkout.yaml`](../.map/flows/checkout.yaml) — Canonical flow example

@@ -3,32 +3,30 @@ title: Token-Pointing Ticket Estimation (Parked)
 scope: workspace
 status: proposed
 chosen: Deferred — validate with logged agent runs on dogfood first
-rejected:
-  - id: build-predictor-now
-    summary: Build token cost prediction model immediately
-  - id: story-points-only
-    summary: Continue with traditional story point estimation
-why_chosen: |
+alternatives:
+  - Build token cost prediction model immediately
+  - Continue with traditional story point estimation
+rationale: |
   Token-pointing (estimating work in predicted token consumption) is promising but
   hypothesis-only. Needs validation data from Bloc dogfood before building predictor.
   Nice-to-have for future, not near-term bet.
-why_rejected: |
+  
   Building predictor now risks premature optimization without signal that teams value this.
   Story-points-only misses opportunity to optimize agent spend if hypothesis proves true.
-assumption:
-  text: Token cost prediction correlates meaningfully with work prioritization
-  status: proposed
+assumptions:
+  - text: Token cost prediction correlates meaningfully with work prioritization
+    status: proposed
+subjects:
+  - workspace
 importance:
   jev: 0.4
   gate: agent
 decided_by:
   actor: human
   who: atralice
-decided_at: 2026-09-20
 evidence:
   - type: conversation
     ref: "2026-09-20 strategy talk with Antonio (founder)"
   - type: doc
     ref: "docs/PRODUCT.md §Hypothesis: token-pointing tickets"
-subjects:
-  - workspace
+decided_at: 2026-09-20
