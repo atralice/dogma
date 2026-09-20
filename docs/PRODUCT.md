@@ -186,19 +186,45 @@ This pairs with criticality on flows: brakes where it matters, speed where it do
 
 ### What is Backthread?
 
-**TODO:** Fill from existing research notes in-repo or external research.
+**Backthread** (backthread.dev) is an adaptive learning and knowledge-coverage layer for agent-built codebases.
+
+**What it does:**
+- Captures *why* from AI coding sessions — trade-offs, rejected options, assumptions
+- Builds a living system map with knowledge coverage (inferred vs explained)
+- Teaches that knowledge back in-agent and on a hosted UI
+- Job: restore shared architectural understanding as agents ship
+
+**Surfaces:**
+- Hosted map with time travel
+- Decision/trade-off/rejection views
+- Who-worked-where coverage tracking
+- CLI (`npx backthread`, `how`, etc.)
+- Agent hooks/MCP
+- Local redaction (OSS)
+
+**Pricing:** ~$25/seat/month (1 repo included), +$10/extra repo; short trial from first build
+
+**What Backthread is NOT (publicly):**
+- Line-diff code review tool
+- Process/ticket operating system
+- Does not hard-gate agent decisions on importance
+
+### Positioning vs Backthread
+
+**Backthread keeps the team understanding what agents built. AppMap keeps the team running the product while agents build — map in git, mission control, human brakes on consequential calls.**
 
 ### AppMap differentiators vs Backthread
 
-| What AppMap puts on the table | Notes |
-|---|---|
-| Repo-centric SoT (`.map/` in git) | Versioned, harness-agnostic, everyone sees same map |
-| Mission control / suite dashboard | See and control agent operations; leadership verify |
-| Human gates + importance threshold | Classifier scores decisions; threshold determines autonomy |
-| Ownership + criticality first-class | Who owns what; whiteboard pressure only where it matters |
-| Harness-agnostic CLI packs | Works with Claude Code, Codex, Cursor, custom — not locked to one IDE |
-| Agency distribution model | Agencies install/maintain map for clients |
-| Tooling + caps declarations | Local enforcement of capabilities, not cloud-stored secrets |
+| Dimension | AppMap | Backthread |
+|---|---|---|
+| **Source of truth** | Repo `.map/` (versioned, in git) | Hosted (captured from sessions) |
+| **Primary job** | Mission control — see/control operations | Learning-first — understand what was built |
+| **Decision gates** | Hard importance gates (jev classifier + threshold) | Capture/teach; no public hard gates |
+| **Ownership model** | Ownership + criticality as policy | Who-touched + coverage % |
+| **Distribution** | Agency channel (agencies install/maintain) | SaaS per-seat |
+| **Agent context** | `map pack` at project setup | Session capture + teach-back |
+| **CLI stance** | Pack-first, doctor demoted | `how` queries, session hooks |
+| **Dashboard** | Suite/product verify (non-eng leadership) | Eng-focused map + time travel |
 
 ---
 
@@ -219,6 +245,46 @@ This pairs with criticality on flows: brakes where it matters, speed where it do
 **Product flow to build:** Capturing strategy and product discussions into the map should be a first-class AppMap capability. We should dogfood this on AppMap itself.
 
 **Seed example:** Consider adding a `.map/decisions/` entry or product strategy log that captures talks like this one as structured decisions.
+
+---
+
+## Agent awareness + skill (product requirement)
+
+**Requirement for dogfood:** Agents must know they are working with AppMap. Near-term shape:
+
+1. **Repo setup cue:** `AGENTS.md` or equivalent convention that signals AppMap presence
+2. **Harness skill:** Teaches agents how to:
+   - Use `map pack` for context
+   - Surface decisions for classification
+   - Respect human-gate behavior when jev scores above threshold
+
+**Status:** Required for dogfood on Bloc and AppMap itself. Not built yet; document-first.
+
+---
+
+## Ideas inbox (not committed roadmap)
+
+Product ideas captured from 2026-09-20 follow-up with Antonio. These are **open ideas**, not locked roadmap.
+
+### 1. KPI: agent vs human decisions, weighted by importance
+
+**Idea:** Track how many decisions agents make vs humans, but weight by importance (jev 0–1 score), not raw counts.
+
+**Why:** Raw decision counts mislead — 100 trivial agent decisions ≠ 1 critical human decision. Importance-weighted metric shows actual autonomy vs control.
+
+**Candidate use:** North-star metric for decision gate; dogfood metric to tune threshold.
+
+**Status:** Idea / not committed.
+
+### 2. Ideas/suggestions inbox in AppMap itself
+
+**Idea:** AppMap should have a first-class surface for parking product ideas and suggestions.
+
+**Why:** This conversation itself demonstrates the need — product ideas come up in strategy talks, agent runs, dogfooding, and need a place to land before being promoted to roadmap.
+
+**Candidate shape:** Lightweight capture (title, source, date); triage flow (keep/promote/reject); link to decisions when promoted.
+
+**Status:** Idea / not committed. Also see `docs/IDEAS.md` for flat-file version.
 
 ---
 

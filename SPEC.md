@@ -38,6 +38,7 @@ Tickets and Slack don’t hold this. Agent-only RAG optimizes the model, not the
 4. **Thin CLI** — `map pack` (primary at project setup), `sync|next|whoowns` for local operations. `map doctor` demoted. **Not MCP-first.**  
 5. **Importance-weighted understanding** — coverage / whiteboard pressure only on `critical` + `owned` regions.  
 6. **Dogfood** — Bloc first (solo side project); Deferred later (team).
+7. **Agent awareness** — Agents must know they're working with AppMap via repo cue (`AGENTS.md` or equivalent) + harness skill that teaches `map pack`, decision surfacing, and human-gate behavior.
 
 ### Non-goals (v0)
 - Replacing Linear/Jira as the tracker of record  
