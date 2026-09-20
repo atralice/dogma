@@ -23,7 +23,7 @@ Milestone A (skeleton): in progress.
 
 ## Dogfood
 
-Deferred + Bloc (URLs TBD).
+Bloc first (https://github.com/atralice/gb), Deferred later (https://github.com/deferredinc/deferred).
 
 ## License
 

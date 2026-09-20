@@ -2,7 +2,7 @@
 
 **Date:** 2026-09-18  
 **Owner:** Antonio Tralice  
-**Status:** Draft for dogfood on Deferred + Bloc  
+**Status:** Draft for dogfood on Bloc first; Deferred later  
 **Deploy target:** Railway (web) · GitHub (SoT + App) · thin CLI (local)
 
 ---
@@ -11,7 +11,7 @@
 
 **The map lives in the repo. Any agent harness uses it. Developers keep it honest. Suits verify the operation from a dashboard.**
 
-Pitch: enhanced developers that leadership can oversee — without forcing a single IDE or coding agent.
+Primary pitch: **Mission control for your app** — agents move so fast you need a place to see and control the operation.
 
 ---
 
@@ -35,9 +35,9 @@ Tickets and Slack don’t hold this. Agent-only RAG optimizes the model, not the
 1. **Repo-centric map** — flows, decisions, ownership, criticality live as versioned data in git (plus derived views from GitHub).  
 2. **Harness-agnostic** — Claude Code, Codex, Grok, Cursor, custom: all consume the same map via files + CLI.  
 3. **Web AppMap** — eng map UI + calmer non-tech dashboard (control/verify).  
-4. **Thin CLI** — `map sync|next|pack|doctor|whoowns` for local readiness and agent packs. **Not MCP-first.**  
+4. **Thin CLI** — `map pack` (primary at project setup), `sync|next|whoowns` for local operations. `map doctor` demoted. **Not MCP-first.**  
 5. **Importance-weighted understanding** — coverage / whiteboard pressure only on `critical` + `owned` regions.  
-6. **Dogfood** — Deferred (team) + Bloc (solo side project).
+6. **Dogfood** — Bloc first (solo side project); Deferred later (team).
 
 ### Non-goals (v0)
 - Replacing Linear/Jira as the tracker of record  
@@ -236,15 +236,23 @@ Sentry live panels, full architecture auto-layout ML, MCP wrapper, billing.
 
 ---
 
-## 13. Open decisions (need from Antonio)
+## 13. Open decisions → Locked 2026-09-20
 
 1. ~~Name / GitHub home~~ → **AppMap** at https://github.com/atralice/appmap  
 2. ~~Railway~~ → project `appmap` created  
-3. **Dogfood repos** — exact GitHub URLs for Deferred + Bloc  
-4. **Stack** — defaulting Next.js + Postgres on Railway unless you say otherwise  
-5. **Auth** — GitHub OAuth only for v0?  
-6. **First flow to model** — which Deferred capability seeds `.map/flows/`?  
-7. **Roles** — keep product/junior/senior or map to Deferred’s real roles?  
+3. ~~Dogfood repos~~ → **Bloc first** (https://github.com/atralice/gb); Deferred later
+4. ~~CLI priority~~ → **`map pack` at project setup**; `map doctor` demoted
+5. ~~Cold start~~ → Hand-authored `.map/` acceptable
+6. ~~Distribution~~ → **Software agency** channel
+7. ~~Importance classifier~~ → **"jev"** (0–1 scoring + user threshold); needs design work
+8. ~~Dogfood people~~ → Antonio + Esteban (multi-person beyond solo Bloc)
+9. ~~Token-pointing & lint-for-agents~~ → Nice-to-have / future (not near-term bets)
+
+**Still open:**
+- Stack details (defaulting Next.js + Postgres on Railway)
+- Auth details (GitHub OAuth only for v0?)
+- First flow to model for Bloc
+- Role mapping
 
 ---
 
