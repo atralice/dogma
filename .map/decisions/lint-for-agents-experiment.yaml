@@ -1,0 +1,34 @@
+id: lint-for-agents-experiment
+title: Lint/Structure Rules for Agent-Friendliness (Parked)
+scope: workspace
+status: proposed
+chosen: Deferred — validate on Bloc by measuring token use and rework rate
+rejected:
+  - id: build-linter-now
+    summary: Build lint/convention enforcement immediately
+  - id: no-structure-enforcement
+    summary: Never enforce structural patterns for agents
+why_chosen: |
+  Lint/conventions that keep codebase predictable so agents extend reliably is
+  nice-to-have. Needs validation: measure token use, rework rate, success on similar
+  tasks with vs without rules. Future validation may promote this.
+why_rejected: |
+  Building linter now risks effort on unvalidated hypothesis. No-enforcement misses
+  potential to guide agents to better patterns if hypothesis proves valuable.
+assumption:
+  text: Structural patterns measurably reduce agent token cost and rework
+  status: proposed
+importance:
+  jev: 0.35
+  gate: agent
+decided_by:
+  actor: human
+  who: atralice
+decided_at: 2026-09-20
+evidence:
+  - type: conversation
+    ref: "2026-09-20 strategy talk with Antonio (founder)"
+  - type: doc
+    ref: "docs/PRODUCT.md §Core capability loop"
+subjects:
+  - workspace

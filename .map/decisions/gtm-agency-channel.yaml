@@ -1,0 +1,37 @@
+id: gtm-agency-channel
+title: Go-to-Market via Software Agency Channel
+scope: workspace
+status: confirmed
+chosen: Software agency distribution model
+rejected:
+  - id: direct-saas
+    summary: Direct SaaS sales to engineering teams
+  - id: open-source-support
+    summary: Open source with paid support model
+  - id: marketplace-plugin
+    summary: IDE marketplace distribution only
+why_chosen: |
+  Agencies install and maintain AppMap for their clients. Fits the adoption reality:
+  clients want their agency to set up tooling. Agencies already manage client repos
+  and understand their products. Natural distribution channel.
+why_rejected: |
+  Direct SaaS requires building full sales/marketing motion. Open-source-support doesn't
+  fit agency relationship model. Marketplace-only limits reach and misses agencies as
+  multiplier channel.
+assumption:
+  text: Agencies see value in map maintenance as client service
+  status: proposed
+importance:
+  jev: 0.8
+  gate: human
+decided_by:
+  actor: human
+  who: atralice
+decided_at: 2026-09-20
+evidence:
+  - type: conversation
+    ref: "2026-09-20 strategy talk with Antonio (founder)"
+  - type: doc
+    ref: "docs/PRODUCT.md §Cold start & distribution"
+subjects:
+  - workspace

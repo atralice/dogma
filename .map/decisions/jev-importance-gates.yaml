@@ -1,0 +1,37 @@
+id: jev-importance-gates
+title: Importance Classifier with Human Gates
+scope: workspace
+status: confirmed
+chosen: "jev" classifier (0-1 scoring) with user-set threshold for human gates
+rejected:
+  - id: all-agent-autonomous
+    summary: Let agents decide everything without gates
+  - id: all-human-confirm
+    summary: Require human approval for every decision
+  - id: rule-based-gates
+    summary: Hard-coded rules for what requires human approval
+why_chosen: |
+  Classifier scores importance 0-1 allowing flexible thresholds. Above threshold: human must
+  decide; below: agent may proceed autonomously. All decisions documented regardless of score.
+  This balances speed (where safe) with control (where critical).
+why_rejected: |
+  All-autonomous loses critical control on architecture/money/auth decisions. All-human creates
+  bottlenecks on trivial choices. Hard-coded rules can't adapt to team risk tolerance or
+  evolving needs. Threshold approach scales better.
+assumption:
+  text: Cheap classifier can distinguish trivial from consequential decisions accurately enough
+  status: proposed
+importance:
+  jev: 0.9
+  gate: human
+decided_by:
+  actor: human
+  who: atralice
+decided_at: 2026-09-20
+evidence:
+  - type: conversation
+    ref: "2026-09-20 strategy talk with Antonio (founder)"
+  - type: doc
+    ref: "docs/PRODUCT.md §Decision policy"
+subjects:
+  - workspace

@@ -1,0 +1,37 @@
+id: pitch-mission-control
+title: Primary Pitch — Mission Control for Your App
+scope: workspace
+status: confirmed
+chosen: "Mission control for your app" as primary pitch
+rejected:
+  - id: token-optimization-first
+    summary: Lead with token cost reduction as primary pitch
+  - id: documentation-tool
+    summary: Position as documentation/wiki tool
+  - id: agent-rag-only
+    summary: Pure agent context optimization without human control
+why_chosen: |
+  Mission control pitch resonates with the core problem: agents ship faster than human
+  understanding. Teams need a place to see and control the operation. Desired side effects
+  (lower token cost, more human control) follow from this framing.
+why_rejected: |
+  Token optimization is a benefit but not the headline — users buy control/visibility first.
+  Documentation-only positioning misses the agent speed problem and control requirement.
+  Agent-only RAG optimizes the model but doesn't enforce human gates or ownership.
+assumption:
+  text: Teams feel loss of control as agents accelerate, not just token costs
+  status: confirmed
+importance:
+  jev: 0.85
+  gate: human
+decided_by:
+  actor: human
+  who: atralice
+decided_at: 2026-09-20
+evidence:
+  - type: conversation
+    ref: "2026-09-20 strategy talk with Antonio (founder)"
+  - type: doc
+    ref: "docs/PRODUCT.md — Product Brief"
+subjects:
+  - workspace

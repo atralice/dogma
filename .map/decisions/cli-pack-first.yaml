@@ -1,0 +1,37 @@
+id: cli-pack-first
+title: CLI pack at Project Setup
+scope: workspace
+status: confirmed
+chosen: map pack as primary agent entry point at project setup
+rejected:
+  - id: doctor-first
+    summary: map doctor as primary CLI workflow entry
+  - id: mcp-only
+    summary: MCP as sole integration layer without CLI pack
+  - id: web-ui-required
+    summary: Require web dashboard for agent context
+why_chosen: |
+  Pack provides cheap, focused context slice agents need immediately at project setup.
+  Goal: fewer tokens, faster tasks, on-pattern output. Doctor felt preachy about how
+  people should work; demote to optional readiness tool.
+why_rejected: |
+  Doctor-first felt like workflow enforcement ("you're doing it wrong"). Teams use diverse
+  workflows; AppMap shouldn't mandate one. MCP-only excludes harnesses without MCP support
+  (custom agents, some IDEs). Web-required breaks offline and adds network latency.
+assumption:
+  text: Agents can consume packed JSON/Markdown context effectively
+  status: confirmed
+importance:
+  jev: 0.75
+  gate: human
+decided_by:
+  actor: human
+  who: atralice
+decided_at: 2026-09-20
+evidence:
+  - type: conversation
+    ref: "2026-09-20 strategy talk with Antonio (founder)"
+  - type: doc
+    ref: "docs/PRODUCT.md §CLI stance"
+subjects:
+  - workspace
