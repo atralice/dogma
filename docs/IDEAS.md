@@ -27,7 +27,7 @@ Open product ideas, not committed roadmap. Captured from strategy talks, dogfood
 
 **Open questions:**
 - Linear weighting or stepped (e.g. jev > 0.7 counts 10×)?
-- Aggregate by flow, region, or product-wide?
+- Aggregate by feature, region, or product-wide?
 - Track threshold adjustments as a signal?
 
 ---

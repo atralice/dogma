@@ -1,22 +1,27 @@
 # AppMap — Product Brief
 
 **Date:** 2026-09-20  
-**Status:** Product specs complete; architect handoff (`.map/` rewrite + SCHEMA ADR). Dogfood: Bloc first; Deferred later.  
+**Status:** Product specs complete; architect handoff (`.map/` rewrite + SCHEMA ADR). Dogfood: Deferred (primary examples); Bloc (secondary).  
 **Repo:** https://github.com/atralice/appmap
 
-**Note:** Current `.map/` seed examples (strategy-lock flow/decision) are non-canonical pending architect rewrite. See [`MAP_SPEC.md`](./MAP_SPEC.md) for handoff details.  
+**Note:** Current `.map/` seed examples are non-canonical pending architect rewrite. See [`MAP_SPEC.md`](./MAP_SPEC.md) for handoff details. Examples will use Deferred product surfaces (Intake, Task management, Documents, etc.).  
 
 ---
 
 ## One-liner
 
-**The map lives in the repo. Agents get cheap context. Humans own important decisions. Everything is documented.**
+**Agent-first map of your product in git. Agents get cheap context. Humans own important decisions. Everything is documented.**
 
 Primary pitch: **Mission control for your app** — agents move so fast you need a place to see and control the operation.
 
+Three lenses (same graph):
+- **Product** — what the product is / can do (surfaces, features)
+- **Implementation** — how it's built + how agents may work (skills, tooling, env catalog, integrations, quality gates)
+- **Control** — owners, criticality, human vs agent gates
+
 Desired side effects (not the headline): lower token cost, more human control.
 
-Note: Features are intentionally tangled; we don't force a single-wedge cut of the product.
+Note: Capabilities are intentionally tangled; we don't force a single-wedge cut of the product.
 
 ---
 
@@ -24,13 +29,13 @@ Note: Features are intentionally tangled; we don't force a single-wedge cut of t
 
 Coding agents ship faster than human understanding. Teams lose:
 
-- what the product is for and which flows exist  
+- what the product is and what capabilities exist  
 - why choices were made  
 - who owns what  
 - which tools an agent may use  
 - rising token cost from rediscovering the repo every session  
 
-Tickets and Slack don’t hold this. Agent-only RAG optimizes the model, not the team’s shared model of the product. Pure “capture everything the agent said” tools help with *why*, but don’t by themselves enforce **human gates**, **ownership**, or **operating constraints**.
+Tickets and Slack don't hold this. Agent-only RAG optimizes the model, not the team's shared model of the product. Pure "capture everything the agent said" tools help with *why*, but don't by themselves enforce **human gates**, **ownership**, or **operating constraints**.
 
 ---
 
@@ -56,13 +61,13 @@ Tickets and Slack don’t hold this. Agent-only RAG optimizes the model, not the
 ## Core capability loop
 
 ### 1. Cheap, fast agent context
-Agents pull a small, high-signal slice (`map pack`) — flows, decisions, regions, allowed tools — instead of re-exploring the whole codebase. Goal: fewer tokens, faster tasks, on-pattern output.
+Agents pull a small, high-signal slice (`map pack`) — features, decisions, regions, allowed tools — instead of re-exploring the whole codebase. Goal: fewer tokens, faster tasks, on-pattern output.
 
 ### 2. Structure that agents can extend (nice-to-have / future)
-Lint / conventions that keep the codebase predictable (boundaries, patterns, “do it this way”) so agents extend it more reliably. **Status: nice-to-have for future validation** (e.g. on Bloc): not a near-term bet. If we validate it later (e.g. on Bloc by measuring token use, rework rate, success on similar tasks with vs without rules), we may promote it.
+Lint / conventions that keep the codebase predictable (boundaries, patterns, "do it this way") so agents extend it more reliably. **Status: nice-to-have for future validation** (e.g. on Bloc): not a near-term bet. If we validate it later (e.g. on Bloc by measuring token use, rework rate, success on similar tasks with vs without rules), we may promote it.
 
-### 3. Flows from the app → owner confirm
-Infer candidate flows/capabilities from the running product / code structure. Surface them on the map. **Owners confirm** what is real. Humans stay the authority on “what we are building.”
+### 3. Features from the app → owner confirm
+Infer candidate features/capabilities from the running product / code structure. Surface them on the map. **Owners confirm** what is real. Humans stay the authority on "what we are building."
 
 ---
 
@@ -73,11 +78,11 @@ Infer candidate flows/capabilities from the running product / code structure. Su
 | Agents do not take important decisions alone | They may implement, propose options, and draft rationale. |
 | Classifier flags importance | e.g. architecture, money, auth, data, irreversibility, security, cross-team contracts. |
 | Humans decide key calls | Owner (or designated role) stamps chosen / rejected. |
-| Document **all** decisions | Including “unimportant” ones — full paper trail. Importance only changes whether work **blocks** for human confirm. |
+| Document **all** decisions | Including "unimportant" ones — full paper trail. Importance only changes whether work **blocks** for human confirm. |
 
 **Flow:** detect decision → classify importance → if important: queue for human (block merge / ship of that call) → record decision in the map either way.
 
-This pairs with criticality on flows: brakes where it matters, speed where it doesn’t — always with a trail.
+This pairs with criticality on features: brakes where it matters, speed where it doesn't — always with a trail.
 
 ### Importance classifier (core capability, needs design work)
 
@@ -96,34 +101,36 @@ This pairs with criticality on flows: brakes where it matters, speed where it do
 
 | Capability | Why |
 |---|---|
-| **Ownership** | Who owns which flow/region; bus factor; review routing |
+| **Ownership** | Who owns which feature/surface/region; bus factor; review routing |
 | **Criticality + coverage** | Whiteboard / explain pressure only on critical + owned |
-| **Tooling + caps** | Declared CLIs/skills; role gates (`db:write`, etc.); `map doctor` |
+| **Tooling + caps** | Declared CLIs/skills; role gates (`db:write`, etc.); env catalog (names only, never values) |
 | **Change pulse** | What moved this week (PRs/CI) projected onto the map |
-| **Suite dashboard** | Calm verify view for non-eng: flows, owners, blind spots, health |
+| **Suite dashboard** | Calm verify view for non-eng: features, surfaces, owners, blind spots, health |
 | **Harness-agnostic SoT** | No forced IDE; GitHub + `.map/` + CLI |
 
 ---
 
 ## Later / optional (inspired by Backthread, not day-1)
 
-- Agent session capture of “why” (with local redaction; merge-gated)  
+- Agent session capture of "why" (with local redaction; merge-gated)  
 - `map how "…"` — cited Q&A over the decision log  
-- Structural extractor to *suggest* regions (AST), not replace confirmed flows  
+- Structural extractor to *suggest* regions (AST), not replace confirmed features  
 - Grep-time local inject of a tiny pack slice (two-tier: free local vs deep hosted)
 
-**Do not become:** “session transcript product only.” Capture is an add-on to flows + ownership + caps + human gates.
+**Do not become:** "session transcript product only." Capture is an add-on to features + ownership + caps + human gates.
 
 ---
 
-## Surfaces
+## Product Surfaces (User-Facing)
 
 | Surface | Audience | Job |
 |---|---|---|
 | `.map/` in product repo | Everyone / every agent | Durable map + decisions |
 | `map` CLI | Devs + agents | `pack` (primary at project setup), `whoowns`, later `how` / sync; `doctor` demoted |
-| Web — eng mode | Engineers | Visual map, confirm flows/decisions |
+| Web — eng mode | Engineers | Visual map, confirm features/decisions |
 | Web — product / suite | Product + leadership | Verify operation; no tooling guts |
+
+**Note:** "Surfaces" in this section refers to AppMap's user-facing interfaces. In the product lens of the map itself, "Surface" means a neighborhood or product area (e.g. Intake, Task management, Documents).
 
 ---
 
@@ -138,20 +145,20 @@ This pairs with criticality on flows: brakes where it matters, speed where it do
 
 | Product | Repo | Status |
 |---|---|---|
-| **Bloc** (first) | https://github.com/atralice/gb | `.map/` seed PR; primary dogfood |
-| **Deferred** | https://github.com/deferredinc/deferred | Later — user not ready to modify yet |
+| **Deferred** (primary examples) | https://github.com/deferredinc/deferred | Reference product for surfaces (Intake, Task management, Documents, Identification, Marketplace, Admin, Referral portal) |
+| **Bloc** | https://github.com/atralice/gb | Secondary dogfood |
 | **AppMap itself** | https://github.com/atralice/appmap | Spec + CLI |
 
-**Dogfood people:** Antonio + friend **Esteban** (also vibecoding) for multi-person dogfood beyond solo Bloc.
+**Dogfood people:** Antonio + friend **Esteban** (also vibecoding) for multi-person dogfood beyond solo work.
 
 ---
 
 ## Near-term roadmap (Antonio's priorities)
 
-1. **While building AppMap itself:** Bootstrap flows + product management of AppMap so the team dogfoods the product surface on AppMap itself.
-2. **Build the engineer part of the app:** Use it on **Bloc** (\`atralice/gb\`), which already has code.
+1. **While building AppMap itself:** Bootstrap features + product management of AppMap so the team dogfoods the product surface on AppMap itself.
+2. **Build the engineer part of the app:** Use it on **Bloc** and **Deferred** for real product examples.
 
-**Note on ordering:** PRODUCT dogfood comes first (AppMap managing AppMap's product), then engineering use on Bloc. This reflects that we need product management tooling before pure code navigation.
+**Note on ordering:** PRODUCT dogfood comes first (AppMap managing AppMap's product), then engineering use on real products. This reflects that we need product management tooling before pure code navigation.
 
 ---
 
@@ -159,8 +166,9 @@ This pairs with criticality on flows: brakes where it matters, speed where it do
 
 - Agent task using `map pack` uses fewer tokens / less rediscovery than cold explore  
 - Important decisions show up as documented + human-confirmed before they solidify in prod  
-- Owners can confirm inferred flows without wiki busywork  
-- Suite view answers “what’s critical and who’s on the hook?” without an eng tour  
+- Owners can confirm inferred features without wiki busywork  
+- Suite view answers "what's critical and who's on the hook?" without an eng tour  
+- Three lenses (product, implementation, control) feel distinct and useful
 - Lint-for-agents experiment shows a measurable win — or we drop it  
 - Token-point estimates correlate with actual agent spend well enough to prioritize (or we drop it)  
 
@@ -172,13 +180,13 @@ This pairs with criticality on flows: brakes where it matters, speed where it do
 
 | Input signals (examples) | Output |
 |---|---|
-| Map region(s) touched, flow criticality | Complexity / blast radius |
+| Map region(s) touched, feature criticality | Complexity / blast radius |
 | Pack size if `map pack` for that area | Baseline context tokens |
-| Similar past tasks’ actual token use | Calibrated prediction |
-| Lint/structure score of the region | “Agent-friendliness” discount or premium |
+| Similar past tasks' actual token use | Calibrated prediction |
+| Lint/structure score of the region | "Agent-friendliness" discount or premium |
 | Decision queue (important gates) | Human wait ≠ tokens, but blocks cost burn |
 
-**Uses:** pick low-token / high-value work first; flag “this ticket will burn 10×”; show suite dashboard spend by region; prove that better packs + lint *reduce* predicted and actual tokens.
+**Uses:** pick low-token / high-value work first; flag "this ticket will burn 10×"; show suite dashboard spend by region; prove that better packs + lint *reduce* predicted and actual tokens.
 
 **Status:** hypothesis — validate with logged agent runs on Bloc before building a predictor.
 
@@ -244,7 +252,7 @@ This pairs with criticality on flows: brakes where it matters, speed where it do
 
 **Meta observation:** This strategy conversation itself (2026-09-20 with Antonio) demonstrates a key challenge that AppMap should solve — product decisions from vibecoding talks must be recorded into durable map/docs.
 
-**Product flow to build:** Capturing strategy and product discussions into the map should be a first-class AppMap capability. We should dogfood this on AppMap itself.
+**Product capability to build:** Capturing strategy and product discussions into the map should be a first-class AppMap capability. We should dogfood this on AppMap itself.
 
 **Seed example:** Consider adding a `.map/decisions/` entry or product strategy log that captures talks like this one as structured decisions.
 
@@ -284,7 +292,7 @@ Product ideas captured from 2026-09-20 follow-up with Antonio. These are **open 
 
 **Why:** This conversation itself demonstrates the need — product ideas come up in strategy talks, agent runs, dogfooding, and need a place to land before being promoted to roadmap.
 
-**Candidate shape:** Lightweight capture (title, source, date); triage flow (keep/promote/reject); link to decisions when promoted.
+**Candidate shape:** Lightweight capture (title, source, date); triage decision (keep/promote/reject); link to decisions when promoted.
 
 **Status:** Idea / not committed. Also see `docs/IDEAS.md` for flat-file version.
 

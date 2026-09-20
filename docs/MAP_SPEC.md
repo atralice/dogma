@@ -10,7 +10,7 @@
 ## 1. Problem
 
 Coding agents ship faster than shared product understanding. Teams lose:
-- What the product is for and which flows exist
+- What the product is and what capabilities exist
 - Why choices were made
 - Who owns what
 - Which tools agents may use
@@ -20,29 +20,43 @@ Coding agents ship faster than shared product understanding. Teams lose:
 
 ---
 
-## 2. Who
+## 2. What AppMap Is
+
+**Agent-first map of a product in git.**
+
+Not a second Linear. Not a wiki. Agents `map pack` a slice; humans steer via control gates.
+
+### Three lenses (same graph, different entry)
+
+1. **Product lens** — what the product is / can do
+2. **Implementation lens** — how it's built + how agents may work in the repo
+3. **Control lens** — owners, criticality, jev human vs agent gates
+
+---
+
+## 3. Who
 
 | Persona | Day-1? | Job with the map |
 |---|---|---|
 | **Eng / technical founder** | ✓ | Navigate map, confirm decisions, get agent packs, see gaps |
-| **Coding agent** | ✓ | What's next, which skill/tool, flow+decision slice, patterns |
-| **Product** | Later | Flows, ownership, decisions, status — no DB/MCP guts |
+| **Coding agent** | ✓ | What's next, which skill/tool, feature+decision slice, patterns |
+| **Product** | Later | Features, ownership, decisions, status — no DB/MCP guts |
 | **Leadership / "suits"** | Later | Verify operation: owners, critical blind spots, what's shipping |
 
 **Primary day-1 buyer/user:** Eng lead, staff eng, technical founder.
 
 ---
 
-## 3. Jobs-to-be-done
+## 4. Jobs-to-be-done
 
 ### Job 1: Cheap, fast agent context
 **User:** Coding agent  
-**Job:** Get a small, high-signal slice of the codebase (flows, decisions, regions, allowed tools) instead of re-exploring everything.  
+**Job:** Get a small, high-signal slice of the codebase (features, decisions, regions, allowed tools) instead of re-exploring everything.  
 **Outcome:** Fewer tokens, faster tasks, on-pattern output.
 
 ### Job 2: Confirm what the product is
 **User:** Eng / technical founder  
-**Job:** See candidate flows (inferred or agent-suggested), confirm what's real, reject what's not.  
+**Job:** See candidate features (inferred or agent-suggested), confirm what's real, reject what's not.  
 **Outcome:** Humans stay the authority on "what we are building."
 
 ### Job 3: Lock decisions with evidence
@@ -57,41 +71,107 @@ Coding agents ship faster than shared product understanding. Teams lose:
 
 ### Job 5: Ownership + criticality
 **User:** Eng / technical founder, product  
-**Job:** Know who owns which flow/region, what's critical vs experimental.  
+**Job:** Know who owns which feature/region, what's critical vs experimental.  
 **Outcome:** Whiteboard pressure only on critical+owned; bus factor visible.
 
 ### Job 6: Mission control for leadership
 **User:** Product, leadership  
-**Job:** Verify operation without asking eng for a tour — flows, owners, blind spots, what's shipping.  
+**Job:** Verify operation without asking eng for a tour — features, owners, blind spots, what's shipping.  
 **Outcome:** Calm dashboard view, not technical guts.
 
 ---
 
-## 4. Concepts
+## 5. Product Lens — Core Concepts
 
-### Flow
-**What:** A product capability or user journey. NOT team rituals, NOT repo folders.
+### Surface
+**What:** Neighborhood or product area you enter. A logical grouping of related features.
 
-**Examples (canonical):**
-- "Checkout" — user places order; charge happens async
-- "Disbursements" — pay sellers weekly
-- "Preview deploys" — every PR gets a live URL
+**Examples (deferred product context):**
+- Intake
+- Task management
+- Documents
+- Identification
+- Marketplace
+- Admin
+- Referral portal
 
-**NOT flows:**
-- "Sprint planning"
-- "Deploy to staging" (unless that IS the product)
-- "src/payments/"
-
-**Lifecycle:**
-- `candidate` — inferred or agent-suggested; not confirmed
-- `confirmed` — owner stamped it as real
-- `deprecated` — product dropped this; keep for history
-
-**Acceptance criteria:** See §5.
+**Purpose:** Organization and entry point into the product map. Surfaces are NOT the primary unit of work — Features are.
 
 ---
 
-### Decision
+### Feature
+**What:** Shippable capability on a surface. The primary product noun.
+
+**Fields (conceptual):**
+- **status** — idea | shaping | building | live | iterating | deprecated (or similar lifecycle)
+- **phases** — optional; stages within feature development
+- **dependencies** — links to other features/surfaces
+- **owners** — who owns this
+- **Linear link-outs** — never duplicate backlog; link to Linear for tickets/projects/initiatives
+
+**Key principle:** Features are what the product can do. Linear is the tracker of record; AppMap links out, never duplicates.
+
+**NOT features:**
+- Team rituals ("Sprint planning")
+- Infrastructure-only work (unless that IS the product)
+- Code folders ("src/payments/")
+
+---
+
+### Journey / Steps
+**What:** Optional under Feature. NOT a primary noun.
+
+User journeys and steps exist as supporting detail to describe how a feature works, but they are not the organizing principle.
+
+**Relationship:** Feature → optional journey → steps
+
+---
+
+## 6. Implementation Lens — Day-1 Node Types (Locked)
+
+The implementation lens shows how the product is built and how agents may work in the repo.
+
+### Day-1 core nodes (6 types):
+1. **Skills catalog** — documented agent skills
+2. **Tooling** — CLI / MCP / scripts
+3. **Env catalog** — names + purpose + where set (NEVER values)
+4. **Integrations** — third-party services
+5. **Quality gates** — lint, tests, CI checks
+6. **Thin items:**
+   - Job runners
+   - Deploy/preview targets
+   - Design-surface ownership
+
+### Also retained:
+- **Regions/components** — code organization
+- **Patterns/ADRs** — as linked implementation objects
+
+### Explicitly OUT:
+- **Deep docs** — link-only; not embedded
+- **Secrets/values** — OUT forever; only catalog existence and purpose
+
+**Key principle:** Show tooling readiness and caps; never store secret values.
+
+---
+
+## 7. Control Lens — Governance
+
+The control lens shows who decides, what matters, and where humans must review.
+
+### Core elements:
+- **Owners** — who owns features, surfaces, regions
+- **Criticality** — critical | standard | experimental
+- **Decisions with jev stubs** — importance scoring + human vs agent gates
+- **ADRs** — architecture decision records linked to decisions
+
+**Key principle:** Human gates on consequential decisions; agents move fast on safe decisions; always document.
+
+---
+
+## 8. Decision Model (Cross-Lens)
+
+Decisions appear in the control lens but affect all lenses.
+
 **What:** Exactly one locked choice per record. A decision has:
 - ONE chosen option
 - Zero or more rejected alternatives
@@ -106,40 +186,33 @@ Coding agents ship faster than shared product understanding. Teams lose:
 - `confirmed` — locked
 - `superseded` — replaced by newer decision
 
-**Acceptance criteria:** See §5.
-
 ---
 
-### Ideas
-**What:** Open product suggestions not yet promoted to roadmap.
+## 9. Acceptance Criteria (Fields as Product Requirements)
 
-**Where:** `docs/IDEAS.md` (flat file) until promoted.
-
-**NOT in `.map/decisions/`:** Ideas are not decisions. Promote an idea → mint a decision when chosen.
-
----
-
-## 5. Acceptance criteria (fields as product requirements)
-
-### Flow fields (required)
+### Feature fields (required)
 
 | Field | Type | Product requirement |
 |---|---|---|
 | `id` | slug | Stable identifier; lowercase-hyphen; do not change after confirm |
 | `title` | string | Human-readable name (e.g. "Checkout") |
-| `what` | text | Short — what this flow does |
+| `what` | text | Short — what this feature does |
 | `why` | text | Short — why it exists / business reason |
-| `status` | enum | `candidate` \| `confirmed` \| `deprecated` |
+| `status` | enum | `idea` \| `shaping` \| `building` \| `live` \| `iterating` \| `deprecated` (or similar) |
 | `criticality` | enum | `critical` \| `standard` \| `experimental` |
 | `owners` | list | GitHub usernames or team slugs |
-| `steps` | list | Stable step ids (lowercase-hyphen); order matters; machine-readable |
-| `regions` | list | Region ids this flow touches |
+| `surface` | string | Surface id this feature belongs to |
+| `regions` | list | Region ids this feature touches |
 
 **Optional fields:**
-- `assumptions` — open questions / unvalidated beliefs about this flow
-- `evidence` — links to PRs/commits where flow was built
+- `phases` — development phases for this feature
+- `dependencies` — links to other features
+- `steps` — stable step ids if journey detail is needed (lowercase-hyphen; order matters)
+- `assumptions` — open questions / unvalidated beliefs
+- `linear_refs` — links to Linear issues/projects/initiatives (never duplicate backlog)
+- `evidence` — links to PRs/commits where feature was built
 
-**Examples of good `steps`:**
+**Examples of good `steps` (when used):**
 ```yaml
 steps:
   - cart
@@ -149,6 +222,21 @@ steps:
 ```
 
 **Examples of BAD `steps`:** prose paragraphs, changing ids, UUIDs.
+
+---
+
+### Surface fields (required)
+
+| Field | Type | Product requirement |
+|---|---|---|
+| `id` | slug | Stable identifier; lowercase-hyphen |
+| `title` | string | Human-readable name (e.g. "Task Management") |
+| `what` | text | Short — what this surface area covers |
+| `owners` | list | GitHub usernames or team slugs |
+
+**Optional fields:**
+- `features` — list of feature ids on this surface
+- `criticality` — inherited from features or set at surface level
 
 ---
 
@@ -163,8 +251,8 @@ steps:
 | `alternatives` | list | Other options considered (short strings) |
 | `rationale` | text | Why chosen, why alternatives rejected (can be multi-line) |
 | `assumptions` | list | Unvalidated beliefs; each has `text` + `status` (`confirmed` \| `inferred`) |
-| `subjects` | list | What this decision affects: `flow:<id>`, `region:<id>`, or omit if workspace-wide |
-| `scope` | enum | `flow` \| `region` \| `workspace` (use `workspace` for product/architecture-wide) |
+| `subjects` | list | What this decision affects: `feature:<id>`, `surface:<id>`, `region:<id>`, or omit if workspace-wide |
+| `scope` | enum | `feature` \| `surface` \| `region` \| `workspace` |
 | `importance` | object | `{jev: float, gate: "human" \| "agent"}` — jev = 0–1; gate = who decided |
 | `decided_by` | object | `{actor: "human" \| "agent", who: string}` — who = GitHub username or agent run id |
 | `evidence` | list | Links to PRs, commits, conversations, docs; each has `type` + `ref` |
@@ -177,7 +265,7 @@ steps:
 1. **Atomic decisions:** ONE chosen, not "we decided A and B and C" — split into multiple decision records.
 2. **Importance gating:** If `importance.jev > threshold` (user-set), then `importance.gate` MUST be `human`. Product does not define threshold or jev ML; architect/eng does.
 3. **Meetings → many decisions:** A single strategy talk may produce 5–10 decision records, not one.
-4. **Subjects = flows/regions OR workspace:** Don't leave empty if it's flow/region-specific. Use `workspace` for product-wide calls.
+4. **Subjects = features/surfaces/regions OR workspace:** Don't leave empty if specific. Use `workspace` for product-wide calls.
 
 **Example structure (product intent):**
 ```yaml
@@ -194,8 +282,8 @@ assumptions:
   - text: Webhooks arrive in order
     status: inferred
 subjects:
-  - flow:checkout
-scope: flow
+  - feature:checkout
+scope: feature
 importance:
   jev: 0.8
   gate: human
@@ -210,7 +298,24 @@ decided_at: 2026-09-15
 
 ---
 
-## 6. Constraints (architect-locked, treat as given)
+## 10. Implementation Lens — Environment Catalog Policy
+
+**What goes in the env catalog:**
+- Environment variable names (e.g. `DATABASE_URL`)
+- Purpose of each variable
+- Where it should be set (local dev, staging, prod)
+
+**NEVER in the map:**
+- Actual secret values
+- Credentials
+- API keys
+- Connection strings with embedded passwords
+
+**Key principle:** Document existence and purpose; enforcement happens on the machine.
+
+---
+
+## 11. Storage & Source of Truth (Architect-Locked)
 
 These are product-locked; architect implements but does not change:
 
@@ -223,20 +328,27 @@ These are product-locked; architect implements but does not change:
 3. **Agents read via `map pack`**  
    CLI command emits a token-budgeted slice. Not "read all YAMLs yourself."
 
-4. **Prefer CLI writes**  
-   `map` CLI for adding/updating flows/decisions. Web UI can write later, but CLI is day-1.
+4. **Pack keys off feature or surface** (+ linked implementation/control)  
+   Example: `map pack feature:checkout` returns feature detail + linked decisions + touched regions + allowed tools.
 
-5. **Canonical examples on `main`**  
-   - Flow: `checkout` (checkout.yaml)
-   - Decision: `checkout-queue` (checkout-queue.yaml)
-   - NOT the strategy mega-files from this PR branch (architect rewrites)
+5. **Prefer CLI writes**  
+   `map` CLI for adding/updating features/decisions. Web UI can write later, but CLI is day-1.
 
 6. **Harness-agnostic**  
    Any agent (Claude Code, Codex, Cursor, Grok, custom) uses the same `.map/` + CLI.
 
 ---
 
-## 7. Out of scope (do not build)
+## 12. Reference Products for Examples
+
+- **Deferred** — primary example product for dogfooding surfaces and features
+- **Bloc** — secondary dogfood product (later)
+
+**Note:** Canonical examples use Deferred product areas like Intake, Task management, Documents, etc.
+
+---
+
+## 13. Out of Scope (Do Not Build)
 
 Product explicitly descopes:
 
@@ -247,15 +359,18 @@ Product explicitly descopes:
 - **Lint-for-agents** — nice-to-have / future (see `docs/IDEAS.md`)
 - **Replacing Linear/Jira** — not a tracker of record; integrates later
 - **Full Sentry/observability panels** — map links to Sentry; not embedded
+- **Inventing YAML schema** — product documents; architect owns schema
+- **Rewriting `.map/` seed** — architect owns
+- **Building CLI** — product specs; architect/eng builds
 
 ---
 
-## 8. Success criteria (product acceptance)
+## 14. Success Criteria (Product Acceptance)
 
 Ship when:
 
 1. **`map pack` usable by an agent**  
-   CLI reads `.map/`, emits flow+decision slice, agent uses it without re-exploring repo.
+   CLI reads `.map/`, emits feature+decision slice, agent uses it without re-exploring repo.
 
 2. **Decisions are atomic**  
    One chosen per record. Strategy talk = many small decisions, not one YAML blob.
@@ -263,38 +378,44 @@ Ship when:
 3. **jev + gate stubbed**  
    `importance.jev` and `importance.gate` fields exist; values can be manual/placeholder. ML scoring = later.
 
-4. **Flows are product capabilities**  
+4. **Features are product capabilities**  
    NOT folders, NOT team rituals. "Checkout" yes, "Sprint planning" no.
 
-5. **Strategy talk documented correctly**  
-   Conversations like "2026-09-20 with Antonio" mint multiple atomic decisions + update docs. NOT one mega-decision YAML.
+5. **Three lenses clear**  
+   Product, implementation, control lenses are distinct and documented.
 
-6. **Canonical examples clean**  
-   `checkout.yaml` + `checkout-queue.yaml` on main are exemplars. This PR's strategy files = non-canonical (architect rewrites).
+6. **Surfaces as entry points**  
+   Features belong to surfaces; surfaces organize the product map.
+
+7. **Implementation day-1 six**  
+   Skills, tooling, env catalog, integrations, quality gates, thin items are documented.
+
+8. **Secrets policy explicit**  
+   Never store values; catalog names and purpose only.
 
 ---
 
-## 9. Open questions (real product unknowns)
+## 15. Open Questions (Real Product Unknowns)
 
 | Question | Status | Owner |
 |---|---|---|
-| What is the **first Bloc flow** to model? | Open | Antonio + architect during Bloc dogfood |
+| What are the **first Deferred surfaces** to model? | Open | Antonio + architect during dogfood |
 | What **exact jev threshold** (0–1) do we dogfood with? | Open | Antonio during dogfood; tune later |
-| Do we need **sub-flows** or keep flat steps? | Open | Architect + dogfood; prefer simple first |
-| How do **inferred vs confirmed** flow statuses transition? | Open | Architect + product on first inferred flow |
+| Do we need **phases** within features? | Open | Architect + product; defer complexity if not needed |
+| How do **inferred vs confirmed** feature statuses transition? | Open | Architect + product on first inferred feature |
 
 **Not product questions (architect owns):**
 - File format (YAML vs Markdown vs mix)
-- Directory depth (`.map/flows/*.yaml` vs `.map/flows/checkout/*.yaml`)
-- CLI argument syntax (`map pack <flow>` vs `map pack --flow=checkout`)
+- Directory depth (`.map/features/*.yaml` vs `.map/surfaces/intake/*.yaml`)
+- CLI argument syntax (`map pack feature:checkout` vs `map pack --feature=checkout`)
 
 ---
 
-## 10. Handoff
+## 16. Handoff
 
 ### Architect owns
-1. **SCHEMA ADR** — define exact YAML/Markdown schema for flows, decisions, regions, ownership, criticality
-2. **Rewrite `.map/` seed** — replace this PR's non-canonical strategy examples with clean `checkout` + `checkout-queue`
+1. **SCHEMA ADR** — define exact YAML/Markdown schema for surfaces, features, decisions, regions, ownership, criticality, implementation nodes
+2. **Rewrite `.map/` seed** — replace non-canonical examples with clean Deferred examples (surfaces, features, decisions)
 3. **CLI skeleton** — `map pack` stub (read, slice, emit)
 4. **Validation** — schema checks, required fields, stable ids
 
@@ -304,14 +425,15 @@ Ship when:
 - `docs/MAP_SPEC.md` — this spec
 - `SPEC.md` — technical spec (architect updates as needed)
 
-### Non-canonical seed (temporary)
-The `.map/decisions/2026-09-20-strategy-lock.yaml` and `.map/flows/appmap-product.yaml` on this PR branch are **non-canonical** pending architect rewrite. They demonstrate the product intent but do not match the final schema. Architect will replace with clean examples.
+### Schema delta note
+This product spec locks the model (surfaces, features, three lenses, implementation day-1 six, secrets policy). Architect translates to schema and rewrites `.map/` seed accordingly.
 
 ---
 
 ## References
 
-- [`SCHEMA.md`](./SCHEMA.md) — Complete schema documentation with storage architecture, field definitions, and examples
 - [`PRODUCT.md`](./PRODUCT.md) — product brief, pitch, competitive
 - [`IDEAS.md`](./IDEAS.md) — ideas inbox (KPI, ideas surface)
 - [`SPEC.md`](../SPEC.md) — technical milestones, architecture, deploy
+
+**Note:** `SCHEMA.md` is architect-owned; product does not edit.
