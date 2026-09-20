@@ -120,6 +120,25 @@ This pairs with criticality on flows: brakes where it matters, speed where it do
 - Owners can confirm inferred flows without wiki busywork  
 - Suite view answers “what’s critical and who’s on the hook?” without an eng tour  
 - Lint-for-agents experiment shows a measurable win — or we drop it  
+- Token-point estimates correlate with actual agent spend well enough to prioritize (or we drop it)  
+
+---
+
+## Hypothesis: token-pointing tickets
+
+**Idea:** Estimate work in **predicted token consumption** (and $), not story points / hours. Use that to prioritize, batch, and cut agent spend.
+
+| Input signals (examples) | Output |
+|---|---|
+| Map region(s) touched, flow criticality | Complexity / blast radius |
+| Pack size if `map pack` for that area | Baseline context tokens |
+| Similar past tasks’ actual token use | Calibrated prediction |
+| Lint/structure score of the region | “Agent-friendliness” discount or premium |
+| Decision queue (important gates) | Human wait ≠ tokens, but blocks cost burn |
+
+**Uses:** pick low-token / high-value work first; flag “this ticket will burn 10×”; show suite dashboard spend by region; prove that better packs + lint *reduce* predicted and actual tokens.
+
+**Status:** hypothesis — validate with logged agent runs on Bloc before building a predictor.
 
 ---
 
