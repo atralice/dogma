@@ -19,9 +19,31 @@ export function doctorCommand(options: { repoPath?: string }): void {
     // Check map structure
     console.log(chalk.bold('Map Structure:'));
     console.log(chalk.green(`  ✓ Config: ${data.config.name} (version ${data.config.version})`));
-    console.log(chalk.green(`  ✓ Flows: ${data.flows.size}`));
-    console.log(chalk.green(`  ✓ Decisions: ${data.decisions.size}`));
-    console.log(chalk.green(`  ✓ Regions: ${data.regions.size}`));
+    
+    const flowStats = loader.loadStats.flows;
+    const flowIssues = flowStats.failed + flowStats.duplicates + flowStats.missingIds;
+    if (flowIssues > 0) {
+      console.log(chalk.yellow(`  ⚠ Flows: ${data.flows.size} (${flowStats.failed} failed, ${flowStats.duplicates} duplicate, ${flowStats.missingIds} missing id)`));
+    } else {
+      console.log(chalk.green(`  ✓ Flows: ${data.flows.size}`));
+    }
+    
+    const decisionStats = loader.loadStats.decisions;
+    const decisionIssues = decisionStats.failed + decisionStats.duplicates + decisionStats.missingIds;
+    if (decisionIssues > 0) {
+      console.log(chalk.yellow(`  ⚠ Decisions: ${data.decisions.size} (${decisionStats.failed} failed, ${decisionStats.duplicates} duplicate, ${decisionStats.missingIds} missing id)`));
+    } else {
+      console.log(chalk.green(`  ✓ Decisions: ${data.decisions.size}`));
+    }
+    
+    const regionStats = loader.loadStats.regions;
+    const regionIssues = regionStats.failed + regionStats.duplicates + regionStats.missingIds;
+    if (regionIssues > 0) {
+      console.log(chalk.yellow(`  ⚠ Regions: ${data.regions.size} (${regionStats.failed} failed, ${regionStats.duplicates} duplicate, ${regionStats.missingIds} missing id)`));
+    } else {
+      console.log(chalk.green(`  ✓ Regions: ${data.regions.size}`));
+    }
+    
     console.log(chalk.green(`  ✓ Ownership entries: ${data.ownership.length}`));
     console.log(chalk.green(`  ✓ Criticality entries: ${data.criticality.length}`));
 
@@ -59,12 +81,21 @@ export function doctorCommand(options: { repoPath?: string }): void {
     // Summary
     console.log(chalk.bold('\nSummary:'));
     
-    if (cliGaps.length === 0) {
+    const totalIssues = flowIssues + decisionIssues + regionIssues;
+    const hasLoadErrors = totalIssues > 0;
+    
+    if (cliGaps.length === 0 && !hasLoadErrors) {
       console.log(chalk.green('  ✓ All declared CLIs are available'));
+      console.log(chalk.green('  ✓ No file load errors'));
       process.exit(0);
     } else {
-      console.log(chalk.red(`  ✗ ${cliGaps.length} CLI(s) missing`));
-      console.log(chalk.dim(`    Missing: ${cliGaps.join(', ')}`));
+      if (hasLoadErrors) {
+        console.log(chalk.red(`  ✗ ${totalIssues} file load issue(s) detected`));
+      }
+      if (cliGaps.length > 0) {
+        console.log(chalk.red(`  ✗ ${cliGaps.length} CLI(s) missing`));
+        console.log(chalk.dim(`    Missing: ${cliGaps.join(', ')}`));
+      }
       process.exit(1);
     }
   } catch (error) {

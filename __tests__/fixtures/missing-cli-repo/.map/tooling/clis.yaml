@@ -1,0 +1,4 @@
+- name: this-cli-definitely-does-not-exist-xyz123
+  kind: cli
+  requires_caps: []
+  install_hint: This CLI should not exist

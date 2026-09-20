@@ -218,6 +218,11 @@ function printAllowedTools(role: string, data: AppMapData, loader: MapLoader): v
   console.log(`## Allowed Tools for Role: ${role}\n`);
   console.log(`**Capabilities:** ${caps.join(', ')}\n`);
   
+  // NOTE: SPEC §7.3 requires "exit non-zero when required caps missing for a pack that needs them"
+  // but Flow and Region currently have no `requires_caps` field in the schema. This enforcement
+  // is DEFERRED pending product/schema decision to add `requires_caps[]` to Flow/Region types.
+  // Currently, we only filter CLIs by caps, but cannot enforce flow/region-level cap requirements.
+  
   const allowedCLIs = data.clis.filter(cli => 
     cli.requires_caps.length === 0 || 
     cli.requires_caps.every(cap => caps.includes(cap))

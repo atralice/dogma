@@ -4,6 +4,8 @@ import * as path from 'path';
 
 const CLI_PATH = path.join(process.cwd(), 'dist', 'cli.js');
 const TEST_REPO = path.join(process.cwd(), '__tests__', 'fixtures', 'test-repo');
+const MISSING_CLI_REPO = path.join(process.cwd(), '__tests__', 'fixtures', 'missing-cli-repo');
+const BROKEN_REPO = path.join(process.cwd(), '__tests__', 'fixtures', 'broken-repo');
 const EVIL_REPO = path.join(process.cwd(), '__tests__', 'fixtures', 'evil-repo');
 const MARKER_FILE = '/tmp/appmap-test-PWNED';
 
@@ -22,21 +24,41 @@ describe('CLI Commands', () => {
     }
   });
 
+  afterAll(() => {
+    // Clean up marker file and evil repo
+    if (fs.existsSync(MARKER_FILE)) {
+      fs.unlinkSync(MARKER_FILE);
+    }
+    if (fs.existsSync(EVIL_REPO)) {
+      fs.rmSync(EVIL_REPO, { recursive: true, force: true });
+    }
+  });
+
   describe('map doctor', () => {
-    it('should exit successfully or report missing CLIs', () => {
-      // gh is typically available; psql may not be
+    it('should exit 1 when CLIs are missing', () => {
       try {
-        const result = execFileSync('node', [CLI_PATH, 'doctor', '-p', TEST_REPO], {
+        execFileSync('node', [CLI_PATH, 'doctor', '-p', MISSING_CLI_REPO], {
           encoding: 'utf8',
           stdio: ['pipe', 'pipe', 'pipe'],
         });
-        // If successful, should contain structure
-        expect(result).toContain('AppMap Doctor');
-        expect(result).toContain('Map Structure');
+        fail('Should have exited with error');
       } catch (error: any) {
-        // If it fails, should be because CLIs are missing
         expect(error.status).toBe(1);
         expect(error.stdout).toContain('missing');
+        expect(error.stdout).toContain('this-cli-definitely-does-not-exist-xyz123');
+      }
+    });
+
+    it('should exit 1 on broken map files', () => {
+      try {
+        execFileSync('node', [CLI_PATH, 'doctor', '-p', BROKEN_REPO], {
+          encoding: 'utf8',
+          stdio: ['pipe', 'pipe', 'pipe'],
+        });
+        fail('Should have exited with error');
+      } catch (error: any) {
+        expect(error.status).toBe(1);
+        expect(error.stdout).toContain('file load issue');
       }
     });
 

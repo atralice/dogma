@@ -1,0 +1,4 @@
+id: valid-flow
+title: Duplicate ID
+what: This has the same ID as valid.yaml
+why: For testing duplicates

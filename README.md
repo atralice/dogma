@@ -88,6 +88,8 @@ Options:
 - `--role <role>` — Show capabilities and allowed CLIs for this role
 - `--repo-path <path>` — Path to repo root (default: current directory)
 
+**Note:** SPEC §7.3 requires `map pack` to exit non-zero when required caps are missing for a pack target. However, Flow and Region types currently have no `requires_caps` field in the schema. This enforcement is **deferred** pending a product/schema decision to add `requires_caps[]` to Flow/Region. Currently, the CLI filters CLIs by role capabilities but cannot enforce flow/region-level capability requirements.
+
 #### `map whoowns [subject]`
 
 Show ownership and criticality for a subject (flow or region). If no subject is provided, lists all ownership.

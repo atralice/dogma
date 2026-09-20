@@ -13,17 +13,27 @@ import type {
   CLI,
 } from '../types.js';
 
-interface LoadResult<T> {
-  items: Map<string, T>;
-  errors: string[];
-  warnings: string[];
+export interface LoadStats {
+  failed: number;
+  duplicates: number;
+  missingIds: number;
 }
 
 export class MapLoader {
   private mapDir: string;
+  public loadStats: {
+    flows: LoadStats;
+    decisions: LoadStats;
+    regions: LoadStats;
+  };
 
   constructor(repoRoot: string = process.cwd()) {
     this.mapDir = path.join(repoRoot, '.map');
+    this.loadStats = {
+      flows: { failed: 0, duplicates: 0, missingIds: 0 },
+      decisions: { failed: 0, duplicates: 0, missingIds: 0 },
+      regions: { failed: 0, duplicates: 0, missingIds: 0 },
+    };
   }
 
   exists(): boolean {
@@ -37,9 +47,9 @@ export class MapLoader {
 
     return {
       config: this.loadConfig(),
-      flows: this.loadDir<Flow>('flows'),
-      decisions: this.loadDir<Decision>('decisions'),
-      regions: this.loadDir<Region>('regions'),
+      flows: this.loadDir<Flow>('flows', this.loadStats.flows),
+      decisions: this.loadDir<Decision>('decisions', this.loadStats.decisions),
+      regions: this.loadDir<Region>('regions', this.loadStats.regions),
       ownership: this.loadOwnership(),
       criticality: this.loadCriticality(),
       caps: this.loadCaps(),
@@ -53,15 +63,19 @@ export class MapLoader {
       throw new Error(`Required file not found: ${filePath}`);
     }
     const content = fs.readFileSync(fullPath, 'utf8');
+    
+    let result: any;
     try {
-      const result = yaml.load(content);
-      if (result === null) {
-        throw new Error(`File is empty or contains only comments: ${filePath}`);
-      }
-      return result as T;
+      result = yaml.load(content);
     } catch (error) {
       throw new Error(`Failed to parse ${filePath}: ${error instanceof Error ? error.message : String(error)}`);
     }
+    
+    if (result === null) {
+      throw new Error(`File is empty or contains only comments: ${filePath}`);
+    }
+    
+    return result as T;
   }
 
   private loadYamlOptional<T>(filePath: string, defaultValue: T): T {
@@ -86,10 +100,9 @@ export class MapLoader {
     return this.loadYaml<AppMapConfig>('appmap.yaml');
   }
 
-  private loadDir<T extends { id: string }>(dirName: string): Map<string, T> {
+  private loadDir<T extends { id: string }>(dirName: string, stats: LoadStats): Map<string, T> {
     const dirPath = path.join(this.mapDir, dirName);
     const items = new Map<string, T>();
-    const seenIds = new Set<string>();
 
     if (!fs.existsSync(dirPath)) {
       return items;
@@ -104,17 +117,19 @@ export class MapLoader {
         
         if (!item || typeof item !== 'object' || !('id' in item) || !item.id) {
           console.warn(`Warning: ${filePath} missing required 'id' field, skipping`);
+          stats.missingIds++;
           continue;
         }
 
-        if (seenIds.has(item.id)) {
+        if (items.has(item.id)) {
           console.warn(`Warning: Duplicate id '${item.id}' in ${filePath}, overwriting previous entry`);
+          stats.duplicates++;
         }
 
-        seenIds.add(item.id);
         items.set(item.id, item);
       } catch (error) {
         console.warn(`Warning: Failed to load ${filePath}: ${error instanceof Error ? error.message : String(error)}`);
+        stats.failed++;
       }
     }
 
@@ -122,19 +137,39 @@ export class MapLoader {
   }
 
   private loadOwnership(): Ownership[] {
-    return this.loadYamlOptional<Ownership[]>('ownership.yaml', []);
+    const result = this.loadYamlOptional<Ownership[]>('ownership.yaml', []);
+    if (!Array.isArray(result)) {
+      console.warn('Warning: ownership.yaml is not an array, using default');
+      return [];
+    }
+    return result;
   }
 
   private loadCriticality(): Criticality[] {
-    return this.loadYamlOptional<Criticality[]>('criticality.yaml', []);
+    const result = this.loadYamlOptional<Criticality[]>('criticality.yaml', []);
+    if (!Array.isArray(result)) {
+      console.warn('Warning: criticality.yaml is not an array, using default');
+      return [];
+    }
+    return result;
   }
 
   private loadCaps(): CapabilityConfig {
-    return this.loadYamlOptional<CapabilityConfig>('tooling/caps.yaml', { roles: {} });
+    const result = this.loadYamlOptional<CapabilityConfig>('tooling/caps.yaml', { roles: {} });
+    if (!result || typeof result !== 'object' || !('roles' in result) || typeof result.roles !== 'object') {
+      console.warn('Warning: caps.yaml missing roles object, using default');
+      return { roles: {} };
+    }
+    return result;
   }
 
   private loadCLIs(): CLI[] {
-    return this.loadYamlOptional<CLI[]>('tooling/clis.yaml', []);
+    const result = this.loadYamlOptional<CLI[]>('tooling/clis.yaml', []);
+    if (!Array.isArray(result)) {
+      console.warn('Warning: clis.yaml is not an array, using default');
+      return [];
+    }
+    return result;
   }
 
   findOwnership(subject: string, data: AppMapData): Ownership | undefined {
