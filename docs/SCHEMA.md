@@ -261,7 +261,7 @@ vars:
 
 ### Decision
 
-A **Decision** is an atomic record of a choice made for a feature, surface, region, or workspace.
+A **Decision** is an atomic record of a choice made for a feature, surface, zone, or workspace.
 
 **File:** `.map/decisions/<id>.yaml`
 
@@ -277,7 +277,7 @@ A **Decision** is an atomic record of a choice made for a feature, surface, regi
 | `assumption` | object | | Optional assumption with status |
 | `evidence` | object[] | | Evidence (PR links, commits, notes) |
 
-**Note:** Scope is derived from the subjects prefix (`feature:`, `surface:`, `region:`, or `workspace`).
+**Note:** Scope is derived from the subjects prefix (`feature:`, `surface:`, `zone:`, or `workspace`).
 
 **Subject format:**
 
@@ -450,7 +450,7 @@ When agents or CLI tools pack context (e.g., `map pack feature:map-pack`), they 
 CLI validation (`map validate`) checks:
 
 - Schema version matches files present
-- All refs resolve (surface in feature, region in feature.regions, etc.)
+- All refs resolve (surface in feature, zone in feature.zones, etc.)
 - Required fields present
 - Subject format valid
 - No orphaned files
