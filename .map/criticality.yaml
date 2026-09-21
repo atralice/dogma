@@ -1,8 +1,22 @@
-- subject: feature:checkout
+- subject: feature:map-validate
   level: critical
-- subject: surface:checkout
+- subject: feature:map-pack
   level: critical
-- subject: feature:demo-sandbox
-  level: experimental
-- subject: region:orders-svc
+- subject: feature:map-whoowns
+  level: standard
+- subject: feature:surface-feature-model
+  level: standard
+- subject: feature:zone-model
+  level: standard
+- subject: feature:jev-gates
+  level: standard
+- subject: feature:github-sync
+  level: standard
+- subject: zone:cli
   level: critical
+- subject: zone:docs
+  level: standard
+- subject: zone:map-files
+  level: critical
+- subject: zone:github
+  level: standard

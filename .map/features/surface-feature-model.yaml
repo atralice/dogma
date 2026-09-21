@@ -1,0 +1,8 @@
+id: surface-feature-model
+surface: map-authoring
+title: Surface & Feature Model
+what: Schema v2 product lens - Surfaces group Features; Features are shippable capabilities with status
+status: shipped
+owners: [atralice]
+zones: [docs, map-files]
+depends_on: []

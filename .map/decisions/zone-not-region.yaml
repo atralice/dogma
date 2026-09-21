@@ -1,0 +1,19 @@
+id: zone-not-region
+subjects: [workspace, feature:zone-model, feature:surface-feature-model]
+status: confirmed
+chosen: "Zone" as the term for technical components
+rejected: "Region" as the term for technical components
+why_chosen: |
+  Clearer semantics — "zone" implies bounded technical area (service zone, package zone, 3rd-party zone).
+  Avoids geographic confusion — "region" overloaded in cloud/infra contexts (AWS regions, edge regions).
+  Aligns with feature zones field — natural to say "this feature touches these zones" rather than "regions".
+  Separates product (surfaces/features) from implementation (zones) cleanly.
+why_rejected: |
+  "Region" was the initial term but caused confusion with cloud infrastructure regions.
+  Less clear boundary semantics — region feels broader/fuzzier than zone.
+assumption:
+  text: "Zone" is sufficiently clear and unambiguous for technical components. CLI and tooling will adopt zone terminology consistently.
+  status: confirmed
+evidence:
+  - type: note
+    ref: "Schema v3 renames region→zone across all .map/ files, SCHEMA.md, and validation. Breaks schema v2; requires CLI update in PR #5."

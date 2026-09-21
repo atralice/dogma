@@ -1,0 +1,8 @@
+id: zone-model
+surface: map-authoring
+title: Zone Model
+what: Implementation lens component model - zones are technical components (package, service, db, 3p)
+status: building
+owners: [atralice]
+zones: [docs, map-files]
+depends_on: []

@@ -1,8 +1,8 @@
-# AppMap Schema v2
+# AppMap Schema v3
 
-**Version:** 2  
+**Version:** 3  
 **Status:** Current  
-**Date:** 2026-09-20
+**Date:** 2026-09-21
 
 ---
 
@@ -13,7 +13,7 @@ AppMap uses a **text-file source of truth** under `.map/` in your product reposi
 The schema organizes your map into three conceptual **lenses** (views of the same data):
 
 1. **Product lens** — what you're building (Surfaces, Features)
-2. **Implementation lens** — how it's built (Regions, Patterns, Tooling)
+2. **Implementation lens** — how it's built (Zones, Patterns, Tooling)
 3. **Control lens** — who decides, owns, and gates what (Decisions, Ownership, Criticality)
 
 These are **documentation/linking concepts**, not separate databases. One source-of-truth tree; objects link across lenses via subjects and refs.
@@ -25,7 +25,7 @@ These are **documentation/linking concepts**, not separate databases. One source
 Workspace schema version is declared in `.map/appmap.yaml`:
 
 ```yaml
-schema_version: 2
+schema_version: 3
 name: your-product
 github: org/repo
 modes:
@@ -34,7 +34,9 @@ modes:
   - dashboard
 ```
 
-**Breaking change from v1:** Flow is no longer the primary product object. Surface and Feature are now primary in the product lens.
+**Breaking changes:**
+- **v1 → v2:** Flow is no longer the primary product object. Surface and Feature are now primary in the product lens.
+- **v2 → v3:** Region renamed to Zone throughout. Directory `regions/` → `zones/`, field `regions` → `zones`, subject prefix `region:` → `zone:`.
 
 ---
 
@@ -51,7 +53,7 @@ modes:
     <id>.yaml
   
   # Implementation lens
-  regions/                 # components, services, packages, 3rd parties
+  zones/                   # components, services, packages, 3rd parties
     <id>.yaml
   patterns/                # architectural patterns (non-decision guidance)
     <id>.md
@@ -126,7 +128,7 @@ A **Feature** is a shippable capability within a Surface. Features are the prima
 | `owners` | string[] | ✓ | GitHub logins of owners |
 | `linear_links` | string[] | | Linear issue URLs or IDs |
 | `journey` | object | | Optional: inline steps object only (no pointer) |
-| `regions` | string[] | | Region IDs this feature touches |
+| `zones` | string[] | | Zone IDs this feature touches |
 
 **Note:** Criticality is stored in `.map/criticality.yaml`, not inline in features.
 
@@ -141,23 +143,16 @@ journey:
     - confirm_or_fail
 ```
 
-**Example:** `.map/features/checkout.yaml`
+**Example:** `.map/features/map-pack.yaml`
 
 ```yaml
-id: checkout
-surface: checkout
-title: Order Placement
-what: User places an order; charge happens asynchronously
-why: Order should stand even if the payment provider is down
-status: shipped
+id: map-pack
+surface: cli
+title: Map Pack
+what: CLI command to pack context for a feature, surface, or zone into a token-budgeted slice
+status: building
 owners: [atralice]
-journey:
-  steps:
-    - cart
-    - payment_method
-    - enqueue_order
-    - confirm_or_fail
-regions: [orders-svc, postgres, stripe, trigger]
+zones: [cli, map-files]
 depends_on: []
 ```
 
@@ -165,11 +160,11 @@ depends_on: []
 
 ## Implementation Lens
 
-### Region
+### Zone
 
-A **Region** is a technical component: service, package, database, or 3rd-party integration.
+A **Zone** is a technical component: service, package, database, or 3rd-party integration.
 
-**File:** `.map/regions/<id>.yaml`
+**File:** `.map/zones/<id>.yaml`
 
 | Field | Type | Required | Description |
 |-------|------|----------|-------------|
@@ -177,17 +172,17 @@ A **Region** is a technical component: service, package, database, or 3rd-party 
 | `kind` | enum | ✓ | `service` \| `package` \| `db` \| `3p` |
 | `title` | string | ✓ | Human-readable name |
 | `paths` | string[] | | Code paths (glob patterns) |
-| `deps` | string[] | | Region IDs this depends on |
+| `deps` | string[] | | Zone IDs this depends on |
 
-**Example:** `.map/regions/orders-svc.yaml`
+**Example:** `.map/zones/cli.yaml`
 
 ```yaml
-id: orders-svc
-kind: service
-title: Orders service
+id: cli
+kind: package
+title: CLI package
 paths:
-  - next/src/**/orders/**
-deps: [postgres, stripe, trigger]
+  - cli/**
+deps: []
 ```
 
 ---
@@ -288,28 +283,29 @@ A **Decision** is an atomic record of a choice made for a feature, surface, regi
 
 - `feature:<id>` — references a feature
 - `surface:<id>` — references a surface
-- `region:<id>` — references a region
+- `zone:<id>` — references a zone
 - `pattern:<id>` — references a pattern
 - `workspace` — workspace-level decision
 
-**Example:** `.map/decisions/checkout-queue.yaml`
+**Example:** `.map/decisions/zone-not-region.yaml`
 
 ```yaml
-id: checkout-queue
-subjects: [feature:checkout]
+id: zone-not-region
+subjects: [workspace, feature:zone-model]
 status: confirmed
-chosen: Orders go on a queue
-rejected: Charge the card in the request
-why_chosen: Provider can be down; order still stands
-why_rejected: Timeout double-charged in the past
+chosen: "Zone" as the term for technical components
+rejected: "Region" as the term for technical components
+why_chosen: |
+  Clearer semantics — "zone" implies bounded technical area.
+  Avoids geographic confusion — "region" overloaded in cloud contexts.
+why_rejected: |
+  "Region" was the initial term but caused confusion with infrastructure regions.
 assumption:
-  text: Webhooks arrive in order
-  status: inferred
+  text: "Zone" is sufficiently clear and unambiguous for technical components.
+  status: confirmed
 evidence:
-  - type: pr
-    ref: https://github.com/org/repo/pull/123
   - type: note
-    ref: "Validated in staging 2026-09-15"
+    ref: "Schema v3 renames region→zone across all files."
 ```
 
 ---
@@ -321,20 +317,20 @@ evidence:
 Maps subjects to owners and optional backup owners.
 
 ```yaml
-- subject: feature:checkout
+- subject: feature:map-pack
   owners: [atralice]
   backup: []
 
-- subject: surface:checkout
+- subject: surface:cli
   owners: [atralice]
-  backup: [teammate]
+  backup: []
 
-- subject: region:orders-svc
+- subject: zone:cli
   owners: [atralice]
   backup: []
 ```
 
-Subject format same as decisions: `feature:<id>`, `surface:<id>`, `region:<id>`, etc.
+Subject format same as decisions: `feature:<id>`, `surface:<id>`, `zone:<id>`, etc.
 
 ---
 
@@ -345,17 +341,20 @@ Subject format same as decisions: `feature:<id>`, `surface:<id>`, `region:<id>`,
 Maps subjects to criticality levels.
 
 ```yaml
-- subject: feature:checkout
+- subject: feature:map-pack
   level: critical
 
-- subject: surface:checkout
+- subject: feature:map-validate
   level: critical
 
-- subject: region:orders-svc
+- subject: zone:cli
   level: critical
 
-- subject: feature:demo-sandbox
-  level: experimental
+- subject: zone:map-files
+  level: critical
+
+- subject: feature:jev-gates
+  level: standard
 ```
 
 **Levels:**
@@ -368,14 +367,14 @@ Maps subjects to criticality levels.
 
 ## Packing by Feature/Surface
 
-When agents or CLI tools pack context (e.g., `map pack feature:checkout`), they gather:
+When agents or CLI tools pack context (e.g., `map pack feature:map-pack`), they gather:
 
 1. The feature/surface YAML
 2. All decisions with matching subjects
-3. All regions referenced by the feature
+3. All zones referenced by the feature
 4. Ownership and criticality for those subjects
 5. Relevant tooling/caps from tooling/
-6. Code paths from regions (bounded by token budget)
+6. Code paths from zones (bounded by token budget)
 
 **Surface pack** includes all features on that surface.
 
@@ -409,6 +408,8 @@ When agents or CLI tools pack context (e.g., `map pack feature:checkout`), they 
 
 **Migration steps:**
 
+### v1 → v2
+
 1. Bump `schema_version: 2` in `.map/appmap.yaml` (remove duplicate `version` field if present)
 2. Create `.map/surfaces/` directory and at least one surface
 3. Move `.map/flows/<id>.yaml` → `.map/features/<id>.yaml`
@@ -422,6 +423,25 @@ When agents or CLI tools pack context (e.g., `map pack feature:checkout`), they 
    - Change `flow:<id>` to `feature:<id>` in subjects
 6. Delete `.map/flows/` directory
 7. Use `.map/patterns/` for architectural patterns only; convert ADRs to `.map/decisions/*.yaml`
+
+### v2 → v3 (Region → Zone)
+
+**Breaking change:** Schema v3 renames "region" to "zone" throughout for clearer semantics and to avoid cloud infrastructure terminology confusion.
+
+1. Bump `schema_version: 3` in `.map/appmap.yaml`
+2. Rename directory: `.map/regions/` → `.map/zones/`
+3. Update all `.map/features/*.yaml`:
+   - Change `regions: [...]` field to `zones: [...]`
+4. Update all `.map/decisions/*.yaml`:
+   - Change any `region:<id>` subjects to `zone:<id>`
+5. Update `.map/ownership.yaml` and `.map/criticality.yaml`:
+   - Change any `subject: region:<id>` to `subject: zone:<id>`
+6. **CLI impact:** `map validate` and `map pack` commands must be updated to:
+   - Load from `.map/zones/` instead of `.map/regions/`
+   - Parse `zones` field instead of `regions` in features
+   - Handle `zone:<id>` subject prefix instead of `region:<id>`
+
+**Note:** CLI changes are tracked in a separate PR. This schema change breaks v2 validation/pack until CLI is updated.
 
 ---
 

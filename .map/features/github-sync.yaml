@@ -1,0 +1,8 @@
+id: github-sync
+surface: integrations
+title: GitHub Sync
+what: Sync AppMap data with GitHub repository (PRs, issues, commits, file tree)
+status: candidate
+owners: [atralice]
+zones: [github]
+depends_on: []

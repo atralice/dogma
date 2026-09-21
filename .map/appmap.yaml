@@ -1,7 +1,7 @@
-# AppMap workspace meta (example — replace when dogfooding a real product repo)
-schema_version: 2
-name: example
-github: null  # e.g. atralice/bloc
+# AppMap workspace meta
+schema_version: 3
+name: appmap
+github: atralice/appmap
 modes:
   - eng
   - product

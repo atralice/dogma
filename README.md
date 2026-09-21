@@ -12,8 +12,8 @@ Milestone A (skeleton): in progress.
 |---|---|
 | Product brief | [`docs/PRODUCT.md`](./docs/PRODUCT.md) |
 | Technical spec | [`SPEC.md`](./SPEC.md) |
-| Schema v2 docs | [`docs/SCHEMA.md`](./docs/SCHEMA.md) |
-| Example map (v2) | [`.map/`](./.map/) |
+| Schema v3 docs | [`docs/SCHEMA.md`](./docs/SCHEMA.md) |
+| Dogfood map (v3) | [`.map/`](./.map/) — AppMap-on-AppMap |
 | Web + API (soon) | Railway project `appmap` |
 | CLI (soon) | `packages/cli` |
 

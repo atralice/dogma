@@ -99,17 +99,17 @@ Product & leadership are day-1 consumers of the calm view, not authors of archit
 
 **See [docs/SCHEMA.md](docs/SCHEMA.md) for the complete schema v2 reference.**
 
-Schema v2 uses **Surface** and **Feature** as primary product objects (replacing v1 Flow). The map is organized into three lenses:
+Schema v3 uses **Surface** and **Feature** as primary product objects (replacing v1 Flow). The map is organized into three lenses:
 
 - **Product lens** — Surfaces, Features  
-- **Implementation lens** — Regions, Patterns, Tooling  
+- **Implementation lens** — Zones, Patterns, Tooling  
 - **Control lens** — Decisions, Ownership, Criticality  
 
 All objects are stored as YAML files under `.map/` in git.
 
 ### 6.2 Derived from GitHub (not hand-authored)
 - Open PRs, previews, CI status  
-- Touched coverage (commits/reviews per path → region)  
+- Touched coverage (commits/reviews per path → zone)  
 - “What to pick up next” (issues/PRs labeled or mapped to flows)  
 - Change pulse (files changed this week → regions/flows)
 
@@ -134,7 +134,7 @@ Flows, owners, decisions, health summaries, critical blind spots. **No** tooling
 |---|---|
 | `map sync` | Pull/push map meta; refresh GitHub-derived cache |
 | `map next` | Suggest next work items projected on map |
-| `map pack <feature\|surface\|region>` | Emit token-budgeted context pack (feature/surface, decisions, paths, allowed tools) |
+| `map pack <feature\|surface\|zone>` | Emit token-budgeted context pack (feature/surface, decisions, paths, allowed tools) |
 | `map doctor` | Local readiness + gaps vs declared tooling |
 | `map whoowns [subject]` | Ownership + coverage for subject |
 | `map explain <subject>` | Record “explained” coverage for current user (critical paths) |
@@ -176,7 +176,7 @@ Exit codes non-zero when required caps missing for a pack that needs them.
 ### Milestone A — Spec + skeleton
 - This spec agreed  
 - Empty GitHub repo + Railway project  
-- `.map/` schema + example from one Deferred flow (e.g. Checkout or Disbursements)
+- `.map/` schema + example from real AppMap features (CLI, map authoring)
 
 ### Milestone B — CLI dogfood
 - `map doctor`, `map pack`, `map whoowns` reading local `.map/` only (no web required)
@@ -226,7 +226,7 @@ Sentry live panels, full architecture auto-layout ML, MCP wrapper, billing.
 3. **Dogfood repos** — exact GitHub URLs for Deferred + Bloc  
 4. **Stack** — defaulting Next.js + Postgres on Railway unless you say otherwise  
 5. **Auth** — GitHub OAuth only for v0?  
-6. **First flow to model** — which Deferred capability seeds `.map/flows/`?  
+6. **First features to model** — real AppMap capabilities seed `.map/features/` (dogfooding)  
 7. **Roles** — keep product/junior/senior or map to Deferred’s real roles?  
 
 ---

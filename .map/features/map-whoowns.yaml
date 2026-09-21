@@ -1,0 +1,8 @@
+id: map-whoowns
+surface: cli
+title: Map WhoOwns
+what: CLI command to show ownership and coverage for a given subject
+status: candidate
+owners: [atralice]
+zones: [cli, map-files]
+depends_on: []

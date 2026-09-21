@@ -18,7 +18,7 @@ Pitch: enhanced developers that leadership can oversee — without locking the t
 
 Coding agents ship faster than human understanding. Teams lose:
 
-- what the product is for and which flows exist  
+- what the product is for and which features exist  
 - why choices were made  
 - who owns what  
 - which tools an agent may use  
@@ -43,12 +43,12 @@ Tickets and Slack don’t hold this. Agent-only RAG optimizes the model, not the
 ## Core capability loop
 
 ### 1. Cheap, fast agent context
-Agents pull a small, high-signal slice (`map pack`) — flows, decisions, regions, allowed tools — instead of re-exploring the whole codebase. Goal: fewer tokens, faster tasks, on-pattern output.
+Agents pull a small, high-signal slice (`map pack`) — features, decisions, zones, allowed tools — instead of re-exploring the whole codebase. Goal: fewer tokens, faster tasks, on-pattern output.
 
 ### 2. Structure that agents can extend (hypothesis)
 Lint / conventions that keep the codebase predictable (boundaries, patterns, “do it this way”) so agents extend it more reliably. **This is a hypothesis to validate** (e.g. on Bloc): measure token use, rework rate, and success on similar tasks with vs without the rules — before betting the product on a rules engine.
 
-### 3. Flows from the app → owner confirm
+### 3. Features from the app → owner confirm
 Infer candidate flows/capabilities from the running product / code structure. Surface them on the map. **Owners confirm** what is real. Humans stay the authority on “what we are building.”
 
 ---
@@ -64,7 +64,7 @@ Infer candidate flows/capabilities from the running product / code structure. Su
 
 **Flow:** detect decision → classify importance → if important: queue for human (block merge / ship of that call) → record decision in the map either way.
 
-This pairs with criticality on flows: brakes where it matters, speed where it doesn’t — always with a trail.
+This pairs with criticality on features: brakes where it matters, speed where it doesn’t — always with a trail.
 
 ---
 
@@ -72,11 +72,11 @@ This pairs with criticality on flows: brakes where it matters, speed where it do
 
 | Capability | Why |
 |---|---|
-| **Ownership** | Who owns which flow/region; bus factor; review routing |
+| **Ownership** | Who owns which feature/zone; bus factor; review routing |
 | **Criticality + coverage** | Whiteboard / explain pressure only on critical + owned |
 | **Tooling + caps** | Declared CLIs/skills; role gates (`db:write`, etc.); `map doctor` |
 | **Change pulse** | What moved this week (PRs/CI) projected onto the map |
-| **Suite dashboard** | Calm verify view for non-eng: flows, owners, blind spots, health |
+| **Suite dashboard** | Calm verify view for non-eng: features, owners, blind spots, health |
 | **Harness-agnostic SoT** | No forced IDE; GitHub + `.map/` + CLI |
 
 ---
@@ -85,7 +85,7 @@ This pairs with criticality on flows: brakes where it matters, speed where it do
 
 - Agent session capture of “why” (with local redaction; merge-gated)  
 - `map how "…"` — cited Q&A over the decision log  
-- Structural extractor to *suggest* regions (AST), not replace confirmed flows  
+- Structural extractor to *suggest zones (AST), not replace confirmed features  
 - Grep-time local inject of a tiny pack slice (two-tier: free local vs deep hosted)
 
 **Do not become:** “session transcript product only.” Capture is an add-on to flows + ownership + caps + human gates.
@@ -98,7 +98,7 @@ This pairs with criticality on flows: brakes where it matters, speed where it do
 |---|---|---|
 | `.map/` in product repo | Everyone / every agent | Durable map + decisions |
 | `map` CLI | Devs + agents | `doctor`, `pack`, `whoowns`, later `how` / sync |
-| Web — eng mode | Engineers | Visual map, confirm flows/decisions |
+| Web — eng mode | Engineers | Visual map, confirm features/decisions |
 | Web — product / suite | Product + leadership | Verify operation; no tooling guts |
 
 ---
@@ -117,7 +117,7 @@ This pairs with criticality on flows: brakes where it matters, speed where it do
 
 - Agent task using `map pack` uses fewer tokens / less rediscovery than cold explore  
 - Important decisions show up as documented + human-confirmed before they solidify in prod  
-- Owners can confirm inferred flows without wiki busywork  
+- Owners can confirm inferred features without wiki busywork  
 - Suite view answers “what’s critical and who’s on the hook?” without an eng tour  
 - Lint-for-agents experiment shows a measurable win — or we drop it  
 - Token-point estimates correlate with actual agent spend well enough to prioritize (or we drop it)  
