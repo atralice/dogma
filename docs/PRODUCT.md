@@ -130,13 +130,13 @@ This pairs with criticality on features: brakes where it matters, speed where it
 
 | Input signals (examples) | Output |
 |---|---|
-| Map region(s) touched, flow criticality | Complexity / blast radius |
+| Map zone(s) touched, flow criticality | Complexity / blast radius |
 | Pack size if `map pack` for that area | Baseline context tokens |
 | Similar past tasks’ actual token use | Calibrated prediction |
-| Lint/structure score of the region | “Agent-friendliness” discount or premium |
+| Lint/structure score of the zone | “Agent-friendliness” discount or premium |
 | Decision queue (important gates) | Human wait ≠ tokens, but blocks cost burn |
 
-**Uses:** pick low-token / high-value work first; flag “this ticket will burn 10×”; show suite dashboard spend by region; prove that better packs + lint *reduce* predicted and actual tokens.
+**Uses:** pick low-token / high-value work first; flag “this ticket will burn 10×”; show suite dashboard spend by zone; prove that better packs + lint *reduce* predicted and actual tokens.
 
 **Status:** hypothesis — validate with logged agent runs on Bloc before building a predictor.
 
