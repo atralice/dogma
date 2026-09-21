@@ -25,7 +25,6 @@ These are **documentation/linking concepts**, not separate databases. One source
 Workspace schema version is declared in `.map/appmap.yaml`:
 
 ```yaml
-version: 2
 schema_version: 2
 name: your-product
 github: org/repo
@@ -54,7 +53,7 @@ modes:
   # Implementation lens
   regions/                 # components, services, packages, 3rd parties
     <id>.yaml
-  patterns/                # ADRs, architectural patterns
+  patterns/                # architectural patterns (non-decision guidance)
     <id>.md
   skills/                  # agent skills inventory (or link to .agents/)
   tooling/                 # CLI/MCP/script declarations
@@ -406,7 +405,7 @@ When agents or CLI tools pack context (e.g., `map pack feature:checkout`), they 
 
 5. **Journey format:**
    - Old: `steps: [...]` top-level array
-   - New: `journey: { steps: [...] }` inline object or pointer to file
+   - New: `journey: { steps: [...] }` inline object (or absent)
 
 **Migration steps:**
 

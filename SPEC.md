@@ -19,7 +19,7 @@ Pitch: enhanced developers that leadership can oversee — without forcing a sin
 
 Coding agents ship faster than human understanding. Teams lose:
 
-- what the product is for and which flows exist  
+- what the product is for and which surfaces/features exist  
 - why decisions were made  
 - who owns what (and who’s blind on critical paths)  
 - which local tools/creds an agent can actually use  
@@ -55,8 +55,8 @@ Tickets and Slack don’t hold this. Agent-only RAG optimizes the model, not the
 | Persona | Job | Surface |
 |---|---|---|
 | Eng / technical founder | Navigate map, confirm decisions, get agent packs, see gaps | Web (eng mode) + CLI |
-| Any coding agent | What’s next, which skill/tool, flow+decision slice, patterns | Repo files + CLI stdout |
-| Product | Flows, ownership, decisions, status — no DB/MCP guts | Web (product mode) |
+| Any coding agent | What’s next, which skill/tool, feature+decision slice, patterns | Repo files + CLI stdout |
+| Product | Features, ownership, decisions, status — no DB/MCP guts | Web (product mode) |
 | Leadership / “suits” | Verify operation: owners, critical blind spots, what’s shipping | Web (dashboard mode) |
 
 Primary buyer/user day 1: **eng lead / staff eng / technical founder**.  
@@ -134,7 +134,7 @@ Flows, owners, decisions, health summaries, critical blind spots. **No** tooling
 |---|---|
 | `map sync` | Pull/push map meta; refresh GitHub-derived cache |
 | `map next` | Suggest next work items projected on map |
-| `map pack <flow\|region>` | Emit token-budgeted context pack (flow, decisions, paths, allowed tools) |
+| `map pack <feature\|surface\|region>` | Emit token-budgeted context pack (feature/surface, decisions, paths, allowed tools) |
 | `map doctor` | Local readiness + gaps vs declared tooling |
 | `map whoowns [subject]` | Ownership + coverage for subject |
 | `map explain <subject>` | Record “explained” coverage for current user (critical paths) |
