@@ -1,0 +1,7 @@
+id: cli-impl
+subjects: [feature:map-pack, feature:map-validate]
+status: confirmed
+chosen: Node.js CLI with TypeScript
+rejected: Shell scripts
+why_chosen: Type safety and testability
+why_rejected: Hard to maintain and test
