@@ -5,11 +5,13 @@ on:
     paths:
       - '.map/**'
       - 'cli/**'
+      - 'packages/core/**'
   push:
     branches:
       - main
     paths:
       - '.map/**'
+      - 'packages/core/**'
 
 jobs:
   validate:
@@ -21,7 +23,15 @@ jobs:
         with:
           node-version: '20'
           cache: 'npm'
-          cache-dependency-path: cli/package-lock.json
+          cache-dependency-path: |
+            packages/core/package-lock.json
+            cli/package-lock.json
+      
+      - name: Install core dependencies
+        run: cd packages/core && npm ci
+      
+      - name: Build core
+        run: cd packages/core && npm run build
       
       - name: Install CLI dependencies
         run: cd cli && npm ci
