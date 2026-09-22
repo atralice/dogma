@@ -1,4 +1,6 @@
 import { getServerSession } from 'next-auth';
+import { getToken } from 'next-auth/jwt';
+import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { authOptions } from '@/lib/auth';
 import Link from 'next/link';
@@ -55,7 +57,16 @@ export default async function Home() {
     redirect('/auth/signin');
   }
 
-  const repos = await getReposWithMaps((session as any).accessToken);
+  const token = await getToken({
+    req: { cookies: await cookies() } as any,
+    secret: process.env.NEXTAUTH_SECRET,
+  });
+
+  if (!token?.accessToken) {
+    redirect('/auth/signin');
+  }
+
+  const repos = await getReposWithMaps(token.accessToken as string);
 
   return (
     <div>

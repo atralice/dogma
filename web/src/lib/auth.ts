@@ -20,8 +20,8 @@ export const authOptions: NextAuthOptions = {
       }
       return token;
     },
-    async session({ session, token }) {
-      (session as any).accessToken = token.accessToken;
+    async session({ session }) {
+      // Token stays in JWT only - never expose to client
       return session;
     },
   },

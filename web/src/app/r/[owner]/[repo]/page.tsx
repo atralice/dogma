@@ -1,4 +1,6 @@
 import { getServerSession } from 'next-auth';
+import { getToken } from 'next-auth/jwt';
+import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { authOptions } from '@/lib/auth';
 import { loadMapFromGitHub } from '@/lib/map-service';
@@ -12,8 +14,17 @@ export default async function RepoPage({ params }: { params: { owner: string; re
     redirect('/auth/signin');
   }
 
+  const token = await getToken({
+    req: { cookies: await cookies() } as any,
+    secret: process.env.NEXTAUTH_SECRET,
+  });
+
+  if (!token?.accessToken) {
+    redirect('/auth/signin');
+  }
+
   const { owner, repo } = params;
-  const { map } = await loadMapFromGitHub(owner, repo, (session as any).accessToken);
+  const { map } = await loadMapFromGitHub(owner, repo, token.accessToken as string);
 
   if (map.errors.length > 0 && map.errors.some(e => e.fatal)) {
     return (

@@ -1,17 +1,34 @@
 'use server';
 
 import { getServerSession } from 'next-auth';
+import { getToken } from 'next-auth/jwt';
+import { cookies } from 'next/headers';
 import { authOptions } from './auth';
 import { loadMapFromGitHub } from './map-service';
 import { pack, whoowns, formatPackMarkdown, formatWhoOwnsMarkdown } from '@appmap/core';
 
-export async function getMapData(owner: string, repo: string) {
+async function getAccessToken(): Promise<string> {
   const session = await getServerSession(authOptions);
-  if (!session?.accessToken) {
+  if (!session) {
     throw new Error('Not authenticated');
   }
 
-  const { map } = await loadMapFromGitHub(owner, repo, session.accessToken as string);
+  const token = await getToken({
+    req: { cookies: await cookies() } as any,
+    secret: process.env.NEXTAUTH_SECRET,
+  });
+
+  if (!token?.accessToken) {
+    throw new Error('No access token available');
+  }
+
+  return token.accessToken as string;
+}
+
+export async function getMapData(owner: string, repo: string) {
+  const accessToken = await getAccessToken();
+  const { map } = await loadMapFromGitHub(owner, repo, accessToken);
+  
   return {
     config: map.config,
     surfaces: map.surfaces.map(s => s.data),
@@ -25,12 +42,8 @@ export async function getMapData(owner: string, repo: string) {
 }
 
 export async function packFeature(owner: string, repo: string, target: string) {
-  const session = await getServerSession(authOptions);
-  if (!session?.accessToken) {
-    throw new Error('Not authenticated');
-  }
-
-  const loaded = await loadMapFromGitHub(owner, repo, session.accessToken as string);
+  const accessToken = await getAccessToken();
+  const loaded = await loadMapFromGitHub(owner, repo, accessToken);
   const result = pack(loaded.map, target);
   
   return {
@@ -40,12 +53,8 @@ export async function packFeature(owner: string, repo: string, target: string) {
 }
 
 export async function getWhoOwns(owner: string, repo: string, subject: string | null) {
-  const session = await getServerSession(authOptions);
-  if (!session?.accessToken) {
-    throw new Error('Not authenticated');
-  }
-
-  const loaded = await loadMapFromGitHub(owner, repo, session.accessToken as string);
+  const accessToken = await getAccessToken();
+  const loaded = await loadMapFromGitHub(owner, repo, accessToken);
   const result = whoowns(loaded.map, subject);
   
   return {
