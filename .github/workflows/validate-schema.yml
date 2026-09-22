@@ -1,0 +1,33 @@
+name: Validate Schema
+
+on:
+  pull_request:
+    paths:
+      - '.map/**'
+      - 'cli/**'
+  push:
+    branches:
+      - main
+    paths:
+      - '.map/**'
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '20'
+          cache: 'npm'
+          cache-dependency-path: cli/package-lock.json
+      
+      - name: Install CLI dependencies
+        run: cd cli && npm ci
+      
+      - name: Build CLI
+        run: cd cli && npm run build
+      
+      - name: Validate schema
+        run: cd cli && node dist/index.js validate

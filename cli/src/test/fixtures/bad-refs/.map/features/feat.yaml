@@ -1,0 +1,8 @@
+id: feat
+surface: store
+title: Feature
+what: Test
+status: shipped
+owners: [bob]
+zones: [missing-zone]
+depends_on: [missing-feature]

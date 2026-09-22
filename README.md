@@ -15,7 +15,7 @@ Milestone A (skeleton): in progress.
 | Schema v3 docs | [`docs/SCHEMA.md`](./docs/SCHEMA.md) |
 | Dogfood map (v3) | [`.map/`](./.map/) — AppMap-on-AppMap |
 | Web + API (soon) | Railway project `appmap` |
-| CLI (soon) | `packages/cli` |
+| CLI (soon) | `cli/` |
 
 ## Shape
 
