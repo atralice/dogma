@@ -4,6 +4,7 @@ import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import { validate } from '../validator.js';
 import { pack } from '../packer.js';
+import { whoowns } from '../whoowns.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const srcTestDir = join(__dirname, '..', '..', 'src', 'test');
@@ -151,4 +152,65 @@ test('pack - real seed (smoke test)', () => {
   
   const data = result.data as any;
   assert.equal(data.feature.id, 'map-pack');
+});
+
+test('whoowns - known feature', () => {
+  const validDir = join(fixturesDir, 'valid');
+  const result = whoowns(validDir, 'feature:map-pack');
+  
+  assert.ok(!Array.isArray(result), 'Should return single result');
+  const single = result as any;
+  assert.equal(single.subject, 'feature:map-pack');
+  assert.ok(single.ownership, 'Should have ownership');
+  assert.ok(single.criticality, 'Should have criticality');
+  assert.equal(single.criticality.level, 'critical');
+});
+
+test('whoowns - infer feature from bare id', () => {
+  const validDir = join(fixturesDir, 'valid');
+  const result = whoowns(validDir, 'map-pack');
+  
+  assert.ok(!Array.isArray(result), 'Should return single result');
+  const single = result as any;
+  assert.equal(single.subject, 'feature:map-pack');
+  assert.ok(single.ownership, 'Should have ownership');
+});
+
+test('whoowns - zone query', () => {
+  const validDir = join(fixturesDir, 'valid');
+  const result = whoowns(validDir, 'zone:cli');
+  
+  assert.ok(!Array.isArray(result), 'Should return single result');
+  const single = result as any;
+  assert.equal(single.subject, 'zone:cli');
+  assert.ok(single.criticality, 'Should have criticality');
+  assert.equal(single.criticality.level, 'critical');
+});
+
+test('whoowns - unknown subject throws', () => {
+  const validDir = join(fixturesDir, 'valid');
+  assert.throws(
+    () => whoowns(validDir, 'feature:nonexistent'),
+    /Subject not found/
+  );
+});
+
+test('whoowns - no subject returns criticals', () => {
+  const validDir = join(fixturesDir, 'valid');
+  const result = whoowns(validDir, null);
+  
+  assert.ok(Array.isArray(result), 'Should return array');
+  assert.ok(result.length > 0, 'Should have at least one critical subject');
+  assert.ok(result.every((r: any) => r.criticality?.level === 'critical'), 'All should be critical');
+});
+
+test('whoowns - real seed (smoke test)', () => {
+  const result = whoowns(workspaceRoot, 'feature:map-whoowns');
+  
+  assert.ok(!Array.isArray(result), 'Should return single result');
+  const single = result as any;
+  assert.equal(single.subject, 'feature:map-whoowns');
+  assert.ok(single.ownership, 'Should have ownership');
+  assert.ok(single.metadata, 'Should have metadata');
+  assert.equal(single.metadata.title, 'Map WhoOwns');
 });
