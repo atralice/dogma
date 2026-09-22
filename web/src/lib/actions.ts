@@ -11,7 +11,7 @@ export async function getMapData(owner: string, repo: string) {
     throw new Error('Not authenticated');
   }
 
-  const map = await loadMapFromGitHub(owner, repo, session.accessToken as string);
+  const { map } = await loadMapFromGitHub(owner, repo, session.accessToken as string);
   return {
     config: map.config,
     surfaces: map.surfaces.map(s => s.data),
@@ -30,12 +30,12 @@ export async function packFeature(owner: string, repo: string, target: string) {
     throw new Error('Not authenticated');
   }
 
-  const map = await loadMapFromGitHub(owner, repo, session.accessToken as string);
-  const result = pack(map, target);
+  const loaded = await loadMapFromGitHub(owner, repo, session.accessToken as string);
+  const result = pack(loaded.map, target);
   
   return {
     json: result,
-    markdown: formatPackMarkdown(result),
+    markdown: formatPackMarkdown(result, { repo: loaded.repo, sha: loaded.sha }),
   };
 }
 
@@ -45,11 +45,11 @@ export async function getWhoOwns(owner: string, repo: string, subject: string | 
     throw new Error('Not authenticated');
   }
 
-  const map = await loadMapFromGitHub(owner, repo, session.accessToken as string);
-  const result = whoowns(map, subject);
+  const loaded = await loadMapFromGitHub(owner, repo, session.accessToken as string);
+  const result = whoowns(loaded.map, subject);
   
   return {
     json: result,
-    markdown: formatWhoOwnsMarkdown(result),
+    markdown: formatWhoOwnsMarkdown(result, { repo: loaded.repo, sha: loaded.sha }),
   };
 }

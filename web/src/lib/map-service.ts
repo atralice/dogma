@@ -9,19 +9,25 @@ interface CacheEntry {
 const cache = new Map<string, CacheEntry>();
 const CACHE_TTL = 5 * 60 * 1000;
 
+export interface LoadedMap {
+  map: AppMap;
+  sha: string;
+  repo: string;
+}
+
 export async function loadMapFromGitHub(
   owner: string,
   repo: string,
   token: string,
   ref: string = 'HEAD'
-): Promise<AppMap> {
+): Promise<LoadedMap> {
   const defaultBranch = ref === 'HEAD' ? await getDefaultBranch(owner, repo, token) : ref;
   const sha = await getRefSha(owner, repo, defaultBranch, token);
   const cacheKey = `${owner}/${repo}@${sha}`;
 
   const cached = cache.get(cacheKey);
   if (cached && Date.now() - cached.timestamp < CACHE_TTL) {
-    return cached.map;
+    return { map: cached.map, sha, repo: `${owner}/${repo}` };
   }
 
   const fs = new GitHubFS({ owner, repo, ref: defaultBranch, token });
@@ -35,7 +41,7 @@ export async function loadMapFromGitHub(
     cache.delete(oldest[0]);
   }
 
-  return map;
+  return { map, sha, repo: `${owner}/${repo}` };
 }
 
 async function getDefaultBranch(owner: string, repo: string, token: string): Promise<string> {

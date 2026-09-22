@@ -1,92 +1,79 @@
 import type { PackResult, PackedFeature, PackedSurface, WhoOwnsResult } from './types.js';
 
-export function formatPackMarkdown(result: PackResult): string {
+export interface FormatContext {
+  repo?: string;
+  sha?: string;
+}
+
+export function formatPackMarkdown(result: PackResult, context?: FormatContext): string {
   if (result.type === 'feature') {
-    return formatPackedFeature(result.data);
+    return formatPackedFeature(result.data, result.schema_version, context);
   } else if (result.type === 'surface') {
-    return formatPackedSurface(result.data);
+    return formatPackedSurface(result.data, result.schema_version, context);
   } else {
-    return result.data.map(f => formatPackedFeature(f)).join('\n\n---\n\n');
+    return result.data.map(f => formatPackedFeature(f, result.schema_version, context)).join('\n\n---\n\n');
   }
 }
 
-function formatPackedFeature(packed: PackedFeature): string {
+function formatPackedFeature(packed: PackedFeature, schemaVersion: number, context?: FormatContext): string {
   const lines: string[] = [];
   
-  lines.push(`# ${packed.feature.title}`);
+  lines.push(`# Feature: ${packed.feature.title} (\`${packed.feature.id}\`)`);
   lines.push('');
-  lines.push(`**Feature:** \`feature:${packed.feature.id}\``);
-  lines.push(`**Surface:** ${packed.surface.title} (\`surface:${packed.surface.id}\`)`);
+  lines.push(`**Surface:** ${packed.surface.title} (\`${packed.surface.id}\`)`);
   lines.push(`**Status:** ${packed.feature.status}`);
-  
-  if (packed.criticality) {
-    lines.push(`**Criticality:** ${packed.criticality.level}`);
-  }
-  
+  lines.push(`**Criticality:** ${packed.criticality?.level || 'standard'}`);
+  lines.push(`**Owners:** ${packed.feature.owners.join(', ')}`);
   lines.push('');
+  
   lines.push('## What');
-  lines.push('');
   lines.push(packed.feature.what);
+  lines.push('');
   
   if (packed.feature.why) {
-    lines.push('');
     lines.push('## Why');
-    lines.push('');
     lines.push(packed.feature.why);
-  }
-  
-  if (packed.ownership) {
     lines.push('');
-    lines.push('## Ownership');
-    lines.push('');
-    lines.push(`**Owners:** ${packed.ownership.owners.join(', ')}`);
-    if (packed.ownership.backup && packed.ownership.backup.length > 0) {
-      lines.push(`**Backup:** ${packed.ownership.backup.join(', ')}`);
-    }
   }
   
   if (packed.zones.length > 0) {
-    lines.push('');
-    lines.push('## Implementation Zones');
-    lines.push('');
+    lines.push('## Zones');
     for (const zone of packed.zones) {
-      lines.push(`- **${zone.title}** (\`zone:${zone.id}\`) — ${zone.kind}`);
+      lines.push(`- \`${zone.id}\` (${zone.kind}) — ${zone.title}`);
       if (zone.paths && zone.paths.length > 0) {
-        lines.push(`  - Paths: ${zone.paths.join(', ')}`);
+        lines.push(`  - paths: \`${zone.paths.join('`, `')}\``);
       }
     }
-  }
-  
-  if (packed.feature.linear_links && packed.feature.linear_links.length > 0) {
     lines.push('');
-    lines.push('## Linear Links');
-    lines.push('');
-    for (const link of packed.feature.linear_links) {
-      lines.push(`- ${link}`);
-    }
   }
   
   if (packed.decisions.length > 0) {
-    lines.push('');
     lines.push('## Decisions');
-    lines.push('');
     for (const decision of packed.decisions) {
-      lines.push(`### ${decision.chosen} (${decision.status})`);
-      lines.push('');
-      lines.push(`**Chosen:** ${decision.chosen}`);
-      lines.push(`**Rejected:** ${decision.rejected}`);
-      lines.push('');
-      lines.push(`**Why chosen:** ${decision.why_chosen}`);
-      lines.push('');
-      lines.push(`**Why rejected:** ${decision.why_rejected}`);
-      lines.push('');
+      lines.push(`### ${decision.id} (${decision.status})`);
+      lines.push(`- **Chosen:** ${decision.chosen}`);
+      lines.push(`- **Rejected:** ${decision.rejected}`);
+      lines.push(`- **Why chosen:** ${decision.why_chosen}`);
     }
+    lines.push('');
   }
+  
+  if (packed.ownership || packed.criticality) {
+    lines.push('## Ownership / criticality (related subjects)');
+    const owners = packed.ownership?.owners.join(', ') || '—';
+    const crit = packed.criticality?.level || '—';
+    lines.push(`- \`feature:${packed.feature.id}\` — owners: ${owners} — criticality: ${crit}`);
+    lines.push('');
+  }
+  
+  lines.push('---');
+  const repoInfo = context?.repo && context?.sha ? ` ${context.repo}@${context.sha.slice(0, 7)}` : '';
+  lines.push(`_AppMap pack ·${repoInfo} · schema ${schemaVersion}_`);
   
   return lines.join('\n');
 }
 
-function formatPackedSurface(packed: PackedSurface): string {
+function formatPackedSurface(packed: PackedSurface, schemaVersion: number, context?: FormatContext): string {
   const lines: string[] = [];
   
   lines.push(`# ${packed.surface.title}`);
@@ -133,56 +120,50 @@ function formatPackedSurface(packed: PackedSurface): string {
   return lines.join('\n');
 }
 
-export function formatWhoOwnsMarkdown(result: WhoOwnsResult | WhoOwnsResult[]): string {
+export function formatWhoOwnsMarkdown(result: WhoOwnsResult | WhoOwnsResult[], context?: FormatContext): string {
   if (Array.isArray(result)) {
     const lines: string[] = [];
     lines.push('# Ownership Summary');
     lines.push('');
     
     for (const item of result) {
-      lines.push(formatSingleWhoOwns(item));
+      lines.push(formatSingleWhoOwns(item, context));
       lines.push('');
     }
     
     return lines.join('\n');
   }
   
-  return formatSingleWhoOwns(result);
+  return formatSingleWhoOwns(result, context);
 }
 
-function formatSingleWhoOwns(result: WhoOwnsResult): string {
+function formatSingleWhoOwns(result: WhoOwnsResult, context?: FormatContext): string {
   const lines: string[] = [];
   
-  const title = result.metadata?.title || result.subject;
-  const critBadge = result.criticality?.level === 'critical' ? ' 🔴' : '';
-  
-  lines.push(`## ${title}${critBadge}`);
+  lines.push(`# Who owns \`${result.subject}\``);
   lines.push('');
-  lines.push(`**Subject:** \`${result.subject}\``);
+  lines.push(`**Owners:** ${result.ownership?.owners.join(', ') || '—'}`);
+  lines.push(`**Backup:** ${result.ownership?.backup?.join(', ') || '—'}`);
+  lines.push(`**Criticality:** ${result.criticality?.level || '—'}`);
+  lines.push('');
   
-  if (result.metadata?.status) {
-    lines.push(`**Status:** ${result.metadata.status}`);
-  }
-  
-  if (result.criticality) {
-    lines.push(`**Criticality:** ${result.criticality.level}`);
-  }
-  
-  if (result.ownership) {
-    lines.push('');
-    lines.push('**Owners:** ' + result.ownership.owners.join(', '));
-    if (result.ownership.backup && result.ownership.backup.length > 0) {
-      lines.push('**Backup:** ' + result.ownership.backup.join(', '));
+  if (result.metadata) {
+    lines.push('## Metadata');
+    if (result.metadata.title) {
+      lines.push(`- **Title:** ${result.metadata.title}`);
     }
-  } else {
+    if (result.metadata.status) {
+      lines.push(`- **Status:** ${result.metadata.status}`);
+    }
+    if (result.metadata.what) {
+      lines.push(`- **What:** ${result.metadata.what}`);
+    }
     lines.push('');
-    lines.push('**Owners:** (none specified)');
   }
   
-  if (result.metadata?.what) {
-    lines.push('');
-    lines.push(result.metadata.what);
-  }
+  lines.push('---');
+  const repoInfo = context?.repo && context?.sha ? ` ${context.repo}@${context.sha.slice(0, 7)}` : '';
+  lines.push(`_AppMap whoowns ·${repoInfo}_`);
   
   return lines.join('\n');
 }

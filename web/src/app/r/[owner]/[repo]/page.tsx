@@ -13,7 +13,7 @@ export default async function RepoPage({ params }: { params: { owner: string; re
   }
 
   const { owner, repo } = params;
-  const map = await loadMapFromGitHub(owner, repo, (session as any).accessToken);
+  const { map } = await loadMapFromGitHub(owner, repo, (session as any).accessToken);
 
   if (map.errors.length > 0 && map.errors.some(e => e.fatal)) {
     return (
