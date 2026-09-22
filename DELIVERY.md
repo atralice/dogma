@@ -45,82 +45,63 @@
 ### Sample Copy Pack (Markdown) — `feature:map-pack`
 
 ```markdown
-# Map Pack
+# Feature: Map Pack (`map-pack`)
 
-**Feature:** `feature:map-pack`
-**Surface:** CLI (`surface:cli`)
+**Surface:** CLI (`cli`)
 **Status:** building
 **Criticality:** critical
-
-## What
-
-CLI command to pack context for a feature, surface, or zone into a token-budgeted slice
-
-## Ownership
-
 **Owners:** atralice
 
-## Implementation Zones
+## What
+CLI command to pack context for a feature, surface, or zone into a token-budgeted slice
 
-- **CLI package** (`zone:cli`) — package
-  - Paths: cli/**
-- **Map files** (`zone:map-files`) — package
-  - Paths: .map/**
+## Zones
+- `cli` (package) — CLI package
+  - paths: `cli/**`
+- `map-files` (package) — Map files
+  - paths: `.map/**`
+
+## Ownership / criticality (related subjects)
+- `feature:map-pack` — owners: atralice — criticality: critical
+
+---
+_AppMap pack · atralice/appmap@c809369 · schema 3_
 ```
 
 ### Sample Copy WhoOwns (Markdown) — `feature:map-whoowns`
 
 ```markdown
-## Map WhoOwns
+# Who owns `feature:map-whoowns`
 
-**Subject:** `feature:map-whoowns`
-**Status:** candidate
+**Owners:** atralice
+**Backup:** —
 **Criticality:** standard
 
-**Owners:** atralice
+## Metadata
+- **Title:** Map WhoOwns
+- **Status:** candidate
+- **What:** CLI command to show ownership and coverage for a given subject
 
-CLI command to show ownership and coverage for a given subject
+---
+_AppMap whoowns · atralice/appmap@c809369_
 ```
 
-### List All Criticals (WhoOwns)
+### Markdown Format Compliance
 
-```markdown
-# Ownership Summary
+✅ **formatPackMarkdown** — exact section order per ADR:
+- Feature: {title} (`{id}`)
+- Surface, Status, Criticality, Owners
+- What, Why (if present), Zones, Decisions (if any)
+- Ownership / criticality (related subjects)
+- Footer: `_AppMap pack · {repo}@{sha} · schema {n}_`
 
-## Map Validate 🔴
+✅ **formatWhoOwnsMarkdown** — exact format per ADR:
+- Who owns `{subject}`
+- Owners, Backup, Criticality
+- Metadata (title, status, what)
+- Footer: `_AppMap whoowns · {repo}@{sha}_`
 
-**Subject:** `feature:map-validate`
-**Status:** building
-**Criticality:** critical
-
-**Owners:** atralice
-
-CLI command to validate AppMap schema, references, and file structure
-
-## Map Pack 🔴
-
-**Subject:** `feature:map-pack`
-**Status:** building
-**Criticality:** critical
-
-**Owners:** atralice
-
-CLI command to pack context for a feature, surface, or zone into a token-budgeted slice
-
-## CLI package 🔴
-
-**Subject:** `zone:cli`
-**Criticality:** critical
-
-**Owners:** atralice
-
-## Map files 🔴
-
-**Subject:** `zone:map-files`
-**Criticality:** critical
-
-**Owners:** atralice
-```
+Both deterministic. JSON secondary = exact core object, pretty 2-space.
 
 ## CLI Tests (Green)
 
