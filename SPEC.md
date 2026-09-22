@@ -19,7 +19,7 @@ Pitch: enhanced developers that leadership can oversee — without forcing a sin
 
 Coding agents ship faster than human understanding. Teams lose:
 
-- what the product is for and which flows exist  
+- what the product is for and which surfaces/features exist  
 - why decisions were made  
 - who owns what (and who’s blind on critical paths)  
 - which local tools/creds an agent can actually use  
@@ -55,8 +55,8 @@ Tickets and Slack don’t hold this. Agent-only RAG optimizes the model, not the
 | Persona | Job | Surface |
 |---|---|---|
 | Eng / technical founder | Navigate map, confirm decisions, get agent packs, see gaps | Web (eng mode) + CLI |
-| Any coding agent | What’s next, which skill/tool, flow+decision slice, patterns | Repo files + CLI stdout |
-| Product | Flows, ownership, decisions, status — no DB/MCP guts | Web (product mode) |
+| Any coding agent | What’s next, which skill/tool, feature+decision slice, patterns | Repo files + CLI stdout |
+| Product | Features, ownership, decisions, status — no DB/MCP guts | Web (product mode) |
 | Leadership / “suits” | Verify operation: owners, critical blind spots, what’s shipping | Web (dashboard mode) |
 
 Primary buyer/user day 1: **eng lead / staff eng / technical founder**.  
@@ -97,32 +97,15 @@ Product & leadership are day-1 consumers of the calm view, not authors of archit
 
 ### 6.1 Map objects (in repo)
 
-Suggested layout (convention; exact paths TBD):
+**See [docs/SCHEMA.md](docs/SCHEMA.md) for the complete schema v2 reference.**
 
-```
-.map/
-  appmap.yaml          # workspace meta, GitHub link, modes
-  flows/               # capability / user journeys
-  decisions/           # ADRs tied to flows
-  regions/             # eng regions (services, packages, 3p)
-  ownership.yaml       # person/team → region/flow
-  criticality.yaml     # critical | owned | experimental
-  tooling/             # declared inventory (not secrets)
-    skills.md          # or index to .agents/skills
-    clis.yaml
-    caps.yaml          # capability → roles
-```
+Schema v2 uses **Surface** and **Feature** as primary product objects (replacing v1 Flow). The map is organized into three lenses:
 
-| Object | Fields (min) |
-|---|---|
-| **Flow** | id, title, what/why, steps, links→regions, criticality, owners |
-| **Decision** | id, flow_id, chosen, rejected, assumption?, status (confirmed\|inferred), evidence (PR/commit) |
-| **Region** | id, kind (service\|db\|3p\|package), paths[], deps[] |
-| **Ownership** | subject (flow\|region), owners[], backup? |
-| **Criticality** | subject, level: `critical` \| `standard` \| `experimental` |
-| **Coverage** | person × subject: touched (derived) vs explained (explicit) — explained only required if critical+owned |
-| **Tooling decl** | name, kind (cli\|skill\|script), requires_caps[], install_hint |
-| **Caps** | e.g. `db:write`, `aws:readonly`, `preview:deploy` → roles |
+- **Product lens** — Surfaces, Features  
+- **Implementation lens** — Regions, Patterns, Tooling  
+- **Control lens** — Decisions, Ownership, Criticality  
+
+All objects are stored as YAML files under `.map/` in git.
 
 ### 6.2 Derived from GitHub (not hand-authored)
 - Open PRs, previews, CI status  
@@ -151,7 +134,7 @@ Flows, owners, decisions, health summaries, critical blind spots. **No** tooling
 |---|---|
 | `map sync` | Pull/push map meta; refresh GitHub-derived cache |
 | `map next` | Suggest next work items projected on map |
-| `map pack <flow\|region>` | Emit token-budgeted context pack (flow, decisions, paths, allowed tools) |
+| `map pack <feature\|surface\|region>` | Emit token-budgeted context pack (feature/surface, decisions, paths, allowed tools) |
 | `map doctor` | Local readiness + gaps vs declared tooling |
 | `map whoowns [subject]` | Ownership + coverage for subject |
 | `map explain <subject>` | Record “explained” coverage for current user (critical paths) |

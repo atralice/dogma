@@ -1,0 +1,5 @@
+id: stripe
+kind: 3p
+title: Stripe payment provider
+paths: []
+deps: []
