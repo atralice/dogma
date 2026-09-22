@@ -74,6 +74,59 @@ Output is JSON to stdout:
 - `surface` — Surface with all features, zones, decisions, ownership, criticality
 - `multi-feature` — Array of packed features (default: shipped + critical features only)
 
+### WhoOwns
+
+Query ownership and criticality information for a subject:
+
+```bash
+# Query a specific feature
+map whoowns feature:map-pack
+map whoowns map-pack  # Infer "feature:" prefix
+
+# Query a surface
+map whoowns surface:cli
+
+# Query a zone
+map whoowns zone:cli
+
+# List all critical subjects (or all ownership if no criticals)
+map whoowns
+```
+
+Output is JSON to stdout:
+
+```json
+{
+  "subject": "feature:map-pack",
+  "ownership": {
+    "owners": ["atralice"],
+    "backup": []
+  },
+  "criticality": {
+    "level": "critical"
+  },
+  "metadata": {
+    "title": "Map Pack",
+    "what": "CLI command to pack features and surfaces",
+    "status": "shipped"
+  }
+}
+```
+
+When called without a subject, returns an array of all critical subjects. If no critical subjects exist, returns all subjects with ownership entries.
+
+**Output fields:**
+
+- `criticality` is `null` when the subject has no entry in `criticality.yaml`
+
+**Subject resolution:**
+
+- Explicit prefixes: `feature:id`, `surface:id`, `zone:id`
+- Bare ID inference: searches features, then surfaces, then zones
+- Exits with code 1 if subject not found
+
+**Note:** Currently requires running from a directory containing `.map/` or a parent with `.map/`. The `--cwd` and `--map-dir` flags are deferred for a future update.
+
 ### Help
 
 ```bash

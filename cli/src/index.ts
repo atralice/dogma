@@ -5,6 +5,7 @@ import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import { validate } from './validator.js';
 import { pack } from './packer.js';
+import { whoowns } from './whoowns.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const packageJsonPath = join(__dirname, '..', 'package.json');
@@ -13,26 +14,35 @@ const VERSION = packageJson.version;
 
 function printHelp() {
   console.log(`
-AppMap CLI v${VERSION} - Schema v2
+AppMap CLI v${VERSION} - Schema v3
 
 Usage:
   map validate              Validate .map/ schema
   map pack [target]         Pack feature or surface
+  map whoowns [subject]     Show ownership and criticality for a subject
   map --help               Show this help
   map --version            Show version
 
 Pack targets:
-  feature:<id>             Pack a specific feature (e.g., feature:checkout)
-  <id>                     Infer feature by id (e.g., checkout)
+  feature:<id>             Pack a specific feature (e.g., feature:map-pack)
+  <id>                     Infer feature by id (e.g., map-pack)
   surface:<id>             Pack a surface and all its features
   (no target)              Pack all shipped/critical features
 
+WhoOwns subjects:
+  feature:<id>             Query a specific feature (e.g., feature:map-pack)
+  surface:<id>             Query a specific surface (e.g., surface:cli)
+  zone:<id>                Query a specific zone (e.g., zone:cli)
+  <id>                     Infer type by id (e.g., map-pack)
+  (no subject)             List all critical subjects (or all ownership)
+
 Examples:
   map validate
-  map pack feature:checkout
-  map pack checkout
-  map pack surface:checkout
-  map pack
+  map pack feature:map-pack
+  map pack map-pack
+  map whoowns feature:map-pack
+  map whoowns zone:cli
+  map whoowns
 `);
 }
 
@@ -65,6 +75,11 @@ function main() {
     } else if (command === 'pack') {
       const target = args[1] || null;
       const result = pack(process.cwd(), target);
+      console.log(JSON.stringify(result, null, 2));
+      process.exit(0);
+    } else if (command === 'whoowns') {
+      const subject = args[1] || null;
+      const result = whoowns(process.cwd(), subject);
       console.log(JSON.stringify(result, null, 2));
       process.exit(0);
     } else {
