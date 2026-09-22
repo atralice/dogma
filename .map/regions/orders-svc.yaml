@@ -1,6 +1,0 @@
-id: orders-svc
-kind: service
-title: Orders service
-paths:
-  - next/src/**/orders/**
-deps: [postgres, stripe, trigger]

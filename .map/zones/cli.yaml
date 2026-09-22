@@ -1,0 +1,6 @@
+id: cli
+kind: package
+title: CLI package
+paths:
+  - cli/**
+deps: []

@@ -1,0 +1,8 @@
+id: map-pack
+surface: cli
+title: Map Pack
+what: CLI command to pack context for a feature, surface, or zone into a token-budgeted slice
+status: building
+owners: [atralice]
+zones: [cli, map-files]
+depends_on: []

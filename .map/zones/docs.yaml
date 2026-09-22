@@ -1,0 +1,8 @@
+id: docs
+kind: package
+title: Documentation
+paths:
+  - docs/**
+  - SPEC.md
+  - README.md
+deps: []

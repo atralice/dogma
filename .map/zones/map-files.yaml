@@ -1,0 +1,6 @@
+id: map-files
+kind: package
+title: Map files
+paths:
+  - .map/**
+deps: []

@@ -1,9 +1,46 @@
 # subject -> owners (GitHub logins)
-- subject: feature:checkout
+- subject: surface:cli
   owners: [atralice]
   backup: []
-- subject: surface:checkout
+- subject: surface:map-authoring
   owners: [atralice]
   backup: []
-- subject: region:orders-svc
+- subject: surface:control
   owners: [atralice]
+  backup: []
+- subject: surface:integrations
+  owners: [atralice]
+  backup: []
+- subject: feature:map-validate
+  owners: [atralice]
+  backup: []
+- subject: feature:map-pack
+  owners: [atralice]
+  backup: []
+- subject: feature:map-whoowns
+  owners: [atralice]
+  backup: []
+- subject: feature:surface-feature-model
+  owners: [atralice]
+  backup: []
+- subject: feature:zone-model
+  owners: [atralice]
+  backup: []
+- subject: feature:jev-gates
+  owners: [atralice]
+  backup: []
+- subject: feature:github-sync
+  owners: [atralice]
+  backup: []
+- subject: zone:cli
+  owners: [atralice]
+  backup: []
+- subject: zone:docs
+  owners: [atralice]
+  backup: []
+- subject: zone:map-files
+  owners: [atralice]
+  backup: []
+- subject: zone:github
+  owners: [atralice]
+  backup: []

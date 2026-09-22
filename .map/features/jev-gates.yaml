@@ -1,0 +1,8 @@
+id: jev-gates
+surface: control
+title: JEV Quality Gates
+what: Journey-evidence-validation gates for critical features before ship
+status: candidate
+owners: [atralice]
+zones: [docs]
+depends_on: []
