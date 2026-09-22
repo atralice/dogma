@@ -1,22 +1,40 @@
 # AppMap Mission Control Web
 
-Read-only web interface for AppMap (Day 1).
+Read-only web interface for AppMap with GitHub App least-privilege access.
 
 ## Architecture
 
 - **Stack:** Next.js 14 App Router + TypeScript + NextAuth.js
-- **Auth:** GitHub OAuth with read-only repo scopes
+- **Auth:** GitHub App (Contents:Read) OR OAuth fallback
 - **Data:** Loads `.map/` from default branch via GitHub Contents API
 - **Cache:** In-memory MapModel with 5-minute TTL, keyed by `owner/repo@sha`
 - **Core:** Shared `@appmap/core` package (types, loader, pack, whoowns, validate, formatters)
 
+## Authentication Modes
+
+### GitHub App (Preferred - Least Privilege)
+
+Install the AppMap GitHub App on target repos (`atralice/gb`, `atralice/appmap`):
+- **Permission:** Contents: Read (+ Metadata: Read)
+- **User sign-in:** Identity only (`read:user`) — session proves who is browsing
+- **Server loads:** Uses installation access token (not user repo scope)
+- **Env:** `GITHUB_AUTH_MODE=app` (default when App creds present)
+
+### OAuth Fallback (Temporary)
+
+Classic OAuth with `repo` scope:
+- **User sign-in:** OAuth with `repo` + `read:user`
+- **Server loads:** Uses user's access token
+- **Env:** `GITHUB_AUTH_MODE=oauth_repo`
+
 ## Information Architecture
 
-- `/` — Pick repo (connected + has `.map/appmap.yaml`)
+- `/` — Pick repo (GitHub App installations OR repos with `.map/appmap.yaml`)
 - `/r/:owner/:repo` — Map home with three lens tabs:
   - **Product:** Surfaces → Features (critical badge from criticality.yaml)
   - **Implementation:** Zones
   - **Control:** Ownership + criticality lists (criticals first)
+- **Empty-state:** When `.map/appmap.yaml` missing → Install Map UI with seed commands
 - Feature detail with **Copy pack** (Markdown primary / JSON secondary)
 - Subject/whoowns view with **Copy whoowns**
 
@@ -24,10 +42,13 @@ Read-only web interface for AppMap (Day 1).
 
 ### Prerequisites
 
-1. Node.js 20+
-2. GitHub OAuth App (create at https://github.com/settings/developers)
-   - Authorization callback URL: `http://localhost:3000/api/auth/callback/github`
-   - Scopes: `repo` and `read:user` (read-only)
+1. **Node.js 20+**
+2. **GitHub App** (create at https://github.com/settings/apps) — **Recommended**
+   - Permissions: Contents: Read, Metadata: Read
+   - Install on target repos
+3. **GitHub OAuth App** (create at https://github.com/settings/developers) — Fallback
+   - Callback URL: `http://localhost:3000/api/auth/callback/github`
+   - Scopes: `repo`, `read:user`
 
 ### Installation
 
@@ -38,17 +59,40 @@ npm install
 
 ### Environment Variables
 
-Copy `.env.example` to `.env.local` and fill in:
+Copy `.env.example` to `.env.local`:
 
 ```bash
 cp .env.example .env.local
 ```
 
-Required variables:
-- `GITHUB_CLIENT_ID` — from GitHub OAuth App
-- `GITHUB_CLIENT_SECRET` — from GitHub OAuth App  
-- `NEXTAUTH_SECRET` — generate with `openssl rand -base64 32`
-- `NEXTAUTH_URL` — `http://localhost:3000` for local dev
+#### Core Variables (Required)
+
+```bash
+# GitHub OAuth (for user identity)
+GITHUB_CLIENT_ID=your_oauth_client_id
+GITHUB_CLIENT_SECRET=your_oauth_client_secret
+
+# NextAuth
+NEXTAUTH_SECRET=$(openssl rand -base64 32)
+NEXTAUTH_URL=http://localhost:3000
+```
+
+#### GitHub App (Preferred)
+
+```bash
+GITHUB_AUTH_MODE=app
+GITHUB_APP_ID=123456
+GITHUB_APP_PRIVATE_KEY="-----BEGIN RSA PRIVATE KEY-----
+...
+-----END RSA PRIVATE KEY-----"
+GITHUB_APP_INSTALLATION_ID=optional_specific_installation
+```
+
+#### OAuth Fallback
+
+```bash
+GITHUB_AUTH_MODE=oauth_repo
+```
 
 ### Development
 
@@ -58,28 +102,77 @@ npm run dev
 
 Open http://localhost:3000
 
-### Dogfooding
+## Railway PR Previews
 
-Once environment variables are set:
+AppMap web supports unique HTTPS per PR via Railway preview environments.
 
-1. Sign in with GitHub
-2. Repository list will show repos with `.map/appmap.yaml`
-3. For **atralice/appmap** (this repo): Browse surfaces, features, zones; test Copy pack/whoowns
-4. For **atralice/gb** (Bloc seed, private): Same workflow if you have access
+### Setup Railway Project
+
+1. Create Railway project `appmap` linked to this repo
+2. Set root directory: `web/`
+3. Add environment variables in Railway dashboard:
+   - `GITHUB_CLIENT_ID`
+   - `GITHUB_CLIENT_SECRET`
+   - `NEXTAUTH_SECRET`
+   - `GITHUB_AUTH_MODE=app`
+   - `GITHUB_APP_ID`
+   - `GITHUB_APP_PRIVATE_KEY` (paste full PEM)
+   - `AUTH_HOST_URL=https://appmap.yourdomain.com` (stable prod URL)
+   - `ALLOWED_PREVIEW_HOST=.railway.app`
+
+4. Railway auto-sets `NEXTAUTH_URL` per preview deploy
+
+### Auth Handoff for Previews
+
+Since GitHub OAuth apps can't register per-PR callbacks:
+
+1. **Stable auth host** (production) is the registered GitHub callback: `https://appmap.yourdomain.com/api/auth/callback/github`
+2. **Preview `/login`** redirects to auth host with `returnTo=<preview-origin>`
+3. **Auth host** completes OAuth, issues short-lived handoff JWT (~60s), redirects to `returnTo/api/auth/handoff?code=...`
+4. **Preview** exchanges code server-side, sets httpOnly session cookie
+5. **Contents access** uses GitHub App installation token (from Railway secrets)
+
+Allowlist: Railway preview host pattern + localhost
+
+### Secrets in Railway
+
+Never commit secrets. All sensitive values live in Railway environment variables (encrypted at rest).
+
+## Empty-State Experience
+
+When `/r/:owner/:repo` and `.map/appmap.yaml` missing:
+
+- Show **Install Map** empty-state (don't invent objects)
+- Provide copyable CLI seed commands (schema v3)
+- After `git push`, **Refresh** button reloads dashboard
+- Web never writes to git
+
+## Dogfooding
+
+### App Mode (Preferred)
+
+1. Install AppMap GitHub App on `atralice/gb`, `atralice/appmap`
+2. Sign in (identity only)
+3. Browse installed repos
+4. Test empty-state on new repo
+
+### OAuth Fallback
+
+1. Set `GITHUB_AUTH_MODE=oauth_repo`
+2. Sign in with GitHub (grants `repo` scope)
+3. Browse accessible repos with `.map/`
 
 ## Non-goals (not implemented)
 
-- Edit suite
+- In-browser seed/write
 - Git write-back
-- Foam
-- MCP
-- New lenses beyond Product/Implementation/Control
-- PR/CI pulse
-- Decision timeline
-- Secrets in cloud
-- Graph physics
-- Local folder upload
+- Wider scopes
+- Foam, MCP
+- Edit suite
+- New lenses
+- Per-PR callback registration
+- App private key in browser
 
 ## SoT
 
-Source of truth is `.map/` in each repo's default branch. Web never writes back.
+Source of truth is `.map/` in each repo's default branch. Web is read-only.

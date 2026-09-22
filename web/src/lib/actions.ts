@@ -6,11 +6,16 @@ import { cookies } from 'next/headers';
 import { authOptions } from './auth';
 import { loadMapFromGitHub } from './map-service';
 import { pack, whoowns, formatPackMarkdown, formatWhoOwnsMarkdown } from '@appmap/core';
+import { isAppMode, getInstallationToken } from './github-app';
 
-async function getAccessToken(): Promise<string> {
+async function getAccessToken(owner: string, repo: string): Promise<string> {
   const session = await getServerSession(authOptions);
   if (!session) {
     throw new Error('Not authenticated');
+  }
+
+  if (isAppMode()) {
+    return await getInstallationToken(owner, repo);
   }
 
   const token = await getToken({
@@ -26,7 +31,7 @@ async function getAccessToken(): Promise<string> {
 }
 
 export async function getMapData(owner: string, repo: string) {
-  const accessToken = await getAccessToken();
+  const accessToken = await getAccessToken(owner, repo);
   const { map } = await loadMapFromGitHub(owner, repo, accessToken);
   
   return {
@@ -42,7 +47,7 @@ export async function getMapData(owner: string, repo: string) {
 }
 
 export async function packFeature(owner: string, repo: string, target: string) {
-  const accessToken = await getAccessToken();
+  const accessToken = await getAccessToken(owner, repo);
   const loaded = await loadMapFromGitHub(owner, repo, accessToken);
   const result = pack(loaded.map, target);
   
@@ -53,7 +58,7 @@ export async function packFeature(owner: string, repo: string, target: string) {
 }
 
 export async function getWhoOwns(owner: string, repo: string, subject: string | null) {
-  const accessToken = await getAccessToken();
+  const accessToken = await getAccessToken(owner, repo);
   const loaded = await loadMapFromGitHub(owner, repo, accessToken);
   const result = whoowns(loaded.map, subject);
   

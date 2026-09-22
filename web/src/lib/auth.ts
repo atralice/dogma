@@ -1,5 +1,8 @@
 import type { NextAuthOptions } from 'next-auth';
 import GitHubProvider from 'next-auth/providers/github';
+import { isAppMode } from './github-app';
+
+const scope = isAppMode() ? 'read:user' : 'repo read:user';
 
 export const authOptions: NextAuthOptions = {
   providers: [
@@ -8,7 +11,7 @@ export const authOptions: NextAuthOptions = {
       clientSecret: process.env.GITHUB_CLIENT_SECRET!,
       authorization: {
         params: {
-          scope: 'repo read:user',
+          scope,
         },
       },
     }),

@@ -3,9 +3,32 @@ import { getToken } from 'next-auth/jwt';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { authOptions } from '@/lib/auth';
+import { isAppMode, listAppInstallations, listInstallationRepos, getInstallationToken } from '@/lib/github-app';
 import Link from 'next/link';
 
-async function getReposWithMaps(token: string) {
+async function getReposForAppMode(): Promise<Array<{ owner: string; repo: string; fullName: string; hasMap: boolean }>> {
+  const installations = await listAppInstallations();
+  const allRepos: Array<{ owner: string; repo: string; fullName: string; hasMap: boolean }> = [];
+
+  for (const installation of installations) {
+    const repos = await listInstallationRepos(installation.installationId);
+    const token = await getInstallationToken(installation.owner, '');
+
+    for (const repo of repos) {
+      const hasMap = await checkForMapDir(repo.owner, repo.repo, token);
+      allRepos.push({
+        owner: repo.owner,
+        repo: repo.repo,
+        fullName: `${repo.owner}/${repo.repo}`,
+        hasMap,
+      });
+    }
+  }
+
+  return allRepos;
+}
+
+async function getReposForOAuthMode(token: string): Promise<Array<{ owner: string; repo: string; fullName: string; hasMap: boolean }>> {
   const url = 'https://api.github.com/user/repos?per_page=100&affiliation=owner,collaborator';
   const response = await fetch(url, {
     headers: {
@@ -27,11 +50,11 @@ async function getReposWithMaps(token: string) {
       const owner = repo.owner.login;
       const name = repo.name;
       const hasMap = await checkForMapDir(owner, name, token);
-      return hasMap ? { owner, repo: name, fullName: repo.full_name } : null;
+      return { owner, repo: name, fullName: repo.full_name, hasMap };
     })
   );
 
-  return results.filter((r): r is NonNullable<typeof r> => r !== null);
+  return results;
 }
 
 async function checkForMapDir(owner: string, repo: string, token: string): Promise<boolean> {
@@ -57,16 +80,24 @@ export default async function Home() {
     redirect('/auth/signin');
   }
 
-  const token = await getToken({
-    req: { cookies: await cookies() } as any,
-    secret: process.env.NEXTAUTH_SECRET,
-  });
+  let repos: Array<{ owner: string; repo: string; fullName: string; hasMap: boolean }> = [];
 
-  if (!token?.accessToken) {
-    redirect('/auth/signin');
+  if (isAppMode()) {
+    repos = await getReposForAppMode();
+  } else {
+    const token = await getToken({
+      req: { cookies: await cookies() } as any,
+      secret: process.env.NEXTAUTH_SECRET,
+    });
+
+    if (!token?.accessToken) {
+      redirect('/auth/signin');
+    }
+
+    repos = await getReposForOAuthMode(token.accessToken as string);
   }
 
-  const repos = await getReposWithMaps(token.accessToken as string);
+  const reposWithMaps = repos.filter(r => r.hasMap);
 
   return (
     <div>
@@ -83,13 +114,23 @@ export default async function Home() {
       <div className="container">
         <div className="card">
           <h2>Select a Repository</h2>
-          <p>Choose a repository with a <code>.map/</code> directory:</p>
+          <p>
+            {isAppMode() 
+              ? 'Repositories where AppMap GitHub App is installed:' 
+              : 'Choose a repository with a .map/ directory:'}
+          </p>
           
           {repos.length === 0 ? (
             <div style={{ marginTop: '1rem' }}>
-              <p>No repositories with <code>.map/appmap.yaml</code> found.</p>
+              <p>
+                {isAppMode()
+                  ? 'No repositories found. Install the AppMap GitHub App on your repos.'
+                  : 'No repositories with .map/appmap.yaml found.'}
+              </p>
               <p style={{ marginTop: '0.5rem', fontSize: '0.9rem', color: '#666' }}>
-                Make sure you have access to repositories with AppMap configurations.
+                {isAppMode()
+                  ? 'The GitHub App needs Contents: Read permission.'
+                  : 'Make sure you have access to repositories with AppMap configurations.'}
               </p>
             </div>
           ) : (
@@ -98,6 +139,7 @@ export default async function Home() {
                 <li key={repo.fullName} className="list-item">
                   <Link href={`/r/${repo.owner}/${repo.repo}`}>
                     {repo.fullName}
+                    {!repo.hasMap && <span style={{ marginLeft: '0.5rem', color: '#999', fontSize: '0.9rem' }}>(no .map/)</span>}
                   </Link>
                 </li>
               ))}
