@@ -74,8 +74,8 @@ git push`;
 
       <div className="container">
         <div className="card">
-          <h2>Install Map for {owner}/{repo}</h2>
-          <p>This repository doesn't have a <code>.map/</code> directory yet.</p>
+          <h2>Install map</h2>
+          <p><strong>{owner}/{repo}</strong> doesn't have a <code>.map/</code> directory yet.</p>
           
           <div style={{ marginTop: '2rem' }}>
             <h3>Quick Start</h3>

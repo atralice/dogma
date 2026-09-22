@@ -5,6 +5,14 @@ const APP_ID = process.env.GITHUB_APP_ID;
 const APP_PRIVATE_KEY = process.env.GITHUB_APP_PRIVATE_KEY;
 const APP_INSTALLATION_ID = process.env.GITHUB_APP_INSTALLATION_ID;
 
+// Installation token cache (~50min TTL)
+interface CachedToken {
+  token: string;
+  expiresAt: number;
+}
+const tokenCache = new Map<string, CachedToken>();
+const TOKEN_CACHE_TTL = 50 * 60 * 1000; // 50 minutes
+
 export function isAppMode(): boolean {
   return AUTH_MODE === 'app' && !!APP_ID && !!APP_PRIVATE_KEY;
 }
@@ -42,7 +50,7 @@ interface Installation {
   };
 }
 
-export async function getInstallationToken(owner: string, repo: string): Promise<string> {
+export async function createAppInstallationToken(owner: string, repo: string): Promise<string> {
   if (!isAppMode()) {
     throw new Error('Not in GitHub App mode');
   }
@@ -55,6 +63,13 @@ export async function getInstallationToken(owner: string, repo: string): Promise
 
   if (!installationId) {
     throw new Error(`No GitHub App installation found for ${owner}`);
+  }
+
+  // Check cache (~50min TTL)
+  const cacheKey = `install-${installationId}`;
+  const cached = tokenCache.get(cacheKey);
+  if (cached && Date.now() < cached.expiresAt) {
+    return cached.token;
   }
 
   const jwt = await createJWT();
@@ -75,8 +90,19 @@ export async function getInstallationToken(owner: string, repo: string): Promise
   }
 
   const data = await response.json();
-  return data.token;
+  const token = data.token;
+
+  // Cache with 50min TTL
+  tokenCache.set(cacheKey, {
+    token,
+    expiresAt: Date.now() + TOKEN_CACHE_TTL,
+  });
+
+  return token;
 }
+
+// Alias for backwards compatibility
+export const getInstallationToken = createAppInstallationToken;
 
 async function findInstallationId(owner: string): Promise<string | null> {
   const jwt = await createJWT();

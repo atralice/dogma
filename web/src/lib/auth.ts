@@ -17,9 +17,12 @@ export const authOptions: NextAuthOptions = {
     }),
   ],
   callbacks: {
-    async jwt({ token, account }) {
+    async jwt({ token, account, user }) {
       if (account) {
         token.accessToken = account.access_token;
+      }
+      if (user?.id) {
+        token.userId = user.id;
       }
       return token;
     },
@@ -27,9 +30,22 @@ export const authOptions: NextAuthOptions = {
       // Token stays in JWT only - never expose to client
       return session;
     },
+    async signIn({ user }) {
+      // Store userId for handoff
+      return true;
+    },
+    async redirect({ url, baseUrl }) {
+      // After OAuth, always go through callback to handle handoff
+      if (url.startsWith(baseUrl)) {
+        return '/auth/callback';
+      }
+      return baseUrl;
+    },
   },
   pages: {
     signIn: '/auth/signin',
+    signOut: '/auth/signout',
+    newUser: '/auth/callback',
   },
   secret: process.env.NEXTAUTH_SECRET,
 };

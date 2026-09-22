@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import { packFeature, getWhoOwns } from '@/lib/actions';
-import type { Surface, Feature, Zone, CriticalityEntry, OwnershipEntry } from '@appmap/core';
+import type { Surface, Feature, Zone, CriticalityEntry, OwnershipEntry, LoadError } from '@appmap/core';
 
 interface MapData {
   config: any;
@@ -12,6 +12,7 @@ interface MapData {
   decisions: any[];
   ownership: OwnershipEntry[];
   criticality: CriticalityEntry[];
+  errors?: LoadError[];
 }
 
 export default function MapView({ owner, repo, mapData }: { owner: string; repo: string; mapData: MapData }) {
@@ -79,6 +80,24 @@ export default function MapView({ owner, repo, mapData }: { owner: string; repo:
 
   return (
     <div className="container">
+      {mapData.errors && mapData.errors.length > 0 && (
+        <div style={{
+          background: '#fff3cd',
+          border: '1px solid #ffecb5',
+          borderRadius: '4px',
+          padding: '1rem',
+          marginBottom: '1rem',
+        }}>
+          <h4 style={{ margin: '0 0 0.5rem 0', color: '#856404' }}>⚠️ Validation Warnings</h4>
+          <ul style={{ margin: 0, paddingLeft: '1.5rem', color: '#856404' }}>
+            {mapData.errors.map((err, i) => (
+              <li key={i}>
+                <strong>{err.file}</strong>: {err.error}
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
       <div className="tabs">
         <button
           className={`tab ${activeTab === 'product' ? 'active' : ''}`}

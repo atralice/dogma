@@ -4,7 +4,7 @@ import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { authOptions } from '@/lib/auth';
 import { loadMapFromGitHub } from '@/lib/map-service';
-import { isAppMode, getInstallationToken } from '@/lib/github-app';
+import { isAppMode, createAppInstallationToken } from '@/lib/github-app';
 import Link from 'next/link';
 import MapView from './MapView';
 import EmptyMapState from './EmptyMapState';
@@ -20,7 +20,7 @@ export default async function RepoPage({ params }: { params: { owner: string; re
   
   let accessToken: string;
   if (isAppMode()) {
-    accessToken = await getInstallationToken(owner, repo);
+    accessToken = await createAppInstallationToken(owner, repo);
   } else {
     const token = await getToken({
       req: { cookies: await cookies() } as any,
@@ -48,36 +48,13 @@ export default async function RepoPage({ params }: { params: { owner: string; re
 
   const { map } = mapResult;
 
-  // Check for missing appmap.yaml (empty-state)
-  const missingConfig = map.errors.some(e => e.file === '.map/appmap.yaml' && e.error.includes('not found'));
-  if (missingConfig) {
+  // Empty-state: missing `.map/appmap.yaml` (404) OR no map / empty tree
+  // NOT for validate errors (show soft-fail errors instead)
+  const missingConfig = map.errors.some(e => 
+    e.file === '.map/appmap.yaml' && e.error.includes('not found')
+  );
+  if (missingConfig || (map.surfaces.length === 0 && map.features.length === 0 && map.zones.length === 0)) {
     return <EmptyMapState owner={owner} repo={repo} />;
-  }
-
-  // Show validation errors if present
-  if (map.errors.length > 0 && map.errors.some(e => e.fatal)) {
-    return (
-      <div>
-        <div className="header">
-          <div className="header-content">
-            <Link href="/">← Back to repos</Link>
-          </div>
-        </div>
-        <div className="container">
-          <div className="card">
-            <h2>Map Validation Errors</h2>
-            <p>The map has validation errors. Fix these and refresh:</p>
-            <ul style={{ color: 'red', marginTop: '1rem' }}>
-              {map.errors.map((err, i) => (
-                <li key={i}>
-                  {err.file}: {err.error}
-                </li>
-              ))}
-            </ul>
-          </div>
-        </div>
-      </div>
-    );
   }
 
   const mapData = {
@@ -88,6 +65,7 @@ export default async function RepoPage({ params }: { params: { owner: string; re
     decisions: map.decisions.map(d => d.data),
     ownership: map.ownership,
     criticality: map.criticality,
+    errors: map.errors,
   };
 
   return (

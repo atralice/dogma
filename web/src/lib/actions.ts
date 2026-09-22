@@ -6,7 +6,7 @@ import { cookies } from 'next/headers';
 import { authOptions } from './auth';
 import { loadMapFromGitHub } from './map-service';
 import { pack, whoowns, formatPackMarkdown, formatWhoOwnsMarkdown } from '@appmap/core';
-import { isAppMode, getInstallationToken } from './github-app';
+import { isAppMode, createAppInstallationToken } from './github-app';
 
 async function getAccessToken(owner: string, repo: string): Promise<string> {
   const session = await getServerSession(authOptions);
@@ -15,9 +15,11 @@ async function getAccessToken(owner: string, repo: string): Promise<string> {
   }
 
   if (isAppMode()) {
-    return await getInstallationToken(owner, repo);
+    // App mode: createAppInstallationToken → Contents (cached ~50min)
+    return await createAppInstallationToken(owner, repo);
   }
 
+  // oauth_repo mode: user JWT via getToken()
   const token = await getToken({
     req: { cookies: await cookies() } as any,
     secret: process.env.NEXTAUTH_SECRET,

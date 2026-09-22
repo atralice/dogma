@@ -11,18 +11,23 @@ export async function GET(request: NextRequest) {
   }
 
   try {
-    const { accessToken, returnTo } = await verifyHandoffCode(code);
+    const { userId, returnTo } = await verifyHandoffCode(code);
 
-    // Create a session token for this preview host
+    // Create a session token for this preview host (server-only)
     const secret = new TextEncoder().encode(process.env.NEXTAUTH_SECRET || '');
-    const sessionToken = await new SignJWT({ accessToken })
+    const sessionToken = await new SignJWT({ 
+      sub: userId,
+      iat: Math.floor(Date.now() / 1000),
+      exp: Math.floor(Date.now() / 1000) + 60 * 60 * 24 * 7, // 7 days
+    })
       .setProtectedHeader({ alg: 'HS256' })
-      .setIssuedAt()
-      .setExpirationTime('7d')
       .sign(secret);
 
-    // Set httpOnly session cookie
-    const response = NextResponse.redirect(returnTo);
+    // Redirect to preview origin root
+    const returnUrl = new URL(returnTo);
+    const response = NextResponse.redirect(`${returnUrl.origin}/`);
+    
+    // Set httpOnly session cookie (never exposed to client)
     response.cookies.set('next-auth.session-token', sessionToken, {
       httpOnly: true,
       secure: process.env.NODE_ENV === 'production',
@@ -34,7 +39,7 @@ export async function GET(request: NextRequest) {
     return response;
   } catch (error) {
     return NextResponse.json(
-      { error: 'Invalid or expired handoff code' },
+      { error: 'Invalid or expired handoff code (TTL ≤60s)' },
       { status: 400 }
     );
   }

@@ -3,7 +3,7 @@ import { getToken } from 'next-auth/jwt';
 import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { authOptions } from '@/lib/auth';
-import { isAppMode, listAppInstallations, listInstallationRepos, getInstallationToken } from '@/lib/github-app';
+import { isAppMode, listAppInstallations, listInstallationRepos, createAppInstallationToken } from '@/lib/github-app';
 import Link from 'next/link';
 
 async function getReposForAppMode(): Promise<Array<{ owner: string; repo: string; fullName: string; hasMap: boolean }>> {
@@ -12,7 +12,7 @@ async function getReposForAppMode(): Promise<Array<{ owner: string; repo: string
 
   for (const installation of installations) {
     const repos = await listInstallationRepos(installation.installationId);
-    const token = await getInstallationToken(installation.owner, '');
+    const token = await createAppInstallationToken(installation.owner, '');
 
     for (const repo of repos) {
       const hasMap = await checkForMapDir(repo.owner, repo.repo, token);
