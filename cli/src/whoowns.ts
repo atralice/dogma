@@ -25,9 +25,9 @@ interface WhoOwnsResult {
     owners: string[];
     backup?: string[];
   };
-  criticality?: {
+  criticality: {
     level: 'critical' | 'standard' | 'experimental';
-  };
+  } | null;
   metadata?: {
     title?: string;
     what?: string;
@@ -145,7 +145,7 @@ export function whoowns(cwd: string, subject: string | null): WhoOwnsResult | Wh
         } : undefined,
         criticality: criticality ? {
           level: criticality.level,
-        } : undefined,
+        } : null,
         metadata,
       };
     });
@@ -170,7 +170,7 @@ export function whoowns(cwd: string, subject: string | null): WhoOwnsResult | Wh
     } : undefined,
     criticality: criticality ? {
       level: criticality.level,
-    } : undefined,
+    } : null,
     metadata,
   };
 }

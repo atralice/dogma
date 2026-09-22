@@ -115,6 +115,10 @@ Output is JSON to stdout:
 
 When called without a subject, returns an array of all critical subjects. If no critical subjects exist, returns all subjects with ownership entries.
 
+**Output fields:**
+
+- `criticality` is `null` when the subject has no entry in `criticality.yaml`
+
 **Subject resolution:**
 
 - Explicit prefixes: `feature:id`, `surface:id`, `zone:id`

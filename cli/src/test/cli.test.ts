@@ -187,6 +187,29 @@ test('whoowns - zone query', () => {
   assert.equal(single.criticality.level, 'critical');
 });
 
+test('whoowns - surface query', () => {
+  const validDir = join(fixturesDir, 'valid');
+  const result = whoowns(validDir, 'surface:cli');
+  
+  assert.ok(!Array.isArray(result), 'Should return single result');
+  const single = result as any;
+  assert.equal(single.subject, 'surface:cli');
+  assert.ok(single.ownership, 'Should have ownership');
+  assert.deepEqual(single.ownership.owners, ['atralice']);
+  assert.ok(single.metadata, 'Should have metadata');
+  assert.equal(single.metadata.title, 'CLI');
+});
+
+test('whoowns - null criticality when absent', () => {
+  const validDir = join(fixturesDir, 'valid');
+  const result = whoowns(validDir, 'surface:cli');
+  
+  assert.ok(!Array.isArray(result), 'Should return single result');
+  const single = result as any;
+  assert.equal(single.subject, 'surface:cli');
+  assert.strictEqual(single.criticality, null, 'Should have null criticality when absent');
+});
+
 test('whoowns - unknown subject throws', () => {
   const validDir = join(fixturesDir, 'valid');
   assert.throws(
