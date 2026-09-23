@@ -1,0 +1,16 @@
+{
+  "name": "appmap-monorepo",
+  "version": "0.1.0",
+  "private": true,
+  "workspaces": [
+    "packages/core",
+    "cli",
+    "web"
+  ],
+  "scripts": {
+    "build:core": "npm run build --workspace=@appmap/core",
+    "build:cli": "npm run build --workspace=@appmap/cli",
+    "build:web": "npm run build:core && npm run build --workspace=@appmap/web",
+    "start:web": "npm run start --workspace=@appmap/web"
+  }
+}

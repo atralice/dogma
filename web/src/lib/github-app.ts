@@ -55,7 +55,7 @@ export async function createAppInstallationToken(owner: string, repo: string): P
     throw new Error('Not in GitHub App mode');
   }
 
-  let installationId = APP_INSTALLATION_ID;
+  let installationId: string | undefined | null = APP_INSTALLATION_ID;
 
   if (!installationId) {
     installationId = await findInstallationId(owner);

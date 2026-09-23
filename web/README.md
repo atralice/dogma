@@ -109,30 +109,39 @@ AppMap web supports unique HTTPS per PR via Railway preview environments.
 ### Setup Railway Project
 
 1. Create Railway project `appmap` linked to this repo
-2. Set root directory: `web/`
-3. Add environment variables in Railway dashboard:
+2. **CRITICAL:** Set root directory to `/` (repo root, NOT `web/`)
+   - Reason: `web/package.json` has `"@appmap/core": "file:../packages/core"` — the `packages/core` directory is outside `web/`
+   - The repo includes `railway.toml` at root that defines the correct build/start commands
+3. Add environment variables in Railway dashboard (shared across preview + prod):
    - `GITHUB_CLIENT_ID`
    - `GITHUB_CLIENT_SECRET`
-   - `NEXTAUTH_SECRET`
+   - `NEXTAUTH_SECRET` (generate: `openssl rand -base64 32`)
+   - `HANDOFF_SECRET` (generate: `openssl rand -base64 32`)
    - `GITHUB_AUTH_MODE=app`
    - `GITHUB_APP_ID`
    - `GITHUB_APP_PRIVATE_KEY` (paste full PEM)
-   - `AUTH_HOST_URL=https://appmap.yourdomain.com` (stable prod URL)
-   - `ALLOWED_PREVIEW_HOST=.railway.app`
+   - `GITHUB_APP_INSTALLATION_ID` (optional - hardcoded OK day-1 for solo install)
+   - `AUTH_BASE_URL=https://appmap.yourdomain.com` (stable prod URL)
+   - `PREVIEW_RETURN_ALLOWLIST=*.up.railway.app,localhost:3000`
 
-4. Railway auto-sets `NEXTAUTH_URL` per preview deploy
+4. Railway auto-sets `NEXTAUTH_URL=https://$RAILWAY_PUBLIC_DOMAIN` per preview deploy
+
+**Build/Start:** `railway.toml` at repo root is authoritative:
+- **buildCommand:** `npm install && npm run build:web` (builds `@appmap/core` first, then web)
+- **startCommand:** `npm run start:web` (runs Next from web workspace)
 
 ### Auth Handoff for Previews
 
 Since GitHub OAuth apps can't register per-PR callbacks:
 
 1. **Stable auth host** (production) is the registered GitHub callback: `https://appmap.yourdomain.com/api/auth/callback/github`
-2. **Preview `/login`** redirects to auth host with `returnTo=<preview-origin>`
-3. **Auth host** completes OAuth, issues short-lived handoff JWT (~60s), redirects to `returnTo/api/auth/handoff?code=...`
-4. **Preview** exchanges code server-side, sets httpOnly session cookie
-5. **Contents access** uses GitHub App installation token (from Railway secrets)
+2. **Preview `/login`** redirects to `AUTH_BASE_URL` with `returnTo=<preview-origin>`
+3. **Auth host** completes OAuth, issues short-lived handoff JWT (user id + exp, TTL ≤60s via HANDOFF_SECRET)
+4. Redirects to `returnTo/api/auth/handoff?code=...`
+5. **Preview** verifies code server-side, sets httpOnly session cookie, redirects to `/`
+6. **Contents access** uses GitHub App installation token (from Railway secrets, cached ~50min)
 
-Allowlist: Railway preview host pattern + localhost
+Allowlist: `PREVIEW_RETURN_ALLOWLIST` validates returnTo hosts (e.g., `*.up.railway.app,localhost:3000`)
 
 ### Secrets in Railway
 
