@@ -1,4 +1,5 @@
 import { SignJWT } from 'jose';
+import { createPrivateKey } from 'crypto';
 
 const AUTH_MODE = process.env.GITHUB_AUTH_MODE || 'app';
 const APP_ID = process.env.GITHUB_APP_ID;
@@ -26,15 +27,14 @@ async function createJWT(): Promise<string> {
     throw new Error('GitHub App credentials not configured');
   }
 
-  const now = Math.floor(Date.now() / 1000);
-  const privateKey = await crypto.subtle.importKey(
-    'pkcs8',
-    Buffer.from(APP_PRIVATE_KEY.replace(/\\n/g, '\n'), 'utf8'),
-    { name: 'RSASSA-PKCS1-v1_5', hash: 'SHA-256' },
-    false,
-    ['sign']
-  );
+  // Handle PKCS#1 (BEGIN RSA PRIVATE KEY) or PKCS#8 PEM formats
+  // Replace escaped newlines from env vars
+  const pem = APP_PRIVATE_KEY.replace(/\\n/g, '\n');
+  
+  // createPrivateKey handles both PKCS#1 and PKCS#8 automatically
+  const privateKey = createPrivateKey(pem);
 
+  const now = Math.floor(Date.now() / 1000);
   return await new SignJWT({})
     .setProtectedHeader({ alg: 'RS256' })
     .setIssuedAt(now)
@@ -128,70 +128,69 @@ export async function listAppInstallations(): Promise<Array<{ owner: string; ins
     return [];
   }
 
-  try {
-    const jwt = await createJWT();
-    const response = await fetch('https://api.github.com/app/installations', {
+  // Do NOT catch JWT/API errors - let them bubble up to surface config issues
+  const jwt = await createJWT();
+  const response = await fetch('https://api.github.com/app/installations', {
+    headers: {
+      'Authorization': `Bearer ${jwt}`,
+      'Accept': 'application/vnd.github.v3+json',
+      'User-Agent': 'AppMap/1.0',
+    },
+  });
+
+  if (!response.ok) {
+    const errorText = await response.text().catch(() => response.statusText);
+    throw new Error(`GitHub App API error (${response.status}): ${errorText}`);
+  }
+
+  const installations: Installation[] = await response.json();
+  // Empty array only when API truly returns zero installations
+  return installations.map(i => ({
+    owner: i.account.login,
+    installationId: i.id,
+  }));
+}
+
+export async function listInstallationRepos(installationId: number): Promise<Array<{ owner: string; repo: string }>> {
+  // Do NOT catch errors - let them bubble up to surface config issues
+  const jwt = await createJWT();
+  const response = await fetch(
+    `https://api.github.com/app/installations/${installationId}/access_tokens`,
+    {
+      method: 'POST',
       headers: {
         'Authorization': `Bearer ${jwt}`,
         'Accept': 'application/vnd.github.v3+json',
         'User-Agent': 'AppMap/1.0',
       },
-    });
-
-    if (!response.ok) {
-      return [];
     }
+  );
 
-    const installations: Installation[] = await response.json();
-    return installations.map(i => ({
-      owner: i.account.login,
-      installationId: i.id,
-    }));
-  } catch {
-    return [];
+  if (!response.ok) {
+    const errorText = await response.text().catch(() => response.statusText);
+    throw new Error(`GitHub App installation token error (${response.status}): ${errorText}`);
   }
-}
 
-export async function listInstallationRepos(installationId: number): Promise<Array<{ owner: string; repo: string }>> {
-  try {
-    const jwt = await createJWT();
-    const response = await fetch(
-      `https://api.github.com/app/installations/${installationId}/access_tokens`,
-      {
-        method: 'POST',
-        headers: {
-          'Authorization': `Bearer ${jwt}`,
-          'Accept': 'application/vnd.github.v3+json',
-          'User-Agent': 'AppMap/1.0',
-        },
-      }
-    );
+  const tokenData = await response.json();
+  const token = tokenData.token;
 
-    if (!response.ok) {
-      return [];
-    }
+  const reposResponse = await fetch('https://api.github.com/installation/repositories', {
+    headers: {
+      'Authorization': `token ${token}`,
+      'Accept': 'application/vnd.github.v3+json',
+      'User-Agent': 'AppMap/1.0',
+    },
+  });
 
-    const tokenData = await response.json();
-    const token = tokenData.token;
-
-    const reposResponse = await fetch('https://api.github.com/installation/repositories', {
-      headers: {
-        'Authorization': `token ${token}`,
-        'Accept': 'application/vnd.github.v3+json',
-        'User-Agent': 'AppMap/1.0',
-      },
-    });
-
-    if (!reposResponse.ok) {
-      return [];
-    }
-
-    const reposData = await reposResponse.json();
-    return reposData.repositories.map((repo: any) => ({
-      owner: repo.owner.login,
-      repo: repo.name,
-    }));
-  } catch {
-    return [];
+  if (!reposResponse.ok) {
+    const errorText = await reposResponse.text().catch(() => reposResponse.statusText);
+    throw new Error(`GitHub App repos list error (${reposResponse.status}): ${errorText}`);
   }
+
+  const reposData = await reposResponse.json();
+  // Empty array only when API truly returns zero repos
+  return reposData.repositories.map((repo: any) => ({
+    owner: repo.owner.login,
+    repo: repo.name,
+  }));
 }

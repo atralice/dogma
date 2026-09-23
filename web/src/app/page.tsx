@@ -81,20 +81,26 @@ export default async function Home() {
   }
 
   let repos: Array<{ owner: string; repo: string; fullName: string; hasMap: boolean }> = [];
+  let error: string | null = null;
 
-  if (isAppMode()) {
-    repos = await getReposForAppMode();
-  } else {
-    const token = await getToken({
-      req: { cookies: await cookies() } as any,
-      secret: process.env.NEXTAUTH_SECRET,
-    });
+  try {
+    if (isAppMode()) {
+      repos = await getReposForAppMode();
+    } else {
+      const token = await getToken({
+        req: { cookies: await cookies() } as any,
+        secret: process.env.NEXTAUTH_SECRET,
+      });
 
-    if (!token?.accessToken) {
-      redirect('/auth/signin');
+      if (!token?.accessToken) {
+        redirect('/auth/signin');
+      }
+
+      repos = await getReposForOAuthMode(token.accessToken as string);
     }
-
-    repos = await getReposForOAuthMode(token.accessToken as string);
+  } catch (err) {
+    error = err instanceof Error ? err.message : 'Failed to load repositories';
+    console.error('Repository loading error:', err);
   }
 
   const reposWithMaps = repos.filter(r => r.hasMap);
@@ -120,7 +126,23 @@ export default async function Home() {
               : 'Choose a repository with a .map/ directory:'}
           </p>
           
-          {repos.length === 0 ? (
+          {error ? (
+            <div style={{ 
+              marginTop: '1rem', 
+              padding: '1rem', 
+              background: '#fee', 
+              border: '1px solid #fcc',
+              borderRadius: '4px'
+            }}>
+              <h3 style={{ margin: '0 0 0.5rem 0', color: '#c00' }}>Configuration Error</h3>
+              <p style={{ margin: 0, fontSize: '0.9rem' }}>{error}</p>
+              {isAppMode() && (
+                <p style={{ marginTop: '0.5rem', fontSize: '0.9rem', color: '#666' }}>
+                  Check GITHUB_APP_ID, GITHUB_APP_PRIVATE_KEY, and GITHUB_APP_INSTALLATION_ID environment variables.
+                </p>
+              )}
+            </div>
+          ) : repos.length === 0 ? (
             <div style={{ marginTop: '1rem' }}>
               <p>
                 {isAppMode()
