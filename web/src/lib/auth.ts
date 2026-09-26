@@ -35,10 +35,13 @@ export const authOptions: NextAuthOptions = {
   secret: process.env.NEXTAUTH_SECRET,
 };
 
-/** The signed-in, allowlisted user's session and JWT. Redirects to sign-in without a session. */
-export async function requireUser() {
+/**
+ * The signed-in, allowlisted user's session and JWT. Without a session, redirects to sign-in and
+ * then back to `returnPath` (a same-origin path).
+ */
+export async function requireUser(returnPath?: string) {
   const session = await getServerSession(authOptions);
-  if (!session) redirect('/auth/signin');
+  if (!session) redirect(returnPath ? `/auth/signin?callbackUrl=${encodeURIComponent(returnPath)}` : '/auth/signin');
   const token = await getToken({ req: { cookies: await cookies() } as any, secret: process.env.NEXTAUTH_SECRET });
   requireAllowedUser(token?.login as string | undefined);
   return { session, token };
