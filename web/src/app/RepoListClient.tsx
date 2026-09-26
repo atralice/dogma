@@ -1,8 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { AppBar, AppBarSpacer, Wordmark, Button, Panel, PanelHeader, PanelBody, Text } from '@appmap/ui';
-import { colors } from '@/lib/theme';
+import { AppBar, AppBarSpacer, Callout, LinkButton, List, ListItem, Panel, PanelBody, PanelHeader, Text, Wordmark } from '@appmap/ui';
 
 interface Repo {
   owner: string;
@@ -24,82 +23,58 @@ export function RepoListClient({ userName, repos, error, isAppMode }: RepoListCl
       <AppBar>
         <Wordmark />
         <AppBarSpacer />
-        <Text variant="small">{userName}</Text>
-        <a href="/api/auth/signout">
-          <Button variant="secondary" size="sm">Sign out</Button>
-        </a>
+        <Text variant="small" tone="muted">{userName}</Text>
+        <LinkButton href="/api/auth/signout" size="sm">Sign out</LinkButton>
       </AppBar>
 
-      <div style={{ maxWidth: '1200px', margin: '0 auto', padding: '32px 24px' }}>
+      <main style={{ maxWidth: '1200px', margin: '0 auto', padding: '32px 24px' }}>
         <Panel>
-          <PanelHeader title="Select a Repository" />
+          <PanelHeader title="Select a Repository" meta={error ? undefined : repos.length} />
           <PanelBody>
-            <Text variant="body" tone="muted" style={{ marginBottom: '16px' }}>
-              {isAppMode 
-                ? 'Repositories where AppMap GitHub App is installed:' 
+            <Text as="p" tone="muted" style={{ marginBottom: '16px' }}>
+              {isAppMode
+                ? 'Repositories where AppMap GitHub App is installed:'
                 : 'Choose a repository with a .map/ directory:'}
             </Text>
-            
+
             {error ? (
-              <div style={{ 
-                padding: '16px', 
-                borderRadius: '4px',
-                backgroundColor: colors.critWash,
-                borderLeft: `3px solid ${colors.crit}`
-              }}>
-                <Text variant="heading" tone="crit" style={{ marginBottom: '8px' }}>Configuration Error</Text>
-                <Text variant="body">{error}</Text>
+              <Callout tone="crit" title="Configuration Error" role="alert">
+                <Text as="p">{error}</Text>
                 {isAppMode && (
-                  <Text variant="small" tone="muted" style={{ marginTop: '8px' }}>
+                  <Text as="p" variant="small" tone="muted" style={{ marginTop: '8px' }}>
                     Check GITHUB_APP_ID, GITHUB_APP_PRIVATE_KEY, and GITHUB_APP_INSTALLATION_ID environment variables.
                   </Text>
                 )}
-              </div>
+              </Callout>
             ) : repos.length === 0 ? (
               <div>
-                <Text variant="body">
+                <Text as="p">
                   {isAppMode
                     ? 'No repositories found. Install the AppMap GitHub App on your repos.'
                     : 'No repositories with .map/appmap.yaml found.'}
                 </Text>
-                <Text variant="small" tone="muted" style={{ marginTop: '8px' }}>
+                <Text as="p" variant="small" tone="muted" style={{ marginTop: '8px' }}>
                   {isAppMode
                     ? 'The GitHub App needs Contents: Read permission.'
                     : 'Make sure you have access to repositories with AppMap configurations.'}
                 </Text>
               </div>
             ) : (
-              <div style={{ 
-                borderRadius: '4px',
-                border: `1px solid ${colors.line}`,
-                overflow: 'hidden'
-              }}>
-                {repos.map((repo, index) => (
-                  <Link 
-                    key={repo.fullName} 
+              <List aria-label="Repositories">
+                {repos.map((repo) => (
+                  <ListItem
+                    key={repo.fullName}
                     href={`/r/${repo.owner}/${repo.repo}`}
-                    style={{
-                      display: 'block',
-                      padding: '12px 16px',
-                      borderBottom: index < repos.length - 1 ? `1px solid ${colors.line}` : 'none',
-                      backgroundColor: 'transparent',
-                      transition: 'background-color 120ms',
-                      textDecoration: 'none',
-                    }}
-                    onMouseEnter={(e) => e.currentTarget.style.backgroundColor = colors.raised}
-                    onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
-                  >
-                    <Text variant="body">{repo.fullName}</Text>
-                    {!repo.hasMap && (
-                      <Text variant="small" tone="muted" style={{ marginLeft: '8px' }}>(no .map/)</Text>
-                    )}
-                  </Link>
+                    linkAs={Link}
+                    title={repo.fullName}
+                    meta={!repo.hasMap && <Text variant="small" tone="faint">no .map/</Text>}
+                  />
                 ))}
-              </div>
+              </List>
             )}
           </PanelBody>
         </Panel>
-      </div>
+      </main>
     </div>
   );
 }

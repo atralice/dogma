@@ -1,45 +1,21 @@
 import * as stylex from '@stylexjs/stylex';
-import { useId, useMemo, useState, type HTMLAttributes, type KeyboardEvent, type ReactNode } from 'react';
+import {
+  Children,
+  createContext,
+  use,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type HTMLAttributes,
+  type InputHTMLAttributes,
+  type KeyboardEvent,
+  type ReactNode,
+} from 'react';
 import { text } from '../../lib/styles.js';
 import { sx, type StyleProps } from '../../lib/sx.js';
 import { colors, fonts, radius, shadows, space } from '../../tokens/tokens.stylex.js';
 import { Kbd } from '../Kbd/Kbd.js';
-
-export interface CommandItem {
-  id: string;
-  /** Matched and highlighted against the query. */
-  label: string;
-  /** Mono glyph in the gutter: `◆` feature, `▭` zone, `$` command. */
-  icon?: ReactNode;
-  /** Faint context after the label, e.g. a `<SubjectId>` or `zone · .map/**`. */
-  meta?: ReactNode;
-  /** Right-aligned hint, e.g. `copy`. */
-  hint?: ReactNode;
-  /** Set the label in mono (CLI commands). */
-  mono?: boolean;
-  /** Extra text to match on that isn't displayed. */
-  keywords?: string;
-}
-
-export interface CommandGroup {
-  label: string;
-  items: readonly CommandItem[];
-}
-
-export interface CommandPaletteProps extends Omit<HTMLAttributes<HTMLDivElement>, 'onSelect' | 'className' | 'style'>, StyleProps {
-  groups: readonly CommandGroup[];
-  query: string;
-  onQueryChange: (query: string) => void;
-  onSelect: (item: CommandItem) => void;
-  /** Escape. */
-  onClose?: () => void;
-  placeholder?: string;
-  /** Filter items by the query (every term must match). Turn off when results come from a server. */
-  filter?: boolean;
-  emptyLabel?: ReactNode;
-  /** Focus the input on mount — right when the palette opens in a dialog. */
-  autoFocus?: boolean;
-}
 
 const s = stylex.create({
   root: {
@@ -114,8 +90,9 @@ const s = stylex.create({
 
 const terms = (query: string) => query.toLowerCase().split(/\s+/).filter(Boolean);
 
-export function matches(item: CommandItem, query: string): boolean {
-  const hay = `${item.label} ${item.keywords ?? ''}`.toLowerCase();
+/** True when `text` contains every whitespace-separated term of `query`. Use it to pick which items to render. */
+export function matches(text: string, query: string): boolean {
+  const hay = text.toLowerCase();
   return terms(query).every((t) => hay.includes(t));
 }
 
@@ -136,128 +113,236 @@ export function highlight(text: string, query: string): ReactNode {
   );
 }
 
+/** What every palette part can read and do. `CommandPalette` is the only place that knows how it's stored. */
+interface CommandPaletteContextValue {
+  state: { query: string; activeValue: string | null; hasItems: boolean };
+  actions: {
+    setQuery: (query: string) => void;
+    setActive: (value: string) => void;
+    move: (delta: number) => void;
+    select: (value: string) => void;
+    selectActive: () => void;
+    close: () => void;
+  };
+  meta: { listId: string; optionId: (value: string) => string };
+}
+
+const CommandPaletteContext = createContext<CommandPaletteContextValue | null>(null);
+
+function usePalette(part: string) {
+  const ctx = use(CommandPaletteContext);
+  if (!ctx) throw new Error(`<${part}> must be inside <CommandPalette>`);
+  return ctx;
+}
+
+export interface CommandPaletteProps extends Omit<HTMLAttributes<HTMLDivElement>, 'onSelect' | 'className' | 'style'>, StyleProps {
+  query: string;
+  onQueryChange: (query: string) => void;
+  /** Called with the chosen item's `value`, from a click or Enter. */
+  onSelect: (value: string) => void;
+  /** Escape. In a `BareModal`, close the modal. */
+  onClose?: () => void;
+  /** `CommandInput`, `CommandList` (with groups and items) and `CommandFooter`. */
+  children: ReactNode;
+}
+
 /**
  * ⌘K palette: jump to a subject or copy a CLI command. The one floating layer in the system.
  * ↑/↓ move, Enter selects, Escape closes. Commands are copied, never run from the web.
+ *
+ * Compose it from parts and render only the items that match — `matches(text, query)` helps:
+ * `<CommandPalette><CommandInput /><CommandList><CommandGroup label><CommandItem value>…`
  */
-export function CommandPalette({
-  groups,
-  query,
-  onQueryChange,
-  onSelect,
-  onClose,
-  placeholder = 'Jump to subject or command…',
-  filter = true,
-  emptyLabel = 'No matches',
-  autoFocus = true,
-  xstyle,
-  className,
-  style,
-  ...rest
-}: CommandPaletteProps) {
+export function CommandPalette({ query, onQueryChange, onSelect, onClose, children, xstyle, className, style, ...rest }: CommandPaletteProps) {
   const baseId = useId();
-  const visible = useMemo(
-    () =>
-      groups
-        .map((g) => ({ ...g, items: filter ? g.items.filter((it) => matches(it, query)) : g.items }))
-        .filter((g) => g.items.length > 0),
-    [groups, query, filter],
-  );
-  const flat = useMemo(() => visible.flatMap((g) => g.items), [visible]);
-  const [activeId, setActiveId] = useState<string | null>(null);
-  const active = flat.find((it) => it.id === activeId) ?? flat[0];
-  const optionId = (id: string) => `${baseId}-opt-${id}`;
+  const rootRef = useRef<HTMLDivElement>(null);
+  const [activeValue, setActiveValue] = useState<string | null>(null);
+  const [hasItems, setHasItems] = useState(true);
 
-  const move = (delta: number) => {
-    if (flat.length === 0) return;
-    const i = active ? flat.indexOf(active) : -1;
-    setActiveId(flat[(i + delta + flat.length) % flat.length].id);
+  const optionId = (value: string) => `${baseId}-opt-${value}`;
+  const options = () => Array.from(rootRef.current?.querySelectorAll<HTMLElement>('[role="option"]') ?? []);
+  const valueOf = (el: HTMLElement) => el.dataset.value!;
+
+  // Items are whatever the caller rendered; keep the active one valid (first item by default).
+  useLayoutEffect(() => {
+    const els = options();
+    setHasItems(els.length > 0);
+    if (els.length > 0 && !els.some((el) => valueOf(el) === activeValue)) setActiveValue(valueOf(els[0]));
+  });
+
+  const value: CommandPaletteContextValue = {
+    state: { query, activeValue, hasItems },
+    actions: {
+      setQuery: (q) => {
+        onQueryChange(q);
+        setActiveValue(null);
+      },
+      setActive: setActiveValue,
+      move: (delta) => {
+        const values = options().map(valueOf);
+        if (values.length === 0) return;
+        const i = activeValue === null ? -1 : values.indexOf(activeValue);
+        setActiveValue(values[(i + delta + values.length) % values.length]);
+      },
+      select: onSelect,
+      selectActive: () => {
+        if (activeValue !== null) onSelect(activeValue);
+      },
+      close: () => onClose?.(),
+    },
+    meta: { listId: `${baseId}-list`, optionId },
   };
 
-  const onKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+  return (
+    <CommandPaletteContext value={value}>
+      <div ref={rootRef} {...rest} {...sx([s.root, xstyle], className, style)}>
+        {children}
+      </div>
+    </CommandPaletteContext>
+  );
+}
+
+export interface CommandInputProps
+  extends Omit<InputHTMLAttributes<HTMLInputElement>, 'value' | 'onChange' | 'className' | 'style'> {
+  placeholder?: string;
+}
+
+/** The query field. Pass `autoFocus` when the palette opens in a dialog. */
+export function CommandInput({ placeholder = 'Jump to subject or command…', onKeyDown, ...rest }: CommandInputProps) {
+  const { state, actions, meta } = usePalette('CommandInput');
+
+  const handleKeyDown = (e: KeyboardEvent<HTMLInputElement>) => {
+    onKeyDown?.(e);
+    if (e.defaultPrevented) return;
     if (e.key === 'ArrowDown') {
       e.preventDefault();
-      move(1);
+      actions.move(1);
     } else if (e.key === 'ArrowUp') {
       e.preventDefault();
-      move(-1);
-    } else if (e.key === 'Enter' && active) {
+      actions.move(-1);
+    } else if (e.key === 'Enter') {
       e.preventDefault();
-      onSelect(active);
+      actions.selectActive();
     } else if (e.key === 'Escape') {
       e.preventDefault();
-      onClose?.();
+      actions.close();
     }
   };
 
   return (
-    <div {...rest} {...sx([s.root, xstyle], className, style)}>
-      <div {...stylex.props(s.inputRow)}>
-        <span aria-hidden {...stylex.props(s.prompt)}>
-          ›
-        </span>
-        <input
-          role="combobox"
-          aria-expanded
-          aria-controls={`${baseId}-list`}
-          aria-activedescendant={active ? optionId(active.id) : undefined}
-          aria-autocomplete="list"
-          aria-label={placeholder}
-          placeholder={placeholder}
-          value={query}
-          onChange={(e) => {
-            onQueryChange(e.target.value);
-            setActiveId(null);
-          }}
-          onKeyDown={onKeyDown}
-          autoFocus={autoFocus}
-          spellCheck={false}
-          {...stylex.props(s.input)}
-        />
-      </div>
-      <div id={`${baseId}-list`} role="listbox" {...stylex.props(s.list)}>
-        {visible.length === 0 && <div {...stylex.props(s.empty)}>{emptyLabel}</div>}
-        {visible.map((group, gi) => (
-          <div key={group.label} role="group" aria-labelledby={`${baseId}-g${gi}`} {...stylex.props(s.group)}>
-            <span id={`${baseId}-g${gi}`} {...stylex.props(text.label, s.groupLabel)}>
-              {group.label}
-            </span>
-            {group.items.map((item) => {
-              const isActive = item === active;
-              return (
-                <div
-                  key={item.id}
-                  id={optionId(item.id)}
-                  role="option"
-                  aria-selected={isActive}
-                  onMouseMove={() => !isActive && setActiveId(item.id)}
-                  onMouseDown={(e) => e.preventDefault()}
-                  onClick={() => onSelect(item)}
-                  {...stylex.props(s.item, isActive && s.active)}
-                >
-                  <span aria-hidden {...stylex.props(s.icon, isActive && s.iconActive)}>
-                    {item.icon}
-                  </span>
-                  <span {...stylex.props(s.label)}>
-                    <span {...stylex.props(item.mono && s.mono)}>{highlight(item.label, query)}</span>
-                    {item.meta && <span {...stylex.props(s.meta)}>{item.meta}</span>}
-                  </span>
-                  <span {...stylex.props(s.hint)}>{isActive ? <Kbd>↵</Kbd> : item.hint}</span>
-                </div>
-              );
-            })}
-          </div>
-        ))}
-      </div>
-      <div aria-hidden {...stylex.props(s.foot)}>
-        <span>
-          <Kbd>↑</Kbd> <Kbd>↓</Kbd> move
-        </span>
-        <span>
-          <Kbd>↵</Kbd> open
-        </span>
-        <span {...stylex.props(s.esc)}>esc</span>
-      </div>
+    <div {...stylex.props(s.inputRow)}>
+      <span aria-hidden {...stylex.props(s.prompt)}>
+        ›
+      </span>
+      <input
+        role="combobox"
+        aria-expanded
+        aria-controls={meta.listId}
+        aria-activedescendant={state.hasItems && state.activeValue !== null ? meta.optionId(state.activeValue) : undefined}
+        aria-autocomplete="list"
+        aria-label={placeholder}
+        placeholder={placeholder}
+        spellCheck={false}
+        {...rest}
+        value={state.query}
+        onChange={(e) => actions.setQuery(e.target.value)}
+        onKeyDown={handleKeyDown}
+        {...stylex.props(s.input)}
+      />
+    </div>
+  );
+}
+
+/** The scrolling listbox holding `CommandGroup`s and `CommandEmpty`. */
+export function CommandList({ children }: { children: ReactNode }) {
+  const { meta } = usePalette('CommandList');
+  return (
+    <div id={meta.listId} role="listbox" {...stylex.props(s.list)}>
+      {children}
+    </div>
+  );
+}
+
+/** Shown when no item is rendered. */
+export function CommandEmpty({ children = 'No matches' }: { children?: ReactNode }) {
+  const { state } = usePalette('CommandEmpty');
+  return state.hasItems ? null : <div {...stylex.props(s.empty)}>{children}</div>;
+}
+
+/** A labelled group of items. Renders nothing when it has no items, so filter freely. */
+export function CommandGroup({ label, children }: { label: string; children: ReactNode }) {
+  const id = useId();
+  if (Children.toArray(children).length === 0) return null;
+  return (
+    <div role="group" aria-labelledby={id} {...stylex.props(s.group)}>
+      <span id={id} {...stylex.props(text.label, s.groupLabel)}>
+        {label}
+      </span>
+      {children}
+    </div>
+  );
+}
+
+export interface CommandItemProps {
+  /** Passed to `onSelect`; also the item's identity, e.g. `feature:map-pack`. */
+  value: string;
+  /** The label. Plain text gets the query highlighted. */
+  children: ReactNode;
+  /** Mono glyph in the gutter: `◆` feature, `▭` zone. */
+  icon?: ReactNode;
+  /** Faint aside after the label, e.g. a `SubjectId`. */
+  meta?: ReactNode;
+  /** Right-aligned hint, replaced by ↵ while active. */
+  hint?: ReactNode;
+}
+
+function Item({ value, children, icon, meta, hint, mono }: CommandItemProps & { mono?: boolean }) {
+  const { state, actions, meta: ids } = usePalette('CommandItem');
+  const isActive = state.activeValue === value;
+  return (
+    <div
+      id={ids.optionId(value)}
+      role="option"
+      data-value={value}
+      aria-selected={isActive}
+      onMouseMove={() => !isActive && actions.setActive(value)}
+      onMouseDown={(e) => e.preventDefault()}
+      onClick={() => actions.select(value)}
+      {...stylex.props(s.item, isActive && s.active)}
+    >
+      <span aria-hidden {...stylex.props(s.icon, isActive && s.iconActive)}>
+        {icon}
+      </span>
+      <span {...stylex.props(s.label)}>
+        <span {...stylex.props(mono && s.mono)}>{typeof children === 'string' ? highlight(children, state.query) : children}</span>
+        {meta && <span {...stylex.props(s.meta)}>{meta}</span>}
+      </span>
+      <span {...stylex.props(s.hint)}>{isActive ? <Kbd>↵</Kbd> : hint}</span>
+    </div>
+  );
+}
+
+/** A subject to jump to. */
+export function CommandItem(props: CommandItemProps) {
+  return <Item {...props} />;
+}
+
+/** A CLI command to copy: mono label, `$` in the gutter, `copy` hint. */
+export function CommandCliItem({ icon = '$', hint = 'copy', ...props }: CommandItemProps) {
+  return <Item icon={icon} hint={hint} {...props} mono />;
+}
+
+/** Key hints along the bottom edge. */
+export function CommandFooter() {
+  return (
+    <div aria-hidden {...stylex.props(s.foot)}>
+      <span>
+        <Kbd>↑</Kbd> <Kbd>↓</Kbd> move
+      </span>
+      <span>
+        <Kbd>↵</Kbd> open
+      </span>
+      <span {...stylex.props(s.esc)}>esc</span>
     </div>
   );
 }

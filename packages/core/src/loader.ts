@@ -13,29 +13,21 @@ import type {
   VirtualFS
 } from './types.js';
 
+const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
+
 export async function loadMap(fs: VirtualFS, basePath: string = ''): Promise<AppMap> {
+  const at = (p: string) => (basePath ? `${basePath}/${p}` : p);
   const errors: LoadError[] = [];
-  
-  const configPath = basePath ? `${basePath}/appmap.yaml` : 'appmap.yaml';
+
   let config: AppMapConfig | null = null;
-  
-  if (!(await fs.exists(configPath))) {
-    errors.push({ file: '.map/appmap.yaml', error: 'file not found', fatal: true });
-  } else {
-    try {
-      const content = await fs.readFile(configPath);
-      if (content) {
-        config = yaml.load(content) as AppMapConfig;
-      }
-    } catch (error) {
-      errors.push({ 
-        file: '.map/appmap.yaml', 
-        error: error instanceof Error ? error.message : String(error),
-        fatal: true
-      });
-    }
+  try {
+    const content = await fs.readFile(at('appmap.yaml'));
+    if (content === null) errors.push({ file: '.map/appmap.yaml', error: 'file not found', fatal: true });
+    else config = yaml.load(content) as AppMapConfig;
+  } catch (error) {
+    errors.push({ file: '.map/appmap.yaml', error: message(error), fatal: true });
   }
-  
+
   if (!config) {
     return {
       config: { schema_version: 0, name: '', github: null, modes: [] },
@@ -48,138 +40,65 @@ export async function loadMap(fs: VirtualFS, basePath: string = ''): Promise<App
       errors
     };
   }
-  
-  const surfacesPath = basePath ? `${basePath}/surfaces` : 'surfaces';
-  const featuresPath = basePath ? `${basePath}/features` : 'features';
-  const zonesPath = basePath ? `${basePath}/zones` : 'zones';
-  const decisionsPath = basePath ? `${basePath}/decisions` : 'decisions';
-  
-  const surfacesResult = await loadYamlDir<Surface>(fs, surfacesPath, 'surfaces');
-  const featuresResult = await loadYamlDir<Feature>(fs, featuresPath, 'features');
-  const zonesResult = await loadYamlDir<Zone>(fs, zonesPath, 'zones');
-  const decisionsResult = await loadYamlDir<Decision>(fs, decisionsPath, 'decisions');
-  
-  errors.push(...surfacesResult.errors);
-  errors.push(...featuresResult.errors);
-  errors.push(...zonesResult.errors);
-  errors.push(...decisionsResult.errors);
 
-  const ownershipPath = basePath ? `${basePath}/ownership.yaml` : 'ownership.yaml';
-  const criticalityPath = basePath ? `${basePath}/criticality.yaml` : 'criticality.yaml';
-  
-  const ownershipResult = await loadListFile<OwnershipEntry>(fs, ownershipPath, 'ownership.yaml');
-  const criticalityResult = await loadListFile<CriticalityEntry>(fs, criticalityPath, 'criticality.yaml');
-  
-  errors.push(...ownershipResult.errors);
-  errors.push(...criticalityResult.errors);
+  // Missing directories and files read as empty. Everything loads in parallel; errors keep file order.
+  const [surfaces, features, zones, decisions, ownership, criticality] = await Promise.all([
+    loadYamlDir<Surface>(fs, at('surfaces'), 'surfaces'),
+    loadYamlDir<Feature>(fs, at('features'), 'features'),
+    loadYamlDir<Zone>(fs, at('zones'), 'zones'),
+    loadYamlDir<Decision>(fs, at('decisions'), 'decisions'),
+    loadListFile<OwnershipEntry>(fs, at('ownership.yaml'), 'ownership.yaml'),
+    loadListFile<CriticalityEntry>(fs, at('criticality.yaml'), 'criticality.yaml'),
+  ]);
+  for (const r of [surfaces, features, zones, decisions, ownership, criticality]) errors.push(...r.errors);
 
   return {
     config,
-    surfaces: surfacesResult.items,
-    features: featuresResult.items,
-    zones: zonesResult.items,
-    decisions: decisionsResult.items,
-    ownership: ownershipResult.data,
-    criticality: criticalityResult.data,
+    surfaces: surfaces.items,
+    features: features.items,
+    zones: zones.items,
+    decisions: decisions.items,
+    ownership: ownership.items,
+    criticality: criticality.items,
     errors
   };
 }
 
-async function loadYamlDir<T extends { id: string }>(
-  fs: VirtualFS,
-  dir: string,
-  subdir: string
-): Promise<{ items: LoadedFile<T>[]; errors: LoadError[] }> {
-  const items: LoadedFile<T>[] = [];
-  const errors: LoadError[] = [];
-  
-  if (!(await fs.exists(dir))) {
-    return { items, errors };
-  }
-  
-  const files = (await fs.readDir(dir)).filter(f => f.endsWith('.yaml') || f.endsWith('.yml'));
-  
-  for (const file of files) {
-    const filePath = `${dir}/${file}`;
-    const relPath = `${subdir}/${file}`;
-    
-    try {
-      const content = await fs.readFile(filePath);
-      
-      if (!content) {
-        errors.push({ file: relPath, error: 'empty or invalid YAML', fatal: true });
-        continue;
+type Loaded<T> = { items: T[]; errors: LoadError[] };
+
+async function loadYamlDir<T extends { id: string }>(fs: VirtualFS, dir: string, subdir: string): Promise<Loaded<LoadedFile<T>>> {
+  const files = (await fs.readDir(dir)).filter(f => /\.ya?ml$/.test(f)).sort();
+  const results = await Promise.all(
+    files.map(async (file): Promise<Loaded<LoadedFile<T>>> => {
+      const relPath = `${subdir}/${file}`;
+      try {
+        const content = await fs.readFile(`${dir}/${file}`);
+        const data = content ? (yaml.load(content) as T) : null;
+        if (!data) return { items: [], errors: [{ file: relPath, error: 'empty or invalid YAML', fatal: true }] };
+        const expectedId = file.replace(/\.ya?ml$/, '');
+        const errors: LoadError[] =
+          data.id && data.id !== expectedId
+            ? [{ file: relPath, error: `id "${data.id}" does not match filename "${expectedId}"`, fatal: false }]
+            : [];
+        return { items: [{ file: relPath, data }], errors };
+      } catch (error) {
+        return { items: [], errors: [{ file: relPath, error: message(error), fatal: true }] };
       }
-      
-      const data = yaml.load(content) as T;
-      
-      if (!data) {
-        errors.push({ file: relPath, error: 'empty or invalid YAML', fatal: true });
-        continue;
-      }
-      
-      const expectedId = file.replace(/\.(yaml|yml)$/, '');
-      if (data.id && data.id !== expectedId) {
-        errors.push({ 
-          file: relPath, 
-          error: `id "${data.id}" does not match filename "${expectedId}"`,
-          fatal: false
-        });
-      }
-      
-      items.push({ file: relPath, data });
-    } catch (error) {
-      errors.push({ 
-        file: relPath, 
-        error: error instanceof Error ? error.message : String(error),
-        fatal: true
-      });
-    }
-  }
-  
-  return { items, errors };
+    })
+  );
+  return { items: results.flatMap(r => r.items), errors: results.flatMap(r => r.errors) };
 }
 
-async function loadListFile<T>(
-  fs: VirtualFS,
-  filePath: string,
-  fileName: string
-): Promise<{ data: T[]; errors: LoadError[] }> {
-  const errors: LoadError[] = [];
-  
-  if (!(await fs.exists(filePath))) {
-    return { data: [], errors: [] };
-  }
-  
+async function loadListFile<T>(fs: VirtualFS, filePath: string, fileName: string): Promise<Loaded<T>> {
   try {
     const content = await fs.readFile(filePath);
-    
-    if (!content) {
-      return { data: [], errors: [] };
-    }
-    
-    const parsed = yaml.load(content);
-    
-    if (!parsed) {
-      return { data: [], errors: [] };
-    }
-    
+    const parsed = content ? yaml.load(content) : null;
+    if (!parsed) return { items: [], errors: [] };
     if (!Array.isArray(parsed)) {
-      errors.push({ 
-        file: fileName, 
-        error: 'expected array, got ' + typeof parsed,
-        fatal: false
-      });
-      return { data: [], errors };
+      return { items: [], errors: [{ file: fileName, error: 'expected array, got ' + typeof parsed, fatal: false }] };
     }
-    
-    return { data: parsed as T[], errors: [] };
+    return { items: parsed as T[], errors: [] };
   } catch (error) {
-    errors.push({ 
-      file: fileName, 
-      error: error instanceof Error ? error.message : String(error),
-      fatal: true
-    });
-    return { data: [], errors };
+    return { items: [], errors: [{ file: fileName, error: message(error), fatal: true }] };
   }
 }

@@ -15,6 +15,15 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en">
+      <head>
+        {/* The @appmap/ui type tokens name Geist and Geist Mono; load them or the stacks fall back to system fonts. */}
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
+        <link
+          rel="stylesheet"
+          href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap"
+        />
+      </head>
       <body>
         <ClientThemeRoot>{children}</ClientThemeRoot>
       </body>

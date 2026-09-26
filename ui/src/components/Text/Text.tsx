@@ -1,7 +1,7 @@
 import * as stylex from '@stylexjs/stylex';
-import type { HTMLAttributes } from 'react';
+import type { AnchorHTMLAttributes, HTMLAttributes, Ref } from 'react';
+import { shared, text } from '../../lib/styles.js';
 import { sx, type StyleProps } from '../../lib/sx.js';
-import { text } from '../../lib/styles.js';
 import { colors } from '../../tokens/tokens.stylex.js';
 
 export type TextVariant = keyof typeof text;
@@ -23,6 +23,15 @@ const tones = stylex.create({
   crit: { color: colors.crit },
 });
 const reset = stylex.create({ block: { margin: 0 } });
+const link = stylex.create({
+  root: {
+    color: colors.accent,
+    textDecorationLine: 'underline',
+    textDecorationColor: { default: colors.accentWash, ':hover': colors.accent },
+    textUnderlineOffset: 2,
+    borderRadius: 2,
+  },
+});
 
 /** Text in one of the system's styles and tones. Headings and paragraphs lose their default margins. */
 export function Text({ variant = 'body', tone, as: Tag = 'span', xstyle, className, style, ...rest }: TextProps) {
@@ -37,4 +46,11 @@ export function Text({ variant = 'body', tone, as: Tag = 'span', xstyle, classNa
 /** Uppercase mono label for column heads, readout labels and section eyebrows. */
 export function Label(props: Omit<TextProps, 'variant' | 'tone'>) {
   return <Text variant="label" {...props} />;
+}
+
+export type TextLinkProps = Omit<AnchorHTMLAttributes<HTMLAnchorElement>, 'className' | 'style'> & StyleProps & { ref?: Ref<HTMLAnchorElement> };
+
+/** A link inside running text, in `accent`. For navigation that looks like a control use `LinkButton`. */
+export function TextLink({ xstyle, className, style, ...rest }: TextLinkProps) {
+  return <a {...rest} {...sx([link.root, shared.focusRing, xstyle], className, style)} />;
 }

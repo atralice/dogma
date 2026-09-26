@@ -9,7 +9,7 @@ export default function SignIn() {
       <Panel>
         <PanelBody>
           <div style={{ display: 'flex', flexDirection: 'column', gap: '16px', alignItems: 'center' }}>
-            <Text variant="title">AppMap Mission Control</Text>
+            <Text as="h1" variant="title">AppMap Mission Control</Text>
             <Text variant="body" tone="muted">
               Repo-centric software map for agent-speed teams
             </Text>

@@ -46,11 +46,6 @@ jobs:
       - name: Build web (includes ui)
         run: npm run build:web
       
+      # next build also type-checks web; ui has its own workflow (ui.yml).
       - name: Run web tests
-        run: cd web && node --import tsx --test src/lib/__tests__/allowlist.test.ts src/lib/__tests__/github-app.test.ts src/lib/__tests__/github-fs.test.ts src/lib/__tests__/load-real-map.test.ts
-      
-      - name: Type check web
-        run: cd web && npx tsc --noEmit
-      
-      - name: Run UI tests
-        run: npm test --workspace=@appmap/ui
+        run: npm test --workspace=@appmap/web

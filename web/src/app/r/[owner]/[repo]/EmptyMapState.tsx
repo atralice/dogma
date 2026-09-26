@@ -1,13 +1,11 @@
 'use client';
 
 import { useState, useEffect } from 'react';
-import Link from 'next/link';
-import { AppBar, Wordmark, Button, Panel, PanelHeader, PanelBody, Text, CodeBlock } from '@appmap/ui';
-import { colors, fonts } from '@/lib/theme';
+import { Button, Callout, CodeBlock, Disclosure, InlineCode, Panel, PanelBody, PanelHeader, Text, TextLink } from '@appmap/ui';
+import { RepoHeader } from './RepoHeader';
 
 export default function EmptyMapState({ owner, repo }: { owner: string; repo: string }) {
   const [copied, setCopied] = useState(false);
-  const [showDetails, setShowDetails] = useState(false);
   const [origin, setOrigin] = useState('');
 
   useEffect(() => {
@@ -78,115 +76,60 @@ git push`;
 
   return (
     <div>
-      <AppBar>
-        <Link href="/" style={{ textDecoration: 'none' }}>
-          <Button variant="ghost" size="sm">← Back to repos</Button>
-        </Link>
-      </AppBar>
+      <RepoHeader owner={owner} repo={repo} />
 
-      <div style={{ maxWidth: '900px', margin: '0 auto', padding: '32px 24px' }}>
+      <main style={{ maxWidth: '900px', margin: '0 auto', padding: '32px 24px' }}>
         <Panel>
           <PanelHeader title="Install map" />
           <PanelBody>
-            <Text variant="body" style={{ marginBottom: '24px' }}>
-              <Text as="strong">{owner}/{repo}</Text> doesn't have a <code style={{ 
-                fontFamily: fonts.mono,
-                fontSize: '13px',
-                padding: '2px 4px',
-                borderRadius: '2px',
-                backgroundColor: colors.raised
-              }}>.map/</code> directory yet.
+            <Text as="p" style={{ marginBottom: '24px' }}>
+              <Text as="strong">{owner}/{repo}</Text> doesn't have a <InlineCode>.map/</InlineCode> directory yet.
             </Text>
-            
-            <div style={{ marginBottom: '24px' }}>
-              <Text variant="heading" style={{ marginBottom: '4px', display: 'block' }}>Quick Start</Text>
-              <Text variant="body" tone="muted" style={{ marginBottom: '12px', display: 'block' }}>
-                Run this command in your local <code style={{ 
-                  fontFamily: fonts.mono,
-                  fontSize: '13px',
-                  padding: '2px 4px',
-                  borderRadius: '2px',
-                  backgroundColor: colors.raised
-                }}>{repo}</code> clone:
+
+            <section style={{ marginBottom: '24px' }}>
+              <Text as="h3" variant="heading" style={{ marginBottom: '4px' }}>Quick Start</Text>
+              <Text as="p" tone="muted" style={{ marginBottom: '12px' }}>
+                Run this command in your local <InlineCode>{repo}</InlineCode> clone:
               </Text>
-              
-              <div style={{ position: 'relative' }}>
-                <CodeBlock>{quickStartCommand}</CodeBlock>
-                <Button
-                  variant="primary"
-                  size="sm"
-                  onClick={copyQuickStart}
-                  style={{
-                    position: 'absolute',
-                    top: '10px',
-                    right: '12px',
-                  }}
-                >
+
+              <div style={{ display: 'flex', alignItems: 'flex-start', gap: '8px' }}>
+                <CodeBlock style={{ flex: 1, minWidth: 0 }}>{quickStartCommand}</CodeBlock>
+                <Button variant="primary" size="sm" onClick={copyQuickStart} style={{ marginTop: '8px' }}>
                   {copied ? '✓ Copied' : 'Copy'}
                 </Button>
               </div>
 
-              <Text variant="small" tone="muted" style={{ marginTop: '12px' }}>
-                Creates minimal schema-v3 seed under <code style={{ 
-                  fontFamily: fonts.mono,
-                  fontSize: '12px'
-                }}>.map/</code>, validates, and prints git instructions.
+              <Text as="p" variant="small" tone="muted" style={{ marginTop: '12px', marginBottom: '12px' }}>
+                Creates minimal schema-v3 seed under <InlineCode>.map/</InlineCode>, validates, and prints git instructions.
               </Text>
 
-              <Button
-                variant="ghost"
-                size="sm"
-                onClick={() => setShowDetails(!showDetails)}
-                style={{ marginTop: '12px' }}
-              >
-                {showDetails ? '▼ Hide detailed steps' : '▶ Show detailed steps'}
-              </Button>
+              <Disclosure summary="Detailed steps">
+                <CodeBlock prompt={null} style={{ maxHeight: '500px' }}>{detailedSteps}</CodeBlock>
+              </Disclosure>
+            </section>
 
-              {showDetails && (
-                <div style={{ marginTop: '12px' }}>
-                  <CodeBlock prompt={null}>{detailedSteps}</CodeBlock>
-                </div>
-              )}
-            </div>
-
-            <div style={{ 
-              padding: '16px',
-              borderRadius: '4px',
-              backgroundColor: colors.pendingWash,
-              borderLeft: `3px solid ${colors.pending}`,
-              marginBottom: '24px'
-            }}>
-              <Text variant="body" as="strong" style={{ marginBottom: '8px' }}>After pushing your map:</Text>
-              <ol style={{ marginTop: '8px', paddingLeft: '20px' }}>
-                <li style={{ marginBottom: '4px' }}>
-                  <Text variant="body">Wait a few seconds for GitHub to sync</Text>
-                </li>
-                <li style={{ marginBottom: '4px' }}>
-                  <Button 
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => window.location.reload()}
-                    style={{ display: 'inline', padding: 0, height: 'auto' }}
-                  >
-                    Refresh this page
-                  </Button>
-                  <Text variant="body"> to see your map</Text>
-                </li>
+            <Callout tone="pending" title="After pushing your map:" style={{ marginBottom: '24px' }}>
+              <ol style={{ margin: 0, paddingLeft: '20px' }}>
+                <li>Wait a few seconds for GitHub to sync</li>
                 <li>
-                  <Text variant="body">Browse surfaces, features, and zones in the dashboard</Text>
+                  <TextLink href={`/r/${owner}/${repo}`}>
+                    Refresh this page
+                  </TextLink>{' '}
+                  to see your map
                 </li>
+                <li>Browse surfaces, features, and zones in the dashboard</li>
               </ol>
-            </div>
+            </Callout>
 
-            <div>
-              <Text variant="body"><Text as="strong">Note:</Text>{' '}AppMap web is read-only. All map editing happens via git commits.</Text>
-              <Text variant="body" tone="muted" style={{ marginTop: '8px', display: 'block' }}>
-                See <a href="https://github.com/atralice/appmap" target="_blank" rel="noopener" style={{ color: colors.accent, textDecoration: 'underline' }}>schema docs</a> for more details on surfaces, features, zones, and decisions.
-              </Text>
-            </div>
+            <Text as="p" tone="muted">
+              <Text as="strong" tone="default">Note:</Text> AppMap web is read-only. All map editing happens via git commits.
+            </Text>
+            <Text as="p" tone="muted" style={{ marginTop: '8px' }}>
+              See <TextLink href="https://github.com/atralice/appmap" target="_blank" rel="noopener">schema docs</TextLink> for more details on surfaces, features, zones, and decisions.
+            </Text>
           </PanelBody>
         </Panel>
-      </div>
+      </main>
     </div>
   );
 }

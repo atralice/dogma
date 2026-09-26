@@ -12,11 +12,9 @@
     "lint": "tsc --noEmit"
   },
   "dependencies": {
-    "@appmap/core": "file:../packages/core",
-    "js-yaml": "^4.1.0"
+    "@appmap/core": "file:../packages/core"
   },
   "devDependencies": {
-    "@types/js-yaml": "^4.0.9",
     "@types/node": "^20.10.0",
     "typescript": "^5.3.3"
   }

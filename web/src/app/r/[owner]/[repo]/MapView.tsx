@@ -1,17 +1,37 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, type ReactNode } from 'react';
 import { packFeature, getWhoOwns } from '@/lib/actions';
 import type { Surface, Feature, Zone, CriticalityEntry, OwnershipEntry, LoadError } from '@appmap/core';
-import { Tabs, Panel, PanelBody, Button, Text, CodeBlock, Tag, type TabItem } from '@appmap/ui';
-import { colors, fonts } from '@/lib/theme';
+import {
+  Button,
+  Callout,
+  CellTitle,
+  CodeBlock,
+  Criticality,
+  DataTable,
+  InlineCode,
+  KeyValue,
+  List,
+  ListItem,
+  Owner,
+  Panel,
+  PanelBody,
+  PanelHeader,
+  StatusGlyph,
+  SubjectId,
+  Tabs,
+  Tag,
+  Text,
+  type Column,
+  type KeyValueItem,
+  type TabItem,
+} from '@appmap/ui';
 
 interface MapData {
-  config: any;
   surfaces: Surface[];
   features: Feature[];
   zones: Zone[];
-  decisions: any[];
   ownership: OwnershipEntry[];
   criticality: CriticalityEntry[];
   errors?: LoadError[];
@@ -19,563 +39,397 @@ interface MapData {
 
 type TabId = 'product' | 'implementation' | 'control';
 
+type Selection =
+  | { type: 'feature'; data: Feature }
+  | { type: 'surface'; data: Surface }
+  | { type: 'zone'; data: Zone }
+  | { type: 'subject'; subject: string };
+
+interface CopyResult {
+  markdown: string;
+  json: any;
+}
+
+const tabs: TabItem<TabId>[] = [
+  { id: 'product', label: 'Product' },
+  { id: 'implementation', label: 'Implementation' },
+  { id: 'control', label: 'Control' },
+];
+
+function Owners({ logins }: { logins: string[] }) {
+  return (
+    <>
+      {logins.map((login) => (
+        <Owner key={login} login={login} />
+      ))}
+    </>
+  );
+}
+
+function Section({ title, children }: { title: ReactNode; children: ReactNode }) {
+  return (
+    <section style={{ marginTop: '24px' }}>
+      <Text as="h3" variant="heading" style={{ marginBottom: '12px' }}>{title}</Text>
+      {children}
+    </section>
+  );
+}
+
+function CopyResultView({ title, result }: { title: string; result: CopyResult }) {
+  return (
+    <Section title={title}>
+      <div style={{ display: 'flex', gap: '8px', marginBottom: '12px' }}>
+        <Button size="sm" onClick={() => navigator.clipboard.writeText(result.markdown)}>
+          Copy Markdown
+        </Button>
+        <Button size="sm" onClick={() => navigator.clipboard.writeText(JSON.stringify(result.json, null, 2))}>
+          Copy JSON
+        </Button>
+      </div>
+      <CodeBlock prompt={null} style={{ maxHeight: '400px' }}>{result.markdown}</CodeBlock>
+    </Section>
+  );
+}
+
 export default function MapView({ owner, repo, mapData }: { owner: string; repo: string; mapData: MapData }) {
   const [activeTab, setActiveTab] = useState<TabId>('product');
-  const [selectedItem, setSelectedItem] = useState<any>(null);
-  const [packResult, setPackResult] = useState<{ markdown: string; json: any } | null>(null);
-  const [whoOwnsResult, setWhoOwnsResult] = useState<{ markdown: string; json: any } | null>(null);
+  const [selectedItem, setSelectedItem] = useState<Selection | null>(null);
+  const [packResult, setPackResult] = useState<CopyResult | null>(null);
+  const [whoOwnsResult, setWhoOwnsResult] = useState<CopyResult | null>(null);
   const [loading, setLoading] = useState(false);
 
-  const handleFeatureClick = async (feature: Feature) => {
-    setSelectedItem({ type: 'feature', data: feature });
+  const select = (selection: Selection) => {
+    setSelectedItem(selection);
     setPackResult(null);
     setWhoOwnsResult(null);
+  };
+
+  /** Selects, then loads a pack or ownership result for the selection. */
+  const selectAndLoad = async (selection: Selection, load: () => Promise<CopyResult>, setResult: (r: CopyResult) => void) => {
+    select(selection);
     setLoading(true);
     try {
-      const result = await packFeature(owner, repo, `feature:${feature.id}`);
-      setPackResult(result);
+      setResult(await load());
     } catch (error) {
-      console.error('Failed to pack feature:', error);
+      console.error(`Failed to load ${selection.type}:`, error);
     } finally {
       setLoading(false);
     }
   };
 
-  const handleSurfaceClick = async (surface: Surface) => {
-    setSelectedItem({ type: 'surface', data: surface });
-    setPackResult(null);
-    setWhoOwnsResult(null);
-  };
-
-  const handleZoneClick = async (zone: Zone) => {
-    setSelectedItem({ type: 'zone', data: zone });
-    setPackResult(null);
-    setWhoOwnsResult(null);
-  };
-
-  const handleSubjectClick = async (subject: string) => {
-    setSelectedItem({ type: 'subject', subject });
-    setPackResult(null);
-    setWhoOwnsResult(null);
-    setLoading(true);
-    try {
-      const result = await getWhoOwns(owner, repo, subject);
-      setWhoOwnsResult(result);
-    } catch (error) {
-      console.error('Failed to get whoowns:', error);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const copyToClipboard = (text: string) => {
-    navigator.clipboard.writeText(text);
-  };
+  const handleFeatureClick = (feature: Feature) =>
+    selectAndLoad({ type: 'feature', data: feature }, () => packFeature(owner, repo, `feature:${feature.id}`), setPackResult);
+  const handleSubjectClick = (subject: string) =>
+    selectAndLoad({ type: 'subject', subject }, () => getWhoOwns(owner, repo, subject), setWhoOwnsResult);
+  const handleSurfaceClick = (surface: Surface) => select({ type: 'surface', data: surface });
+  const handleZoneClick = (zone: Zone) => select({ type: 'zone', data: zone });
 
   const getCriticality = (subject: string) => {
     return mapData.criticality.find(c => c.subject === subject);
   };
 
-  const getOwnership = (subject: string) => {
-    return mapData.ownership.find(o => o.subject === subject);
+  const titleFor = (subject: string) => {
+    const [type, id] = subject.split(':');
+    const entity =
+      type === 'feature' ? mapData.features.find(f => f.id === id)
+      : type === 'surface' ? mapData.surfaces.find(s => s.id === id)
+      : type === 'zone' ? mapData.zones.find(z => z.id === id)
+      : undefined;
+    return entity?.title || id;
   };
+
+  const selectedSubject =
+    selectedItem?.type === 'subject' ? selectedItem.subject
+    : selectedItem ? `${selectedItem.type}:${selectedItem.data.id}`
+    : null;
 
   const criticals = mapData.criticality.filter(c => c.level === 'critical');
 
-  const tabs: TabItem<TabId>[] = [
-    { id: 'product', label: 'Product' },
-    { id: 'implementation', label: 'Implementation' },
-    { id: 'control', label: 'Control' },
+  const featureColumns: Column<Feature>[] = [
+    { key: 'feature', header: 'Feature', render: (f) => <CellTitle title={f.title} sub={<SubjectId subject={`feature:${f.id}`} />} /> },
+    { key: 'status', header: 'Status', render: (f) => <StatusGlyph status={f.status} /> },
+    {
+      key: 'crit',
+      header: 'Criticality',
+      render: (f) => {
+        const crit = getCriticality(`feature:${f.id}`);
+        return crit ? <Criticality level={crit.level} /> : <Text variant="small" tone="faint">—</Text>;
+      },
+    },
+    { key: 'owners', header: 'Owners', render: (f) => <span style={{ display: 'inline-flex', gap: '8px' }}><Owners logins={f.owners} /></span> },
   ];
 
+  const zoneColumns: Column<Zone>[] = [
+    { key: 'zone', header: 'Zone', render: (z) => <CellTitle title={z.title} sub={<SubjectId subject={`zone:${z.id}`} />} /> },
+    { key: 'kind', header: 'Kind', render: (z) => <Tag>{z.kind}</Tag> },
+    {
+      key: 'paths',
+      header: 'Paths',
+      render: (z) => (
+        <span style={{ display: 'inline-flex', flexWrap: 'wrap', gap: '4px' }}>
+          {z.paths?.map((path) => <InlineCode key={path}>{path}</InlineCode>)}
+        </span>
+      ),
+    },
+  ];
+
+  const featureTable = (features: Feature[], caption: string) => (
+    <Panel>
+      <DataTable
+        caption={caption}
+        columns={featureColumns}
+        rows={features}
+        getRowKey={(f) => f.id}
+        selectedKey={selectedItem?.type === 'feature' ? selectedItem.data.id : null}
+        onRowClick={handleFeatureClick}
+      />
+    </Panel>
+  );
+
+  const renderSidebar = () => {
+    if (activeTab === 'product') {
+      return (
+        <Panel>
+          <PanelHeader title="Surfaces" meta={mapData.surfaces.length} />
+          <PanelBody>
+            <List aria-label="Surfaces">
+              {mapData.surfaces.map(surface => (
+                <ListItem
+                  key={surface.id}
+                  title={surface.title}
+                  sub={<SubjectId subject={`surface:${surface.id}`} />}
+                  meta={surface.status && <StatusGlyph status={surface.status} hideLabel />}
+                  selected={selectedSubject === `surface:${surface.id}`}
+                  onClick={() => handleSurfaceClick(surface)}
+                />
+              ))}
+            </List>
+          </PanelBody>
+        </Panel>
+      );
+    }
+
+    if (activeTab === 'implementation') {
+      return (
+        <Panel>
+          <PanelHeader title="Zones" meta={mapData.zones.length} />
+          <PanelBody>
+            <List aria-label="Zones">
+              {mapData.zones.map(zone => (
+                <ListItem
+                  key={zone.id}
+                  title={zone.title}
+                  sub={<SubjectId subject={`zone:${zone.id}`} />}
+                  meta={<Tag>{zone.kind}</Tag>}
+                  selected={selectedSubject === `zone:${zone.id}`}
+                  onClick={() => handleZoneClick(zone)}
+                />
+              ))}
+            </List>
+          </PanelBody>
+        </Panel>
+      );
+    }
+
+    return (
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+        <Panel>
+          <PanelHeader title="Critical Items" meta={criticals.length} />
+          <PanelBody>
+            <List aria-label="Critical items">
+              {criticals.map(crit => (
+                <ListItem
+                  key={crit.subject}
+                  title={titleFor(crit.subject)}
+                  sub={<SubjectId subject={crit.subject} />}
+                  meta={<Criticality level="critical" hideLabel />}
+                  selected={selectedSubject === crit.subject}
+                  onClick={() => handleSubjectClick(crit.subject)}
+                />
+              ))}
+            </List>
+          </PanelBody>
+        </Panel>
+        <Panel>
+          <PanelHeader title="All Ownership" meta={mapData.ownership.length} />
+          <PanelBody>
+            <List aria-label="All ownership">
+              {mapData.ownership.map(own => (
+                <ListItem
+                  key={own.subject}
+                  title={titleFor(own.subject)}
+                  sub={own.owners.join(', ')}
+                  meta={getCriticality(own.subject)?.level === 'critical' && <Criticality level="critical" hideLabel />}
+                  selected={selectedSubject === own.subject}
+                  onClick={() => handleSubjectClick(own.subject)}
+                />
+              ))}
+            </List>
+          </PanelBody>
+        </Panel>
+      </div>
+    );
+  };
+
+  const renderDetail = () => {
+    if (!selectedItem) {
+      if (activeTab === 'product') {
+        return (
+          <Panel>
+            <PanelHeader title="Surfaces & Features" />
+            <PanelBody>
+              <Text as="p" tone="muted">Select a surface to view its features.</Text>
+              {mapData.surfaces.map(surface => {
+                const surfaceFeatures = mapData.features.filter(f => f.surface === surface.id);
+                return (
+                  <Section key={surface.id} title={surface.title}>
+                    <Text as="p" tone="muted" style={{ marginTop: '-8px', marginBottom: '12px' }}>{surface.what}</Text>
+                    {surfaceFeatures.length > 0 && featureTable(surfaceFeatures, `${surface.title} features`)}
+                  </Section>
+                );
+              })}
+            </PanelBody>
+          </Panel>
+        );
+      }
+
+      if (activeTab === 'implementation') {
+        return (
+          <Panel>
+            <PanelHeader title="Implementation Zones" meta={mapData.zones.length} />
+            <DataTable
+              caption="Zones"
+              columns={zoneColumns}
+              rows={mapData.zones}
+              getRowKey={(z) => z.id}
+              onRowClick={handleZoneClick}
+            />
+          </Panel>
+        );
+      }
+
+      return (
+        <Panel>
+          <PanelHeader title="Ownership & Criticality" />
+          <PanelBody>
+            <Text as="p" tone="muted">Select an item to view ownership details.</Text>
+          </PanelBody>
+        </Panel>
+      );
+    }
+
+    if (selectedItem.type === 'feature') {
+      const feature = selectedItem.data;
+      const crit = getCriticality(`feature:${feature.id}`);
+      const items: KeyValueItem[] = [
+        { term: 'subject', value: <SubjectId subject={`feature:${feature.id}`} /> },
+        { term: 'status', value: <StatusGlyph status={feature.status} /> },
+        ...(crit ? [{ term: 'criticality', value: <Criticality level={crit.level} /> }] : []),
+        { term: 'what', value: feature.what },
+        ...(feature.why ? [{ term: 'why', value: feature.why }] : []),
+        { term: 'owners', value: <Owners logins={feature.owners} /> },
+      ];
+      return (
+        <Panel>
+          <PanelHeader title={feature.title} />
+          <PanelBody>
+            <KeyValue items={items} />
+            {loading && <Text as="p" tone="muted" style={{ marginTop: '24px' }}>Loading pack data...</Text>}
+            {packResult && <CopyResultView title="Copy Pack" result={packResult} />}
+          </PanelBody>
+        </Panel>
+      );
+    }
+
+    if (selectedItem.type === 'surface') {
+      const surface = selectedItem.data;
+      const items: KeyValueItem[] = [
+        { term: 'subject', value: <SubjectId subject={`surface:${surface.id}`} /> },
+        ...(surface.status ? [{ term: 'status', value: <StatusGlyph status={surface.status} /> }] : []),
+        { term: 'what', value: surface.what },
+        { term: 'owners', value: <Owners logins={surface.owners} /> },
+      ];
+      return (
+        <Panel>
+          <PanelHeader title={surface.title} />
+          <PanelBody>
+            <KeyValue items={items} />
+            <Section title="Features">
+              {featureTable(mapData.features.filter(f => f.surface === surface.id), `${surface.title} features`)}
+            </Section>
+          </PanelBody>
+        </Panel>
+      );
+    }
+
+    if (selectedItem.type === 'zone') {
+      const zone = selectedItem.data;
+      const usedBy = mapData.features.filter(f => f.zones?.includes(zone.id));
+      const items: KeyValueItem[] = [
+        { term: 'subject', value: <SubjectId subject={`zone:${zone.id}`} /> },
+        { term: 'kind', value: <Tag>{zone.kind}</Tag> },
+        ...(zone.paths && zone.paths.length > 0
+          ? [{ term: 'paths', value: zone.paths.map((path) => <InlineCode key={path}>{path}</InlineCode>) }]
+          : []),
+      ];
+      return (
+        <Panel>
+          <PanelHeader title={zone.title} />
+          <PanelBody>
+            <KeyValue items={items} />
+            <Section title="Used by Features">
+              {usedBy.length > 0 ? (
+                <List aria-label="Used by features">
+                  {usedBy.map(feature => (
+                    <ListItem
+                      key={feature.id}
+                      title={feature.title}
+                      sub={<SubjectId subject={`feature:${feature.id}`} />}
+                      meta={<StatusGlyph status={feature.status} />}
+                      onClick={() => handleFeatureClick(feature)}
+                    />
+                  ))}
+                </List>
+              ) : (
+                <Text as="p" tone="muted">No features reference this zone.</Text>
+              )}
+            </Section>
+          </PanelBody>
+        </Panel>
+      );
+    }
+
+    return (
+      <Panel>
+        <PanelHeader title="Ownership" meta={<SubjectId subject={selectedItem.subject} />} />
+        <PanelBody>
+          {loading && <Text as="p" tone="muted">Loading ownership data...</Text>}
+          {whoOwnsResult && <CopyResultView title="Who owns" result={whoOwnsResult} />}
+        </PanelBody>
+      </Panel>
+    );
+  };
+
   return (
-    <div style={{ maxWidth: '1400px', margin: '0 auto', padding: '32px 24px' }}>
+    <main style={{ maxWidth: '1400px', margin: '0 auto', padding: '32px 24px' }}>
       {mapData.errors && mapData.errors.length > 0 && (
-        <div style={{
-          padding: '16px',
-          borderRadius: '4px',
-          backgroundColor: colors.pendingWash,
-          borderLeft: `3px solid ${colors.pending}`,
-          marginBottom: '24px'
-        }}>
-          <Text variant="heading" tone="accent" style={{ marginBottom: '8px' }}>⚠️ Validation Warnings</Text>
+        <Callout tone="pending" title="Validation warnings" style={{ marginBottom: '24px' }}>
           <ul style={{ margin: 0, paddingLeft: '20px' }}>
             {mapData.errors.map((err, i) => (
-              <li key={i} style={{ marginBottom: '4px' }}>
-                <Text variant="body">
-                  <Text as="strong">{err.file}</Text>: {err.error}
-                </Text>
+              <li key={i}>
+                <InlineCode>{err.file}</InlineCode>: {err.error}
               </li>
             ))}
           </ul>
-        </div>
+        </Callout>
       )}
-      
-      <Tabs items={tabs} value={activeTab} onChange={setActiveTab} style={{ marginBottom: '24px' }} />
 
-      <div style={{ display: 'grid', gridTemplateColumns: '300px 1fr', gap: '24px' }}>
-        <div>
-          <Panel>
-            <PanelBody>
-              {activeTab === 'product' && (
-                <div>
-                  <Text variant="heading" style={{ marginBottom: '12px' }}>Surfaces</Text>
-                  <div style={{ borderRadius: '4px', border: `1px solid ${colors.line}`, overflow: 'hidden' }}>
-                    {mapData.surfaces.map((surface, index) => (
-                      <div
-                        key={surface.id}
-                        onClick={() => handleSurfaceClick(surface)}
-                        style={{
-                          padding: '12px',
-                          borderBottom: index < mapData.surfaces.length - 1 ? `1px solid ${colors.line}` : 'none',
-                          cursor: 'pointer',
-                          backgroundColor: 'transparent',
-                          transition: 'background-color 120ms',
-                        }}
-                        onMouseEnter={(e) => e.currentTarget.style.backgroundColor = colors.raised}
-                        onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
-                      >
-                        <Text variant="body" as="strong">{surface.title}</Text>
-                        <Text variant="data" tone="muted" style={{ display: 'block', marginTop: '4px' }}>
-                          {surface.id}
-                        </Text>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
+      <Tabs aria-label="Lens" items={tabs} value={activeTab} onChange={setActiveTab} style={{ marginBottom: '24px' }} />
 
-              {activeTab === 'implementation' && (
-                <div>
-                  <Text variant="heading" style={{ marginBottom: '12px' }}>Zones</Text>
-                  <div style={{ borderRadius: '4px', border: `1px solid ${colors.line}`, overflow: 'hidden' }}>
-                    {mapData.zones.map((zone, index) => (
-                      <div
-                        key={zone.id}
-                        onClick={() => handleZoneClick(zone)}
-                        style={{
-                          padding: '12px',
-                          borderBottom: index < mapData.zones.length - 1 ? `1px solid ${colors.line}` : 'none',
-                          cursor: 'pointer',
-                          backgroundColor: 'transparent',
-                          transition: 'background-color 120ms',
-                        }}
-                        onMouseEnter={(e) => e.currentTarget.style.backgroundColor = colors.raised}
-                        onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
-                      >
-                        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
-                          <Text variant="body" as="strong">{zone.title}</Text>
-                          <Tag tone="neutral">{zone.kind}</Tag>
-                        </div>
-                        <Text variant="data" tone="muted" style={{ display: 'block' }}>
-                          {zone.id}
-                        </Text>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-
-              {activeTab === 'control' && (
-                <div>
-                  <Text variant="heading" style={{ marginBottom: '12px' }}>Critical Items</Text>
-                  <div style={{ borderRadius: '4px', border: `1px solid ${colors.line}`, overflow: 'hidden', marginBottom: '24px' }}>
-                    {criticals.map((crit, index) => {
-                      const [type, id] = crit.subject.split(':');
-                      let title = id;
-                      
-                      if (type === 'feature') {
-                        const feature = mapData.features.find(f => f.id === id);
-                        title = feature?.title || id;
-                      } else if (type === 'surface') {
-                        const surface = mapData.surfaces.find(s => s.id === id);
-                        title = surface?.title || id;
-                      } else if (type === 'zone') {
-                        const zone = mapData.zones.find(z => z.id === id);
-                        title = zone?.title || id;
-                      }
-
-                      return (
-                        <div
-                          key={crit.subject}
-                          onClick={() => handleSubjectClick(crit.subject)}
-                          style={{
-                            padding: '12px',
-                            borderBottom: index < criticals.length - 1 ? `1px solid ${colors.line}` : 'none',
-                            cursor: 'pointer',
-                            backgroundColor: 'transparent',
-                            transition: 'background-color 120ms',
-                          }}
-                          onMouseEnter={(e) => e.currentTarget.style.backgroundColor = colors.raised}
-                          onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
-                        >
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
-                            <Text variant="body" as="strong">{title}</Text>
-                            <Tag tone="crit">critical</Tag>
-                          </div>
-                          <Text variant="data" tone="muted" style={{ display: 'block' }}>
-                            {crit.subject}
-                          </Text>
-                        </div>
-                      );
-                    })}
-                  </div>
-
-                  <Text variant="heading" style={{ marginBottom: '12px' }}>All Ownership</Text>
-                  <div style={{ borderRadius: '4px', border: `1px solid ${colors.line}`, overflow: 'hidden' }}>
-                    {mapData.ownership.map((own, index) => {
-                      const [type, id] = own.subject.split(':');
-                      let title = id;
-                      
-                      if (type === 'feature') {
-                        const feature = mapData.features.find(f => f.id === id);
-                        title = feature?.title || id;
-                      } else if (type === 'surface') {
-                        const surface = mapData.surfaces.find(s => s.id === id);
-                        title = surface?.title || id;
-                      } else if (type === 'zone') {
-                        const zone = mapData.zones.find(z => z.id === id);
-                        title = zone?.title || id;
-                      }
-
-                      const crit = getCriticality(own.subject);
-
-                      return (
-                        <div
-                          key={own.subject}
-                          onClick={() => handleSubjectClick(own.subject)}
-                          style={{
-                            padding: '12px',
-                            borderBottom: index < mapData.ownership.length - 1 ? `1px solid ${colors.line}` : 'none',
-                            cursor: 'pointer',
-                            backgroundColor: 'transparent',
-                            transition: 'background-color 120ms',
-                          }}
-                          onMouseEnter={(e) => e.currentTarget.style.backgroundColor = colors.raised}
-                          onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
-                        >
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
-                            <Text variant="body" as="strong">{title}</Text>
-                            {crit?.level === 'critical' && <Tag tone="crit">critical</Tag>}
-                          </div>
-                          <Text variant="small" tone="muted" style={{ display: 'block' }}>
-                            {own.owners.join(', ')}
-                          </Text>
-                        </div>
-                      );
-                    })}
-                  </div>
-                </div>
-              )}
-            </PanelBody>
-          </Panel>
-        </div>
-
-        <div>
-          <Panel>
-            <PanelBody>
-              {!selectedItem && activeTab === 'product' && (
-                <div>
-                  <Text variant="title" style={{ marginBottom: '4px', display: 'block' }}>Surfaces & Features</Text>
-                  <Text variant="body" tone="muted" style={{ marginBottom: '24px', display: 'block' }}>
-                    Select a surface to view its features.
-                  </Text>
-                  
-                  {mapData.surfaces.map(surface => {
-                    const surfaceFeatures = mapData.features.filter(f => f.surface === surface.id);
-                    return (
-                      <div key={surface.id} style={{ marginBottom: '32px' }}>
-                        <Text variant="heading" style={{ marginBottom: '4px', display: 'block' }}>{surface.title}</Text>
-                        <Text variant="body" tone="muted" style={{ marginBottom: '16px', display: 'block' }}>{surface.what}</Text>
-                        
-                        {surfaceFeatures.length > 0 && (
-                          <div style={{ borderRadius: '4px', border: `1px solid ${colors.line}`, overflow: 'hidden' }}>
-                            {surfaceFeatures.map((feature, index) => {
-                              const crit = getCriticality(`feature:${feature.id}`);
-                              return (
-                                <div
-                                  key={feature.id}
-                                  onClick={() => handleFeatureClick(feature)}
-                                  style={{
-                                    padding: '12px',
-                                    borderBottom: index < surfaceFeatures.length - 1 ? `1px solid ${colors.line}` : 'none',
-                                    cursor: 'pointer',
-                                    backgroundColor: 'transparent',
-                                    transition: 'background-color 120ms',
-                                  }}
-                                  onMouseEnter={(e) => e.currentTarget.style.backgroundColor = colors.raised}
-                                  onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
-                                >
-                                  <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
-                                    <Text variant="body" as="strong">{feature.title}</Text>
-                                    {crit?.level === 'critical' && <Tag tone="crit">critical</Tag>}
-                                    <Tag tone={feature.status === 'shipped' ? 'confirmed' : feature.status === 'building' ? 'pending' : 'neutral'}>
-                                      {feature.status}
-                                    </Tag>
-                                  </div>
-                                  <Text variant="body" tone="muted" style={{ display: 'block' }}>
-                                    {feature.what}
-                                  </Text>
-                                </div>
-                              );
-                            })}
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
-                </div>
-              )}
-
-              {!selectedItem && activeTab === 'implementation' && (
-                <div>
-                  <Text variant="title" style={{ marginBottom: '4px', display: 'block' }}>Implementation Zones</Text>
-                  <Text variant="body" tone="muted" style={{ marginBottom: '24px', display: 'block' }}>
-                    Select a zone to view its details.
-                  </Text>
-                  
-                  {mapData.zones.map(zone => (
-                    <div key={zone.id} style={{ 
-                      padding: '16px',
-                      borderRadius: '6px',
-                      border: `1px solid ${colors.line}`,
-                      backgroundColor: colors.panel,
-                      marginBottom: '16px'
-                    }}>
-                      <Text variant="heading" style={{ marginBottom: '8px' }}>{zone.title}</Text>
-                      <div style={{ marginBottom: '8px' }}>
-                        <Text variant="body"><Text as="strong">Kind:</Text>{' '}{zone.kind}</Text>
-                      </div>
-                      <div style={{ marginBottom: '8px' }}>
-                        <Text variant="body"><Text as="strong">ID:</Text>{' '}</Text>
-                        <code style={{ 
-                          fontFamily: fonts.mono,
-                          fontSize: '13px',
-                          padding: '2px 4px',
-                          borderRadius: '2px',
-                          backgroundColor: colors.raised
-                        }}>{zone.id}</code>
-                      </div>
-                      {zone.paths && zone.paths.length > 0 && (
-                        <div>
-                          <Text variant="body" as="strong" style={{ marginBottom: '4px' }}>Paths:</Text>
-                          <ul style={{ marginTop: '4px', paddingLeft: '20px' }}>
-                            {zone.paths.map((path, i) => (
-                              <li key={i}>
-                                <code style={{ 
-                                  fontFamily: fonts.mono,
-                                  fontSize: '13px'
-                                }}>{path}</code>
-                              </li>
-                            ))}
-                          </ul>
-                        </div>
-                      )}
-                    </div>
-                  ))}
-                </div>
-              )}
-
-              {!selectedItem && activeTab === 'control' && (
-                <div>
-                  <Text variant="title" style={{ marginBottom: '4px', display: 'block' }}>Ownership & Criticality</Text>
-                  <Text variant="body" tone="muted" style={{ display: 'block' }}>Select an item to view ownership details.</Text>
-                </div>
-              )}
-
-              {selectedItem && selectedItem.type === 'feature' && (
-                <div>
-                  <Text variant="title" style={{ marginBottom: '8px' }}>{selectedItem.data.title}</Text>
-                  <code style={{ 
-                    fontFamily: fonts.mono,
-                    fontSize: '13px',
-                    display: 'block',
-                    marginBottom: '16px'
-                  }}>feature:{selectedItem.data.id}</code>
-                  
-                  <div style={{ marginBottom: '16px' }}>
-                    <div style={{ marginBottom: '8px' }}>
-                      <Text variant="body"><Text as="strong">Status:</Text>{' '}</Text>
-                      <Tag tone={selectedItem.data.status === 'shipped' ? 'confirmed' : selectedItem.data.status === 'building' ? 'pending' : 'neutral'}>
-                        {selectedItem.data.status}
-                      </Tag>
-                    </div>
-                    <Text variant="body" style={{ marginBottom: '8px', display: 'block' }}>
-                      <Text as="strong">What:</Text>{' '}{selectedItem.data.what}
-                    </Text>
-                    {selectedItem.data.why && (
-                      <Text variant="body" style={{ marginBottom: '8px', display: 'block' }}>
-                        <Text as="strong">Why:</Text>{' '}{selectedItem.data.why}
-                      </Text>
-                    )}
-                    <Text variant="body" style={{ display: 'block' }}>
-                      <Text as="strong">Owners:</Text>{' '}{selectedItem.data.owners.join(', ')}
-                    </Text>
-                  </div>
-
-                  {loading && <Text variant="body" tone="muted">Loading pack data...</Text>}
-
-                  {packResult && (
-                    <div style={{ marginTop: '24px', paddingTop: '24px', borderTop: `1px solid ${colors.line}` }}>
-                      <Text variant="heading" style={{ marginBottom: '12px' }}>Copy Pack</Text>
-                      <div style={{ display: 'flex', gap: '8px', marginBottom: '12px' }}>
-                        <Button size="sm" onClick={() => copyToClipboard(packResult.markdown)}>
-                          Copy Markdown
-                        </Button>
-                        <Button size="sm" onClick={() => copyToClipboard(JSON.stringify(packResult.json, null, 2))}>
-                          Copy JSON
-                        </Button>
-                      </div>
-                      <div style={{ maxHeight: '400px', overflowY: 'auto' }}>
-                        <CodeBlock prompt={null}>{packResult.markdown}</CodeBlock>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {selectedItem && selectedItem.type === 'surface' && (
-                <div>
-                  <Text variant="title" style={{ marginBottom: '8px' }}>{selectedItem.data.title}</Text>
-                  <code style={{ 
-                    fontFamily: fonts.mono,
-                    fontSize: '13px',
-                    display: 'block',
-                    marginBottom: '16px'
-                  }}>surface:{selectedItem.data.id}</code>
-                  
-                  <div style={{ marginBottom: '24px' }}>
-                    <Text variant="body" style={{ marginBottom: '8px', display: 'block' }}>
-                      <Text as="strong">What:</Text>{' '}{selectedItem.data.what}
-                    </Text>
-                    <Text variant="body" style={{ display: 'block' }}>
-                      <Text as="strong">Owners:</Text>{' '}{selectedItem.data.owners.join(', ')}
-                    </Text>
-                  </div>
-
-                  <Text variant="heading" style={{ marginBottom: '12px' }}>Features</Text>
-                  <div style={{ borderRadius: '4px', border: `1px solid ${colors.line}`, overflow: 'hidden' }}>
-                    {mapData.features
-                      .filter(f => f.surface === selectedItem.data.id)
-                      .map((feature, index, filtered) => {
-                        const crit = getCriticality(`feature:${feature.id}`);
-                        return (
-                          <div
-                            key={feature.id}
-                            onClick={() => handleFeatureClick(feature)}
-                            style={{
-                              padding: '12px',
-                              borderBottom: index < filtered.length - 1 ? `1px solid ${colors.line}` : 'none',
-                              cursor: 'pointer',
-                              backgroundColor: 'transparent',
-                              transition: 'background-color 120ms',
-                            }}
-                            onMouseEnter={(e) => e.currentTarget.style.backgroundColor = colors.raised}
-                            onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
-                          >
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-                              <Text variant="body" as="strong">{feature.title}</Text>
-                              {crit?.level === 'critical' && <Tag tone="crit">critical</Tag>}
-                              <Tag tone={feature.status === 'shipped' ? 'confirmed' : feature.status === 'building' ? 'pending' : 'neutral'}>
-                                {feature.status}
-                              </Tag>
-                            </div>
-                          </div>
-                        );
-                      })}
-                  </div>
-                </div>
-              )}
-
-              {selectedItem && selectedItem.type === 'zone' && (
-                <div>
-                  <Text variant="title" style={{ marginBottom: '8px' }}>{selectedItem.data.title}</Text>
-                  <code style={{ 
-                    fontFamily: fonts.mono,
-                    fontSize: '13px',
-                    display: 'block',
-                    marginBottom: '16px'
-                  }}>zone:{selectedItem.data.id}</code>
-                  
-                  <div style={{ marginBottom: '24px' }}>
-                    <Text variant="body" style={{ marginBottom: '8px' }}>
-                      <Text as="strong">Kind:</Text> {selectedItem.data.kind}
-                    </Text>
-                    {selectedItem.data.paths && selectedItem.data.paths.length > 0 && (
-                      <div>
-                        <Text variant="body" as="strong" style={{ marginBottom: '4px' }}>Paths:</Text>
-                        <ul style={{ marginTop: '4px', paddingLeft: '20px' }}>
-                          {selectedItem.data.paths.map((path: string, i: number) => (
-                            <li key={i}>
-                              <code style={{ 
-                                fontFamily: fonts.mono,
-                                fontSize: '13px'
-                              }}>{path}</code>
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                    )}
-                  </div>
-
-                  <Text variant="heading" style={{ marginBottom: '12px' }}>Used by Features</Text>
-                  <div style={{ borderRadius: '4px', border: `1px solid ${colors.line}`, overflow: 'hidden' }}>
-                    {mapData.features
-                      .filter(f => f.zones?.includes(selectedItem.data.id))
-                      .map((feature, index, filtered) => (
-                        <div
-                          key={feature.id}
-                          onClick={() => handleFeatureClick(feature)}
-                          style={{
-                            padding: '12px',
-                            borderBottom: index < filtered.length - 1 ? `1px solid ${colors.line}` : 'none',
-                            cursor: 'pointer',
-                            backgroundColor: 'transparent',
-                            transition: 'background-color 120ms',
-                          }}
-                          onMouseEnter={(e) => e.currentTarget.style.backgroundColor = colors.raised}
-                          onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
-                        >
-                          <Text variant="body" as="strong">{feature.title}</Text>
-                        </div>
-                      ))}
-                  </div>
-                </div>
-              )}
-
-              {selectedItem && selectedItem.type === 'subject' && (
-                <div>
-                  <Text variant="title" style={{ marginBottom: '8px' }}>Ownership</Text>
-                  <code style={{ 
-                    fontFamily: fonts.mono,
-                    fontSize: '13px',
-                    display: 'block',
-                    marginBottom: '16px'
-                  }}>{selectedItem.subject}</code>
-
-                  {loading && <Text variant="body" tone="muted">Loading ownership data...</Text>}
-
-                  {whoOwnsResult && (
-                    <div style={{ marginTop: '24px' }}>
-                      <div style={{ display: 'flex', gap: '8px', marginBottom: '12px' }}>
-                        <Button size="sm" onClick={() => copyToClipboard(whoOwnsResult.markdown)}>
-                          Copy Markdown
-                        </Button>
-                        <Button size="sm" onClick={() => copyToClipboard(JSON.stringify(whoOwnsResult.json, null, 2))}>
-                          Copy JSON
-                        </Button>
-                      </div>
-                      <div style={{ maxHeight: '400px', overflowY: 'auto' }}>
-                        <CodeBlock prompt={null}>{whoOwnsResult.markdown}</CodeBlock>
-                      </div>
-                    </div>
-                  )}
-                </div>
-              )}
-            </PanelBody>
-          </Panel>
-        </div>
+      <div style={{ display: 'grid', gridTemplateColumns: '300px minmax(0, 1fr)', gap: '24px', alignItems: 'start' }}>
+        <div>{renderSidebar()}</div>
+        <div>{renderDetail()}</div>
       </div>
-    </div>
+    </main>
   );
 }

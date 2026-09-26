@@ -17,11 +17,5 @@
     "build:ui": "npm run build --workspace=@appmap/ui",
     "build:web": "npm run build:core && npm run build:ui && npm run build --workspace=@appmap/web",
     "start:web": "npm run start --workspace=@appmap/web"
-  },
-  "overrides": {
-    "react": "^18.3.0",
-    "react-dom": "^18.3.0",
-    "@types/react": "^18.3.0",
-    "@types/react-dom": "^18.3.0"
   }
 }

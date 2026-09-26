@@ -1,60 +1,58 @@
-import type { NextAuthOptions } from 'next-auth';
+import { getServerSession, type NextAuthOptions } from 'next-auth';
+import { getToken } from 'next-auth/jwt';
 import GitHubProvider from 'next-auth/providers/github';
-import { isAppMode } from './github-app';
-import { parseAllowedLogins } from './allowlist';
-
-const scope = isAppMode() ? 'read:user' : 'repo read:user';
+import { cookies } from 'next/headers';
+import { redirect } from 'next/navigation';
+import { createAppInstallationToken, isAppMode, isRepoInInstallation } from './github-app';
+import { requireAllowedUser } from './allowlist';
 
 export const authOptions: NextAuthOptions = {
   providers: [
     GitHubProvider({
       clientId: process.env.GITHUB_CLIENT_ID!,
       clientSecret: process.env.GITHUB_CLIENT_SECRET!,
-      authorization: {
-        params: {
-          scope,
-        },
-      },
+      authorization: { params: { scope: isAppMode() ? 'read:user' : 'repo read:user' } },
     }),
   ],
   callbacks: {
-    async jwt({ token, account, user, profile }) {
-      if (account) {
-        token.accessToken = account.access_token;
-      }
-      if (user?.id) {
-        token.userId = user.id;
-      }
-      if (profile) {
-        token.login = (profile as any).login;
-      }
+    async jwt({ token, account, profile }) {
+      if (account) token.accessToken = account.access_token;
+      if (profile) token.login = (profile as any).login;
       return token;
     },
-    async session({ session }) {
-      // Token stays in JWT only - never expose to client
-      return session;
-    },
+    // The session keeps its defaults; the GitHub token stays in the JWT, never sent to the client.
     async signIn({ profile }) {
-      const allowedLogins = parseAllowedLogins(process.env.ALLOWED_GITHUB_LOGINS);
-      
-      if (allowedLogins.length === 0) {
-        console.error('ALLOWED_GITHUB_LOGINS not set - denying all sign-ins');
+      try {
+        requireAllowedUser((profile as any)?.login);
+        return true;
+      } catch (err) {
+        console.warn(`Sign-in denied: ${(err as Error).message}`);
         return false;
       }
-
-      const userLogin = ((profile as any)?.login || '').toLowerCase();
-      const allowlist = allowedLogins.map(l => l.toLowerCase());
-      
-      if (!allowlist.includes(userLogin)) {
-        console.warn(`Sign-in denied for ${userLogin} - not in ALLOWED_GITHUB_LOGINS`);
-        return false;
-      }
-
-      return true;
     },
   },
-  pages: {
-    signIn: '/auth/signin',
-  },
+  pages: { signIn: '/auth/signin' },
   secret: process.env.NEXTAUTH_SECRET,
 };
+
+/** The signed-in, allowlisted user's session and JWT. Redirects to sign-in without a session. */
+export async function requireUser() {
+  const session = await getServerSession(authOptions);
+  if (!session) redirect('/auth/signin');
+  const token = await getToken({ req: { cookies: await cookies() } as any, secret: process.env.NEXTAUTH_SECRET });
+  requireAllowedUser(token?.login as string | undefined);
+  return { session, token };
+}
+
+/** A token that can read `owner/repo`: the App installation's, or the user's OAuth token. */
+export async function requireRepoToken(owner: string, repo: string): Promise<string> {
+  const { token } = await requireUser();
+  if (isAppMode()) {
+    if (!(await isRepoInInstallation(owner, repo))) {
+      throw new Error(`Repository ${owner}/${repo} is not in the GitHub App installation`);
+    }
+    return createAppInstallationToken(owner);
+  }
+  if (!token?.accessToken) redirect('/auth/signin');
+  return token.accessToken;
+}

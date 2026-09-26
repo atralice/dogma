@@ -4,6 +4,7 @@ on:
   pull_request:
     paths:
       - 'ui/**'
+      - 'package-lock.json'
   push:
     branches:
       - main
@@ -23,9 +24,11 @@ jobs:
         with:
           node-version: '22'
           cache: 'npm'
-          cache-dependency-path: ui/package-lock.json
+          cache-dependency-path: package-lock.json
 
+      # ui is an npm workspace; install from the root lockfile.
       - run: npm ci
+        working-directory: .
       - name: Generated tokens match tokens.json
         run: npm run tokens && git diff --exit-code -- src/tokens
       - run: npm run lint
