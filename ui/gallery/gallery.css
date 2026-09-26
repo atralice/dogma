@@ -1,0 +1,5 @@
+/* The gallery's only hand-written CSS. StyleX appends its compiled rules to this file's bundle. */
+html,
+body {
+  margin: 0;
+}
