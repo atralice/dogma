@@ -4,7 +4,7 @@ import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { authOptions } from '@/lib/auth';
 import { loadMapFromGitHub } from '@/lib/map-service';
-import { isAppMode, createAppInstallationToken } from '@/lib/github-app';
+import { isAppMode, createAppInstallationToken, isRepoInInstallation } from '@/lib/github-app';
 import Link from 'next/link';
 import MapView from './MapView';
 import EmptyMapState from './EmptyMapState';
@@ -20,6 +20,12 @@ export default async function RepoPage({ params }: { params: { owner: string; re
   
   let accessToken: string;
   if (isAppMode()) {
+    // Verify owner/repo belongs to installation before any read
+    const isAuthorized = await isRepoInInstallation(owner, repo);
+    if (!isAuthorized) {
+      throw new Error(`Repository ${owner}/${repo} is not in the GitHub App installation`);
+    }
+    
     accessToken = await createAppInstallationToken(owner, repo);
   } else {
     const token = await getToken({

@@ -37,8 +37,8 @@ async function createJWT(): Promise<string> {
   const now = Math.floor(Date.now() / 1000);
   return await new SignJWT({})
     .setProtectedHeader({ alg: 'RS256' })
-    .setIssuedAt(now)
-    .setExpirationTime(now + 600) // 10 minutes
+    .setIssuedAt(now - 60) // Backdate to handle clock skew
+    .setExpirationTime(now + 540) // 9 minutes (iat + 600s total)
     .setIssuer(APP_ID)
     .sign(privateKey);
 }
@@ -193,4 +193,23 @@ export async function listInstallationRepos(installationId: number): Promise<Arr
     owner: repo.owner.login,
     repo: repo.name,
   }));
+}
+
+export async function isRepoInInstallation(owner: string, repo: string): Promise<boolean> {
+  if (!isAppMode()) {
+    return true; // OAuth mode - no installation check
+  }
+
+  const installations = await listAppInstallations();
+  const ownerInstallation = installations.find(i => i.owner.toLowerCase() === owner.toLowerCase());
+  
+  if (!ownerInstallation) {
+    return false;
+  }
+
+  const repos = await listInstallationRepos(ownerInstallation.installationId);
+  return repos.some(r => 
+    r.owner.toLowerCase() === owner.toLowerCase() && 
+    r.repo.toLowerCase() === repo.toLowerCase()
+  );
 }

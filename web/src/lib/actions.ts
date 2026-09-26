@@ -6,7 +6,7 @@ import { cookies } from 'next/headers';
 import { authOptions } from './auth';
 import { loadMapFromGitHub } from './map-service';
 import { pack, whoowns, formatPackMarkdown, formatWhoOwnsMarkdown } from '@appmap/core';
-import { isAppMode, createAppInstallationToken } from './github-app';
+import { isAppMode, createAppInstallationToken, isRepoInInstallation } from './github-app';
 
 async function getAccessToken(owner: string, repo: string): Promise<string> {
   const session = await getServerSession(authOptions);
@@ -15,6 +15,12 @@ async function getAccessToken(owner: string, repo: string): Promise<string> {
   }
 
   if (isAppMode()) {
+    // Verify owner/repo belongs to installation before any read
+    const isAuthorized = await isRepoInInstallation(owner, repo);
+    if (!isAuthorized) {
+      throw new Error(`Repository ${owner}/${repo} is not in the GitHub App installation`);
+    }
+    
     // App mode: createAppInstallationToken → Contents (cached ~50min)
     return await createAppInstallationToken(owner, repo);
   }

@@ -60,8 +60,20 @@ export class GitHubFS implements VirtualFS {
   }
 
   async exists(path: string): Promise<boolean> {
-    const content = await this.readFile(path);
-    return content !== null;
+    try {
+      const url = `https://api.github.com/repos/${this.owner}/${this.repo}/contents/${path}?ref=${this.ref}`;
+      const response = await fetch(url, {
+        headers: {
+          'Authorization': `token ${this.token}`,
+          'Accept': 'application/vnd.github.v3+json',
+          'User-Agent': 'AppMap/1.0',
+        },
+      });
+      // Return true for any 200 response (file or directory)
+      return response.ok;
+    } catch {
+      return false;
+    }
   }
 
   async readDir(path: string): Promise<string[]> {

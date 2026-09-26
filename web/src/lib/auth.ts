@@ -30,22 +30,29 @@ export const authOptions: NextAuthOptions = {
       // Token stays in JWT only - never expose to client
       return session;
     },
-    async signIn({ user }) {
-      // Store userId for handoff
-      return true;
-    },
-    async redirect({ url, baseUrl }) {
-      // After OAuth, always go through callback to handle handoff
-      if (url.startsWith(baseUrl)) {
-        return '/auth/callback';
+    async signIn({ user, profile, account }) {
+      // Fail closed: ALLOWED_GITHUB_LOGINS must be set in app mode
+      const allowedLogins = process.env.ALLOWED_GITHUB_LOGINS;
+      
+      if (!allowedLogins) {
+        console.error('ALLOWED_GITHUB_LOGINS not set - denying all sign-ins');
+        return false;
       }
-      return baseUrl;
+
+      const allowlist = allowedLogins.split(',').map(l => l.trim().toLowerCase());
+      // GitHub profile has login property, but TypeScript doesn't know it
+      const userLogin = ((profile as any)?.login || user?.name || '').toLowerCase();
+      
+      if (!allowlist.includes(userLogin)) {
+        console.warn(`Sign-in denied for ${userLogin} - not in ALLOWED_GITHUB_LOGINS`);
+        return false;
+      }
+
+      return true;
     },
   },
   pages: {
     signIn: '/auth/signin',
-    signOut: '/auth/signout',
-    newUser: '/auth/callback',
   },
   secret: process.env.NEXTAUTH_SECRET,
 };
