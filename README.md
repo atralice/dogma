@@ -10,6 +10,7 @@ Milestone A (skeleton): in progress.
 
 | Piece | Location |
 |---|---|
+| Product spec | [`docs/PRODUCT_SPEC.md`](./docs/PRODUCT_SPEC.md) |
 | Product brief | [`docs/PRODUCT.md`](./docs/PRODUCT.md) |
 | Technical spec | [`SPEC.md`](./SPEC.md) |
 | Schema v3 docs | [`docs/SCHEMA.md`](./docs/SCHEMA.md) |
