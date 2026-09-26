@@ -1,5 +1,7 @@
 # AppMap — Product Brief
 
+> **Note:** [`PRODUCT_SPEC.md`](PRODUCT_SPEC.md) is now the current consolidated product specification and supersedes this file where they disagree.
+
 **Date:** 2026-09-20  
 **Status:** Working product thesis (dogfood: Bloc first; Deferred later)  
 **Repo:** https://github.com/atralice/appmap  
