@@ -31,6 +31,9 @@ jobs:
       - name: Install dependencies
         run: npm ci
       
+      - name: Build core
+        run: npm run build:core
+      
       - name: Build CLI
         run: npm run build:cli
       
@@ -40,7 +43,7 @@ jobs:
       - name: Validate schema
         run: cd cli && node dist/index.js validate
       
-      - name: Build web (includes core and ui)
+      - name: Build web (includes ui)
         run: npm run build:web
       
       - name: Run web tests
