@@ -275,8 +275,8 @@ export default function MapView({ owner, repo, mapData }: { owner: string; repo:
             <PanelBody>
               {!selectedItem && activeTab === 'product' && (
                 <div>
-                  <Text variant="title" style={{ marginBottom: '8px' }}>Surfaces & Features</Text>
-                  <Text variant="body" tone="muted" style={{ marginBottom: '24px' }}>
+                  <Text variant="title" style={{ marginBottom: '4px', display: 'block' }}>Surfaces & Features</Text>
+                  <Text variant="body" tone="muted" style={{ marginBottom: '24px', display: 'block' }}>
                     Select a surface to view its features.
                   </Text>
                   
@@ -328,8 +328,8 @@ export default function MapView({ owner, repo, mapData }: { owner: string; repo:
 
               {!selectedItem && activeTab === 'implementation' && (
                 <div>
-                  <Text variant="title" style={{ marginBottom: '8px' }}>Implementation Zones</Text>
-                  <Text variant="body" tone="muted" style={{ marginBottom: '24px' }}>
+                  <Text variant="title" style={{ marginBottom: '4px', display: 'block' }}>Implementation Zones</Text>
+                  <Text variant="body" tone="muted" style={{ marginBottom: '24px', display: 'block' }}>
                     Select a zone to view its details.
                   </Text>
                   
@@ -343,10 +343,10 @@ export default function MapView({ owner, repo, mapData }: { owner: string; repo:
                     }}>
                       <Text variant="heading" style={{ marginBottom: '8px' }}>{zone.title}</Text>
                       <div style={{ marginBottom: '8px' }}>
-                        <Text variant="body"><Text as="strong">Kind:</Text> {zone.kind}</Text>
+                        <Text variant="body"><Text as="strong">Kind:</Text>{' '}{zone.kind}</Text>
                       </div>
                       <div style={{ marginBottom: '8px' }}>
-                        <Text variant="body"><Text as="strong">ID:</Text> </Text>
+                        <Text variant="body"><Text as="strong">ID:</Text>{' '}</Text>
                         <code style={{ 
                           fontFamily: '"Geist Mono", ui-monospace, monospace',
                           fontSize: '13px',
@@ -377,8 +377,8 @@ export default function MapView({ owner, repo, mapData }: { owner: string; repo:
 
               {!selectedItem && activeTab === 'control' && (
                 <div>
-                  <Text variant="title" style={{ marginBottom: '8px' }}>Ownership & Criticality</Text>
-                  <Text variant="body" tone="muted">Select an item to view ownership details.</Text>
+                  <Text variant="title" style={{ marginBottom: '4px', display: 'block' }}>Ownership & Criticality</Text>
+                  <Text variant="body" tone="muted" style={{ display: 'block' }}>Select an item to view ownership details.</Text>
                 </div>
               )}
 
@@ -394,21 +394,21 @@ export default function MapView({ owner, repo, mapData }: { owner: string; repo:
                   
                   <div style={{ marginBottom: '16px' }}>
                     <div style={{ marginBottom: '8px' }}>
-                      <Text variant="body"><Text as="strong">Status:</Text> </Text>
+                      <Text variant="body"><Text as="strong">Status:</Text>{' '}</Text>
                       <Tag tone={selectedItem.data.status === 'shipped' ? 'confirmed' : selectedItem.data.status === 'building' ? 'pending' : 'neutral'}>
                         {selectedItem.data.status}
                       </Tag>
                     </div>
                     <Text variant="body" style={{ marginBottom: '8px' }}>
-                      <Text as="strong">What:</Text> {selectedItem.data.what}
+                      <Text as="strong">What:</Text>{' '}{selectedItem.data.what}
                     </Text>
                     {selectedItem.data.why && (
                       <Text variant="body" style={{ marginBottom: '8px' }}>
-                        <Text as="strong">Why:</Text> {selectedItem.data.why}
+                        <Text as="strong">Why:</Text>{' '}{selectedItem.data.why}
                       </Text>
                     )}
                     <Text variant="body">
-                      <Text as="strong">Owners:</Text> {selectedItem.data.owners.join(', ')}
+                      <Text as="strong">Owners:</Text>{' '}{selectedItem.data.owners.join(', ')}
                     </Text>
                   </div>
 
@@ -445,10 +445,10 @@ export default function MapView({ owner, repo, mapData }: { owner: string; repo:
                   
                   <div style={{ marginBottom: '24px' }}>
                     <Text variant="body" style={{ marginBottom: '8px' }}>
-                      <Text as="strong">What:</Text> {selectedItem.data.what}
+                      <Text as="strong">What:</Text>{' '}{selectedItem.data.what}
                     </Text>
                     <Text variant="body">
-                      <Text as="strong">Owners:</Text> {selectedItem.data.owners.join(', ')}
+                      <Text as="strong">Owners:</Text>{' '}{selectedItem.data.owners.join(', ')}
                     </Text>
                   </div>
 

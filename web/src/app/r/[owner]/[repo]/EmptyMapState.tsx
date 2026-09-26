@@ -98,8 +98,8 @@ git push`;
             </Text>
             
             <div style={{ marginBottom: '24px' }}>
-              <Text variant="heading" style={{ marginBottom: '8px' }}>Quick Start</Text>
-              <Text variant="body" tone="muted" style={{ marginBottom: '12px' }}>
+              <Text variant="heading" style={{ marginBottom: '4px', display: 'block' }}>Quick Start</Text>
+              <Text variant="body" tone="muted" style={{ marginBottom: '12px', display: 'block' }}>
                 Run this command in your local <code style={{ 
                   fontFamily: '"Geist Mono", ui-monospace, monospace',
                   fontSize: '13px',
@@ -178,8 +178,8 @@ git push`;
             </div>
 
             <div>
-              <Text variant="body"><Text as="strong">Note:</Text> AppMap web is read-only. All map editing happens via git commits.</Text>
-              <Text variant="body" tone="muted" style={{ marginTop: '8px' }}>
+              <Text variant="body"><Text as="strong">Note:</Text>{' '}AppMap web is read-only. All map editing happens via git commits.</Text>
+              <Text variant="body" tone="muted" style={{ marginTop: '8px', display: 'block' }}>
                 See <a href="https://github.com/atralice/appmap" target="_blank" rel="noopener" style={{ color: '#cdf162', textDecoration: 'underline' }}>schema docs</a> for more details on surfaces, features, zones, and decisions.
               </Text>
             </div>
