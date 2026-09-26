@@ -48,6 +48,12 @@ jobs:
       - name: Validate schema
         run: cd cli && node dist/index.js validate
       
+      - name: Install UI dependencies
+        run: cd ui && npm ci
+      
+      - name: Build UI
+        run: cd ui && npm run build
+      
       - name: Install web dependencies
         run: cd web && npm ci
       
