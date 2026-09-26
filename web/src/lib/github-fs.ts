@@ -1,4 +1,5 @@
 import type { VirtualFS } from '@appmap/core';
+import { github } from './github';
 
 export interface GitHubFSOptions {
   owner: string;
@@ -7,101 +8,37 @@ export interface GitHubFSOptions {
   token: string;
 }
 
+/** Read-only `VirtualFS` over the GitHub contents API. Network errors read as missing. */
 export class GitHubFS implements VirtualFS {
-  private owner: string;
-  private repo: string;
-  private ref: string;
-  private token: string;
-  private cache: Map<string, string | null> = new Map();
+  private files = new Map<string, string | null>();
 
-  constructor(options: GitHubFSOptions) {
-    this.owner = options.owner;
-    this.repo = options.repo;
-    this.ref = options.ref || 'HEAD';
-    this.token = options.token;
-  }
+  constructor(private options: GitHubFSOptions) {}
 
-  async readFile(path: string): Promise<string | null> {
-    const cacheKey = `${this.owner}/${this.repo}@${this.ref}:${path}`;
-    
-    if (this.cache.has(cacheKey)) {
-      return this.cache.get(cacheKey)!;
-    }
-
+  private async get(path: string): Promise<any> {
+    const { owner, repo, ref = 'HEAD', token } = this.options;
     try {
-      const url = `https://api.github.com/repos/${this.owner}/${this.repo}/contents/${path}?ref=${this.ref}`;
-      const response = await fetch(url, {
-        headers: {
-          'Authorization': `token ${this.token}`,
-          'Accept': 'application/vnd.github.v3+json',
-          'User-Agent': 'AppMap/1.0',
-        },
-      });
-
-      if (!response.ok) {
-        this.cache.set(cacheKey, null);
-        return null;
-      }
-
-      const data = await response.json();
-      
-      if (data.type !== 'file' || !data.content) {
-        this.cache.set(cacheKey, null);
-        return null;
-      }
-
-      const content = Buffer.from(data.content, 'base64').toString('utf-8');
-      this.cache.set(cacheKey, content);
-      return content;
-    } catch (error) {
-      this.cache.set(cacheKey, null);
+      const res = await github(`/repos/${owner}/${repo}/contents/${path}?ref=${ref}`, token);
+      return res.ok ? await res.json() : null;
+    } catch {
       return null;
     }
   }
 
-  async exists(path: string): Promise<boolean> {
-    try {
-      const url = `https://api.github.com/repos/${this.owner}/${this.repo}/contents/${path}?ref=${this.ref}`;
-      const response = await fetch(url, {
-        headers: {
-          'Authorization': `token ${this.token}`,
-          'Accept': 'application/vnd.github.v3+json',
-          'User-Agent': 'AppMap/1.0',
-        },
-      });
-      // Return true for any 200 response (file or directory)
-      return response.ok;
-    } catch {
-      return false;
+  async readFile(path: string): Promise<string | null> {
+    if (!this.files.has(path)) {
+      const data = await this.get(path);
+      this.files.set(path, data?.type === 'file' && data.content ? Buffer.from(data.content, 'base64').toString('utf-8') : null);
     }
+    return this.files.get(path)!;
+  }
+
+  async exists(path: string): Promise<boolean> {
+    return (await this.get(path)) !== null;
   }
 
   async readDir(path: string): Promise<string[]> {
-    try {
-      const url = `https://api.github.com/repos/${this.owner}/${this.repo}/contents/${path}?ref=${this.ref}`;
-      const response = await fetch(url, {
-        headers: {
-          'Authorization': `token ${this.token}`,
-          'Accept': 'application/vnd.github.v3+json',
-          'User-Agent': 'AppMap/1.0',
-        },
-      });
-
-      if (!response.ok) {
-        return [];
-      }
-
-      const data = await response.json();
-      
-      if (!Array.isArray(data)) {
-        return [];
-      }
-
-      return data
-        .filter((item: any) => item.type === 'file' && (item.name.endsWith('.yaml') || item.name.endsWith('.yml')))
-        .map((item: any) => item.name);
-    } catch (error) {
-      return [];
-    }
+    const data = await this.get(path);
+    if (!Array.isArray(data)) return [];
+    return data.filter((item) => item.type === 'file' && /\.ya?ml$/.test(item.name)).map((item) => item.name);
   }
 }

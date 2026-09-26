@@ -1,8 +1,14 @@
 import * as stylex from '@stylexjs/stylex';
 import {
+  createContext,
+  use,
+  useCallback,
   useEffect,
   useId,
+  useLayoutEffect,
+  useMemo,
   useRef,
+  useState,
   type HTMLAttributes,
   type MouseEvent,
   type ReactNode,
@@ -15,23 +21,18 @@ import { colors, fonts, radius, shadows, space } from '../../tokens/tokens.style
 
 export type ModalSize = 'sm' | 'md' | 'lg';
 
-export interface ModalProps extends Omit<HTMLAttributes<HTMLDialogElement>, 'title' | 'className' | 'style'>, StyleProps {
+interface DialogBaseProps extends Omit<HTMLAttributes<HTMLDialogElement>, 'className' | 'style'>, StyleProps {
   open: boolean;
-  /** Called on Escape, the close button and (unless disabled) a backdrop click. */
+  /** Called on Escape, the header's close button and (unless disabled) a backdrop click. */
   onClose: () => void;
-  /** Heading; also the dialog's accessible name. Without it, pass `aria-label`. */
-  title?: ReactNode;
-  /** One line under the title; becomes the accessible description. */
-  description?: ReactNode;
-  /** Right-aligned actions. Put the primary action last. */
-  footer?: ReactNode;
-  /** `sm` 400px confirmations · `md` 560px forms · `lg` 800px inspectors. */
-  size?: ModalSize;
-  /** No header, padding or footer — for hosting a `CommandPalette`. */
-  bare?: boolean;
   /** Close when the dim backdrop is clicked. Turn off for forms with unsaved input. */
   closeOnBackdrop?: boolean;
   children?: ReactNode;
+}
+
+export interface ModalProps extends DialogBaseProps {
+  /** `sm` 400px confirmations · `md` 560px forms · `lg` 800px inspectors. */
+  size?: ModalSize;
 }
 
 const modalIn = stylex.keyframes({ from: { opacity: 0, transform: 'translateY(6px) scale(0.99)' } });
@@ -94,7 +95,7 @@ const s = stylex.create({
     color: { default: colors.inkFaint, ':hover': colors.ink },
     cursor: 'pointer',
   },
-  body: { paddingInline: space.s6, paddingBottom: space.s6, overflowY: 'auto' },
+  body: { paddingInline: space.s6, paddingTop: space.s6, paddingBottom: space.s6, overflowY: 'auto' },
   bodyAfterHead: { paddingTop: space.s2 },
   foot: {
     display: 'flex',
@@ -122,28 +123,36 @@ function lockScroll() {
   };
 }
 
-/**
- * A modal dialog on the native `<dialog>`: the browser traps focus, blocks the page, closes on
- * Escape and returns focus to the trigger. Controlled — render it and toggle `open`.
- */
-export function Modal({
+/** What the modal's parts share. `ModalHeader`/`ModalTitle`/`ModalDescription` register so the dialog is named only by what exists. */
+interface ModalContextValue {
+  state: { hasHeader: boolean };
+  actions: { close: () => void; register: (part: 'header' | 'title' | 'description') => () => void };
+  meta: { titleId: string; descriptionId: string };
+}
+
+const ModalContext = createContext<ModalContextValue | null>(null);
+
+function useModal(part: string) {
+  const ctx = use(ModalContext);
+  if (!ctx) throw new Error(`<${part}> must be inside <Modal>`);
+  return ctx;
+}
+
+function Dialog({
   open,
   onClose,
-  title,
-  description,
-  footer,
-  size = 'md',
-  bare,
   closeOnBackdrop = true,
+  surface,
   xstyle,
   className,
   style,
   children,
   ...rest
-}: ModalProps) {
+}: DialogBaseProps & { surface: stylex.StyleXStyles }) {
   const ref = useRef<HTMLDialogElement>(null);
   const titleId = useId();
-  const descId = useId();
+  const descriptionId = useId();
+  const [parts, setParts] = useState({ header: 0, title: 0, description: 0 });
 
   useEffect(() => {
     const dialog = ref.current;
@@ -160,6 +169,20 @@ export function Modal({
     };
   }, [open]);
 
+  const register = useCallback((part: keyof typeof parts) => {
+    setParts((p) => ({ ...p, [part]: p[part] + 1 }));
+    return () => setParts((p) => ({ ...p, [part]: p[part] - 1 }));
+  }, []);
+
+  const context = useMemo<ModalContextValue>(
+    () => ({
+      state: { hasHeader: parts.header > 0 },
+      actions: { close: onClose, register },
+      meta: { titleId, descriptionId },
+    }),
+    [parts.header, onClose, register, titleId, descriptionId],
+  );
+
   // Escape fires `cancel`; keep the dialog open until the parent flips `open`.
   const onCancel = (e: SyntheticEvent<HTMLDialogElement>) => {
     e.preventDefault();
@@ -174,41 +197,84 @@ export function Modal({
   return (
     <dialog
       ref={ref}
-      aria-labelledby={title ? titleId : undefined}
-      aria-describedby={description ? descId : undefined}
+      aria-labelledby={parts.title > 0 ? titleId : undefined}
+      aria-describedby={parts.description > 0 ? descriptionId : undefined}
       onCancel={onCancel}
       onClick={onClick}
       {...rest}
-      {...sx([s.dialog, bare ? s.bare : s[size], xstyle], className, style)}
+      {...sx([s.dialog, surface, xstyle], className, style)}
     >
-      {open &&
-        (bare ? (
-          children
-        ) : (
-          <div {...stylex.props(s.box)}>
-            {(title || description) && (
-              <header {...stylex.props(s.head)}>
-                <div>
-                  {title && (
-                    <h2 id={titleId} {...stylex.props(s.title)}>
-                      {title}
-                    </h2>
-                  )}
-                  {description && (
-                    <p id={descId} {...stylex.props(s.desc)}>
-                      {description}
-                    </p>
-                  )}
-                </div>
-                <button type="button" aria-label="Close" onClick={onClose} {...stylex.props(s.close, shared.focusRing)}>
-                  ×
-                </button>
-              </header>
-            )}
-            <div {...stylex.props(s.body, Boolean(title || description) && s.bodyAfterHead)}>{children}</div>
-            {footer && <footer {...stylex.props(s.foot)}>{footer}</footer>}
-          </div>
-        ))}
+      <ModalContext value={context}>{open && children}</ModalContext>
     </dialog>
   );
+}
+
+function useRegister(part: 'header' | 'title' | 'description', name: string) {
+  const { actions } = useModal(name);
+  const { register } = actions;
+  useLayoutEffect(() => register(part), [register, part]);
+}
+
+/**
+ * A modal dialog on the native `<dialog>`: the browser traps focus, blocks the page, closes on
+ * Escape and returns focus to the trigger. Controlled — render it and toggle `open`.
+ *
+ * Compose the panel from parts: `ModalHeader` (with `ModalTitle`, `ModalDescription` and the
+ * close button), `ModalBody`, `ModalFooter`. Without a `ModalTitle`, pass `aria-label`.
+ */
+export function Modal({ size = 'md', children, ...rest }: ModalProps) {
+  return (
+    <Dialog {...rest} surface={s[size]}>
+      <div {...stylex.props(s.box)}>{children}</div>
+    </Dialog>
+  );
+}
+
+/**
+ * A modal with no panel of its own, for content that brings one — a `CommandPalette`.
+ * Name it with `aria-label`.
+ */
+export function BareModal(props: DialogBaseProps) {
+  return <Dialog {...props} surface={s.bare} />;
+}
+
+type PartProps = Omit<HTMLAttributes<HTMLElement>, 'className' | 'style'> & StyleProps;
+
+/** Title, description and the close button. */
+export function ModalHeader({ children, xstyle, className, style, ...rest }: PartProps) {
+  const { actions } = useModal('ModalHeader');
+  useRegister('header', 'ModalHeader');
+  return (
+    <header {...rest} {...sx([s.head, xstyle], className, style)}>
+      <div>{children}</div>
+      <button type="button" aria-label="Close" onClick={actions.close} {...stylex.props(s.close, shared.focusRing)}>
+        ×
+      </button>
+    </header>
+  );
+}
+
+/** The heading; names the dialog. */
+export function ModalTitle({ xstyle, className, style, ...rest }: PartProps) {
+  const { meta } = useModal('ModalTitle');
+  useRegister('title', 'ModalTitle');
+  return <h2 {...rest} id={meta.titleId} {...sx([s.title, xstyle], className, style)} />;
+}
+
+/** One line under the title; describes the dialog. */
+export function ModalDescription({ xstyle, className, style, ...rest }: PartProps) {
+  const { meta } = useModal('ModalDescription');
+  useRegister('description', 'ModalDescription');
+  return <p {...rest} id={meta.descriptionId} {...sx([s.desc, xstyle], className, style)} />;
+}
+
+/** The scrolling content area. */
+export function ModalBody({ xstyle, className, style, ...rest }: PartProps) {
+  const { state } = useModal('ModalBody');
+  return <div {...rest} {...sx([s.body, state.hasHeader && s.bodyAfterHead, xstyle], className, style)} />;
+}
+
+/** Right-aligned actions. Put the primary action last. */
+export function ModalFooter({ xstyle, className, style, ...rest }: PartProps) {
+  return <footer {...rest} {...sx([s.foot, xstyle], className, style)} />;
 }

@@ -16,6 +16,7 @@ export * from './components/Tabs/Tabs.js';
 export * from './components/AppBar/AppBar.js';
 export * from './components/CommandPalette/CommandPalette.js';
 export * from './components/Modal/Modal.js';
+export * from './components/Disclosure/Disclosure.js';
 export * from './components/Tooltip/Tooltip.js';
 
 export * from './components/SubjectId/SubjectId.js';
@@ -31,9 +32,11 @@ export * from './components/Sparkline/Sparkline.js';
 export * from './components/ChangePulse/ChangePulse.js';
 export * from './components/DataTable/DataTable.js';
 export * from './components/KeyValue/KeyValue.js';
+export * from './components/List/List.js';
 
 export * from './components/Panel/Panel.js';
 export * from './components/CodeBlock/CodeBlock.js';
+export * from './components/Callout/Callout.js';
 export * from './components/PackBudget/PackBudget.js';
 export * from './components/DecisionGate/DecisionGate.js';
 export * from './components/Map/Map.js';

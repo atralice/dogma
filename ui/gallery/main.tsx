@@ -9,24 +9,45 @@ import {
   AppBarSpacer,
   BusFactor,
   Button,
+  Callout,
   CellTitle,
   ChangePulse,
   CodeBlock,
+  CommandCliItem,
+  CommandEmpty,
+  CommandFooter,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
   CommandPalette,
+  matches,
   Coverage,
   CritBadge,
   Criticality,
   DataTable,
   DecisionGate,
   DecisionList,
+  Disclosure,
+  InlineCode,
   KeyValue,
+  LinkButton,
+  List,
+  ListItem,
   Label,
   Text,
+  TextLink,
   MapCanvas,
   MapEdges,
   MapLane,
   MapNode,
+  BareModal,
   Modal,
+  ModalBody,
+  ModalDescription,
+  ModalFooter,
+  ModalHeader,
+  ModalTitle,
   Tooltip,
   ModeSwitch,
   Owner,
@@ -47,7 +68,6 @@ import {
   Tag,
   ThemeRoot,
   type Column,
-  type CommandGroup,
   type Mode,
   type Theme,
   Wordmark,
@@ -84,6 +104,7 @@ const g = stylex.create({
   tableMin: { minWidth: 820 },
   w440: { width: 440 },
   w380: { width: 380 },
+  stackGap: { marginTop: space.s3 },
   twoCol: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: space.s6 },
 });
 
@@ -119,6 +140,7 @@ const SECTIONS = [
   'Panel · DataTable',
   'DecisionGate',
   'PackBudget · CodeBlock · KeyValue',
+  'List · Callout · Disclosure · TextLink',
   'Map',
   'CommandPalette',
   'Modal',
@@ -136,24 +158,49 @@ const columns: Column<FeatureRow>[] = [
   { key: 'week', header: '7d', align: 'end', render: (f) => <Sparkline values={f.week} /> },
 ];
 
-const commandGroups: CommandGroup[] = [
-  {
-    label: 'Subjects',
-    items: [
-      ...features.map((f) => ({ id: `feature:${f.id}`, label: f.title, icon: '◆', meta: <SubjectId subject={`feature:${f.id}`} />, keywords: f.id })),
-      { id: 'zone:map-files', label: 'map-files', icon: '▭', meta: 'zone · .map/**' },
-      { id: 'zone:cli', label: 'cli', icon: '▭', meta: 'zone · cli/**' },
-    ],
-  },
-  {
-    label: 'Commands',
-    items: [
-      { id: 'cmd:pack', label: 'map pack feature:map-pack', icon: '$', hint: 'copy', mono: true },
-      { id: 'cmd:whoowns', label: 'map whoowns zone:map-files', icon: '$', hint: 'copy', mono: true },
-      { id: 'cmd:validate', label: 'map validate', icon: '$', hint: 'copy', mono: true },
-    ],
-  },
+const paletteSubjects = [
+  ...features.map((f) => ({ value: `feature:${f.id}`, label: f.title, icon: '◆', meta: <SubjectId subject={`feature:${f.id}`} /> })),
+  { value: 'zone:map-files', label: 'map-files', icon: '▭', meta: 'zone · .map/**' },
+  { value: 'zone:cli', label: 'cli', icon: '▭', meta: 'zone · cli/**' },
 ];
+const paletteCommands = ['map pack feature:map-pack', 'map whoowns zone:map-files', 'map validate'];
+
+/** The gallery's palette: renders only the items matching the query. */
+function Palette({ query, onQueryChange, onSelect, onClose, autoFocus }: {
+  query: string;
+  onQueryChange: (q: string) => void;
+  onSelect: (value: string) => void;
+  onClose: () => void;
+  autoFocus?: boolean;
+}) {
+  return (
+    <CommandPalette query={query} onQueryChange={onQueryChange} onSelect={onSelect} onClose={onClose}>
+      <CommandInput autoFocus={autoFocus} />
+      <CommandList>
+        <CommandEmpty />
+        <CommandGroup label="Subjects">
+          {paletteSubjects
+            .filter((it) => matches(`${it.label} ${it.value}`, query))
+            .map((it) => (
+              <CommandItem key={it.value} value={it.value} icon={it.icon} meta={it.meta}>
+                {it.label}
+              </CommandItem>
+            ))}
+        </CommandGroup>
+        <CommandGroup label="Commands">
+          {paletteCommands
+            .filter((cmd) => matches(cmd, query))
+            .map((cmd) => (
+              <CommandCliItem key={cmd} value={`cmd:${cmd}`}>
+                {cmd}
+              </CommandCliItem>
+            ))}
+        </CommandGroup>
+      </CommandList>
+      <CommandFooter />
+    </CommandPalette>
+  );
+}
 
 function MapDemo() {
   const [selected, setSelected] = useState('map-pack');
@@ -208,6 +255,7 @@ function Gallery() {
   const [mode, setMode] = useState<Mode>('eng');
   const [tab, setTab] = useState('surface');
   const [selectedRow, setSelectedRow] = useState<string | null>('map-pack');
+  const [listPick, setListPick] = useState('cli');
   const [query, setQuery] = useState('map');
   const [picked, setPicked] = useState<string | null>(null);
   const [modal, setModal] = useState<'confirm' | 'inspect' | 'palette' | null>(null);
@@ -257,6 +305,7 @@ function Gallery() {
           <Button variant="ghost">Open YAML</Button>
           <Button size="sm" shortcut="P">Copy pack</Button>
           <Button disabled>Disabled</Button>
+          <LinkButton href="#" variant="ghost" size="sm">← Back to repos</LinkButton>
         </Section>
 
         <Section name="ModeSwitch · Tabs">
@@ -390,12 +439,47 @@ function Gallery() {
           <CodeBlock prompt={null}>{'id: map-pack\nsurface: cli\nstatus: building'}</CodeBlock>
         </Section>
 
+        <Section name="List · Callout · Disclosure · TextLink" note="sidebar rows · warnings and errors · optional detail">
+          <Panel xstyle={g.w380}>
+            <PanelHeader title="Surfaces" meta={2} />
+            <PanelBody>
+              <List>
+                {(['cli', 'web'] as const).map((id) => (
+                  <ListItem
+                    key={id}
+                    title={id === 'cli' ? 'Command line' : 'Mission Control web'}
+                    sub={<SubjectId subject={`surface:${id}`} />}
+                    meta={<StatusGlyph status={id === 'cli' ? 'active' : 'planned'} />}
+                    selected={listPick === id}
+                    onClick={() => setListPick(id)}
+                  />
+                ))}
+                <ListItem title="atralice/appmap" href="#" meta={<Text variant="small" tone="faint">no .map/</Text>} />
+              </List>
+            </PanelBody>
+          </Panel>
+          <div {...stylex.props(g.w380)}>
+            <Callout tone="pending" title="Validation warnings">
+              <InlineCode>features/map-pack.yaml</InlineCode>: unknown zone <InlineCode>cli-core</InlineCode>
+            </Callout>
+            <Callout tone="crit" title="Configuration error" xstyle={g.stackGap}>
+              GITHUB_APP_ID is not set.
+            </Callout>
+            <Callout title="After pushing your map" xstyle={g.stackGap}>
+              <TextLink href="#">Refresh this page</TextLink> to see it.
+            </Callout>
+            <Disclosure summary="Detailed steps" xstyle={g.stackGap}>
+              <CodeBlock prompt={null}>{'npx @appmap/cli init\nnpx @appmap/cli validate'}</CodeBlock>
+            </Disclosure>
+          </div>
+        </Section>
+
         <Section name="Map" note="MapCanvas · MapLane · MapEdges · MapNode — click a feature">
           <MapDemo />
         </Section>
 
         <Section name="CommandPalette" note="type, ↑/↓, Enter">
-          <CommandPalette groups={commandGroups} query={query} onQueryChange={setQuery} onSelect={(it) => setPicked(it.id)} onClose={() => setQuery('')} autoFocus={false} />
+          <Palette query={query} onQueryChange={setQuery} onSelect={setPicked} onClose={() => setQuery('')} />
           {picked && (
             <Text variant="small" tone="muted">
               selected: <SubjectId subject={picked} />
@@ -407,52 +491,55 @@ function Gallery() {
           <Button variant="primary" onClick={() => setModal('confirm')}>Confirm decision…</Button>
           <Button onClick={() => setModal('inspect')}>Inspect feature:map-pack</Button>
           <Button variant="ghost" shortcut="⌘K" onClick={() => setModal('palette')}>Command palette</Button>
-          <Modal
-            open={modal === 'confirm'}
-            onClose={() => setModal(null)}
-            size="sm"
-            title="Confirm this decision?"
-            description="It is recorded in .map/decisions/ and unblocks PR #14."
-            footer={<><Button onClick={() => setModal(null)}>Cancel</Button><Button variant="primary" onClick={() => setModal(null)}>Confirm</Button></>}
-          >
-            <KeyValue
-              items={[
-                { term: 'chosen', value: 'Store explained-coverage in Postgres' },
-                { term: 'rejected', value: <Text tone="faint"><s>keep coverage in .map/ YAML</s></Text> },
-                { term: 'flags', value: <><Tag>data</Tag><Tag>irreversible</Tag></> },
-                { term: 'proposed_by', value: <Text variant="data">codex</Text> },
-              ]}
-            />
-          </Modal>
-          <Modal
-            open={modal === 'inspect'}
-            onClose={() => setModal(null)}
-            size="lg"
-            title="Map Pack"
-            description="CLI command to pack context for a feature, surface, or zone into a token-budgeted slice."
-          >
-            <div {...stylex.props(g.twoCol)}>
+          <Modal open={modal === 'confirm'} onClose={() => setModal(null)} size="sm">
+            <ModalHeader>
+              <ModalTitle>Confirm this decision?</ModalTitle>
+              <ModalDescription>It is recorded in .map/decisions/ and unblocks PR #14.</ModalDescription>
+            </ModalHeader>
+            <ModalBody>
               <KeyValue
                 items={[
-                  { term: 'subject', value: <SubjectId subject="feature:map-pack" /> },
-                  { term: 'status', value: <StatusGlyph status="building" /> },
-                  { term: 'criticality', value: <Criticality level="critical" /> },
-                  { term: 'owners', value: <Owner login="atralice" /> },
-                  { term: 'backup', value: <Owner missingLabel="none" /> },
+                  { term: 'chosen', value: 'Store explained-coverage in Postgres' },
+                  { term: 'rejected', value: <Text tone="faint"><s>keep coverage in .map/ YAML</s></Text> },
+                  { term: 'flags', value: <><Tag>data</Tag><Tag>irreversible</Tag></> },
+                  { term: 'proposed_by', value: <Text variant="data">codex</Text> },
                 ]}
               />
-              <PackBudget command="map pack feature:map-pack" budget={8000} segments={packSegments} />
-            </div>
+            </ModalBody>
+            <ModalFooter>
+              <Button onClick={() => setModal(null)}>Cancel</Button>
+              <Button variant="primary" onClick={() => setModal(null)}>Confirm</Button>
+            </ModalFooter>
           </Modal>
-          <Modal open={modal === 'palette'} onClose={() => setModal(null)} bare aria-label="Command palette">
-            <CommandPalette
-              groups={commandGroups}
+          <Modal open={modal === 'inspect'} onClose={() => setModal(null)} size="lg">
+            <ModalHeader>
+              <ModalTitle>Map Pack</ModalTitle>
+              <ModalDescription>CLI command to pack context for a feature, surface, or zone into a token-budgeted slice.</ModalDescription>
+            </ModalHeader>
+            <ModalBody>
+              <div {...stylex.props(g.twoCol)}>
+                <KeyValue
+                  items={[
+                    { term: 'subject', value: <SubjectId subject="feature:map-pack" /> },
+                    { term: 'status', value: <StatusGlyph status="building" /> },
+                    { term: 'criticality', value: <Criticality level="critical" /> },
+                    { term: 'owners', value: <Owner login="atralice" /> },
+                    { term: 'backup', value: <Owner missingLabel="none" /> },
+                  ]}
+                />
+                <PackBudget command="map pack feature:map-pack" budget={8000} segments={packSegments} />
+              </div>
+            </ModalBody>
+          </Modal>
+          <BareModal open={modal === 'palette'} onClose={() => setModal(null)} aria-label="Command palette">
+            <Palette
               query={paletteQuery}
               onQueryChange={setPaletteQuery}
-              onSelect={(it) => { setPicked(it.id); setModal(null); }}
+              onSelect={(value) => { setPicked(value); setModal(null); }}
               onClose={() => setModal(null)}
+              autoFocus
             />
-          </Modal>
+          </BareModal>
         </Section>
 
         <Section name="Tooltip" note="hover (400ms) or focus · Esc dismisses · flips at the edge">

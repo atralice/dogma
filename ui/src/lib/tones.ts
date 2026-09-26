@@ -1,8 +1,6 @@
 import * as stylex from '@stylexjs/stylex';
 import { colors } from '../tokens/tokens.stylex.js';
 
-export type SegmentTone = 'neutral' | 'accent' | 'pending' | 'confirmed' | 'crit' | 'faint' | 'empty';
-
 /** Fills for bar segments and legend swatches (Readout, PackBudget). */
 export const segment = stylex.create({
   neutral: { backgroundColor: colors.lineStrong },

@@ -1,5 +1,7 @@
 import type { Metadata } from 'next';
-import './globals.css';
+import { ClientThemeRoot } from './ClientThemeRoot';
+import '@appmap/ui/styles.css';
+import './reset.css';
 
 export const metadata: Metadata = {
   title: 'AppMap Mission Control',
@@ -13,7 +15,18 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <head>
+        {/* The @appmap/ui type tokens name Geist and Geist Mono; load them or the stacks fall back to system fonts. */}
+        <link rel="preconnect" href="https://fonts.googleapis.com" />
+        <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
+        <link
+          rel="stylesheet"
+          href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap"
+        />
+      </head>
+      <body>
+        <ClientThemeRoot>{children}</ClientThemeRoot>
+      </body>
     </html>
   );
 }

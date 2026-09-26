@@ -46,58 +46,20 @@ export async function validate(map: AppMap, fs: VirtualFS, basePath: string = ''
   }
   check(errors, '.map/appmap.yaml', 'name', !!config.name, 'missing required field');
 
-  const surfaceIds = new Map<string, string>();
-  const featureIds = new Map<string, string>();
-  const zoneIds = new Map<string, string>();
-  const decisionIds = new Map<string, string>();
-
-  for (const { file, data: surface } of map.surfaces) {
-    if (!surface.id) {
-      check(errors, file, 'id', false, 'missing required field');
-    } else {
-      if (surfaceIds.has(surface.id)) {
-        check(errors, file, 'id', false, `duplicate id "${surface.id}" (also in ${surfaceIds.get(surface.id)})`);
-      } else {
-        surfaceIds.set(surface.id, file);
-      }
+  /** id → file of the first item with that id; reports missing and duplicate ids. */
+  const collectIds = (items: ReadonlyArray<{ file: string; data: { id: string } }>) => {
+    const ids = new Map<string, string>();
+    for (const { file, data } of items) {
+      if (!data.id) check(errors, file, 'id', false, 'missing required field');
+      else if (ids.has(data.id)) check(errors, file, 'id', false, `duplicate id "${data.id}" (also in ${ids.get(data.id)})`);
+      else ids.set(data.id, file);
     }
-  }
-
-  for (const { file, data: feature } of map.features) {
-    if (!feature.id) {
-      check(errors, file, 'id', false, 'missing required field');
-    } else {
-      if (featureIds.has(feature.id)) {
-        check(errors, file, 'id', false, `duplicate id "${feature.id}" (also in ${featureIds.get(feature.id)})`);
-      } else {
-        featureIds.set(feature.id, file);
-      }
-    }
-  }
-
-  for (const { file, data: zone } of map.zones) {
-    if (!zone.id) {
-      check(errors, file, 'id', false, 'missing required field');
-    } else {
-      if (zoneIds.has(zone.id)) {
-        check(errors, file, 'id', false, `duplicate id "${zone.id}" (also in ${zoneIds.get(zone.id)})`);
-      } else {
-        zoneIds.set(zone.id, file);
-      }
-    }
-  }
-
-  for (const { file, data: decision } of map.decisions) {
-    if (!decision.id) {
-      check(errors, file, 'id', false, 'missing required field');
-    } else {
-      if (decisionIds.has(decision.id)) {
-        check(errors, file, 'id', false, `duplicate id "${decision.id}" (also in ${decisionIds.get(decision.id)})`);
-      } else {
-        decisionIds.set(decision.id, file);
-      }
-    }
-  }
+    return ids;
+  };
+  const surfaceIds = collectIds(map.surfaces);
+  const featureIds = collectIds(map.features);
+  const zoneIds = collectIds(map.zones);
+  collectIds(map.decisions);
 
   for (const { file, data: surface } of map.surfaces) {
     check(errors, file, 'title', !!surface.title, 'missing required field');

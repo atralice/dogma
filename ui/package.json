@@ -32,8 +32,8 @@
     "gallery:serve": "node scripts/serve-gallery.mjs"
   },
   "peerDependencies": {
-    "react": ">=18",
-    "react-dom": ">=18"
+    "react": ">=19",
+    "react-dom": ">=19"
   },
   "devDependencies": {
     "@stylexjs/unplugin": "^0.19.1",

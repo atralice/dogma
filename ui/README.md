@@ -21,18 +21,18 @@ import { ThemeRoot, StatusGlyph, Criticality, SubjectId } from '@appmap/ui';
 - Load the fonts: [Geist and Geist Mono](https://fonts.google.com/specimen/Geist) (`wght@400;500;600`). The stacks fall back to system fonts.
 - The package ships **compiled**: `dist/index.js` plus one atomic stylesheet, `@appmap/ui/styles.css`. Apps don't need StyleX in their own build to use it.
 - Every component takes `xstyle` (StyleX overrides — last one wins), plus `className` and `style` for code that doesn't use StyleX.
-- React ≥ 18 is a peer dependency; `@stylexjs/stylex` is a dependency (its tiny runtime merges styles).
+- React ≥ 19 is a peer dependency (components take `ref` as a plain prop); `@stylexjs/stylex` is a dependency (its tiny runtime merges styles).
 
 ## Components
 
 | Group | Components |
 | --- | --- |
-| Shell | `ThemeRoot`, `AppBar`, `AppBarSpacer`, `Wordmark`, `RepoCrumb`, `SyncStatus`, `SearchTrigger`, `CommandPalette` |
-| Actions & navigation | `Button`, `Kbd`, `ModeSwitch`, `Tabs` |
-| Overlays | `Modal` (native `<dialog>`; `bare` hosts the palette), `Tooltip` |
+| Shell | `ThemeRoot`, `AppBar`, `AppBarSpacer`, `Wordmark`, `RepoCrumb`, `SyncStatus`, `SearchTrigger`, `CommandPalette` (+ `CommandInput`, `CommandList`, `CommandGroup`, `CommandItem`, `CommandCliItem`, `CommandEmpty`, `CommandFooter`; filter with `matches`) |
+| Actions & navigation | `Button`, `LinkButton`, `TextLink`, `Kbd`, `ModeSwitch`, `Tabs`, `Disclosure` |
+| Overlays | `Modal` (native `<dialog>`, with `ModalHeader`, `ModalTitle`, `ModalDescription`, `ModalBody`, `ModalFooter`), `BareModal` (hosts the palette), `Tooltip` |
 | Signals | `SubjectId`, `Tag`, `CritBadge`, `StatusGlyph`, `Criticality`, `Owner`, `BusFactor` |
-| Data | `Readout`, `ReadoutStrip`, `Coverage`, `Sparkline`, `ChangePulse`, `PulseLegend`, `DataTable`, `CellTitle`, `KeyValue` |
-| Control | `DecisionGate`, `DecisionList`, `PackBudget`, `CodeBlock` |
+| Data | `Readout`, `ReadoutStrip`, `Coverage`, `Sparkline`, `ChangePulse`, `PulseLegend`, `DataTable`, `CellTitle`, `KeyValue`, `List`, `ListItem` |
+| Control | `DecisionGate`, `DecisionList`, `PackBudget`, `CodeBlock`, `InlineCode`, `Callout` |
 | Layout & text | `Panel`, `PanelHeader`, `PanelBody`, `Text` (variants `display`…`code`, tones `muted`/`faint`/…), `Label` |
 | Map | `MapCanvas`, `MapLane`, `MapEdges`, `MapNode`, `edgePath` |
 

@@ -1,5 +1,5 @@
 import * as stylex from '@stylexjs/stylex';
-import { forwardRef, type ButtonHTMLAttributes } from 'react';
+import type { AnchorHTMLAttributes, ButtonHTMLAttributes, ElementType, Ref } from 'react';
 import { shared } from '../../lib/styles.js';
 import { sx, type StyleProps } from '../../lib/sx.js';
 import { colors, fonts, radius, space } from '../../tokens/tokens.stylex.js';
@@ -15,12 +15,14 @@ export interface ButtonProps extends Omit<ButtonHTMLAttributes<HTMLButtonElement
   size?: ButtonSize;
   /** A key shown as a key-cap after the label, e.g. `P`. */
   shortcut?: string;
+  ref?: Ref<HTMLButtonElement>;
 }
 
 const s = stylex.create({
   base: {
     display: 'inline-flex',
     alignItems: 'center',
+    justifyContent: 'center',
     gap: 6,
     boxSizing: 'border-box',
     height: 28,
@@ -54,17 +56,14 @@ const s = stylex.create({
     backgroundColor: { default: 'transparent', ':hover:not(:disabled)': colors.raised },
     color: { default: colors.inkMuted, ':hover:not(:disabled)': colors.ink },
   },
+  link: { textDecoration: 'none' },
   sm: { height: 24, paddingInline: space.s2, fontSize: 12 },
   kbdOnAccent: { backgroundColor: 'transparent', borderColor: colors.onAccent, color: colors.onAccent, opacity: 0.7 },
 });
 
-export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button(
-  { variant = 'secondary', size = 'md', shortcut, xstyle, className, style, children, type = 'button', ...rest },
-  ref,
-) {
+export function Button({ variant = 'secondary', size = 'md', shortcut, xstyle, className, style, children, type = 'button', ...rest }: ButtonProps) {
   return (
     <button
-      ref={ref}
       type={type}
       {...rest}
       {...sx([s.base, s[variant], size === 'sm' && s.sm, shared.focusRing, xstyle], className, style)}
@@ -77,4 +76,17 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(function Button
       )}
     </button>
   );
-});
+}
+
+export interface LinkButtonProps extends Omit<AnchorHTMLAttributes<HTMLAnchorElement>, 'className' | 'style'>, StyleProps {
+  variant?: ButtonVariant;
+  size?: ButtonSize;
+  /** Component to render with, e.g. Next's `Link` for client-side navigation. Defaults to `a`. */
+  as?: ElementType;
+  ref?: Ref<HTMLAnchorElement>;
+}
+
+/** A link that looks like a `Button`, for navigation ("← Back", "Sign out"). Never nest a `Button` in a link. */
+export function LinkButton({ variant = 'secondary', size = 'md', as: Tag = 'a', xstyle, className, style, ...rest }: LinkButtonProps) {
+  return <Tag {...rest} {...sx([s.base, s.link, s[variant], size === 'sm' && s.sm, shared.focusRing, xstyle], className, style)} />;
+}

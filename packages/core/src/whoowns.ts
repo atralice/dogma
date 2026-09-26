@@ -1,74 +1,37 @@
 import type { AppMap, WhoOwnsResult } from './types.js';
 
-function resolveSubject(map: AppMap, input: string): string | null {
-  if (input.startsWith('feature:') || input.startsWith('surface:') || input.startsWith('zone:')) {
-    const [type, id] = input.split(':', 2);
-    
-    if (type === 'feature' && map.features.some(f => f.data.id === id)) {
-      return input;
-    }
-    if (type === 'surface' && map.surfaces.some(s => s.data.id === id)) {
-      return input;
-    }
-    if (type === 'zone' && map.zones.some(z => z.data.id === id)) {
-      return input;
-    }
-    
-    return null;
-  }
-  
-  if (map.features.some(f => f.data.id === input)) {
-    return `feature:${input}`;
-  }
-  if (map.surfaces.some(s => s.data.id === input)) {
-    return `surface:${input}`;
-  }
-  if (map.zones.some(z => z.data.id === input)) {
-    return `zone:${input}`;
-  }
-  
-  return null;
+const KINDS = ['feature', 'surface', 'zone'] as const;
+
+function find(map: AppMap, kind: string, id: string) {
+  const items = kind === 'feature' ? map.features : kind === 'surface' ? map.surfaces : kind === 'zone' ? map.zones : [];
+  return items.find(i => i.data.id === id)?.data;
 }
 
-function getMetadata(map: AppMap, subject: string): WhoOwnsResult['metadata'] {
-  const [type, id] = subject.split(':', 2);
-  
-  switch (type) {
-    case 'feature': {
-      const feature = map.features.find(f => f.data.id === id);
-      if (feature) {
-        return {
-          title: feature.data.title,
-          what: feature.data.what,
-          status: feature.data.status,
-        };
-      }
-      break;
-    }
-    case 'surface': {
-      const surface = map.surfaces.find(s => s.data.id === id);
-      if (surface) {
-        return {
-          title: surface.data.title,
-          what: surface.data.what,
-          status: surface.data.status,
-        };
-      }
-      break;
-    }
-    case 'zone': {
-      const zone = map.zones.find(z => z.data.id === id);
-      if (zone) {
-        return {
-          title: zone.data.title,
-          what: undefined,
-        };
-      }
-      break;
-    }
+/** `feature:x` if it exists, or a bare id resolved as feature, then surface, then zone. */
+function resolveSubject(map: AppMap, input: string): string | null {
+  const [kind, id] = input.split(':', 2);
+  if (id !== undefined && (KINDS as readonly string[]).includes(kind)) {
+    return find(map, kind, id) ? input : null;
   }
-  
-  return undefined;
+  const match = KINDS.find(k => find(map, k, input));
+  return match ? `${match}:${input}` : null;
+}
+
+function describe(map: AppMap, subject: string): WhoOwnsResult {
+  const [kind, id] = subject.split(':', 2);
+  const item = find(map, kind, id);
+  const ownership = map.ownership.find(o => o.subject === subject);
+  const criticality = map.criticality.find(c => c.subject === subject);
+  return {
+    subject,
+    ownership: ownership ? { owners: ownership.owners, backup: ownership.backup } : undefined,
+    criticality: criticality ? { level: criticality.level } : null,
+    metadata: item && {
+      title: item.title,
+      what: 'what' in item ? item.what : undefined,
+      ...(kind !== 'zone' && { status: 'status' in item ? item.status : undefined }),
+    },
+  };
 }
 
 export function whoowns(map: AppMap, subject: string | null): WhoOwnsResult | WhoOwnsResult[] {
@@ -78,51 +41,12 @@ export function whoowns(map: AppMap, subject: string | null): WhoOwnsResult | Wh
   }
 
   if (!subject) {
-    const criticalSubjects = map.criticality
-      .filter(c => c.level === 'critical')
-      .map(c => c.subject);
-    
-    const subjects = criticalSubjects.length > 0 
-      ? criticalSubjects 
-      : map.ownership.map(o => o.subject);
-    
-    return subjects.map(s => {
-      const ownership = map.ownership.find(o => o.subject === s);
-      const criticality = map.criticality.find(c => c.subject === s);
-      const metadata = getMetadata(map, s);
-      
-      return {
-        subject: s,
-        ownership: ownership ? {
-          owners: ownership.owners,
-          backup: ownership.backup,
-        } : undefined,
-        criticality: criticality ? {
-          level: criticality.level,
-        } : null,
-        metadata,
-      };
-    });
+    const critical = map.criticality.filter(c => c.level === 'critical').map(c => c.subject);
+    const subjects = critical.length > 0 ? critical : map.ownership.map(o => o.subject);
+    return subjects.map(s => describe(map, s));
   }
 
-  const resolvedSubject = resolveSubject(map, subject);
-  if (!resolvedSubject) {
-    throw new Error(`Subject not found: ${subject}`);
-  }
-
-  const ownership = map.ownership.find(o => o.subject === resolvedSubject);
-  const criticality = map.criticality.find(c => c.subject === resolvedSubject);
-  const metadata = getMetadata(map, resolvedSubject);
-
-  return {
-    subject: resolvedSubject,
-    ownership: ownership ? {
-      owners: ownership.owners,
-      backup: ownership.backup,
-    } : undefined,
-    criticality: criticality ? {
-      level: criticality.level,
-    } : null,
-    metadata,
-  };
+  const resolved = resolveSubject(map, subject);
+  if (!resolved) throw new Error(`Subject not found: ${subject}`);
+  return describe(map, resolved);
 }

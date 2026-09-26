@@ -114,7 +114,6 @@ AppMap web deploys to Railway with monorepo support.
 1. Create Railway project `appmap` linked to this repo
 2. **CRITICAL:** Set root directory to `/` (repo root, NOT `web/`)
    - Reason: `web/package.json` has `"@appmap/core": "file:../packages/core"` — the `packages/core` directory is outside `web/`
-   - The repo includes `railway.toml` at root that defines the correct build/start commands
 3. Add environment variables in Railway dashboard (shared across preview + prod):
    - `GITHUB_CLIENT_ID`
    - `GITHUB_CLIENT_SECRET`
@@ -126,9 +125,9 @@ AppMap web deploys to Railway with monorepo support.
    - `GITHUB_APP_PRIVATE_KEY` (paste full PEM)
    - `GITHUB_APP_INSTALLATION_ID` (optional - hardcoded OK day-1 for solo install)
 
-**Build/Start:** `railway.toml` at repo root is authoritative:
-- **buildCommand:** `npm install && npm run build:web` (builds `@appmap/core` first, then web)
-- **startCommand:** `npm run start:web` (runs Next from web workspace)
+**Build/Start** live in each service's Railway settings (config-as-code files are deprecated, and a root `railway.toml` would also apply to `ui-gallery`):
+- **web** (root `/`): build `npm install && npm run build:web` (builds core and ui, then web), start `npm run start:web`
+- **ui-gallery** (root `/ui`): build `npm run gallery:build`, start `npm run gallery:serve`, watch `/ui/**`
 
 ### Secrets in Railway
 
