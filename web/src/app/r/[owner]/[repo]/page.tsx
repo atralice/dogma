@@ -5,6 +5,7 @@ import { redirect } from 'next/navigation';
 import { authOptions } from '@/lib/auth';
 import { loadMapFromGitHub } from '@/lib/map-service';
 import { isAppMode, createAppInstallationToken, isRepoInInstallation } from '@/lib/github-app';
+import { requireAllowedUser } from '@/lib/allowlist';
 import Link from 'next/link';
 import MapView from './MapView';
 import EmptyMapState from './EmptyMapState';
@@ -18,9 +19,15 @@ export default async function RepoPage({ params }: { params: { owner: string; re
 
   const { owner, repo } = params;
   
+  const token = await getToken({
+    req: { cookies: await cookies() } as any,
+    secret: process.env.NEXTAUTH_SECRET,
+  });
+
+  requireAllowedUser(token?.login as string | undefined);
+  
   let accessToken: string;
   if (isAppMode()) {
-    // Verify owner/repo belongs to installation before any read
     const isAuthorized = await isRepoInInstallation(owner, repo);
     if (!isAuthorized) {
       throw new Error(`Repository ${owner}/${repo} is not in the GitHub App installation`);
@@ -28,11 +35,6 @@ export default async function RepoPage({ params }: { params: { owner: string; re
     
     accessToken = await createAppInstallationToken(owner, repo);
   } else {
-    const token = await getToken({
-      req: { cookies: await cookies() } as any,
-      secret: process.env.NEXTAUTH_SECRET,
-    });
-
     if (!token?.accessToken) {
       redirect('/auth/signin');
     }

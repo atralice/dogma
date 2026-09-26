@@ -75,6 +75,9 @@ GITHUB_CLIENT_SECRET=your_oauth_client_secret
 # NextAuth
 NEXTAUTH_SECRET=$(openssl rand -base64 32)
 NEXTAUTH_URL=http://localhost:3000
+
+# Authorization (REQUIRED - fail closed if unset)
+ALLOWED_GITHUB_LOGINS=user1,user2,user3
 ```
 
 #### GitHub App (Preferred)
@@ -102,9 +105,9 @@ npm run dev
 
 Open http://localhost:3000
 
-## Railway PR Previews
+## Railway Deployment
 
-AppMap web supports unique HTTPS per PR via Railway preview environments.
+AppMap web deploys to Railway with monorepo support.
 
 ### Setup Railway Project
 
@@ -116,32 +119,16 @@ AppMap web supports unique HTTPS per PR via Railway preview environments.
    - `GITHUB_CLIENT_ID`
    - `GITHUB_CLIENT_SECRET`
    - `NEXTAUTH_SECRET` (generate: `openssl rand -base64 32`)
-   - `HANDOFF_SECRET` (generate: `openssl rand -base64 32`)
+   - `NEXTAUTH_URL=https://${{RAILWAY_PUBLIC_DOMAIN}}` (set explicitly - Railway provides the variable)
+   - `ALLOWED_GITHUB_LOGINS=user1,user2` (REQUIRED - comma-separated list)
    - `GITHUB_AUTH_MODE=app`
    - `GITHUB_APP_ID`
    - `GITHUB_APP_PRIVATE_KEY` (paste full PEM)
    - `GITHUB_APP_INSTALLATION_ID` (optional - hardcoded OK day-1 for solo install)
-   - `AUTH_BASE_URL=https://appmap.yourdomain.com` (stable prod URL)
-   - `PREVIEW_RETURN_ALLOWLIST=*.up.railway.app,localhost:3000`
-
-4. Railway auto-sets `NEXTAUTH_URL=https://$RAILWAY_PUBLIC_DOMAIN` per preview deploy
 
 **Build/Start:** `railway.toml` at repo root is authoritative:
 - **buildCommand:** `npm install && npm run build:web` (builds `@appmap/core` first, then web)
 - **startCommand:** `npm run start:web` (runs Next from web workspace)
-
-### Auth Handoff for Previews
-
-Since GitHub OAuth apps can't register per-PR callbacks:
-
-1. **Stable auth host** (production) is the registered GitHub callback: `https://appmap.yourdomain.com/api/auth/callback/github`
-2. **Preview `/login`** redirects to `AUTH_BASE_URL` with `returnTo=<preview-origin>`
-3. **Auth host** completes OAuth, issues short-lived handoff JWT (user id + exp, TTL ≤60s via HANDOFF_SECRET)
-4. Redirects to `returnTo/api/auth/handoff?code=...`
-5. **Preview** verifies code server-side, sets httpOnly session cookie, redirects to `/`
-6. **Contents access** uses GitHub App installation token (from Railway secrets, cached ~50min)
-
-Allowlist: `PREVIEW_RETURN_ALLOWLIST` validates returnTo hosts (e.g., `*.up.railway.app,localhost:3000`)
 
 ### Secrets in Railway
 

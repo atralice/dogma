@@ -4,6 +4,7 @@ import { cookies } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { authOptions } from '@/lib/auth';
 import { isAppMode, listAppInstallations, listInstallationRepos, createAppInstallationToken } from '@/lib/github-app';
+import { requireAllowedUser } from '@/lib/allowlist';
 import Link from 'next/link';
 
 async function getReposForAppMode(): Promise<Array<{ owner: string; repo: string; fullName: string; hasMap: boolean }>> {
@@ -80,6 +81,13 @@ export default async function Home() {
     redirect('/auth/signin');
   }
 
+  const token = await getToken({
+    req: { cookies: await cookies() } as any,
+    secret: process.env.NEXTAUTH_SECRET,
+  });
+
+  requireAllowedUser(token?.login as string | undefined);
+
   let repos: Array<{ owner: string; repo: string; fullName: string; hasMap: boolean }> = [];
   let error: string | null = null;
 
@@ -87,11 +95,6 @@ export default async function Home() {
     if (isAppMode()) {
       repos = await getReposForAppMode();
     } else {
-      const token = await getToken({
-        req: { cookies: await cookies() } as any,
-        secret: process.env.NEXTAUTH_SECRET,
-      });
-
       if (!token?.accessToken) {
         redirect('/auth/signin');
       }
