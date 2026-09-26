@@ -33,6 +33,13 @@ describe('isAllowedPreviewOrigin', () => {
     }
   });
 
+  test('ignores patterns that cover a whole shared domain', () => {
+    const legacy = '*.up.railway.app,localhost:3000';
+    assert.equal(isAllowedPreviewOrigin('https://evil.up.railway.app', legacy), false);
+    assert.equal(isAllowedPreviewOrigin(PREVIEW, legacy), false);
+    assert.ok(isAllowedPreviewOrigin('http://localhost:3000', legacy));
+  });
+
   test('an empty allowlist allows nothing', () => {
     assert.equal(isAllowedPreviewOrigin(PREVIEW, ''), false);
   });

@@ -24,7 +24,7 @@ export function authHostFor(ownOrigin: string | undefined): string | null {
 /**
  * True when `origin` may receive a handoff code: https (or http on localhost), no path, and a host
  * matching PREVIEW_RETURN_ALLOWLIST. Patterns are hosts where `*` matches within one label,
- * e.g. `web-appmap-pr-*.up.railway.app`. Never allowlist a whole shared domain like `*.up.railway.app`.
+ * e.g. `web-appmap-pr-*.up.railway.app`. Patterns with a bare `*` label, like `*.up.railway.app`, are ignored.
  */
 export function isAllowedPreviewOrigin(origin: string, allowlist = process.env.PREVIEW_RETURN_ALLOWLIST): boolean {
   let url: URL;
@@ -41,6 +41,8 @@ export function isAllowedPreviewOrigin(origin: string, allowlist = process.env.P
     .split(',')
     .map(p => p.trim().toLowerCase())
     .filter(Boolean)
+    // A bare `*` label (`*.up.railway.app`) would admit every app on a shared domain; ignore it.
+    .filter(pattern => !pattern.split('.').includes('*'))
     .some(pattern => {
       const re = new RegExp(`^${pattern.replace(/[.+?^${}()|[\]\\]/g, '\\$&').replace(/\*/g, '[a-z0-9-]+')}$`);
       return re.test(url.host);
