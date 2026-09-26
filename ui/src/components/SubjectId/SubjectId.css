@@ -1,0 +1,10 @@
+.am-sid {
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  line-height: 18px;
+  white-space: nowrap;
+  color: var(--ink);
+}
+.am-sid b { font-weight: 400; color: var(--ink-faint); }
+a.am-sid { text-decoration: none; }
+a.am-sid:hover { color: var(--accent); }

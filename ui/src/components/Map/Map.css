@@ -1,0 +1,42 @@
+.am-canvas {
+  position: relative;
+  background-color: var(--canvas);
+  background-image: radial-gradient(var(--grid-dot) 1px, transparent 1.2px);
+  background-size: 16px 16px;
+}
+
+.am-node {
+  position: absolute;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line-strong);
+  background: var(--panel);
+  font: 400 12.5px/17px var(--font-sans);
+  color: var(--ink);
+  text-align: left;
+}
+button.am-node { cursor: pointer; }
+button.am-node:hover { border-color: var(--control-border); }
+.am-node__k { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.am-node__title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
+.am-node__glyphs { display: inline-flex; align-items: center; gap: 8px; flex: none; }
+.am-node__meta { font-size: 11px; color: var(--ink-faint); }
+.am-node .am-sid { overflow: hidden; text-overflow: ellipsis; }
+
+.am-node--surface { border-radius: var(--radius-md); background: var(--raised); }
+.am-node--surface .am-node__title { font-weight: 600; }
+.am-node--zone { border-style: dashed; background: var(--canvas); font-family: var(--font-mono); font-size: 12px; }
+.am-node--zone .am-node__title { font-weight: 400; }
+
+.am-node.is-selected { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-wash); }
+.am-node.is-dim { opacity: 0.45; }
+.am-node.is-dim:hover { opacity: 0.8; }
+
+.am-edges { position: absolute; inset: 0; pointer-events: none; overflow: visible; }
+.am-edges path { fill: none; stroke: var(--line-strong); stroke-width: 1; }
+.am-edges path.hot { stroke: var(--accent); stroke-width: 1.5; }
+
+.am-lane { position: absolute; white-space: nowrap; }

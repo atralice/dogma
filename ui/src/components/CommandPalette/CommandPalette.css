@@ -1,0 +1,62 @@
+.am-cmd {
+  width: 560px;
+  max-width: 100%;
+  overflow: hidden;
+  border-radius: var(--radius-md);
+  background: var(--panel);
+  box-shadow: var(--shadow-overlay);
+}
+.am-cmd__input {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  height: 48px;
+  padding: 0 var(--space-4);
+  border-bottom: 1px solid var(--line);
+}
+.am-cmd__prompt { font-family: var(--font-mono); color: var(--accent); }
+.am-cmd__input input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  font: 14px/20px var(--font-mono);
+  color: var(--ink);
+  caret-color: var(--accent);
+}
+.am-cmd__input input::placeholder { color: var(--ink-faint); }
+.am .am-cmd__input input:focus-visible { outline: 0; }
+
+.am-cmd__list { max-height: 360px; overflow-y: auto; }
+.am-cmd__group { padding: 8px 0 4px; }
+.am-cmd__group-label { display: block; padding: 0 var(--space-4) 4px; }
+.am-cmd__item {
+  display: grid;
+  grid-template-columns: 20px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  height: 36px;
+  padding: 0 var(--space-4);
+  font-size: 13px;
+  cursor: pointer;
+}
+.am-cmd__item.is-active { background: var(--accent-wash); }
+.am-cmd__icon { font-family: var(--font-mono); font-size: 12px; text-align: center; color: var(--ink-faint); }
+.am-cmd__item.is-active .am-cmd__icon { color: var(--accent); }
+.am-cmd__label { display: flex; align-items: baseline; gap: 8px; min-width: 0; white-space: nowrap; overflow: hidden; }
+.am-cmd__label .am-mono { font-size: 12.5px; }
+.am-cmd__label mark { background: none; color: var(--accent); }
+.am-cmd__meta { overflow: hidden; text-overflow: ellipsis; font-size: 12px; color: var(--ink-faint); }
+.am-cmd__hint { font-size: 11.5px; color: var(--ink-faint); }
+.am-cmd__empty { padding: var(--space-4); font-size: 13px; color: var(--ink-muted); }
+
+.am-cmd__foot {
+  display: flex;
+  gap: var(--space-4);
+  padding: 8px var(--space-4);
+  border-top: 1px solid var(--line);
+  font-size: 11.5px;
+  color: var(--ink-faint);
+}
+.am-cmd__esc { margin-left: auto; font-family: var(--font-mono); }

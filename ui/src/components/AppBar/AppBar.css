@@ -1,0 +1,80 @@
+.am-bar {
+  display: flex;
+  align-items: center;
+  gap: var(--space-4);
+  height: 52px;
+  padding: 0 var(--space-6);
+  border-bottom: 1px solid var(--line);
+  background: var(--canvas);
+}
+.am-bar__spacer { flex: 1; }
+
+.am-wordmark {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font: 600 14px/1 var(--font-mono);
+  letter-spacing: -0.02em;
+  color: var(--ink);
+}
+.am-wordmark::before {
+  content: '';
+  width: 12px;
+  height: 12px;
+  border: 1.5px solid var(--ink);
+  border-radius: 2px;
+  background: radial-gradient(circle at 50% 50%, var(--accent) 0 2px, transparent 2.5px);
+}
+
+.am-crumb {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-mono);
+  font-size: 12.5px;
+  color: var(--ink-muted);
+}
+.am-crumb b { font-weight: 400; color: var(--ink); }
+.am-crumb__sep { color: var(--line-strong); }
+
+.am-sync {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: var(--font-mono);
+  font-size: 11.5px;
+  color: var(--ink-faint);
+}
+.am-sync::before {
+  content: '';
+  width: 6px;
+  height: 6px;
+  border-radius: var(--radius-full);
+  background: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-wash);
+}
+.am-sync--syncing::before { background: var(--pending); box-shadow: 0 0 0 3px var(--pending-wash); }
+.am-sync--error { color: var(--crit); }
+.am-sync--error::before { background: var(--crit); box-shadow: 0 0 0 3px var(--crit-wash); }
+@media (prefers-reduced-motion: no-preference) {
+  .am-sync--syncing::before { animation: am-sync-pulse 1.2s ease-in-out infinite; }
+}
+@keyframes am-sync-pulse { 50% { opacity: 0.35; } }
+
+.am-search {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  width: 260px;
+  height: 30px;
+  padding: 0 6px 0 10px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line-strong);
+  background: var(--panel);
+  font: 12.5px/1 var(--font-sans);
+  color: var(--ink-faint);
+  cursor: pointer;
+  text-align: left;
+}
+.am-search:hover { border-color: var(--control-border); }
+.am-search span { flex: 1; }

@@ -1,0 +1,24 @@
+.am-modes {
+  display: inline-flex;
+  padding: 2px;
+  gap: 2px;
+  border-radius: var(--radius-sm);
+  border: 1px solid var(--line-strong);
+  background: var(--canvas);
+}
+.am-modes button {
+  height: 24px;
+  padding: 0 10px;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  cursor: pointer;
+  font: 500 12px/1 var(--font-mono);
+  color: var(--ink-muted);
+}
+.am-modes button:hover { color: var(--ink); }
+.am-modes button[aria-pressed='true'] {
+  background: var(--raised);
+  color: var(--ink);
+  box-shadow: inset 0 0 0 1px var(--line-strong);
+}

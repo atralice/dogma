@@ -16,6 +16,7 @@ Milestone A (skeleton): in progress.
 | Dogfood map (v3) | [`.map/`](./.map/) — AppMap-on-AppMap |
 | Web + API (soon) | Railway project `appmap` |
 | CLI (soon) | `cli/` |
+| Design system (React) | [`ui/`](./ui/) — `@appmap/ui` |
 
 ## Shape
 
