@@ -6,12 +6,14 @@ on:
       - '.map/**'
       - 'cli/**'
       - 'packages/core/**'
+      - 'web/**'
   push:
     branches:
       - main
     paths:
       - '.map/**'
       - 'packages/core/**'
+      - 'web/**'
 
 jobs:
   validate:
@@ -26,6 +28,7 @@ jobs:
           cache-dependency-path: |
             packages/core/package-lock.json
             cli/package-lock.json
+            web/package-lock.json
       
       - name: Install core dependencies
         run: cd packages/core && npm ci
@@ -39,5 +42,20 @@ jobs:
       - name: Build CLI
         run: cd cli && npm run build
       
+      - name: Run CLI tests
+        run: cd cli && npm test
+      
       - name: Validate schema
         run: cd cli && node dist/index.js validate
+      
+      - name: Install web dependencies
+        run: cd web && npm ci
+      
+      - name: Build web
+        run: cd web && npm run build
+      
+      - name: Run web tests
+        run: cd web && npx tsx src/lib/__tests__/*.test.ts
+      
+      - name: Type check web
+        run: cd web && npx tsc --noEmit
