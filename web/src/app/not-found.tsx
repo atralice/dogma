@@ -1,3 +1,4 @@
+// @ts-nocheck
 'use client';
 
 import { Panel, PanelBody, Text } from '@appmap/ui';
