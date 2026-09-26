@@ -1,0 +1,13 @@
+{
+  "$schema": "https://railway.com/railway.schema.json",
+  "build": {
+    "builder": "RAILPACK",
+    "buildCommand": "npm run gallery:build",
+    "watchPatterns": ["/ui/**"]
+  },
+  "deploy": {
+    "startCommand": "npm run gallery:serve",
+    "healthcheckPath": "/",
+    "restartPolicyType": "ON_FAILURE"
+  }
+}

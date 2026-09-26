@@ -47,9 +47,11 @@ import {
 } from '../src/index.js';
 import { features, packSegments, pulse, pulseAxis, type FeatureRow } from './data.js';
 
+const slug = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+
 function Section({ name, note, children }: { name: string; note?: string; children: ReactNode }) {
   return (
-    <section style={{ padding: '28px 0', borderTop: '1px solid var(--line)' }}>
+    <section id={slug(name)} style={{ padding: '28px 0', borderTop: '1px solid var(--line)', scrollMarginTop: 16 }}>
       <div style={{ display: 'flex', alignItems: 'baseline', gap: 12, marginBottom: 16 }}>
         <h2 style={{ margin: 0, fontSize: 14, fontWeight: 600 }}>{name}</h2>
         {note && <span className="am-faint am-small">{note}</span>}
@@ -58,6 +60,23 @@ function Section({ name, note, children }: { name: string; note?: string; childr
     </section>
   );
 }
+
+/** Keep in sync with the <Section name> values below; drives the jump links. */
+const SECTIONS = [
+  'Button',
+  'ModeSwitch · Tabs',
+  'SubjectId · Tag · CritBadge',
+  'StatusGlyph · Criticality',
+  'Owner · BusFactor · Coverage',
+  'Readout · ReadoutStrip',
+  'ChangePulse · Sparkline',
+  'Panel · DataTable',
+  'DecisionGate',
+  'PackBudget · CodeBlock · KeyValue',
+  'Map',
+  'CommandPalette',
+  'AppBar pieces',
+];
 
 const columns: Column<FeatureRow>[] = [
   { key: 'feature', header: 'Feature', render: (f) => <CellTitle title={f.title} sub={<SubjectId subject={`feature:${f.id}`} />} /> },
@@ -114,6 +133,7 @@ function MapDemo() {
     ];
   });
   return (
+    <div style={{ maxWidth: '100%', overflowX: 'auto' }}>
     <MapCanvas width={700} height={420} style={{ border: '1px solid var(--line)', borderRadius: 6 }}>
       <MapLane x={SX} y={4}>Surfaces · 4</MapLane>
       <MapLane x={FX} y={4}>Features · 7</MapLane>
@@ -129,11 +149,14 @@ function MapDemo() {
         <MapNode key={z.id} kind="zone" title={z.id} meta={z.kind} criticality={z.crit ? 'critical' : undefined} x={ZX} y={z.y} width={150} dimmed={!sel.zones.includes(z.id)} />
       ))}
     </MapCanvas>
+    </div>
   );
 }
 
 function Gallery() {
-  const [theme, setTheme] = useState<Theme>('dark');
+  const [theme, setTheme] = useState<Theme>(() =>
+    new URLSearchParams(location.search).get('theme') === 'light' ? 'light' : 'dark',
+  );
   const [mode, setMode] = useState<Mode>('eng');
   const [tab, setTab] = useState('surface');
   const [selectedRow, setSelectedRow] = useState<string | null>('map-pack');
@@ -159,6 +182,13 @@ function Gallery() {
         <h1 style={{ margin: '8px 0 24px', fontSize: 34, lineHeight: '40px', fontWeight: 600, letterSpacing: '-0.025em' }}>
           Every component, on AppMap's own map.
         </h1>
+        <nav aria-label="Components" style={{ display: 'flex', flexWrap: 'wrap', gap: '6px 8px', marginBottom: 8 }}>
+          {SECTIONS.map((name) => (
+            <a key={name} href={`#${slug(name)}`} className="am-tag" style={{ textDecoration: 'none' }}>
+              {name}
+            </a>
+          ))}
+        </nav>
 
         <Section name="Button" note="primary · secondary · ghost · sm · shortcut">
           <Button variant="primary">Confirm decision</Button>
@@ -243,6 +273,7 @@ function Gallery() {
               meta={features.length}
               actions={<Tabs bare value={tab} onChange={setTab} items={[{ id: 'surface', label: 'by surface' }, { id: 'zone', label: 'by zone' }]} />}
             />
+            <div style={{ overflowX: 'auto' }}>
             <DataTable
               caption="Features"
               columns={columns}
@@ -252,7 +283,9 @@ function Gallery() {
               selectedKey={selectedRow}
               onRowClick={(f) => setSelectedRow(f.id)}
               isRowAtRisk={(f) => f.criticality === 'critical' && f.backups === 0}
+              style={{ minWidth: 820 }}
             />
+            </div>
           </Panel>
         </Section>
 

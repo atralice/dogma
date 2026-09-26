@@ -6,7 +6,10 @@
   padding: 0 var(--space-6);
   border-bottom: 1px solid var(--line);
   background: var(--canvas);
+  overflow-x: auto;
 }
+.am-bar > * { flex-shrink: 0; }
+.am-bar > .am-search { flex-shrink: 1; }
 .am-bar__spacer { flex: 1; }
 
 .am-wordmark {
@@ -33,6 +36,7 @@
   font-family: var(--font-mono);
   font-size: 12.5px;
   color: var(--ink-muted);
+  white-space: nowrap;
 }
 .am-crumb b { font-weight: 400; color: var(--ink); }
 .am-crumb__sep { color: var(--line-strong); }
@@ -44,6 +48,7 @@
   font-family: var(--font-mono);
   font-size: 11.5px;
   color: var(--ink-faint);
+  white-space: nowrap;
 }
 .am-sync::before {
   content: '';
@@ -66,6 +71,7 @@
   align-items: center;
   gap: 6px;
   width: 260px;
+  min-width: 150px;
   height: 30px;
   padding: 0 6px 0 10px;
   border-radius: var(--radius-sm);
