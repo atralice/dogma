@@ -1,4 +1,3 @@
-// @ts-nocheck
 'use client';
 
 import { useState } from 'react';
@@ -98,7 +97,7 @@ export default function MapView({ owner, repo, mapData }: { owner: string; repo:
           borderLeft: '3px solid #f2c14e',
           marginBottom: '24px'
         }}>
-          <Text variant="heading" tone="pending" style={{ marginBottom: '8px' }}>⚠️ Validation Warnings</Text>
+          <Text variant="heading" tone="accent" style={{ marginBottom: '8px' }}>⚠️ Validation Warnings</Text>
           <ul style={{ margin: 0, paddingLeft: '20px' }}>
             {mapData.errors.map((err, i) => (
               <li key={i} style={{ marginBottom: '4px' }}>

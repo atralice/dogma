@@ -9,9 +9,6 @@ const nextConfig = {
     },
   },
   transpilePackages: ['@appmap/ui'],
-  typescript: {
-    ignoreBuildErrors: true,
-  },
   output: 'standalone',
   // Disable static error page generation
   generateBuildId: async () => 'build-' + Date.now(),
