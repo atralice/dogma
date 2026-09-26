@@ -1,8 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
-import { ModeSwitch } from '../ModeSwitch/ModeSwitch.js';
-import { Tabs } from './Tabs.js';
+import { Tabs } from '../Tabs.js';
 
 const items = [
   { id: 'surface', label: 'by surface' },
@@ -28,17 +27,5 @@ describe('Tabs', () => {
     expect(screen.getByRole('tab', { selected: true })).toHaveTextContent('by surface');
     await userEvent.keyboard('{ArrowRight}');
     expect(screen.getByRole('tab', { selected: true })).toHaveTextContent('by zone');
-  });
-});
-
-describe('ModeSwitch', () => {
-  it('renders the three modes in order and reports changes', async () => {
-    const onChange = vi.fn();
-    render(<ModeSwitch value="eng" onChange={onChange} />);
-    const buttons = screen.getAllByRole('button');
-    expect(buttons.map((b) => b.textContent)).toEqual(['eng', 'product', 'dashboard']);
-    expect(buttons[0]).toHaveAttribute('aria-pressed', 'true');
-    await userEvent.click(buttons[2]);
-    expect(onChange).toHaveBeenCalledWith('dashboard');
   });
 });

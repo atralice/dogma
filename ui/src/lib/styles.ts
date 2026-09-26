@@ -5,11 +5,17 @@ import { colors, fonts } from '../tokens/tokens.stylex.js';
 export const shared = stylex.create({
   /** Solid 2px ring with a 2px gap on keyboard focus, ≥3:1 on every surface. */
   focusRing: {
-    outline: {
-      default: 'none',
-      ':focus-visible': `2px solid ${colors.focusRing}`,
-    },
-    outlineOffset: '2px',
+    outlineStyle: { default: 'none', ':focus-visible': 'solid' },
+    outlineWidth: 2,
+    outlineColor: colors.focusRing,
+    outlineOffset: 2,
+  },
+  /** Same ring drawn inside the element, for rows and cells where an outer ring would be clipped. */
+  focusRingInset: {
+    outlineStyle: { default: 'none', ':focus-visible': 'solid' },
+    outlineWidth: 2,
+    outlineColor: colors.focusRing,
+    outlineOffset: -2,
   },
   /** Hidden visually, still read by screen readers. */
   visuallyHidden: {

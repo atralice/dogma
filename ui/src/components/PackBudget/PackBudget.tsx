@@ -3,7 +3,7 @@ import type { HTMLAttributes } from 'react';
 import { formatInt } from '../../lib/format.js';
 import { sx, type StyleProps } from '../../lib/sx.js';
 import { segment } from '../../lib/tones.js';
-import { colors, fonts } from '../../tokens/tokens.stylex.js';
+import { colors, fonts, space } from '../../tokens/tokens.stylex.js';
 import { CodeBlock } from '../CodeBlock/CodeBlock.js';
 
 export type PackSegmentTone = 'accent' | 'confirmed' | 'pending' | 'faint' | 'crit';
@@ -25,13 +25,14 @@ export interface PackBudgetProps extends Omit<HTMLAttributes<HTMLDivElement>, 'c
 const DEFAULT_TONES: PackSegmentTone[] = ['accent', 'confirmed', 'pending', 'faint'];
 
 const s = stylex.create({
-  bar: { display: 'flex', gap: 2, height: 8, marginTop: 10, marginBottom: 8 },
+  bar: { display: 'flex', gap: 2, height: 8, marginTop: 10, marginBottom: space.s2 },
   seg: { flexBasis: 0, borderRadius: 1 },
   grow: (grow: number) => ({ flexGrow: grow }),
   legend: {
     display: 'grid',
     gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
-    gap: '4px 16px',
+    rowGap: space.s1,
+    columnGap: space.s4,
     margin: 0,
     padding: 0,
     listStyle: 'none',
@@ -45,7 +46,7 @@ const s = stylex.create({
   total: {
     display: 'flex',
     justifyContent: 'space-between',
-    marginTop: 12,
+    marginTop: space.s3,
     fontFamily: fonts.mono,
     fontSize: 12,
     color: colors.inkMuted,

@@ -63,7 +63,8 @@ export const shadows = stylex.defineVars({
   overlay: "0 0 0 1px #2d3236, 0 16px 48px -8px #000000b3",
 });
 
-export const space = stylex.defineVars({
+// Never themed, so constants: inlined at compile time, no custom property.
+export const space = stylex.defineConsts({
   /** Glyph to its label; pips in a bus-factor meter. */
   s1: "4px",
   /** Inside chips and tags; gap between inline items. */
@@ -80,7 +81,7 @@ export const space = stylex.defineVars({
   s12: "48px",
 });
 
-export const radius = stylex.defineVars({
+export const radius = stylex.defineConsts({
   /** Heat cells, tags, key-caps. */
   xs: "2px",
   /** Buttons, inputs, chips, map nodes. */
@@ -91,7 +92,7 @@ export const radius = stylex.defineVars({
   full: "999px",
 });
 
-export const fonts = stylex.defineVars({
+export const fonts = stylex.defineConsts({
   sans: "Geist, \"Helvetica Neue\", system-ui, sans-serif",
   mono: "\"Geist Mono\", ui-monospace, \"SF Mono\", Menlo, monospace",
 });

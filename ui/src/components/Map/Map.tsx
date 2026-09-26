@@ -3,7 +3,7 @@ import type { HTMLAttributes, ReactNode } from 'react';
 import type { CriticalityLevel, FeatureStatus, SurfaceStatus } from '../../lib/schema.js';
 import { shared, text } from '../../lib/styles.js';
 import { sx, type StyleProps } from '../../lib/sx.js';
-import { colors, fonts, radius } from '../../tokens/tokens.stylex.js';
+import { colors, fonts, radius, space } from '../../tokens/tokens.stylex.js';
 import { Criticality } from '../Criticality/Criticality.js';
 import { StatusGlyph } from '../StatusGlyph/StatusGlyph.js';
 import { SubjectId } from '../SubjectId/SubjectId.js';
@@ -22,7 +22,7 @@ const s = stylex.create({
     flexDirection: 'column',
     gap: 2,
     boxSizing: 'border-box',
-    paddingBlock: 8,
+    paddingBlock: space.s2,
     paddingInline: 10,
     borderRadius: radius.sm,
     borderWidth: 1,
@@ -44,11 +44,11 @@ const s = stylex.create({
   zone: { borderStyle: 'dashed', backgroundColor: colors.canvas, fontFamily: fonts.mono, fontSize: 12 },
   selected: { borderColor: { default: colors.accent, ':hover': colors.accent }, boxShadow: `0 0 0 3px ${colors.accentWash}` },
   dimmed: { opacity: { default: 0.45, ':hover': 0.8 } },
-  head: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8 },
+  head: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: space.s2 },
   title: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontWeight: 500 },
   titleSurface: { fontWeight: 600 },
   titleZone: { fontWeight: 400 },
-  glyphs: { display: 'inline-flex', alignItems: 'center', gap: 8, flexShrink: 0 },
+  glyphs: { display: 'inline-flex', alignItems: 'center', gap: space.s2, flexShrink: 0 },
   meta: { fontSize: 11, color: colors.inkFaint },
   sid: { overflow: 'hidden', textOverflow: 'ellipsis' },
   edges: { position: 'absolute', inset: 0, pointerEvents: 'none', overflow: 'visible' },

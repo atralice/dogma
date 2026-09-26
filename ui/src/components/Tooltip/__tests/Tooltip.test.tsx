@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import { placeTooltip, Tooltip } from './Tooltip.js';
+import { placeTooltip, Tooltip } from '../Tooltip.js';
 
 const trigger = () => screen.getByRole('button', { name: 'Copy pack' });
 

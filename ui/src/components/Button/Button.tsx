@@ -2,7 +2,7 @@ import * as stylex from '@stylexjs/stylex';
 import { forwardRef, type ButtonHTMLAttributes } from 'react';
 import { shared } from '../../lib/styles.js';
 import { sx, type StyleProps } from '../../lib/sx.js';
-import { colors, fonts, radius } from '../../tokens/tokens.stylex.js';
+import { colors, fonts, radius, space } from '../../tokens/tokens.stylex.js';
 import { Kbd } from '../Kbd/Kbd.js';
 
 export type ButtonVariant = 'primary' | 'secondary' | 'ghost';
@@ -54,7 +54,7 @@ const s = stylex.create({
     backgroundColor: { default: 'transparent', ':hover:not(:disabled)': colors.raised },
     color: { default: colors.inkMuted, ':hover:not(:disabled)': colors.ink },
   },
-  sm: { height: 24, paddingInline: 8, fontSize: 12 },
+  sm: { height: 24, paddingInline: space.s2, fontSize: 12 },
   kbdOnAccent: { backgroundColor: 'transparent', borderColor: colors.onAccent, color: colors.onAccent, opacity: 0.7 },
 });
 

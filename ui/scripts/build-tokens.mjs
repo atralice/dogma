@@ -1,5 +1,6 @@
 // Compiles src/tokens/tokens.json (the design-system source of truth) into StyleX:
-//   src/tokens/tokens.stylex.ts — stylex.defineVars groups (first theme's values are the defaults)
+//   src/tokens/tokens.stylex.ts — stylex.defineVars for themed groups (colors, shadows; first theme's
+//                                  values are the defaults) and stylex.defineConsts for the rest
 //   src/tokens/themes.ts        — stylex.createTheme per theme, for ThemeRoot
 // Both outputs are generated; edit tokens.json instead. CI fails if they drift.
 //
@@ -55,15 +56,16 @@ export const shadows = stylex.defineVars({
 ${shadowEntries}
 });
 
-export const space = stylex.defineVars({
+// Never themed, so constants: inlined at compile time, no custom property.
+export const space = stylex.defineConsts({
 ${tokens.spacing.tokens.map((t) => entry(spaceKey(t.name), t)).join('\n')}
 });
 
-export const radius = stylex.defineVars({
+export const radius = stylex.defineConsts({
 ${tokens.radius.tokens.map((t) => entry(radiusKey(t.name), t)).join('\n')}
 });
 
-export const fonts = stylex.defineVars({
+export const fonts = stylex.defineConsts({
 ${Object.entries(tokens.type.families).map(([k, v]) => `  ${k}: ${q(v)},`).join('\n')}
 });
 `;

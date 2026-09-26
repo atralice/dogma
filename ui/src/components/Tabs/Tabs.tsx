@@ -46,7 +46,7 @@ const s = stylex.create({
     color: { default: colors.inkMuted, ':hover': colors.ink },
   },
   selected: { color: colors.ink, borderBottomColor: colors.accent },
-  count: { marginLeft: 4, fontFamily: fonts.mono, fontSize: 11.5, color: colors.inkFaint },
+  count: { marginLeft: space.s1, fontFamily: fonts.mono, fontSize: 11.5, color: colors.inkFaint },
 });
 
 /**

@@ -1,7 +1,7 @@
 import * as stylex from '@stylexjs/stylex';
 import type { HTMLAttributes } from 'react';
 import { sx, type StyleProps } from '../../lib/sx.js';
-import { colors, fonts, radius } from '../../tokens/tokens.stylex.js';
+import { colors, fonts, radius, space } from '../../tokens/tokens.stylex.js';
 
 export type KbdProps = Omit<HTMLAttributes<HTMLElement>, 'className' | 'style'> & StyleProps;
 
@@ -12,7 +12,7 @@ const s = stylex.create({
     boxSizing: 'border-box',
     minWidth: 18,
     height: 18,
-    paddingInline: 4,
+    paddingInline: space.s1,
     borderRadius: radius.xs,
     borderWidth: 1,
     borderStyle: 'solid',

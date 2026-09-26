@@ -66,7 +66,8 @@ const s = stylex.create({
     flexGrow: 1,
     minWidth: 0,
     borderWidth: 0,
-    outline: 'none',
+    // No ring: the open palette is the focus context, and the accent caret marks the input.
+    outlineStyle: 'none',
     backgroundColor: 'transparent',
     fontFamily: fonts.mono,
     fontSize: 14,
@@ -76,8 +77,8 @@ const s = stylex.create({
     '::placeholder': { color: colors.inkFaint },
   },
   list: { maxHeight: 360, overflowY: 'auto' },
-  group: { paddingTop: 8, paddingBottom: 4 },
-  groupLabel: { display: 'block', paddingInline: space.s4, paddingBottom: 4 },
+  group: { paddingTop: space.s2, paddingBottom: space.s1 },
+  groupLabel: { display: 'block', paddingInline: space.s4, paddingBottom: space.s1 },
   item: {
     display: 'grid',
     gridTemplateColumns: '20px minmax(0, 1fr) auto',
@@ -91,7 +92,7 @@ const s = stylex.create({
   active: { backgroundColor: colors.accentWash },
   icon: { fontFamily: fonts.mono, fontSize: 12, textAlign: 'center', color: colors.inkFaint },
   iconActive: { color: colors.accent },
-  label: { display: 'flex', alignItems: 'baseline', gap: 8, minWidth: 0, overflow: 'hidden', whiteSpace: 'nowrap' },
+  label: { display: 'flex', alignItems: 'baseline', gap: space.s2, minWidth: 0, overflow: 'hidden', whiteSpace: 'nowrap' },
   mono: { fontFamily: fonts.mono, fontSize: 12.5 },
   meta: { overflow: 'hidden', textOverflow: 'ellipsis', fontSize: 12, color: colors.inkFaint },
   hint: { fontSize: 11.5, color: colors.inkFaint },
@@ -100,7 +101,7 @@ const s = stylex.create({
   foot: {
     display: 'flex',
     gap: space.s4,
-    paddingBlock: 8,
+    paddingBlock: space.s2,
     paddingInline: space.s4,
     borderTopWidth: 1,
     borderTopStyle: 'solid',

@@ -29,7 +29,8 @@ const s = stylex.create({
     height: 24,
     paddingInline: 10,
     borderWidth: 0,
-    borderRadius: 3,
+    // Inner corner of a radius-sm (4px) group with 2px padding.
+    borderRadius: radius.xs,
     backgroundColor: 'transparent',
     cursor: 'pointer',
     fontFamily: fonts.mono,

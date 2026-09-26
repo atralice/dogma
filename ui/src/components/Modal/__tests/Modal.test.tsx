@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { Modal } from './Modal.js';
+import { Modal } from '../Modal.js';
 
 // jsdom has no showModal(); the component falls back to the `open` attribute, so we query hidden
 // dialogs explicitly and drive Escape through the `cancel` event the browser would fire.

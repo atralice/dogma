@@ -15,7 +15,7 @@ import { createPortal } from 'react-dom';
 import { cx } from '../../lib/cx.js';
 import { media } from '../../lib/media.stylex.js';
 import { sx, type StyleProps } from '../../lib/sx.js';
-import { colors, fonts, radius, shadows } from '../../tokens/tokens.stylex.js';
+import { colors, fonts, radius, shadows, space } from '../../tokens/tokens.stylex.js';
 import { Kbd } from '../Kbd/Kbd.js';
 
 export type TooltipPlacement = 'top' | 'bottom' | 'left' | 'right';
@@ -55,11 +55,11 @@ const s = stylex.create({
     zIndex: 1000,
     display: 'inline-flex',
     alignItems: 'center',
-    gap: 8,
+    gap: space.s2,
     boxSizing: 'border-box',
     maxWidth: 280,
     paddingBlock: 5,
-    paddingInline: 8,
+    paddingInline: space.s2,
     borderRadius: radius.sm,
     borderWidth: 1,
     borderStyle: 'solid',

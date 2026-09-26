@@ -1,5 +1,5 @@
 import * as stylex from '@stylexjs/stylex';
-import type { HTMLAttributes, ReactNode } from 'react';
+import { Children, cloneElement, isValidElement, type HTMLAttributes, type ReactElement, type ReactNode } from 'react';
 import { text } from '../../lib/styles.js';
 import { sx, type StyleProps } from '../../lib/sx.js';
 import { segment } from '../../lib/tones.js';
@@ -25,6 +25,8 @@ export interface ReadoutProps extends Omit<HTMLAttributes<HTMLDivElement>, 'clas
   segments?: readonly ReadoutSegment[];
   /** Paint the value `crit` — only when the number itself is the problem. */
   tone?: 'default' | 'crit';
+  /** Hairline and gutter on the left, separating it from the previous readout. `ReadoutStrip` sets this. */
+  divided?: boolean;
 }
 
 const s = stylex.create({
@@ -36,11 +38,10 @@ const s = stylex.create({
     borderBlockStyle: 'solid',
     borderBlockColor: colors.line,
   },
-  readout: {
-    paddingBlock: space.s4,
-    paddingRight: space.s4,
-    paddingLeft: { default: space.s4, ':first-child': 0 },
-    borderLeftWidth: { default: 1, ':first-child': 0 },
+  readout: { paddingBlock: space.s4, paddingRight: space.s4 },
+  divided: {
+    paddingLeft: space.s4,
+    borderLeftWidth: 1,
     borderLeftStyle: 'solid',
     borderLeftColor: colors.line,
   },
@@ -54,10 +55,10 @@ const s = stylex.create({
 });
 
 /** A labelled number. Lay several out in a `ReadoutStrip`, never in cards. */
-export function Readout({ label, value, unit, description, segments, tone = 'default', xstyle, className, style, ...rest }: ReadoutProps) {
+export function Readout({ label, value, unit, description, segments, tone = 'default', divided, xstyle, className, style, ...rest }: ReadoutProps) {
   const described = segments?.some((seg) => seg.label);
   return (
-    <div {...rest} {...sx([s.readout, xstyle], className, style)}>
+    <div data-divided={divided || undefined} {...rest} {...sx([s.readout, divided && s.divided, xstyle], className, style)}>
       <span {...stylex.props(text.label)}>{label}</span>
       <div {...stylex.props(text.numeral, s.value, tone === 'crit' && s.crit)}>
         {value}
@@ -80,7 +81,13 @@ export function Readout({ label, value, unit, description, segments, tone = 'def
   );
 }
 
-/** Hairline-divided row of readouts: the summary strip at the top of a view. */
-export function ReadoutStrip({ xstyle, className, style, ...rest }: Omit<HTMLAttributes<HTMLElement>, 'className' | 'style'> & StyleProps) {
-  return <section {...rest} {...sx([s.strip, xstyle], className, style)} />;
+/** Hairline-divided row of readouts: the summary strip at the top of a view. Children are `Readout`s. */
+export function ReadoutStrip({ xstyle, className, style, children, ...rest }: Omit<HTMLAttributes<HTMLElement>, 'className' | 'style'> & StyleProps) {
+  return (
+    <section {...rest} {...sx([s.strip, xstyle], className, style)}>
+      {Children.map(children, (child, i) =>
+        isValidElement(child) ? cloneElement(child as ReactElement<ReadoutProps>, { divided: i > 0 }) : child,
+      )}
+    </section>
+  );
 }

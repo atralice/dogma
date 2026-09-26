@@ -2,7 +2,8 @@ import { StrictMode, useEffect, useState, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import * as stylex from '@stylexjs/stylex';
 import './gallery.css';
-import { colors, radius } from '../src/tokens/tokens.stylex.js';
+import { shared } from '../src/lib/styles.js';
+import { colors, radius, space } from '../src/tokens/tokens.stylex.js';
 import {
   AppBar,
   AppBarSpacer,
@@ -17,6 +18,7 @@ import {
   Criticality,
   DataTable,
   DecisionGate,
+  DecisionList,
   KeyValue,
   Label,
   Text,
@@ -58,30 +60,31 @@ const g = stylex.create({
     borderTopWidth: 1,
     borderTopStyle: 'solid',
     borderTopColor: colors.line,
-    scrollMarginTop: 16,
+    scrollMarginTop: space.s4,
   },
-  sectionHead: { display: 'flex', alignItems: 'baseline', gap: 12, marginBottom: 16 },
+  sectionHead: { display: 'flex', alignItems: 'baseline', gap: space.s3, marginBottom: space.s4 },
   row: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 20 },
   help: {
     borderBottomWidth: 1,
     borderBottomStyle: 'dotted',
     borderBottomColor: colors.inkFaint,
     cursor: 'help',
-    outline: { default: 'none', ':focus-visible': `2px solid ${colors.focusRing}` },
-    outlineOffset: 2,
   },
-  focusable: {
-    display: 'inline-flex',
-    outline: { default: 'none', ':focus-visible': `2px solid ${colors.focusRing}` },
-    outlineOffset: 2,
-    borderRadius: radius.xs,
-  },
+  focusable: { display: 'inline-flex', borderRadius: radius.xs },
   framed: { borderWidth: 1, borderStyle: 'solid', borderColor: colors.line, borderRadius: radius.md },
   navLink: { textDecoration: 'none' },
   page: { minHeight: '100vh' },
-  main: { maxWidth: 1120, marginInline: 'auto', paddingTop: 32, paddingInline: 24, paddingBottom: 64 },
-  headline: { marginTop: 8, marginBottom: 24, fontSize: 34, lineHeight: '40px' },
-  nav: { display: 'flex', flexWrap: 'wrap', gap: '6px 8px', marginBottom: 8 },
+  main: { maxWidth: 1120, marginInline: 'auto', paddingTop: space.s8, paddingInline: space.s6, paddingBottom: 64 },
+  headline: { marginTop: space.s2, marginBottom: space.s6, fontSize: 34, lineHeight: '40px' },
+  nav: { display: 'flex', flexWrap: 'wrap', rowGap: 6, columnGap: space.s2, marginBottom: space.s2 },
+  scrollX: { maxWidth: '100%', overflowX: 'auto' },
+  full: { width: '100%' },
+  gap: { width: space.s6 },
+  stack: { display: 'grid', gap: space.s3 },
+  tableMin: { minWidth: 820 },
+  w440: { width: 440 },
+  w380: { width: 380 },
+  twoCol: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: space.s6 },
 });
 
 const slug = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
@@ -128,8 +131,8 @@ const columns: Column<FeatureRow>[] = [
   { key: 'status', header: 'Status', render: (f) => <StatusGlyph status={f.status} /> },
   { key: 'crit', header: 'Criticality', render: (f) => <Criticality level={f.criticality} /> },
   { key: 'owner', header: 'Owner', render: (f) => <Owner login={f.owner} /> },
-  { key: 'bus', header: <Tooltip content="People able to own it: owners + backups"><span tabIndex={0} {...stylex.props(g.help)}>Bus</span></Tooltip>, render: (f) => <BusFactor count={1 + f.backups} risk={f.criticality === 'critical' && f.backups === 0} /> },
-  { key: 'cov', header: <Tooltip content="People who recorded map explain, of those expected"><span tabIndex={0} {...stylex.props(g.help)}>Explained</span></Tooltip>, render: (f) => <Coverage explained={f.explained} touched={f.touched} total={f.total} low={f.criticality === 'critical' && f.explained < f.total} /> },
+  { key: 'bus', header: <Tooltip content="People able to own it: owners + backups"><span tabIndex={0} {...stylex.props(g.help, shared.focusRing)}>Bus</span></Tooltip>, render: (f) => <BusFactor count={1 + f.backups} risk={f.criticality === 'critical' && f.backups === 0} /> },
+  { key: 'cov', header: <Tooltip content="People who recorded map explain, of those expected"><span tabIndex={0} {...stylex.props(g.help, shared.focusRing)}>Explained</span></Tooltip>, render: (f) => <Coverage explained={f.explained} touched={f.touched} total={f.total} low={f.criticality === 'critical' && f.explained < f.total} /> },
   { key: 'week', header: '7d', align: 'end', render: (f) => <Sparkline values={f.week} /> },
 ];
 
@@ -178,7 +181,7 @@ function MapDemo() {
     ];
   });
   return (
-    <div style={{ maxWidth: '100%', overflowX: 'auto' }}>
+    <div {...stylex.props(g.scrollX)}>
     <MapCanvas width={700} height={420} xstyle={g.framed}>
       <MapLane x={SX} y={4}>Surfaces · 4</MapLane>
       <MapLane x={FX} y={4}>Features · 7</MapLane>
@@ -259,7 +262,7 @@ function Gallery() {
         <Section name="ModeSwitch · Tabs">
           <ModeSwitch value={mode} onChange={setMode} />
           <Tabs
-            style={{ width: '100%' }}
+            xstyle={g.full}
             value={tab}
             onChange={setTab}
             items={[
@@ -289,7 +292,7 @@ function Gallery() {
           {(['candidate', 'building', 'shipped', 'deprecated', 'active', 'planned'] as const).map((s) => (
             <StatusGlyph key={s} status={s} />
           ))}
-          <span style={{ width: 24 }} />
+          <span {...stylex.props(g.gap)} />
           {(['critical', 'standard', 'experimental'] as const).map((l) => (
             <Criticality key={l} level={l} />
           ))}
@@ -308,7 +311,7 @@ function Gallery() {
         </Section>
 
         <Section name="Readout · ReadoutStrip">
-          <ReadoutStrip style={{ width: '100%' }}>
+          <ReadoutStrip xstyle={g.full}>
             <Readout label="Features" value={7} unit="across 4 surfaces" description="1 shipped · 3 building · 3 candidate" segments={[{ value: 1, tone: 'confirmed', label: '1 shipped' }, { value: 3, tone: 'pending', label: '3 building' }, { value: 3, label: '3 candidate' }]} />
             <Readout label="Owned" value={15} unit="/ 15" description="Every subject has an owner" segments={[{ value: 1, tone: 'confirmed' }]} />
             <Readout label="Bus factor" value={1} unit="min" tone="crit" description="15 of 15 have no backup" segments={[{ value: 1, tone: 'crit' }]} />
@@ -318,20 +321,20 @@ function Gallery() {
 
         <Section name="ChangePulse · Sparkline" note="commits per zone · Sep 12–25, from git history">
           <ChangePulse rows={pulse} axis={pulseAxis} />
-          <div style={{ display: 'grid', gap: 12 }}>
+          <div {...stylex.props(g.stack)}>
             <PulseLegend />
             <Sparkline values={[0, 1, 0, 2, 5, 3, 0]} />
           </div>
         </Section>
 
         <Section name="Panel · DataTable" note="grouped by surface, click a row">
-          <Panel style={{ width: '100%' }}>
+          <Panel xstyle={g.full}>
             <PanelHeader
               title="Features"
               meta={features.length}
               actions={<Tabs bare value={tab} onChange={setTab} items={[{ id: 'surface', label: 'by surface' }, { id: 'zone', label: 'by zone' }]} />}
             />
-            <div style={{ overflowX: 'auto' }}>
+            <div {...stylex.props(g.scrollX)}>
             <DataTable
               caption="Features"
               columns={columns}
@@ -341,35 +344,37 @@ function Gallery() {
               selectedKey={selectedRow}
               onRowClick={(f) => setSelectedRow(f.id)}
               isRowAtRisk={(f) => f.criticality === 'critical' && f.backups === 0}
-              style={{ minWidth: 820 }}
+              xstyle={g.tableMin}
             />
             </div>
           </Panel>
         </Section>
 
         <Section name="DecisionGate">
-          <Panel style={{ width: 440 }}>
+          <Panel xstyle={g.w440}>
             <PanelHeader title="Decision queue" actions={<Tag tone="pending">2 waiting</Tag>} />
-            <DecisionGate
-              title="Store explained-coverage in Postgres"
-              status="inferred"
-              blocking
-              flags={['data', 'irreversible']}
-              byline="proposed by codex · PR #14"
-              rejected="keep coverage in .map/ YAML"
-              why="Owner must confirm before #14 merges."
-              actions={<><Button size="sm" variant="primary">Confirm</Button><Button size="sm">Reject</Button></>}
-            />
-            <DecisionGate title="Estimate tickets in predicted tokens, not points" status="inferred" flags={['money']} subject="workspace" byline="proposed by claude-code · 2d" />
-            <DecisionGate title="“Zone” as the term for technical components" status="confirmed" subject="decision:zone-not-region" byline="Sep 21" />
-            <DecisionGate title="Flow as the primary product object" status="superseded" subject="decision:schema-v1-flow" byline="Sep 18" />
+            <DecisionList>
+              <DecisionGate
+                title="Store explained-coverage in Postgres"
+                status="inferred"
+                blocking
+                flags={['data', 'irreversible']}
+                byline="proposed by codex · PR #14"
+                rejected="keep coverage in .map/ YAML"
+                why="Owner must confirm before #14 merges."
+                actions={<><Button size="sm" variant="primary">Confirm</Button><Button size="sm">Reject</Button></>}
+              />
+              <DecisionGate title="Estimate tickets in predicted tokens, not points" status="inferred" flags={['money']} subject="workspace" byline="proposed by claude-code · 2d" />
+              <DecisionGate title="“Zone” as the term for technical components" status="confirmed" subject="decision:zone-not-region" byline="Sep 21" />
+              <DecisionGate title="Flow as the primary product object" status="superseded" subject="decision:schema-v1-flow" byline="Sep 18" />
+            </DecisionList>
           </Panel>
         </Section>
 
         <Section name="PackBudget · CodeBlock · KeyValue">
-          <PackBudget style={{ width: 380 }} command="map pack feature:map-pack" budget={8000} segments={packSegments} />
-          <PackBudget style={{ width: 380 }} budget={2000} segments={packSegments} />
-          <Panel style={{ width: 380 }}>
+          <PackBudget xstyle={g.w380} command="map pack feature:map-pack" budget={8000} segments={packSegments} />
+          <PackBudget xstyle={g.w380} budget={2000} segments={packSegments} />
+          <Panel xstyle={g.w380}>
             <PanelBody>
               <KeyValue
                 items={[
@@ -426,7 +431,7 @@ function Gallery() {
             title="Map Pack"
             description="CLI command to pack context for a feature, surface, or zone into a token-budgeted slice."
           >
-            <div style={{ display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: 24 }}>
+            <div {...stylex.props(g.twoCol)}>
               <KeyValue
                 items={[
                   { term: 'subject', value: <SubjectId subject="feature:map-pack" /> },
@@ -455,10 +460,10 @@ function Gallery() {
             <Button size="sm">Copy pack</Button>
           </Tooltip>
           <Tooltip content="Only one person can own this critical feature" placement="bottom">
-            <span tabIndex={0} {...stylex.props(g.focusable)}><BusFactor count={1} risk /></span>
+            <span tabIndex={0} {...stylex.props(g.focusable, shared.focusRing)}><BusFactor count={1} risk /></span>
           </Tooltip>
           <Tooltip content="Building: in progress, not shipped" placement="right">
-            <span tabIndex={0} {...stylex.props(g.focusable)}><StatusGlyph status="building" hideLabel /></span>
+            <span tabIndex={0} {...stylex.props(g.focusable, shared.focusRing)}><StatusGlyph status="building" hideLabel /></span>
           </Tooltip>
           <Tooltip content="Confirming records the decision and unblocks the merge. Rejecting records it too.">
             <Button variant="primary" size="sm">Confirm</Button>

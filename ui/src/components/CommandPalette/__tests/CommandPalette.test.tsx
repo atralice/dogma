@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
-import { CommandPalette, matches, type CommandGroup, type CommandItem } from './CommandPalette.js';
+import { CommandPalette, matches, type CommandGroup, type CommandItem } from '../CommandPalette.js';
 
 const groups: CommandGroup[] = [
   {

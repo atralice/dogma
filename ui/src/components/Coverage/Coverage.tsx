@@ -1,7 +1,7 @@
 import * as stylex from '@stylexjs/stylex';
 import type { HTMLAttributes, ReactNode } from 'react';
 import { sx, type StyleProps } from '../../lib/sx.js';
-import { colors, fonts } from '../../tokens/tokens.stylex.js';
+import { colors, fonts, space } from '../../tokens/tokens.stylex.js';
 
 export interface CoverageProps extends Omit<HTMLAttributes<HTMLSpanElement>, 'className' | 'style'>, StyleProps {
   /** People who recorded `map explain` for the subject. */
@@ -20,7 +20,7 @@ const s = stylex.create({
   root: {
     display: 'inline-flex',
     alignItems: 'center',
-    gap: 8,
+    gap: space.s2,
     fontFamily: fonts.mono,
     fontSize: 12,
     color: colors.inkMuted,

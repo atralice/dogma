@@ -54,7 +54,7 @@ const s = stylex.create({
     fontFamily: fonts.sans,
     fontSize: 14,
     lineHeight: '21px',
-    outline: 'none',
+    outlineStyle: 'none',
     animationName: { default: null, [media.motionOk]: modalIn },
     animationDuration: '140ms',
     animationTimingFunction: 'ease-out',
@@ -79,7 +79,7 @@ const s = stylex.create({
     paddingBottom: space.s3,
     paddingLeft: space.s6,
   },
-  title: { margin: 0, marginTop: 4, fontSize: 16, lineHeight: '24px', fontWeight: 600, letterSpacing: '-0.01em' },
+  title: { margin: 0, marginTop: space.s1, fontSize: 16, lineHeight: '24px', fontWeight: 600, letterSpacing: '-0.01em' },
   desc: { margin: 0, marginTop: 2, fontSize: 13, lineHeight: '19px', color: colors.inkMuted },
   close: {
     flexShrink: 0,

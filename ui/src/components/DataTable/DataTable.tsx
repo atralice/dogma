@@ -33,8 +33,6 @@ const s = stylex.create({
   th: {
     paddingBlock: 10,
     paddingInline: space.s3,
-    paddingLeft: { default: space.s3, ':first-child': space.s4 },
-    paddingRight: { default: space.s3, ':last-child': space.s4 },
     borderBottomWidth: 1,
     borderBottomStyle: 'solid',
     borderBottomColor: colors.lineStrong,
@@ -54,21 +52,18 @@ const s = stylex.create({
     transitionDuration: '120ms',
   },
   interactive: { cursor: 'pointer' },
-  rowFocus: {
-    outline: { default: 'none', ':focus-visible': `2px solid ${colors.focusRing}` },
-    outlineOffset: -2,
-  },
   selected: { backgroundColor: { default: colors.accentWash, ':hover': colors.accentWash } },
   td: {
     height: 44,
     paddingInline: space.s3,
-    paddingLeft: { default: space.s3, ':first-child': space.s4 },
-    paddingRight: { default: space.s3, ':last-child': space.s4 },
     borderBottomWidth: 1,
     borderBottomStyle: 'solid',
     borderBottomColor: colors.line,
     verticalAlign: 'middle',
   },
+  /** Outer cells line up with the panel's `space-4` padding. */
+  firstCell: { paddingLeft: space.s4 },
+  lastCell: { paddingRight: space.s4 },
   lastRow: { borderBottomWidth: 0 },
   num: { textAlign: 'right', fontFamily: fonts.mono, fontVariantNumeric: 'tabular-nums' },
   ruleSelected: { boxShadow: `inset 2px 0 0 ${colors.accent}` },
@@ -119,8 +114,18 @@ export function DataTable<T>({
       {caption && <caption {...stylex.props(shared.visuallyHidden)}>{caption}</caption>}
       <thead>
         <tr>
-          {columns.map((c) => (
-            <th key={c.key} scope="col" {...stylex.props(s.th, c.align === 'end' && s.num, c.width !== undefined && s.width(c.width))}>
+          {columns.map((c, ci) => (
+            <th
+              key={c.key}
+              scope="col"
+              {...stylex.props(
+                s.th,
+                ci === 0 && s.firstCell,
+                ci === columns.length - 1 && s.lastCell,
+                c.align === 'end' && s.num,
+                c.width !== undefined && s.width(c.width),
+              )}
+            >
               {c.header}
             </th>
           ))}
@@ -150,13 +155,15 @@ export function DataTable<T>({
                 tabIndex={onRowClick ? 0 : undefined}
                 onClick={onRowClick ? () => onRowClick(row) : undefined}
                 onKeyDown={onRowClick ? (e) => onKeyDown(e, row) : undefined}
-                {...stylex.props(s.row, onRowClick && s.interactive, onRowClick && s.rowFocus, selected && s.selected)}
+                {...stylex.props(s.row, onRowClick && s.interactive, onRowClick && shared.focusRingInset, selected && s.selected)}
               >
                 {columns.map((c, ci) => (
                   <td
                     key={c.key}
                     {...stylex.props(
                       s.td,
+                      ci === 0 && s.firstCell,
+                      ci === columns.length - 1 && s.lastCell,
                       last && s.lastRow,
                       c.align === 'end' && s.num,
                       ci === 0 && selected && s.ruleSelected,

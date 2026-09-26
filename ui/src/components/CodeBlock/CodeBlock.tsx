@@ -2,7 +2,7 @@ import * as stylex from '@stylexjs/stylex';
 import type { HTMLAttributes } from 'react';
 import { text } from '../../lib/styles.js';
 import { sx, type StyleProps } from '../../lib/sx.js';
-import { colors, radius } from '../../tokens/tokens.stylex.js';
+import { colors, radius, space } from '../../tokens/tokens.stylex.js';
 
 export interface CodeBlockProps extends Omit<HTMLAttributes<HTMLPreElement>, 'className' | 'style'>, StyleProps {
   /** Shell prompt shown in `accent` and excluded from selection. Pass `null` for plain code. */
@@ -13,7 +13,7 @@ const s = stylex.create({
   pre: {
     margin: 0,
     paddingBlock: 10,
-    paddingInline: 12,
+    paddingInline: space.s3,
     overflow: 'auto',
     borderRadius: radius.sm,
     borderWidth: 1,
