@@ -10,7 +10,6 @@ const nextConfig = {
   },
   transpilePackages: ['@appmap/ui'],
   output: 'standalone',
-  // Disable static error page generation
   generateBuildId: async () => 'build-' + Date.now(),
   onDemandEntries: {
     maxInactiveAge: 60 * 1000,
@@ -29,6 +28,10 @@ module.exports = {
         const entries = await originalEntry();
         // Remove error page entries
         if (entries['/_error']) delete entries['/_error'];
+        // Remove dev-fixtures from production
+        if (process.env.NODE_ENV === 'production' && entries['/dev-fixtures']) {
+          delete entries['/dev-fixtures'];
+        }
         return entries;
       };
     }
