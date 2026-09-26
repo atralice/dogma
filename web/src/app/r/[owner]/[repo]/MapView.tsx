@@ -284,8 +284,8 @@ export default function MapView({ owner, repo, mapData }: { owner: string; repo:
                     const surfaceFeatures = mapData.features.filter(f => f.surface === surface.id);
                     return (
                       <div key={surface.id} style={{ marginBottom: '32px' }}>
-                        <Text variant="heading" style={{ marginBottom: '4px' }}>{surface.title}</Text>
-                        <Text variant="body" tone="muted" style={{ marginBottom: '16px' }}>{surface.what}</Text>
+                        <Text variant="heading" style={{ marginBottom: '4px', display: 'block' }}>{surface.title}</Text>
+                        <Text variant="body" tone="muted" style={{ marginBottom: '16px', display: 'block' }}>{surface.what}</Text>
                         
                         {surfaceFeatures.length > 0 && (
                           <div style={{ borderRadius: '4px', border: '1px solid #24282c', overflow: 'hidden' }}>
@@ -399,15 +399,15 @@ export default function MapView({ owner, repo, mapData }: { owner: string; repo:
                         {selectedItem.data.status}
                       </Tag>
                     </div>
-                    <Text variant="body" style={{ marginBottom: '8px' }}>
+                    <Text variant="body" style={{ marginBottom: '8px', display: 'block' }}>
                       <Text as="strong">What:</Text>{' '}{selectedItem.data.what}
                     </Text>
                     {selectedItem.data.why && (
-                      <Text variant="body" style={{ marginBottom: '8px' }}>
+                      <Text variant="body" style={{ marginBottom: '8px', display: 'block' }}>
                         <Text as="strong">Why:</Text>{' '}{selectedItem.data.why}
                       </Text>
                     )}
-                    <Text variant="body">
+                    <Text variant="body" style={{ display: 'block' }}>
                       <Text as="strong">Owners:</Text>{' '}{selectedItem.data.owners.join(', ')}
                     </Text>
                   </div>
@@ -444,10 +444,10 @@ export default function MapView({ owner, repo, mapData }: { owner: string; repo:
                   }}>surface:{selectedItem.data.id}</code>
                   
                   <div style={{ marginBottom: '24px' }}>
-                    <Text variant="body" style={{ marginBottom: '8px' }}>
+                    <Text variant="body" style={{ marginBottom: '8px', display: 'block' }}>
                       <Text as="strong">What:</Text>{' '}{selectedItem.data.what}
                     </Text>
-                    <Text variant="body">
+                    <Text variant="body" style={{ display: 'block' }}>
                       <Text as="strong">Owners:</Text>{' '}{selectedItem.data.owners.join(', ')}
                     </Text>
                   </div>
