@@ -56,6 +56,14 @@ npm run build     # dist/: ESM + .d.ts, styles.css, tokens.json
 
 ### Gallery on Railway
 
-`railway.json` builds the gallery (`npm run gallery:build`) and serves it with a dependency-free Node server (`npm run gallery:serve`, listens on `$PORT`). For the service: set **Root Directory** to `/ui` and **Config file path** to `/ui/railway.json` (Railway doesn't look for the config inside the root directory by itself). `?theme=light` opens it in the light theme.
+Service `ui-gallery` in the Railway project `appmap` serves the gallery: https://ui-gallery-production.up.railway.app (PRs get their own preview environment). Its settings live on the service, not in the repo, because Railway no longer accepts `railway.json`:
 
-Tokens live in `src/tokens/tokens.json`. `npm run tokens` regenerates `src/styles/tokens.css` and `src/tokens/tokens.ts`, and a test fails if they drift. Each component's CSS sits next to it and is listed in `src/styles/index.css`, which sets the bundle order.
+| Setting | Value |
+| --- | --- |
+| Root directory | `/ui` |
+| Build command | `npm run gallery:build` |
+| Start command | `npm run gallery:serve` (dependency-free Node server on `$PORT`) |
+| Healthcheck | `/` |
+| Watch paths | `/ui/**` |
+
+`?theme=light` opens the gallery in the light theme.
