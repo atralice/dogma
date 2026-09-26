@@ -28,15 +28,16 @@ import { ThemeRoot, StatusGlyph, Criticality, SubjectId } from '@appmap/ui';
 | --- | --- |
 | Shell | `ThemeRoot`, `AppBar`, `AppBarSpacer`, `Wordmark`, `RepoCrumb`, `SyncStatus`, `SearchTrigger`, `CommandPalette` |
 | Actions & navigation | `Button`, `Kbd`, `ModeSwitch`, `Tabs` |
+| Overlays | `Modal` (native `<dialog>`; `bare` hosts the palette), `Tooltip` |
 | Signals | `SubjectId`, `Tag`, `CritBadge`, `StatusGlyph`, `Criticality`, `Owner`, `BusFactor` |
 | Data | `Readout`, `ReadoutStrip`, `Coverage`, `Sparkline`, `ChangePulse`, `PulseLegend`, `DataTable`, `CellTitle`, `KeyValue` |
 | Control | `DecisionGate`, `PackBudget`, `CodeBlock` |
 | Layout | `Panel`, `PanelHeader`, `PanelBody`, `Label` |
 | Map | `MapCanvas`, `MapLane`, `MapEdges`, `MapNode`, `edgePath` |
 
-Helpers: `parseSubject`, `pulseLevel`, `formatInt`, `formatCompact`, `initials`, `cx`, `token('accent')`.
+Helpers: `parseSubject`, `pulseLevel`, `placeTooltip`, `formatInt`, `formatCompact`, `initials`, `cx`, `token('accent')`.
 
-Interactive components are controlled (`value` + `onChange`, `query` + `onQueryChange`) and keyboard-complete: `Tabs` uses a roving tabindex with arrow keys, `CommandPalette` is a combobox with ↑/↓/Enter/Esc, clickable `DataTable` rows activate with Enter/Space.
+Interactive components are controlled (`value` + `onChange`, `query` + `onQueryChange`) and keyboard-complete: `Tabs` uses a roving tabindex with arrow keys, `CommandPalette` is a combobox with ↑/↓/Enter/Esc, clickable `DataTable` rows activate with Enter/Space. `Modal` is controlled too: Escape, the × button and the backdrop call `onClose`; the browser traps focus and returns it to the trigger. `Tooltip` wraps one focusable element — wrap glyphs in something focusable (`tabIndex={0}`) so keyboard users get the tooltip too.
 
 ## Rules the components encode
 

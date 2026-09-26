@@ -23,4 +23,6 @@
 @import '../components/DecisionGate/DecisionGate.css';
 @import '../components/Map/Map.css';
 @import '../components/CommandPalette/CommandPalette.css';
+@import '../components/Modal/Modal.css';
+@import '../components/Tooltip/Tooltip.css';
 @import '../components/AppBar/AppBar.css';
