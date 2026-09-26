@@ -1,5 +1,8 @@
+import * as stylex from '@stylexjs/stylex';
 import { Fragment, type HTMLAttributes, type KeyboardEvent, type ReactNode } from 'react';
-import { cx } from '../../lib/cx.js';
+import { shared } from '../../lib/styles.js';
+import { sx, type StyleProps } from '../../lib/sx.js';
+import { colors, fonts, space } from '../../tokens/tokens.stylex.js';
 
 export interface Column<T> {
   key: string;
@@ -10,7 +13,7 @@ export interface Column<T> {
   width?: number | string;
 }
 
-export interface DataTableProps<T> extends Omit<HTMLAttributes<HTMLTableElement>, 'children'> {
+export interface DataTableProps<T> extends Omit<HTMLAttributes<HTMLTableElement>, 'children' | 'className' | 'style'>, StyleProps {
   columns: readonly Column<T>[];
   rows: readonly T[];
   getRowKey: (row: T) => string;
@@ -25,6 +28,70 @@ export interface DataTableProps<T> extends Omit<HTMLAttributes<HTMLTableElement>
   caption?: string;
 }
 
+const s = stylex.create({
+  table: { width: '100%', borderCollapse: 'collapse', fontSize: 13 },
+  th: {
+    paddingBlock: 10,
+    paddingInline: space.s3,
+    paddingLeft: { default: space.s3, ':first-child': space.s4 },
+    paddingRight: { default: space.s3, ':last-child': space.s4 },
+    borderBottomWidth: 1,
+    borderBottomStyle: 'solid',
+    borderBottomColor: colors.lineStrong,
+    textAlign: 'left',
+    whiteSpace: 'nowrap',
+    fontFamily: fonts.mono,
+    fontSize: 10.5,
+    lineHeight: '14px',
+    fontWeight: 500,
+    letterSpacing: '0.08em',
+    textTransform: 'uppercase',
+    color: colors.inkFaint,
+  },
+  row: {
+    backgroundColor: { default: 'transparent', ':hover': colors.raised },
+    transitionProperty: 'background-color',
+    transitionDuration: '120ms',
+  },
+  interactive: { cursor: 'pointer' },
+  rowFocus: {
+    outline: { default: 'none', ':focus-visible': `2px solid ${colors.focusRing}` },
+    outlineOffset: -2,
+  },
+  selected: { backgroundColor: { default: colors.accentWash, ':hover': colors.accentWash } },
+  td: {
+    height: 44,
+    paddingInline: space.s3,
+    paddingLeft: { default: space.s3, ':first-child': space.s4 },
+    paddingRight: { default: space.s3, ':last-child': space.s4 },
+    borderBottomWidth: 1,
+    borderBottomStyle: 'solid',
+    borderBottomColor: colors.line,
+    verticalAlign: 'middle',
+  },
+  lastRow: { borderBottomWidth: 0 },
+  num: { textAlign: 'right', fontFamily: fonts.mono, fontVariantNumeric: 'tabular-nums' },
+  ruleSelected: { boxShadow: `inset 2px 0 0 ${colors.accent}` },
+  ruleRisk: { boxShadow: `inset 2px 0 0 ${colors.crit}` },
+  group: {
+    height: 30,
+    paddingInline: space.s4,
+    borderBottomWidth: 1,
+    borderBottomStyle: 'solid',
+    borderBottomColor: colors.line,
+    backgroundColor: colors.canvas,
+    textAlign: 'left',
+    fontFamily: fonts.mono,
+    fontSize: 11,
+    fontWeight: 400,
+    letterSpacing: '0.04em',
+    color: colors.inkFaint,
+  },
+  width: (width: number | string) => ({ width }),
+  cellTitle: { display: 'flex', flexDirection: 'column', paddingBlock: 7 },
+  cellTitleMain: { fontWeight: 500 },
+});
+
 /** The dense, hairline table AppMap uses for features, zones and owners. */
 export function DataTable<T>({
   columns,
@@ -35,7 +102,9 @@ export function DataTable<T>({
   isRowAtRisk,
   onRowClick,
   caption,
+  xstyle,
   className,
+  style,
   ...rest
 }: DataTableProps<T>) {
   const onKeyDown = (e: KeyboardEvent<HTMLTableRowElement>, row: T) => {
@@ -46,12 +115,12 @@ export function DataTable<T>({
   };
 
   return (
-    <table className={cx('am-table', onRowClick && 'am-table--interactive', className)} {...rest}>
-      {caption && <caption className="am-visually-hidden">{caption}</caption>}
+    <table {...rest} {...sx([s.table, xstyle], className, style)}>
+      {caption && <caption {...stylex.props(shared.visuallyHidden)}>{caption}</caption>}
       <thead>
         <tr>
           {columns.map((c) => (
-            <th key={c.key} scope="col" className={c.align === 'end' ? 'am-num' : undefined} style={{ width: c.width }}>
+            <th key={c.key} scope="col" {...stylex.props(s.th, c.align === 'end' && s.num, c.width !== undefined && s.width(c.width))}>
               {c.header}
             </th>
           ))}
@@ -63,24 +132,37 @@ export function DataTable<T>({
           const group = getGroup?.(row);
           const newGroup = group !== undefined && (i === 0 || getGroup?.(rows[i - 1]) !== group);
           const selected = key === selectedKey;
+          const risk = isRowAtRisk?.(row) ?? false;
+          const last = i === rows.length - 1;
           return (
             <Fragment key={key}>
               {newGroup && (
-                <tr className="am-table__group">
-                  <th scope="rowgroup" colSpan={columns.length}>
+                <tr>
+                  <th scope="rowgroup" colSpan={columns.length} {...stylex.props(s.group)}>
                     {group}
                   </th>
                 </tr>
               )}
               <tr
-                className={cx(selected && 'is-selected', isRowAtRisk?.(row) && 'is-risk')}
+                data-selected={selected || undefined}
+                data-risk={risk || undefined}
                 aria-selected={onRowClick ? selected : undefined}
                 tabIndex={onRowClick ? 0 : undefined}
                 onClick={onRowClick ? () => onRowClick(row) : undefined}
                 onKeyDown={onRowClick ? (e) => onKeyDown(e, row) : undefined}
+                {...stylex.props(s.row, onRowClick && s.interactive, onRowClick && s.rowFocus, selected && s.selected)}
               >
-                {columns.map((c) => (
-                  <td key={c.key} className={c.align === 'end' ? 'am-num' : undefined}>
+                {columns.map((c, ci) => (
+                  <td
+                    key={c.key}
+                    {...stylex.props(
+                      s.td,
+                      last && s.lastRow,
+                      c.align === 'end' && s.num,
+                      ci === 0 && selected && s.ruleSelected,
+                      ci === 0 && risk && s.ruleRisk,
+                    )}
+                  >
                     {c.render(row)}
                   </td>
                 ))}
@@ -102,8 +184,8 @@ export interface CellTitleProps {
 /** Two-line cell: human title over its subject id. */
 export function CellTitle({ title, sub }: CellTitleProps) {
   return (
-    <span className="am-cell-title">
-      <span>{title}</span>
+    <span {...stylex.props(s.cellTitle)}>
+      <span {...stylex.props(s.cellTitleMain)}>{title}</span>
       {sub}
     </span>
   );

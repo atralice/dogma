@@ -2,7 +2,11 @@
   "compilerOptions": {
     "target": "ES2022",
     "module": "ESNext",
-    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "lib": [
+      "ES2022",
+      "DOM",
+      "DOM.Iterable"
+    ],
     "moduleResolution": "bundler",
     "jsx": "react-jsx",
     "strict": true,
@@ -14,7 +18,18 @@
     "isolatedModules": true,
     "noUnusedLocals": true,
     "noUnusedParameters": true,
-    "types": ["node", "vitest/globals", "@testing-library/jest-dom/vitest"]
+    "types": [
+      "node",
+      "vitest/globals",
+      "@testing-library/jest-dom/vitest"
+    ]
   },
-  "include": ["src", "gallery", "vitest.config.ts", "vitest.setup.ts"]
+  "include": [
+    "src",
+    "gallery",
+    "vitest.config.ts",
+    "vitest.setup.ts",
+    "vite.config.ts",
+    "stylex.config.ts"
+  ]
 }

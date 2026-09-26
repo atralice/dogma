@@ -1,3 +1,4 @@
+import * as stylex from '@stylexjs/stylex';
 import {
   cloneElement,
   isValidElement,
@@ -12,11 +13,14 @@ import {
 } from 'react';
 import { createPortal } from 'react-dom';
 import { cx } from '../../lib/cx.js';
+import { media } from '../../lib/media.stylex.js';
+import { sx, type StyleProps } from '../../lib/sx.js';
+import { colors, fonts, radius, shadows } from '../../tokens/tokens.stylex.js';
 import { Kbd } from '../Kbd/Kbd.js';
 
 export type TooltipPlacement = 'top' | 'bottom' | 'left' | 'right';
 
-export interface TooltipProps {
+export interface TooltipProps extends StyleProps {
   /** Short text: what the control does or what a glyph means. Never essential-only information. */
   content: ReactNode;
   /** One focusable element (button, link) — it gets `aria-describedby`. */
@@ -27,7 +31,6 @@ export interface TooltipProps {
   shortcut?: string;
   /** Hover delay in ms. Keyboard focus shows immediately. */
   delay?: number;
-  className?: string;
 }
 
 const GAP = 6;
@@ -40,6 +43,45 @@ interface Position {
 }
 
 const OPPOSITE: Record<TooltipPlacement, TooltipPlacement> = { top: 'bottom', bottom: 'top', left: 'right', right: 'left' };
+
+const fromBelow = stylex.keyframes({ from: { opacity: 0, transform: 'translateY(2px)' } });
+const fromAbove = stylex.keyframes({ from: { opacity: 0, transform: 'translateY(-2px)' } });
+const fade = stylex.keyframes({ from: { opacity: 0 } });
+
+const s = stylex.create({
+  anchor: { display: 'inline-flex' },
+  tip: {
+    position: 'fixed',
+    zIndex: 1000,
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: 8,
+    boxSizing: 'border-box',
+    maxWidth: 280,
+    paddingBlock: 5,
+    paddingInline: 8,
+    borderRadius: radius.sm,
+    borderWidth: 1,
+    borderStyle: 'solid',
+    borderColor: colors.lineStrong,
+    backgroundColor: colors.raised,
+    boxShadow: shadows.overlay,
+    fontFamily: fonts.sans,
+    fontSize: 12,
+    lineHeight: '17px',
+    color: colors.ink,
+    pointerEvents: 'none',
+    animationDuration: '100ms',
+    animationTimingFunction: 'ease-out',
+  },
+  measuring: { top: 0, left: 0, visibility: 'hidden' },
+  at: (top: number, left: number) => ({ top, left }),
+  top: { animationName: { default: null, [media.motionOk]: fromBelow } },
+  bottom: { animationName: { default: null, [media.motionOk]: fromAbove } },
+  left: { animationName: { default: null, [media.motionOk]: fade } },
+  right: { animationName: { default: null, [media.motionOk]: fade } },
+  kbd: { height: 16, minWidth: 16, fontSize: 10 },
+});
 
 /** Where the tooltip goes: the preferred side, flipped if it would leave the viewport, clamped to the edges. */
 export function placeTooltip(anchor: DOMRect, tip: { width: number; height: number }, placement: TooltipPlacement, viewport: { width: number; height: number }): Position {
@@ -68,7 +110,7 @@ export function placeTooltip(anchor: DOMRect, tip: { width: number; height: numb
  * Rendered in a portal inside the nearest `ThemeRoot`, fixed-positioned, so scroll containers
  * don't clip it.
  */
-export function Tooltip({ content, children, placement = 'top', shortcut, delay = 400, className }: TooltipProps) {
+export function Tooltip({ content, children, placement = 'top', shortcut, delay = 400, xstyle, className, style }: TooltipProps) {
   const id = useId();
   const anchorRef = useRef<HTMLSpanElement>(null);
   const tipRef = useRef<HTMLDivElement>(null);
@@ -124,12 +166,12 @@ export function Tooltip({ content, children, placement = 'top', shortcut, delay 
       })
     : children;
 
-  const host = anchorRef.current?.closest('.am') ?? (typeof document !== 'undefined' ? document.body : null);
+  const host = anchorRef.current?.closest('[data-am-root]') ?? (typeof document !== 'undefined' ? document.body : null);
 
   return (
     <span
       ref={anchorRef}
-      className="am-tooltip-anchor"
+      {...stylex.props(s.anchor)}
       onMouseEnter={() => show(delay)}
       onMouseLeave={hide}
       onFocus={() => show(0)}
@@ -143,11 +185,15 @@ export function Tooltip({ content, children, placement = 'top', shortcut, delay 
             ref={tipRef}
             id={id}
             role="tooltip"
-            className={cx('am-tooltip', pos && `am-tooltip--${pos.side}`, className)}
-            style={pos ? { top: pos.top, left: pos.left } : { top: 0, left: 0, visibility: 'hidden' }}
+            data-side={pos?.side}
+            {...sx([s.tip, pos ? [s.at(pos.top, pos.left), s[pos.side]] : s.measuring, xstyle], className, style)}
           >
             {content}
-            {shortcut && <Kbd aria-hidden>{shortcut}</Kbd>}
+            {shortcut && (
+              <Kbd aria-hidden xstyle={s.kbd}>
+                {shortcut}
+              </Kbd>
+            )}
           </div>,
           host,
         )}

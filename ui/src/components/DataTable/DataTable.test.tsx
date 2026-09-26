@@ -39,8 +39,8 @@ describe('DataTable', () => {
     );
     const body = screen.getAllByRole('row').slice(1);
     expect(body[1]).toHaveAttribute('aria-selected', 'true');
-    expect(body[0]).toHaveClass('is-risk');
-    expect(body[2]).not.toHaveClass('is-risk');
+    expect(body[0]).toHaveAttribute('data-risk', 'true');
+    expect(body[2]).not.toHaveAttribute('data-risk');
     await userEvent.click(within(body[2]).getByText('zone-model'));
     body[0].focus();
     await userEvent.keyboard('{Enter}');

@@ -1,5 +1,7 @@
+import * as stylex from '@stylexjs/stylex';
 import type { HTMLAttributes, ReactNode } from 'react';
-import { cx } from '../../lib/cx.js';
+import { sx, type StyleProps } from '../../lib/sx.js';
+import { colors, fonts } from '../../tokens/tokens.stylex.js';
 
 export interface KeyValueItem {
   /** Schema field name as written in YAML: `surface`, `depends_on`. */
@@ -7,18 +9,25 @@ export interface KeyValueItem {
   value: ReactNode;
 }
 
-export interface KeyValueProps extends HTMLAttributes<HTMLDListElement> {
+export interface KeyValueProps extends Omit<HTMLAttributes<HTMLDListElement>, 'className' | 'style'>, StyleProps {
   items: readonly KeyValueItem[];
 }
 
+const s = stylex.create({
+  list: { display: 'grid', gridTemplateColumns: '96px 1fr', gap: '8px 12px', margin: 0, fontSize: 13 },
+  row: { display: 'contents' },
+  term: { fontFamily: fonts.mono, fontSize: 11, lineHeight: '20px', color: colors.inkFaint },
+  value: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 4, margin: 0, minHeight: 20, lineHeight: '20px' },
+});
+
 /** Inspector field list. Keep items in schema order. */
-export function KeyValue({ items, className, ...rest }: KeyValueProps) {
+export function KeyValue({ items, xstyle, className, style, ...rest }: KeyValueProps) {
   return (
-    <dl className={cx('am-kv', className)} {...rest}>
+    <dl {...rest} {...sx([s.list, xstyle], className, style)}>
       {items.map((item) => (
-        <div key={item.term} className="am-kv__row">
-          <dt>{item.term}</dt>
-          <dd>{item.value}</dd>
+        <div key={item.term} {...stylex.props(s.row)}>
+          <dt {...stylex.props(s.term)}>{item.term}</dt>
+          <dd {...stylex.props(s.value)}>{item.value}</dd>
         </div>
       ))}
     </dl>

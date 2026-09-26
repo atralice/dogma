@@ -1,17 +1,41 @@
+import * as stylex from '@stylexjs/stylex';
 import type { HTMLAttributes } from 'react';
-import { cx } from '../../lib/cx.js';
+import { text } from '../../lib/styles.js';
+import { sx, type StyleProps } from '../../lib/sx.js';
+import { colors, radius } from '../../tokens/tokens.stylex.js';
 
-export interface CodeBlockProps extends HTMLAttributes<HTMLPreElement> {
+export interface CodeBlockProps extends Omit<HTMLAttributes<HTMLPreElement>, 'className' | 'style'>, StyleProps {
   /** Shell prompt shown in `accent` and excluded from selection. Pass `null` for plain code. */
   prompt?: string | null;
 }
 
+const s = stylex.create({
+  pre: {
+    margin: 0,
+    paddingBlock: 10,
+    paddingInline: 12,
+    overflow: 'auto',
+    borderRadius: radius.sm,
+    borderWidth: 1,
+    borderStyle: 'solid',
+    borderColor: colors.line,
+    backgroundColor: colors.canvas,
+    color: colors.ink,
+  },
+  code: { font: 'inherit' },
+  prompt: { color: colors.accent, userSelect: 'none' },
+});
+
 /** A CLI command or YAML excerpt. Commands are for copying — the web never runs them. */
-export function CodeBlock({ prompt = '$', className, children, ...rest }: CodeBlockProps) {
+export function CodeBlock({ prompt = '$', xstyle, className, style, children, ...rest }: CodeBlockProps) {
   return (
-    <pre className={cx('am-code', className)} {...rest}>
-      {prompt && <span className="am-code__prompt" aria-hidden>{`${prompt} `}</span>}
-      <code>{children}</code>
+    <pre {...rest} {...sx([text.code, s.pre, xstyle], className, style)}>
+      {prompt && (
+        <span aria-hidden {...stylex.props(s.prompt)}>
+          {`${prompt} `}
+        </span>
+      )}
+      <code {...stylex.props(s.code)}>{children}</code>
     </pre>
   );
 }

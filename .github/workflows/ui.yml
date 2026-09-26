@@ -26,6 +26,9 @@ jobs:
           cache-dependency-path: ui/package-lock.json
 
       - run: npm ci
+      - name: Generated tokens match tokens.json
+        run: npm run tokens && git diff --exit-code -- src/tokens
       - run: npm run lint
       - run: npm test
       - run: npm run build
+      - run: npm run gallery:build

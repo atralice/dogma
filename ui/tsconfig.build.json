@@ -5,8 +5,14 @@
     "declaration": true,
     "outDir": "./dist",
     "rootDir": "./src",
-    "types": []
+    "types": [],
+    "emitDeclarationOnly": true
   },
-  "include": ["src"],
-  "exclude": ["src/**/*.test.tsx", "src/**/*.test.ts"]
+  "include": [
+    "src"
+  ],
+  "exclude": [
+    "src/**/*.test.tsx",
+    "src/**/*.test.ts"
+  ]
 }

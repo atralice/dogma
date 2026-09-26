@@ -1,6 +1,8 @@
 import { StrictMode, useEffect, useState, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
-import '../src/styles/index.css';
+import * as stylex from '@stylexjs/stylex';
+import './gallery.css';
+import { colors, radius } from '../src/tokens/tokens.stylex.js';
 import {
   AppBar,
   AppBarSpacer,
@@ -17,6 +19,7 @@ import {
   DecisionGate,
   KeyValue,
   Label,
+  Text,
   MapCanvas,
   MapEdges,
   MapLane,
@@ -49,16 +52,54 @@ import {
 } from '../src/index.js';
 import { features, packSegments, pulse, pulseAxis, type FeatureRow } from './data.js';
 
+const g = stylex.create({
+  section: {
+    paddingBlock: 28,
+    borderTopWidth: 1,
+    borderTopStyle: 'solid',
+    borderTopColor: colors.line,
+    scrollMarginTop: 16,
+  },
+  sectionHead: { display: 'flex', alignItems: 'baseline', gap: 12, marginBottom: 16 },
+  row: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 20 },
+  help: {
+    borderBottomWidth: 1,
+    borderBottomStyle: 'dotted',
+    borderBottomColor: colors.inkFaint,
+    cursor: 'help',
+    outline: { default: 'none', ':focus-visible': `2px solid ${colors.focusRing}` },
+    outlineOffset: 2,
+  },
+  focusable: {
+    display: 'inline-flex',
+    outline: { default: 'none', ':focus-visible': `2px solid ${colors.focusRing}` },
+    outlineOffset: 2,
+    borderRadius: radius.xs,
+  },
+  framed: { borderWidth: 1, borderStyle: 'solid', borderColor: colors.line, borderRadius: radius.md },
+  navLink: { textDecoration: 'none' },
+  page: { minHeight: '100vh' },
+  main: { maxWidth: 1120, marginInline: 'auto', paddingTop: 32, paddingInline: 24, paddingBottom: 64 },
+  headline: { marginTop: 8, marginBottom: 24, fontSize: 34, lineHeight: '40px' },
+  nav: { display: 'flex', flexWrap: 'wrap', gap: '6px 8px', marginBottom: 8 },
+});
+
 const slug = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
 function Section({ name, note, children }: { name: string; note?: string; children: ReactNode }) {
   return (
-    <section id={slug(name)} style={{ padding: '28px 0', borderTop: '1px solid var(--line)', scrollMarginTop: 16 }}>
-      <div style={{ display: 'flex', alignItems: 'baseline', gap: 12, marginBottom: 16 }}>
-        <h2 style={{ margin: 0, fontSize: 14, fontWeight: 600 }}>{name}</h2>
-        {note && <span className="am-faint am-small">{note}</span>}
+    <section id={slug(name)} {...stylex.props(g.section)}>
+      <div {...stylex.props(g.sectionHead)}>
+        <Text as="h2" variant="heading">
+          {name}
+        </Text>
+        {note && (
+          <Text variant="small" tone="faint">
+            {note}
+          </Text>
+        )}
       </div>
-      <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: 20 }}>{children}</div>
+      <div {...stylex.props(g.row)}>{children}</div>
     </section>
   );
 }
@@ -82,15 +123,13 @@ const SECTIONS = [
   'AppBar pieces',
 ];
 
-const helpStyle = { borderBottom: '1px dotted var(--ink-faint)', cursor: 'help' } as const;
-
 const columns: Column<FeatureRow>[] = [
   { key: 'feature', header: 'Feature', render: (f) => <CellTitle title={f.title} sub={<SubjectId subject={`feature:${f.id}`} />} /> },
   { key: 'status', header: 'Status', render: (f) => <StatusGlyph status={f.status} /> },
   { key: 'crit', header: 'Criticality', render: (f) => <Criticality level={f.criticality} /> },
   { key: 'owner', header: 'Owner', render: (f) => <Owner login={f.owner} /> },
-  { key: 'bus', header: <Tooltip content="People able to own it: owners + backups"><span tabIndex={0} style={helpStyle}>Bus</span></Tooltip>, render: (f) => <BusFactor count={1 + f.backups} risk={f.criticality === 'critical' && f.backups === 0} /> },
-  { key: 'cov', header: <Tooltip content="People who recorded map explain, of those expected"><span tabIndex={0} style={helpStyle}>Explained</span></Tooltip>, render: (f) => <Coverage explained={f.explained} touched={f.touched} total={f.total} low={f.criticality === 'critical' && f.explained < f.total} /> },
+  { key: 'bus', header: <Tooltip content="People able to own it: owners + backups"><span tabIndex={0} {...stylex.props(g.help)}>Bus</span></Tooltip>, render: (f) => <BusFactor count={1 + f.backups} risk={f.criticality === 'critical' && f.backups === 0} /> },
+  { key: 'cov', header: <Tooltip content="People who recorded map explain, of those expected"><span tabIndex={0} {...stylex.props(g.help)}>Explained</span></Tooltip>, render: (f) => <Coverage explained={f.explained} touched={f.touched} total={f.total} low={f.criticality === 'critical' && f.explained < f.total} /> },
   { key: 'week', header: '7d', align: 'end', render: (f) => <Sparkline values={f.week} /> },
 ];
 
@@ -140,7 +179,7 @@ function MapDemo() {
   });
   return (
     <div style={{ maxWidth: '100%', overflowX: 'auto' }}>
-    <MapCanvas width={700} height={420} style={{ border: '1px solid var(--line)', borderRadius: 6 }}>
+    <MapCanvas width={700} height={420} xstyle={g.framed}>
       <MapLane x={SX} y={4}>Surfaces · 4</MapLane>
       <MapLane x={FX} y={4}>Features · 7</MapLane>
       <MapLane x={ZX} y={4}>Zones · 4</MapLane>
@@ -183,7 +222,7 @@ function Gallery() {
   }, []);
 
   return (
-    <ThemeRoot theme={theme} style={{ minHeight: '100vh' }}>
+    <ThemeRoot theme={theme} xstyle={g.page}>
       <AppBar>
         <Wordmark />
         <RepoCrumb repo="atralice/appmap" branch="main" sha="776235d" />
@@ -196,15 +235,15 @@ function Gallery() {
         </Button>
       </AppBar>
 
-      <main style={{ maxWidth: 1120, margin: '0 auto', padding: '32px 24px 64px' }}>
+      <main {...stylex.props(g.main)}>
         <Label>@appmap/ui · gallery</Label>
-        <h1 style={{ margin: '8px 0 24px', fontSize: 34, lineHeight: '40px', fontWeight: 600, letterSpacing: '-0.025em' }}>
+        <Text as="h1" variant="display" xstyle={g.headline}>
           Every component, on AppMap's own map.
-        </h1>
-        <nav aria-label="Components" style={{ display: 'flex', flexWrap: 'wrap', gap: '6px 8px', marginBottom: 8 }}>
+        </Text>
+        <nav aria-label="Components" {...stylex.props(g.nav)}>
           {SECTIONS.map((name) => (
-            <a key={name} href={`#${slug(name)}`} className="am-tag" style={{ textDecoration: 'none' }}>
-              {name}
+            <a key={name} href={`#${slug(name)}`} {...stylex.props(g.navLink)}>
+              <Tag>{name}</Tag>
             </a>
           ))}
         </nav>
@@ -338,7 +377,7 @@ function Gallery() {
                   { term: 'zones', value: <><Tag>cli</Tag><Tag>map-files</Tag></> },
                   { term: 'owners', value: <Owner login="atralice" /> },
                   { term: 'backup', value: <Owner missingLabel="none" /> },
-                  { term: 'depends_on', value: <span className="am-faint am-mono">[]</span> },
+                  { term: 'depends_on', value: <Text variant="data" tone="faint">[]</Text> },
                 ]}
               />
             </PanelBody>
@@ -352,7 +391,11 @@ function Gallery() {
 
         <Section name="CommandPalette" note="type, ↑/↓, Enter">
           <CommandPalette groups={commandGroups} query={query} onQueryChange={setQuery} onSelect={(it) => setPicked(it.id)} onClose={() => setQuery('')} autoFocus={false} />
-          {picked && <span className="am-muted am-small">selected: <SubjectId subject={picked} /></span>}
+          {picked && (
+            <Text variant="small" tone="muted">
+              selected: <SubjectId subject={picked} />
+            </Text>
+          )}
         </Section>
 
         <Section name="Modal" note="native dialog · Esc, backdrop and × close · focus returns to the trigger">
@@ -370,9 +413,9 @@ function Gallery() {
             <KeyValue
               items={[
                 { term: 'chosen', value: 'Store explained-coverage in Postgres' },
-                { term: 'rejected', value: <s className="am-faint">keep coverage in .map/ YAML</s> },
+                { term: 'rejected', value: <Text tone="faint"><s>keep coverage in .map/ YAML</s></Text> },
                 { term: 'flags', value: <><Tag>data</Tag><Tag>irreversible</Tag></> },
-                { term: 'proposed_by', value: <span className="am-mono">codex</span> },
+                { term: 'proposed_by', value: <Text variant="data">codex</Text> },
               ]}
             />
           </Modal>
@@ -412,15 +455,15 @@ function Gallery() {
             <Button size="sm">Copy pack</Button>
           </Tooltip>
           <Tooltip content="Only one person can own this critical feature" placement="bottom">
-            <span tabIndex={0} style={{ display: 'inline-flex' }}><BusFactor count={1} risk /></span>
+            <span tabIndex={0} {...stylex.props(g.focusable)}><BusFactor count={1} risk /></span>
           </Tooltip>
           <Tooltip content="Building: in progress, not shipped" placement="right">
-            <span tabIndex={0}><StatusGlyph status="building" hideLabel /></span>
+            <span tabIndex={0} {...stylex.props(g.focusable)}><StatusGlyph status="building" hideLabel /></span>
           </Tooltip>
           <Tooltip content="Confirming records the decision and unblocks the merge. Rejecting records it too.">
             <Button variant="primary" size="sm">Confirm</Button>
           </Tooltip>
-          <span className="am-faint am-small">Column heads “Bus” and “Explained” in the table above have tooltips too.</span>
+          <Text variant="small" tone="faint">Column heads “Bus” and “Explained” in the table above have tooltips too.</Text>
         </Section>
 
         <Section name="AppBar pieces">

@@ -1,6 +1,6 @@
 # @appmap/ui
 
-AppMap's design system as React components: tokens, one stylesheet, and typed components whose props use the `.map/` schema enums (`FeatureStatus`, `CriticalityLevel`, `DecisionStatus`…).
+AppMap's design system as React components styled with [StyleX](https://stylexjs.com): tokens as StyleX variables, a dark and a light theme, and typed components whose props use the `.map/` schema enums (`FeatureStatus`, `CriticalityLevel`, `DecisionStatus`…).
 
 The visual spec (brand book, usage rules, previews) lives in the design-system artifact; this package is its implementation.
 
@@ -19,8 +19,9 @@ import { ThemeRoot, StatusGlyph, Criticality, SubjectId } from '@appmap/ui';
 
 - Wrap every app (or island) in `ThemeRoot`; `theme` is `dark` (default) or `light`. Nest another root to flip a subtree.
 - Load the fonts: [Geist and Geist Mono](https://fonts.google.com/specimen/Geist) (`wght@400;500;600`). The stacks fall back to system fonts.
-- Styling is plain CSS with `am-` class names and token custom properties (`var(--accent)`), so it works with any bundler and no CSS-in-JS runtime. `className` and `style` pass through on every component.
-- React ≥ 18 is a peer dependency.
+- The package ships **compiled**: `dist/index.js` plus one atomic stylesheet, `@appmap/ui/styles.css`. Apps don't need StyleX in their own build to use it.
+- Every component takes `xstyle` (StyleX overrides — last one wins), plus `className` and `style` for code that doesn't use StyleX.
+- React ≥ 18 is a peer dependency; `@stylexjs/stylex` is a dependency (its tiny runtime merges styles).
 
 ## Components
 
@@ -32,12 +33,19 @@ import { ThemeRoot, StatusGlyph, Criticality, SubjectId } from '@appmap/ui';
 | Signals | `SubjectId`, `Tag`, `CritBadge`, `StatusGlyph`, `Criticality`, `Owner`, `BusFactor` |
 | Data | `Readout`, `ReadoutStrip`, `Coverage`, `Sparkline`, `ChangePulse`, `PulseLegend`, `DataTable`, `CellTitle`, `KeyValue` |
 | Control | `DecisionGate`, `PackBudget`, `CodeBlock` |
-| Layout | `Panel`, `PanelHeader`, `PanelBody`, `Label` |
+| Layout & text | `Panel`, `PanelHeader`, `PanelBody`, `Text` (variants `display`…`code`, tones `muted`/`faint`/…), `Label` |
 | Map | `MapCanvas`, `MapLane`, `MapEdges`, `MapNode`, `edgePath` |
 
-Helpers: `parseSubject`, `pulseLevel`, `placeTooltip`, `formatInt`, `formatCompact`, `initials`, `cx`, `token('accent')`.
+Helpers: `parseSubject`, `pulseLevel`, `sparkHeight`, `placeTooltip`, `formatInt`, `formatCompact`, `initials`, `cx`.
 
 Interactive components are controlled (`value` + `onChange`, `query` + `onQueryChange`) and keyboard-complete: `Tabs` uses a roving tabindex with arrow keys, `CommandPalette` is a combobox with ↑/↓/Enter/Esc, clickable `DataTable` rows activate with Enter/Space. `Modal` is controlled too: Escape, the × button and the backdrop call `onClose`; the browser traps focus and returns it to the trigger. `Tooltip` wraps one focusable element — wrap glyphs in something focusable (`tabIndex={0}`) so keyboard users get the tooltip too.
+
+## Styling inside the package
+
+- **Tokens** live in `src/tokens/tokens.json`. `npm run tokens` generates `src/tokens/tokens.stylex.ts` (`stylex.defineVars`: `colors`, `shadows`, `space`, `radius`, `fonts`) and `src/tokens/themes.ts` (`stylex.createTheme` per theme). Naming: `ink-muted` → `colors.inkMuted`, `space-4` → `space.s4`, `radius-sm` → `radius.sm`. Don't edit the generated files — CI fails if they drift from `tokens.json`.
+- **Each component** keeps its styles in a `stylex.create` block next to its markup. Shared pieces live in `src/lib`: `shared.focusRing`, `shared.visuallyHidden`, the `text` styles, segment tones, and `media.motionOk` (every animation sits behind it).
+- **State for tests and tooling** is exposed as `data-*` attributes (`data-status`, `data-risk`, `data-selected`, `data-level`…) since StyleX class names are hashes. Test against those and roles, never class names.
+- The same StyleX options (`stylex.config.ts`) drive the library build, the tests and the gallery, so variable hashes always match.
 
 ## Rules the components encode
 

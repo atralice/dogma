@@ -1,12 +1,14 @@
-// @appmap/ui — AppMap design system. Import the stylesheet once: `import '@appmap/ui/styles.css'`.
+// @appmap/ui — AppMap design system in React + StyleX.
+// Apps without StyleX import the compiled stylesheet once: `import '@appmap/ui/styles.css'`.
 
 export * from './lib/schema.js';
 export { cx } from './lib/cx.js';
 export { formatInt, formatCompact } from './lib/format.js';
-export { themes, token, type Theme, type ColorToken, type SpaceToken, type RadiusToken } from './tokens/tokens.js';
+export type { StyleProps, XStyle } from './lib/sx.js';
+export { themeNames, type Theme } from './tokens/themes.js';
 
 export * from './components/ThemeRoot/ThemeRoot.js';
-export * from './components/Label/Label.js';
+export * from './components/Text/Text.js';
 export * from './components/Kbd/Kbd.js';
 export * from './components/Button/Button.js';
 export * from './components/ModeSwitch/ModeSwitch.js';

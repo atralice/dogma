@@ -1,5 +1,8 @@
+import * as stylex from '@stylexjs/stylex';
 import { useRef, type HTMLAttributes, type KeyboardEvent, type ReactNode } from 'react';
-import { cx } from '../../lib/cx.js';
+import { shared } from '../../lib/styles.js';
+import { sx, type StyleProps } from '../../lib/sx.js';
+import { colors, fonts, space } from '../../tokens/tokens.stylex.js';
 
 export interface TabItem<T extends string = string> {
   id: T;
@@ -9,13 +12,42 @@ export interface TabItem<T extends string = string> {
 }
 
 export interface TabsProps<T extends string = string>
-  extends Omit<HTMLAttributes<HTMLDivElement>, 'onChange'> {
+  extends Omit<HTMLAttributes<HTMLDivElement>, 'onChange' | 'className' | 'style'>,
+    StyleProps {
   items: readonly TabItem<T>[];
   value: T;
   onChange: (id: T) => void;
   /** Drop the full-width baseline, e.g. inside a panel header. */
   bare?: boolean;
 }
+
+const s = stylex.create({
+  list: {
+    display: 'flex',
+    gap: space.s4,
+    borderBottomWidth: 1,
+    borderBottomStyle: 'solid',
+    borderBottomColor: colors.line,
+  },
+  bare: { borderBottomWidth: 0 },
+  tab: {
+    paddingBlock: 10,
+    paddingInline: 0,
+    marginBottom: -1,
+    borderWidth: 0,
+    borderBottomWidth: 1.5,
+    borderStyle: 'solid',
+    borderColor: 'transparent',
+    backgroundColor: 'transparent',
+    cursor: 'pointer',
+    fontFamily: fonts.sans,
+    fontSize: 13,
+    lineHeight: '20px',
+    color: { default: colors.inkMuted, ':hover': colors.ink },
+  },
+  selected: { color: colors.ink, borderBottomColor: colors.accent },
+  count: { marginLeft: 4, fontFamily: fonts.mono, fontSize: 11.5, color: colors.inkFaint },
+});
 
 /**
  * Underline tabs for views inside a mode. Arrow keys, Home and End move between tabs
@@ -26,7 +58,9 @@ export function Tabs<T extends string = string>({
   value,
   onChange,
   bare,
+  xstyle,
   className,
+  style,
   ...rest
 }: TabsProps<T>) {
   const refs = useRef<(HTMLButtonElement | null)[]>([]);
@@ -46,7 +80,7 @@ export function Tabs<T extends string = string>({
   };
 
   return (
-    <div role="tablist" className={cx('am-tabs', bare && 'am-tabs--bare', className)} {...rest}>
+    <div role="tablist" {...rest} {...sx([s.list, bare && s.bare, xstyle], className, style)}>
       {items.map((item, i) => {
         const selected = item.id === value;
         return (
@@ -61,9 +95,10 @@ export function Tabs<T extends string = string>({
             tabIndex={selected ? 0 : -1}
             onClick={() => onChange(item.id)}
             onKeyDown={(e) => onKeyDown(e, i)}
+            {...stylex.props(s.tab, selected && s.selected, shared.focusRing)}
           >
             {item.label}
-            {item.count !== undefined && <small>{item.count}</small>}
+            {item.count !== undefined && <small {...stylex.props(s.count)}>{item.count}</small>}
           </button>
         );
       })}

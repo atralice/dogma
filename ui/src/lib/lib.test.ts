@@ -1,7 +1,3 @@
-// @vitest-environment node
-import { readFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
-import tokens from '../tokens/tokens.json';
 import { formatCompact, formatInt } from './format.js';
 import { parseSubject } from './schema.js';
 
@@ -24,15 +20,3 @@ describe('format', () => {
   });
 });
 
-describe('tokens.css', () => {
-  const css = readFileSync(fileURLToPath(new URL('../styles/tokens.css', import.meta.url)), 'utf8');
-  it('is in sync with tokens.json (run `npm run tokens`)', () => {
-    for (const t of tokens.color.tokens) {
-      const first = typeof t.value === 'string' ? t.value.replace(/^\{(.+)\}$/, 'var(--$1)') : t.value.dark;
-      expect(css).toContain(`--${t.name}: ${first};`);
-    }
-    for (const t of [...tokens.spacing.tokens, ...tokens.radius.tokens]) {
-      expect(css).toContain(`--${t.name}: ${t.value};`);
-    }
-  });
-});

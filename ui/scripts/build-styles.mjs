@@ -1,21 +1,17 @@
-// Bundles src/styles/index.css (and the files it @imports, in order) into dist/styles.css,
-// and copies tokens.json next to it.
-import { readFileSync, writeFileSync, mkdirSync, copyFileSync } from 'node:fs';
-import { dirname, resolve } from 'node:path';
+// After `vite build`: StyleX emits its aggregated CSS as dist/assets/stylex.css (the library has no
+// other CSS). Publish it at the stable path consumers import: dist/styles.css.
+import { copyFileSync, existsSync, readdirSync, renameSync, rmSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
-const IMPORT = /^@import\s+['"](.+?)['"];\s*$/gm;
-
-function inline(file, seen = new Set()) {
-  if (seen.has(file)) return '';
-  seen.add(file);
-  const css = readFileSync(file, 'utf8');
-  return css.replace(IMPORT, (_, rel) => inline(resolve(dirname(file), rel), seen));
+const assets = resolve(root, 'dist/assets');
+const css = existsSync(assets) ? readdirSync(assets).filter((f) => f.endsWith('.css')) : [];
+if (css.length !== 1) {
+  console.error(`expected one CSS asset in dist/assets, found ${css.length}`);
+  process.exit(1);
 }
-
-mkdirSync(resolve(root, 'dist'), { recursive: true });
-const out = inline(resolve(root, 'src/styles/index.css'));
-writeFileSync(resolve(root, 'dist/styles.css'), out);
+renameSync(resolve(assets, css[0]), resolve(root, 'dist/styles.css'));
+rmSync(assets, { recursive: true, force: true });
 copyFileSync(resolve(root, 'src/tokens/tokens.json'), resolve(root, 'dist/tokens.json'));
-console.log(`styles: dist/styles.css (${(out.length / 1024).toFixed(1)} KB)`);
+console.log('styles: dist/styles.css');

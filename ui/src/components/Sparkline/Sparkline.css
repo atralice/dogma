@@ -1,3 +1,0 @@
-.am-spark { display: inline-flex; align-items: flex-end; gap: 2px; height: 16px; vertical-align: middle; }
-.am-spark i { display: block; width: 4px; border-radius: 1px; background: var(--line-strong); }
-.am-spark i.hot { background: var(--accent); }

@@ -1,5 +1,8 @@
+import * as stylex from '@stylexjs/stylex';
 import { useId, useMemo, useState, type HTMLAttributes, type KeyboardEvent, type ReactNode } from 'react';
-import { cx } from '../../lib/cx.js';
+import { text } from '../../lib/styles.js';
+import { sx, type StyleProps } from '../../lib/sx.js';
+import { colors, fonts, radius, shadows, space } from '../../tokens/tokens.stylex.js';
 import { Kbd } from '../Kbd/Kbd.js';
 
 export interface CommandItem {
@@ -23,7 +26,7 @@ export interface CommandGroup {
   items: readonly CommandItem[];
 }
 
-export interface CommandPaletteProps extends Omit<HTMLAttributes<HTMLDivElement>, 'onSelect'> {
+export interface CommandPaletteProps extends Omit<HTMLAttributes<HTMLDivElement>, 'onSelect' | 'className' | 'style'>, StyleProps {
   groups: readonly CommandGroup[];
   query: string;
   onQueryChange: (query: string) => void;
@@ -38,6 +41,76 @@ export interface CommandPaletteProps extends Omit<HTMLAttributes<HTMLDivElement>
   autoFocus?: boolean;
 }
 
+const s = stylex.create({
+  root: {
+    width: 560,
+    maxWidth: '100%',
+    overflow: 'hidden',
+    borderRadius: radius.md,
+    backgroundColor: colors.panel,
+    boxShadow: shadows.overlay,
+    color: colors.ink,
+  },
+  inputRow: {
+    display: 'flex',
+    alignItems: 'center',
+    gap: 10,
+    height: 48,
+    paddingInline: space.s4,
+    borderBottomWidth: 1,
+    borderBottomStyle: 'solid',
+    borderBottomColor: colors.line,
+  },
+  prompt: { fontFamily: fonts.mono, color: colors.accent },
+  input: {
+    flexGrow: 1,
+    minWidth: 0,
+    borderWidth: 0,
+    outline: 'none',
+    backgroundColor: 'transparent',
+    fontFamily: fonts.mono,
+    fontSize: 14,
+    lineHeight: '20px',
+    color: colors.ink,
+    caretColor: colors.accent,
+    '::placeholder': { color: colors.inkFaint },
+  },
+  list: { maxHeight: 360, overflowY: 'auto' },
+  group: { paddingTop: 8, paddingBottom: 4 },
+  groupLabel: { display: 'block', paddingInline: space.s4, paddingBottom: 4 },
+  item: {
+    display: 'grid',
+    gridTemplateColumns: '20px minmax(0, 1fr) auto',
+    alignItems: 'center',
+    gap: 10,
+    height: 36,
+    paddingInline: space.s4,
+    fontSize: 13,
+    cursor: 'pointer',
+  },
+  active: { backgroundColor: colors.accentWash },
+  icon: { fontFamily: fonts.mono, fontSize: 12, textAlign: 'center', color: colors.inkFaint },
+  iconActive: { color: colors.accent },
+  label: { display: 'flex', alignItems: 'baseline', gap: 8, minWidth: 0, overflow: 'hidden', whiteSpace: 'nowrap' },
+  mono: { fontFamily: fonts.mono, fontSize: 12.5 },
+  meta: { overflow: 'hidden', textOverflow: 'ellipsis', fontSize: 12, color: colors.inkFaint },
+  hint: { fontSize: 11.5, color: colors.inkFaint },
+  mark: { backgroundColor: 'transparent', color: colors.accent },
+  empty: { padding: space.s4, fontSize: 13, color: colors.inkMuted },
+  foot: {
+    display: 'flex',
+    gap: space.s4,
+    paddingBlock: 8,
+    paddingInline: space.s4,
+    borderTopWidth: 1,
+    borderTopStyle: 'solid',
+    borderTopColor: colors.line,
+    fontSize: 11.5,
+    color: colors.inkFaint,
+  },
+  esc: { marginLeft: 'auto', fontFamily: fonts.mono },
+});
+
 const terms = (query: string) => query.toLowerCase().split(/\s+/).filter(Boolean);
 
 export function matches(item: CommandItem, query: string): boolean {
@@ -51,7 +124,15 @@ export function highlight(text: string, query: string): ReactNode {
   if (ts.length === 0) return text;
   const escaped = ts.map((t) => t.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'));
   const parts = text.split(new RegExp(`(${escaped.join('|')})`, 'gi'));
-  return parts.map((part, i) => (i % 2 === 1 ? <mark key={i}>{part}</mark> : part));
+  return parts.map((part, i) =>
+    i % 2 === 1 ? (
+      <mark key={i} {...stylex.props(s.mark)}>
+        {part}
+      </mark>
+    ) : (
+      part
+    ),
+  );
 }
 
 /**
@@ -68,7 +149,9 @@ export function CommandPalette({
   filter = true,
   emptyLabel = 'No matches',
   autoFocus = true,
+  xstyle,
   className,
+  style,
   ...rest
 }: CommandPaletteProps) {
   const baseId = useId();
@@ -107,9 +190,9 @@ export function CommandPalette({
   };
 
   return (
-    <div className={cx('am-cmd', className)} {...rest}>
-      <div className="am-cmd__input">
-        <span className="am-cmd__prompt" aria-hidden>
+    <div {...rest} {...sx([s.root, xstyle], className, style)}>
+      <div {...stylex.props(s.inputRow)}>
+        <span aria-hidden {...stylex.props(s.prompt)}>
           ›
         </span>
         <input
@@ -128,13 +211,14 @@ export function CommandPalette({
           onKeyDown={onKeyDown}
           autoFocus={autoFocus}
           spellCheck={false}
+          {...stylex.props(s.input)}
         />
       </div>
-      <div id={`${baseId}-list`} role="listbox" className="am-cmd__list">
-        {visible.length === 0 && <div className="am-cmd__empty">{emptyLabel}</div>}
+      <div id={`${baseId}-list`} role="listbox" {...stylex.props(s.list)}>
+        {visible.length === 0 && <div {...stylex.props(s.empty)}>{emptyLabel}</div>}
         {visible.map((group, gi) => (
-          <div key={group.label} role="group" aria-labelledby={`${baseId}-g${gi}`} className="am-cmd__group">
-            <span id={`${baseId}-g${gi}`} className="am-label am-cmd__group-label">
+          <div key={group.label} role="group" aria-labelledby={`${baseId}-g${gi}`} {...stylex.props(s.group)}>
+            <span id={`${baseId}-g${gi}`} {...stylex.props(text.label, s.groupLabel)}>
               {group.label}
             </span>
             {group.items.map((item) => {
@@ -145,33 +229,33 @@ export function CommandPalette({
                   id={optionId(item.id)}
                   role="option"
                   aria-selected={isActive}
-                  className={cx('am-cmd__item', isActive && 'is-active')}
                   onMouseMove={() => !isActive && setActiveId(item.id)}
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => onSelect(item)}
+                  {...stylex.props(s.item, isActive && s.active)}
                 >
-                  <span className="am-cmd__icon" aria-hidden>
+                  <span aria-hidden {...stylex.props(s.icon, isActive && s.iconActive)}>
                     {item.icon}
                   </span>
-                  <span className="am-cmd__label">
-                    <span className={item.mono ? 'am-mono' : undefined}>{highlight(item.label, query)}</span>
-                    {item.meta && <span className="am-cmd__meta">{item.meta}</span>}
+                  <span {...stylex.props(s.label)}>
+                    <span {...stylex.props(item.mono && s.mono)}>{highlight(item.label, query)}</span>
+                    {item.meta && <span {...stylex.props(s.meta)}>{item.meta}</span>}
                   </span>
-                  <span className="am-cmd__hint">{isActive ? <Kbd>↵</Kbd> : item.hint}</span>
+                  <span {...stylex.props(s.hint)}>{isActive ? <Kbd>↵</Kbd> : item.hint}</span>
                 </div>
               );
             })}
           </div>
         ))}
       </div>
-      <div className="am-cmd__foot" aria-hidden>
+      <div aria-hidden {...stylex.props(s.foot)}>
         <span>
           <Kbd>↑</Kbd> <Kbd>↓</Kbd> move
         </span>
         <span>
           <Kbd>↵</Kbd> open
         </span>
-        <span className="am-cmd__esc">esc</span>
+        <span {...stylex.props(s.esc)}>esc</span>
       </div>
     </div>
   );
