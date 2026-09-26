@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from 'react';
 import { packFeature, getWhoOwns } from '@/lib/actions';
-import type { Surface, Feature, Zone, CriticalityEntry, OwnershipEntry, LoadError } from '@appmap/core';
+import type { Surface, Feature, Zone, CriticalityEntry, OwnershipEntry } from '@appmap/core';
 import {
   Button,
   Callout,
@@ -34,7 +34,8 @@ interface MapData {
   zones: Zone[];
   ownership: OwnershipEntry[];
   criticality: CriticalityEntry[];
-  errors?: LoadError[];
+  /** `validate()` output. */
+  warnings: string[];
 }
 
 type TabId = 'product' | 'implementation' | 'control';
@@ -75,12 +76,12 @@ function Section({ title, children }: { title: ReactNode; children: ReactNode })
   );
 }
 
-function CopyResultView({ title, result }: { title: string; result: CopyResult }) {
+function CopyResultView({ title, copyLabel, result }: { title: string; copyLabel: string; result: CopyResult }) {
   return (
     <Section title={title}>
       <div style={{ display: 'flex', gap: '8px', marginBottom: '12px' }}>
         <Button size="sm" onClick={() => navigator.clipboard.writeText(result.markdown)}>
-          Copy Markdown
+          {copyLabel}
         </Button>
         <Button size="sm" onClick={() => navigator.clipboard.writeText(JSON.stringify(result.json, null, 2))}>
           Copy JSON
@@ -335,7 +336,7 @@ export default function MapView({ owner, repo, mapData }: { owner: string; repo:
           <PanelBody>
             <KeyValue items={items} />
             {loading && <Text as="p" tone="muted" style={{ marginTop: '24px' }}>Loading pack data...</Text>}
-            {packResult && <CopyResultView title="Copy Pack" result={packResult} />}
+            {packResult && <CopyResultView title="Pack" copyLabel="Copy pack" result={packResult} />}
           </PanelBody>
         </Panel>
       );
@@ -404,7 +405,7 @@ export default function MapView({ owner, repo, mapData }: { owner: string; repo:
         <PanelHeader title="Ownership" meta={<SubjectId subject={selectedItem.subject} />} />
         <PanelBody>
           {loading && <Text as="p" tone="muted">Loading ownership data...</Text>}
-          {whoOwnsResult && <CopyResultView title="Who owns" result={whoOwnsResult} />}
+          {whoOwnsResult && <CopyResultView title="Who owns" copyLabel="Copy whoowns" result={whoOwnsResult} />}
         </PanelBody>
       </Panel>
     );
@@ -412,13 +413,11 @@ export default function MapView({ owner, repo, mapData }: { owner: string; repo:
 
   return (
     <main style={{ maxWidth: '1400px', margin: '0 auto', padding: '32px 24px' }}>
-      {mapData.errors && mapData.errors.length > 0 && (
+      {mapData.warnings.length > 0 && (
         <Callout tone="pending" title="Validation warnings" style={{ marginBottom: '24px' }}>
           <ul style={{ margin: 0, paddingLeft: '20px' }}>
-            {mapData.errors.map((err, i) => (
-              <li key={i}>
-                <InlineCode>{err.file}</InlineCode>: {err.error}
-              </li>
+            {mapData.warnings.map((warning, i) => (
+              <li key={i}>{warning}</li>
             ))}
           </ul>
         </Callout>

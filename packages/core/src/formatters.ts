@@ -66,11 +66,14 @@ function formatPackedFeature(packed: PackedFeature, schemaVersion: number, conte
     lines.push('');
   }
   
-  lines.push('---');
-  const repoInfo = context?.repo && context?.sha ? ` ${context.repo}@${context.sha.slice(0, 7)}` : '';
-  lines.push(`_AppMap pack ·${repoInfo} · schema ${schemaVersion}_`);
-  
+  lines.push(packFooter(schemaVersion, context));
   return lines.join('\n');
+}
+
+/** `---` then `_AppMap pack · owner/repo@abc1234 · schema 3_`, so a pasted pack says where it came from. */
+function packFooter(schemaVersion: number, context?: FormatContext): string {
+  const repoInfo = context?.repo && context?.sha ? ` ${context.repo}@${context.sha.slice(0, 7)}` : '';
+  return `---\n_AppMap pack ·${repoInfo} · schema ${schemaVersion}_`;
 }
 
 function formatPackedSurface(packed: PackedSurface, schemaVersion: number, context?: FormatContext): string {
@@ -116,7 +119,9 @@ function formatPackedSurface(packed: PackedSurface, schemaVersion: number, conte
       lines.push(`- **${zone.title}** (\`zone:${zone.id}\`) — ${zone.kind}`);
     }
   }
-  
+
+  lines.push('');
+  lines.push(packFooter(schemaVersion, context));
   return lines.join('\n');
 }
 

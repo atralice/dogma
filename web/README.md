@@ -26,6 +26,7 @@ Classic OAuth with `repo` scope:
 - **User sign-in:** OAuth with `repo` + `read:user`
 - **Server loads:** Uses user's access token
 - **Env:** `GITHUB_AUTH_MODE=oauth_repo`
+- **Caveat:** GitHub has no read-only OAuth scope for private repos, so `repo` grants **write** access to every repo the user can reach. The app only reads, but the token could write if leaked. Prefer `app` mode (read-only, per-repo tokens); use `oauth_repo` only for local development. PR previews require `app` mode.
 
 ## Information Architecture
 

@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation';
 import { requireUser } from '@/lib/auth';
-import { github } from '@/lib/github';
+import { github, githubAll } from '@/lib/github';
 import { installationToken, isAppMode, listAppInstallations, listInstallationRepos } from '@/lib/github-app';
 import { RepoListClient } from './RepoListClient';
 
@@ -27,9 +27,7 @@ async function listRepos(accessToken: string): Promise<Repo[]> {
     return perInstallation.flat();
   }
 
-  const res = await github('/user/repos?per_page=100&affiliation=owner,collaborator', accessToken, { cache: 'no-store' });
-  if (!res.ok) return [];
-  const repos: any[] = await res.json();
+  const repos = await githubAll<any>('/user/repos?affiliation=owner,collaborator', accessToken, 'GitHub repos list error');
   return withMapFlag(repos.map((r) => ({ owner: r.owner.login, repo: r.name })), accessToken);
 }
 
