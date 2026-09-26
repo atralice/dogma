@@ -9,6 +9,18 @@ function getColorToken(name: string, theme: Theme = 'dark'): string {
   return typeof token.value === 'string' ? token.value : token.value[theme];
 }
 
+function getSpacingToken(name: string): string {
+  const token = tokens.spacing.tokens.find(t => t.name === name);
+  if (!token) throw new Error(`Spacing token "${name}" not found`);
+  return token.value;
+}
+
+function getRadiusToken(name: string): string {
+  const token = tokens.radius.tokens.find(t => t.name === name);
+  if (!token) throw new Error(`Radius token "${name}" not found`);
+  return token.value;
+}
+
 // Colors
 export const colors = {
   canvas: getColorToken('canvas'),
@@ -48,19 +60,19 @@ export const fonts = {
 
 // Spacing
 export const spacing = {
-  space1: '4px',
-  space2: '8px',
-  space3: '12px',
-  space4: '16px',
-  space6: '24px',
-  space8: '32px',
-  space12: '48px',
+  space1: getSpacingToken('space-1'),
+  space2: getSpacingToken('space-2'),
+  space3: getSpacingToken('space-3'),
+  space4: getSpacingToken('space-4'),
+  space6: getSpacingToken('space-6'),
+  space8: getSpacingToken('space-8'),
+  space12: getSpacingToken('space-12'),
 } as const;
 
 // Border radius
 export const radius = {
-  xs: '2px',
-  sm: '4px',
-  md: '6px',
-  full: '999px',
+  xs: getRadiusToken('radius-xs'),
+  sm: getRadiusToken('radius-sm'),
+  md: getRadiusToken('radius-md'),
+  full: getRadiusToken('radius-full'),
 } as const;
