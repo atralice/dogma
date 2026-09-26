@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { packFeature, getWhoOwns } from '@/lib/actions';
 import type { Surface, Feature, Zone, CriticalityEntry, OwnershipEntry, LoadError } from '@appmap/core';
 import { Tabs, Panel, PanelBody, Button, Text, CodeBlock, Tag, type TabItem } from '@appmap/ui';
+import { colors, fonts } from '@/lib/theme';
 
 interface MapData {
   config: any;
@@ -93,8 +94,8 @@ export default function MapView({ owner, repo, mapData }: { owner: string; repo:
         <div style={{
           padding: '16px',
           borderRadius: '4px',
-          backgroundColor: 'rgba(242, 193, 78, 0.12)',
-          borderLeft: '3px solid #f2c14e',
+          backgroundColor: colors.pendingWash,
+          borderLeft: `3px solid ${colors.pending}`,
           marginBottom: '24px'
         }}>
           <Text variant="heading" tone="accent" style={{ marginBottom: '8px' }}>⚠️ Validation Warnings</Text>
@@ -119,19 +120,19 @@ export default function MapView({ owner, repo, mapData }: { owner: string; repo:
               {activeTab === 'product' && (
                 <div>
                   <Text variant="heading" style={{ marginBottom: '12px' }}>Surfaces</Text>
-                  <div style={{ borderRadius: '4px', border: '1px solid #24282c', overflow: 'hidden' }}>
+                  <div style={{ borderRadius: '4px', border: `1px solid ${colors.line}`, overflow: 'hidden' }}>
                     {mapData.surfaces.map((surface, index) => (
                       <div
                         key={surface.id}
                         onClick={() => handleSurfaceClick(surface)}
                         style={{
                           padding: '12px',
-                          borderBottom: index < mapData.surfaces.length - 1 ? '1px solid #24282c' : 'none',
+                          borderBottom: index < mapData.surfaces.length - 1 ? `1px solid ${colors.line}` : 'none',
                           cursor: 'pointer',
                           backgroundColor: 'transparent',
                           transition: 'background-color 120ms',
                         }}
-                        onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#1a1d20'}
+                        onMouseEnter={(e) => e.currentTarget.style.backgroundColor = colors.raised}
                         onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
                       >
                         <Text variant="body" as="strong">{surface.title}</Text>
@@ -147,19 +148,19 @@ export default function MapView({ owner, repo, mapData }: { owner: string; repo:
               {activeTab === 'implementation' && (
                 <div>
                   <Text variant="heading" style={{ marginBottom: '12px' }}>Zones</Text>
-                  <div style={{ borderRadius: '4px', border: '1px solid #24282c', overflow: 'hidden' }}>
+                  <div style={{ borderRadius: '4px', border: `1px solid ${colors.line}`, overflow: 'hidden' }}>
                     {mapData.zones.map((zone, index) => (
                       <div
                         key={zone.id}
                         onClick={() => handleZoneClick(zone)}
                         style={{
                           padding: '12px',
-                          borderBottom: index < mapData.zones.length - 1 ? '1px solid #24282c' : 'none',
+                          borderBottom: index < mapData.zones.length - 1 ? `1px solid ${colors.line}` : 'none',
                           cursor: 'pointer',
                           backgroundColor: 'transparent',
                           transition: 'background-color 120ms',
                         }}
-                        onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#1a1d20'}
+                        onMouseEnter={(e) => e.currentTarget.style.backgroundColor = colors.raised}
                         onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
                       >
                         <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
@@ -178,7 +179,7 @@ export default function MapView({ owner, repo, mapData }: { owner: string; repo:
               {activeTab === 'control' && (
                 <div>
                   <Text variant="heading" style={{ marginBottom: '12px' }}>Critical Items</Text>
-                  <div style={{ borderRadius: '4px', border: '1px solid #24282c', overflow: 'hidden', marginBottom: '24px' }}>
+                  <div style={{ borderRadius: '4px', border: `1px solid ${colors.line}`, overflow: 'hidden', marginBottom: '24px' }}>
                     {criticals.map((crit, index) => {
                       const [type, id] = crit.subject.split(':');
                       let title = id;
@@ -200,12 +201,12 @@ export default function MapView({ owner, repo, mapData }: { owner: string; repo:
                           onClick={() => handleSubjectClick(crit.subject)}
                           style={{
                             padding: '12px',
-                            borderBottom: index < criticals.length - 1 ? '1px solid #24282c' : 'none',
+                            borderBottom: index < criticals.length - 1 ? `1px solid ${colors.line}` : 'none',
                             cursor: 'pointer',
                             backgroundColor: 'transparent',
                             transition: 'background-color 120ms',
                           }}
-                          onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#1a1d20'}
+                          onMouseEnter={(e) => e.currentTarget.style.backgroundColor = colors.raised}
                           onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
                         >
                           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
@@ -221,7 +222,7 @@ export default function MapView({ owner, repo, mapData }: { owner: string; repo:
                   </div>
 
                   <Text variant="heading" style={{ marginBottom: '12px' }}>All Ownership</Text>
-                  <div style={{ borderRadius: '4px', border: '1px solid #24282c', overflow: 'hidden' }}>
+                  <div style={{ borderRadius: '4px', border: `1px solid ${colors.line}`, overflow: 'hidden' }}>
                     {mapData.ownership.map((own, index) => {
                       const [type, id] = own.subject.split(':');
                       let title = id;
@@ -245,12 +246,12 @@ export default function MapView({ owner, repo, mapData }: { owner: string; repo:
                           onClick={() => handleSubjectClick(own.subject)}
                           style={{
                             padding: '12px',
-                            borderBottom: index < mapData.ownership.length - 1 ? '1px solid #24282c' : 'none',
+                            borderBottom: index < mapData.ownership.length - 1 ? `1px solid ${colors.line}` : 'none',
                             cursor: 'pointer',
                             backgroundColor: 'transparent',
                             transition: 'background-color 120ms',
                           }}
-                          onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#1a1d20'}
+                          onMouseEnter={(e) => e.currentTarget.style.backgroundColor = colors.raised}
                           onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
                         >
                           <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
@@ -288,7 +289,7 @@ export default function MapView({ owner, repo, mapData }: { owner: string; repo:
                         <Text variant="body" tone="muted" style={{ marginBottom: '16px', display: 'block' }}>{surface.what}</Text>
                         
                         {surfaceFeatures.length > 0 && (
-                          <div style={{ borderRadius: '4px', border: '1px solid #24282c', overflow: 'hidden' }}>
+                          <div style={{ borderRadius: '4px', border: `1px solid ${colors.line}`, overflow: 'hidden' }}>
                             {surfaceFeatures.map((feature, index) => {
                               const crit = getCriticality(`feature:${feature.id}`);
                               return (
@@ -297,12 +298,12 @@ export default function MapView({ owner, repo, mapData }: { owner: string; repo:
                                   onClick={() => handleFeatureClick(feature)}
                                   style={{
                                     padding: '12px',
-                                    borderBottom: index < surfaceFeatures.length - 1 ? '1px solid #24282c' : 'none',
+                                    borderBottom: index < surfaceFeatures.length - 1 ? `1px solid ${colors.line}` : 'none',
                                     cursor: 'pointer',
                                     backgroundColor: 'transparent',
                                     transition: 'background-color 120ms',
                                   }}
-                                  onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#1a1d20'}
+                                  onMouseEnter={(e) => e.currentTarget.style.backgroundColor = colors.raised}
                                   onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
                                 >
                                   <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
@@ -337,8 +338,8 @@ export default function MapView({ owner, repo, mapData }: { owner: string; repo:
                     <div key={zone.id} style={{ 
                       padding: '16px',
                       borderRadius: '6px',
-                      border: '1px solid #24282c',
-                      backgroundColor: '#121416',
+                      border: `1px solid ${colors.line}`,
+                      backgroundColor: colors.panel,
                       marginBottom: '16px'
                     }}>
                       <Text variant="heading" style={{ marginBottom: '8px' }}>{zone.title}</Text>
@@ -348,11 +349,11 @@ export default function MapView({ owner, repo, mapData }: { owner: string; repo:
                       <div style={{ marginBottom: '8px' }}>
                         <Text variant="body"><Text as="strong">ID:</Text>{' '}</Text>
                         <code style={{ 
-                          fontFamily: '"Geist Mono", ui-monospace, monospace',
+                          fontFamily: fonts.mono,
                           fontSize: '13px',
                           padding: '2px 4px',
                           borderRadius: '2px',
-                          backgroundColor: '#1a1d20'
+                          backgroundColor: colors.raised
                         }}>{zone.id}</code>
                       </div>
                       {zone.paths && zone.paths.length > 0 && (
@@ -362,7 +363,7 @@ export default function MapView({ owner, repo, mapData }: { owner: string; repo:
                             {zone.paths.map((path, i) => (
                               <li key={i}>
                                 <code style={{ 
-                                  fontFamily: '"Geist Mono", ui-monospace, monospace',
+                                  fontFamily: fonts.mono,
                                   fontSize: '13px'
                                 }}>{path}</code>
                               </li>
@@ -386,7 +387,7 @@ export default function MapView({ owner, repo, mapData }: { owner: string; repo:
                 <div>
                   <Text variant="title" style={{ marginBottom: '8px' }}>{selectedItem.data.title}</Text>
                   <code style={{ 
-                    fontFamily: '"Geist Mono", ui-monospace, monospace',
+                    fontFamily: fonts.mono,
                     fontSize: '13px',
                     display: 'block',
                     marginBottom: '16px'
@@ -415,7 +416,7 @@ export default function MapView({ owner, repo, mapData }: { owner: string; repo:
                   {loading && <Text variant="body" tone="muted">Loading pack data...</Text>}
 
                   {packResult && (
-                    <div style={{ marginTop: '24px', paddingTop: '24px', borderTop: '1px solid #24282c' }}>
+                    <div style={{ marginTop: '24px', paddingTop: '24px', borderTop: `1px solid ${colors.line}` }}>
                       <Text variant="heading" style={{ marginBottom: '12px' }}>Copy Pack</Text>
                       <div style={{ display: 'flex', gap: '8px', marginBottom: '12px' }}>
                         <Button size="sm" onClick={() => copyToClipboard(packResult.markdown)}>
@@ -437,7 +438,7 @@ export default function MapView({ owner, repo, mapData }: { owner: string; repo:
                 <div>
                   <Text variant="title" style={{ marginBottom: '8px' }}>{selectedItem.data.title}</Text>
                   <code style={{ 
-                    fontFamily: '"Geist Mono", ui-monospace, monospace',
+                    fontFamily: fonts.mono,
                     fontSize: '13px',
                     display: 'block',
                     marginBottom: '16px'
@@ -453,7 +454,7 @@ export default function MapView({ owner, repo, mapData }: { owner: string; repo:
                   </div>
 
                   <Text variant="heading" style={{ marginBottom: '12px' }}>Features</Text>
-                  <div style={{ borderRadius: '4px', border: '1px solid #24282c', overflow: 'hidden' }}>
+                  <div style={{ borderRadius: '4px', border: `1px solid ${colors.line}`, overflow: 'hidden' }}>
                     {mapData.features
                       .filter(f => f.surface === selectedItem.data.id)
                       .map((feature, index, filtered) => {
@@ -464,12 +465,12 @@ export default function MapView({ owner, repo, mapData }: { owner: string; repo:
                             onClick={() => handleFeatureClick(feature)}
                             style={{
                               padding: '12px',
-                              borderBottom: index < filtered.length - 1 ? '1px solid #24282c' : 'none',
+                              borderBottom: index < filtered.length - 1 ? `1px solid ${colors.line}` : 'none',
                               cursor: 'pointer',
                               backgroundColor: 'transparent',
                               transition: 'background-color 120ms',
                             }}
-                            onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#1a1d20'}
+                            onMouseEnter={(e) => e.currentTarget.style.backgroundColor = colors.raised}
                             onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
                           >
                             <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
@@ -490,7 +491,7 @@ export default function MapView({ owner, repo, mapData }: { owner: string; repo:
                 <div>
                   <Text variant="title" style={{ marginBottom: '8px' }}>{selectedItem.data.title}</Text>
                   <code style={{ 
-                    fontFamily: '"Geist Mono", ui-monospace, monospace',
+                    fontFamily: fonts.mono,
                     fontSize: '13px',
                     display: 'block',
                     marginBottom: '16px'
@@ -507,7 +508,7 @@ export default function MapView({ owner, repo, mapData }: { owner: string; repo:
                           {selectedItem.data.paths.map((path: string, i: number) => (
                             <li key={i}>
                               <code style={{ 
-                                fontFamily: '"Geist Mono", ui-monospace, monospace',
+                                fontFamily: fonts.mono,
                                 fontSize: '13px'
                               }}>{path}</code>
                             </li>
@@ -518,7 +519,7 @@ export default function MapView({ owner, repo, mapData }: { owner: string; repo:
                   </div>
 
                   <Text variant="heading" style={{ marginBottom: '12px' }}>Used by Features</Text>
-                  <div style={{ borderRadius: '4px', border: '1px solid #24282c', overflow: 'hidden' }}>
+                  <div style={{ borderRadius: '4px', border: `1px solid ${colors.line}`, overflow: 'hidden' }}>
                     {mapData.features
                       .filter(f => f.zones?.includes(selectedItem.data.id))
                       .map((feature, index, filtered) => (
@@ -527,12 +528,12 @@ export default function MapView({ owner, repo, mapData }: { owner: string; repo:
                           onClick={() => handleFeatureClick(feature)}
                           style={{
                             padding: '12px',
-                            borderBottom: index < filtered.length - 1 ? '1px solid #24282c' : 'none',
+                            borderBottom: index < filtered.length - 1 ? `1px solid ${colors.line}` : 'none',
                             cursor: 'pointer',
                             backgroundColor: 'transparent',
                             transition: 'background-color 120ms',
                           }}
-                          onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#1a1d20'}
+                          onMouseEnter={(e) => e.currentTarget.style.backgroundColor = colors.raised}
                           onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
                         >
                           <Text variant="body" as="strong">{feature.title}</Text>
@@ -546,7 +547,7 @@ export default function MapView({ owner, repo, mapData }: { owner: string; repo:
                 <div>
                   <Text variant="title" style={{ marginBottom: '8px' }}>Ownership</Text>
                   <code style={{ 
-                    fontFamily: '"Geist Mono", ui-monospace, monospace',
+                    fontFamily: fonts.mono,
                     fontSize: '13px',
                     display: 'block',
                     marginBottom: '16px'

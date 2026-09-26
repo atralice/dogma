@@ -6,9 +6,9 @@ import { authOptions } from '@/lib/auth';
 import { loadMapFromGitHub } from '@/lib/map-service';
 import { isAppMode, createAppInstallationToken, isRepoInInstallation } from '@/lib/github-app';
 import { requireAllowedUser } from '@/lib/allowlist';
-import Link from 'next/link';
 import MapView from './MapView';
 import EmptyMapState from './EmptyMapState';
+import { RepoHeader } from './RepoHeader';
 
 export default async function RepoPage({ params }: { params: { owner: string; repo: string } }) {
   const session = await getServerSession(authOptions);
@@ -78,16 +78,7 @@ export default async function RepoPage({ params }: { params: { owner: string; re
 
   return (
     <div>
-      <div className="header">
-        <div className="header-content">
-          <div>
-            <Link href="/">← Back to repos</Link>
-            <h1 style={{ marginTop: '0.5rem' }}>
-              {owner}/{repo}
-            </h1>
-          </div>
-        </div>
-      </div>
+      <RepoHeader owner={owner} repo={repo} />
 
       <MapView owner={owner} repo={repo} mapData={mapData} />
     </div>

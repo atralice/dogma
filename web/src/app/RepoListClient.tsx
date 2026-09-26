@@ -2,6 +2,7 @@
 
 import Link from 'next/link';
 import { AppBar, AppBarSpacer, Wordmark, Button, Panel, PanelHeader, PanelBody, Text } from '@appmap/ui';
+import { colors } from '@/lib/theme';
 
 interface Repo {
   owner: string;
@@ -43,8 +44,8 @@ export function RepoListClient({ userName, repos, error, isAppMode }: RepoListCl
               <div style={{ 
                 padding: '16px', 
                 borderRadius: '4px',
-                backgroundColor: 'rgba(255, 138, 76, 0.12)',
-                borderLeft: '3px solid #ff8a4c'
+                backgroundColor: colors.critWash,
+                borderLeft: `3px solid ${colors.crit}`
               }}>
                 <Text variant="heading" tone="crit" style={{ marginBottom: '8px' }}>Configuration Error</Text>
                 <Text variant="body">{error}</Text>
@@ -70,7 +71,7 @@ export function RepoListClient({ userName, repos, error, isAppMode }: RepoListCl
             ) : (
               <div style={{ 
                 borderRadius: '4px',
-                border: '1px solid #24282c',
+                border: `1px solid ${colors.line}`,
                 overflow: 'hidden'
               }}>
                 {repos.map((repo, index) => (
@@ -80,12 +81,12 @@ export function RepoListClient({ userName, repos, error, isAppMode }: RepoListCl
                     style={{
                       display: 'block',
                       padding: '12px 16px',
-                      borderBottom: index < repos.length - 1 ? '1px solid #24282c' : 'none',
+                      borderBottom: index < repos.length - 1 ? `1px solid ${colors.line}` : 'none',
                       backgroundColor: 'transparent',
                       transition: 'background-color 120ms',
                       textDecoration: 'none',
                     }}
-                    onMouseEnter={(e) => e.currentTarget.style.backgroundColor = '#1a1d20'}
+                    onMouseEnter={(e) => e.currentTarget.style.backgroundColor = colors.raised}
                     onMouseLeave={(e) => e.currentTarget.style.backgroundColor = 'transparent'}
                   >
                     <Text variant="body">{repo.fullName}</Text>

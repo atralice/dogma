@@ -3,6 +3,7 @@
 import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { AppBar, Wordmark, Button, Panel, PanelHeader, PanelBody, Text, CodeBlock } from '@appmap/ui';
+import { colors, fonts } from '@/lib/theme';
 
 export default function EmptyMapState({ owner, repo }: { owner: string; repo: string }) {
   const [copied, setCopied] = useState(false);
@@ -89,11 +90,11 @@ git push`;
           <PanelBody>
             <Text variant="body" style={{ marginBottom: '24px' }}>
               <Text as="strong">{owner}/{repo}</Text> doesn't have a <code style={{ 
-                fontFamily: '"Geist Mono", ui-monospace, monospace',
+                fontFamily: fonts.mono,
                 fontSize: '13px',
                 padding: '2px 4px',
                 borderRadius: '2px',
-                backgroundColor: '#1a1d20'
+                backgroundColor: colors.raised
               }}>.map/</code> directory yet.
             </Text>
             
@@ -101,11 +102,11 @@ git push`;
               <Text variant="heading" style={{ marginBottom: '4px', display: 'block' }}>Quick Start</Text>
               <Text variant="body" tone="muted" style={{ marginBottom: '12px', display: 'block' }}>
                 Run this command in your local <code style={{ 
-                  fontFamily: '"Geist Mono", ui-monospace, monospace',
+                  fontFamily: fonts.mono,
                   fontSize: '13px',
                   padding: '2px 4px',
                   borderRadius: '2px',
-                  backgroundColor: '#1a1d20'
+                  backgroundColor: colors.raised
                 }}>{repo}</code> clone:
               </Text>
               
@@ -127,7 +128,7 @@ git push`;
 
               <Text variant="small" tone="muted" style={{ marginTop: '12px' }}>
                 Creates minimal schema-v3 seed under <code style={{ 
-                  fontFamily: '"Geist Mono", ui-monospace, monospace',
+                  fontFamily: fonts.mono,
                   fontSize: '12px'
                 }}>.map/</code>, validates, and prints git instructions.
               </Text>
@@ -151,8 +152,8 @@ git push`;
             <div style={{ 
               padding: '16px',
               borderRadius: '4px',
-              backgroundColor: 'rgba(242, 193, 78, 0.12)',
-              borderLeft: '3px solid #f2c14e',
+              backgroundColor: colors.pendingWash,
+              borderLeft: `3px solid ${colors.pending}`,
               marginBottom: '24px'
             }}>
               <Text variant="body" as="strong" style={{ marginBottom: '8px' }}>After pushing your map:</Text>
@@ -180,7 +181,7 @@ git push`;
             <div>
               <Text variant="body"><Text as="strong">Note:</Text>{' '}AppMap web is read-only. All map editing happens via git commits.</Text>
               <Text variant="body" tone="muted" style={{ marginTop: '8px', display: 'block' }}>
-                See <a href="https://github.com/atralice/appmap" target="_blank" rel="noopener" style={{ color: '#cdf162', textDecoration: 'underline' }}>schema docs</a> for more details on surfaces, features, zones, and decisions.
+                See <a href="https://github.com/atralice/appmap" target="_blank" rel="noopener" style={{ color: colors.accent, textDecoration: 'underline' }}>schema docs</a> for more details on surfaces, features, zones, and decisions.
               </Text>
             </div>
           </PanelBody>
