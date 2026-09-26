@@ -9,5 +9,5 @@ body {
 }
 
 a {
-  color: #cdf162;
+  color: var(--web-link);
 }
