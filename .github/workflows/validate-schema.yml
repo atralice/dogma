@@ -55,7 +55,7 @@ jobs:
         run: cd web && npm run build
       
       - name: Run web tests
-        run: cd web && node --import tsx --test src/lib/__tests__/github-app.test.ts src/lib/__tests__/github-fs.test.ts src/lib/__tests__/load-real-map.test.ts
+        run: cd web && node --import tsx --test src/lib/__tests__/allowlist.test.ts src/lib/__tests__/github-app.test.ts src/lib/__tests__/github-fs.test.ts src/lib/__tests__/load-real-map.test.ts
       
       - name: Type check web
         run: cd web && npx tsc --noEmit
