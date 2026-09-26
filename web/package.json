@@ -7,10 +7,11 @@
     "build": "next build",
     "start": "next start",
     "lint": "next lint",
-    "test": "node --test src/lib/__tests__/*.test.ts"
+    "test": "node --import tsx --test src/lib/__tests__/allowlist.test.ts src/lib/__tests__/github-app.test.ts src/lib/__tests__/github-fs.test.ts src/lib/__tests__/load-real-map.test.ts"
   },
   "dependencies": {
     "@appmap/core": "file:../packages/core",
+    "@appmap/ui": "file:../ui",
     "next": "^14.2.0",
     "next-auth": "^4.24.0",
     "react": "^18.3.0",

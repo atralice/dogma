@@ -5,12 +5,24 @@
   "workspaces": [
     "packages/core",
     "cli",
+    "ui",
     "web"
   ],
   "scripts": {
     "build:core": "npm run build --workspace=@appmap/core",
     "build:cli": "npm run build --workspace=@appmap/cli",
-    "build:web": "npm run build:core && npm run build --workspace=@appmap/web",
+    "build:ui": "npm run build --workspace=@appmap/ui",
+    "build:web": "npm run build:core && npm run build:ui && npm run build --workspace=@appmap/web",
     "start:web": "npm run start --workspace=@appmap/web"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.63.0",
+    "playwright": "^1.63.0"
+  },
+  "overrides": {
+    "react": "^19.3.0",
+    "react-dom": "^19.3.0",
+    "@types/react": "^19.3.0",
+    "@types/react-dom": "^19.3.0"
   }
 }

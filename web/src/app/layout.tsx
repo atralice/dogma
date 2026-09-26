@@ -1,5 +1,6 @@
 import type { Metadata } from 'next';
-import './globals.css';
+import { ClientLayout } from './ClientLayout';
+import '@appmap/ui/styles.css';
 
 export const metadata: Metadata = {
   title: 'AppMap Mission Control',
@@ -13,7 +14,9 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body>
+        <ClientLayout>{children}</ClientLayout>
+      </body>
     </html>
   );
 }

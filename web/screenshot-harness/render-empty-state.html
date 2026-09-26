@@ -1,0 +1,61 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Empty Map State - Screenshot Harness</title>
+  <link rel="stylesheet" href="../../web/src/app/globals.css">
+</head>
+<body>
+  <div>
+    <div class="header">
+      <div class="header-content">
+        <a href="#">← Back to repos</a>
+      </div>
+    </div>
+
+    <div class="container">
+      <div class="card">
+        <h2>Install map</h2>
+        <p><strong>exampleorg/example-app</strong> doesn't have a <code>.map/</code> directory yet.</p>
+        
+        <div style="margin-top: 2rem;">
+          <h3>Quick Start</h3>
+          <p style="margin-top: 0.5rem; margin-bottom: 1rem;">
+            Run this command in your local <code>example-app</code> clone:
+          </p>
+          
+          <div style="position: relative;">
+            <pre style="background: #f5f5f5; padding: 1rem; border-radius: 4px; overflow: auto; font-size: 0.85rem; white-space: pre-wrap; word-break: break-all;"><code>curl -fsSL "https://mission-control.example.com/install/seed.sh" | bash -s -- exampleorg example-app</code></pre>
+            <button style="position: absolute; top: 1rem; right: 1rem; padding: 0.5rem 1rem; background: #0070f3; color: white; border: none; border-radius: 4px; cursor: pointer; font-size: 0.9rem;">Copy</button>
+          </div>
+
+          <p style="margin-top: 1rem; font-size: 0.9rem; color: #666;">
+            Creates minimal schema-v3 seed under <code>.map/</code>, validates, and prints git instructions.
+          </p>
+
+          <button style="margin-top: 1rem; background: none; border: none; color: #0070f3; text-decoration: underline; cursor: pointer; padding: 0; font: inherit; font-size: 0.9rem;">
+            ▶ Show detailed steps
+          </button>
+        </div>
+
+        <div style="margin-top: 2rem; padding: 1rem; background: #fffbf0; border-radius: 4px;">
+          <h4>After pushing your map:</h4>
+          <ol style="margin-top: 0.5rem; padding-left: 1.5rem;">
+            <li>Wait a few seconds for GitHub to sync</li>
+            <li><button style="display: inline; background: none; border: none; color: #0070f3; text-decoration: underline; cursor: pointer; padding: 0; font: inherit;">Refresh this page</button> to see your map</li>
+            <li>Browse surfaces, features, and zones in the dashboard</li>
+          </ol>
+        </div>
+
+        <div style="margin-top: 2rem; font-size: 0.9rem; color: #666;">
+          <p><strong>Note:</strong> AppMap web is read-only. All map editing happens via git commits.</p>
+          <p style="margin-top: 0.5rem;">
+            See <a href="#" style="color: #0070f3;">schema docs</a> for more details on surfaces, features, zones, and decisions.
+          </p>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>

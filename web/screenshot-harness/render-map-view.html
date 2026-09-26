@@ -1,0 +1,81 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Map View - Screenshot Harness</title>
+  <link rel="stylesheet" href="../../web/src/app/globals.css">
+</head>
+<body>
+  <div class="container">
+    <div style="background: #fff3cd; border: 1px solid #ffecb5; border-radius: 4px; padding: 1rem; margin-bottom: 1rem;">
+      <h4 style="margin: 0 0 0.5rem 0; color: #856404;">⚠️ Validation Warnings</h4>
+      <ul style="margin: 0; padding-left: 1.5rem; color: #856404;">
+        <li><strong>.map/features/draft.yaml</strong>: Missing required field: status</li>
+      </ul>
+    </div>
+
+    <div class="tabs">
+      <button class="tab active">Product</button>
+      <button class="tab">Implementation</button>
+      <button class="tab">Control</button>
+    </div>
+
+    <div class="split-view">
+      <div class="sidebar">
+        <h3>Surfaces</h3>
+        <ul class="list">
+          <li class="list-item">
+            <strong>Web Application</strong>
+            <div style="font-size: 0.9rem; color: #666; margin-top: 0.25rem;">web</div>
+          </li>
+          <li class="list-item">
+            <strong>REST API</strong>
+            <div style="font-size: 0.9rem; color: #666; margin-top: 0.25rem;">api</div>
+          </li>
+        </ul>
+      </div>
+
+      <div class="detail">
+        <h2>Surfaces & Features</h2>
+        <p>Select a surface to view its features.</p>
+        
+        <div style="margin-top: 2rem;">
+          <div style="margin-bottom: 2rem;">
+            <h3>Web Application</h3>
+            <p style="color: #666; margin-bottom: 1rem;">Customer-facing web interface</p>
+            
+            <ul class="list">
+              <li class="list-item" style="cursor: pointer;">
+                <strong>User Authentication</strong>
+                <span class="badge critical">critical</span>
+                <span class="badge shipped">shipped</span>
+                <div style="font-size: 0.9rem; color: #666; margin-top: 0.25rem;">Login and registration flow</div>
+              </li>
+              <li class="list-item" style="cursor: pointer;">
+                <strong>Dashboard</strong>
+                <span class="badge building">building</span>
+                <div style="font-size: 0.9rem; color: #666; margin-top: 0.25rem;">Main user dashboard with metrics</div>
+              </li>
+            </ul>
+          </div>
+
+          <div style="margin-bottom: 2rem;">
+            <h3>REST API</h3>
+            <p style="color: #666; margin-bottom: 1rem;">Core backend API service</p>
+            
+            <ul class="list">
+              <li class="list-item" style="cursor: pointer;">
+                <strong>Data API</strong>
+                <span class="badge critical">critical</span>
+                <span class="badge shipped">shipped</span>
+                <div style="font-size: 0.9rem; color: #666; margin-top: 0.25rem;">RESTful data access endpoints</div>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</body>
+</html>
