@@ -1,38 +1,12 @@
-import { existsSync } from 'fs';
-import { join } from 'path';
-import { loadMap, type AppMap } from './loader.js';
 import type {
+  AppMap,
   PackResult,
   PackedFeature,
   PackedSurface,
   Feature
 } from './types.js';
 
-function findMapDir(start: string): string | null {
-  let current = start;
-  const root = '/';
-  
-  while (current !== root) {
-    const candidate = join(current, '.map');
-    if (existsSync(candidate)) {
-      return candidate;
-    }
-    const parent = join(current, '..');
-    if (parent === current) break;
-    current = parent;
-  }
-  
-  return null;
-}
-
-export function pack(cwd: string, target: string | null): PackResult {
-  const mapDir = findMapDir(cwd);
-  if (!mapDir) {
-    throw new Error('.map/ directory not found (searched up from current directory)');
-  }
-
-  const map = loadMap(mapDir);
-  
+export function pack(map: AppMap, target: string | null): PackResult {
   const fatalErrors = map.errors.filter(e => e.fatal);
   if (fatalErrors.length > 0) {
     throw new Error(`Failed to load data: ${fatalErrors.map(e => `${e.file}: ${e.error}`).join(', ')}`);
@@ -48,10 +22,10 @@ export function pack(cwd: string, target: string | null): PackResult {
   const featureIds = new Set(features.map(f => f.id));
   
   if (surfaceIds.size !== surfaces.length) {
-    throw new Error('Duplicate surface IDs found (run map validate for details)');
+    throw new Error('Duplicate surface IDs found');
   }
   if (featureIds.size !== features.length) {
-    throw new Error('Duplicate feature IDs found (run map validate for details)');
+    throw new Error('Duplicate feature IDs found');
   }
 
   if (!target) {

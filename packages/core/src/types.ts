@@ -110,5 +110,38 @@ export interface LoadedFile<T> {
 export interface LoadError {
   file: string;
   error: string;
-  fatal: boolean; // true = parse error, false = validation error
+  fatal: boolean;
+}
+
+export interface AppMap {
+  config: AppMapConfig;
+  surfaces: LoadedFile<Surface>[];
+  features: LoadedFile<Feature>[];
+  zones: LoadedFile<Zone>[];
+  decisions: LoadedFile<Decision>[];
+  ownership: OwnershipEntry[];
+  criticality: CriticalityEntry[];
+  errors: LoadError[];
+}
+
+export interface WhoOwnsResult {
+  subject: string;
+  ownership?: {
+    owners: string[];
+    backup?: string[];
+  };
+  criticality: {
+    level: 'critical' | 'standard' | 'experimental';
+  } | null;
+  metadata?: {
+    title?: string;
+    what?: string;
+    status?: string;
+  };
+}
+
+export interface VirtualFS {
+  readFile(path: string): Promise<string | null>;
+  exists(path: string): Promise<boolean>;
+  readDir(path: string): Promise<string[]>;
 }

@@ -1,29 +1,10 @@
-import { existsSync } from 'fs';
-import { join } from 'path';
-import { loadMap } from './loader.js';
+import type { AppMap, VirtualFS } from './types.js';
 
 const VALID_FEATURE_STATUS = ['candidate', 'building', 'shipped', 'deprecated'];
 const VALID_SURFACE_STATUS = ['active', 'planned', 'deprecated'];
 const VALID_ZONE_KIND = ['service', 'package', 'db', '3p'];
 const VALID_DECISION_STATUS = ['confirmed', 'inferred', 'superseded'];
 const VALID_CRITICALITY_LEVEL = ['critical', 'standard', 'experimental'];
-
-function findMapDir(start: string): string | null {
-  let current = start;
-  const root = '/';
-  
-  while (current !== root) {
-    const candidate = join(current, '.map');
-    if (existsSync(candidate)) {
-      return candidate;
-    }
-    const parent = join(current, '..');
-    if (parent === current) break;
-    current = parent;
-  }
-  
-  return null;
-}
 
 function check(
   errors: string[],
@@ -52,16 +33,8 @@ function checkEnum<T>(
   }
 }
 
-export function validate(cwd: string): string[] {
+export async function validate(map: AppMap, fs: VirtualFS, basePath: string = ''): Promise<string[]> {
   const errors: string[] = [];
-  
-  const mapDir = findMapDir(cwd);
-  if (!mapDir) {
-    errors.push('.map/ directory not found (searched up from current directory)');
-    return errors;
-  }
-
-  const map = loadMap(mapDir);
   
   errors.push(...map.errors.map(e => `${e.file}: ${e.error}`));
   
@@ -78,7 +51,6 @@ export function validate(cwd: string): string[] {
   const zoneIds = new Map<string, string>();
   const decisionIds = new Map<string, string>();
 
-  // Pass 1: Collect all IDs and check for duplicates
   for (const { file, data: surface } of map.surfaces) {
     if (!surface.id) {
       check(errors, file, 'id', false, 'missing required field');
@@ -127,7 +99,6 @@ export function validate(cwd: string): string[] {
     }
   }
 
-  // Pass 2: Validate fields and cross-references
   for (const { file, data: surface } of map.surfaces) {
     check(errors, file, 'title', !!surface.title, 'missing required field');
     check(errors, file, 'what', !!surface.what, 'missing required field');
@@ -178,7 +149,7 @@ export function validate(cwd: string): string[] {
     check(errors, file, 'subjects', !!decision.subjects && decision.subjects.length > 0, 'missing required field or empty');
     if (decision.subjects) {
       for (const subject of decision.subjects) {
-        const subjectError = validateSubject(subject, surfaceIds, featureIds, zoneIds, mapDir);
+        const subjectError = await validateSubject(subject, surfaceIds, featureIds, zoneIds, fs, basePath);
         if (subjectError) {
           check(errors, file, 'subjects', false, subjectError);
         }
@@ -195,7 +166,7 @@ export function validate(cwd: string): string[] {
     if (!entry.subject) {
       errors.push('ownership.yaml: entry missing [subject] field');
     } else {
-      const subjectError = validateSubject(entry.subject, surfaceIds, featureIds, zoneIds, mapDir);
+      const subjectError = await validateSubject(entry.subject, surfaceIds, featureIds, zoneIds, fs, basePath);
       if (subjectError) {
         errors.push(`ownership.yaml [subject="${entry.subject}"]: ${subjectError}`);
       }
@@ -209,7 +180,7 @@ export function validate(cwd: string): string[] {
     if (!entry.subject) {
       errors.push('criticality.yaml: entry missing [subject] field');
     } else {
-      const subjectError = validateSubject(entry.subject, surfaceIds, featureIds, zoneIds, mapDir);
+      const subjectError = await validateSubject(entry.subject, surfaceIds, featureIds, zoneIds, fs, basePath);
       if (subjectError) {
         errors.push(`criticality.yaml [subject="${entry.subject}"]: ${subjectError}`);
       }
@@ -224,13 +195,14 @@ export function validate(cwd: string): string[] {
   return errors;
 }
 
-function validateSubject(
+async function validateSubject(
   subject: string,
   surfaceIds: Map<string, string>,
   featureIds: Map<string, string>,
   zoneIds: Map<string, string>,
-  mapDir: string
-): string | null {
+  fs: VirtualFS,
+  basePath: string
+): Promise<string | null> {
   if (subject === 'workspace') {
     return null;
   }
@@ -259,8 +231,8 @@ function validateSubject(
       }
       break;
     case 'pattern':
-      const patternFile = join(mapDir, 'patterns', `${id}.md`);
-      if (!existsSync(patternFile)) {
+      const patternPath = basePath ? `${basePath}/patterns/${id}.md` : `patterns/${id}.md`;
+      if (!(await fs.exists(patternPath))) {
         return `references unknown pattern "${id}" (.map/patterns/${id}.md not found)`;
       }
       break;

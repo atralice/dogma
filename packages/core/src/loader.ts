@@ -1,5 +1,3 @@
-import { readFileSync, readdirSync, existsSync } from 'fs';
-import { join, extname, basename } from 'path';
 import yaml from 'js-yaml';
 import type {
   AppMapConfig,
@@ -10,32 +8,25 @@ import type {
   OwnershipEntry,
   CriticalityEntry,
   LoadedFile,
-  LoadError
+  LoadError,
+  AppMap,
+  VirtualFS
 } from './types.js';
 
-export interface AppMap {
-  config: AppMapConfig;
-  surfaces: LoadedFile<Surface>[];
-  features: LoadedFile<Feature>[];
-  zones: LoadedFile<Zone>[];
-  decisions: LoadedFile<Decision>[];
-  ownership: OwnershipEntry[];
-  criticality: CriticalityEntry[];
-  errors: LoadError[];
-}
-
-export function loadMap(mapDir: string): AppMap {
+export async function loadMap(fs: VirtualFS, basePath: string = ''): Promise<AppMap> {
   const errors: LoadError[] = [];
   
-  const configPath = join(mapDir, 'appmap.yaml');
+  const configPath = basePath ? `${basePath}/appmap.yaml` : 'appmap.yaml';
   let config: AppMapConfig | null = null;
   
-  if (!existsSync(configPath)) {
+  if (!(await fs.exists(configPath))) {
     errors.push({ file: '.map/appmap.yaml', error: 'file not found', fatal: true });
   } else {
     try {
-      const content = readFileSync(configPath, 'utf-8');
-      config = yaml.load(content) as AppMapConfig;
+      const content = await fs.readFile(configPath);
+      if (content) {
+        config = yaml.load(content) as AppMapConfig;
+      }
     } catch (error) {
       errors.push({ 
         file: '.map/appmap.yaml', 
@@ -57,19 +48,27 @@ export function loadMap(mapDir: string): AppMap {
       errors
     };
   }
-
-  const surfacesResult = loadYamlDir<Surface>(join(mapDir, 'surfaces'), 'surfaces');
-  const featuresResult = loadYamlDir<Feature>(join(mapDir, 'features'), 'features');
-  const zonesResult = loadYamlDir<Zone>(join(mapDir, 'zones'), 'zones');
-  const decisionsResult = loadYamlDir<Decision>(join(mapDir, 'decisions'), 'decisions');
+  
+  const surfacesPath = basePath ? `${basePath}/surfaces` : 'surfaces';
+  const featuresPath = basePath ? `${basePath}/features` : 'features';
+  const zonesPath = basePath ? `${basePath}/zones` : 'zones';
+  const decisionsPath = basePath ? `${basePath}/decisions` : 'decisions';
+  
+  const surfacesResult = await loadYamlDir<Surface>(fs, surfacesPath, 'surfaces');
+  const featuresResult = await loadYamlDir<Feature>(fs, featuresPath, 'features');
+  const zonesResult = await loadYamlDir<Zone>(fs, zonesPath, 'zones');
+  const decisionsResult = await loadYamlDir<Decision>(fs, decisionsPath, 'decisions');
   
   errors.push(...surfacesResult.errors);
   errors.push(...featuresResult.errors);
   errors.push(...zonesResult.errors);
   errors.push(...decisionsResult.errors);
 
-  const ownershipResult = loadListFile<OwnershipEntry>(join(mapDir, 'ownership.yaml'), 'ownership.yaml');
-  const criticalityResult = loadListFile<CriticalityEntry>(join(mapDir, 'criticality.yaml'), 'criticality.yaml');
+  const ownershipPath = basePath ? `${basePath}/ownership.yaml` : 'ownership.yaml';
+  const criticalityPath = basePath ? `${basePath}/criticality.yaml` : 'criticality.yaml';
+  
+  const ownershipResult = await loadListFile<OwnershipEntry>(fs, ownershipPath, 'ownership.yaml');
+  const criticalityResult = await loadListFile<CriticalityEntry>(fs, criticalityPath, 'criticality.yaml');
   
   errors.push(...ownershipResult.errors);
   errors.push(...criticalityResult.errors);
@@ -86,22 +85,32 @@ export function loadMap(mapDir: string): AppMap {
   };
 }
 
-function loadYamlDir<T extends { id: string }>(dir: string, subdir: string): { items: LoadedFile<T>[]; errors: LoadError[] } {
+async function loadYamlDir<T extends { id: string }>(
+  fs: VirtualFS,
+  dir: string,
+  subdir: string
+): Promise<{ items: LoadedFile<T>[]; errors: LoadError[] }> {
   const items: LoadedFile<T>[] = [];
   const errors: LoadError[] = [];
   
-  if (!existsSync(dir)) {
+  if (!(await fs.exists(dir))) {
     return { items, errors };
   }
   
-  const files = readdirSync(dir).filter(f => extname(f) === '.yaml' || extname(f) === '.yml');
+  const files = (await fs.readDir(dir)).filter(f => f.endsWith('.yaml') || f.endsWith('.yml'));
   
   for (const file of files) {
-    const filePath = join(dir, file);
+    const filePath = `${dir}/${file}`;
     const relPath = `${subdir}/${file}`;
     
     try {
-      const content = readFileSync(filePath, 'utf-8');
+      const content = await fs.readFile(filePath);
+      
+      if (!content) {
+        errors.push({ file: relPath, error: 'empty or invalid YAML', fatal: true });
+        continue;
+      }
+      
       const data = yaml.load(content) as T;
       
       if (!data) {
@@ -109,14 +118,13 @@ function loadYamlDir<T extends { id: string }>(dir: string, subdir: string): { i
         continue;
       }
       
-      const expectedId = basename(file, extname(file));
+      const expectedId = file.replace(/\.(yaml|yml)$/, '');
       if (data.id && data.id !== expectedId) {
         errors.push({ 
           file: relPath, 
           error: `id "${data.id}" does not match filename "${expectedId}"`,
           fatal: false
         });
-        // Still add the item so validation can catch duplicates
       }
       
       items.push({ file: relPath, data });
@@ -132,15 +140,24 @@ function loadYamlDir<T extends { id: string }>(dir: string, subdir: string): { i
   return { items, errors };
 }
 
-function loadListFile<T>(filePath: string, fileName: string): { data: T[]; errors: LoadError[] } {
+async function loadListFile<T>(
+  fs: VirtualFS,
+  filePath: string,
+  fileName: string
+): Promise<{ data: T[]; errors: LoadError[] }> {
   const errors: LoadError[] = [];
   
-  if (!existsSync(filePath)) {
+  if (!(await fs.exists(filePath))) {
     return { data: [], errors: [] };
   }
   
   try {
-    const content = readFileSync(filePath, 'utf-8');
+    const content = await fs.readFile(filePath);
+    
+    if (!content) {
+      return { data: [], errors: [] };
+    }
+    
     const parsed = yaml.load(content);
     
     if (!parsed) {

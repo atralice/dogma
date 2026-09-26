@@ -3,9 +3,7 @@
 import { readFileSync } from 'fs';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
-import { validate } from './validator.js';
-import { pack } from './packer.js';
-import { whoowns } from './whoowns.js';
+import { validate, pack, whoowns } from './cli-adapter.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const packageJsonPath = join(__dirname, '..', 'package.json');
@@ -46,7 +44,7 @@ Examples:
 `);
 }
 
-function main() {
+async function main() {
   const args = process.argv.slice(2);
 
   if (args.length === 0 || args.includes('--help') || args.includes('-h')) {
@@ -63,7 +61,7 @@ function main() {
 
   try {
     if (command === 'validate') {
-      const errors = validate(process.cwd());
+      const errors = await validate(process.cwd());
       if (errors.length > 0) {
         for (const error of errors) {
           console.error(error);
@@ -74,12 +72,12 @@ function main() {
       process.exit(0);
     } else if (command === 'pack') {
       const target = args[1] || null;
-      const result = pack(process.cwd(), target);
+      const result = await pack(process.cwd(), target);
       console.log(JSON.stringify(result, null, 2));
       process.exit(0);
     } else if (command === 'whoowns') {
       const subject = args[1] || null;
-      const result = whoowns(process.cwd(), subject);
+      const result = await whoowns(process.cwd(), subject);
       console.log(JSON.stringify(result, null, 2));
       process.exit(0);
     } else {
