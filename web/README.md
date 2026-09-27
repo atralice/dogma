@@ -26,6 +26,7 @@ Classic OAuth with `repo` scope:
 - **User sign-in:** OAuth with `repo` + `read:user`
 - **Server loads:** Uses user's access token
 - **Env:** `GITHUB_AUTH_MODE=oauth_repo`
+- **Caveat:** GitHub has no read-only OAuth scope for private repos, so `repo` grants **write** access to every repo the user can reach. The app only reads, but the token could write if leaked. Prefer `app` mode (read-only, per-repo tokens); use `oauth_repo` only for local development. PR previews require `app` mode.
 
 ## Information Architecture
 
@@ -124,6 +125,9 @@ AppMap web deploys to Railway with monorepo support.
    - `GITHUB_APP_ID`
    - `GITHUB_APP_PRIVATE_KEY` (paste full PEM)
    - `GITHUB_APP_INSTALLATION_ID` (optional - hardcoded OK day-1 for solo install)
+   - `AUTH_BASE_URL` (production origin), `HANDOFF_SECRET`, `PREVIEW_RETURN_ALLOWLIST=web-appmap-pr-*.up.railway.app`: PR previews
+
+**PR previews:** the GitHub OAuth App allows one callback URL (production), so a preview's "Sign in with GitHub" goes to production's `/api/handoff`. Production signs you in and redirects back with a 60-second, single-use code addressed to that preview only; the preview's `/api/handoff/finish` redeems it and starts its own session. Previews need `GITHUB_AUTH_MODE=app` and `NEXTAUTH_URL=https://${{RAILWAY_PUBLIC_DOMAIN}}` (a reference, so each PR environment gets its own URL).
 
 **Build/Start** live in each service's Railway settings (config-as-code files are deprecated, and a root `railway.toml` would also apply to `ui-gallery`):
 - **web** (root `/`): build `npm install && npm run build:web` (builds core and ui, then web), start `npm run start:web`

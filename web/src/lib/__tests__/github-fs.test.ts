@@ -16,7 +16,7 @@ describe('GitHubFS', () => {
           ],
         } as Response;
       }
-      return { ok: false } as Response;
+      return { ok: false, status: 404 } as Response;
     }) as typeof fetch;
 
     try {
@@ -53,7 +53,7 @@ describe('GitHubFS', () => {
           }),
         } as Response;
       }
-      return { ok: false } as Response;
+      return { ok: false, status: 404 } as Response;
     }) as typeof fetch;
 
     try {
@@ -92,6 +92,18 @@ describe('GitHubFS', () => {
 
       const exists = await fs.exists('.map/nonexistent');
       assert.strictEqual(exists, false, 'Non-existent path should not exist');
+    } finally {
+      global.fetch = originalFetch;
+    }
+  });
+
+  it('throws on errors other than 404 instead of reading them as missing', async () => {
+    const originalFetch = global.fetch;
+    global.fetch = mock.fn(async () => ({ ok: false, status: 401, text: async () => 'Bad credentials' }) as Response) as typeof fetch;
+    try {
+      const fs = new GitHubFS({ owner: 'test', repo: 'test', ref: 'abc123', token: 'expired' });
+      await assert.rejects(fs.readFile('.map/appmap.yaml'), /GitHub 401 reading \.map\/appmap\.yaml/);
+      await assert.rejects(fs.readDir('.map/features'), /401/);
     } finally {
       global.fetch = originalFetch;
     }

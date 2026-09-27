@@ -13,8 +13,8 @@ export default function EmptyMapState({ owner, repo }: { owner: string; repo: st
   }, []);
 
   const quickStartCommand = origin 
-    ? `curl -fsSL "${origin}/install/seed.sh" | bash -s -- ${owner} ${repo}`
-    : `curl -fsSL "https://YOUR-HOST/install/seed.sh" | bash -s -- ${owner} ${repo}`;
+    ? `curl -fsSL "${origin}/install/seed.sh" | bash -s -- '${owner}' '${repo}'`
+    : `curl -fsSL "https://YOUR-HOST/install/seed.sh" | bash -s -- '${owner}' '${repo}'`;
 
   const copyQuickStart = () => {
     navigator.clipboard.writeText(quickStartCommand);

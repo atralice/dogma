@@ -1,5 +1,5 @@
 import { existsSync, readFileSync, readdirSync } from 'fs';
-import type { VirtualFS } from './types.js';
+import type { VirtualFS } from '@appmap/core';
 
 /** `VirtualFS` over the local disk. Missing paths read as `null` / `[]`. */
 export class NodeFSAdapter implements VirtualFS {

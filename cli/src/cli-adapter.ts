@@ -1,7 +1,8 @@
 import { existsSync } from 'fs';
 import { dirname, join } from 'path';
-import { NodeFSAdapter, loadMap, pack as corePack, whoowns as coreWhoowns, validate as coreValidate } from '@appmap/core';
+import { loadMap, pack as corePack, whoowns as coreWhoowns, validate as coreValidate } from '@appmap/core';
 import type { PackResult, WhoOwnsResult, ValidationResult } from '@appmap/core';
+import { NodeFSAdapter } from './fs-adapter.js';
 
 const NOT_FOUND = '.map/ directory not found (searched up from current directory)';
 

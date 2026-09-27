@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation';
 import { requireUser } from '@/lib/auth';
-import { github } from '@/lib/github';
+import { github, githubAll } from '@/lib/github';
 import { installationToken, isAppMode, listAppInstallations, listInstallationRepos } from '@/lib/github-app';
 import { RepoListClient } from './RepoListClient';
 
@@ -17,7 +17,7 @@ async function withMapFlag(repos: Array<{ owner: string; repo: string }>, token:
   );
 }
 
-async function listRepos(accessToken: string | undefined): Promise<Repo[]> {
+async function listRepos(accessToken: string): Promise<Repo[]> {
   if (isAppMode()) {
     const perInstallation = await Promise.all(
       (await listAppInstallations()).map(async ({ installationId }) =>
@@ -27,20 +27,19 @@ async function listRepos(accessToken: string | undefined): Promise<Repo[]> {
     return perInstallation.flat();
   }
 
-  if (!accessToken) redirect('/auth/signin');
-  const res = await github('/user/repos?per_page=100&affiliation=owner,collaborator', accessToken, { cache: 'no-store' });
-  if (!res.ok) return [];
-  const repos: any[] = await res.json();
+  const repos = await githubAll<any>('/user/repos?affiliation=owner,collaborator', accessToken, 'GitHub repos list error');
   return withMapFlag(repos.map((r) => ({ owner: r.owner.login, repo: r.name })), accessToken);
 }
 
 export default async function Home() {
   const { session, token } = await requireUser();
+  // Outside the try below: redirect() works by throwing, and the catch would swallow it.
+  if (!isAppMode() && !token?.accessToken) redirect('/auth/signin');
 
   let repos: Repo[] = [];
   let error: string | null = null;
   try {
-    repos = await listRepos(token?.accessToken);
+    repos = await listRepos(token?.accessToken ?? '');
   } catch (err) {
     error = err instanceof Error ? err.message : 'Failed to load repositories';
     console.error('Repository loading error:', err);

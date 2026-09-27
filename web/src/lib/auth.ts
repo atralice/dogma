@@ -1,3 +1,4 @@
+import 'server-only';
 import { getServerSession, type NextAuthOptions } from 'next-auth';
 import { getToken } from 'next-auth/jwt';
 import GitHubProvider from 'next-auth/providers/github';
@@ -35,12 +36,20 @@ export const authOptions: NextAuthOptions = {
   secret: process.env.NEXTAUTH_SECRET,
 };
 
-/** The signed-in, allowlisted user's session and JWT. Redirects to sign-in without a session. */
-export async function requireUser() {
+/**
+ * The signed-in, allowlisted user's session and JWT. Without a session, redirects to sign-in and
+ * then back to `returnPath` (a same-origin path).
+ */
+export async function requireUser(returnPath?: string) {
   const session = await getServerSession(authOptions);
-  if (!session) redirect('/auth/signin');
+  if (!session) redirect(returnPath ? `/auth/signin?callbackUrl=${encodeURIComponent(returnPath)}` : '/auth/signin');
   const token = await getToken({ req: { cookies: await cookies() } as any, secret: process.env.NEXTAUTH_SECRET });
-  requireAllowedUser(token?.login as string | undefined);
+  try {
+    requireAllowedUser(token?.login);
+  } catch {
+    // e.g. a session whose login was removed from ALLOWED_GITHUB_LOGINS: same page NextAuth shows on refusal.
+    redirect('/auth/signin?error=AccessDenied');
+  }
   return { session, token };
 }
 
@@ -51,7 +60,7 @@ export async function requireRepoToken(owner: string, repo: string): Promise<str
     if (!(await isRepoInInstallation(owner, repo))) {
       throw new Error(`Repository ${owner}/${repo} is not in the GitHub App installation`);
     }
-    return createAppInstallationToken(owner);
+    return createAppInstallationToken(owner, repo);
   }
   if (!token?.accessToken) redirect('/auth/signin');
   return token.accessToken;

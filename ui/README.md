@@ -19,6 +19,7 @@ import { ThemeRoot, StatusGlyph, Criticality, SubjectId } from '@appmap/ui';
 
 - Wrap every app (or island) in `ThemeRoot`; `theme` is `dark` (default) or `light`. Nest another root to flip a subtree.
 - Load the fonts: [Geist and Geist Mono](https://fonts.google.com/specimen/Geist) (`wght@400;500;600`). The stacks fall back to system fonts.
+- The build is one `'use client'` module, so Next server components can render any component directly. Helpers like `parseSubject` or `matches` become client references there: call them from client components only.
 - The package ships **compiled**: `dist/index.js` plus one atomic stylesheet, `@appmap/ui/styles.css`. Apps don't need StyleX in their own build to use it.
 - Every component takes `xstyle` (StyleX overrides — last one wins), plus `className` and `style` for code that doesn't use StyleX.
 - React ≥ 19 is a peer dependency (components take `ref` as a plain prop); `@stylexjs/stylex` is a dependency (its tiny runtime merges styles).
