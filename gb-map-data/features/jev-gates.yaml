@@ -1,8 +1,0 @@
-id: jev-gates
-surface: control
-title: JEV Quality Gates
-what: Require user journey documentation and evidence before shipping critical features
-status: candidate
-owners: [atralice]
-zones: [docs]
-depends_on: []

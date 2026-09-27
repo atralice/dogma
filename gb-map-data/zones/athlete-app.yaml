@@ -1,5 +1,0 @@
-id: athlete-app
-kind: package
-title: Athlete app routes
-paths:
-  - src/app/(athlete)/**

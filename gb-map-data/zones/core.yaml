@@ -1,6 +1,0 @@
-id: core
-kind: package
-title: Core library
-paths:
-  - packages/core/**
-deps: []

@@ -1,8 +1,0 @@
-id: zone-model
-surface: map-authoring
-title: Zone Model
-what: Map technical components like packages, services and databases as zones
-status: building
-owners: [atralice]
-zones: [docs, map-files]
-depends_on: []

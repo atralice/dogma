@@ -1,5 +1,0 @@
-id: dashboard
-kind: package
-title: Dashboard library
-paths:
-  - src/lib/dashboard/**

@@ -1,9 +1,0 @@
-id: invite-onboarding
-surface: auth
-status: shipped
-title: Invite onboarding
-what: New users accept an invite link to create their account and join the system.
-zones:
-  - auth
-owners:
-  - atralice

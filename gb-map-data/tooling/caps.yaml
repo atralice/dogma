@@ -1,4 +1,0 @@
-roles:
-  product: [flows:read, map:ask, sentry:read]
-  junior: [flows:read, map:ask, aws:readonly, preview:deploy, sentry:read]
-  senior: [flows:read, map:ask, db:write, aws:readonly, preview:deploy, sentry:read]

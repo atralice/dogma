@@ -1,7 +1,0 @@
-id: payments
-kind: package
-title: Payments library
-paths:
-  - src/lib/payments/**
-deps:
-  - postgres

@@ -1,7 +1,0 @@
-id: repo-glance
-surface: mission-control
-title: Repo Glance
-what: See a repository at a glance with name, description, counts, in-flight features and surface grid
-status: candidate
-owners: [atralice]
-zones: [web, core]

@@ -1,5 +1,0 @@
-id: quality
-kind: package
-title: E2E tests
-paths:
-  - e2e/**

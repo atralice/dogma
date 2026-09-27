@@ -1,5 +1,0 @@
-id: workouts
-kind: package
-title: Workouts library
-paths:
-  - src/lib/workouts/**

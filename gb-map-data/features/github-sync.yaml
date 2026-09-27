@@ -1,8 +1,0 @@
-id: github-sync
-surface: integrations
-title: GitHub Sync
-what: Keep map data synchronized with pull requests, issues and commits in GitHub
-status: candidate
-owners: [atralice]
-zones: [github]
-depends_on: []

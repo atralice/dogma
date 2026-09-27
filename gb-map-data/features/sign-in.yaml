@@ -1,7 +1,0 @@
-id: sign-in
-surface: mission-control
-title: Sign In
-what: Authenticate via GitHub OAuth to access the dashboard
-status: shipped
-owners: [atralice]
-zones: [web]

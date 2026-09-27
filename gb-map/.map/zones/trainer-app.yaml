@@ -1,5 +1,0 @@
-id: trainer-app
-kind: package
-title: Trainer app routes
-paths:
-  - src/app/trainer/**

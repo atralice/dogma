@@ -1,7 +1,0 @@
-id: agent-pack
-surface: mission-control
-title: Agent Pack
-what: Copy a feature's context as markdown or JSON for an AI agent
-status: shipped
-owners: [atralice]
-zones: [web, core]

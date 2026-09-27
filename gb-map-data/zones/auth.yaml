@@ -1,6 +1,0 @@
-id: auth
-kind: package
-title: Auth library and middleware
-paths:
-  - src/lib/auth/**
-  - src/middleware.ts

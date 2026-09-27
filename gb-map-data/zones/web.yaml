@@ -1,6 +1,0 @@
-id: web
-kind: service
-title: Web dashboard
-paths:
-  - web/**
-deps: [core, ui]
