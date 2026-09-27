@@ -1,3 +1,4 @@
+import { Callout } from '@appmap/ui';
 import { requireRepoToken } from '@/lib/auth';
 import { loadMapFromGitHub } from '@/lib/map-service';
 import { mapStatus } from '@/lib/map-status';
@@ -9,8 +10,21 @@ export default async function RepoPage({ params }: { params: Promise<{ owner: st
   const { owner, repo } = await params;
   const { map, warnings } = await loadMapFromGitHub(owner, repo, await requireRepoToken(owner, repo));
 
-  if (mapStatus(map) === 'missing') {
+  const status = mapStatus(map);
+  if (status.kind === 'missing') {
     return <EmptyMapState owner={owner} repo={repo} />;
+  }
+  if (status.kind === 'error') {
+    return (
+      <div>
+        <RepoHeader owner={owner} repo={repo} />
+        <main style={{ maxWidth: '900px', margin: '0 auto', padding: '32px 24px' }}>
+          <Callout tone="crit" title="Couldn't load .map/appmap.yaml" role="alert">
+            {status.message}
+          </Callout>
+        </main>
+      </div>
+    );
   }
 
   const mapData = {
