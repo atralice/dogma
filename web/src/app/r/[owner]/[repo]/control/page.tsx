@@ -3,6 +3,7 @@ import { mapStatus } from '@/lib/map-status';
 import { RepoHeader } from '../RepoHeader';
 import ControlView from './ControlView';
 import { Text } from '@appmap/ui';
+import { getWhoOwns } from '@/lib/actions';
 
 export default async function ControlPage({ 
   params,
@@ -35,10 +36,19 @@ export default async function ControlPage({
     criticality: map.criticality,
   };
 
+  // Fetch whoowns on server if subject is provided
+  const initialWhoOwnsResult = subject ? await getWhoOwns(owner, repo, subject) : null;
+
   return (
     <div>
       <RepoHeader owner={owner} repo={repo} config={map.config} />
-      <ControlView owner={owner} repo={repo} mapData={mapData} initialSubject={subject} />
+      <ControlView 
+        owner={owner} 
+        repo={repo} 
+        mapData={mapData} 
+        initialSubject={subject} 
+        initialWhoOwnsResult={initialWhoOwnsResult}
+      />
     </div>
   );
 }

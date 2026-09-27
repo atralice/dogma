@@ -82,15 +82,16 @@ export default function GlanceView({ owner, repo, glance }: Props) {
             {glance.totals.parked}
           </Text>
         </div>
-        {glance.totals.deprecatedHidden > 0 && (
-          <div style={{ padding: '16px', border: '1px solid var(--border-default)', borderRadius: '8px', minWidth: '140px' }}>
-            <Text as="div" variant="small" tone="muted">Deprecated hidden</Text>
-            <Text as="div" variant="heading" style={{ fontSize: '24px', marginTop: '4px' }}>
-              {glance.totals.deprecatedHidden}
-            </Text>
-          </div>
-        )}
       </div>
+
+      {/* Deprecated note */}
+      {glance.totals.deprecatedHidden > 0 && (
+        <div style={{ marginBottom: '16px' }}>
+          <Text as="p" variant="small" tone="faint">
+            {glance.totals.deprecatedHidden} deprecated feature{glance.totals.deprecatedHidden === 1 ? '' : 's'} hidden
+          </Text>
+        </div>
+      )}
 
       {/* Warnings */}
       {glance.warnings.length > 0 && (
@@ -220,12 +221,23 @@ export default function GlanceView({ owner, repo, glance }: Props) {
                         </div>
                         <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
                           {surface.features.slice(0, 3).map((feature) => (
-                            <div key={feature.id} style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+                            <Link
+                              key={feature.id}
+                              href={`${basePath}/f/${feature.id}`}
+                              onClick={(e) => e.stopPropagation()}
+                              style={{
+                                display: 'flex',
+                                alignItems: 'center',
+                                gap: '8px',
+                                textDecoration: 'none',
+                                color: 'inherit',
+                              }}
+                            >
                               <StatusBadge status={feature.status} />
                               <Text variant="small" style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                                 {feature.title}
                               </Text>
-                            </div>
+                            </Link>
                           ))}
                           {surface.features.length > 3 && (
                             <Text variant="small" tone="faint">

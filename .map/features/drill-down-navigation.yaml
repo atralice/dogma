@@ -2,6 +2,6 @@ id: drill-down-navigation
 surface: mission-control
 title: Drill-down Navigation
 what: Navigate from repo to surface to feature with dedicated URLs
-status: candidate
+status: building
 owners: [atralice]
 zones: [web]

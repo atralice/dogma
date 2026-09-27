@@ -104,7 +104,7 @@ describe('buildGlance', () => {
     assert.strictEqual(glance.totals.deprecatedHidden, 1);
   });
 
-  test('deprecated surfaces are hidden', () => {
+  test('deprecated surfaces are hidden and their features excluded from totals', () => {
     const map: AppMap = {
       config: baseConfig,
       surfaces: [
@@ -112,8 +112,9 @@ describe('buildGlance', () => {
         { file: 's/d.yaml', data: createSurface('d', 'Deprecated', 'deprecated') },
       ],
       features: [
-        { file: 'f/1.yaml', data: createFeature('1', 'a', 'shipped') },
-        { file: 'f/2.yaml', data: createFeature('2', 'd', 'shipped') },
+        { file: 'f/1.yaml', data: createFeature('1', 'a', 'shipped', 'Active Feature') },
+        { file: 'f/2.yaml', data: createFeature('2', 'd', 'shipped', 'Hidden Feature') },
+        { file: 'f/3.yaml', data: createFeature('3', 'd', 'building', 'In Flight Hidden') },
       ],
       zones: [],
       decisions: [],
@@ -122,9 +123,17 @@ describe('buildGlance', () => {
       errors: [],
     };
     const glance = buildGlance(map, []);
+    // Surfaces: only active surface is counted
     assert.strictEqual(glance.totals.surfaces, 1);
     assert.strictEqual(glance.surfaces.length, 1);
     assert.strictEqual(glance.surfaces[0].id, 'a');
+    // Features: only feature on active surface is counted
+    assert.strictEqual(glance.totals.features, 1);
+    assert.strictEqual(glance.totals.shipped, 1);
+    assert.strictEqual(glance.totals.inFlight, 0);
+    assert.strictEqual(glance.totals.deprecatedHidden, 2);
+    // In-flight list should not include feature on deprecated surface
+    assert.strictEqual(glance.inFlight.length, 0);
   });
 
   test('in-flight list contains only building features', () => {
@@ -389,6 +398,46 @@ describe('buildFeatureView', () => {
     };
     const view = buildFeatureView(map, '1', [], [], []);
     assert.strictEqual(view!.reach, undefined);
+  });
+
+  test('resolves owners from ownership.yaml', () => {
+    const map: AppMap = {
+      config: baseConfig,
+      surfaces: [
+        { file: 's/a.yaml', data: createSurface('a', 'Surface A') },
+      ],
+      features: [
+        { file: 'f/1.yaml', data: createFeature('1', 'a', 'shipped') },
+      ],
+      zones: [],
+      decisions: [],
+      ownership: [
+        { subject: 'feature:1', owners: ['bob', 'charlie'] },
+      ],
+      criticality: [],
+      errors: [],
+    };
+    const view = buildFeatureView(map, '1', map.ownership, [], []);
+    assert.deepStrictEqual(view!.owners, ['bob', 'charlie']);
+  });
+
+  test('falls back to feature file owners when not in ownership.yaml', () => {
+    const map: AppMap = {
+      config: baseConfig,
+      surfaces: [
+        { file: 's/a.yaml', data: createSurface('a', 'Surface A') },
+      ],
+      features: [
+        { file: 'f/1.yaml', data: createFeature('1', 'a', 'shipped') },
+      ],
+      zones: [],
+      decisions: [],
+      ownership: [],
+      criticality: [],
+      errors: [],
+    };
+    const view = buildFeatureView(map, '1', [], [], []);
+    assert.deepStrictEqual(view!.owners, ['alice']);
   });
 });
 

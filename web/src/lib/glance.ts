@@ -132,12 +132,17 @@ function sortFeatures<T extends { title: string; status: DisplayStatus }>(featur
 export function buildGlance(map: AppMap, warnings: string[]): GlanceView {
   const viewWarnings: string[] = [];
   
-  // Count deprecated features
-  const deprecatedCount = map.features.filter(f => f.data.status === 'deprecated').length;
-  
-  // Filter out deprecated features and surfaces
+  // Filter out deprecated surfaces
   const activeSurfaces = map.surfaces.filter(s => s.data.status !== 'deprecated');
-  const activeFeatures = map.features.filter(f => f.data.status !== 'deprecated');
+  const activeSurfaceIds = new Set(activeSurfaces.map(s => s.data.id));
+  
+  // Filter out deprecated features AND features on deprecated surfaces
+  const activeFeatures = map.features.filter(f => 
+    f.data.status !== 'deprecated' && activeSurfaceIds.has(f.data.surface)
+  );
+  
+  // Count deprecated features (including those on deprecated surfaces)
+  const deprecatedCount = map.features.length - activeFeatures.length;
   
   // Map features with display status
   const featuresWithStatus = activeFeatures.map(f => {
@@ -190,6 +195,11 @@ export function buildGlance(map: AppMap, warnings: string[]): GlanceView {
       },
       features: sorted,
     };
+  }).sort((a, b) => {
+    // Sort surfaces by feature count descending, then by title ascending
+    const countDiff = b.counts.total - a.counts.total;
+    if (countDiff !== 0) return countDiff;
+    return a.title.localeCompare(b.title);
   });
   
   return {
@@ -262,6 +272,10 @@ export function buildFeatureView(
   const surface = map.surfaces.find(s => s.data.id === feature.data.surface);
   const crit = criticality.find(c => c.subject === `feature:${featureId}`);
   
+  // Resolve owners: first from ownership.yaml, then fall back to feature file
+  const ownershipEntry = ownership.find(o => o.subject === `feature:${featureId}`);
+  const owners = ownershipEntry ? ownershipEntry.owners : feature.data.owners;
+  
   const featureZones = feature.data.zones || [];
   const zones = featureZones
     .map(zoneId => {
@@ -288,7 +302,7 @@ export function buildFeatureView(
     status,
     surfaceId: feature.data.surface,
     surfaceTitle: surface?.data.title || feature.data.surface,
-    owners: feature.data.owners,
+    owners,
     criticality: crit?.level,
     zones,
     dependsOn: feature.data.depends_on || [],

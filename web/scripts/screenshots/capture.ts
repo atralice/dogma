@@ -1,39 +1,61 @@
 import { chromium } from 'playwright';
-import { readdirSync, copyFileSync, mkdirSync } from 'fs';
-import { join } from 'path';
+import { readdirSync, copyFileSync, mkdirSync, existsSync } from 'fs';
+import { join, resolve } from 'path';
 
-const htmlDir = '/tmp/screenshots-html';
-const outDir = '/workspace/docs/screenshots';
+// Find the monorepo root (where package.json has workspaces)
+const cwd = process.cwd();
+const projectRoot = cwd.endsWith('/web') ? resolve(cwd, '..') : cwd;
+const htmlDir = process.env.TEMP_DIR || join(projectRoot, 'web/.screenshots/html');
+const outDir = process.env.OUTPUT_DIR || join(projectRoot, 'docs/screenshots');
 const artifactsDir = '/opt/cursor/artifacts';
 
 async function captureScreenshots() {
-  mkdirSync(outDir, { recursive: true });
-  mkdirSync(artifactsDir, { recursive: true });
+  try {
+    if (!existsSync(htmlDir)) {
+      console.error(`Error: HTML directory not found: ${htmlDir}`);
+      process.exit(1);
+    }
 
-  const browser = await chromium.launch();
-  const context = await browser.newContext({
-    viewport: { width: 1280, height: 1024 },
-    colorScheme: 'dark',
-  });
-  const page = await context.newPage();
+    mkdirSync(outDir, { recursive: true });
+    mkdirSync(artifactsDir, { recursive: true });
 
-  const files = readdirSync(htmlDir).filter(f => f.endsWith('.html'));
-  
-  for (const file of files) {
-    const htmlPath = join(htmlDir, file);
-    const pngName = file.replace('.html', '.png');
-    const pngPath = join(outDir, pngName);
+    const browser = await chromium.launch();
+    const context = await browser.newContext({
+      viewport: { width: 1280, height: 1024 },
+      colorScheme: 'dark',
+    });
+    const page = await context.newPage();
+
+    const files = readdirSync(htmlDir).filter(f => f.endsWith('.html'));
     
-    console.log(`Capturing ${pngName}...`);
-    await page.goto(`file://${htmlPath}`);
-    await page.screenshot({ path: pngPath, fullPage: true });
+    if (files.length === 0) {
+      console.error(`Error: No HTML files found in ${htmlDir}`);
+      await browser.close();
+      process.exit(1);
+    }
     
-    // Copy to artifacts
-    copyFileSync(pngPath, join(artifactsDir, pngName));
+    for (const file of files) {
+      const htmlPath = join(htmlDir, file);
+      const pngName = file.replace('.html', '.png');
+      const pngPath = join(outDir, pngName);
+      
+      console.log(`Capturing ${pngName}...`);
+      await page.goto(`file://${htmlPath}`);
+      await page.screenshot({ path: pngPath, fullPage: true });
+      
+      // Copy to artifacts
+      copyFileSync(pngPath, join(artifactsDir, pngName));
+    }
+
+    await browser.close();
+    console.log(`Screenshots saved to ${outDir} and ${artifactsDir}`);
+  } catch (error) {
+    console.error('Error during screenshot capture:', error);
+    process.exit(1);
   }
-
-  await browser.close();
-  console.log(`Screenshots saved to ${outDir} and ${artifactsDir}`);
 }
 
-captureScreenshots().catch(console.error);
+captureScreenshots().catch((error) => {
+  console.error('Fatal error:', error);
+  process.exit(1);
+});

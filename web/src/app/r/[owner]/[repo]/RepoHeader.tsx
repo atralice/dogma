@@ -13,11 +13,21 @@ export function RepoHeader({ owner, repo, config }: { owner: string; repo: strin
   const isImplementation = pathname.startsWith(`${basePath}/implementation`) || pathname.startsWith(`${basePath}/z/`);
   const isControl = pathname.startsWith(`${basePath}/control`);
   
+  const appName = config?.name || `${owner}/${repo}`;
+  const repoPath = config?.name ? `${owner}/${repo}` : undefined;
+  
   return (
     <>
       <AppBar>
         <Wordmark />
-        <RepoCrumb repo={config?.name || `${owner}/${repo}`} />
+        {repoPath ? (
+          <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', minWidth: 0 }}>
+            <RepoCrumb repo={appName} />
+            <Text variant="small" tone="faint" style={{ fontSize: '12px' }}>{repoPath}</Text>
+          </div>
+        ) : (
+          <RepoCrumb repo={appName} />
+        )}
         <LinkButton as={Link} href="/" variant="ghost" size="sm">← Back to repos</LinkButton>
       </AppBar>
       {config && (

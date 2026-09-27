@@ -1,5 +1,5 @@
 import { readFileSync, writeFileSync, mkdirSync } from 'fs';
-import { join } from 'path';
+import { join, resolve } from 'path';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { loadMap } from '@appmap/core';
 import type { AppMap } from '@appmap/core';
@@ -13,13 +13,17 @@ import { setPath } from './stubs/navigation';
 
 const GB_MAP_DIR = process.env.GB_MAP_DIR;
 if (!GB_MAP_DIR) {
-  throw new Error('GB_MAP_DIR environment variable is required');
+  console.error('Error: GB_MAP_DIR environment variable is required');
+  console.error('Usage: GB_MAP_DIR=/path/to/map OUTPUT_DIR=/path/to/output npm run screenshots');
+  process.exit(1);
 }
 const gbMapDir: string = GB_MAP_DIR;
 
-// When bundled, __dirname will be the temp dir, so use a fixed path
-const projectRoot = '/workspace';
-const tempDir = '/tmp/screenshots-html';
+// Find the monorepo root (where package.json has workspaces)
+const cwd = process.cwd();
+const projectRoot = cwd.endsWith('/web') ? resolve(cwd, '..') : cwd;
+const appmapDir = join(projectRoot, '.map');
+const tempDir = process.env.TEMP_DIR || join(projectRoot, 'web/.screenshots/html');
 
 // VirtualFS implementation
 class DiskFS {
@@ -45,8 +49,8 @@ class DiskFS {
 }
 
 function wrapInHTML(content: string, title: string, extraBody?: string): string {
-  const uiCss = readFileSync('/workspace/ui/dist/styles.css', 'utf-8');
-  const resetCss = readFileSync('/workspace/web/src/app/reset.css', 'utf-8');
+  const uiCss = readFileSync(join(projectRoot, 'ui/dist/styles.css'), 'utf-8');
+  const resetCss = readFileSync(join(projectRoot, 'web/src/app/reset.css'), 'utf-8');
   
   return `<!DOCTYPE html>
 <html lang="en" data-theme="dark" style="color-scheme: dark;">
@@ -67,45 +71,49 @@ function wrapInHTML(content: string, title: string, extraBody?: string): string 
 }
 
 async function main() {
-  mkdirSync(tempDir, { recursive: true });
+  try {
+    mkdirSync(tempDir, { recursive: true });
 
-  console.log('Loading maps...');
-  const appmapFs = new DiskFS('/workspace/.map');
-  const appmapMap = await loadMap(appmapFs, '.');
-  
-  const gbFs = new DiskFS(gbMapDir);
-  const gbMap = await loadMap(gbFs, '.');
+    console.log('Loading maps...');
+    const appmapFs = new DiskFS(appmapDir);
+    const appmapMap = await loadMap(appmapFs, '.');
+    
+    const gbFs = new DiskFS(gbMapDir);
+    const gbMap = await loadMap(gbFs, '.');
 
-  const gbGlance = buildGlance(gbMap, []);
-  console.log(`GB totals: ${gbGlance.totals.surfaces} surfaces, ${gbGlance.totals.features} features (${gbGlance.totals.shipped} shipped, ${gbGlance.totals.inFlight} in flight, ${gbGlance.totals.parked} parked)`);
+    const gbGlance = buildGlance(gbMap, []);
+    console.log(`GB totals: ${gbGlance.totals.surfaces} surfaces, ${gbGlance.totals.features} features (${gbGlance.totals.shipped} shipped, ${gbGlance.totals.inFlight} in flight, ${gbGlance.totals.parked} parked)`);
 
-  // 1. GB home
-  console.log('Rendering GB home...');
-  setPath('/r/atralice/gb');
-  const gbHomeContent = renderToStaticMarkup(
-    <>
-      <RepoHeader owner="atralice" repo="gb" config={gbMap.config} />
-      <GlanceView owner="atralice" repo="gb" glance={gbGlance} />
-    </>
-  );
-  writeFileSync(join(tempDir, 'gb-home.html'), wrapInHTML(gbHomeContent, 'Bloc - Mission Control'));
+    // 1. GB home
+    console.log('Rendering GB home...');
+    setPath('/r/atralice/gb');
+    const gbHomeContent = renderToStaticMarkup(
+      <>
+        <RepoHeader owner="atralice" repo="gb" config={gbMap.config} />
+        <GlanceView owner="atralice" repo="gb" glance={gbGlance} />
+      </>
+    );
+    writeFileSync(join(tempDir, 'gb-home.html'), wrapInHTML(gbHomeContent, 'Bloc - Mission Control'));
 
-  // 2. Appmap home
-  console.log('Rendering appmap home...');
-  const appmapGlance = buildGlance(appmapMap, []);
-  setPath('/r/atralice/appmap');
-  const appmapHomeContent = renderToStaticMarkup(
-    <>
-      <RepoHeader owner="atralice" repo="appmap" config={appmapMap.config} />
-      <GlanceView owner="atralice" repo="appmap" glance={appmapGlance} />
-    </>
-  );
-  writeFileSync(join(tempDir, 'appmap-home.html'), wrapInHTML(appmapHomeContent, 'appmap - Mission Control'));
+    // 2. Appmap home
+    console.log('Rendering appmap home...');
+    const appmapGlance = buildGlance(appmapMap, []);
+    setPath('/r/atralice/appmap');
+    const appmapHomeContent = renderToStaticMarkup(
+      <>
+        <RepoHeader owner="atralice" repo="appmap" config={appmapMap.config} />
+        <GlanceView owner="atralice" repo="appmap" glance={appmapGlance} />
+      </>
+    );
+    writeFileSync(join(tempDir, 'appmap-home.html'), wrapInHTML(appmapHomeContent, 'appmap - Mission Control'));
 
-  // 3. GB Admin surface
-  console.log('Rendering GB Admin surface...');
-  const adminSurface = buildSurfaceView(gbMap, 'admin', gbMap.criticality);
-  if (adminSurface) {
+    // 3. GB Admin surface
+    console.log('Rendering GB Admin surface...');
+    const adminSurface = buildSurfaceView(gbMap, 'admin', gbMap.criticality);
+    if (!adminSurface) {
+      console.error('Error: Could not build admin surface view');
+      process.exit(1);
+    }
     setPath('/r/atralice/gb/s/admin');
     const adminContent = renderToStaticMarkup(
       <>
@@ -114,12 +122,14 @@ async function main() {
       </>
     );
     writeFileSync(join(tempDir, 'gb-admin-surface.html'), wrapInHTML(adminContent, 'Admin - Bloc'));
-  }
 
-  // 4. GB feature page
-  console.log('Rendering GB feature page...');
-  const gbFeature = gbMap.features[0];
-  if (gbFeature) {
+    // 4. GB feature page
+    console.log('Rendering GB feature page...');
+    const gbFeature = gbMap.features[0];
+    if (!gbFeature) {
+      console.error('Error: No features found in GB map');
+      process.exit(1);
+    }
     const featureView = buildFeatureView(
       gbMap,
       gbFeature.data.id,
@@ -127,21 +137,24 @@ async function main() {
       gbMap.criticality,
       gbMap.decisions.map((d: any) => d.data)
     );
-    if (featureView) {
-      setPath(`/r/atralice/gb/f/${gbFeature.data.id}`);
-      const featureContent = renderToStaticMarkup(
-        <>
-          <RepoHeader owner="atralice" repo="gb" config={gbMap.config} />
-          <FeatureView owner="atralice" repo="gb" feature={featureView} />
-        </>
-      );
-      writeFileSync(join(tempDir, 'gb-feature.html'), wrapInHTML(featureContent, `${featureView.title} - Bloc`));
+    if (!featureView) {
+      console.error(`Error: Could not build feature view for ${gbFeature.data.id}`);
+      process.exit(1);
+    }
+    setPath(`/r/atralice/gb/f/${gbFeature.data.id}`);
+    const featureContent = renderToStaticMarkup(
+      <>
+        <RepoHeader owner="atralice" repo="gb" config={gbMap.config} />
+        <FeatureView owner="atralice" repo="gb" feature={featureView} />
+      </>
+    );
+    writeFileSync(join(tempDir, 'gb-feature.html'), wrapInHTML(featureContent, `${featureView.title} - Bloc`));
 
-      // 5. Agent pack modal (render modal overlay HTML directly)
-      console.log('Rendering agent pack modal...');
-      const mockPackMarkdown = `# Feature: ${gbFeature.data.title}\n\n**ID:** feature:${gbFeature.data.id}\n**Surface:** ${gbFeature.data.surface}\n**Status:** ${gbFeature.data.status}\n\n## What\n${gbFeature.data.what}\n\n${gbFeature.data.why ? `## Why\n${gbFeature.data.why}\n\n` : ''}## Zones\n${gbFeature.data.zones?.map(z => `- ${z}`).join('\n') || 'None'}`;
-      
-      const modalOverlay = `
+    // 5. Agent pack modal (render modal overlay HTML directly)
+    console.log('Rendering agent pack modal...');
+    const mockPackMarkdown = `# Feature: ${gbFeature.data.title}\n\n**ID:** feature:${gbFeature.data.id}\n**Surface:** ${gbFeature.data.surface}\n**Status:** ${gbFeature.data.status}\n\n## What\n${gbFeature.data.what}\n\n${gbFeature.data.why ? `## Why\n${gbFeature.data.why}\n\n` : ''}## Zones\n${gbFeature.data.zones?.map(z => `- ${z}`).join('\n') || 'None'}`;
+    
+    const modalOverlay = `
 <dialog open style="box-sizing: border-box; max-height: calc(100vh - 64px); margin-top: 12vh; margin-inline: auto; margin-bottom: auto; padding: 0; overflow: hidden; border-width: 0; border-radius: 8px; background-color: var(--bg-panel); color: var(--text-default); box-shadow: 0 24px 48px rgba(0,0,0,0.4); font-family: Geist, Helvetica Neue, system-ui, sans-serif; font-size: 14px; line-height: 21px; width: min(800px, calc(100vw - 32px)); position: fixed; z-index: 100;">
   <div style="display: flex; flex-direction: column; max-height: inherit;">
     <header style="display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 16px 16px 12px 24px;">
@@ -160,15 +173,16 @@ async function main() {
   </div>
 </dialog>
 <div style="position: fixed; inset: 0; background-color: rgba(0,0,0,0.6); z-index: 99;"></div>`;
-      
-      writeFileSync(join(tempDir, 'agent-pack-modal.html'), wrapInHTML(featureContent, `Agent Pack - ${featureView.title}`, modalOverlay));
-    }
-  }
+    
+    writeFileSync(join(tempDir, 'agent-pack-modal.html'), wrapInHTML(featureContent, `Agent Pack - ${featureView.title}`, modalOverlay));
 
-  // 6. GB zone page (admin-app)
-  console.log('Rendering GB zone page (admin-app)...');
-  const zoneView = buildZoneView(gbMap, 'admin-app');
-  if (zoneView) {
+    // 6. GB zone page (admin-app)
+    console.log('Rendering GB zone page (admin-app)...');
+    const zoneView = buildZoneView(gbMap, 'admin-app');
+    if (!zoneView) {
+      console.error('Error: Could not build zone view for admin-app');
+      process.exit(1);
+    }
     console.log(`Zone ${zoneView.title}: ${zoneView.usedByFeatures.length} features`);
     console.log(`Feature IDs: ${zoneView.usedByFeatures.map(f => f.id).join(', ')}`);
     
@@ -180,10 +194,43 @@ async function main() {
       </>
     );
     writeFileSync(join(tempDir, 'gb-zone.html'), wrapInHTML(zoneContent, `${zoneView.title} - Bloc`));
-  }
 
-  console.log(`\nHTML files written to ${tempDir}`);
-  console.log('Ready for Playwright screenshot capture');
+    // 7. GB Workout Day feature
+    console.log('Rendering GB Workout Day feature...');
+    const workoutFeature = gbMap.features.find(f => f.data.id === 'workout-day');
+    if (!workoutFeature) {
+      console.error('Error: Workout Day feature not found');
+      process.exit(1);
+    }
+    const workoutFeatureView = buildFeatureView(
+      gbMap,
+      workoutFeature.data.id,
+      gbMap.ownership,
+      gbMap.criticality,
+      gbMap.decisions.map((d: any) => d.data)
+    );
+    if (!workoutFeatureView) {
+      console.error('Error: Could not build workout day feature view');
+      process.exit(1);
+    }
+    setPath(`/r/atralice/gb/f/${workoutFeature.data.id}`);
+    const workoutContent = renderToStaticMarkup(
+      <>
+        <RepoHeader owner="atralice" repo="gb" config={gbMap.config} />
+        <FeatureView owner="atralice" repo="gb" feature={workoutFeatureView} />
+      </>
+    );
+    writeFileSync(join(tempDir, 'gb-feature-workout-day.html'), wrapInHTML(workoutContent, `${workoutFeatureView.title} - Bloc`));
+
+    console.log(`\nHTML files written to ${tempDir}`);
+    console.log('Ready for Playwright screenshot capture');
+  } catch (error) {
+    console.error('Error during screenshot generation:', error);
+    process.exit(1);
+  }
 }
 
-main().catch(console.error);
+main().catch((error) => {
+  console.error('Fatal error:', error);
+  process.exit(1);
+});

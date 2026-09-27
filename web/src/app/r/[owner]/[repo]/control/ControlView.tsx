@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { 
   Panel, 
@@ -30,6 +30,7 @@ interface Props {
   repo: string;
   mapData: MapData;
   initialSubject?: string;
+  initialWhoOwnsResult?: CopyResult | null;
 }
 
 interface CopyResult {
@@ -37,11 +38,19 @@ interface CopyResult {
   json: any;
 }
 
-export default function ControlView({ owner, repo, mapData, initialSubject }: Props) {
+export default function ControlView({ owner, repo, mapData, initialSubject, initialWhoOwnsResult }: Props) {
   const router = useRouter();
   const [selectedSubject, setSelectedSubject] = useState<string | null>(initialSubject || null);
-  const [whoOwnsResult, setWhoOwnsResult] = useState<CopyResult | null>(null);
+  const [whoOwnsResult, setWhoOwnsResult] = useState<CopyResult | null>(initialWhoOwnsResult || null);
   const [loading, setLoading] = useState(false);
+
+  // Update selection when initial subject changes
+  useEffect(() => {
+    if (initialSubject && initialSubject !== selectedSubject) {
+      setSelectedSubject(initialSubject);
+      setWhoOwnsResult(initialWhoOwnsResult || null);
+    }
+  }, [initialSubject, initialWhoOwnsResult]);
 
   const titleFor = (subject: string) => {
     const [type, id] = subject.split(':');
