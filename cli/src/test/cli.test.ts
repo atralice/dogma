@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
+import { spawnSync } from 'child_process';
 import { validate, pack, whoowns } from '../cli-adapter.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -119,9 +120,53 @@ test('validate - too long description warns', async () => {
   assert.ok(result.warnings.some(e => e.includes('description') && e.includes('160 characters')), 'Should warn about too long description');
 });
 
+test('validate - whitespace-only description detected', async () => {
+  const whitespaceDescDir = join(fixturesDir, 'whitespace-description');
+  const result = await validate(whitespaceDescDir);
+  
+  assert.ok(result.errors.length > 0, 'Expected validation errors');
+  assert.ok(result.errors.some(e => e.includes('description') && e.includes('non-empty string')), 'Should detect whitespace-only description');
+});
+
+test('validate - exactly 160 chars passes', async () => {
+  const desc160Dir = join(fixturesDir, 'description-160-chars');
+  const result = await validate(desc160Dir);
+  
+  assert.equal(result.errors.length, 0, 'Should have no errors for 160-char description');
+  assert.equal(result.warnings.length, 0, 'Should have no warnings for 160-char description');
+});
+
+test('validate - exactly 161 chars warns', async () => {
+  const desc161Dir = join(fixturesDir, 'description-161-chars');
+  const result = await validate(desc161Dir);
+  
+  assert.equal(result.errors.length, 0, 'Should have no errors for 161-char description');
+  assert.ok(result.warnings.length > 0, 'Expected validation warnings');
+  assert.ok(result.warnings.some(e => e.includes('description') && e.includes('160 characters')), 'Should warn about 161-char description');
+});
+
 test('validate - real seed (smoke test)', async () => {
   const result = await validate(workspaceRoot);
   assert.equal(result.errors.length, 0, `Expected no errors in real seed, got: ${result.errors.join('\n')}`);
+});
+
+test('validate CLI - too long description exits 0 with warning', () => {
+  const tooLongDescDir = join(fixturesDir, 'too-long-description');
+  const cliPath = join(__dirname, '..', 'index.js');
+  const proc = spawnSync('node', [cliPath, 'validate'], { cwd: tooLongDescDir, encoding: 'utf8' });
+  
+  assert.equal(proc.status, 0, 'Should exit 0 for warnings only');
+  assert.ok(proc.stderr.includes('warning:'), 'Should print warning to stderr');
+  assert.ok(proc.stderr.includes('160 characters'), 'Should mention character limit in warning');
+});
+
+test('validate CLI - empty description exits 1', () => {
+  const emptyDescDir = join(fixturesDir, 'empty-description');
+  const cliPath = join(__dirname, '..', 'index.js');
+  const proc = spawnSync('node', [cliPath, 'validate'], { cwd: emptyDescDir, encoding: 'utf8' });
+  
+  assert.equal(proc.status, 1, 'Should exit 1 for errors');
+  assert.ok(proc.stderr.includes('description'), 'Should report description error');
 });
 
 test('pack - valid fixture feature', async () => {

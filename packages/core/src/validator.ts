@@ -53,7 +53,7 @@ export async function validate(map: AppMap, fs: VirtualFS, basePath: string = ''
   check(errors, '.map/appmap.yaml', 'name', !!config.name, 'missing required field');
   
   if (config.description !== undefined) {
-    if (typeof config.description !== 'string' || config.description === '') {
+    if (typeof config.description !== 'string' || config.description.trim() === '') {
       check(errors, '.map/appmap.yaml', 'description', false, 'must be a non-empty string');
     } else if (config.description.length > 160) {
       warnings.push('.map/appmap.yaml [description]: longer than 160 characters (should be one sentence)');
