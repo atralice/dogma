@@ -1,0 +1,7 @@
+id: repo-glance
+surface: mission-control
+title: Repo Glance
+what: View a repository's surfaces, features, zones and validation status
+status: shipped
+owners: [atralice]
+zones: [web, core]

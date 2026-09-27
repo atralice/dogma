@@ -86,6 +86,36 @@ test('validate - pattern refs validated', async () => {
   assert.ok(!errors.some(e => e.includes('unknown pattern "existing"')), 'Should not error on existing pattern');
 });
 
+test('validate - valid description passes', async () => {
+  const validDescDir = join(fixturesDir, 'valid-description');
+  const errors = await validate(validDescDir);
+  assert.equal(errors.length, 0, `Expected no errors for valid description, got: ${errors.join('\n')}`);
+});
+
+test('validate - empty description detected', async () => {
+  const emptyDescDir = join(fixturesDir, 'empty-description');
+  const errors = await validate(emptyDescDir);
+  
+  assert.ok(errors.length > 0, 'Expected validation errors');
+  assert.ok(errors.some(e => e.includes('description') && e.includes('non-empty string')), 'Should detect empty description');
+});
+
+test('validate - non-string description detected', async () => {
+  const nonStringDescDir = join(fixturesDir, 'non-string-description');
+  const errors = await validate(nonStringDescDir);
+  
+  assert.ok(errors.length > 0, 'Expected validation errors');
+  assert.ok(errors.some(e => e.includes('description') && e.includes('non-empty string')), 'Should detect non-string description');
+});
+
+test('validate - too long description warns', async () => {
+  const tooLongDescDir = join(fixturesDir, 'too-long-description');
+  const errors = await validate(tooLongDescDir);
+  
+  assert.ok(errors.length > 0, 'Expected validation warnings');
+  assert.ok(errors.some(e => e.includes('description') && e.includes('160 characters')), 'Should warn about too long description');
+});
+
 test('validate - real seed (smoke test)', async () => {
   const errors = await validate(workspaceRoot);
   assert.equal(errors.length, 0, `Expected no errors in real seed, got: ${errors.join('\n')}`);

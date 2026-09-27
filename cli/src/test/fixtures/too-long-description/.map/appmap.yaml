@@ -1,0 +1,3 @@
+schema_version: 3
+name: too-long-description-fixture
+description: This is a very long description that exceeds the 160 character limit and should trigger a warning because the description field should be kept to one sentence and not be overly verbose or detailed or lengthy

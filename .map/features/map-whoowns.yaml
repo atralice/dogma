@@ -1,8 +1,8 @@
 id: map-whoowns
 surface: cli
 title: Map WhoOwns
-what: CLI command to show ownership and coverage for a given subject
-status: candidate
+what: Look up who owns a feature, surface or zone and see its criticality level
+status: shipped
 owners: [atralice]
 zones: [cli, map-files]
 depends_on: []

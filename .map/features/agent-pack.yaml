@@ -1,0 +1,7 @@
+id: agent-pack
+surface: mission-control
+title: Agent Pack
+what: Copy feature, surface or zone context as markdown or JSON for agents
+status: shipped
+owners: [atralice]
+zones: [web, core]

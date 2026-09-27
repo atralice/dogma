@@ -20,3 +20,19 @@
   level: critical
 - subject: zone:github
   level: standard
+- subject: feature:repo-glance
+  level: critical
+- subject: feature:drill-down-navigation
+  level: standard
+- subject: feature:agent-pack
+  level: critical
+- subject: feature:sign-in
+  level: critical
+- subject: feature:allowlist
+  level: critical
+- subject: zone:web
+  level: critical
+- subject: zone:ui
+  level: standard
+- subject: zone:core
+  level: critical
