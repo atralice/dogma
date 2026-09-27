@@ -10,7 +10,7 @@ import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { chromium } from 'playwright';
-import { loadMap } from '@appmap/core';
+import { loadMap, type VirtualFS } from '@appmap/core';
 import { buildGlance, buildSurfaceView, buildFeatureView, buildZoneView } from '../src/lib/glance';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -19,12 +19,14 @@ const screenshotDir = join(projectRoot, 'docs/screenshots');
 const artifactDir = '/opt/cursor/artifacts';
 
 // Simple in-memory FS for loading maps from disk
-class DiskFS {
-  constructor(basePath) {
+class DiskFS implements VirtualFS {
+  private basePath: string;
+
+  constructor(basePath: string) {
     this.basePath = basePath;
   }
 
-  async readFile(path) {
+  async readFile(path: string): Promise<string | null> {
     try {
       const fullPath = join(this.basePath, path);
       return readFileSync(fullPath, 'utf-8');
@@ -33,7 +35,7 @@ class DiskFS {
     }
   }
 
-  async exists(path) {
+  async exists(path: string): Promise<boolean> {
     try {
       const fullPath = join(this.basePath, path);
       readFileSync(fullPath);
@@ -43,7 +45,7 @@ class DiskFS {
     }
   }
 
-  async readDir(path) {
+  async readDir(path: string): Promise<string[]> {
     try {
       const fullPath = join(this.basePath, path);
       const { readdirSync } = await import('fs');
@@ -54,7 +56,7 @@ class DiskFS {
   }
 }
 
-async function captureScreenshot(html, cssPath, outputPath, width = 1200, height = 900) {
+async function captureScreenshot(html: string, cssPath: string, outputPath: string, width = 1200, height = 900) {
   const css = readFileSync(cssPath, 'utf-8');
   const fullHtml = `
     <!DOCTYPE html>

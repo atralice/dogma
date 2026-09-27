@@ -38,7 +38,7 @@ export default function SurfaceView({ owner, repo, surface }: Props) {
     { 
       key: 'title', 
       header: 'Feature', 
-      render: (f) => (
+      render: (f: typeof surface.features[0]) => (
         <Link href={`${basePath}/f/${f.id}`} style={{ textDecoration: 'none', color: 'inherit', fontWeight: 600 }}>
           {f.title}
         </Link>
@@ -47,24 +47,24 @@ export default function SurfaceView({ owner, repo, surface }: Props) {
     { 
       key: 'what', 
       header: 'Description', 
-      render: (f) => <Text tone="muted">{f.what || 'No description yet'}</Text>,
+      render: (f: typeof surface.features[0]) => <Text tone="muted">{f.what || 'No description yet'}</Text>,
     },
     { 
       key: 'status', 
       header: 'Status', 
-      render: (f) => <StatusBadge status={f.status} />,
+      render: (f: typeof surface.features[0]) => <StatusBadge status={f.status} />,
     },
     {
       key: 'criticality',
       header: 'Criticality',
-      render: (f) => f.criticality ? <Criticality level={f.criticality} /> : <Text variant="small" tone="faint">—</Text>,
+      render: (f: typeof surface.features[0]) => f.criticality ? <Criticality level={f.criticality} /> : <Text variant="small" tone="faint">—</Text>,
     },
     { 
       key: 'owners', 
       header: 'Owners', 
-      render: (f) => (
+      render: (f: typeof surface.features[0]) => (
         <span style={{ display: 'inline-flex', gap: '8px' }}>
-          {f.owners.map((login) => <Owner key={login} login={login} />)}
+          {f.owners.map((login: string) => <Owner key={login} login={login} />)}
         </span>
       ),
     },

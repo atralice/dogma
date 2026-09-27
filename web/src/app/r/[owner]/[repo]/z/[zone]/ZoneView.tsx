@@ -90,15 +90,14 @@ export default function ZoneView({ owner, repo, zone }: Props) {
           <PanelBody>
             <List aria-label="Features using this zone">
               {zone.usedByFeatures.map((feature) => (
-                <ListItem
-                  key={feature.id}
-                  title={feature.title}
-                  sub={feature.surfaceTitle}
-                  meta={<StatusBadge status={feature.status} />}
-                  onClick={() => {}}
-                  as={Link}
-                  href={`${basePath}/f/${feature.id}`}
-                />
+                <Link key={feature.id} href={`${basePath}/f/${feature.id}`} style={{ textDecoration: 'none', color: 'inherit' }}>
+                  <ListItem
+                    title={feature.title}
+                    sub={feature.surfaceTitle}
+                    meta={<StatusBadge status={feature.status} />}
+                    onClick={() => {}}
+                  />
+                </Link>
               ))}
             </List>
           </PanelBody>

@@ -32,7 +32,7 @@ export default async function ImplementationPage({
     { 
       key: 'zone', 
       header: 'Zone', 
-      render: (z) => (
+      render: (z: Zone) => (
         <div>
           <Link href={`${basePath}/z/${z.id}`} style={{ textDecoration: 'none', color: 'inherit', fontWeight: 600 }}>
             {z.title}
@@ -46,14 +46,14 @@ export default async function ImplementationPage({
     { 
       key: 'kind', 
       header: 'Kind', 
-      render: (z) => <Tag>{z.kind}</Tag>,
+      render: (z: Zone) => <Tag>{z.kind}</Tag>,
     },
     {
       key: 'paths',
       header: 'Paths',
-      render: (z) => (
+      render: (z: Zone) => (
         <span style={{ display: 'inline-flex', flexWrap: 'wrap', gap: '4px' }}>
-          {z.paths?.slice(0, 3).map((path) => (
+          {z.paths?.slice(0, 3).map((path: string) => (
             <InlineCode key={path}>{path}</InlineCode>
           ))}
           {z.paths && z.paths.length > 3 && (
