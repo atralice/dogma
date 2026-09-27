@@ -44,7 +44,7 @@ class DiskFS {
   }
 }
 
-function wrapInHTML(content: string, title: string): string {
+function wrapInHTML(content: string, title: string, extraBody?: string): string {
   const uiCss = readFileSync('/workspace/ui/dist/styles.css', 'utf-8');
   const resetCss = readFileSync('/workspace/web/src/app/reset.css', 'utf-8');
   
@@ -60,8 +60,8 @@ function wrapInHTML(content: string, title: string): string {
   <style>${resetCss}</style>
   <style>${uiCss}</style>
 </head>
-<body>
-  ${content}
+<body style="font-family: Geist, Helvetica Neue, system-ui, sans-serif; font-size: 14px; line-height: 21px; color: var(--text-default); background-color: var(--bg-canvas); -webkit-font-smoothing: antialiased; -moz-osx-font-smoothing: grayscale;">
+  ${content}${extraBody || ''}
 </body>
 </html>`;
 }
@@ -136,11 +136,34 @@ async function main() {
         </>
       );
       writeFileSync(join(tempDir, 'gb-feature.html'), wrapInHTML(featureContent, `${featureView.title} - Bloc`));
+
+      // 5. Agent pack modal (render modal overlay HTML directly)
+      console.log('Rendering agent pack modal...');
+      const mockPackMarkdown = `# Feature: ${gbFeature.data.title}\n\n**ID:** feature:${gbFeature.data.id}\n**Surface:** ${gbFeature.data.surface}\n**Status:** ${gbFeature.data.status}\n\n## What\n${gbFeature.data.what}\n\n${gbFeature.data.why ? `## Why\n${gbFeature.data.why}\n\n` : ''}## Zones\n${gbFeature.data.zones?.map(z => `- ${z}`).join('\n') || 'None'}`;
+      
+      const modalOverlay = `
+<dialog open style="box-sizing: border-box; max-height: calc(100vh - 64px); margin-top: 12vh; margin-inline: auto; margin-bottom: auto; padding: 0; overflow: hidden; border-width: 0; border-radius: 8px; background-color: var(--bg-panel); color: var(--text-default); box-shadow: 0 24px 48px rgba(0,0,0,0.4); font-family: Geist, Helvetica Neue, system-ui, sans-serif; font-size: 14px; line-height: 21px; width: min(800px, calc(100vw - 32px)); position: fixed; z-index: 100;">
+  <div style="display: flex; flex-direction: column; max-height: inherit;">
+    <header style="display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 16px 16px 12px 24px;">
+      <div>
+        <h2 style="margin: 0; margin-top: 4px; font-size: 16px; line-height: 24px; font-weight: 600;">Agent Pack</h2>
+      </div>
+      <button type="button" style="flex-shrink: 0; width: 28px; height: 28px; border: 0; border-radius: 4px; background: transparent; font-size: 20px; line-height: 1; color: var(--text-faint); cursor: pointer;">×</button>
+    </header>
+    <div style="padding: 24px 24px 24px 24px; overflow-y: auto;">
+      <div style="display: flex; gap: 8px; margin-bottom: 16px;">
+        <button style="padding: 6px 12px; border: 1px solid var(--border-default); border-radius: 4px; background: var(--bg-raised); color: var(--text-default); font-size: 13px; font-weight: 500; cursor: pointer;">Copy markdown</button>
+        <button style="padding: 6px 12px; border: 1px solid var(--border-default); border-radius: 4px; background: var(--bg-raised); color: var(--text-default); font-size: 13px; font-weight: 500; cursor: pointer;">Copy JSON</button>
+      </div>
+      <pre style="max-height: 500px; overflow: auto; padding: 16px; background: var(--bg-canvas); border: 1px solid var(--border-default); border-radius: 6px; font-family: Geist Mono, ui-monospace, monospace; font-size: 13px; line-height: 19px; white-space: pre-wrap; word-break: break-word;">${mockPackMarkdown}</pre>
+    </div>
+  </div>
+</dialog>
+<div style="position: fixed; inset: 0; background-color: rgba(0,0,0,0.6); z-index: 99;"></div>`;
+      
+      writeFileSync(join(tempDir, 'agent-pack-modal.html'), wrapInHTML(featureContent, `Agent Pack - ${featureView.title}`, modalOverlay));
     }
   }
-
-  // 5. Agent pack modal (use feature page)
-  writeFileSync(join(tempDir, 'agent-pack-modal.html'), readFileSync(join(tempDir, 'gb-feature.html')));
 
   // 6. GB zone page (admin-app)
   console.log('Rendering GB zone page (admin-app)...');
