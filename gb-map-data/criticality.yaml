@@ -4,8 +4,6 @@
   level: critical
 - subject: feature:admin-user-management
   level: critical
-- subject: feature:trainer-invites
-  level: critical
 - subject: zone:payments
   level: critical
 - subject: zone:auth
