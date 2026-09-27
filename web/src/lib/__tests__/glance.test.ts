@@ -493,4 +493,28 @@ describe('buildZoneView', () => {
     assert.strictEqual(view!.usedByFeatures.length, 1);
     assert.strictEqual(view!.usedByFeatures[0].id, '1');
   });
+
+  test('excludes features on deprecated surfaces from used-by list', () => {
+    const map: AppMap = {
+      config: baseConfig,
+      surfaces: [
+        { file: 's/active.yaml', data: createSurface('active', 'Active Surface') },
+        { file: 's/deprecated.yaml', data: { ...createSurface('deprecated', 'Deprecated Surface'), status: 'deprecated' } },
+      ],
+      features: [
+        { file: 'f/1.yaml', data: { ...createFeature('1', 'active', 'shipped'), zones: ['api'] } },
+        { file: 'f/2.yaml', data: { ...createFeature('2', 'deprecated', 'shipped'), zones: ['api'] } },
+      ],
+      zones: [
+        { file: 'z/api.yaml', data: createZone('api', 'API Service') },
+      ],
+      decisions: [],
+      ownership: [],
+      criticality: [],
+      errors: [],
+    };
+    const view = buildZoneView(map, 'api');
+    assert.strictEqual(view!.usedByFeatures.length, 1);
+    assert.strictEqual(view!.usedByFeatures[0].id, '1');
+  });
 });
