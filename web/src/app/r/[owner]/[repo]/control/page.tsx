@@ -45,16 +45,23 @@ export default async function ControlPage({
   const subject = normalizeSubject(subjectParam);
   let whoOwnsResult: { markdown: string; json: any } | null = null;
   let subjectError: string | null = null;
+  let resolvedSubject: string | null = null;
 
   if (subject) {
     try {
       const result = whoowns(map, subject);
+      resolvedSubject = result.subject;
       whoOwnsResult = {
-        markdown: formatWhoOwnsMarkdown(result, { repo: `${owner}/${repo}` }),
+        markdown: formatWhoOwnsMarkdown(result, { repo: `${owner}/${repo}`, sha: map.commit }),
         json: result,
       };
     } catch (error) {
-      subjectError = "That item isn't in the map.";
+      const errorMessage = error instanceof Error ? error.message : String(error);
+      if (errorMessage.includes('not found') || errorMessage.includes('unknown')) {
+        subjectError = "That item isn't in the map.";
+      } else {
+        subjectError = "Couldn't load ownership for this item.";
+      }
     }
   }
 
@@ -65,7 +72,7 @@ export default async function ControlPage({
         owner={owner} 
         repo={repo} 
         mapData={mapData} 
-        selectedSubject={subject}
+        selectedSubject={resolvedSubject}
         whoOwnsResult={whoOwnsResult}
         subjectError={subjectError}
       />
