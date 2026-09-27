@@ -14,9 +14,9 @@ if [ -z "$OWNER" ] || [ -z "$REPO" ]; then
   exit 1
 fi
 
-# Refuse if map already exists
-if [ -f ".map/appmap.yaml" ]; then
-  echo "Error: .map/appmap.yaml already exists"
+# Refuse if .map/ exists at all: seeding would overwrite files in a partial map
+if [ -e ".map" ]; then
+  echo "Error: .map/ already exists"
   echo "Remove it first if you want to re-seed"
   exit 1
 fi
@@ -77,7 +77,6 @@ if command -v map &> /dev/null; then
   fi
 else
   echo "ℹ 'map' CLI not found on PATH - skipping validation"
-  echo "  Install: npm install -g @appmap/cli"
 fi
 
 # 7. Print git instructions (do NOT auto-commit)

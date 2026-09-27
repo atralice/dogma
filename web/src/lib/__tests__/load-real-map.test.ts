@@ -94,53 +94,14 @@ describe('Load real appmap repo', () => {
       assert.strictEqual(map.config.name, 'appmap', 'Name should be appmap');
       assert.strictEqual(map.config.github, 'atralice/appmap', 'GitHub should be atralice/appmap');
 
-      // Verify surfaces loaded (4)
-      assert.strictEqual(map.surfaces.length, 4, 'Should have 4 surfaces');
-      const surfaceIds = map.surfaces.map(s => s.data.id).sort();
-      assert.deepStrictEqual(
-        surfaceIds,
-        ['cli', 'control', 'integrations', 'map-authoring'],
-        'Should have cli, control, integrations, map-authoring surfaces'
-      );
-
-      // Verify features loaded (7)
-      assert.strictEqual(map.features.length, 7, 'Should have 7 features');
-      const featureIds = map.features.map(f => f.data.id).sort();
-      assert.deepStrictEqual(
-        featureIds,
-        ['github-sync', 'jev-gates', 'map-pack', 'map-validate', 'map-whoowns', 'surface-feature-model', 'zone-model'],
-        'Should have correct feature IDs'
-      );
-
-      // Verify zones loaded (4)
-      assert.strictEqual(map.zones.length, 4, 'Should have 4 zones');
-      const zoneIds = map.zones.map(z => z.data.id).sort();
-      assert.deepStrictEqual(
-        zoneIds,
-        ['cli', 'docs', 'github', 'map-files'],
-        'Should have cli, docs, github, map-files zones'
-      );
-
-      // Verify decisions loaded (3)
-      assert.strictEqual(map.decisions.length, 3, 'Should have 3 decisions');
-      const decisionIds = map.decisions.map(d => d.data.id).sort();
-      assert.deepStrictEqual(
-        decisionIds,
-        ['schema-v2-surface-feature', 'storage-text-sot', 'zone-not-region'],
-        'Should have correct decision IDs'
-      );
-
-      console.log('\n✓ Successfully loaded atralice/appmap .map/ through GitHubFS:');
-      console.log(`  - Config: schema v${map.config.schema_version}, ${map.config.name}, ${map.config.github}`);
-      console.log(`  - Surfaces: ${map.surfaces.length} (${surfaceIds.join(', ')})`);
-      console.log(`  - Features: ${map.features.length} (${featureIds.join(', ')})`);
-      console.log(`  - Zones: ${map.zones.length} (${zoneIds.join(', ')})`);
-      console.log(`  - Decisions: ${map.decisions.length} (${decisionIds.join(', ')})`);
-      console.log(`  - Ownership entries: ${map.ownership.length}`);
-      console.log(`  - Criticality entries: ${map.criticality.length}`);
-      console.log(`  - Errors: ${map.errors.length}`);
-      console.log(`  - API requests: ${requestLog.length}\n`);
-
+      // Expected ids come from the files on disk, so editing .map/ never breaks this test.
+      const idsOnDisk = (dir: string) =>
+        readdirSync(join(mapDir, dir)).filter(f => /\.ya?ml$/.test(f)).map(f => f.replace(/\.ya?ml$/, '')).sort();
+      for (const kind of ['surfaces', 'features', 'zones', 'decisions'] as const) {
+        const loaded = map[kind].map((item: { data: { id: string } }) => item.data.id).sort();
+        assert.deepStrictEqual(loaded, idsOnDisk(kind), `${kind} should match .map/${kind}/`);
+      }
+      assert.deepStrictEqual(map.errors, [], 'the real map should load without errors');
     } finally {
       global.fetch = originalFetch;
     }

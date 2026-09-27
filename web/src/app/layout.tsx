@@ -1,5 +1,5 @@
 import type { Metadata } from 'next';
-import { ClientThemeRoot } from './ClientThemeRoot';
+import { ThemeRoot } from '@appmap/ui';
 import '@appmap/ui/styles.css';
 import './reset.css';
 
@@ -25,7 +25,9 @@ export default function RootLayout({
         />
       </head>
       <body>
-        <ClientThemeRoot>{children}</ClientThemeRoot>
+        <ThemeRoot theme="dark" style={{ display: 'flow-root', minHeight: '100vh' }}>
+          {children}
+        </ThemeRoot>
       </body>
     </html>
   );
