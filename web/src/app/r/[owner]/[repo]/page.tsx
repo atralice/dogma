@@ -1,14 +1,14 @@
 import { Callout } from '@appmap/ui';
-import { requireRepoToken } from '@/lib/auth';
-import { loadMapFromGitHub } from '@/lib/map-service';
+import { loadRepoView } from '@/lib/repo-view';
 import { mapStatus } from '@/lib/map-status';
-import MapView from './MapView';
 import EmptyMapState from './EmptyMapState';
 import { RepoHeader } from './RepoHeader';
+import GlanceView from './GlanceView';
+import { buildGlance } from '@/lib/glance';
 
 export default async function RepoPage({ params }: { params: Promise<{ owner: string; repo: string }> }) {
   const { owner, repo } = await params;
-  const { map, warnings } = await loadMapFromGitHub(owner, repo, await requireRepoToken(owner, repo));
+  const { map, warnings } = await loadRepoView(owner, repo);
 
   const status = mapStatus(map);
   if (status.kind === 'missing') {
@@ -17,7 +17,7 @@ export default async function RepoPage({ params }: { params: Promise<{ owner: st
   if (status.kind === 'error') {
     return (
       <div>
-        <RepoHeader owner={owner} repo={repo} />
+        <RepoHeader owner={owner} repo={repo} config={map.config} />
         <main style={{ maxWidth: '900px', margin: '0 auto', padding: '32px 24px' }}>
           <Callout tone="crit" title="Couldn't load .map/appmap.yaml" role="alert">
             {status.message}
@@ -27,19 +27,12 @@ export default async function RepoPage({ params }: { params: Promise<{ owner: st
     );
   }
 
-  const mapData = {
-    surfaces: map.surfaces.map(s => s.data),
-    features: map.features.map(f => f.data),
-    zones: map.zones.map(z => z.data),
-    ownership: map.ownership,
-    criticality: map.criticality,
-    warnings,
-  };
+  const glance = buildGlance(map, warnings);
 
   return (
     <div>
-      <RepoHeader owner={owner} repo={repo} />
-      <MapView owner={owner} repo={repo} mapData={mapData} />
+      <RepoHeader owner={owner} repo={repo} config={map.config} />
+      <GlanceView owner={owner} repo={repo} glance={glance} />
     </div>
   );
 }
