@@ -8,8 +8,8 @@
 import { readFileSync, writeFileSync, mkdirSync, copyFileSync } from 'fs';
 import { join } from 'path';
 import { chromium } from 'playwright';
-import { loadMap } from '@appmap/models';
-import type { AppMap } from '@appmap/models';
+import { loadMap } from '@appmap/core';
+import type { AppMap } from '@appmap/core';
 import { buildGlance, buildSurfaceView, buildFeatureView, buildZoneView } from '../src/lib/glance';
 import type { GlanceView, SurfaceView, FeatureView, ZoneView } from '../src/lib/glance';
 
