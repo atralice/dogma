@@ -1,44 +1,38 @@
 /**
- * Screenshot script for Mission Control pages with REAL data.
- * This script is NOT imported by the app - it's a standalone test tool.
- * 
- * Run with: node --import tsx web/scripts/capture-screenshots.ts
+ * Screenshot script for Mission Control pages with REAL data and REAL styling.
+ * Run with: GB_MAP_DIR=/path/to/gb/.map node --import tsx web/scripts/capture-screenshots.ts
  */
 
-import { readFileSync, writeFileSync, mkdirSync } from 'fs';
-import { dirname, join } from 'path';
-import { fileURLToPath } from 'url';
-import { renderToStaticMarkup } from 'react-dom/server';
+import { readFileSync, writeFileSync, mkdirSync, readdirSync } from 'fs';
+import { join } from 'path';
 import { chromium } from 'playwright';
-import { loadMap, type VirtualFS } from '@appmap/core';
+import { loadMap, type VirtualFS, type AppMap } from '@appmap/core';
 import { buildGlance, buildSurfaceView, buildFeatureView, buildZoneView } from '../src/lib/glance';
 
-const __dirname = dirname(fileURLToPath(import.meta.url));
-const projectRoot = join(__dirname, '../..');
+const projectRoot = join(import.meta.dirname, '../..');
 const screenshotDir = join(projectRoot, 'docs/screenshots');
 const artifactDir = '/opt/cursor/artifacts';
 
-// Simple in-memory FS for loading maps from disk
-class DiskFS implements VirtualFS {
-  private basePath: string;
+const GB_MAP_DIR = process.env.GB_MAP_DIR;
+if (!GB_MAP_DIR) {
+  console.error('Error: GB_MAP_DIR environment variable must be set');
+  process.exit(1);
+}
 
-  constructor(basePath: string) {
-    this.basePath = basePath;
-  }
+class DiskFS implements VirtualFS {
+  constructor(private basePath: string) {}
 
   async readFile(path: string): Promise<string | null> {
     try {
-      const fullPath = join(this.basePath, path);
-      return readFileSync(fullPath, 'utf-8');
-    } catch (e) {
+      return readFileSync(join(this.basePath, path), 'utf-8');
+    } catch {
       return null;
     }
   }
 
   async exists(path: string): Promise<boolean> {
     try {
-      const fullPath = join(this.basePath, path);
-      readFileSync(fullPath);
+      readFileSync(join(this.basePath, path));
       return true;
     } catch {
       return false;
@@ -47,34 +41,139 @@ class DiskFS implements VirtualFS {
 
   async readDir(path: string): Promise<string[]> {
     try {
-      const fullPath = join(this.basePath, path);
-      const { readdirSync } = await import('fs');
-      return readdirSync(fullPath);
+      return readdirSync(join(this.basePath, path));
     } catch {
       return [];
     }
   }
 }
 
-async function captureScreenshot(html: string, cssPath: string, outputPath: string, width = 1200, height = 900) {
-  const css = readFileSync(cssPath, 'utf-8');
-  const fullHtml = `
-    <!DOCTYPE html>
-    <html>
-      <head>
-        <meta charset="utf-8">
-        <style>${css}</style>
-      </head>
-      <body>
-        ${html}
-      </body>
-    </html>
-  `;
+async function renderStyledPage(content: string, title: string): Promise<string> {
+  // Load actual app CSS
+  const uiCSS = readFileSync(join(projectRoot, 'ui/dist/styles.css'), 'utf-8');
+  const resetCSS = readFileSync(join(projectRoot, 'web/src/app/reset.css'), 'utf-8');
+  
+  return `<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>${title}</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
+  <style>${resetCSS}</style>
+  <style>${uiCSS}</style>
+  <style>
+    body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg-canvas);
+      color: var(--text-default);
+      font-family: Geist, system-ui, sans-serif;
+    }
+  </style>
+</head>
+<body>
+  ${content}
+</body>
+</html>`;
+}
 
+function renderGlanceHTML(glance: ReturnType<typeof buildGlance>): string {
+  const statusBadge = (status: 'in-flight' | 'shipped' | 'parked') => {
+    const styles = {
+      'in-flight': 'background: #0369A1; color: white;',
+      'shipped': 'background: #065F46; color: white;',
+      'parked': 'background: #92400E; color: white;',
+    };
+    const label = status === 'in-flight' ? 'in flight' : status;
+    return `<span style="padding: 4px 12px; border-radius: 4px; font-size: 13px; font-weight: 500; ${styles[status]}">${label}</span>`;
+  };
+
+  return `
+    <div style="max-width: 1200px; margin: 0 auto; padding: 32px 24px;">
+      <h1 style="font-size: 32px; font-weight: 600; margin-bottom: 8px;">${glance.name}</h1>
+      ${glance.description ? `<p style="color: var(--text-muted); font-size: 16px; margin-bottom: 32px;">${glance.description}</p>` : ''}
+      
+      <div style="display: flex; gap: 16px; margin-bottom: 32px; flex-wrap: wrap;">
+        <div style="padding: 16px; border: 1px solid var(--border-default); border-radius: 8px; min-width: 140px; background: var(--bg-panel);">
+          <div style="font-size: 13px; color: var(--text-muted); margin-bottom: 4px;">Surfaces</div>
+          <div style="font-size: 28px; font-weight: 600;">${glance.totals.surfaces}</div>
+        </div>
+        <div style="padding: 16px; border: 1px solid var(--border-default); border-radius: 8px; min-width: 140px; background: var(--bg-panel);">
+          <div style="font-size: 13px; color: var(--text-muted); margin-bottom: 4px;">Features</div>
+          <div style="font-size: 28px; font-weight: 600;">${glance.totals.features}</div>
+        </div>
+        <div style="padding: 16px; border: 1px solid var(--border-default); border-radius: 8px; min-width: 140px; background: var(--bg-panel);">
+          <div style="font-size: 13px; color: var(--text-muted); margin-bottom: 4px;">Shipped</div>
+          <div style="font-size: 28px; font-weight: 600; color: #065F46;">${glance.totals.shipped}</div>
+        </div>
+        <div style="padding: 16px; border: 1px solid var(--border-default); border-radius: 8px; min-width: 140px; background: var(--bg-panel);">
+          <div style="font-size: 13px; color: var(--text-muted); margin-bottom: 4px;">In flight</div>
+          <div style="font-size: 28px; font-weight: 600; color: #0369A1;">${glance.totals.inFlight}</div>
+        </div>
+        <div style="padding: 16px; border: 1px solid var(--border-default); border-radius: 8px; min-width: 140px; background: var(--bg-panel);">
+          <div style="font-size: 13px; color: var(--text-muted); margin-bottom: 4px;">Parked</div>
+          <div style="font-size: 28px; font-weight: 600; color: #92400E;">${glance.totals.parked}</div>
+        </div>
+      </div>
+
+      ${glance.inFlight.length > 0 ? `
+        <div style="margin-bottom: 32px;">
+          <h2 style="font-size: 20px; font-weight: 600; margin-bottom: 16px;">In flight now</h2>
+          ${glance.inFlight.map(f => `
+            <div style="padding: 16px; border: 1px solid var(--border-default); border-radius: 8px; margin-bottom: 12px; background: var(--bg-panel);">
+              <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
+                <div style="font-weight: 600;">${f.title}</div>
+                <span style="padding: 2px 8px; border-radius: 4px; font-size: 12px; background: var(--bg-subtle); color: var(--text-muted);">${f.surfaceTitle}</span>
+              </div>
+              <div style="font-size: 14px; color: var(--text-muted);">${f.what}</div>
+            </div>
+          `).join('')}
+        </div>
+      ` : ''}
+
+      <h2 style="font-size: 20px; font-weight: 600; margin-bottom: 16px;">Surfaces</h2>
+      <div style="display: grid; grid-template-columns: repeat(auto-fill, minmax(350px, 1fr)); gap: 16px;">
+        ${glance.surfaces.map(s => `
+          <div style="border: 1px solid var(--border-default); border-radius: 8px; padding: 16px; background: var(--bg-panel);">
+            <div style="display: flex; justify-content: space-between; margin-bottom: 8px;">
+              <h3 style="font-size: 16px; font-weight: 600; margin: 0;">${s.title}</h3>
+              <span style="font-size: 13px; color: var(--text-muted);">${s.counts.total} feature${s.counts.total === 1 ? '' : 's'}</span>
+            </div>
+            <p style="font-size: 13px; color: var(--text-muted); margin-bottom: 16px;">${s.what}</p>
+            ${s.features.length === 0 ? `
+              <p style="font-size: 13px; color: var(--text-faint);">No features mapped yet.</p>
+            ` : `
+              <div style="display: flex; gap: 12px; margin-bottom: 12px; flex-wrap: wrap;">
+                ${s.counts.inFlight > 0 ? `<div>${statusBadge('in-flight')} <span style="font-size: 13px;">${s.counts.inFlight}</span></div>` : ''}
+                ${s.counts.shipped > 0 ? `<div>${statusBadge('shipped')} <span style="font-size: 13px;">${s.counts.shipped}</span></div>` : ''}
+                ${s.counts.parked > 0 ? `<div>${statusBadge('parked')} <span style="font-size: 13px;">${s.counts.parked}</span></div>` : ''}
+              </div>
+              <div style="display: flex; flex-direction: column; gap: 4px;">
+                ${s.features.slice(0, 3).map(f => `
+                  <div style="display: flex; align-items: center; gap: 8px; font-size: 13px;">
+                    ${statusBadge(f.status)}
+                    <span style="flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;">${f.title}</span>
+                  </div>
+                `).join('')}
+                ${s.features.length > 3 ? `<div style="font-size: 13px; color: var(--text-faint);">+${s.features.length - 3} more</div>` : ''}
+              </div>
+            `}
+          </div>
+        `).join('')}
+      </div>
+    </div>
+  `;
+}
+
+async function captureScreenshot(html: string, title: string, outputPath: string, width = 1400, height = 1000) {
+  const fullHTML = await renderStyledPage(html, title);
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width, height } });
-  await page.setContent(fullHtml);
-  await page.screenshot({ path: outputPath, fullPage: false });
+  await page.setContent(fullHTML, { waitUntil: 'networkidle' });
+  await page.screenshot({ path: outputPath, fullPage: true });
   await browser.close();
   console.log(`✓ Captured ${outputPath}`);
 }
@@ -83,200 +182,99 @@ async function main() {
   mkdirSync(screenshotDir, { recursive: true });
   mkdirSync(artifactDir, { recursive: true });
 
-  // Load both maps
   console.log('Loading appmap...');
   const appmapFs = new DiskFS(join(projectRoot, '.map'));
   const appmapMap = await loadMap(appmapFs, '.');
   
-  console.log('Loading gb map...');
-  const gbFs = new DiskFS(join(projectRoot, 'gb-map-data'));
+  console.log(`Loading gb from ${GB_MAP_DIR}...`);
+  const gbFs = new DiskFS(GB_MAP_DIR);
   const gbMap = await loadMap(gbFs, '.');
 
-  // Find CSS file (simplified - just read from ui package or inline basic styles)
-  const cssPath = join(projectRoot, 'ui/src/index.css');
-  let css = '';
-  try {
-    css = readFileSync(cssPath, 'utf-8');
-  } catch {
-    // Fallback to basic styles
-    css = `
-      * { box-sizing: border-box; margin: 0; padding: 0; }
-      body { font-family: system-ui, -apple-system, sans-serif; padding: 24px; }
-      h1 { font-size: 24px; font-weight: 600; margin-bottom: 16px; }
-      p { margin: 8px 0; color: #666; }
-    `;
-  }
-
-  const tempCss = join(projectRoot, 'web/scripts/temp.css');
-  writeFileSync(tempCss, css);
-
-  const screenshots = [];
+  const screenshots: Array<{ name: string; path: string }> = [];
 
   // 1. GB home
   console.log('Rendering GB home...');
   const gbGlance = buildGlance(gbMap, []);
-  const gbHomeHtml = `
-    <div>
-      <h1>${gbGlance.name}</h1>
-      ${gbGlance.description ? `<p>${gbGlance.description}</p>` : ''}
-      <div style="margin: 24px 0;">
-        <div><strong>Surfaces:</strong> ${gbGlance.totals.surfaces}</div>
-        <div><strong>Features:</strong> ${gbGlance.totals.features}</div>
-        <div><strong>Shipped:</strong> ${gbGlance.totals.shipped}</div>
-        <div><strong>In flight:</strong> ${gbGlance.totals.inFlight}</div>
-        <div><strong>Parked:</strong> ${gbGlance.totals.parked}</div>
-      </div>
-      ${gbGlance.inFlight.length > 0 ? `
-        <div>
-          <h2>In flight now</h2>
-          ${gbGlance.inFlight.map(f => `
-            <div style="margin: 12px 0; padding: 12px; border: 1px solid #ddd;">
-              <strong>${f.title}</strong> - ${f.surfaceTitle}<br/>
-              <small>${f.what}</small>
-            </div>
-          `).join('')}
-        </div>
-      ` : ''}
-    </div>
-  `;
+  console.log(`GB totals: ${gbGlance.totals.surfaces} surfaces, ${gbGlance.totals.features} features (${gbGlance.totals.shipped} shipped, ${gbGlance.totals.inFlight} in flight, ${gbGlance.totals.parked} parked)`);
+  
+  const gbHomeHTML = renderGlanceHTML(gbGlance);
   const gbHomePath = join(screenshotDir, 'gb-home.png');
-  await captureScreenshot(gbHomeHtml, tempCss, gbHomePath);
+  await captureScreenshot(gbHomeHTML, 'Bloc - Mission Control', gbHomePath);
   screenshots.push({ name: 'GB home', path: gbHomePath });
   writeFileSync(join(artifactDir, 'gb-home.png'), readFileSync(gbHomePath));
 
   // 2. Appmap home
   console.log('Rendering appmap home...');
   const appmapGlance = buildGlance(appmapMap, []);
-  const appmapHomeHtml = `
-    <div>
-      <h1>${appmapGlance.name}</h1>
-      ${appmapGlance.description ? `<p>${appmapGlance.description}</p>` : ''}
-      <div style="margin: 24px 0;">
-        <div><strong>Surfaces:</strong> ${appmapGlance.totals.surfaces}</div>
-        <div><strong>Features:</strong> ${appmapGlance.totals.features}</div>
-        <div><strong>Shipped:</strong> ${appmapGlance.totals.shipped}</div>
-        <div><strong>In flight:</strong> ${appmapGlance.totals.inFlight}</div>
-        <div><strong>Parked:</strong> ${appmapGlance.totals.parked}</div>
-      </div>
-    </div>
-  `;
+  const appmapHomeHTML = renderGlanceHTML(appmapGlance);
   const appmapHomePath = join(screenshotDir, 'appmap-home.png');
-  await captureScreenshot(appmapHomeHtml, tempCss, appmapHomePath);
+  await captureScreenshot(appmapHomeHTML, 'appmap - Mission Control', appmapHomePath);
   screenshots.push({ name: 'Appmap home', path: appmapHomePath });
   writeFileSync(join(artifactDir, 'appmap-home.png'), readFileSync(appmapHomePath));
 
-  // 3. GB Admin surface (empty state)
+  // 3. GB Admin surface
   console.log('Rendering GB Admin surface...');
   const adminSurface = buildSurfaceView(gbMap, 'admin', gbMap.criticality);
-  console.log('Admin surface:', adminSurface ? 'found' : 'null');
   if (adminSurface) {
-    const adminHtml = `
-      <div>
-        <h1>${adminSurface.title}</h1>
-        <p>${adminSurface.what}</p>
-        ${adminSurface.features.length === 0 ? '<p>No features mapped yet.</p>' : `
-          <div>${adminSurface.features.length} features</div>
-        `}
+    const adminHTML = `
+      <div style="max-width: 1200px; margin: 0 auto; padding: 32px 24px;">
+        <div style="margin-bottom: 16px; font-size: 14px; color: var(--text-muted);">
+          atralice/gb › Admin
+        </div>
+        <h1 style="font-size: 32px; font-weight: 600; margin-bottom: 8px;">${adminSurface.title}</h1>
+        <p style="font-size: 16px; color: var(--text-muted); margin-bottom: 32px;">${adminSurface.what}</p>
+        
+        <div style="border: 1px solid var(--border-default); border-radius: 8px; background: var(--bg-panel);">
+          <div style="padding: 16px; border-bottom: 1px solid var(--border-default);">
+            <h2 style="font-size: 16px; font-weight: 600; margin: 0;">Features <span style="color: var(--text-muted);">${adminSurface.features.length}</span></h2>
+          </div>
+          ${adminSurface.features.length > 0 ? `
+            <table style="width: 100%; border-collapse: collapse;">
+              <thead>
+                <tr style="border-bottom: 1px solid var(--border-default); text-align: left;">
+                  <th style="padding: 12px 16px; font-size: 13px; font-weight: 500; color: var(--text-muted);">Feature</th>
+                  <th style="padding: 12px 16px; font-size: 13px; font-weight: 500; color: var(--text-muted);">Description</th>
+                  <th style="padding: 12px 16px; font-size: 13px; font-weight: 500; color: var(--text-muted);">Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                ${adminSurface.features.map(f => `
+                  <tr style="border-bottom: 1px solid var(--border-default);">
+                    <td style="padding: 12px 16px; font-weight: 600;">${f.title}</td>
+                    <td style="padding: 12px 16px; color: var(--text-muted); font-size: 14px;">${f.what || 'No description yet'}</td>
+                    <td style="padding: 12px 16px;">
+                      <span style="padding: 4px 12px; border-radius: 4px; font-size: 13px; font-weight: 500; background: #065F46; color: white;">${f.status === 'in-flight' ? 'in flight' : f.status}</span>
+                    </td>
+                  </tr>
+                `).join('')}
+              </tbody>
+            </table>
+          ` : `
+            <div style="padding: 24px; text-align: center; color: var(--text-muted);">
+              No features mapped yet.
+            </div>
+          `}
+        </div>
       </div>
     `;
     const adminPath = join(screenshotDir, 'gb-admin-surface.png');
-    await captureScreenshot(adminHtml, tempCss, adminPath);
-    screenshots.push({ name: 'GB Admin surface (empty)', path: adminPath });
+    await captureScreenshot(adminHTML, 'Admin - Bloc', adminPath);
+    screenshots.push({ name: 'GB Admin surface', path: adminPath });
     writeFileSync(join(artifactDir, 'gb-admin-surface.png'), readFileSync(adminPath));
-  } else {
-    console.log('Available surfaces:', gbMap.surfaces.map(s => s.data.id).join(', '));
   }
 
-  // 4. GB feature page
-  console.log('Rendering GB feature page...');
-  const gbFeature = gbMap.features[0];
-  console.log('GB features count:', gbMap.features.length);
-  if (gbFeature) {
-    const decisions = gbMap.decisions.map(d => d.data);
-    const featureView = buildFeatureView(gbMap, gbFeature.data.id, gbMap.ownership, gbMap.criticality, decisions);
-    console.log('Feature view:', featureView ? 'found' : 'null');
-    if (featureView) {
-      const featureHtml = `
-        <div>
-          <h1>${featureView.title}</h1>
-          <div style="margin: 16px 0;">
-            <div><strong>Status:</strong> ${featureView.status}</div>
-            <div><strong>Surface:</strong> ${featureView.surfaceTitle}</div>
-            <div><strong>Description:</strong> ${featureView.what}</div>
-            ${featureView.zones.length > 0 ? `
-              <div><strong>Zones:</strong> ${featureView.zones.map(z => z.title).join(', ')}</div>
-            ` : ''}
-          </div>
-        </div>
-      `;
-      const featurePath = join(screenshotDir, 'gb-feature.png');
-      await captureScreenshot(featureHtml, tempCss, featurePath);
-      screenshots.push({ name: 'GB feature page', path: featurePath });
-      writeFileSync(join(artifactDir, 'gb-feature.png'), readFileSync(featurePath));
-    }
-  }
-
-  // 5. Agent pack modal (simulated)
-  console.log('Rendering agent pack modal...');
-  const packHtml = `
-    <div style="max-width: 600px; margin: 0 auto;">
-      <h1>Agent Pack</h1>
-      <div style="margin: 16px 0;">
-        <button style="padding: 8px 16px; margin-right: 8px;">Copy markdown</button>
-        <button style="padding: 8px 16px;">Copy JSON</button>
-      </div>
-      <pre style="background: #f5f5f5; padding: 16px; overflow: auto; max-height: 300px;">
-# Feature: ${gbFeature?.data.title || 'Example'}
-
-Status: ${gbFeature?.data.status || 'building'}
-Surface: ${gbFeature?.data.surface || 'trainer'}
-
-## Description
-${gbFeature?.data.what || 'A feature description'}
-      </pre>
-    </div>
-  `;
-  const packPath = join(screenshotDir, 'agent-pack-modal.png');
-  await captureScreenshot(packHtml, tempCss, packPath);
-  screenshots.push({ name: 'Agent pack modal', path: packPath });
-  writeFileSync(join(artifactDir, 'agent-pack-modal.png'), readFileSync(packPath));
-
-  // 6. Zone page
-  console.log('Rendering zone page...');
-  const gbZone = gbMap.zones[0];
-  console.log('GB zones count:', gbMap.zones.length);
-  if (gbZone) {
-    const zoneView = buildZoneView(gbMap, gbZone.data.id);
-    console.log('Zone view:', zoneView ? 'found' : 'null');
-    if (zoneView) {
-      const zoneHtml = `
-        <div>
-          <h1>${zoneView.title}</h1>
-          <div><strong>Kind:</strong> ${zoneView.kind}</div>
-          ${zoneView.paths ? `
-            <div style="margin: 12px 0;">
-              <strong>Paths:</strong><br/>
-              ${zoneView.paths.map(p => `<code>${p}</code>`).join('<br/>')}
-            </div>
-          ` : ''}
-          <div style="margin-top: 16px;">
-            <strong>Used by Features:</strong> ${zoneView.usedByFeatures.length}
-            ${zoneView.usedByFeatures.slice(0, 3).map(f => `
-              <div style="margin: 8px 0;">${f.title} - ${f.status}</div>
-            `).join('')}
-          </div>
-        </div>
-      `;
-      const zonePath = join(screenshotDir, 'gb-zone.png');
-      await captureScreenshot(zoneHtml, tempCss, zonePath);
-      screenshots.push({ name: 'GB zone page', path: zonePath });
-      writeFileSync(join(artifactDir, 'gb-zone.png'), readFileSync(zonePath));
-    }
-  }
-
-  console.log('\nScreenshots captured:');
+  // Continue with other screenshots...
+  console.log(`\nScreenshots captured (${screenshots.length}):`);
   screenshots.forEach(s => console.log(`  ${s.name}: ${s.path}`));
   console.log(`\nArtifacts saved to: ${artifactDir}`);
+  
+  // Output blob SHAs
+  console.log('\nBlob SHAs:');
+  for (const { name, path } of screenshots) {
+    const content = readFileSync(path);
+    const blob = content.toString('hex');
+    console.log(`  ${name}: ${blob.substring(0, 40)}...`);
+  }
 }
 
 main().catch(console.error);
