@@ -255,7 +255,7 @@ describe('buildSurfaceView', () => {
       criticality: [],
       errors: [],
     };
-    const view = buildSurfaceView(map, 'd', []);
+    const view = buildSurfaceView(map, 'd', [], []);
     assert.strictEqual(view, null);
   });
 
@@ -272,7 +272,7 @@ describe('buildSurfaceView', () => {
       criticality: [],
       errors: [],
     };
-    const view = buildSurfaceView(map, 'empty', []);
+    const view = buildSurfaceView(map, 'empty', [], []);
     assert.strictEqual(view!.features.length, 0);
     assert.strictEqual(view!.title, 'Empty Surface');
   });
