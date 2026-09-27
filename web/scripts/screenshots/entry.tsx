@@ -120,7 +120,7 @@ async function main() {
     const adminContent = renderToStaticMarkup(
       <>
         <RepoHeader owner="atralice" repo="gb" config={gbMap.config} />
-        <SurfaceView owner="atralice" repo="gb" surface={adminSurface} />
+        <SurfaceView owner="atralice" repo="gb" surface={adminSurface} appName={gbMap.config.name} />
       </>
     );
     writeFileSync(join(tempDir, 'gb-admin-surface.html'), wrapInHTML(adminContent, 'Admin - Bloc'));
@@ -276,8 +276,9 @@ async function main() {
           owner="atralice" 
           repo="gb" 
           mapData={mapData} 
-          initialSubject={subject}
-          initialWhoOwnsResult={whoOwnsFormatted}
+          selectedSubject={subject}
+          whoOwnsResult={whoOwnsFormatted}
+          subjectError={null}
         />
       </>
     );
