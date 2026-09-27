@@ -26,7 +26,7 @@ const artifactDir = '/opt/cursor/artifacts';
 interface VirtualFS {
   exists(path: string): Promise<boolean>;
   readFile(path: string): Promise<string>;
-  readdir(path: string): Promise<string[]>;
+  readDir(path: string): Promise<string[]>;
 }
 
 class DiskFS implements VirtualFS {
@@ -45,7 +45,7 @@ class DiskFS implements VirtualFS {
     return readFileSync(join(this.root, path), 'utf-8');
   }
   
-  async readdir(path: string): Promise<string[]> {
+  async readDir(path: string): Promise<string[]> {
     const { readdirSync } = await import('fs');
     return readdirSync(join(this.root, path));
   }
@@ -154,15 +154,24 @@ function renderGlanceView(owner: string, repo: string, glance: GlanceView): stri
               <h3 style="font-size: 18px; font-weight: 600; margin: 0 0 8px 0; color: var(--ink, #e2e8f0);">${s.title}</h3>
               ${s.what ? `<p style="font-size: 14px; color: var(--ink-muted, #a0aec0); margin: 0 0 12px 0;">${s.what}</p>` : ''}
               <div style="display: flex; gap: 16px; font-size: 14px;">
-                ${Object.entries(s.statusCounts).map(([status, count]) => {
-                  const color = statusColors[status as keyof typeof statusColors];
-                  return count > 0 ? `
-                    <div style="display: flex; align-items: center; gap: 4px;">
-                      <span style="padding: 2px 8px; border-radius: 4px; font-size: 12px; font-weight: 500; background: ${color.bg}; color: ${color.text};">${status === 'in-flight' ? 'in flight' : status}</span>
-                      <span style="color: var(--ink-muted, #a0aec0);">${count}</span>
-                    </div>
-                  ` : '';
-                }).join('')}
+                ${s.counts.shipped > 0 ? `
+                  <div style="display: flex; align-items: center; gap: 4px;">
+                    <span style="padding: 2px 8px; border-radius: 4px; font-size: 12px; font-weight: 500; background: #D1FAE5; color: #065F46;">shipped</span>
+                    <span style="color: var(--ink-muted, #a0aec0);">${s.counts.shipped}</span>
+                  </div>
+                ` : ''}
+                ${s.counts.inFlight > 0 ? `
+                  <div style="display: flex; align-items: center; gap: 4px;">
+                    <span style="padding: 2px 8px; border-radius: 4px; font-size: 12px; font-weight: 500; background: #E0F2FE; color: #0369A1;">in flight</span>
+                    <span style="color: var(--ink-muted, #a0aec0);">${s.counts.inFlight}</span>
+                  </div>
+                ` : ''}
+                ${s.counts.parked > 0 ? `
+                  <div style="display: flex; align-items: center; gap: 4px;">
+                    <span style="padding: 2px 8px; border-radius: 4px; font-size: 12px; font-weight: 500; background: #FEF3C7; color: #92400E;">parked</span>
+                    <span style="color: var(--ink-muted, #a0aec0);">${s.counts.parked}</span>
+                  </div>
+                ` : ''}
               </div>
             </div>
           `).join('')}
@@ -401,7 +410,13 @@ async function main() {
   console.log('Rendering GB feature page...');
   const gbFeature = gbMap.features[0];
   if (gbFeature) {
-    const featureView = buildFeatureView(gbMap, gbFeature.data.id, gbMap.ownership, gbMap.criticality, gbMap.decisions.map(d => d.data));
+    const featureView = buildFeatureView(
+      gbMap,
+      gbFeature.data.id,
+      gbMap.ownership,
+      gbMap.criticality,
+      gbMap.decisions.map((d: any) => d.data)
+    );
     if (featureView) {
       const featureHTML = wrapInHTML(
         renderRepoHeader('atralice', 'gb', true) + renderFeatureView('atralice', 'gb', featureView),
