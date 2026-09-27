@@ -20,7 +20,7 @@ export default async function ControlPage({
 }) {
   const { owner, repo } = await params;
   const { subject: subjectParam } = await searchParams;
-  const { map } = await loadRepoView(owner, repo);
+  const { map, sha } = await loadRepoView(owner, repo);
 
   const status = mapStatus(map);
   if (status.kind !== 'ok') {
@@ -50,11 +50,14 @@ export default async function ControlPage({
   if (subject) {
     try {
       const result = whoowns(map, subject);
-      resolvedSubject = result.subject;
-      whoOwnsResult = {
-        markdown: formatWhoOwnsMarkdown(result, { repo: `${owner}/${repo}`, sha: map.commit }),
-        json: result,
-      };
+      // whoowns can return single result or array; we only handle single subject queries
+      if (!Array.isArray(result)) {
+        resolvedSubject = result.subject;
+        whoOwnsResult = {
+          markdown: formatWhoOwnsMarkdown(result, { repo: `${owner}/${repo}`, sha }),
+          json: result,
+        };
+      }
     } catch (error) {
       const errorMessage = error instanceof Error ? error.message : String(error);
       if (errorMessage.includes('not found') || errorMessage.includes('unknown')) {
