@@ -186,6 +186,10 @@ async function main() {
   const appmapFs = new DiskFS(join(projectRoot, '.map'));
   const appmapMap = await loadMap(appmapFs, '.');
   
+  const GB_MAP_DIR = process.env.GB_MAP_DIR;
+  if (!GB_MAP_DIR) {
+    throw new Error('GB_MAP_DIR environment variable is required');
+  }
   console.log(`Loading gb from ${GB_MAP_DIR}...`);
   const gbFs = new DiskFS(GB_MAP_DIR);
   const gbMap = await loadMap(gbFs, '.');
