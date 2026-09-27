@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useTransition } from 'react';
 import { useRouter } from 'next/navigation';
 import { 
   Panel, 
@@ -15,7 +15,6 @@ import {
   Button,
 } from '@appmap/ui';
 import type { Surface, Feature, Zone, CriticalityEntry, OwnershipEntry } from '@appmap/core';
-import { getWhoOwns } from '@/lib/actions';
 
 interface MapData {
   surfaces: Surface[];
@@ -29,28 +28,14 @@ interface Props {
   owner: string;
   repo: string;
   mapData: MapData;
-  initialSubject?: string;
-  initialWhoOwnsResult?: CopyResult | null;
+  selectedSubject: string | null;
+  whoOwnsResult: { markdown: string; json: any } | null;
+  subjectError: string | null;
 }
 
-interface CopyResult {
-  markdown: string;
-  json: any;
-}
-
-export default function ControlView({ owner, repo, mapData, initialSubject, initialWhoOwnsResult }: Props) {
+export default function ControlView({ owner, repo, mapData, selectedSubject, whoOwnsResult, subjectError }: Props) {
   const router = useRouter();
-  const [selectedSubject, setSelectedSubject] = useState<string | null>(initialSubject || null);
-  const [whoOwnsResult, setWhoOwnsResult] = useState<CopyResult | null>(initialWhoOwnsResult || null);
-  const [loading, setLoading] = useState(false);
-
-  // Update selection when initial subject changes
-  useEffect(() => {
-    if (initialSubject && initialSubject !== selectedSubject) {
-      setSelectedSubject(initialSubject);
-      setWhoOwnsResult(initialWhoOwnsResult || null);
-    }
-  }, [initialSubject, initialWhoOwnsResult]);
+  const [isPending, startTransition] = useTransition();
 
   const titleFor = (subject: string) => {
     const [type, id] = subject.split(':');
@@ -66,19 +51,10 @@ export default function ControlView({ owner, repo, mapData, initialSubject, init
     return mapData.criticality.find(c => c.subject === subject);
   };
 
-  const handleSubjectClick = async (subject: string) => {
-    setSelectedSubject(subject);
-    setWhoOwnsResult(null);
-    setLoading(true);
-    router.push(`/r/${owner}/${repo}/control?subject=${encodeURIComponent(subject)}`);
-    try {
-      const result = await getWhoOwns(owner, repo, subject);
-      setWhoOwnsResult(result);
-    } catch (error) {
-      console.error('Failed to load ownership:', error);
-    } finally {
-      setLoading(false);
-    }
+  const handleSubjectClick = (subject: string) => {
+    startTransition(() => {
+      router.push(`/r/${owner}/${repo}/control?subject=${encodeURIComponent(subject)}`);
+    });
   };
 
   const criticals = mapData.criticality.filter(c => c.level === 'critical');
@@ -141,8 +117,9 @@ export default function ControlView({ owner, repo, mapData, initialSubject, init
             <Panel>
               <PanelHeader title="Ownership" meta={<SubjectId subject={selectedSubject} />} />
               <PanelBody>
-                {loading && <Text as="p" tone="muted">Loading ownership data...</Text>}
-                {whoOwnsResult && (
+                {isPending && <Text as="p" tone="muted">Loading...</Text>}
+                {subjectError && <Text as="p" tone="muted">{subjectError}</Text>}
+                {whoOwnsResult && !isPending && (
                   <div>
                     <div style={{ display: 'flex', gap: '8px', marginBottom: '12px' }}>
                       <Button 

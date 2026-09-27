@@ -24,6 +24,13 @@ export default async function FeaturePage({
     return notFound();
   }
 
+  // Check if feature or its surface is deprecated
+  const feature = map.features.find(f => f.data.id === featureId);
+  const surface = feature ? map.surfaces.find(s => s.data.id === feature.data.surface) : null;
+  if (feature?.data.status === 'deprecated' || surface?.data.status === 'deprecated') {
+    return notFound();
+  }
+
   return (
     <div>
       <RepoHeader owner={owner} repo={repo} config={map.config} />

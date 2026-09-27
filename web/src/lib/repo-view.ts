@@ -11,7 +11,7 @@ import { loadMapFromGitHub, type LoadedMap } from './map-service';
  * Layouts must NOT be the authz point because Next doesn't re-run them
  * when navigating between sibling pages.
  * 
- * Server actions (packFeature, getWhoOwns) keep their own checks.
+ * Server actions (packFeature) keep their own checks.
  */
 export const loadRepoView = cache(async (owner: string, repo: string): Promise<LoadedMap> => 
   loadMapFromGitHub(owner, repo, await requireRepoToken(owner, repo))

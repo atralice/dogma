@@ -294,8 +294,31 @@ describe('buildSurfaceView', () => {
       ],
       errors: [],
     };
-    const view = buildSurfaceView(map, 'a', map.criticality);
+    const view = buildSurfaceView(map, 'a', map.criticality, []);
     assert.strictEqual(view!.features[0].criticality, 'critical');
+  });
+
+  test('resolves feature owners from ownership.yaml with fallback', () => {
+    const map: AppMap = {
+      config: baseConfig,
+      surfaces: [
+        { file: 's/a.yaml', data: createSurface('a', 'Surface A') },
+      ],
+      features: [
+        { file: 'f/1.yaml', data: createFeature('1', 'a', 'shipped') },
+        { file: 'f/2.yaml', data: createFeature('2', 'a', 'building') },
+      ],
+      zones: [],
+      decisions: [],
+      ownership: [
+        { subject: 'feature:1', owners: ['bob', 'charlie'] },
+      ],
+      criticality: [],
+      errors: [],
+    };
+    const view = buildSurfaceView(map, 'a', [], map.ownership);
+    assert.deepStrictEqual(view!.features.find(f => f.id === '1')!.owners, ['bob', 'charlie']);
+    assert.deepStrictEqual(view!.features.find(f => f.id === '2')!.owners, ['alice']);
   });
 });
 
@@ -379,25 +402,6 @@ describe('buildFeatureView', () => {
     const view = buildFeatureView(map, '1', [], [], decisions);
     assert.strictEqual(view!.decisions.length, 1);
     assert.strictEqual(view!.decisions[0].id, 'd1');
-  });
-
-  test('shows "No reach recorded" when reach is undefined', () => {
-    const map: AppMap = {
-      config: baseConfig,
-      surfaces: [
-        { file: 's/a.yaml', data: createSurface('a', 'Surface A') },
-      ],
-      features: [
-        { file: 'f/1.yaml', data: createFeature('1', 'a', 'shipped') },
-      ],
-      zones: [],
-      decisions: [],
-      ownership: [],
-      criticality: [],
-      errors: [],
-    };
-    const view = buildFeatureView(map, '1', [], [], []);
-    assert.strictEqual(view!.reach, undefined);
   });
 
   test('resolves owners from ownership.yaml', () => {

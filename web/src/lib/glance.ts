@@ -224,7 +224,8 @@ export function buildGlance(map: AppMap, warnings: string[]): GlanceView {
 export function buildSurfaceView(
   map: AppMap,
   surfaceId: string,
-  criticality: CriticalityEntry[]
+  criticality: CriticalityEntry[],
+  ownership: OwnershipEntry[]
 ): SurfaceView | null {
   const surface = map.surfaces.find(s => s.data.id === surfaceId);
   if (!surface || surface.data.status === 'deprecated') return null;
@@ -237,13 +238,15 @@ export function buildSurfaceView(
       if (!status) return null;
       
       const crit = criticality.find(c => c.subject === `feature:${f.data.id}`);
+      const ownershipEntry = ownership?.find(o => o.subject === `feature:${f.data.id}`);
+      const owners = ownershipEntry ? ownershipEntry.owners : f.data.owners;
       
       return {
         id: f.data.id,
         title: f.data.title,
         what: f.data.what,
         status,
-        owners: f.data.owners,
+        owners,
         criticality: crit?.level,
       };
     })
@@ -319,7 +322,13 @@ export function buildZoneView(map: AppMap, zoneId: string): ZoneView | null {
   
   const viewWarnings: string[] = [];
   const usedByFeatures = map.features
-    .filter(f => f.data.zones?.includes(zoneId) && f.data.status !== 'deprecated')
+    .filter(f => {
+      if (!f.data.zones?.includes(zoneId)) return false;
+      if (f.data.status === 'deprecated') return false;
+      const surface = map.surfaces.find(s => s.data.id === f.data.surface);
+      if (surface?.data.status === 'deprecated') return false;
+      return true;
+    })
     .map(f => {
       const status = displayStatus(f.data.status, viewWarnings);
       if (!status) return null;

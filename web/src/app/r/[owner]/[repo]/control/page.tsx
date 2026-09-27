@@ -3,17 +3,23 @@ import { mapStatus } from '@/lib/map-status';
 import { RepoHeader } from '../RepoHeader';
 import ControlView from './ControlView';
 import { Text } from '@appmap/ui';
-import { getWhoOwns } from '@/lib/actions';
+import { whoowns, formatWhoOwnsMarkdown } from '@appmap/core';
+
+function normalizeSubject(param: string | string[] | undefined): string | null {
+  if (!param) return null;
+  if (Array.isArray(param)) return param[0] || null;
+  return param;
+}
 
 export default async function ControlPage({ 
   params,
   searchParams,
 }: { 
   params: Promise<{ owner: string; repo: string }>;
-  searchParams: Promise<{ subject?: string }>;
+  searchParams: Promise<{ subject?: string | string[] }>;
 }) {
   const { owner, repo } = await params;
-  const { subject } = await searchParams;
+  const { subject: subjectParam } = await searchParams;
   const { map } = await loadRepoView(owner, repo);
 
   const status = mapStatus(map);
@@ -36,8 +42,21 @@ export default async function ControlPage({
     criticality: map.criticality,
   };
 
-  // Fetch whoowns on server if subject is provided
-  const initialWhoOwnsResult = subject ? await getWhoOwns(owner, repo, subject) : null;
+  const subject = normalizeSubject(subjectParam);
+  let whoOwnsResult: { markdown: string; json: any } | null = null;
+  let subjectError: string | null = null;
+
+  if (subject) {
+    try {
+      const result = whoowns(map, subject);
+      whoOwnsResult = {
+        markdown: formatWhoOwnsMarkdown(result, { repo: `${owner}/${repo}` }),
+        json: result,
+      };
+    } catch (error) {
+      subjectError = "That item isn't in the map.";
+    }
+  }
 
   return (
     <div>
@@ -46,8 +65,9 @@ export default async function ControlPage({
         owner={owner} 
         repo={repo} 
         mapData={mapData} 
-        initialSubject={subject} 
-        initialWhoOwnsResult={initialWhoOwnsResult}
+        selectedSubject={subject}
+        whoOwnsResult={whoOwnsResult}
+        subjectError={subjectError}
       />
     </div>
   );

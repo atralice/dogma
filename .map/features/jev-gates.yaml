@@ -1,7 +1,7 @@
 id: jev-gates
 surface: control
 title: Change scoring
-what: Require user journey documentation and evidence before shipping critical features
+what: Score changes by impact, reach, and evidence quality before shipping
 status: candidate
 owners: [atralice]
 zones: [docs]
