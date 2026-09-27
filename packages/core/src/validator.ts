@@ -33,7 +33,12 @@ function checkEnum<T>(
   }
 }
 
-export async function validate(map: AppMap, fs: VirtualFS, basePath: string = ''): Promise<string[]> {
+export interface ValidationResult {
+  errors: string[];
+  warnings: string[];
+}
+
+export async function validate(map: AppMap, fs: VirtualFS, basePath: string = ''): Promise<ValidationResult> {
   const errors: string[] = [];
   const warnings: string[] = [];
   
@@ -163,7 +168,7 @@ export async function validate(map: AppMap, fs: VirtualFS, basePath: string = ''
     }
   }
 
-  return [...errors, ...warnings];
+  return { errors, warnings };
 }
 
 async function validateSubject(

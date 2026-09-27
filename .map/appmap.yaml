@@ -6,4 +6,4 @@ modes:
   - eng
   - product
   - dashboard
-description: A text-based source of truth system for mapping product surfaces, features, zones and decisions
+description: Map your product surfaces, features and technical architecture in git-tracked YAML files

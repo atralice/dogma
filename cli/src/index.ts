@@ -61,14 +61,25 @@ async function main() {
 
   try {
     if (command === 'validate') {
-      const errors = await validate(process.cwd());
-      if (errors.length > 0) {
-        for (const error of errors) {
-          console.error(error);
-        }
+      const result = await validate(process.cwd());
+      
+      for (const error of result.errors) {
+        console.error(error);
+      }
+      
+      for (const warning of result.warnings) {
+        console.warn(`warning: ${warning}`);
+      }
+      
+      if (result.errors.length > 0) {
         process.exit(1);
       }
-      console.log('✓ Validation passed');
+      
+      if (result.warnings.length > 0) {
+        console.log('✓ Validation passed with warnings');
+      } else {
+        console.log('✓ Validation passed');
+      }
       process.exit(0);
     } else if (command === 'pack') {
       const target = args[1] || null;

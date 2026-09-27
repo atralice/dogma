@@ -50,6 +50,9 @@
 - subject: feature:repo-glance
   owners: [atralice]
   backup: []
+- subject: feature:map-browser
+  owners: [atralice]
+  backup: []
 - subject: feature:drill-down-navigation
   owners: [atralice]
   backup: []

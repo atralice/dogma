@@ -21,6 +21,8 @@
 - subject: zone:github
   level: standard
 - subject: feature:repo-glance
+  level: standard
+- subject: feature:map-browser
   level: critical
 - subject: feature:drill-down-navigation
   level: standard
