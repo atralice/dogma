@@ -110,7 +110,11 @@ export default function ControlView({ owner, repo, mapData, selectedSubject, who
             <Panel>
               <PanelHeader title="Ownership & Criticality" />
               <PanelBody>
-                <Text as="p" tone="muted">Select an item to view ownership details.</Text>
+                {subjectError ? (
+                  <Text as="p" tone="muted">{subjectError}</Text>
+                ) : (
+                  <Text as="p" tone="muted">Select an item to view ownership details.</Text>
+                )}
               </PanelBody>
             </Panel>
           ) : (
