@@ -294,7 +294,7 @@ describe('buildSurfaceView', () => {
       ],
       errors: [],
     };
-    const view = buildSurfaceView(map, 'a', map.criticality, []);
+    const view = buildSurfaceView(map, 'a', map.criticality, map.ownership);
     assert.strictEqual(view!.features[0].criticality, 'critical');
   });
 
@@ -316,7 +316,7 @@ describe('buildSurfaceView', () => {
       criticality: [],
       errors: [],
     };
-    const view = buildSurfaceView(map, 'a', [], map.ownership);
+    const view = buildSurfaceView(map, 'a', map.criticality, map.ownership);
     assert.deepStrictEqual(view!.features.find(f => f.id === '1')!.owners, ['bob', 'charlie']);
     assert.deepStrictEqual(view!.features.find(f => f.id === '2')!.owners, ['alice']);
   });

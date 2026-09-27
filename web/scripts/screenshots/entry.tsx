@@ -111,7 +111,7 @@ async function main() {
 
     // 3. GB Admin surface
     console.log('Rendering GB Admin surface...');
-    const adminSurface = buildSurfaceView(gbMap, 'admin', gbMap.criticality);
+    const adminSurface = buildSurfaceView(gbMap, 'admin', gbMap.criticality, gbMap.ownership);
     if (!adminSurface) {
       console.error('Error: Could not build admin surface view');
       process.exit(1);
