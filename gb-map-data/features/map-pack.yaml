@@ -1,0 +1,8 @@
+id: map-pack
+surface: cli
+title: Map Pack
+what: Pack a feature, surface or all shipped critical features into structured context
+status: shipped
+owners: [atralice]
+zones: [cli, map-files]
+depends_on: []

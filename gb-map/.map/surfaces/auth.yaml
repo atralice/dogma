@@ -1,0 +1,6 @@
+id: auth
+status: active
+title: Auth
+what: Users accept invites, log in, and are routed to their role-specific home.
+owners:
+  - atralice

@@ -1,0 +1,6 @@
+id: stats
+kind: package
+title: Stats
+what: Athlete statistics computation and aggregation
+paths:
+  - src/lib/stats/**

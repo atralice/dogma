@@ -1,0 +1,9 @@
+id: admin-design-system
+surface: admin
+status: shipped
+title: Design system
+what: Developers view the live design system reference with all UI components, code, and variants.
+zones:
+  - admin-app
+owners:
+  - atralice

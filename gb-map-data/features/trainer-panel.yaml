@@ -1,0 +1,10 @@
+id: trainer-panel
+surface: trainer
+status: shipped
+title: Trainer panel
+what: Coaches monitor each athlete with alerts, calendar heatmaps, body maps, and daily prescribed vs completed comparisons.
+zones:
+  - trainer-app
+  - dashboard
+owners:
+  - atralice

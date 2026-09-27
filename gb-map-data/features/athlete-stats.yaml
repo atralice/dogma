@@ -1,0 +1,11 @@
+id: athlete-stats
+surface: athlete
+status: shipped
+title: Athlete progress
+what: Athletes see their progress over time with streaks, load moved, records, and body maps of trained muscles.
+zones:
+  - athlete-app
+  - workouts
+  - stats
+owners:
+  - atralice

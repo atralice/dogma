@@ -1,0 +1,10 @@
+id: workout-day
+surface: athlete
+status: building
+title: Workout day
+what: Athletes log sets with weight and reps, rate their effort, add notes, and use timers for timed exercises and rest.
+zones:
+  - athlete-app
+  - workouts
+owners:
+  - atralice

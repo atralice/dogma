@@ -1,0 +1,6 @@
+id: athlete
+status: active
+title: Athlete
+what: Athletes log workouts, track progress, and follow programs.
+owners:
+  - atralice

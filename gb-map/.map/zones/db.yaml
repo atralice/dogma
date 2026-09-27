@@ -1,0 +1,8 @@
+id: db
+kind: package
+title: Database schema and migrations
+paths:
+  - schema.prisma
+  - migrations/**
+deps:
+  - postgres

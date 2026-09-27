@@ -1,0 +1,5 @@
+id: admin-app
+kind: package
+title: Admin app routes
+paths:
+  - src/app/admin/**

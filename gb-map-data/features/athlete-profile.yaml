@@ -1,0 +1,9 @@
+id: athlete-profile
+surface: athlete
+status: shipped
+title: Athlete profile
+what: Athletes view their coaches, access program links, and log out.
+zones:
+  - athlete-app
+owners:
+  - atralice

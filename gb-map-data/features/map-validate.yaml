@@ -1,0 +1,8 @@
+id: map-validate
+surface: cli
+title: Map Validate
+what: Check map files for schema errors and broken references
+status: shipped
+owners: [atralice]
+zones: [cli, map-files]
+depends_on: []

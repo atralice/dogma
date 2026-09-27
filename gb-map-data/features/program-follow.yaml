@@ -1,0 +1,10 @@
+id: program-follow
+surface: athlete
+status: building
+title: Follow programs
+what: Athletes browse published programs, follow or unfollow them, and pick sessions to add to their calendar.
+zones:
+  - athlete-app
+  - programs
+owners:
+  - atralice

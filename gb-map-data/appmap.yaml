@@ -1,0 +1,7 @@
+schema_version: 3
+name: Bloc
+description: A gym training app where athletes log workouts, track progress, and follow programs while coaches program sessions and monitor athlete performance.
+github: atralice/gb
+modes:
+  - eng
+  - product

@@ -1,0 +1,9 @@
+id: trainer-exercise-library
+surface: trainer
+status: shipped
+title: Exercise library
+what: Coaches view and search the exercise library to add exercises to their programs.
+zones:
+  - trainer-app
+owners:
+  - atralice

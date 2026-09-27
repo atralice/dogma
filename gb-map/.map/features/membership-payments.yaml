@@ -1,0 +1,11 @@
+id: membership-payments
+surface: trainer
+status: shipped
+title: Membership payments
+what: Coaches set membership fees, track payment status across their roster, record payments, and export to CSV.
+zones:
+  - trainer-app
+  - payments
+  - db
+owners:
+  - atralice

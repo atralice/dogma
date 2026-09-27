@@ -1,0 +1,8 @@
+id: surface-feature-model
+surface: map-authoring
+title: Surface & Feature Model
+what: Organize product work into surfaces that group shippable features with status
+status: shipped
+owners: [atralice]
+zones: [docs, map-files]
+depends_on: []

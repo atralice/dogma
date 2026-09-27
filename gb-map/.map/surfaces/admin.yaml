@@ -1,0 +1,6 @@
+id: admin
+status: active
+title: Admin
+what: Administrators manage users and invites, edit exercises, inspect payments, and view the design system.
+owners:
+  - atralice

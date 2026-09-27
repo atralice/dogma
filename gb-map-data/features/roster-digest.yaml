@@ -1,0 +1,10 @@
+id: roster-digest
+surface: trainer
+status: shipped
+title: Roster digest
+what: Coaches see their roster categorized by who is on track, needs attention, or has made less progress.
+zones:
+  - trainer-app
+  - dashboard
+owners:
+  - atralice

@@ -1,0 +1,5 @@
+id: programs
+kind: package
+title: Programs library
+paths:
+  - src/lib/programs/**

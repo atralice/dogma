@@ -1,0 +1,21 @@
+id: storage-text-sot
+subjects: [workspace]
+status: confirmed
+chosen: Text files under .map/ in the product repository
+rejected: Database-first SoT or Foam wiki
+why_chosen: |
+  Version control native — every change has a commit, author, and PR. Decisions are code-reviewed like code.
+  Harness-agnostic — any agent (Claude Code, Codex, Cursor, Grok) or local CLI can read .map/ without API auth.
+  Offline-first — map doctor, map pack, map whoowns work locally without network.
+  No schema lock-in — YAML files can evolve; no migration hell from Postgres schema changes.
+  Transparency — every teammate sees the map in git; no "who has access to the dashboard?" friction.
+  Atomic with code — feature implementation and its map entry land in the same PR.
+why_rejected: |
+  Database-first: Requires API auth for every read/write. Agent sessions need network + credentials. Offline CLI impossible. Merge conflicts become DB sync conflicts (not git-reviewable).
+  Foam/wiki: Frontmatter parsing is loose; validation is manual. No natural "atomic decision" shape (people write prose, not structured records). Harder to query/pack for agents (must parse arbitrary markdown).
+assumption:
+  text: Product repos are on GitHub (or git-compatible forge). Teammates can review YAML PRs (low bar; simpler than code). Agents can parse YAML (widely supported).
+  status: confirmed
+evidence:
+  - type: note
+    ref: "Locked storage model for AppMap v1, v2, and v3. Schema v3 (zone rename) changes terminology but text-file SoT remains unchanged."

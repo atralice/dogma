@@ -1,0 +1,5 @@
+id: trainer
+kind: package
+title: Trainer library
+paths:
+  - src/lib/trainer/**
