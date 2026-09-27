@@ -26,7 +26,7 @@ export default async function ZonePage({
   return (
     <div>
       <RepoHeader owner={owner} repo={repo} config={map.config} />
-      <ZoneView owner={owner} repo={repo} zone={zoneView} />
+      <ZoneView owner={owner} repo={repo} zone={zoneView} appName={map.config.name} />
     </div>
   );
 }

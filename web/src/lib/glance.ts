@@ -1,4 +1,5 @@
 import type { AppMap, Feature, Surface, Zone, Decision, OwnershipEntry, CriticalityEntry } from '@appmap/core';
+import { displayFeatureStatus } from '@appmap/core';
 
 export type DisplayStatus = 'in-flight' | 'shipped' | 'parked';
 
@@ -90,7 +91,7 @@ export interface ZoneView {
 }
 
 /**
- * Maps a feature status to a display status.
+ * Maps a feature status to a display status using the core helper.
  * - building => in-flight
  * - shipped => shipped
  * - candidate => parked
@@ -98,21 +99,22 @@ export interface ZoneView {
  * - unknown => parked (with warning)
  */
 export function displayStatus(status: Feature['status'], warnings?: string[]): DisplayStatus | null {
-  switch (status) {
-    case 'building':
-      return 'in-flight';
-    case 'shipped':
-      return 'shipped';
-    case 'candidate':
-      return 'parked';
-    case 'deprecated':
-      return null;
-    default:
-      if (warnings) {
-        warnings.push(`Unknown status "${status}" mapped to parked`);
-      }
-      return 'parked';
+  if (status === 'deprecated') {
+    return null;
   }
+  const mapped = displayFeatureStatus(status);
+  if (mapped === status && status !== 'shipped') {
+    // Unknown status
+    if (warnings) {
+      warnings.push(`Unknown status "${status}" mapped to parked`);
+    }
+    return 'parked';
+  }
+  // Convert core format to DisplayStatus format
+  if (mapped === 'in flight') return 'in-flight';
+  if (mapped === 'shipped') return 'shipped';
+  if (mapped === 'parked') return 'parked';
+  return 'parked'; // fallback
 }
 
 /** Sort features within a surface: in flight, shipped, parked, then alphabetical by title. */

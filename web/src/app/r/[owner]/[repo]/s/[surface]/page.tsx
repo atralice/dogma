@@ -26,7 +26,7 @@ export default async function SurfacePage({
   return (
     <div>
       <RepoHeader owner={owner} repo={repo} config={map.config} />
-      <SurfaceView owner={owner} repo={repo} surface={surfaceView} />
+      <SurfaceView owner={owner} repo={repo} surface={surfaceView} appName={map.config.name} />
     </div>
   );
 }

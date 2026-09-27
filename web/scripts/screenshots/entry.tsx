@@ -1,20 +1,22 @@
 import { readFileSync, writeFileSync, mkdirSync } from 'fs';
 import { join, resolve } from 'path';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { loadMap } from '@appmap/core';
+import { loadMap, whoowns, formatPackMarkdown, formatWhoOwnsMarkdown } from '@appmap/core';
 import type { AppMap } from '@appmap/core';
 import { buildGlance, buildSurfaceView, buildFeatureView, buildZoneView } from '@/lib/glance';
 import GlanceView from '@/app/r/[owner]/[repo]/GlanceView';
 import SurfaceView from '@/app/r/[owner]/[repo]/s/[surface]/SurfaceView';
 import FeatureView from '@/app/r/[owner]/[repo]/f/[feature]/FeatureView';
 import ZoneView from '@/app/r/[owner]/[repo]/z/[zone]/ZoneView';
+import ImplementationView from '@/app/r/[owner]/[repo]/implementation/ImplementationView';
+import ControlView from '@/app/r/[owner]/[repo]/control/ControlView';
 import { RepoHeader } from '@/app/r/[owner]/[repo]/RepoHeader';
 import { setPath } from './stubs/navigation';
 
 const GB_MAP_DIR = process.env.GB_MAP_DIR;
 if (!GB_MAP_DIR) {
   console.error('Error: GB_MAP_DIR environment variable is required');
-  console.error('Usage: GB_MAP_DIR=/path/to/map OUTPUT_DIR=/path/to/output npm run screenshots');
+  console.error('Usage: GB_MAP_DIR=/path/to/map npm run screenshots');
   process.exit(1);
 }
 const gbMapDir: string = GB_MAP_DIR;
@@ -145,17 +147,30 @@ async function main() {
     const featureContent = renderToStaticMarkup(
       <>
         <RepoHeader owner="atralice" repo="gb" config={gbMap.config} />
-        <FeatureView owner="atralice" repo="gb" feature={featureView} />
+        <FeatureView owner="atralice" repo="gb" feature={featureView} appName={gbMap.config.name} />
       </>
     );
     writeFileSync(join(tempDir, 'gb-feature.html'), wrapInHTML(featureContent, `${featureView.title} - Bloc`));
 
-    // 5. Agent pack modal (render modal overlay HTML directly)
+    // 5. Agent pack modal (render modal overlay with real pack output)
     console.log('Rendering agent pack modal...');
-    const mockPackMarkdown = `# Feature: ${gbFeature.data.title}\n\n**ID:** feature:${gbFeature.data.id}\n**Surface:** ${gbFeature.data.surface}\n**Status:** ${gbFeature.data.status}\n\n## What\n${gbFeature.data.what}\n\n${gbFeature.data.why ? `## Why\n${gbFeature.data.why}\n\n` : ''}## Zones\n${gbFeature.data.zones?.map(z => `- ${z}`).join('\n') || 'None'}`;
+    const packResult = {
+      type: 'feature' as const,
+      data: {
+        feature: gbFeature.data,
+        surface: gbMap.surfaces.find(s => s.data.id === gbFeature.data.surface)!.data,
+        zones: gbFeature.data.zones?.map(zid => gbMap.zones.find(z => z.data.id === zid)!.data) || [],
+        decisions: gbMap.decisions.filter(d => d.data.subjects.includes(`feature:${gbFeature.data.id}`)).map(d => d.data),
+        ownership: gbMap.ownership.find(o => o.subject === `feature:${gbFeature.data.id}`),
+        criticality: gbMap.criticality.find(c => c.subject === `feature:${gbFeature.data.id}`),
+        depends_on: gbFeature.data.depends_on || [],
+      },
+      schema_version: gbMap.config.schema_version,
+    };
+    const realPackMarkdown = formatPackMarkdown(packResult, { repo: 'atralice/gb', sha: '445bf72' });
     
     const modalOverlay = `
-<dialog open style="box-sizing: border-box; max-height: calc(100vh - 64px); margin-top: 12vh; margin-inline: auto; margin-bottom: auto; padding: 0; overflow: hidden; border-width: 0; border-radius: 8px; background-color: var(--bg-panel); color: var(--text-default); box-shadow: 0 24px 48px rgba(0,0,0,0.4); font-family: Geist, Helvetica Neue, system-ui, sans-serif; font-size: 14px; line-height: 21px; width: min(800px, calc(100vw - 32px)); position: fixed; z-index: 100;">
+<dialog open style="box-sizing: border-box; max-height: calc(100vh - 64px); margin: auto; padding: 0; overflow: hidden; border-width: 0; border-radius: 8px; background-color: var(--bg-panel); color: var(--text-default); box-shadow: 0 24px 48px rgba(0,0,0,0.4); font-family: Geist, Helvetica Neue, system-ui, sans-serif; font-size: 14px; line-height: 21px; width: min(800px, calc(100vw - 32px)); position: fixed; inset: 0; z-index: 100;">
   <div style="display: flex; flex-direction: column; max-height: inherit;">
     <header style="display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; padding: 16px 16px 12px 24px;">
       <div>
@@ -168,7 +183,7 @@ async function main() {
         <button style="padding: 6px 12px; border: 1px solid var(--border-default); border-radius: 4px; background: var(--bg-raised); color: var(--text-default); font-size: 13px; font-weight: 500; cursor: pointer;">Copy markdown</button>
         <button style="padding: 6px 12px; border: 1px solid var(--border-default); border-radius: 4px; background: var(--bg-raised); color: var(--text-default); font-size: 13px; font-weight: 500; cursor: pointer;">Copy JSON</button>
       </div>
-      <pre style="max-height: 500px; overflow: auto; padding: 16px; background: var(--bg-canvas); border: 1px solid var(--border-default); border-radius: 6px; font-family: Geist Mono, ui-monospace, monospace; font-size: 13px; line-height: 19px; white-space: pre-wrap; word-break: break-word;">${mockPackMarkdown}</pre>
+      <pre style="max-height: 500px; overflow: auto; padding: 16px; background: var(--bg-canvas); border: 1px solid var(--border-default); border-radius: 6px; font-family: Geist Mono, ui-monospace, monospace; font-size: 13px; line-height: 19px; white-space: pre-wrap; word-break: break-word;">${realPackMarkdown.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')}</pre>
     </div>
   </div>
 </dialog>
@@ -190,7 +205,7 @@ async function main() {
     const zoneContent = renderToStaticMarkup(
       <>
         <RepoHeader owner="atralice" repo="gb" config={gbMap.config} />
-        <ZoneView owner="atralice" repo="gb" zone={zoneView} />
+        <ZoneView owner="atralice" repo="gb" zone={zoneView} appName={gbMap.config.name} />
       </>
     );
     writeFileSync(join(tempDir, 'gb-zone.html'), wrapInHTML(zoneContent, `${zoneView.title} - Bloc`));
@@ -217,10 +232,56 @@ async function main() {
     const workoutContent = renderToStaticMarkup(
       <>
         <RepoHeader owner="atralice" repo="gb" config={gbMap.config} />
-        <FeatureView owner="atralice" repo="gb" feature={workoutFeatureView} />
+        <FeatureView owner="atralice" repo="gb" feature={workoutFeatureView} appName={gbMap.config.name} />
       </>
     );
     writeFileSync(join(tempDir, 'gb-feature-workout-day.html'), wrapInHTML(workoutContent, `${workoutFeatureView.title} - Bloc`));
+
+    // 8. Implementation page
+    console.log('Rendering implementation page...');
+    const zones = gbMap.zones.map(z => z.data);
+    const implContent = renderToStaticMarkup(
+      <>
+        <RepoHeader owner="atralice" repo="gb" config={gbMap.config} />
+        <ImplementationView owner="atralice" repo="gb" zones={zones} />
+      </>
+    );
+    writeFileSync(join(tempDir, 'implementation.html'), wrapInHTML(implContent, 'Implementation - Bloc'));
+
+    // 9. Control page with real whoowns result
+    console.log('Rendering control page...');
+    const mapData = {
+      surfaces: gbMap.surfaces.map(s => s.data),
+      features: gbMap.features.map(f => f.data),
+      zones: gbMap.zones.map(z => z.data),
+      ownership: gbMap.ownership,
+      criticality: gbMap.criticality,
+    };
+    
+    // Pick the first critical item if one exists, or first feature
+    const firstCritical = gbMap.criticality.find(c => c.level === 'critical');
+    const subject = firstCritical?.subject || `feature:${gbMap.features[0].data.id}`;
+    
+    // Compute real whoowns result
+    const whoOwnsResult = whoowns(gbMap, subject);
+    const whoOwnsFormatted = {
+      markdown: formatWhoOwnsMarkdown(whoOwnsResult, { repo: 'atralice/gb', sha: '445bf72' }),
+      json: whoOwnsResult,
+    };
+    
+    const controlContent = renderToStaticMarkup(
+      <>
+        <RepoHeader owner="atralice" repo="gb" config={gbMap.config} />
+        <ControlView 
+          owner="atralice" 
+          repo="gb" 
+          mapData={mapData} 
+          initialSubject={subject}
+          initialWhoOwnsResult={whoOwnsFormatted}
+        />
+      </>
+    );
+    writeFileSync(join(tempDir, 'control.html'), wrapInHTML(controlContent, 'Control - Bloc'));
 
     console.log(`\nHTML files written to ${tempDir}`);
     console.log('Ready for Playwright screenshot capture');

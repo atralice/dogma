@@ -27,7 +27,7 @@ export default async function FeaturePage({
   return (
     <div>
       <RepoHeader owner={owner} repo={repo} config={map.config} />
-      <FeatureView owner={owner} repo={repo} feature={featureView} />
+      <FeatureView owner={owner} repo={repo} feature={featureView} appName={map.config.name} />
     </div>
   );
 }

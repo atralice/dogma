@@ -7,7 +7,7 @@ const cwd = process.cwd();
 const projectRoot = cwd.endsWith('/web') ? resolve(cwd, '..') : cwd;
 const htmlDir = process.env.TEMP_DIR || join(projectRoot, 'web/.screenshots/html');
 const outDir = process.env.OUTPUT_DIR || join(projectRoot, 'docs/screenshots');
-const artifactsDir = '/opt/cursor/artifacts';
+const artifactsDir = process.env.ARTIFACTS_DIR; // Optional
 
 async function captureScreenshots() {
   try {
@@ -17,7 +17,9 @@ async function captureScreenshots() {
     }
 
     mkdirSync(outDir, { recursive: true });
-    mkdirSync(artifactsDir, { recursive: true });
+    if (artifactsDir) {
+      mkdirSync(artifactsDir, { recursive: true });
+    }
 
     const browser = await chromium.launch();
     const context = await browser.newContext({
@@ -43,12 +45,17 @@ async function captureScreenshots() {
       await page.goto(`file://${htmlPath}`);
       await page.screenshot({ path: pngPath, fullPage: true });
       
-      // Copy to artifacts
-      copyFileSync(pngPath, join(artifactsDir, pngName));
+      // Copy to artifacts if dir is set
+      if (artifactsDir) {
+        copyFileSync(pngPath, join(artifactsDir, pngName));
+      }
     }
 
     await browser.close();
-    console.log(`Screenshots saved to ${outDir} and ${artifactsDir}`);
+    console.log(`Screenshots saved to ${outDir}`);
+    if (artifactsDir) {
+      console.log(`and ${artifactsDir}`);
+    }
   } catch (error) {
     console.error('Error during screenshot capture:', error);
     process.exit(1);

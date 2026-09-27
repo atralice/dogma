@@ -8,6 +8,7 @@ interface Props {
   owner: string;
   repo: string;
   zone: ZoneViewType;
+  appName?: string;
 }
 
 function StatusBadge({ status }: { status: 'in-flight' | 'shipped' | 'parked' }) {
@@ -31,15 +32,16 @@ function StatusBadge({ status }: { status: 'in-flight' | 'shipped' | 'parked' })
   );
 }
 
-export default function ZoneView({ owner, repo, zone }: Props) {
+export default function ZoneView({ owner, repo, zone, appName }: Props) {
   const basePath = `/r/${owner}/${repo}`;
+  const repoLabel = appName || `${owner}/${repo}`;
 
   return (
     <main style={{ maxWidth: '1200px', margin: '0 auto', padding: '32px 24px' }}>
       {/* Breadcrumb */}
       <div style={{ marginBottom: '16px' }}>
         <Link href={basePath} style={{ color: 'var(--text-muted)', textDecoration: 'none' }}>
-          {`${owner}/${repo}`}
+          {repoLabel}
         </Link>
         <span style={{ margin: '0 8px', color: 'var(--text-faint)' }}>›</span>
         <Link href={`${basePath}/implementation`} style={{ color: 'var(--text-muted)', textDecoration: 'none' }}>

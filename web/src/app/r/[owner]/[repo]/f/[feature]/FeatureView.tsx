@@ -24,6 +24,7 @@ interface Props {
   owner: string;
   repo: string;
   feature: FeatureViewType;
+  appName?: string;
 }
 
 function StatusBadge({ status }: { status: 'in-flight' | 'shipped' | 'parked' }) {
@@ -47,11 +48,13 @@ function StatusBadge({ status }: { status: 'in-flight' | 'shipped' | 'parked' })
   );
 }
 
-export default function FeatureView({ owner, repo, feature }: Props) {
+export default function FeatureView({ owner, repo, feature, appName }: Props) {
   const basePath = `/r/${owner}/${repo}`;
   const [packOpen, setPackOpen] = useState(false);
   const [packData, setPackData] = useState<{ json: any; markdown: string } | null>(null);
   const [loading, setLoading] = useState(false);
+
+  const repoLabel = appName || `${owner}/${repo}`;
 
   const handleCopyPack = async () => {
     setLoading(true);
@@ -93,7 +96,7 @@ export default function FeatureView({ owner, repo, feature }: Props) {
       {/* Breadcrumb */}
       <div style={{ marginBottom: '16px' }}>
         <Link href={basePath} style={{ color: 'var(--text-muted)', textDecoration: 'none' }}>
-          {`${owner}/${repo}`}
+          {repoLabel}
         </Link>
         <span style={{ margin: '0 8px', color: 'var(--text-faint)' }}>›</span>
         <Link href={`${basePath}/s/${feature.surfaceId}`} style={{ color: 'var(--text-muted)', textDecoration: 'none' }}>

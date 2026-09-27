@@ -175,81 +175,82 @@ export default function GlanceView({ owner, repo, glance }: Props) {
         ) : (
           <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(350px, 1fr))', gap: '16px' }}>
             {glance.surfaces.map((surface) => (
-              <Link
-                key={surface.id}
-                href={`${basePath}/s/${surface.id}`}
-                style={{
-                  display: 'block',
-                  textDecoration: 'none',
-                  color: 'inherit',
-                }}
-              >
-                <Panel style={{ height: '100%', cursor: 'pointer', transition: 'border-color 0.2s' }}>
-                  <PanelHeader 
-                    title={surface.title} 
-                    meta={`${surface.counts.total} feature${surface.counts.total === 1 ? '' : 's'}`}
-                  />
-                  <PanelBody>
-                    <Text as="p" tone="muted" variant="small" style={{ marginBottom: '16px' }}>
-                      {surface.what}
-                    </Text>
-                    {surface.features.length === 0 ? (
-                      <Text as="p" tone="faint" variant="small">
-                        No features mapped yet.
+              <div key={surface.id}>
+                <Link
+                  href={`${basePath}/s/${surface.id}`}
+                  style={{
+                    display: 'block',
+                    textDecoration: 'none',
+                    color: 'inherit',
+                  }}
+                >
+                  <Panel style={{ height: '100%', cursor: 'pointer', transition: 'border-color 0.2s' }}>
+                    <PanelHeader 
+                      title={surface.title} 
+                      meta={`${surface.counts.total} feature${surface.counts.total === 1 ? '' : 's'}`}
+                    />
+                    <PanelBody>
+                      <Text as="p" tone="muted" variant="small" style={{ marginBottom: '16px' }}>
+                        {surface.what}
                       </Text>
-                    ) : (
-                      <>
-                        <div style={{ display: 'flex', gap: '12px', marginBottom: '12px', flexWrap: 'wrap' }}>
-                          {surface.counts.inFlight > 0 && (
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                              <StatusBadge status="in-flight" />
-                              <Text variant="small">{surface.counts.inFlight}</Text>
-                            </div>
-                          )}
-                          {surface.counts.shipped > 0 && (
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                              <StatusBadge status="shipped" />
-                              <Text variant="small">{surface.counts.shipped}</Text>
-                            </div>
-                          )}
-                          {surface.counts.parked > 0 && (
-                            <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                              <StatusBadge status="parked" />
-                              <Text variant="small">{surface.counts.parked}</Text>
-                            </div>
-                          )}
-                        </div>
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                          {surface.features.slice(0, 3).map((feature) => (
-                            <Link
-                              key={feature.id}
-                              href={`${basePath}/f/${feature.id}`}
-                              onClick={(e) => e.stopPropagation()}
-                              style={{
-                                display: 'flex',
-                                alignItems: 'center',
-                                gap: '8px',
-                                textDecoration: 'none',
-                                color: 'inherit',
-                              }}
-                            >
-                              <StatusBadge status={feature.status} />
-                              <Text variant="small" style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                                {feature.title}
+                      {surface.features.length === 0 ? (
+                        <Text as="p" tone="faint" variant="small">
+                          No features mapped yet.
+                        </Text>
+                      ) : (
+                        <>
+                          <div style={{ display: 'flex', gap: '12px', marginBottom: '12px', flexWrap: 'wrap' }}>
+                            {surface.counts.inFlight > 0 && (
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                <StatusBadge status="in-flight" />
+                                <Text variant="small">{surface.counts.inFlight}</Text>
+                              </div>
+                            )}
+                            {surface.counts.shipped > 0 && (
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                <StatusBadge status="shipped" />
+                                <Text variant="small">{surface.counts.shipped}</Text>
+                              </div>
+                            )}
+                            {surface.counts.parked > 0 && (
+                              <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
+                                <StatusBadge status="parked" />
+                                <Text variant="small">{surface.counts.parked}</Text>
+                              </div>
+                            )}
+                          </div>
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                            {surface.features.slice(0, 3).map((feature) => (
+                              <Link
+                                key={feature.id}
+                                href={`${basePath}/f/${feature.id}`}
+                                onClick={(e) => e.stopPropagation()}
+                                style={{
+                                  display: 'flex',
+                                  alignItems: 'center',
+                                  gap: '8px',
+                                  textDecoration: 'none',
+                                  color: 'inherit',
+                                }}
+                              >
+                                <StatusBadge status={feature.status} />
+                                <Text variant="small" style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                                  {feature.title}
+                                </Text>
+                              </Link>
+                            ))}
+                            {surface.features.length > 3 && (
+                              <Text variant="small" tone="faint">
+                                +{surface.features.length - 3} more
                               </Text>
-                            </Link>
-                          ))}
-                          {surface.features.length > 3 && (
-                            <Text variant="small" tone="faint">
-                              +{surface.features.length - 3} more
-                            </Text>
-                          )}
-                        </div>
-                      </>
-                    )}
-                  </PanelBody>
-                </Panel>
-              </Link>
+                            )}
+                          </div>
+                        </>
+                      )}
+                    </PanelBody>
+                  </Panel>
+                </Link>
+              </div>
             ))}
           </div>
         )}

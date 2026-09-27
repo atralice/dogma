@@ -8,6 +8,7 @@ interface Props {
   owner: string;
   repo: string;
   surface: SurfaceViewType;
+  appName?: string;
 }
 
 function StatusBadge({ status }: { status: 'in-flight' | 'shipped' | 'parked' }) {
@@ -31,8 +32,9 @@ function StatusBadge({ status }: { status: 'in-flight' | 'shipped' | 'parked' })
   );
 }
 
-export default function SurfaceView({ owner, repo, surface }: Props) {
+export default function SurfaceView({ owner, repo, surface, appName }: Props) {
   const basePath = `/r/${owner}/${repo}`;
+  const repoLabel = appName || `${owner}/${repo}`;
 
   const columns: Column<typeof surface.features[0]>[] = [
     { 
@@ -75,7 +77,7 @@ export default function SurfaceView({ owner, repo, surface }: Props) {
       {/* Breadcrumb */}
       <div style={{ marginBottom: '16px' }}>
         <Link href={basePath} style={{ color: 'var(--text-muted)', textDecoration: 'none' }}>
-          {`${owner}/${repo}`}
+          {repoLabel}
         </Link>
         <span style={{ margin: '0 8px', color: 'var(--text-faint)' }}>›</span>
         <Text as="span" variant="body">{surface.title}</Text>
