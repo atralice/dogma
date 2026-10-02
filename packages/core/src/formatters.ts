@@ -5,6 +5,28 @@ export interface FormatContext {
   sha?: string;
 }
 
+/**
+ * Maps a raw feature status to a user-facing display term.
+ * - building => "in flight"
+ * - candidate => "parked"
+ * - shipped => "shipped"
+ * - deprecated => "deprecated"
+ */
+export function displayFeatureStatus(status: string): string {
+  switch (status) {
+    case 'building':
+      return 'in flight';
+    case 'candidate':
+      return 'parked';
+    case 'shipped':
+      return 'shipped';
+    case 'deprecated':
+      return 'deprecated';
+    default:
+      return status;
+  }
+}
+
 export function formatPackMarkdown(result: PackResult, context?: FormatContext): string {
   if (result.type === 'feature') {
     return formatPackedFeature(result.data, result.schema_version, context);
@@ -21,7 +43,7 @@ function formatPackedFeature(packed: PackedFeature, schemaVersion: number, conte
   lines.push(`# Feature: ${packed.feature.title} (\`${packed.feature.id}\`)`);
   lines.push('');
   lines.push(`**Surface:** ${packed.surface.title} (\`${packed.surface.id}\`)`);
-  lines.push(`**Status:** ${packed.feature.status}`);
+  lines.push(`**Status:** ${displayFeatureStatus(packed.feature.status)}`);
   lines.push(`**Criticality:** ${packed.criticality?.level || 'standard'}`);
   lines.push(`**Owners:** ${packed.feature.owners.join(', ')}`);
   lines.push('');
@@ -106,7 +128,7 @@ function formatPackedSurface(packed: PackedSurface, schemaVersion: number, conte
     for (const feature of packed.features) {
       const crit = packed.criticality.find(c => c.subject === `feature:${feature.id}`);
       const critBadge = crit?.level === 'critical' ? ' 🔴' : '';
-      lines.push(`- **${feature.title}** (\`feature:${feature.id}\`)${critBadge} — ${feature.status}`);
+      lines.push(`- **${feature.title}** (\`feature:${feature.id}\`)${critBadge} — ${displayFeatureStatus(feature.status)}`);
       lines.push(`  ${feature.what}`);
     }
   }
@@ -158,7 +180,7 @@ function formatSingleWhoOwns(result: WhoOwnsResult, context?: FormatContext): st
       lines.push(`- **Title:** ${result.metadata.title}`);
     }
     if (result.metadata.status) {
-      lines.push(`- **Status:** ${result.metadata.status}`);
+      lines.push(`- **Status:** ${displayFeatureStatus(result.metadata.status)}`);
     }
     if (result.metadata.what) {
       lines.push(`- **What:** ${result.metadata.what}`);

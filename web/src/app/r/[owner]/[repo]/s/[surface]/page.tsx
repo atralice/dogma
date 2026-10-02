@@ -1,0 +1,32 @@
+import { notFound } from 'next/navigation';
+import { loadRepoView } from '@/lib/repo-view';
+import { mapStatus } from '@/lib/map-status';
+import { RepoHeader } from '../../RepoHeader';
+import SurfaceView from './SurfaceView';
+import { buildSurfaceView } from '@/lib/glance';
+
+export default async function SurfacePage({ 
+  params 
+}: { 
+  params: Promise<{ owner: string; repo: string; surface: string }> 
+}) {
+  const { owner, repo, surface: surfaceId } = await params;
+  const { map } = await loadRepoView(owner, repo);
+
+  const status = mapStatus(map);
+  if (status.kind !== 'ok') {
+    return notFound();
+  }
+
+  const surfaceView = buildSurfaceView(map, surfaceId, map.criticality, map.ownership);
+  if (!surfaceView) {
+    return notFound();
+  }
+
+  return (
+    <div>
+      <RepoHeader owner={owner} repo={repo} config={map.config} />
+      <SurfaceView owner={owner} repo={repo} surface={surfaceView} appName={map.config.name} />
+    </div>
+  );
+}
