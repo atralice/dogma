@@ -1,7 +1,7 @@
 import { existsSync } from 'fs';
 import { dirname, join } from 'path';
 import { loadMap, pack as corePack, whoowns as coreWhoowns, validate as coreValidate } from '@appmap/core';
-import type { PackResult, WhoOwnsResult } from '@appmap/core';
+import type { PackResult, WhoOwnsResult, ValidationResult } from '@appmap/core';
 import { NodeFSAdapter } from './fs-adapter.js';
 
 const NOT_FOUND = '.map/ directory not found (searched up from current directory)';
@@ -21,8 +21,8 @@ async function loadNearest(cwd: string) {
   return { fs, mapDir, map: await loadMap(fs, mapDir) };
 }
 
-export async function validate(cwd: string): Promise<string[]> {
-  if (!findMapDir(cwd)) return [NOT_FOUND];
+export async function validate(cwd: string): Promise<ValidationResult> {
+  if (!findMapDir(cwd)) return { errors: [NOT_FOUND], warnings: [] };
   const { fs, mapDir, map } = await loadNearest(cwd);
   return coreValidate(map, fs, mapDir);
 }

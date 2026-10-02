@@ -32,7 +32,18 @@ modes:
   - eng
   - product
   - dashboard
+description: A one-sentence summary of what your product does
 ```
+
+**appmap.yaml fields:**
+
+| Field | Type | Required | Description |
+|-------|------|----------|-------------|
+| `schema_version` | number | ✓ | Schema version (must be `3`) |
+| `name` | string | ✓ | Display name of the product |
+| `github` | string | | GitHub repository in `owner/repo` format |
+| `modes` | string[] | | Supported modes (e.g., `eng`, `product`, `dashboard`) |
+| `description` | string | | One-sentence plain-English summary of what the product does (max 160 characters recommended) |
 
 **Breaking changes:**
 - **v1 → v2:** Flow is no longer the primary product object. Surface and Feature are now primary in the product lens.
@@ -449,11 +460,13 @@ When agents or CLI tools pack context (e.g., `map pack feature:map-pack`), they 
 
 CLI validation (`map validate`) checks:
 
-- Schema version matches files present
-- All refs resolve (surface in feature, zone in feature.zones, etc.)
-- Required fields present
-- Subject format valid
-- No orphaned files
+- `schema_version` is present and equals `3`
+- Required fields are present (`name`, `schema_version` in config; `id`, `title`, `what`, `owners` in surfaces/features; etc.)
+- `description` in config, if present, is a non-empty string (warns if longer than 160 characters)
+- All references resolve (surface in feature, zone in feature.zones, feature dependencies, etc.)
+- Subject format is valid (`feature:<id>`, `surface:<id>`, `zone:<id>`, `pattern:<id>`, or `workspace`)
+- Enum values are valid (status, kind, criticality level)
+- No duplicate IDs within each object type
 
 ---
 

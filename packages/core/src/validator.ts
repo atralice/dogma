@@ -33,8 +33,14 @@ function checkEnum<T>(
   }
 }
 
-export async function validate(map: AppMap, fs: VirtualFS, basePath: string = ''): Promise<string[]> {
+export interface ValidationResult {
+  errors: string[];
+  warnings: string[];
+}
+
+export async function validate(map: AppMap, fs: VirtualFS, basePath: string = ''): Promise<ValidationResult> {
   const errors: string[] = [];
+  const warnings: string[] = [];
   
   errors.push(...map.errors.map(e => `${e.file}: ${e.error}`));
   
@@ -45,6 +51,14 @@ export async function validate(map: AppMap, fs: VirtualFS, basePath: string = ''
     check(errors, '.map/appmap.yaml', 'schema_version', false, `expected 3, got ${config.schema_version}`);
   }
   check(errors, '.map/appmap.yaml', 'name', !!config.name, 'missing required field');
+  
+  if (config.description !== undefined) {
+    if (typeof config.description !== 'string' || config.description.trim() === '') {
+      check(errors, '.map/appmap.yaml', 'description', false, 'must be a non-empty string');
+    } else if (config.description.length > 160) {
+      warnings.push('.map/appmap.yaml [description]: longer than 160 characters (should be one sentence)');
+    }
+  }
 
   /** id → file of the first item with that id; reports missing and duplicate ids. */
   const collectIds = (items: ReadonlyArray<{ file: string; data: { id: string } }>) => {
@@ -154,7 +168,7 @@ export async function validate(map: AppMap, fs: VirtualFS, basePath: string = ''
     }
   }
 
-  return errors;
+  return { errors, warnings };
 }
 
 async function validateSubject(

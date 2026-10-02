@@ -1,7 +1,7 @@
 id: jev-gates
 surface: control
 title: JEV Quality Gates
-what: Journey-evidence-validation gates for critical features before ship
+what: Require user journey documentation and evidence before shipping critical features
 status: candidate
 owners: [atralice]
 zones: [docs]

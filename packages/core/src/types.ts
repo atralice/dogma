@@ -3,6 +3,7 @@ export interface AppMapConfig {
   name: string;
   github: string | null;
   modes: string[];
+  description?: string;
 }
 
 export interface Surface {

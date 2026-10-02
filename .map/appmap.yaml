@@ -6,3 +6,4 @@ modes:
   - eng
   - product
   - dashboard
+description: Map your product surfaces, features and technical architecture in git-tracked YAML files

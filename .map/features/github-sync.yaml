@@ -1,7 +1,7 @@
 id: github-sync
 surface: integrations
 title: GitHub Sync
-what: Sync AppMap data with GitHub repository (PRs, issues, commits, file tree)
+what: Keep map data synchronized with pull requests, issues and commits in GitHub
 status: candidate
 owners: [atralice]
 zones: [github]

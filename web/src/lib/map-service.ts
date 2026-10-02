@@ -15,6 +15,10 @@ export interface LoadedMap {
   repo: string;
 }
 
+function flattenValidationResult(result: { errors: string[]; warnings: string[] }): string[] {
+  return [...result.errors, ...result.warnings];
+}
+
 export async function loadMapFromGitHub(owner: string, repo: string, token: string): Promise<LoadedMap> {
   const { default_branch: branch } = await json(await github(`/repos/${owner}/${repo}`, token), 'Failed to get repo info');
   const ref = await github(`/repos/${owner}/${repo}/git/ref/heads/${branch}`, token);
@@ -27,7 +31,8 @@ export async function loadMapFromGitHub(owner: string, repo: string, token: stri
 
   const fs = new GitHubFS({ owner, repo, ref: sha ?? branch, token });
   const map = await loadMap(fs, '.map');
-  const loaded = { map, warnings: await validate(map, fs, '.map'), sha: sha ?? branch, repo: `${owner}/${repo}` };
+  const validationResult = await validate(map, fs, '.map');
+  const loaded = { map, warnings: flattenValidationResult(validationResult), sha: sha ?? branch, repo: `${owner}/${repo}` };
 
   if (sha) {
     cache.set(key, { loaded, timestamp: Date.now() });

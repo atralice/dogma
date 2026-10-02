@@ -1,0 +1,7 @@
+id: map-browser
+surface: mission-control
+title: Map Browser
+what: Browse a repository's surfaces, features and zones in Product, Implementation and Control views
+status: shipped
+owners: [atralice]
+zones: [web, core]
