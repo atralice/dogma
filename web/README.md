@@ -4,7 +4,7 @@ Read-only web interface for AppMap with GitHub App least-privilege access.
 
 ## Architecture
 
-- **Stack:** Next.js 14 App Router + TypeScript + NextAuth.js
+- **Stack:** Next.js 16 App Router + TypeScript + NextAuth.js
 - **Auth:** GitHub App (Contents:Read) OR OAuth fallback
 - **Data:** Loads `.map/` from default branch via GitHub Contents API
 - **Cache:** In-memory MapModel with 5-minute TTL, keyed by `owner/repo@sha`

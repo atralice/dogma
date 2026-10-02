@@ -1,34 +1,53 @@
 # AppMap
 
-Repo-centric software map for agent-speed teams.
+AppMap turns one developer into a one-man software factory. It guides agents working on a project so one developer can move very fast. The people who own the app stay in control of what matters, without reading code and without needing an agent of their own.
 
-**The map lives in the repo. Any agent harness uses it. Developers keep it honest. Suits verify the operation from a dashboard.**
+## Documentation
 
-## Status
+- **Product Specification:** [`docs/PRODUCT_SPEC.md`](./docs/PRODUCT_SPEC.md) — the single source of truth for what AppMap is and how it works
+- **Developer Handoff:** [`docs/HANDOFF.md`](./docs/HANDOFF.md) — what's built, what's not, and where to start
+- **Schema Reference:** [`docs/SCHEMA.md`](./docs/SCHEMA.md) — technical reference for the current v3 implementation
 
-Milestone A (skeleton): in progress.
+## Running locally
 
-| Piece | Location |
-|---|---|
-| Product spec | [`docs/PRODUCT_SPEC.md`](./docs/PRODUCT_SPEC.md) |
-| Product brief | [`docs/PRODUCT.md`](./docs/PRODUCT.md) |
-| Technical spec | [`SPEC.md`](./SPEC.md) |
-| Schema v3 docs | [`docs/SCHEMA.md`](./docs/SCHEMA.md) |
-| Dogfood map (v3) | [`.map/`](./.map/) — AppMap-on-AppMap |
-| Web + API (soon) | Railway project `appmap` |
-| CLI (soon) | `cli/` |
-| Design system (React) | [`ui/`](./ui/) — `@appmap/ui` |
+**Prerequisites:** Node 22
 
-## Shape
+**Core + CLI:**
+```bash
+npm ci
+npm run build:core
+cd cli && npm run build && npm link
+map validate  # validates .map/ in current directory
+```
 
-- **Source of truth:** `.map/` in each product repo + GitHub (PRs/issues)
-- **Web:** eng map + product/dashboard modes
-- **Local:** thin CLI (`map doctor`, `map pack`, …) — not MCP-first, not a Mac app
+**Web app (Next.js 16, React 19):**
+```bash
+cp web/.env.example web/.env.local
+# Edit web/.env.local: set ALLOWED_GITHUB_LOGINS, GitHub OAuth/App credentials, and NEXTAUTH_SECRET
+npm run dev --workspace=@appmap/web
+# Open http://localhost:3000
+```
 
-## Dogfood
+**UI components:**
+```bash
+cd ui
+npm run gallery  # http://localhost:5178
+```
 
-Deferred + Bloc (URLs TBD).
+## Testing
+
+```bash
+cd cli && npm test                    # CLI tests
+npm test --workspace=@appmap/web      # Web tests
+cd ui && npm test                     # UI tests
+```
+
+## Deploying
+
+Railway runs:
+- **web:** build `npm run build:web`, start `npm run start:web`
+- **ui-gallery:** build `npm run gallery:build`, start `npm run gallery:serve`
 
 ## License
 
-Private — all rights reserved for now.
+Private — all rights reserved.

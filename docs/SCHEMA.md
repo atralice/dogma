@@ -4,6 +4,8 @@
 **Status:** Current  
 **Date:** 2026-09-21
 
+> **Note:** This document describes the current v3 schema implementation. For product decisions and direction, see [`PRODUCT_SPEC.md`](PRODUCT_SPEC.md), which is the authoritative source. For example, `building` and `candidate` statuses shown here are being removed in favor of a simpler model.
+
 ---
 
 ## Overview
