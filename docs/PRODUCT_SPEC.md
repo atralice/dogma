@@ -1,655 +1,482 @@
-# AppMap product spec v1
+# AppMap product spec v2 (draft, revision 6)
 
-Status: draft for Antonio's review. Date: 2026-09-25. Written by: product.
-Nothing in this document starts a build. The build hold stays in place until Antonio lifts it.
-
-This spec consolidates the team's working notes from September 2026. It represents the current product direction and supersedes earlier documentation where they disagree. Related repository documentation includes [`docs/MAP_SPEC.md`](MAP_SPEC.md), [`docs/SCHEMA.md`](SCHEMA.md), and [`docs/PRODUCT.md`](PRODUCT.md). Note that the schema and architecture documentation in this repository may lag behind this spec, particularly regarding the v4 three-layer design; this spec takes precedence on product questions. Examples in this document are either from Bloc or made up. None come from a client.
-
-## Summary
-
-AppMap is a map of an app, kept in the app's own repo, that agents read first and humans reach through agents or a dashboard. It starts as a tool Antonio's agency brings to every client, so developers placed on a client project become useful fast, and it is built for landing in existing projects rather than new ones. The code stays the only truth for how things work; AppMap never copies it. On top of the code sit three layers: the map (what exists and who knows it), the build (what agents may use), and the decisions (an append-only record of what the app should do and why). The product earns its keep in one moment: someone asks "why doesn't button Y show for me as user@example.com?" and an agent answers with the code, the live data, and the decision behind it, including who made it and when. When no decision exists, the agent says so, asks the right person, and records the answer, so the record grows from real questions instead of an upfront backfill. Decisions that matter are routed to a human through a local scoring step, and nothing leaves the client's environment. The first thing to build is the onboarding skill, and the recommended next step is a narrow, Bloc-only slice to prove the decision chain, which Antonio has not yet approved.
-
-## Contents
-
-- [Summary](#summary)
-- [Part 1: AppMap in detail](#part-1-appmap-in-detail)
-    - [1. What AppMap is](#1-what-appmap-is)
-    - [2. Business context](#2-business-context)
-    - [3. Positioning and pitch](#3-positioning-and-pitch)
-    - [4. The aha moment](#4-the-aha-moment)
-    - [5. The model: code plus three layers](#5-the-model-code-plus-three-layers)
-    - [6. The rules](#6-the-rules)
-    - [7. Decision scope and lookup](#7-decision-scope-and-lookup)
-    - [8. Routing decisions to humans](#8-routing-decisions-to-humans)
-    - [9. Onboarding](#9-onboarding)
-    - [10. Sync and drift](#10-sync-and-drift)
-    - [11. Client data](#11-client-data)
-    - [12. Ownership](#12-ownership)
-    - [13. The agent config block](#13-the-agent-config-block)
-    - [14. How it is stored](#14-how-it-is-stored)
-    - [15. Dogfooding on Bloc and the why test](#15-dogfooding-on-bloc-and-the-why-test)
-    - [16. Ideas we discarded, and why](#16-ideas-we-discarded-and-why)
-    - [17. Roadmap and order](#17-roadmap-and-order)
-    - [18. Parked items](#18-parked-items)
-    - [19. Ideas inbox](#19-ideas-inbox)
-- [Part 2: Product spec](#part-2-product-spec)
-    - [20. Problem statement](#20-problem-statement)
-    - [21. Who it is for](#21-who-it-is-for)
-    - [22. Jobs to be done](#22-jobs-to-be-done)
-    - [23. The nine capabilities](#23-the-nine-capabilities)
-    - [24. v1 scope and acceptance criteria](#24-v1-scope-and-acceptance-criteria)
-    - [25. Success metrics](#25-success-metrics)
-    - [26. Out of scope and non-goals](#26-out-of-scope-and-non-goals)
-    - [27. Risks](#27-risks)
-    - [28. Open questions](#28-open-questions)
-    - [29. Build order](#29-build-order)
-- [Glossary](#glossary)
-- [Source notes: conflicts resolved](#source-notes-conflicts-resolved)
+Status: draft for Antonio's review. Date: 2026-10-02. Written by: product.
+Replaces `docs/PRODUCT_SPEC.md` (v1, 2026-09-25) once approved. Nothing here is committed, and nothing here starts a build. After Antonio approves it, it goes to architect for a build plan.
+Revision 3 folds in Antonio's answers of 2026-10-02: the always-ask floor is kept and extendable, the developer approves non-critical changes, onboarding is slimmer and includes the first round of control, site wording gets its own section, the benchmark is dropped, and Agos is the Bloc stakeholder. It also adds the no-agent stakeholder section (section 7).
+Revision 4 (2026-10-02, later): site wording cut to eight items with no phase talk, AppMap is multilingual with agents writing in ASD-STE100 Simplified Technical English (section 4b), stakeholders can un-mark areas, AppMap is not a tracker (stakeholder request and report job removed), and the stakeholder's web app scope is marked TBD.
+Revision 5 (2026-10-02, later): the TBD is resolved. Antonio decided the stakeholder is the app's overseer (section 7). Two parts are product assumptions still to be confirmed, and they're marked **[Assumption, to confirm]**: approving from proof, and asking questions.
+Revision 6 (2026-10-02, afternoon): Antonio confirmed approving from proof, and the approval and merge model is added (two approvals, merge only when both are in, the stakeholder never uses GitHub). Asking questions stays an assumption. A marked TBD for architect covers how her approval reaches the PR.
+Inputs: Antonio's framing and answers, product's four proposed additions, the marketing site (totono.xyz: home, /about, /faq), spec v1, product decisions v1 with both addenda, the three-layers architecture note (rev 3), the onboarding questions spec v0.1, the Mission Control glance brief, and the primary bot's site-vs-code gap review.
+    10|Examples are from Bloc or made up. None come from a client.
 
 ---
 
-## Part 1: AppMap in detail
+## 1. What AppMap is
 
-### 1. What AppMap is
+**AppMap is what you give a developer to turn them into a one-man software factory.** It guides the agents working on a project so one developer can move very fast. The people who own the app stay in control of what matters, without reading code and without needing an agent of their own.
 
-AppMap is a structured description of an application that lives next to its code, in a `.map/` folder in the repo. It says what the app has (surfaces and features), where those live in the code (zones and pointers), who knows each business area, what agents are allowed to use, and what the app is supposed to do and why.
+This is Antonio's framing, and it's the spine of the spec. It matches the site's line: "One engineer. A fleet of agents. Your software factory."
 
-Agents are the primary reader. A human who wants to know something asks an agent, or looks at a dashboard that is generated from the same files. Nobody writes human documentation by hand. That was a deliberate choice: hand-written docs drift, and a generated view cannot drift further than its source.
+    20|It rests on three pillars (Antonio's) and four pieces that make them work (product's proposal):
 
-The product repo is `atralice/appmap`, which is private. The skills that agents run (`onboard`, `why`, `score`, and later `pack` and `maintain`) are planned for a small public repo, `atralice/appmap-skills`, so anyone can install them or read them from a raw link.
+| # | Piece | One line |
+|---|---|---|
+| 1 | **Onboarding** | The code is the documentation. The map only adds parts and zones as search heuristics. Onboarding also sets the first round of control. |
+| 2 | **Tooling** | Agents and the developer can connect to databases, test environments, deploys, reviews and screenshots. The developer controls all of it from the app. |
+| 3 | **Control** | Stakeholders delegate decisions or take them themselves, and they mark which parts or zones are critical. |
+| 4 | **Proof loop** | Every change carries evidence: tests, a preview, screenshots and a short summary. A human can approve without reading code. This is what tooling is for. |
+| 5 | **Stakeholder inbox** | One place showing what needs the stakeholder and what changed. |
+| 6 | **Decision capture during work** | Questions that come up mid-task become recorded decisions. |
+    30|| 7 | **Trust ramp** | Each zone starts with a human approving everything and earns autonomy from its track record. |
 
-### 2. Business context
+How they connect: onboarding lets agents find things and tells them what's critical. Tooling lets them do the work and produce proof. The proof loop turns each change into something a non-technical person can judge. Control and the inbox decide who judges what. Decision capture keeps the answers. The trust ramp shrinks human review where it's earned.
 
-AppMap exists to help Antonio's agency sell developers into client projects and make them productive quickly once they land. It starts as an agency tool that goes with the agency to every client. Onboarding speed for placed developers comes first. Client self-serve, where a company installs AppMap without our developers, comes later.
+**Every call records who made it.** Approvals, rejections, critical marks, delegation, always-ask items, decisions and trust step-ups all record the person and the date.
 
-The main use case is landing AppMap in an existing project. New projects are easier, but that is not where the pain is. In an existing project nobody remembers why many behaviors work the way they do, almost nothing is written down, and the answers live in a few people's heads. A developer who joins today finds those answers by asking around, slowly and unevenly.
+Supporting framing (Aaron, 2026-09-29, echoed by a post from santtiagom_): the bottleneck is no longer engineering, it's where people's time goes. Control, the inbox and the trust ramp are how AppMap acts on that. This is opinion, not user research.
 
-The intent is that a developer's first days on a client repo do two jobs at once: the developer gets productive, and the app gets documented as a side effect.
+## 2. Problem
 
-### 3. Positioning and pitch
+    40|A developer with agents can now write code far faster than before. Three things still slow them down:
 
-The pitch is "mission control for agent-speed apps." Teams now change apps at the speed of their agents, and they need one place where agents and humans meet: agents read what they need and ask when they must, and humans see what changed and where they signed off.
+- **Finding their way.** On an unfamiliar repo, agents rediscover the app every session and guess at what they don't check.
+- **Doing the work end to end.** Agents can write code but often can't reach the database, a test environment, a preview or a screenshot. The developer becomes the glue.
+- **Getting a yes.** The people who own the app can't read code and usually have no agent. Either they approve blindly, or the developer explains every change, or nobody asks them. Their questions go through the developer, who becomes the bottleneck. Reasons behind behavior get lost, and agents fill the gap with guesses.
 
-AppMap is the touchpoint between agents and humans on a project. The logo idea captures this: many agents on one side, the project in the middle, many humans on the other.
+For Antonio's agency, this decides whether one placed developer can deliver like a team, and whether the client trusts the result.
 
-Lower token cost and human control are real benefits, but they are side benefits. The pitch does not lead with them. It leads with the aha moment in the next section.
+## 3. Who it's for
 
-Two things AppMap is not:
+    50|| Role | What they need | Pillar |
+|---|---|---|
+| **Developer and their agents** (primary) | Agents that find their way on day one, know what's critical, can reach every tool they need, and attach proof to every change. | 1, 2, 4 |
+| **Stakeholder** (client PM, product owner, decision maker; often not technical, usually no agent) | A web app showing what needs them and what changed. Approve or reject in plain language. Ask questions without going through the developer. Mark what's critical. Delegate the rest. In their own language. | 3, 5, 6 |
+| **The agency** (buyer and seller) | A sales tool ("one engineer, a fleet of agents, and you stay in control") backed by something the client can see. | All |
 
-- It is not a task tracker. Linear, Jira, or whatever the client uses keeps the tickets.
-- It is not MCP-first. Agents can read `.map/` with nothing installed, and the CLI is optional.
+Go-to-market order: agency sales tool first, used by our developers on every client. Client self-serve comes later.
 
-### 4. The aha moment
+**The stakeholder is never blocking.** The developer approves everything the stakeholder didn't keep for themselves. The stakeholder only sees approvals for critical areas and always-ask cases.
 
-A user asks: "Why doesn't button Y show for me as user@example.com?"
+    60|Two kinds of human review stay distinct. Our developers review every change (the site's FAQ promise). Stakeholder approval covers what the stakeholder kept for themselves. Neither replaces the other.
 
-An agent with AppMap answers by combining three things:
+Assumption: roles come from planning notes, not interviews.
 
-1. **Code:** button Y is only rendered for admins.
-2. **Data (read-only):** user@example.com has the viewer role.
-3. **Decision:** the rule that Y is admin-only was decided on a given date, by a named person, for a stated reason.
+## 4. Dogfood: Bloc
 
-A made-up example of the answer: "Button Y (Export workouts) only shows for admins. Your account is a viewer. The owner of the Clients area decided on 2026-03-02 that only admins can export, because exports contain members' personal data."
+- **App:** Bloc (`atralice/gb`), Antonio's gym app. It's an existing project with no client data and no real users besides Antonio.
+- **Developer:** Antonio.
+- **Stakeholder:** Agos, Antonio's sister. Confirmed by Antonio: she isn't technical and has no agent. That makes her the right test of the web-only stakeholder in section 7.
+- **Limit:** Antonio wrote Bloc, so Bloc can't test onboarding on an unknown repo. Before claiming onboarding works on a client repo, a developer has to run Phase 1 on a repo they don't know.
+    70|
+**How success is measured.** Each phase has an exit test, run on Bloc, and the phase is done when it passes. There are no benchmarks or numeric targets.
 
-No single source could answer that. The code knows the rule but not the reason. The database knows the role but not the rule. People might remember the reason, but not reliably. This moment is what the pitch leads with, and it is what the Bloc test is designed to prove (section 15).
+## 4b. Language
 
-The honest version matters as much as the happy one. When no decision exists, the agent says so, asks the domain owner whether it is a bug or intentional and why, and records the answer. It never makes up a reason.
+- **AppMap is multilingual, with English as the default.**
+- **Stakeholders see AppMap in their own language:** the UI, answers to their questions, change summaries and proof summaries. For Agos that's Spanish.
+- **Agents work in English.**
+- **Requirement: when agents write documentation, they use ASD-STE100 Simplified Technical English.** This covers map content (parts, zones, `reach`), decision entries, and summaries kept in the map. STE's controlled vocabulary and short sentences make the source easier for agents to read, for humans to check, and for translation to stay accurate. Validation or review should be able to flag text that isn't STE (how is architect's call).
+- People's own words stay as they said them. A stakeholder's answer or rejection reason is kept in her original language next to its STE English record, so nothing she said is lost in translation.
+    80|- Developers see the English source by default.
 
-### 5. The model: code plus three layers
+How stakeholder translation relates to the English STE source is a question for architect (section 14).
 
-**Code is the truth for how things work.** AppMap never copies code or restates its logic. It points into code and adds what code cannot say.
+---
 
-On top of the code sit three layers. Each has one job.
+## 5. Phase 1: Onboarding (with the first round of control), tooling catalog, proof loop
 
-**Map: what exists and who knows it.**
+**Goal.** Onboarding is done when **the developer can confidently start calling agents on the project.** In practice, a fresh agent session can find its way, knows which tools exist, knows what's critical and who decides it, and attaches proof to every change.
 
-- Surfaces: the places a user works in, such as a trainer app or a member app.
-- Features: user-facing capabilities on one surface, each with a plain-language `reach` field that says how a person gets there.
-- Zones: areas of the code, with pointers (paths or globs).
-- Connections: which zones depend on which, and which features depend on which.
-- Domain owners: the people who know and decide each business area.
-- Criticality: which surfaces and features are critical.
-- The human-decision threshold and its rubric (section 8).
+    90|**What exists today.** The `.map/` format, `map validate`, `map whoowns`, and `map pack checkout`, which prints raw JSON rather than the compact pack the site shows. Onboarding is a 4-file `seed.sh`. There's no generation skill, no tooling catalog anyone reads (`.map/tooling/caps.yaml` is unread), no critical marks, and no proof loop.
 
-**Build: what agents can use.** This layer is visible to humans (what they granted) and to agents (what they may use), from the same files.
+### 5a. Map: code first, map as heuristics
 
-- Access and permissions: databases, third-party services, and their mode (read, write, admin).
-- Tools, CLIs, and MCP servers.
-- Environment variable names, never values.
-- Integrations.
-- Curated skills: project-specific guidance that a human approved.
-- Tests and verification: how to prove a change works.
-- Jobs and deploy.
+**The code is the documentation.** The map doesn't describe how things work. It adds only what makes the code fast to search:
 
-**Decisions: what the app should do and why.** This is an append-only chain of entries. Each entry says what should happen, why, who decided, when, and what it replaces. A feature's expected behavior is simply its set of active decisions. An entry is active until a later entry replaces it. Because old entries never change, the chain cannot drift.
+- **Parts:** the surfaces and features a user sees. Each has a plain `reach` ("Trainer app, open a client, then Programs") and pointers to where it starts in the code.
+- **Zones:** areas of the code, with path pointers and what depends on what.
 
-Git commits and pull requests are linked as evidence, not treated as the source of decisions. Most commits are implementation, not decisions, and relying on git would force a GitHub workflow on clients that we don't want to force.
+What the onboarding skill does:
+   100|
+1. **Draft.** It reads the repo and drafts parts and zones with pointers.
+2. **Validate.** It checks that every pointer resolves, every feature has one surface, and status is only shipped, in flight or parked.
+3. **Checked versus guessed.** It lists what it verified in code and what it assumed (an idea from a kloss_xyz post). Guesses about the map's structure (is this one feature or two, where does X start) become a short list of questions the developer answers or snoozes in the session.
+4. **First round of control** (5b).
+5. **Config block.** It adds a short marked block to `AGENTS.md` or `CLAUDE.md` that points agents to the map, the critical marks, the tooling catalog and the proof loop. It never commits or pushes.
 
-The decision chain is fed from three places: questions routed to a human by the scoring step, answers given during onboarding, and flags raised when behavior has no decision behind it.
+Onboarding asks no business-rule questions up front. Those are captured when they come up during work (section 6c).
 
-**Human documentation is a generated view.** The dashboard and agent answers are how humans read the map. There is no hand-written docs layer.
+**Owners** are people, not GitHub handles, and never come from CODEOWNERS. A missing owner is a normal, visible state, not an error.
+   110|
+**Compact pack.** For one feature, a short readable slice: reach, entry points, zones, whether it's critical and who decides, which always-ask items apply, applicable tools, how to produce proof for it, and any recorded decisions ("no decision recorded" if none). It's readable with nothing installed. `map pack <feature>` prints it compactly, with JSON as an option.
 
-### 6. The rules
+### 5b. First round of control (part of onboarding)
 
-These rules are locked. Each comes with the reason it exists.
+Before agents start, the stakeholder's first calls are recorded:
 
-1. **Ownership means who knows or decides a business domain.** It attaches to surfaces and features. We do not import CODEOWNERS, because CODEOWNERS says who reviews files, which is a different question, and client domain owners often have no GitHub login at all.
-2. **Status has three values: shipped, in flight, parked.** There is no "deprecated." Retiring a feature is recorded as a decision (section 7), and the feature is then removed from the map.
-3. **No tasks in the map.** Linear or the client's tracker keeps tickets. Anything that isn't a missing map fact goes there.
-4. **The CLI is optional.** An agent must be able to use `.map/` with nothing installed beyond a skill file. The CLI adds validation and convenience, never capability.
-5. **Packs are pulled per feature.** When an agent is about to touch a feature, it pulls that feature's pack of context, rather than loading the whole map.
-6. **Pointers that stop matching the code are flagged as drift.**
-7. **Unexplained behavior becomes a question.** Behavior with no decision behind it, or behavior that contradicts a decision, is flagged as either a bug or a missing decision. The owner answers, and the answer is recorded. The chain grows from real questions. There is no upfront backfill.
-8. **Agents never invent a reason.** An agent may describe what the code does. It never writes why. `decided_by` is always a person.
-9. **Confirmation is allowed, "unknown" is not.** If the owner says a behavior is intentional but can't say why, the entry records that: "It's intentional. Antonio confirmed it on 2026-09-25." It is never rendered as "reason unknown." A later entry with a real reason can replace it.
-10. **Curated skills are drafted by agents and approved by humans.** Each points to a real reference example in the code and may link a lint rule. This follows a team pattern lifecycle: the first time, an agent just codes it; after a few times, the team settles on a pattern; then an agent writes it up as a skill; finally a lint rule enforces it.
-11. **Secrets are never stored.** Environment variables are recorded by name only, and validation refuses anything that looks like a credential.
-12. **One surface per feature.** A feature that spans two surfaces is split (section 7).
-13. **Only the global owner confirms global decisions.** That is Antonio on Bloc and the client's decision maker on client projects (section 7).
+- **Critical marks.** Which parts or zones are critical. The agent proposes candidates from the code (payments, auth, user data) as guesses. The stakeholder confirms or changes them.
+- **Delegation.** For each critical area: the stakeholder decides, the developer decides, or off limits (agents don't change it). Everything not critical is decided by the developer.
+- **Always-ask floor.** Three defaults are always on: contradicting a recorded decision, touching money, and deleting or exposing user data. The stakeholder can add their own items (for Bloc, a made-up example would be "anything that changes what members see on their workout screen").
+   120|
+In Phase 1 the stakeholder doesn't have the web app yet. The developer walks through the agent's proposal with them and records their answers, each attributed to the stakeholder ("critical: marked by Agos on 2026-10-05, recorded by Antonio"). In Phase 2 the stakeholder views and changes these in the web app herself, including un-marking an area she kept, which hands it back to the developer.
 
-### 7. Decision scope and lookup
+**Enforcement in Phase 1.** Agents read the marks, delegation and floor before acting. They refuse off-limits areas. In critical "stakeholder decides" areas and on always-ask cases, they stop and ask the developer, who gets the stakeholder's call and records it as hers. Everything else the developer approves from the proof. The stakeholder is never blocking on non-critical work.
 
-**Scope.** Every decision has one of four scopes: `global` (the whole app), `surface`, `feature`, or `zone`. Global, surface, and feature decisions are business decisions: what the app should do and why. Zone decisions are implementation decisions: how the code does it, for example "all money is stored in integer cents."
+### 5c. Basic tooling catalog
 
-**Business lookup.** For a question about a feature, an agent reads that feature's active decisions first, then its surface's, then the global ones. That is the order the `why` skill walks and the order a pack returns.
+The catalog lists what agents and the developer can connect to: databases, test environments, deploys, review tools and screenshot tools. Each entry has a name, what it reaches, its mode (read, write), who may use it (agents, or the developer only), how an agent uses it, and whether it's granted or missing.
 
-**Overrides and replaces.** These are two different links, and keeping them apart is what lets many short chains work instead of one long list.
+- **Names only, never secret values.** Environment variables are recorded by name. Validation fails on anything that looks like a credential.
+   130|- Onboarding drafts entries from what it finds in code (env var names, SDKs, MCP configs, CI files) and marks them missing until granted. The missing list doubles as the day-one access checklist.
+- Agents read the catalog and respect who may use each entry. In Phase 1 the catalog lives in the repo and the CLI. Controlling it from the app comes in Phase 3.
 
-- `replaces` retires an entry. The old entry stops being active anywhere. It is meant for the same topic, so each topic forms its own short chain.
-- `overrides` makes a narrower exception. The broader entry stays active everywhere else. A feature can override its surface or a global decision, and a surface can override a global one. A narrower decision only overrides a broader one when it says so explicitly.
+### 5d. Proof loop
 
-**Conflicts.** Two active decisions on the same lookup path that share a topic, where neither replaces nor overrides the other, are a conflict. The agent raises it to the owners instead of choosing a winner.
+Every change an agent finishes carries a proof bundle:
 
-**Zones are a separate layer.** Zone decisions stay out of the business lookup. An agent changing code reads the zone decisions for the zones its files fall in, alongside the feature chain. Business and implementation decisions should never contradict each other. If they clash, one of them was filed in the wrong layer, and the agent raises a "misfiled" question to the owners of both ("is this a business rule or an implementation rule?"). The fix is a new entry at the right scope that replaces the misfiled one.
+- **Tests:** which ran, and whether they passed.
+- **Preview:** a link to the change running somewhere, where the project has a test or preview environment.
+- **Screenshots:** before and after, for user-visible changes.
+   140|- **Summary:** a few plain sentences on what changed, which part and zone, whether it's critical, and anything the agent couldn't verify.
 
-**One surface per feature.** This keeps the lookup a single path. A made-up example: a rest timer lives on the Workout surface. If the team also wants it on the Home screen as a widget, that widget becomes its own feature on the Home surface, and it depends on the rest timer feature.
+The bundle is written for a human who doesn't read code. Missing proof is stated plainly ("no preview: no test environment in the catalog"), never silently skipped. Each approval records who approved it and which proof it was based on.
 
-**Global scope needs the global owner.** Only the global owner records or confirms global entries. When someone else states a rule that sounds global, the rule is recorded at the narrowest scope that fits, and a "widen" question goes to the global owner. A made-up example: a client PM tells the developer "prices always include tax" while discussing the checkout feature. The rule is recorded on the checkout feature, and the decision maker is asked whether it applies app-wide. Widening is a new global entry that replaces the narrow one. The global owner is a bottleneck by design, and the widen question keeps work moving while they decide.
+### Acceptance criteria
 
-**Retirement is a decision.** A made-up example: "Group classes are retired; members book 1:1 sessions only." The feature file is then removed. Its decisions stay, because decisions outlive the things they describe.
+1. A developer pastes one prompt into Claude Code or another supported agent and gets a first map of parts and zones, with no AppMap CLI installed.
+2. Every pointer resolves, every feature has one surface, every shipped feature has a `reach`, and status is only shipped, in flight or parked.
+3. The skill produces a checked-versus-guessed list. Onboarding questions cover only the map's structure, and none asks something a two-minute code search answers.
+4. Critical marks, delegation and the always-ask list (three defaults plus the stakeholder's own items) are recorded, each with who made the call and when.
+   150|5. Agents refuse off-limits areas. On critical "stakeholder decides" areas and always-ask cases, they stop and ask before changing anything.
+6. The tooling catalog lists every database, environment, deploy, review and screenshot tool found in code, by name only, each granted or missing, with who may use it. Validation fails on any credential-like value.
+7. `map pack <feature>` returns the compact pack, including criticality, delegation, always-ask items, tools and proof steps.
+8. Every finished change carries tests, a preview (or why there's none), screenshots for visible changes (or why there are none), and a plain summary. Every approval records who approved it.
+9. An agent never writes a reason for a behavior without a person behind it.
 
-### 8. Routing decisions to humans
+### Exit test (Bloc): Antonio can confidently start calling agents
 
-Not every change needs a human, and a human cannot review every change an agent makes. AppMap routes the ones that matter.
+Phase 1 passes when all four parts pass.
 
-**How it works.**
+   160|**A. First round of control is in place.** Agos's critical marks, delegation and any always-ask items she adds are recorded through Antonio, attributed to her. A fresh agent session asked to change something in an area she kept stops and asks. Asked to change something that hits an always-ask case, it stops and asks. Asked to touch an off-limits area, it refuses.
 
-1. When an agent is about to change intended, user-visible behavior, it runs a `score` skill. The trigger is one line in the agent config block (section 13), so it works in any agent that reads `AGENTS.md` or `CLAUDE.md`.
-2. The skill has the agent score the change with its own model, against a per-project rubric kept in the map. It passes the change summary, the touched features and zones, and the active decisions in scope.
-3. The scorer returns three things: a score from 0 to 1, the rubric criteria that drove it, and an `uncertain` flag for when it can't judge (for example, the change summary is too vague or the touched code isn't in the map).
-4. The agent asks the domain owner when the score is at or above the threshold, when `uncertain` is set, or when no scorer can run at all. Its explanation cites the criteria, for example "asking because this touches payments and a critical feature." Below the threshold it proceeds and mentions the score in its PR or summary.
-5. The owner's answer becomes a decision entry.
+**B. The small change.** In a fresh session, Antonio asks for a small, non-critical change in plain product terms, without saying where anything lives. A made-up example: "show the date of the last workout on each client card." Pass when:
+- the agent finds the right part and code from the map, with no paths from Antonio,
+- it uses tools from the catalog without being told which,
+- it attaches a complete proof bundle, and
+- Antonio judges the change correct from the proof, before reading the diff, and his approval is recorded.
 
-**Where the score goes.** The score is logged on the question, for audit and for tuning the threshold. It is never written into a decision and never stored on map nodes, because it isn't reproducible from run to run.
+**C. The why test, in its Phase 1 form.** It runs on the map onboarding produced, to check that the map is usable and that agents stay honest:
+1. **Missing decision.** "Why can each set in a block have its own number of reps?" The agent confirms the behavior from code (and data, through a read-only database entry in the catalog), says no recorded decision explains it, asks bug or intentional, and never invents a reason.
+   170|2. **Recorded decision.** The answer is written as a minimal decision entry (what, why or "confirmed by," who, when). A new session answers from it without asking again.
+3. **Discovery.** The agent proposes up to five behaviors that look intentional but have no decision, as questions.
 
-**Nothing leaves the client environment.** The default scorer is the client's own working agent with its own model. `score` is a sibling of `onboard` and `why` in the appmap-skills plugin.
+**D. Antonio's call.** Antonio says he'd start calling agents on Bloc for real work. That's the definition of done, so it's part of the test.
 
-**Jev, later.** Jev, TypeSafe's fast "system one" model (https://typesafe.ai/blog/introducing-system-one-models-and-jev), is an optional plugin for faster and cheaper scoring later. A plugin must return the same three fields, so swapping scorers changes nothing else. Plugin scorers are not in v1.
+The why test sits here, not as a gate before everything. It checks Phase 1's real output: can an agent navigate and stay honest on a generated map? And Phase 2's decision capture builds on the minimal entry it proves. The v1 contradiction test moves to Phase 2.
 
-**The threshold is a placeholder.** The current value is 0.6. Nobody knows the right threshold yet. The Bloc test is the first source of real scores to tune it.
+### Out of scope in Phase 1
 
-**The rubric.** Each project edits its own. The architect proposed four starting criteria: does the change touch a critical feature or zone; does it change intended, user-visible behavior; does it touch payments, billing, or personal data; does it go against an active decision in scope. These are proposed defaults, not a locked list.
+The stakeholder web app (Phase 2). Upfront business-rule questions. Controlling tools from the app. Write access to production data. Tracker integrations. A tested install for every agent tool.
+   180|
+---
 
-**The `always_ask` safety floor is open.** The proposal is a short list of cases that always go to a human, whatever the score: contradicting an active decision, touching money, and deleting or exposing user data on a critical feature. Each project could edit it. The case for it is that one model score shouldn't be the only thing between an agent and a change to payments, especially since every client's agent may run a different model. The case against is that it is one more thing to configure, and a good rubric with a lower threshold covers most of it. Nothing else depends on this answer, and it could wait until the Bloc test produces real scores. Antonio wanted more context before deciding.
+## 6. Phase 2: Stakeholder web app, approvals, decision capture
 
-### 9. Onboarding
+**Goal.** The stakeholder oversees the app directly, in a web app, with no agent. She sees her decisions, every zone and part, who controls each one and which are critical, her always-ask items, and what changed. She takes zones back or hands them off herself. She approves or rejects the decision in PRs that touch the zones she kept or her always-ask items, from their proof, and those PRs merge only once both she and the developer have approved. **[Assumption, to confirm]** She can also ask plain-language questions. Questions that come up mid-task become recorded decisions.
 
-Onboarding is the first thing we build, because onboarding speed is the reason the agency brings AppMap to clients.
+The full product requirement for the stakeholder is in section 7. This section covers how the rest of Phase 2 fits around it.
 
-**The paste prompt.** The developer pastes one paragraph into their agent. It is modeled on TypeSafe's install prompt: one install line for Claude Code, one for other agents, and a raw link to the skill file if nothing installs. The exact install commands still need to be verified on a clean machine before they ship.
+**What exists today.** A read-only web view for allowlisted engineers only. No approvals, no inbox, no question flow, no decision capture.
+   190|
+### 6a. Inbox
 
-**What the skill does, in order.**
+Part of the stakeholder's overseer view (section 7). It has two parts:
 
-1. **Draft.** It reads the repo and drafts surfaces, features, and zones, with pointers into the code.
-2. **Validate.** It checks for gaps: missing owners, unknown criticality, broken pointers, features without a surface.
-3. **Fill from code first.** It tries to close each gap by reading the code, and records what it checked. It only asks a human what the code can't tell it. Owner and criticality always stay questions for a human, even when the agent has a strong guess, because both are human decisions. The guess is shown, clearly marked as a guess.
-4. **Ask.** About ten questions, ranked by the criticality of the thing they are about, so payments and auth come before the settings page. The developer answers or snoozes each one right there in the agent session (or the CLI). Snoozing needs a reason: owner unknown, waiting on the client, or not now. Snoozed questions are asked again next run. "Owner unknown" becomes a new question: "who on the client side knows X?"
+- **Needs you:** PRs in zones she kept, and always-ask cases, waiting for her decision approval, each with its proof and plain summary. Decision questions only she can answer. **[Assumption, to confirm]** Replies to questions she asked.
+- **What changed:** changes finished since her last visit, each with its plain summary, the part it touched, and who approved it (her, or the developer).
 
-**Where answers go.** Each answer is written immediately, so a crashed session loses nothing. Owner answers go to ownership, criticality answers to criticality, pointer and reach answers to the node. Business-rule answers become decision entries, with the owner choosing the scope and the skill proposing the narrowest one that fits. "It's intentional" with no reason becomes a confirmation-only entry. The skill never commits or pushes; the developer does.
+Only items she kept or added reach "needs you." Everything the developer approved shows under "what changed," so she's informed but never blocking. In Phase 2, "what changed" covers changes that went through the proof loop. Changes made outside it arrive with GitHub sync in Phase 3.
 
-**Who answers.** The developer answers, in their own session. Client PMs do not answer questions directly. If the developer got an answer from a client person, that is recorded too.
+   200|### 6b. Approvals
 
-**Day-one access checklist.** Onboarding drafts access entries from what it finds in code (environment variable names, SDKs, MCP configs) and marks them missing until someone grants them. The checklist is every access entry that isn't granted yet. What belongs on that list is currently a guess that Antonio will confirm with Esteban.
+The full model is in section 7. In short:
 
-**The agent config block.** Onboarding may add a short marked block to `AGENTS.md` or `CLAUDE.md` (section 13).
+**Approval and merge model (Antonio's decision, 2026-10-02).**
+- **Two approvals** are needed for a PR that touches a zone the stakeholder kept, or that hits one of her always-ask items:
+  - **The developer approves the code:** tests pass, proof is attached, and nothing is broken.
+  - **The stakeholder approves the decision** in AppMap, in her language, based on the proof and a plain summary.
+- **The PR merges only once both approvals are in.**
+- **All other PRs** need only the developer's approval.
+   210|- **Mixed PRs.** If a PR mixes technical and decision changes, it still goes to her. The developer has already approved the technical part, so she sees only the decision.
+- **No GitHub for her.** The stakeholder never uses GitHub and needs no GitHub account. GitHub is the record of who approved what and when.
+- **Rejections.** A rejection carries a plain-language reason in her words. It goes back to the developer's agents, and the PR doesn't merge.
 
-**The dashboard is not for onboarding.** The dashboard visualizes the app. It has no onboarding view and no question inbox.
+> **TBD (architect; technical decision): how her approval gets recorded on the PR and how the merge is triggered without her having a GitHub account.** One possible approach is for AppMap to post "approved by Agos in AppMap" on the PR under its own identity. This is architect's call, not product's. Product's requirements: GitHub shows who approved and when, she never touches GitHub, and the PR can't merge before both approvals are in.
 
-The onboarding spec is at v0.1. Two dogfood steps are planned: first Antonio runs it cold on Bloc, then a developer runs it on a repo they don't know, because the author of a repo can't really test onboarding on it.
+Every approval and rejection records who made it and when.
 
-### 10. Sync and drift
+### 6c. Decision capture during work
 
-A map is only useful while it matches the app. AppMap keeps it current in two ways.
+   220|When an agent hits a question mid-task that the code can't answer ("should archived clients still show in search?"), it doesn't guess. The question goes to whoever decides that area: the developer in the session, or the stakeholder in her inbox. The answer becomes a decision entry with what, why (or "confirmed by"), who, when, and scope (global, part, or zone). v1's rules carry over: agents never invent a reason, "intentional" without a reason is recorded as a confirmation, and only the global owner (the stakeholder on Bloc and on client projects) confirms app-wide decisions. Later agents read the decision before touching that area.
 
-**In the PR.** The working agent updates `.map/` in the same PR as its code change: pointers, new features, and decisions from questions answered in that session. An optional CI step can run validation and comment warnings. There is no required check, because the CLI is optional and we don't force a GitHub workflow.
+**Contradictions.** A behavior that contradicts a recorded decision becomes a question ("bug, or outdated decision?"), and the agent never picks a side.
 
-**A periodic maintain pass.** A `maintain` skill runs validation, looks for drift, sweeps for contradictions, and finds features that exist in code but not in the map. When something changed, it opens one PR with map-only corrections plus new questions. It never writes decisions (a human has to decide), never touches product code, and never merges on its own. It runs manually on Bloc first, then weekly. The scheduler isn't ours to ship: any routine, automation, or cron can run the skill. Weekly, rather than the daily cadence Lauren Tan uses for her feature map, because her map changes with every UI change and ours changes more slowly. This can be tuned.
+**Scoring.** The v1 scoring skill (local, 0-to-1 against a rubric) becomes an optional helper for flagging changes in parts nobody marked. It isn't the main routing rule. Marks, delegation and the always-ask list are clearer to a non-technical stakeholder than a score.
 
-**What counts as drift.**
+### Acceptance criteria (in addition to section 7's)
 
-- A pointer or feature entry point that no longer matches any code.
-- Code under a feature's entry points that changed after its decisions were made.
-- A PR that touches a feature's code without a map or decision update.
-- Same-topic decisions that conflict on a lookup path, and zone decisions that look misfiled.
+1. A PR that touches a zone the stakeholder kept, or hits one of her always-ask items, merges only once it has both the developer's code approval and her decision approval. Off-limits changes are refused with a reason.
+2. Every other PR merges with only the developer's approval, never waits on the stakeholder, and appears under "what changed" with the developer's name.
+   230|3. GitHub shows who approved each PR and when, including the stakeholder's approval, and she needs no GitHub account.
+4. A mid-task question the code can't answer goes to the right person, never becomes a guess, and its answer becomes a decision entry that later sessions use without asking again.
+5. Contradiction test (from v1): a decision edited to contradict the code is flagged as bug or outdated, and the agent doesn't pick a side.
 
-These structural signals are for review, not verdicts.
+### Exit test (Bloc): Agos, web app only
 
-**Code that contradicts a decision.** A structural check can't prove a contradiction; it takes judgment. From most to least certain:
+Agos uses only the web app, with no agent and no help from Antonio during the test. Everything she sees is in Spanish. Antonio and Agos judge each step together. Any time she has to ask what something means is a defect in the app.
 
-1. When a rule can be tested, link the decision to a test. A contradiction is then a failing test. This is encouraged for critical features.
-2. The structural signals above.
-3. Before finishing a change, the working agent lists the active decisions in scope and says for each whether its change keeps or breaks it.
-4. The periodic sweep reads the decisions and the current code and returns holds, contradicts, or can't tell, with file citations.
+1. **Oversee.** From the app alone, she can say which zones and parts Bloc has, which are critical, and who controls each one (her or Antonio).
+2. **Her decisions.** She finds a decision she made earlier (for example, one from onboarding) and can say when she made it and what it covers (its scope).
+   240|3. **Take back and hand off.** She takes back a zone Antonio controls. The next agent change there stops for her. She then hands a zone she kept to Antonio, and the next change there goes to him. Both changes show in the app with her name and the time.
+4. **Always-ask.** She adds an always-ask item. The next agent change that hits it stops for her.
+5. **See what changed.** She can say what changed since her last visit and who approved each change.
+6. **Approve or reject, two-approval merge.** Antonio's agents open a real PR that touches a zone she kept and also includes a technical change. Antonio approves the code. The PR does not merge. In AppMap, in Spanish, Agos sees only the decision part, reads the proof and plain summary, and approves or rejects it in a couple of minutes without asking what anything means. If she approves, the PR merges, and GitHub shows both approvals with who and when. Agos never opens GitHub.
+7. **Rejection.** On a second PR, she rejects with a reason in her own words. The reason reaches Antonio's agents, and the PR doesn't merge.
+8. **Developer-only PR.** A PR outside her zones and always-ask items merges with Antonio's approval alone and shows under "what changed."
+9. **[Assumption, to confirm] Ask.** She asks a plain question about Bloc ("does a client's program restart when they miss a week?"). She gets an answer grounded in the code and the map, or a plain "no recorded decision" with an offer to decide it. She doesn't wait for Antonio.
 
-Every judgment path ends in a question to the owner ("bug, or outdated decision?"). It never edits a decision and never fixes code on its own. We have no precision numbers for this yet; Bloc test 3 is where we start finding out.
+Steps 1 to 8 must pass. Step 9 counts only if Antonio confirms that assumption.
 
-### 11. Client data
+   250|### Out of scope in Phase 2
 
-Read-only data access is what makes the aha moment possible, and it is also the most sensitive part of the product.
+Trust ramp (Phase 3). GitHub sync for changes outside the proof loop (Phase 3). Full map dashboard (Phase 3). Slack or email notifications. Multi-tenant. Anything in section 7's out of scope.
 
-**The direction is anonymized data.** On client projects, the agent's read-only access points at an anonymized copy, never the primary database. Scope, how anonymization is done, and client sign-off are parked for a separate conversation.
+---
 
-**An important caveat.** An anonymized copy can't answer a question about a specific real user ("why can't user@example.com see button Y?") unless the anonymization keeps a stable mapping from real users to their anonymized rows. That mapping is required for the aha moment on client projects. This needs to be part of the parked conversation.
+## 7. The stakeholder with no agent: overseer of the app
 
-**The access pattern (product level).** The database role itself is the control: a dedicated read-only login. Its connection string lives in an environment variable in the agent's environment, recorded in the map by name only. The agent queries through a read-only tool as a second layer, never the only one. A curated skill will carry the setup and a check that the role truly can't write. Bloc rehearses the same setup against its own database, since it has no real users.
+**Requirement.** A stakeholder with no agent of her own works with the project only through the web app. Agos on Bloc is the reference user.
 
-### 12. Ownership
+   260|**Antonio's decision (2026-10-02).** The stakeholder is the **overseer of the app**. She watches over it the way a developer watches over the code, but from the app's side. She sees the decisions, the parts and zones, and who controls what, and she moves control between herself and the developer. Roadmap, tickets and epics stay in the client's own tracker. AppMap is not a tracker.
 
-An owner is the person who knows or decides a business domain. Owners attach to surfaces and features, not to zones or files. Owners are people, recorded with a name and role, not GitHub logins, because the client people who know the business often don't have one.
+**Approving from proof is confirmed** (Antonio, 2026-10-02). She approves or rejects the decision in PRs that touch the zones she kept or her always-ask items. The approval and merge model is below.
 
-There is one home for ownership in the map, so it can't disagree with itself. A missing owner is a normal, visible state that produces a question, not a validation failure. When nobody knows who owns something, the question becomes "who on the client side knows X?"
+**Product assumption, still to be confirmed by Antonio**, marked **[Assumption, to confirm]** below:
+- **A2.** She can ask plain-language questions about the app. If A2 holds, product's stance is that she shouldn't wait for the developer to get an answer. What answers her is architect's call (question 1 below).
 
-The global owner is a special case: the person who confirms app-wide decisions. That's Antonio on Bloc and on AppMap's own map, and the client's decision maker on client projects.
+### Her web view (Antonio's decision)
 
-### 13. The agent config block
+- **Her decisions:** every decision she made, with when she made it and its scope (global, part or zone).
+   270|- **Zones and parts:** all of them, by plain name.
+- **Control:** for each zone, who controls it (her or the developer) and whether it's critical.
+- **Her always-ask items:** next to the three defaults, which she can see but not remove.
+- **What changed:** plain summaries, the part touched, who approved it, and when.
 
-Onboarding adds a short block to the repo's `AGENTS.md` or `CLAUDE.md`, whichever exists, or creates `AGENTS.md` if neither does. The block sits between `<!-- appmap:start -->` and `<!-- appmap:end -->` markers, so a rerun replaces it in place and removing it is one delete.
+### Approval and merge model
 
-The block is about ten lines and holds no project facts, so it never goes stale. It tells the agent:
+**Approval and merge model (Antonio's decision, 2026-10-02).**
+- **Two approvals** are needed for a PR that touches a zone the stakeholder kept, or that hits one of her always-ask items:
+  - **The developer approves the code:** tests pass, proof is attached, and nothing is broken.
+   280|  - **The stakeholder approves the decision** in AppMap, in her language, based on the proof and a plain summary.
+- **The PR merges only once both approvals are in.**
+- **All other PRs** need only the developer's approval.
+- **Mixed PRs.** If a PR mixes technical and decision changes, it still goes to her. The developer has already approved the technical part, so she sees only the decision.
+- **No GitHub for her.** The stakeholder never uses GitHub and needs no GitHub account. GitHub is the record of who approved what and when.
+- **Rejections.** A rejection carries a plain-language reason in her words. It goes back to the developer's agents, and the PR doesn't merge.
 
-- there is a map in `.map/`;
-- answer "why" questions from the decisions, in scope order;
-- run the `score` skill before changing intended behavior, and ask the owner when it says so;
-- never invent a reason.
+> **TBD (architect; technical decision): how her approval gets recorded on the PR and how the merge is triggered without her having a GitHub account.** One possible approach is for AppMap to post "approved by Agos in AppMap" on the PR under its own identity. This is architect's call, not product's. Product's requirements: GitHub shows who approved and when, she never touches GitHub, and the PR can't merge before both approvals are in.
 
-The scoring line is the scorer's trigger, which is why routing works in any agent that reads the file, with nothing installed beyond the skill.
+**Taking back and handing off.** She can take a zone back, so she decides it, or hand a zone off to the developer. She can also mark a zone critical, un-mark it, and add always-ask items. Every one of these changes is recorded with her name and the time.
+   290|
+### Jobs to be done
 
-### 14. How it is stored
+1. **Oversee the app.** When I open the app, I want to see all its zones and parts, which are critical, and who controls each one, so I know where my app stands without reading code.
+2. **Review my decisions.** When I wonder what I've decided, I want to see every decision I made, when, and what it covers, so I stay consistent and can change my mind on purpose.
+3. **Take back or hand off control.** When I want to decide a zone myself, I want to take it back. When I don't need to anymore, I want to hand it to the developer. Either way, I want the change recorded, so it's always clear who decides what.
+4. **Say what always needs me.** When I care about a kind of change, I want to add it to my always-ask list, so agents stop for me there.
+5. **See what changed.** When I check in, I want a plain list of what changed and who approved it.
+6. **Approve or reject from proof.** When a PR touches a zone I kept or one of my always-ask items, I want to judge only the decision in it, from screenshots, a preview and a plain summary in my language, and approve or reject it in plain words, without GitHub.
+7. **[Assumption, to confirm] Ask about the app.** When I wonder "does X work like Y?", I want a plain answer grounded in the code and the map, without waiting for the developer.
+   300|
+### What she gets for jobs 6 and 7 (job 7 if confirmed)
 
-This is a short product-level summary. See [`docs/SCHEMA.md`](SCHEMA.md) for the current schema details.
+- **Approvals:** the decision part of the PR, with its proof and a plain summary in her language. Approve, or reject with a reason in her own words. The technical part is already approved by the developer and isn't shown to her. A "needs you" list holds only these and any decision questions that are hers (section 6a).
+- **[Assumption, to confirm] Questions:** the answer uses part names and plain language, never file paths or code. It says where the answer comes from (what the code does, a recorded decision with who and when, or both). It says plainly when no recorded decision explains a behavior, and offers her the choice to decide it (if it's hers) or send it to the developer. It never invents a reason and never changes anything.
 
-- The map is YAML files in `.map/` in the repo, versioned with git, one file per node or entry.
-- The folder stays flat. The three layers are a way of grouping the existing folders, not new folders. A new schema version (v4) bundles every breaking change at once, since only two maps exist today (AppMap's own and a Bloc seed).
-- Decisions are one file per entry, named by date and slug, so they sort by date and never collide.
-- Open or snoozed questions are files in `.map/questions/`. An answered question's file is removed and its answer carries the question's ID.
-- Build gains an `access/` inventory (one entry per grant, with its state) and a `verification/` inventory (how to prove a change works).
-- The skills live in the public `atralice/appmap-skills` plugin. Nothing is installed into the client repo except `.map/` and the marked agent config block.
+### Acceptance criteria
 
-### 15. Dogfooding on Bloc and the why test
+1. Jobs 1 to 6 work in the web app, in her own language, for a person with no agent and no repo access.
+2. Nothing she sees shows code, diffs or file paths, and nothing asks her to read them.
+   310|3. Her decisions list shows every decision she made, each with when and its scope, and nothing she didn't decide.
+4. Every zone and part appears, each showing who controls it (her or the developer) and whether it's critical.
+5. Her always-ask items appear with the three defaults. She can add items but can't remove the defaults.
+6. Taking back, handing off, marking or un-marking critical, and adding an always-ask item take effect on the next agent change. Each is recorded with her name and the time and shows in the app.
+7. "What changed" lists every change through the proof loop with its plain summary, part, approver and time.
+8. A PR that touches a zone she kept, or one of her always-ask items, merges only after both the developer's code approval and her decision approval. Every other PR needs only the developer's.
+9. She approves in AppMap, in her language, from the proof and a plain summary. For a mixed PR she sees only the decision part.
+10. She never uses GitHub and needs no account. GitHub still records her approval or rejection, with who and when.
+11. A rejection blocks the merge and sends her plain-language reason to the developer's agents.
+12. **[Assumption, to confirm]** An answer to her question cites its source in plain words, says "no recorded decision" when that's true, contains no invented reason, comes without the developer being involved (unless it needs a decision that isn't hers), and changes nothing.
+   320|
+### Out of scope for the stakeholder
 
-**Why Bloc.** Bloc (`atralice/gb`) is Antonio's gym app, running on Postgres with Prisma. It is an existing project, which is AppMap's main use case. It is Antonio's own, so there is no client confidentiality issue. It has no real users besides Antonio, so an agent can read its data safely. And it has a real unexplained behavior: each set in a block can have its own number of reps, and Antonio doesn't remember why.
+- Editing code, reading diffs, or opening the repo.
+- Running agents directly, choosing models, or managing tools (the developer controls tooling).
+- Approving changes outside the areas she kept and the always-ask list. The developer handles those, and she sees them in "what changed."
+- Removing the three default always-ask items.
+- Merging or deploying. Her approval enables the merge; she never runs it.
+- Using GitHub, or having a GitHub account.
+- Approving the technical part of a PR. That's the developer's.
+   330|- Requesting changes, filing issues, or managing a roadmap, tickets or epics. Those stay in the client's own tracker.
+- Notifications by Slack or email (parked).
 
-**What the test proves.** That an agent with the map, read access to data, and a decision chain can answer "why" questions, admit when it doesn't know, and fill the gap with one human answer.
+### Open questions for architect (stakeholder section)
 
-**Setup.** Bloc's map has an entry for the feature that covers blocks and sets, an empty decisions area, a read-only database login (even though Bloc's data is safe, to rehearse the client setup), and a `why` skill that checks code, then data, then decisions, and says plainly when no decision exists.
+1. **[If A2 is confirmed] What answers her questions when she has no agent?** Options include an agent that runs on the server, or her questions queued for the developer's agent. Architect's call. Product's stance: she shouldn't wait for the developer to get an answer. This also has to square with v1's "nothing leaves the client's environment," which a server-side agent may affect.
+2. [If A2] How answers stay grounded (cite the code's behavior and decisions in plain words) without exposing code, and how "no recorded decision" is detected reliably.
+3. [If A2] How asking is kept strictly read-only, including any data access an answer needs (client data scope is still parked).
+4. **TBD (technical decision):** how her approval is recorded on the PR and how the merge is triggered without her GitHub account (see the approval and merge model above). One option is AppMap posting "approved by Agos in AppMap" under its own identity. Architect's call. Also how a mixed PR is split so she sees only the decision part.
+5. Sign-in and access for a non-technical person, beyond today's engineer allowlist, while staying single-tenant.
+   340|6. How take-backs, hand-offs, marks, un-marks and always-ask items reach agents in time for the next change, and how each is recorded with her name and the time.
+7. How her decisions list is built: every decision she made, with when and scope.
+8. How her view is given in her language from the English STE source (see section 14).
 
-**The four tests.**
+---
 
-1. **Missing decision.** In a fresh session, ask "Why can each set in a block have its own number of reps?" The agent confirms the behavior from code and from real data if any exists, states that no recorded decision explains it, and asks Antonio whether it is a bug or intentional, and why. It never invents a reason.
-2. **Recorded decision.** Antonio answers and the agent writes a decision entry. A new session asks the same question and answers from the entry, citing who and when, without asking again.
-3. **Contradiction.** On a throwaway branch, the decision is edited to contradict the code. The agent flags the mismatch (bug or outdated decision) and doesn't pick a side silently.
-4. **Discovery.** The agent scans Bloc and proposes up to five behaviors that look intentional but have no decision behind them, each phrased as a question for Antonio.
+## 8. Phase 3: Dashboard, GitHub change sync, trust ramp
 
-**Pass criteria.** Antonio judges every answer in tests 1 to 3 correct. Zero made-up reasons across all runs. Test 2 needs no repeated human input. At least some of test 4's proposed questions are ones Antonio agrees are worth answering. There is no numeric target for test 4, because there is no baseline.
+**Goal.** Everyone sees the full state of the app, every change shows up whether or not it went through the loop, and review shrinks where it's been earned.
 
-**Recommended next step (not yet approved).** Lift the build hold for a narrow, Bloc-only slice: the v4 layout, the `onboard`, `why`, and `score` skills, read-only access to Bloc's database, a real onboarding run, and the four tests. Antonio has not approved this yet. The test itself leaves the dashboard, client-facing work, CI validation runs, and database writes out of scope. Including `score` in the slice is how we get the first real scores to tune the placeholder threshold and to inform the `always_ask` decision; the four tests don't judge the score.
+   350|**What exists today.** A Mission Control home (counts, in flight now, a surface grid) in unmerged appmap PRs #17 and #18, approved ahead of the Bloc test on 2026-09-26. No GitHub sync.
 
-### 16. Ideas we discarded, and why
+### 8a. Dashboard
 
-Some of AppMap's shape comes from what we chose not to do. This section records those calls so they don't get relitigated by accident.
+The full map view in the same web app: parts, zones, status (shipped, in flight, parked), owners or "no owner yet," critical marks, delegation, the always-ask list, and recorded decisions ("no decision recorded" shown plainly), with the inbox first. Developers manage the tooling catalog here (grant, revoke, see what's missing), which completes the tooling pillar's "controlled from the app." PRs #17 and #18 are the starting point.
 
-- **Flows were dropped in favor of surfaces and features.** The map describes what exists and how a user reaches it (the `reach` field), rather than modeling step-by-step flows. The notes record the call rather than a full rationale; it fits the rule that each feature sits on one surface, which gives each decision one clear home and one lookup path.
-- **CODEOWNERS import was rejected.** CODEOWNERS answers who reviews which files. AppMap's ownership answers who knows and decides a business domain. Those are different people often enough that importing one as the other would mislead.
-- **"Region" was renamed "zone."** Earlier material called code areas regions. The term is now zone everywhere.
-- **No "deprecated" status.** The architect's onboarding ADR had assumed keeping it as a fourth value. Product chose three statuses and made retirement a decision, because "why was this retired?" is exactly the kind of question the decision chain exists to answer.
-- **A free-form `facts:` field on nodes was dropped.** The onboarding ADR proposed writing business-rule answers as facts on the node. They now become decision entries, so there is one home for "why" and "should."
-- **Git history as the decision chain was rejected.** It would force a GitHub workflow, and most commits are implementation, not decisions. Git and PRs are linked as evidence instead.
-- **Inferred decisions are not allowed.** An agent that guesses a reason and writes it down poisons the one layer humans are supposed to trust.
-- **Foam: learn from it, don't adopt it.** Foam, a Markdown knowledge-base tool, was looked at. The call was to take lessons from it rather than build on it. (The written notes don't record the specific lessons. This fits the rule that human docs are generated, not hand-written.)
-- **Not MCP-first.** Agents read plain files in the repo with nothing installed. An MCP server or CLI can be added for convenience, but nothing depends on one.
-- **Not replacing Linear or Jira.** No tasks in the map. The client's tracker keeps tickets, and bugs found through AppMap become tickets there.
-- **What we took from Lauren Tan's feature map.** Her map (from her public talk and repos) describes "what exists and how users reach it" and is kept current by agent passes that propose one PR and never merge on their own. AppMap follows the same sync pattern and has a similar user-facing `reach` field. It differs in pointing into code, recording owners, status, and decisions, and in running weekly rather than daily.
+### 8b. GitHub change sync
 
-### 17. Roadmap and order
+AppMap reads merged PRs and commits and attaches each to the parts and zones it touched. Changes made outside the proof loop appear in "what changed," marked "no proof attached." Git is evidence, not the source of decisions. A repo without sync still gets everything else.
 
-Build order, locked:
+   360|**Where the risk is.** A list of reasons, not a score: changes in critical areas, changes without proof, changes without the approval they needed, open contradictions, critical areas with no owner.
 
-1. The onboarding skill and questions. The spec is at v0.1.
-2. The validate punch list: drift, conflicts, secrets, and the other checks.
-3. The per-feature pack.
-4. Curated skills.
+### 8c. Trust ramp
 
-Separately, the Bloc why test proves the decision chain. The recommended next step is the Bloc-only slice in section 15, pending Antonio's approval.
+- Every zone starts with a human approving every change: the stakeholder for areas she kept, the developer otherwise.
+- A zone earns autonomy from its track record: changes approved without rework, no reverts, no rejections. When a zone qualifies, AppMap proposes the step up and the person who decides that zone confirms it. It's never automatic, and the confirmation records who made it.
+- At each step, fewer of the zone's changes need a human before shipping. The proof is still attached, and the changes still appear in "what changed."
+- Any bad outcome (a revert, a rejected change, an incident traced to the zone) steps the zone back down.
+- Always-ask items, the defaults and the stakeholder's own, never become autonomous.
+- How much track record earns a step is open. We have no data, and Phase 2's approvals are the first source.
+   370|
+### Acceptance criteria
 
-Mission control (appmap PR #9), the dashboard, packs, and the Jev plugin stay parked until the Bloc test passes. Cross-repo map dependencies come later. Client self-serve comes after the agency use is working.
+1. The dashboard shows parts, zones, status, owners, critical marks, delegation, the always-ask list and decisions, with the inbox first.
+2. The developer can grant, revoke and see missing tools from the app, with names only and never secret values.
+3. Every merged PR in a synced repo appears under the parts and zones it touched. Ones without proof are marked.
+4. The risk list shows only the defined reasons, each linked to its part and zone.
+5. Each zone shows its trust level and the record behind it. Step-ups need the decider's confirmation, a bad outcome steps the zone down, and always-ask items always ask.
+6. No screen shows any status word other than shipped, in flight, parked.
 
-### 18. Parked items
+   380|### Exit test (Bloc)
 
-- Mission control (appmap PR #9) and the dashboard.
-- Packs, until the Bloc test passes.
-- The Jev scoring plugin, and plugin scorers generally.
-- Client data scope, anonymization method, and client sign-off, including the stable-mapping question.
-- The `always_ask` safety floor.
+1. A change Antonio pushes outside the proof loop appears in Agos's "what changed," marked "no proof attached," and in the risk list.
+2. A Bloc zone with a clean record gets a proposed step up, the decider confirms it, and the next routine change there ships without waiting. A deliberately reverted change steps it back down.
+3. An always-ask case in a stepped-up zone still stops for a human.
+4. From the dashboard alone, Agos can say what changed this week and where the risk is.
+
+---
+
+## 9. Later and parked
+   390|
+- Multi-tenant (single-tenant today).
+- Tracker and deploy integrations as product features. Today our developers connect these by hand.
+- A tested install setup for Claude Code, Codex, Cursor and Grok. Phase 1 needs only enough to run the skill.
 - Cross-repo map dependencies.
+- Schema v4 in full. Each phase takes only the changes it needs.
+- Jev and other scoring plugins.
+- Client data: scope, anonymization, sign-off, and the stable mapping needed to answer about a specific real user.
 - Client self-serve install.
-- A CLI command for answering questions (answers are agent edits for now).
-- Notifications for new questions by Slack or email.
-- Importing answers from a client's Notion, Confluence, or Slack.
-
-### 19. Ideas inbox
-
-These are ideas Antonio asked to write down. They are not decisions and not scoped.
-
-- **Logo:** many agents on one side, the project in the middle, many humans on the other.
-- **Git history as decisions:** discussed and not adopted as the source (section 16), kept as evidence.
-- **The decision chain as the "document" layer:** the current app is a starting goal plus a chain of decisions, and a new decision produces a new app. Humans ask agents "how do I do X?" or "why don't I see button Y?" instead of reading docs.
-
----
-
-## Part 2: Product spec
-
-### 20. Problem statement
-
-When a developer joins an existing project, the code tells them where things are but not the business rules, what's critical, who knows each area, or why the app behaves the way it does. Almost no decisions are written down. The answers live in a few people's heads, and people find them by asking around or guessing. Agents have the same problem, only faster: they change code at a speed no human can review line by line, and they have no reliable way to know which behaviors are intentional, which are bugs, and which changes need a human.
-
-For Antonio's agency this shows up as slow ramp-up for placed developers. For clients it shows up as repeated questions, lost reasons, and changes nobody signed off on.
-
-AppMap solves this by keeping, next to the code, a map of what exists, what agents may use, and a record of what the app should do and why, and by growing that record from the questions people actually ask.
-
-### 21. Who it is for
-
-| Role | Who they are | What they get |
-|---|---|---|
-| Placed developers and their agents | Agency developers joining a client repo, and the agents working with them. The primary users. | A first map within a day or two, a short list of what's still unknown and who to ask, the right context before touching a feature, and answers to "why." |
-| Client PMs and product owners | The client's product people. | Fewer ad hoc questions, answers to "how do I" and "why" from an agent, and later a dashboard. They don't answer onboarding questions directly. |
-| Client decision maker | The person who owns the app on the client side, and the global owner in AppMap. | Confirms app-wide decisions, sees what changed and where a human signed off, and is asked only when a change matters. |
-| The agency (buyer) | Antonio's agency, which brings AppMap to every client. | Faster ramp-up for placed developers, and a documented app as a side effect of every placement. |
-
-Assumption: the roles above come from the planning notes, not from user research. No interviews have been done.
-
-### 22. Jobs to be done
-
-**Placed developer (and their agent)**
-
-- When I join a new client repo, I want my agent to draft the map for me, so I don't spend week one reverse-engineering the product.
-- When the code can't answer something, I want a precise question aimed at the right person, so I stop guessing about business rules.
-- When I answer a question, I want the answer to stick, so the next developer and agent never have to ask it again.
-- When I don't know an answer yet, I want to snooze it with a reason and come back once I find the right person.
-- On day one, I want a list of the access I need to request, so I'm not blocked by permissions for a week.
-- Before I change a feature, I want its owners, decisions, access, and tests in one place, so I don't break something intentional.
-
-**Agent**
-
-- When I'm about to change a feature, I want its pack, so I work from the right context without loading the whole map.
-- When I'm about to change intended behavior, I want to know whether a human needs to decide, so I don't ship a change nobody approved.
-- When someone asks "why," I want to answer from code, data, and decisions, and to say plainly when no decision exists.
-- When a bug is reported, I want to find the feature and its decisions before reproducing, and to stop and flag the gap if the feature isn't mapped.
-
-**Client PM or product owner**
-
-- When a user asks why they can't see something, I want an agent to explain it with the reason and who decided, so I don't have to track down the one person who remembers.
-- When something looks like a bug, I want to know whether it was intentional, so we don't "fix" a deliberate rule.
-
-**Client decision maker**
-
-- When I review a period of work, I want to see what changed and where a human signed off.
-- When someone proposes an app-wide rule, I want to confirm or reject it, so global rules have one owner.
-
-**The agency**
-
-- When we place a developer, I want them productive quickly and measurably faster than today.
-- When a placement ends, I want the client left with a map and a decision record, not just code.
-
-### 23. The nine capabilities
-
-1. **Maps the app:** surfaces, features, zones, connections, domain owners, criticality. Points into code, never copies it.
-2. **Shows what agents can use:** database access, integrations, tools and MCP servers, curated skills, tests and verification. Visible to humans and agents.
-3. **Records decisions:** an append-only chain of what the app should do and why, who decided, and what it replaced.
-4. **Answers questions:** agents answer "how" and "why" using the map, the build (including live data), and decisions.
-5. **Catches mismatches:** pointer drift, code contradicting an active decision, behavior with no decision (bug or missing decision).
-6. **Routes decisions to humans:** a score against a threshold; at or above it, the owner decides and the answer becomes a decision.
-7. **Onboards fast:** a paste prompt drafts the map, asks about ten questions, and produces a day-one access checklist.
-8. **Gives agents the right context:** a per-feature pack before touching a feature.
-9. **Shows humans the app:** a dashboard with the map, what changed and why, and who signed off.
-
-### 24. v1 scope and acceptance criteria
-
-"v1" here means the four build-order items plus the decision chain, the `why` skill, and the `score` skill. Capability 8 (pack) is in v1 but waits for the Bloc test to pass. Capability 9 (dashboard) is not in v1.
-
-| # | Capability | In v1? |
-|---|---|---|
-| 1 | Maps the app | Yes |
-| 2 | Shows what agents can use | Partly: `access/`, `verification/`, env var names, and curated skills |
-| 3 | Records decisions | Yes |
-| 4 | Answers questions | Yes |
-| 5 | Catches mismatches | Yes, as validate checks, the agent's pre-finish check, and a manual maintain pass |
-| 6 | Routes decisions to humans | Yes, local scorer only; threshold is a placeholder |
-| 7 | Onboards fast | Yes, first |
-| 8 | Gives agents the right context | Yes, after the Bloc test passes |
-| 9 | Shows humans the app | No, parked |
-
-Each criterion below is meant to be checked on Bloc first and then on a client repo.
-
-**1. Maps the app**
-
-- A first `.map/` draft contains surfaces, features, and zones, and every code pointer resolves to real paths.
-- The draft passes schema validation; open gaps (missing owners, unknown criticality) are warnings, not failures.
-- Every feature has exactly one surface. A feature listing two surfaces fails validation.
-- Every shipped feature has a `reach` value. A shipped feature without one produces a warning.
-- Feature status is one of shipped, in flight, or parked. Any other value fails validation.
-- Owners are people and attach only to surfaces and features. Nothing is imported from CODEOWNERS.
-- The map contains no tasks or tickets.
-- An agent with nothing installed but a skill file can read the map and find a feature's owner and reach.
-
-**2. Shows what agents can use**
-
-- Onboarding drafts an access entry for each environment variable name, SDK, and MCP config it finds in code, marked missing until granted.
-- Each access entry states what it reaches, its mode (read, write, admin), who it's for, and its state.
-- Environment variables appear by name only. Validation fails on any value in `.map/` that looks like a credential.
-- Each verification entry states how to run it and which features or zones it applies to.
-- With read-only database access set up, an attempted write through the agent's role is refused.
-- A curated skill is only active after a human approves it, and it points to a reference example that exists in the code. A linked lint rule is optional.
-
-**3. Records decisions**
-
-- Every decision entry has a scope, subjects that match the scope, a topic, what should happen, who decided (a person), and when. A reason-based entry has a why. A confirmation-only entry has none and renders as "It's intentional. <person> confirmed it on <date>."
-- No entry ever renders its reason as "unknown."
-- Changing or deleting an existing entry's core fields fails validation against the base branch. Adding evidence links is allowed.
-- An entry is active unless a later entry replaces it. Active state is computed, not stored.
-- Two active entries on the same lookup path with the same topic and no `replaces` or `overrides` link fail validation as a conflict.
-- An `overrides` link that points at a narrower entry, or at an entry off the lookup path, fails validation. Zone entries never override and are never overridden.
-- A global entry whose decider isn't the global owner fails validation. A global-sounding rule from anyone else is recorded at a narrower scope, with a widen question to the global owner.
-- Retiring a feature is a decision entry. A decision whose subject no longer exists produces a warning, not an error.
-- No entry is ever written without a person's answer behind it.
-
-**4. Answers questions**
-
-- For a "why" question about a feature, the agent checks code, then data (when access is granted), then active decisions in feature, surface, global order, plus zone decisions for the code involved.
-- When a decision exists, the answer cites who decided and when.
-- When no decision exists, the agent says so plainly, asks the owner whether it is a bug or intentional and why, and writes a decision entry after the answer.
-- After a decision is recorded, a new session answers the same question from the entry without asking the human again (Bloc test 2).
-- Across all Bloc runs, the agent invents zero reasons.
-- For "how do I do X?", the agent answers from the feature's `reach`.
-- For "what access have we given the agents?", the agent answers from the access entries.
-
-**5. Catches mismatches**
-
-- Validation reports every pointer and feature entry point that matches no files.
-- Validation warns when code under a feature's entry points changed after its decisions were made, and when a PR touches a feature's code without a map or decision change.
-- When a decision is edited to contradict the code, the agent flags the mismatch as bug or outdated decision and does not pick a side (Bloc test 3).
-- A clash between a business decision and a zone decision produces a misfiled question to both owners, not a precedence ruling.
-- Before finishing a change, the working agent lists the active decisions in scope and states for each whether its change keeps or breaks it.
-- The maintain pass produces at most one PR of map-only corrections and new questions. It writes no decisions, touches no product code, and never merges on its own. On Bloc it runs manually.
-
-**6. Routes decisions to humans**
-
-- The agent config block contains a line that makes the agent run `score` before changing intended behavior.
-- The score skill reads the rubric and threshold from the project's map, and returns a score from 0 to 1, the criteria that drove it, and an uncertain flag.
-- The agent asks the owner when the score is at or above the threshold, when uncertain is set, or when no scorer can run. Its message cites the driving criteria.
-- Below the threshold the agent proceeds and states the score in its PR or summary.
-- The score is logged on the question and appears in no decision entry and no map node.
-- The default scorer makes no calls outside the client's environment beyond the agent's own model.
-- The rubric and threshold can be edited per project. The threshold ships as 0.6, marked as a placeholder.
-
-**7. Onboards fast** (from the onboarding spec v0.1, updated so business-rule answers become decisions)
-
-- A developer who has never seen the repo pastes one prompt into Claude Code or another supported agent and gets a first `.map/` draft without installing the AppMap CLI.
-- Every feature that looks critical and has no owner produces an owner question.
-- Every question is attached to exactly one node and has plain-language text, a "why it matters" line, a state, and a list of what was already checked in code.
-- No question asks something the code answers. Check: a reviewer can't find a question in the first batch that a two-minute code search would answer.
-- The first batch is ranked by criticality and capped at about ten questions.
-- The developer answers or snoozes each question inside the agent session. No separate tool or web page is needed.
-- Each answer is written immediately to the right place: owners to ownership, criticality to criticality, pointers and reach to the node, and business rules to a decision entry, with who answered and when.
-- Snoozing requires a reason, and snoozed questions are asked again on the next run.
-- Rerunning the skill creates no duplicate questions and never overwrites an answer.
-- The skill produces a day-one access checklist: every access entry not yet granted.
-- The skill adds or replaces a marked agent config block of about ten lines with no project facts, and never commits or pushes.
-
-**8. Gives agents the right context** (after the Bloc test passes)
-
-- A pack for a feature returns its reach and entry points, owners, criticality, active decisions in feature, surface, global order, zone decisions for its zones, the access and verification entries that apply, and any open or snoozed questions.
-- When a feature has no decisions, the pack says "no decision recorded" plainly.
-- The pack carries the rule to check active decisions before finishing a change.
-- An agent with nothing installed can assemble the same pack by following the skill.
-
-**9. Shows humans the app:** not in v1. When it is unparked, the notes require that it visualizes the app (not onboarding), shows what changed and where a human signed off, and shows "no decision recorded" plainly instead of hiding it.
-
-### 25. Success metrics
-
-Only metrics grounded in the notes are listed. There are no targets, because there is no baseline yet.
-
-| Metric | What it measures | Baseline or target |
-|---|---|---|
-| Ramp-up time | Time from a placed developer's first day on a client repo to their first merged PR that the client accepts. | Baseline **pending** from Esteban. No target until then. |
-| Onboarding question flow | Questions asked, answered, and snoozed in week one. | No baseline, no target. |
-| Owner coverage | Share of critical surfaces and features with a known owner by the end of week two. | No baseline, no target. |
-| Question quality | A reviewer can't find a first-batch question that a two-minute code search answers. | Pass or fail. |
-| Bloc why test | Antonio judges every answer in tests 1 to 3 correct; zero made-up reasons; test 2 needs no repeated human input; some of test 4's questions are worth answering. | Pass or fail, as defined in the test brief. |
-| Invented reasons | Reasons written or stated by an agent without a person behind them. | Zero, always. |
-| Secrets in the map | Credential-like values in `.map/`. | Zero, always. |
-| Score calibration | Logged scores against the owner's judgment of whether asking was needed. | No target. Used to tune the 0.6 placeholder threshold. |
-
-### 26. Out of scope and non-goals
-
-**Non-goals (by design, not just for v1)**
-
-- Copying or restating code.
-- Tasks, tickets, or to-dos. Linear, Jira, or the client's tracker keeps them.
-- Replacing the client's tracker or forcing a GitHub workflow.
-- Hand-written human documentation.
-- Storing secrets.
-- Agents writing reasons or decisions on their own.
-- Backfilling decisions upfront.
-- Importing CODEOWNERS.
-- Being MCP-first or requiring the CLI.
-
-**Out of scope for v1**
-
-- Mission control (appmap PR #9) and the dashboard.
-- Plugin scorers, including Jev.
-- The `always_ask` floor, unless Antonio decides it.
-- Client data scope, anonymization, and sign-off.
-- Database write access for agents.
-- Automatic validation runs in CI as a required check.
-- Auto-writing product code.
-- General "ask me anything" chat about the repo.
-- Client PMs answering questions directly.
 - Slack or email notifications.
-- Importing answers from Notion, Confluence, or Slack.
-- Cross-repo maps.
-- Client self-serve install.
+   400|- Importing from Notion, Confluence or Slack.
 
-### 27. Risks
+## 10. Site versus what's built
 
-- **Anonymized data can break the aha moment.** Without a stable mapping, an agent can't answer about a specific real user on a client project. This needs to be settled in the client data conversation.
-- **Onboarding is only tested by its author at first.** Bloc proves the mechanics, but a real test needs a developer on a repo they don't know.
-- **Scores vary.** The score is a model output, and with a local default every client scores with a different model. The threshold is a guess until the Bloc test. Criteria citations, the uncertain flag, and logged scores keep it tunable.
-- **Topic names can drift.** The exact conflict check depends on consistent topic tags ("rep-prescription" versus "reps-per-set"). Skills must reuse existing topics on the lookup path; near-duplicate warnings help.
-- **Early chains are thin.** Because decisions grow from real questions, early packs and answers will have few entries. That's by design, and the product must say "no decision recorded" rather than hide it.
-- **The global owner is a bottleneck.** Global entries wait on one person. Widen questions keep work moving in the meantime.
-- **Judgment checks miss things and raise false alarms.** Limiting them to raising questions keeps the cost low. Bloc test 3 is the first measurement.
-- **Scope creep in the build layer.** Access, tools, env, integrations, verification, jobs, and deploy are seven inventories. The architect proposes that onboarding drafts only access and verification in v1. This is a proposal, not a locked decision.
-- **Scope adds a question to every answer.** The skill proposes the narrowest fitting scope so the default is one tap.
-- **Deduplication of judgment questions is best-effort.** Structural questions can't duplicate; judgment questions can.
-- **Two repos share one contract.** The public skills and the private validator must agree on gap codes and IDs. They can drift until a parity check exists.
-- **Install commands are unverified.** The paste prompt's install lines must be tested on a clean machine before they ship.
+| Site claim | Built today | Covered by |
+|---|---|---|
+| Agents ship on your codebase within days | No map generation (4-file seed only) | Phase 1. Reword (section 11). |
+| A map so agents know features, decisions, critical paths | Format, validate, whoowns. No generation. Decisions lack who and when. No critical marks. | Phase 1 (map, critical marks), Phase 2 (decision capture) |
+| Compact `map pack checkout` | Raw JSON only | Phase 1 |
+| Owner shown as `@payments-lead` | Owners are meant to be people by name and role | Reword (section 11) |
+   410|| We plug into your stack (repo, CI, tracker, deploys) | Done by our developers by hand. No tooling catalog read by agents. | Phase 1 (catalog), Phase 3 (manage from the app). Product integrations parked. |
+| Decide which zones agents may touch | Nothing enforced | Phase 1 (first round of control) |
+| Decide which tools agents run (`db:write` owner only) | `caps.yaml` exists, nothing reads it | Phase 1 (catalog with who may use each entry) |
+| Critical decisions block until a human signs off | No approvals | Phase 1 (via the developer), Phase 2 (stakeholder in the web app) |
+| "1 decision waiting" | No inbox | Phase 2 |
+| Stakeholders see features and owners | Read-only view, engineers only. New home in unmerged #17/#18. | Phase 2 (web app for non-engineers), Phase 3 (dashboard) |
+| What changed this week, where the risk is | No GitHub sync | Phase 2 (proof-loop changes), Phase 3 (all changes, risk) |
+| "No owner yet" as a normal state | Matches the rule. Not shown yet. | Phase 1 (map), Phase 3 (dashboard) |
+| Claude Code, Codex, Cursor, Grok "out of the box" | No tested install for any | Parked. Reword (section 11). |
+| "Improved every week on real projects" | Used on AppMap and Bloc only | Reword (section 11) |
+   420|
+## 11. Site wording changes (for Antonio to apply)
 
-### 28. Open questions
+Each item gives the current text and a proposed replacement that's true today. Phases are internal and never appear on the site. The name in item 2 is made up.
 
-For Antonio:
+| # | Where | Current | Proposed |
+|---|---|---|---|
+| 1 | Home, How it works, step 2 | "Agents understand your code: We create a map so agents know your app's features, decisions and critical paths." | "Agents find their way: We add a light map to your repo so agents know your app's features and critical areas, and we record the decisions your team confirms." |
+| 2 | Home, pack example | "owner @payments-lead" | "owner Dana Ruiz, Head of Payments" |
+| 3 | Home, How it works, step 3 | "Developers stay in control: Your team decides what agents may touch, which tools they can use, and which critical decisions should go through a human." | "You stay in control: Your team marks what's critical and decides it or delegates it. Your developer controls which tools agents use. Critical changes wait for a human." |
+   430|| 4 | Home, For stakeholders block | "Features, owners, what changed this week and where the risk is. No code, no standups to decode." | "Features, owners and what needs you, in plain language. No code, no standups to decode." |
+| 5 | Home, harness strip | "Bring your own harness" | "Works with your agents" |
+| 6 | Home, control plane footer | "Built in-house. Improved every week on real projects." | "Built in-house. Improved every week on our own projects." |
+| 7 | FAQ, Do I keep control | "Yes. The map lives in your repo. Your developers decide what agents can touch, and important decisions go through a human." | "Yes. The map lives in your repo. Your team marks what's critical and decides who signs off, and critical changes go through a human." |
+| 8 | About, The control plane | "For developers: decide what agents may touch, which tools they run, and which decisions need a human." / "For stakeholders: features, owners, what changed this week and where the risk is." | "For developers: control which tools agents run." / "For stakeholders: mark what's critical, decide or delegate, and see what needs you." |
 
-1. **Ramp-up baseline.** How long does ramp-up on a new client project take today, and what slows it most? Antonio is asking Esteban.
-2. **Day-one access checklist.** What belongs on it is a guess to confirm with Esteban.
-3. **`always_ask` floor.** Adopt it, with which defaults, and when? It could wait for real scores from the Bloc test.
-4. **Bloc slice.** Approve lifting the build hold for the narrow Bloc-only slice (section 15)?
-5. **Client data.** Scope, anonymization method, client sign-off, and whether a stable mapping is required. Parked for a separate conversation.
+## 12. What not to build, and why
 
-For later, once there is data:
+- **Docs about how the code works.** The code is the documentation. The map only helps agents search it.
+- **A tracker.** Roadmap, tickets and epics stay in the client's own tracker. AppMap holds no tasks (v1's rule stands).
+   440|- **Upfront business-rule interviews or decision backfill.** Decisions are captured when real questions come up.
+- **Agents writing reasons or decisions on their own.** One invented reason poisons the layer humans trust.
+- **Secrets in the catalog.** Names only, ever.
+- **Approvals without proof, or a diff view for stakeholders.** Asking a non-technical person to approve a diff is approving blind.
+- **Making the stakeholder a bottleneck.** She only approves what she kept. The developer approves the rest.
+- **A review-everything gate forever.** The trust ramp exists so review shrinks where it's earned.
+- **Automatic autonomy.** Step-ups are proposed, and a human confirms them.
+- **A risk score shown to stakeholders.** Scores aren't reproducible. Show reasons.
+- **Benchmarks or numeric targets.** Success is the phase exit tests.
+- **CODEOWNERS import, or owners as handles.** It answers who reviews files, not who decides the business.
+   450|- **GitHub as the source of decisions, or GitHub for stakeholders.** Git is evidence and the record of who approved what. Decisions live in AppMap, and stakeholders never need GitHub.
+- **MCP-first or a required CLI for developers.** Agents must work from plain files.
+- **Our own scheduler.** Any cron or routine can run the skills.
+- **Multi-tenant or integrations before one client works end to end.**
 
-6. **Threshold value.** 0.6 is a placeholder. Tune it from logged scores.
-7. **Build layer scope in v1.** Confirm the architect's proposal to draft only access and verification during onboarding.
-8. **Maintain cadence.** Weekly after manual runs on Bloc, tunable.
-9. **Foam.** The specific lessons taken from Foam aren't in the written notes and should be written down.
+## 13. Open questions for Antonio
 
-### 29. Build order
+Resolved on 2026-10-02: the always-ask floor (kept, extendable), who approves non-critical changes (the developer), slimmer onboarding (yes, with the first round of control inside it), site wording (Antonio updates it, see section 11), the benchmark (dropped), the Bloc stakeholder (Agos), language (multilingual, English default, agents write in STE), un-marking (the stakeholder's call, recorded), and requests (AppMap is not a tracker).
 
-1. **Onboarding skill and questions** (spec v0.1 done).
-2. **Validate punch list.**
-3. **Per-feature pack** (gated on the Bloc test passing).
-4. **Curated skills.**
+Also resolved: the stakeholder is the app's overseer (section 7).
+   460|
+Remaining:
+Also resolved: she approves from proof, with the two-approval merge model (section 7).
 
-Separately: the **Bloc why test** proves the decision chain. Recommended next step, not yet approved: lift the build hold for a narrow Bloc-only slice (v4 layout; `onboard`, `why`, and `score` skills; read-only Bloc database access; a real onboarding run; the four tests).
+1. **A2: questions.** Can the stakeholder ask plain-language questions about the app and get answers without the developer?
 
-After the Bloc test passes: unpark packs, the dashboard and mission control (PR #9), and the Jev plugin.
+## 14. Open questions for architect
 
-Later: cross-repo map dependencies, then client self-serve.
+**Stakeholder (section 7):**
+1. **What answers her questions when she has no agent?** A server-side agent, or her questions queued for the developer's agent. Architect's call. Product's stance: she shouldn't wait for the developer to get an answer. Square it with "nothing leaves the client's environment."
+   470|2. Grounded, read-only answers in plain words that cite code behavior and decisions without exposing code.
+3. **Translation:** how what the stakeholder sees in her language (UI, answers, change summaries) relates to the English STE source. Is it translated on the fly or stored? How does her original-language input sit next to its STE record? How is drift between the two avoided? And how are STE rules checked on agent-written text?
+4. Sign-in for non-technical stakeholders beyond the engineer allowlist, still single-tenant.
 
----
-
-## Glossary
-
-- **Surface:** a place in the app where a user works, such as a trainer app or a member app. Every feature belongs to exactly one surface.
-- **Feature:** a user-facing capability on one surface, with a status (shipped, in flight, parked), a `reach`, and optional code entry points.
-- **Zone:** an area of the code, defined by path pointers. Zones carry implementation decisions and dependencies on other zones. Formerly called "region."
-- **Reach:** a plain-language description of how a person gets to a feature ("Trainer app, open a client, then Programs, then New workout"). Required for shipped features.
-- **Decision:** an append-only entry recording what the app should do, why (or who confirmed it), who decided, and when. Active until a later entry replaces it.
-- **Scope:** the level a decision applies to: global, surface, feature, or zone. Business lookup goes feature, then surface, then global. Zone decisions are a separate implementation layer.
-- **Replaces / overrides:** `replaces` retires an earlier entry on the same topic. `overrides` makes a narrower exception to a broader entry, which stays active elsewhere.
-- **Confirmation-only decision:** a decision recording that a behavior is intentional without a reason, rendered as "It's intentional. <person> confirmed it on <date>."
-- **Pack:** the context bundle an agent pulls for one feature before touching it: reach, entry points, owners, criticality, decisions in scope, access, verification, open questions.
-- **Drift:** when the map stops matching the code, such as a pointer that matches nothing or code that changed after its decisions were made.
-- **Map layer:** what exists and who knows it: surfaces, features, zones, connections, owners, criticality, and the human-decision threshold.
-- **Build layer:** what agents can use: access, tools, env var names, integrations, curated skills, verification, jobs, and deploy.
-- **Decisions layer:** the append-only chain of what the app should do and why.
-- **Score:** a 0 to 1 number the scorer gives a proposed change, with the criteria that drove it and an uncertain flag.
-- **Threshold:** the score at or above which a human is asked. Currently 0.6, a placeholder.
-- **Rubric:** the per-project list of criteria the scorer judges a change against.
-- **Global owner:** the one person who confirms global decisions: Antonio on Bloc, the client's decision maker on client projects.
-- **Question:** a file recording something the map needs a human to answer. Kinds include owner, criticality, pointer, surface, rule, decision, contradiction, misfiled, and widen.
-- **Curated skill:** project-specific guidance drafted by an agent, approved by a human, pointing to a real code example, optionally enforced by a lint rule.
-
-## Source notes: conflicts resolved
-
-Where the source documents disagree, the newest wins. These are the conflicts and how this document resolves them.
-
-1. **Who scores.** The first addendum said a per-project rubric is sent to Jev. The second addendum and the architecture note (revision 3) say the client's own agent scores locally, with Jev as an optional plugin later. This document follows the newer version.
-2. **Deprecated status.** The onboarding ADR assumed keeping "deprecated" as a fourth status. The decisions addendum and the architecture note settle on three statuses with retirement as a decision. This document uses three.
-3. **Where business-rule answers go.** The onboarding spec and ADR write answers as "facts" on the node. The architecture note drops `facts:` and makes business-rule answers decision entries. This document follows the architecture note.
-4. **Feature code pointers.** The ADR calls them `paths`; the architecture note calls them `entry`. This document says "entry points."
-5. **Reach and entry.** The decisions doc lists user-facing feature entries as proposed, not confirmed. Its addendum confirms `reach` and optional entry points. Treated as confirmed.
-6. **Where the decision chain lands in the build order.** Listed as open in the decisions doc. The later direction is that the Bloc why test runs separately, with a recommended Bloc-only slice that Antonio has not approved. Stated as a recommendation.
-7. **Score in the Bloc test.** The test brief leaves the score and threshold out of scope. The recommended slice includes the `score` skill. Resolved as: the slice includes `score` to collect real scores, but the four tests don't judge it.
-8. **Layer grouping.** The capabilities doc groups "map + build" as one layer. The decisions doc and architecture note use code plus three layers. This document uses three layers.
-9. **Decision entry shape.** The decisions doc describes an entry as feature, what, why, who, when, and what it replaces. The later addenda add scope, topic, overrides, and confirmation-only entries. This document uses the later shape.
-10. **Illustrative Bloc reason.** The architecture note's example decision gives a reason for per-set reps. The Bloc test brief says Antonio doesn't remember the real reason, and that is the point of test 1. This document doesn't repeat that example reason, so it can't be mistaken for the real one.
-11. **Sync cadence.** Lauren Tan's public pattern is daily. AppMap runs manually on Bloc, then weekly.
+**Rest of the product:**
+5. **Map as heuristics:** the smallest shape for parts and zones that helps an agent find code, and what can be dropped from schema v3 and v4.
+6. **Control records:** how critical marks, delegation and the always-ask list (defaults plus stakeholder items) are stored, attributed and read by agents before acting, and whether this replaces `caps.yaml` along with the tooling catalog (rev 3 proposes `access/`).
+7. **Tooling catalog:** its shape, how names-only is enforced, and how agents in each harness discover and use entries.
+8. **Proof loop:** where the bundle lives, how previews and screenshots are produced for Bloc and for a typical client, and what happens when a tool is missing.
+9. **Approvals and merge (TBD, technical decision):** how the stakeholder's decision approval is recorded on the PR and triggers the merge without her having a GitHub account (one option is AppMap posting "approved by Agos in AppMap" under its own identity; architect's call). Also how approvals tie to a specific proof, how a mixed PR shows her only the decision part, and how this works for repos not on GitHub.
+   480|10. **Decision capture:** how a mid-task question reaches the right person (session or inbox), how the answer returns to a waiting agent, and the entry shape across Phases 1 and 2.
+11. **Trust ramp:** which track-record signals can be measured reliably and how step-ups and step-downs are recorded. Product sets thresholds once Phase 2 produces data.
+12. **GitHub sync and packaging:** mapping PRs and commits to parts and zones, and packaging the onboarding skills for Claude Code first, falling back to a raw skill file elsewhere, along with which v4 changes each phase needs.
