@@ -1,6 +1,6 @@
 // Local, interactive preview of the Map page for a repo on disk, with no GitHub sign-in.
 // Usage: npm run preview:map --workspace=@appmap/web [-- /path/to/repo]   (default: this repo)
-// Writes web/.preview/r/<owner>/<repo>/{,map,decisions,control}/index.html at the app's own paths, so the
+// Writes web/.preview/r/<owner>/<repo>/{,map,decisions,tickets,control}/index.html at the app's own paths, so the
 // header links work. Serve web/.preview (launch config map-preview) and open http://localhost:5180.
 import { build } from 'esbuild';
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'fs';
@@ -9,6 +9,8 @@ import { loadMap, personByGithub, type VirtualFS } from '@appmap/core';
 import { execFileSync } from 'child_process';
 import { buildMapGraphs } from '@/lib/map-graph';
 import { buildControlView, buildDecisionsView, buildGlance } from '@/lib/glance';
+import { ticketContext } from '@/lib/ticket-context';
+import type { Ticket } from '@/lib/ticket-prompt';
 import { validate } from '@appmap/core';
 
 const webDir = resolve(__dirname, '..', '..');
@@ -59,6 +61,17 @@ async function main() {
   } catch {}
   const person = personByGithub(map, login);
   const actor = person ? { personId: person.id, name: person.name, login } : login ? { name: login, login } : null;
+  // Open issues through `gh`, as the Tickets page reads them through the GitHub API. None without `gh`.
+  let tickets: Ticket[] | null = null;
+  try {
+    const issues = JSON.parse(
+      execFileSync('gh', ['issue', 'list', '--repo', `${owner}/${repo}`, '--state', 'open', '--limit', '100', '--json', 'number,title,url,body,labels'], {
+        encoding: 'utf-8',
+        stdio: ['ignore', 'pipe', 'ignore'],
+      })
+    );
+    tickets = issues.map((i: any) => ({ number: i.number, title: i.title, url: i.url, body: i.body ?? '', labels: i.labels.map((l: { name: string }) => l.name) }));
+  } catch {}
   const warnings = (({ errors, warnings }) => [...errors, ...warnings])(validate(map));
   const data = JSON.stringify({
     owner,
@@ -69,6 +82,8 @@ async function main() {
     graphs: buildMapGraphs(map),
     decisions: buildDecisionsView(map),
     control: buildControlView(map),
+    tickets,
+    ticketContexts: Object.fromEntries((tickets ?? []).map((t) => [t.number, ticketContext(map, t)])),
   }).replace(/</g, '\\u003c');
   const css = readFileSync(join(projectRoot, 'ui/dist/styles.css'), 'utf-8');
   const reset = readFileSync(join(webDir, 'src/app/reset.css'), 'utf-8');
@@ -89,7 +104,7 @@ async function main() {
 </body>
 </html>`;
   const base = join(outDir, 'r', owner, repo);
-  for (const [dir, title] of [['', 'Product'], ['map', 'Map'], ['decisions', 'Decisions'], ['control', 'Control']]) {
+  for (const [dir, title] of [['', 'Product'], ['map', 'Map'], ['decisions', 'Decisions'], ['tickets', 'Tickets'], ['control', 'Control']]) {
     mkdirSync(join(base, dir), { recursive: true });
     writeFileSync(join(base, dir, 'index.html'), html(title));
   }

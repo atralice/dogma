@@ -33,19 +33,22 @@ async function createJWT(): Promise<string> {
     .sign(privateKey);
 }
 
+const READ_CODE: Record<string, 'read'> = { contents: 'read', metadata: 'read' };
+
 /**
- * A read-only installation token (contents + metadata). With `repo`, it's also limited to that one
- * repository, and GitHub refuses to mint it (422) for a repo outside the installation.
+ * A read-only installation token (contents + metadata, or `permissions`). With `repo`, it's also limited to
+ * that one repository, and GitHub refuses to mint it (422) for a repo outside the installation, or with a
+ * permission the App does not have.
  */
-export async function installationToken(installationId: number, repo?: string): Promise<string> {
-  const key = repo ? `${installationId}/${repo.toLowerCase()}` : String(installationId);
+export async function installationToken(installationId: number, repo?: string, permissions: Record<string, 'read'> = READ_CODE): Promise<string> {
+  const key = `${repo ? `${installationId}/${repo.toLowerCase()}` : installationId}:${Object.keys(permissions).sort().join(',')}`;
   const cached = tokenCache.get(key);
   if (cached && Date.now() < cached.expiresAt) return cached.token;
 
   const res = await github(`/app/installations/${installationId}/access_tokens`, await createJWT(), {
     method: 'POST',
     body: JSON.stringify({
-      permissions: { contents: 'read', metadata: 'read' },
+      permissions,
       ...(repo && { repositories: [repo] }),
     }),
   });
@@ -72,11 +75,11 @@ async function findInstallation(owner: string) {
 }
 
 /** A read-only token for `owner/repo` from `owner`'s installation (or the pinned GITHUB_APP_INSTALLATION_ID). */
-export async function createAppInstallationToken(owner: string, repo: string): Promise<string> {
+export async function createAppInstallationToken(owner: string, repo: string, permissions?: Record<string, 'read'>): Promise<string> {
   if (!isAppMode()) throw new Error('Not in GitHub App mode');
   const id = APP_INSTALLATION_ID ? Number(APP_INSTALLATION_ID) : (await findInstallation(owner))?.installationId;
   if (!id) throw new Error(`No GitHub App installation found for ${owner}`);
-  return installationToken(id, repo);
+  return installationToken(id, repo, permissions);
 }
 
 export async function isRepoInInstallation(owner: string, repo: string): Promise<boolean> {
