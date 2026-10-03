@@ -269,7 +269,7 @@ export function buildFeatureView(map: AppMap, featureId: string): FeatureView | 
     .map(z => ({ id: z.id, title: z.title }));
 
   const scopes = new Set([`feature:${feature.id}`, `surface:${feature.surface}`, ...zones.map(z => `zone:${z.id}`)]);
-  const decisions = map.decisions.map(d => d.data).filter(d => scopes.has(d.scope)).map(d => decisionView(map, d));
+  const decisions = reduceMapDecisions(map).current.filter(d => scopes.has(d.scope)).map(d => decisionView(map, d));
 
   return {
     id: feature.id,

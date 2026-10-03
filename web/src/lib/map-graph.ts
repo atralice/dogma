@@ -1,5 +1,5 @@
 import type { AppMap, Decider, Feature, Surface, Zone } from '@appmap/core';
-import { attribution, controlFor, controlLine, deciderLabel, labelsFor, personName } from '@appmap/core';
+import { attribution, controlFor, controlLine, deciderLabel, labelsFor, personName, reduceMapDecisions } from '@appmap/core';
 import { decisionView, type DecisionView } from './glance';
 
 // View model for the Map page: three lanes (surfaces → features → zones) laid out on a canvas,
@@ -137,7 +137,8 @@ function detail(map: AppMap, kind: NodeKind, item: Surface | Feature | Zone, dec
         attribution: attribution(map, m),
       })),
     },
-    decisions: map.decisions.map(d => d.data).filter(d => decisionScopes.has(d.scope)).map(d => decisionView(map, d)),
+    // Only the head of each decision chain; a replaced decision is history, not a rule.
+    decisions: reduceMapDecisions(map).current.filter(d => decisionScopes.has(d.scope)).map(d => decisionView(map, d)),
     href: `/${ROUTES[kind]}/${item.id}`,
     ownMark: map.control.critical?.find(m => m.subject === key)?.decides ?? null,
     surfaceId: 'surface' in item ? item.surface : undefined,
@@ -292,7 +293,7 @@ export function buildMapGraph(map: AppMap, view: MapViewKind = 'product'): MapGr
       critical: (map.control.critical ?? [])
         .filter(m => shown.has(m.subject))
         .map(m => ({ key: m.subject, title: subjectTitle(map, m.subject), decides: deciderLabel(map, m.decides) })),
-      globalDecisions: map.decisions.map(d => d.data).filter(d => d.scope === 'global').map(d => decisionView(map, d)),
+      globalDecisions: reduceMapDecisions(map).current.filter(d => d.scope === 'global').map(d => decisionView(map, d)),
     },
   };
 }

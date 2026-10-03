@@ -30,8 +30,10 @@ const map: AppMap = {
     file({ id: 'workouts', title: 'Workouts', paths: ['src/lib/workouts/**'] }),
   ],
   decisions: [
-    file({ id: 'grace', what: 'Five days of grace.', why: 'Agos said so.', who: 'agos', when: '2026-10-05', scope: 'zone:billing' }),
+    file({ id: 'grace', what: 'Five days of grace.', why: 'Agos said so.', who: 'agos', when: '2026-10-05', scope: 'zone:billing', supersedes: 'grace-old' }),
     file({ id: 'reps', what: 'Reps vary per set.', who: 'agos', when: '2026-10-05', scope: 'global' }),
+    file({ id: 'grace-old', what: 'Three days of grace.', who: 'agos', when: '2026-09-01', scope: 'zone:billing' }),
+    file({ id: 'grace-ok', what: 'Five days, confirmed.', who: 'agos', when: '2026-10-06', scope: 'zone:billing', supersedes: 'grace' }),
   ],
   control: {
     developer: 'antonio',
@@ -87,7 +89,7 @@ test('map graph - critical marks, inherited control and decisions per node', () 
   const payments = node('feature:payments').detail;
   assert.equal(payments.control.line, 'Critical. Agos (stakeholder) decides. Stop and ask the developer before you change it.');
   assert.deepEqual(payments.control.marks.map((m) => m.attribution), ['by Agos on 2026-10-05, recorded by Antonio']);
-  assert.deepEqual(payments.decisions.map((d) => d.id), ['grace']);
+  assert.deepEqual(payments.decisions.map((d) => d.id), ['grace-ok'], 'only the head of the chain');
   assert.deepEqual(node('feature:roster').detail.owners, ['Antonio']);
   assert.equal(node('zone:db').detail.href, '/z/db');
   assert.deepEqual(graph.summary.critical, [{ key: 'zone:billing', title: 'Billing', decides: 'Agos (stakeholder)' }]);

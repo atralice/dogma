@@ -55,7 +55,8 @@ function Decisions({ decisions }: { decisions: DecisionView[] }) {
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
       {decisions.map((d) => (
-        <div key={d.id}>
+        <div key={d.id} style={d.proposed ? { opacity: 0.8 } : undefined}>
+          {d.proposed && <Text variant="small" tone="accent" as="p">Proposed, waiting for a person</Text>}
           <Text>{d.what}</Text>
           {d.why && <Text variant="small" tone="muted" as="p">Why: {d.why}</Text>}
           <Text variant="small" tone="faint" as="p">{d.byline}</Text>
