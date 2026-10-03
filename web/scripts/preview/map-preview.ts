@@ -9,7 +9,7 @@ import { loadMap, personByGithub, type VirtualFS } from '@appmap/core';
 import { execFileSync } from 'child_process';
 import { buildMapGraphs } from '@/lib/map-graph';
 import { buildControlView, buildDecisionsView, buildGlance } from '@/lib/glance';
-import { buildGlanceHistory, HISTORY_POINTS, treeFS, type GlanceHistory, type MapSnapshot } from '@/lib/glance-history';
+import { activityDays, ACTIVITY_WEEKS, buildGlanceHistory, HISTORY_POINTS, treeFS, type ActivityDay, type GlanceHistory, type MapSnapshot } from '@/lib/glance-history';
 import { ticketContext } from '@/lib/ticket-context';
 import type { Ticket } from '@/lib/ticket-prompt';
 import { validate } from '@appmap/core';
@@ -44,6 +44,16 @@ async function localHistory(map: Awaited<ReturnType<typeof loadMap>>): Promise<G
     }
     // The map on disk is the current point, with uncommitted changes.
     return buildGlanceHistory(snapshots, { sha: 'working-tree', at: new Date().toISOString(), map });
+  } catch {
+    return null;
+  }
+}
+
+/** Commits per day on HEAD for the activity calendar, from local git. Null outside git. */
+function localActivity(): ActivityDay[] | null {
+  try {
+    const dates = execFileSync('git', ['-C', target, 'log', `--since=${ACTIVITY_WEEKS} weeks ago`, '--format=%cI', 'HEAD'], { encoding: 'utf-8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 << 20 });
+    return activityDays(dates.trim().split('\n').filter(Boolean), new Date());
   } catch {
     return null;
   }
@@ -99,6 +109,7 @@ async function main() {
     actor,
     glance: buildGlance(map, warnings),
     history: await localHistory(map),
+    activity: localActivity(),
     graphs: buildMapGraphs(map),
     decisions: buildDecisionsView(map),
     control: buildControlView(map),

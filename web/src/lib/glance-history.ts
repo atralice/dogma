@@ -5,7 +5,16 @@ import { buildGlance, type GlanceView } from './glance';
 // commit that changed `.map/`: no new storage.
 
 /** How many map changes the trend shows, the current map included. */
-export const HISTORY_POINTS = 12;
+export const HISTORY_POINTS = 40;
+
+/** How many weeks the activity calendar shows. */
+export const ACTIVITY_WEEKS = 52;
+
+/** Commits on one day, `YYYY-MM-DD` in UTC. */
+export interface ActivityDay {
+  date: string;
+  count: number;
+}
 
 export type GlanceTotals = Omit<GlanceView['totals'], 'deprecatedHidden'>;
 
@@ -50,14 +59,55 @@ function totals(map: AppMap): GlanceTotals {
 }
 
 /**
- * The history from older snapshots (any order) and the current map. Snapshots that did not load,
- * or that use another schema version (their files are in other places), are skipped. The current map is always the last point,
- * so the trend ends at the number on the page.
+ * The history from older snapshots (any order) and the current map. Snapshots that did not load
+ * are skipped. Maps of older schema versions count what they had: the trend shows the whole life
+ * of the map. The current map is always the last point, so the trend ends at the number on the page.
  */
 export function buildGlanceHistory(snapshots: MapSnapshot[], current: MapSnapshot): GlanceHistory {
   const older = snapshots
-    .filter(s => s.sha !== current.sha && !s.map.errors.some(e => e.fatal) && s.map.config.schema_version === current.map.config.schema_version)
+    .filter(s => s.sha !== current.sha && !s.map.errors.some(e => e.fatal))
     .sort((a, b) => a.at.localeCompare(b.at))
     .slice(-(HISTORY_POINTS - 1));
   return { points: [...older, current].map(s => ({ sha: s.sha, at: s.at, totals: totals(s.map) })) };
+}
+
+const DAY = 24 * 60 * 60 * 1000;
+const isoDay = (t: number) => new Date(t).toISOString().slice(0, 10);
+
+/**
+ * Commits per day for the `weeks` weeks that end on `end` (UTC), oldest first, with no gaps.
+ * `dates` are commit dates (ISO 8601); dates outside the range are ignored.
+ */
+export function activityDays(dates: string[], end: Date, weeks = ACTIVITY_WEEKS): ActivityDay[] {
+  const last = Date.UTC(end.getUTCFullYear(), end.getUTCMonth(), end.getUTCDate());
+  const counts = new Map<string, number>();
+  for (const d of dates) {
+    const day = isoDay(new Date(d).getTime());
+    counts.set(day, (counts.get(day) ?? 0) + 1);
+  }
+  const n = weeks * 7;
+  return Array.from({ length: n }, (_, i) => {
+    const date = isoDay(last - (n - 1 - i) * DAY);
+    return { date, count: counts.get(date) ?? 0 };
+  });
+}
+
+/**
+ * Days from GitHub's `/stats/commit_activity`: one entry per week (Unix seconds of its Sunday),
+ * with commits per weekday. Days after `end` are dropped.
+ */
+export function fromCommitActivity(weeks: Array<{ week: number; days: number[] }>, end: Date): ActivityDay[] {
+  const last = isoDay(end.getTime());
+  return weeks
+    .flatMap(w => w.days.map((count, i) => ({ date: isoDay(w.week * 1000 + i * DAY), count })))
+    .filter(d => d.date <= last);
+}
+
+/** `promise`, or `fallback` when it does not settle in `ms`. The page uses it so a slow GitHub cannot hold it open. */
+export function withTimeout<T>(promise: Promise<T>, ms: number, fallback: T): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const timeout = new Promise<T>(resolve => {
+    timer = setTimeout(() => resolve(fallback), ms);
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
 }

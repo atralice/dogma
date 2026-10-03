@@ -1,7 +1,7 @@
 import 'server-only';
 import { loadMap } from '@appmap/core';
 import { github, json } from './github';
-import { buildGlanceHistory, HISTORY_POINTS, treeFS, type GlanceHistory, type MapSnapshot } from './glance-history';
+import { buildGlanceHistory, fromCommitActivity, HISTORY_POINTS, treeFS, type ActivityDay, type GlanceHistory, type MapSnapshot } from './glance-history';
 import type { LoadedMap } from './map-service';
 
 // Git objects never change, so both caches only bound memory.
@@ -61,4 +61,37 @@ export function loadGlanceHistory(owner: string, repo: string, token: string, lo
     if (histories.size > MAX_HISTORIES) histories.delete(histories.keys().next().value!);
   }
   return history;
+}
+
+const activities = new Map<string, { days: Promise<ActivityDay[] | null>; at: number }>();
+const ACTIVITY_TTL = 60 * 60 * 1000;
+
+/**
+ * Commits per day on the default branch for the last 52 weeks, from GitHub's commit activity
+ * statistics (one call). GitHub answers 202 while it counts; then this asks again a few times.
+ * Null when there are no numbers yet: the page shows no calendar.
+ */
+export function loadActivity(owner: string, repo: string, token: string): Promise<ActivityDay[] | null> {
+  const key = `${owner}/${repo}`;
+  const cached = activities.get(key);
+  if (cached && Date.now() - cached.at < ACTIVITY_TTL) return cached.days;
+  const days = (async () => {
+    for (let attempt = 0; attempt < 4; attempt++) {
+      const res = await github(`/repos/${owner}/${repo}/stats/commit_activity`, token);
+      if (res.status === 202) {
+        await new Promise(done => setTimeout(done, 1500));
+        continue;
+      }
+      return fromCommitActivity(await json(res, 'Failed to read commit activity'), new Date());
+    }
+    return null;
+  })().catch(error => {
+    console.error(`Commit activity for ${key}:`, error);
+    return null;
+  });
+  // Keep a result; forget a miss so the next load asks again.
+  activities.set(key, { days, at: Date.now() });
+  days.then(d => d === null && activities.delete(key));
+  if (activities.size > MAX_HISTORIES) activities.delete(activities.keys().next().value!);
+  return days;
 }

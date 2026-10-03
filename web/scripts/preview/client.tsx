@@ -4,7 +4,7 @@ import type { AppMapConfig } from '@appmap/core';
 import type { MapGraphs } from '@/lib/map-graph';
 import type { EditActor } from '@/lib/map-edits';
 import type { ControlView as ControlViewModel, DecisionsView as DecisionsViewModel, GlanceView as GlanceViewModel } from '@/lib/glance';
-import type { GlanceHistory } from '@/lib/glance-history';
+import type { ActivityDay, GlanceHistory } from '@/lib/glance-history';
 import { RepoHeader } from '@/app/r/[owner]/[repo]/RepoHeader';
 import GlanceView from '@/app/r/[owner]/[repo]/GlanceView';
 import MapView from '@/app/r/[owner]/[repo]/map/MapView';
@@ -22,6 +22,7 @@ type Data = {
   actor: EditActor | null;
   glance: GlanceViewModel;
   history: GlanceHistory | null;
+  activity: ActivityDay[] | null;
   graphs: MapGraphs;
   decisions: DecisionsViewModel;
   control: ControlViewModel;
@@ -36,13 +37,14 @@ const today = new Date().toISOString().slice(0, 10);
 const props = { owner: data.owner, repo: data.repo };
 // One promise for every render: `use()` reads it.
 const history = Promise.resolve(data.history);
+const activity = Promise.resolve(data.activity);
 
 const body =
   page === '/map' ? <MapView {...props} graphs={data.graphs} actor={data.actor} today={today} />
   : page === '/decisions' ? <DecisionsView {...props} decisions={data.decisions} actor={data.actor} today={today} />
   : page === '/tickets' ? <TicketsView {...props} tickets={data.tickets} contexts={data.ticketContexts} />
   : page === '/control' ? <ControlView {...props} control={data.control} actor={data.actor} today={today} />
-  : <GlanceView {...props} glance={data.glance} history={history} />;
+  : <GlanceView {...props} glance={data.glance} history={history} activity={activity} />;
 
 createRoot(document.getElementById('root')!).render(
   <ThemeRoot theme="dark" style={{ display: 'flow-root', minHeight: '100vh' }}>

@@ -26,7 +26,9 @@ import {
   Button,
   Callout,
   CellTitle,
+  ActivityCalendar,
   ChangePulse,
+  TrendChart,
   CodeBlock,
   CommandCliItem,
   CommandEmpty,
@@ -86,7 +88,7 @@ import {
   type Theme,
   Wordmark,
 } from '../src/index.js';
-import { apps, d6, editPrompt, features, ownersOf, packSegments, people, pulse, pulseAxis, surfaces, zones, type FeatureRow } from './data.js';
+import { apps, d6, editPrompt, features, ownersOf, packSegments, people, activity, pulse, pulseAxis, surfaces, trends, zones, type FeatureRow } from './data.js';
 
 const g = stylex.create({
   section: {
@@ -161,6 +163,7 @@ const SECTIONS = [
   'OwnerList · BusFactor · Coverage',
   'Readout · ReadoutStrip',
   'ChangePulse · Sparkline',
+  'TrendChart · ActivityCalendar',
   'Panel · DataTable',
   'DecisionGate',
   'PackBudget · CodeBlock · KeyValue',
@@ -501,6 +504,15 @@ function Gallery() {
             <PulseLegend />
             <Sparkline values={[0, 1, 0, 2, 5, 3, 0]} />
           </div>
+        </Section>
+
+        <Section name="TrendChart · ActivityCalendar" note="map counts at each map change · commits per day; illustrative">
+          <div {...stylex.props(g.stack)}>
+            {trends.map((t) => (
+              <TrendChart key={t.label} label={t.label} points={t.points} style={{ width: 200 }} />
+            ))}
+          </div>
+          <ActivityCalendar days={activity} xstyle={g.full} />
         </Section>
 
         <Section name="Panel · DataTable" note="grouped by surface, click a row">
