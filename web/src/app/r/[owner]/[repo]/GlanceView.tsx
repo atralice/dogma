@@ -73,7 +73,7 @@ export default function GlanceView({ owner, repo, glance }: Props) {
       )}
 
       {/* Surface grid */}
-      <div>
+      <div id="surfaces">
         <Text as="h2" variant="heading" style={{ marginBottom: '16px' }}>
           Surfaces
         </Text>

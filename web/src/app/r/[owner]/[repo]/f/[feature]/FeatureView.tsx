@@ -71,7 +71,7 @@ export default function FeatureView({ owner, repo, feature, appName }: Props) {
       <Breadcrumb
         linkAs={Link}
         style={{ marginBottom: '16px' }}
-        items={[{ label: repoLabel, href: basePath }, { label: feature.surfaceTitle, href: `${basePath}/s/${feature.surfaceId}` }, { label: feature.title }]}
+        items={[{ label: repoLabel, href: basePath }, { label: 'Surfaces', href: `${basePath}#surfaces` }, { label: feature.surfaceTitle, href: `${basePath}/s/${feature.surfaceId}` }, { label: feature.title }]}
       />
 
       {/* Feature header */}

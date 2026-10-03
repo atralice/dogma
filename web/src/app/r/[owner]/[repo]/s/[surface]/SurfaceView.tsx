@@ -63,7 +63,7 @@ export default function SurfaceView({ owner, repo, surface, appName }: Props) {
 
   return (
     <main style={{ maxWidth: '1200px', margin: '0 auto', padding: '32px 24px' }}>
-      <Breadcrumb linkAs={Link} style={{ marginBottom: '16px' }} items={[{ label: repoLabel, href: basePath }, { label: surface.title }]} />
+      <Breadcrumb linkAs={Link} style={{ marginBottom: '16px' }} items={[{ label: repoLabel, href: basePath }, { label: 'Surfaces', href: `${basePath}#surfaces` }, { label: surface.title }]} />
 
       {/* Surface header */}
       <div style={{ marginBottom: '32px' }}>
