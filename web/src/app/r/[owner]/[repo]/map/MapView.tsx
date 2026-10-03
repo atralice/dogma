@@ -13,7 +13,7 @@ import {
   Text,
   KeyValue,
   type KeyValueItem,
-  Criticality,
+  CriticalMark,
   InlineCode,
   Button,
   ModeSwitch,
@@ -73,7 +73,7 @@ function NodePanel({ node, basePath, onClear, onEdit }: { node: GraphNode; baseP
     term: 'Control',
     value: (
       <span style={{ display: 'inline-flex', gap: '8px', alignItems: 'baseline' }}>
-        {d.control.critical && <Criticality level="critical" hideLabel />}
+        {d.control.critical && <CriticalMark hideLabel />}
         <Text>{d.control.line}</Text>
       </span>
     ),
@@ -151,7 +151,7 @@ function SummaryPanel({ graph, onSelect, onAdd }: { graph: MapGraph; onSelect: (
                     onClick={() => onSelect(c.key)}
                     style={{ display: 'flex', gap: '8px', alignItems: 'center', background: 'none', border: 0, padding: 0, cursor: 'pointer', textAlign: 'left' }}
                   >
-                    <Criticality level="critical" hideLabel />
+                    <CriticalMark hideLabel />
                     <Text>{c.title}</Text>
                     <Text variant="small" tone="muted">{c.decides}</Text>
                   </button>
@@ -259,7 +259,7 @@ export default function MapView({ owner, repo, graphs: { views: graphs, details 
                 }
                 subject={n.subject}
                 meta={n.meta}
-                criticality={n.critical && !n.viaZones ? 'critical' : undefined}
+                critical={n.critical && !n.viaZones}
                 selected={selected === n.key}
                 dimmed={related ? !related.has(n.key) : false}
                 x={n.x}

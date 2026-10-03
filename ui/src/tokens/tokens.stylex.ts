@@ -32,7 +32,7 @@ export const colors = stylex.defineVars({
   accentWash: "#cdf1621f",
   /** Keyboard focus: 2px solid ring, 2px offset in the ground colour. ≥3:1 on every surface. */
   focusRing: "#cdf162",
-  /** Criticality `critical`, blind spots, failing validation. Always paired with the ▲ glyph or the word CRIT. Text ≥5:1 on canvas, panel and raised. */
+  /** Critical marks, blind spots, failing validation. Always paired with the ▲ glyph or the word CRIT. Text ≥5:1 on canvas, panel and raised. */
   crit: "#ff8a4c",
   /** Text on a `crit` fill (the CRIT tag, a blocking count). */
   onCrit: "#0c0d0e",
