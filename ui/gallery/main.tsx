@@ -182,7 +182,8 @@ const ownedParts = surfaces.filter((s) => s.owners.length > 0).length + features
 const subjectCount = surfaces.length + features.length + zones.length;
 const unownedZones = zones.filter((z) => z.owners.length === 0).length;
 /** Fewest owners on any critical feature. */
-const busFactor = Math.min(...features.filter((f) => f.critical).map((f) => f.owners.length));
+const criticalOwnerCounts = features.filter((f) => f.critical).map((f) => f.owners.length);
+const busFactor = criticalOwnerCounts.length > 0 ? Math.min(...criticalOwnerCounts) : null;
 
 const columns: Column<FeatureRow>[] = [
   { key: 'feature', header: 'Feature', render: (f) => <CellTitle title={f.title} sub={<SubjectId subject={`feature:${f.id}`} />} /> },
@@ -489,7 +490,7 @@ function Gallery() {
           <ReadoutStrip xstyle={g.full}>
             <Readout label="Features" value={features.length} unit={`across ${surfaces.length} surfaces`} description={`${criticalFeatures} marked critical`} segments={[{ value: criticalFeatures, tone: 'crit', label: `${criticalFeatures} critical` }, { value: features.length - criticalFeatures, label: `${features.length - criticalFeatures} other` }]} />
             <Readout label="Owned" value={ownedParts} unit={`/ ${subjectCount}`} description={`${unownedZones} zones have no owner yet`} segments={[{ value: ownedParts, tone: 'confirmed' }, { value: subjectCount - ownedParts }]} />
-            <Readout label="Bus factor" value={busFactor} unit="min" tone={busFactor <= 1 ? 'crit' : undefined} description={`${features.filter(atRisk).length} critical features have one owner or none`} segments={[{ value: 1, tone: busFactor <= 1 ? 'crit' : 'confirmed' }]} />
+            <Readout label="Bus factor" value={busFactor ?? '—'} unit={busFactor === null ? undefined : 'min'} tone={busFactor !== null && busFactor <= 1 ? 'crit' : undefined} description={busFactor === null ? 'Nothing marked critical yet' : `${features.filter(atRisk).length} critical features have one owner or none`} segments={[{ value: 1, tone: busFactor !== null && busFactor <= 1 ? 'crit' : 'confirmed' }]} />
             <Readout label="Pack · median" value="2.1k" unit="tok" description="per feature · 8k budget" segments={[{ value: 21, tone: 'accent' }, { value: 79 }]} />
           </ReadoutStrip>
         </Section>
@@ -525,7 +526,7 @@ function Gallery() {
           </Panel>
         </Section>
 
-        <Section name="DecisionGate" note="v3 states (inferred · confirmed · superseded); v4 is open · proposed · answered">
+        <Section name="DecisionGate" note="v4 states: open · proposed · answered, and superseded for an older decision in a chain">
           <Panel xstyle={g.w440}>
             <PanelHeader title="Decision queue" actions={<Tag tone="pending">2 waiting</Tag>} />
             <DecisionList>

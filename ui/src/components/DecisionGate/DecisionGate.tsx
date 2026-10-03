@@ -10,7 +10,7 @@ import { Tag, type TagTone } from '../Tag/Tag.js';
 export type DecisionStatus = DecisionState | 'superseded';
 
 export interface DecisionGateProps extends Omit<HTMLAttributes<HTMLElement>, 'title' | 'className' | 'style'>, StyleProps {
-  /** The `chosen` text. */
+  /** The decision's title, or the answer it settled on. */
   title: ReactNode;
   status: DecisionStatus;
   /** An important decision holding a merge until its owner confirms. */
@@ -21,9 +21,9 @@ export interface DecisionGateProps extends Omit<HTMLAttributes<HTMLElement>, 'ti
   subject?: string;
   /** Who proposed it and when: `proposed by claude-code · 2d`. */
   byline?: ReactNode;
-  /** The `rejected` option, shown struck through. */
+  /** An option the person did not choose, shown struck through. */
   rejected?: ReactNode;
-  /** Rationale or assumption after the rejected option. */
+  /** The reason the person gave (`answer.why`), after the option they did not choose. */
   why?: ReactNode;
   /** Confirm / Reject buttons, when the viewer is the owner. */
   actions?: ReactNode;

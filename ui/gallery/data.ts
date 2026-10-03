@@ -5,7 +5,14 @@
 // The zone pulse comes from git history; feature sparklines, coverage and pack sizes are illustrative.
 import type { PersonData } from '../src/index.js';
 
-/** Resolves owner ids to people (`people` below). An empty list means no owner yet. */
+// Schema v4 (Oct 2026), from .map/appmap.yaml and .map/decisions/. Agos is the stakeholder from docs/SCHEMA.md's example.
+export const people: PersonData[] = [
+  { id: 'antonio', name: 'Antonio Tralice', role: 'Developer and product owner' },
+  { id: 'claude', name: 'Claude', role: 'Coding agent', agent: true },
+  { id: 'agos', name: 'Agos', role: 'Stakeholder' },
+];
+
+/** Resolves owner ids to people. An empty list means no owner yet. */
 export const ownersOf = (ids: readonly string[]): PersonData[] => ids.map((id) => people.find((p) => p.id === id) ?? { id, name: id });
 
 export interface SurfaceRow {
@@ -87,12 +94,6 @@ export const packSegments = [
   { label: 'owners+control', tokens: 240 },
 ];
 
-// Schema v4 (Oct 2026), from .map/appmap.yaml and .map/decisions/. Agos is the stakeholder from docs/SCHEMA.md's example.
-export const people: PersonData[] = [
-  { id: 'antonio', name: 'Antonio Tralice', role: 'Developer and product owner' },
-  { id: 'claude', name: 'Claude', role: 'Coding agent', agent: true },
-  { id: 'agos', name: 'Agos', role: 'Stakeholder' },
-];
 
 export const apps = [
   { id: 'cli', title: 'CLI' },

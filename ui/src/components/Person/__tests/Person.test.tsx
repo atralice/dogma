@@ -31,9 +31,13 @@ describe('Person', () => {
 
 describe('OwnerList', () => {
   it('lists people keyed by id, so equal names both render', () => {
+    // React reports duplicate keys through console.error and still renders both.
+    const error = vi.spyOn(console, 'error').mockImplementation(() => {});
     render(<OwnerList people={[{ id: 'ana-p', name: 'Ana', role: 'Design' }, { id: 'ana-g', name: 'Ana' }]} />);
     expect(screen.getAllByText('Ana')).toHaveLength(2);
     expect(screen.queryByText('Design')).toBeNull();
+    expect(error).not.toHaveBeenCalled();
+    error.mockRestore();
   });
   it('shows roles when asked', () => {
     render(<OwnerList people={[{ id: 'a', name: 'Ana', role: 'Design' }]} showRoles />);

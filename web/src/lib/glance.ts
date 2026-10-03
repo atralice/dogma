@@ -1,4 +1,4 @@
-import type { AppMap, Decision, Feature, Surface, Zone } from '@appmap/core';
+import type { AppMap, Decision, Feature, Person, Surface, Zone } from '@appmap/core';
 import { alwaysAsk, answerLabel, followUpLabel, answerOptions, assigneeFor, attribution, controlFor, controlLine, decisionChain, decisionState, deciderLabel, index, labelsFor, person, personName, reduceMapDecisions } from '@appmap/core';
 
 // View models for the repo pages. The map is a code index: parts are present unless `deprecated`,
@@ -37,12 +37,8 @@ export interface ControlSummary {
   line: string;
 }
 
-/** An owner as a person. Unknown person ids fall back to the id as the name. */
-export interface OwnerView {
-  id: string;
-  name: string;
-  role?: string;
-}
+/** An owner: the person record from `people[]`. Unknown person ids fall back to the id as the name. */
+export type OwnerView = Person;
 
 export interface SurfaceView {
   id: string;
@@ -165,10 +161,7 @@ const TOOL_GROUPS: Array<{ kind: string; label: string }> = [
 const byTitle = <T extends { title: string }>(a: T, b: T) => a.title.localeCompare(b.title);
 
 export const ownerViews = (map: AppMap, ids: string[] | undefined): OwnerView[] =>
-  (ids ?? []).map(id => {
-    const p = person(map, id);
-    return { id, name: p?.name ?? id, ...(p?.role ? { role: p.role } : {}) };
-  });
+  (ids ?? []).map(id => person(map, id) ?? { id, name: id });
 
 function controlSummary(map: AppMap, subject: string): ControlSummary {
   const control = controlFor(map, subject);
