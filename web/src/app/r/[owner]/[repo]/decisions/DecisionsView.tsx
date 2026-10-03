@@ -49,7 +49,9 @@ function ProposedRow({ d, onVerdict }: { d: DecisionView & { scopeTitle: string 
 }
 
 export default function DecisionsView({ owner, repo, decisions, actor, today }: Props) {
-  const { edits, add, remove, clear } = usePendingEdits(owner, repo);
+  const proposedIds = new Set(decisions.proposed.map((d) => d.id));
+  // A confirmed or rejected proposal leaves the proposed list when the agent's change lands.
+  const { edits, add, remove, clear } = usePendingEdits(owner, repo, (e) => e.type === 'decision' && !proposedIds.has(e.id));
   const queued = new Set(edits.flatMap((e) => (e.type === 'decision' ? [e.id] : [])));
   const waiting = decisions.proposed.filter((d) => !queued.has(d.id));
 

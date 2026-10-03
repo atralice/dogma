@@ -42,7 +42,10 @@ function PersonValue({ person, missing }: { person?: { name: string; role?: stri
 }
 
 export default function ControlView({ owner, repo, control, actor, today }: Props) {
-  const { edits, add, remove, clear } = usePendingEdits(owner, repo);
+  const toolStatus = new Map(control.toolGroups.flatMap((g) => g.tools.map((t) => [t.id, t.status] as const)));
+  const { edits, add, remove, clear } = usePendingEdits(owner, repo, (e) =>
+    e.type === 'tool' && toolStatus.get(e.id) === (e.verdict === 'grant' ? 'granted' : 'missing')
+  );
   const queuedTools = new Map(edits.flatMap((e) => (e.type === 'tool' ? [[e.id, e.verdict] as const] : [])));
   const basePath = `/r/${owner}/${repo}`;
 

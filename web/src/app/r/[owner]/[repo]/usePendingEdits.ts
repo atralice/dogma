@@ -9,13 +9,23 @@ const storageKey = (owner: string, repo: string) => `appmap:map-edits:${owner}/$
  * Pending map edits for one repo, shared by the Map and Decisions pages. They survive a reload in this
  * browser only: they are a draft for a prompt, not shared state.
  */
-export function usePendingEdits(owner: string, repo: string) {
+export function usePendingEdits(owner: string, repo: string, isApplied: (edit: MapEdit) => boolean = () => false) {
   const [edits, setEdits] = useState<MapEdit[]>([]);
   useEffect(() => {
     try {
       const saved = localStorage.getItem(storageKey(owner, repo));
-      if (saved) setEdits(JSON.parse(saved));
+      if (!saved) return;
+      // Edits the map already shows (the agent's pull request landed) leave the draft.
+      const all: MapEdit[] = JSON.parse(saved);
+      const open = all.filter(e => !isApplied(e));
+      setEdits(open);
+      if (open.length !== all.length) {
+        if (open.length) localStorage.setItem(storageKey(owner, repo), JSON.stringify(open));
+        else localStorage.removeItem(storageKey(owner, repo));
+      }
     } catch {}
+    // isApplied reads the page's data, which only changes on navigation.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [owner, repo]);
 
   const update = (next: MapEdit[]) => {

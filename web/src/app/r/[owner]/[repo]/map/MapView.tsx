@@ -191,7 +191,14 @@ export default function MapView({ owner, repo, graphs, initialView = 'product', 
     if (selected && !graphs[next].nodes.some((n) => n.key === selected)) setSelected(null);
   };
   const onlyUnset = view !== 'product' && graph.nodes.filter((n) => n.group).every((n) => n.id === 'not-set');
-  const { edits, add, remove, clear } = usePendingEdits(owner, repo);
+  const { edits, add, remove, clear } = usePendingEdits(owner, repo, (e) => {
+    const n = graphs.product.nodes.find((x) => 'key' in e && x.key === e.key);
+    if (!n) return false;
+    if (e.type === 'mark') return n.detail.ownMark === e.decides;
+    if (e.type !== 'set') return false;
+    const now = { title: n.title, what: n.detail.what, reach: n.detail.reach, surface: n.detail.surfaceId, appears_in: n.detail.appearsIn?.join(', '), audiences: n.detail.audiences?.join(', ') }[e.field];
+    return (now ?? '') === e.to;
+  });
   const edited = new Set(edits.flatMap((e) => (e.type === 'set' || e.type === 'mark' ? [e.key] : [])));
   const prompt = buildEditPrompt(`${owner}/${repo}`, edits, actor, today);
   const related = useMemo(() => (selected ? relatedKeys(graph, selected) : null), [graph, selected]);
