@@ -106,11 +106,13 @@ answer:                                     # absent while the question is open
   # Jev answers may add: probabilities, confidence
 proposed: { value: gh-attach, by: claude, at: 2026-10-03, why: "…" }   # a suggestion, never the answer
 supersedes: <uid of the decision this one replaces>
+follow_up: https://github.com/atralice/appmap/issues/27   # the ticket for the code change this answer needs
 ```
 
 - **State:** answered (has `answer`), proposed (only `proposed`), or open. Packs, agents and the web app treat only answered decisions as rules.
 - **Log:** a changed answer never edits the old decision. It is a new decision (next free D-number, same question and scope) with `supersedes` set to the old uid. Chains cannot fork or loop, and a successor's answer is not dated before its predecessor's. `reduceDecisions` folds the log to the head of each chain; `map decisions` lists open questions and answers; `map decisions D-6` shows a chain.
 - **People:** `answer.by` must be a person who is not an agent (or `jev`). An agent (`people[].agent: true`) may only set `proposed`. Only the global owner (the stakeholder, or the developer when there is none) answers `global` decisions.
+- **Follow-up:** when an answer needs a code change, the change is tracked work: a ticket (a GitHub issue, or the client's tracker) holds the decision id, the answer, what must change and how to check it. The decision stores only the ticket's URL in `follow_up`. Whether the code follows the answer comes from the ticket being open or closed, never from a stored status. Packs tell agents about the ticket, and the Decisions page shows its state when the GitHub App can read issues (Issues: read).
 - **Assignment:** an open question waits for `assignee`, or by default for whoever decides its scope: the stakeholder for areas they kept, the developer otherwise.
 
 ## control.yaml

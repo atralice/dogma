@@ -116,7 +116,7 @@ scope: zone:payments                 # global | surface:<id> | feature:<id> | zo
 answer: { value: five-days, by: agos, at: 2026-10-05, why: "…only what the person said…" }
 ```
 
-Onboarding records no decision unless the developer states one. A question nobody has answered yet has no `answer`; it waits for the person who decides that area (or `assignee`). To suggest an answer yourself, set `proposed: { value, by: <your agent id>, at }` and add yourself to `people` with `agent: true`.
+When an answer needs a code change, open a ticket for it and set `follow_up: <ticket URL>`; do not change the code in the same step. Onboarding records no decision unless the developer states one. A question nobody has answered yet has no `answer`; it waits for the person who decides that area (or `assignee`). To suggest an answer yourself, set `proposed: { value, by: <your agent id>, at }` and add yourself to `people` with `agent: true`.
 
 The map stores no work status. Do not add `status`. A feature is present in the code, or it is `deprecated: true`. Do not add features that are not in the code yet.
 

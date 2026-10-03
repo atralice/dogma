@@ -5228,7 +5228,7 @@ function decisionSessionPrompt(repo, questions, person2, date, cli = "map") {
       lines.push(`   Suggested by ${q.proposed.by}: ${label}${q.proposed.why ? ` Their reason: ${q.proposed.why}` : ""}`);
     }
   });
-  lines.push("", "For each question:", `- Read the code it is about first (run \`${cli} pack <scope>\`, then open the entry files). Do not change any code.`, "- Explain in a few plain sentences what the question is about and what each option would mean in this code, with the tradeoffs. Give your recommendation and why, and say what you could not check.", "- Then ask me. I can answer, ask for more context or other options, or skip. Wait for my answer before the next question.", `- Record only the answers that I give. In the decision file, add answer: { value, ${by}, at: ${date} }. Add why only with the reason that I said, in my words. Never answer for me; a skipped question stays open.`, "- If I want an option that is not in the list, say so: the question needs a new option first, so change the question in the file, then record the answer.", "", `After the last question, run \`${cli} validate\` and fix every error. Then open a pull request with the answers and a proof bundle (\`${cli} proof zone:map-files\`).`);
+  lines.push("", "For each question:", `- Read the code it is about first (run \`${cli} pack <scope>\`, then open the entry files). Do not change any code.`, "- Explain in a few plain sentences what the question is about and what each option would mean in this code, with the tradeoffs. Give your recommendation and why, and say what you could not check.", "- Then ask me. I can answer, ask for more context or other options, or skip. Wait for my answer before the next question.", `- Record only the answers that I give. In the decision file, add answer: { value, ${by}, at: ${date} }. Add why only with the reason that I said, in my words. Never answer for me; a skipped question stays open.`, "- If an answer needs a code change, do not change the code. Open a ticket for it (a GitHub issue with `gh issue create`, unless I say the project uses another tracker): put the decision id and the answer in the title, and in the body the answer, what must change, how to check it, and a link to the decision file. Then add follow_up: <ticket URL> to the decision. Tell me the ticket.", "- If I want an option that is not in the list, say so: the question needs a new option first, so change the question in the file, then record the answer.", "", `After the last question, run \`${cli} validate\` and fix every error. Then open a pull request with the answers, the follow-up tickets, and a proof bundle (\`${cli} proof zone:map-files\`).`);
   return lines.join("\n");
 }
 
@@ -5263,7 +5263,7 @@ var FIELDS = {
   surfaces: ["id", "title", "what", "reach", "entry", "appears_in", "audiences", "owners", "deprecated"],
   features: ["id", "surface", "title", "what", "reach", "entry", "zones", "appears_in", "audiences", "owners", "deprecated"],
   zones: ["id", "title", "paths", "deps", "owners"],
-  decisions: ["uid", "id", "title", "question", "scope", "assignee", "answer", "proposed", "supersedes"]
+  decisions: ["uid", "id", "title", "question", "scope", "assignee", "answer", "proposed", "supersedes", "follow_up"]
 };
 var V3_HINTS = {
   status: "v4 stores no work status: remove it, or set `deprecated: true`",
@@ -5551,6 +5551,12 @@ function validate(map2, options = {}) {
         err(file, "proposed.at", "missing or not a YYYY-MM-DD date");
       checkValue(file, "proposed.value", d, d.proposed.value);
     }
+    if (d.follow_up !== void 0) {
+      if (!isText(d.follow_up) || !/^https?:\/\/\S+$/.test(d.follow_up))
+        err(file, "follow_up", "must be the URL of the ticket for the code change");
+      else if (!d.answer)
+        warn(file, "follow_up", "an open question has no code change to follow up yet");
+    }
     if (d.supersedes !== void 0) {
       const prev = decisionsByUid.get(d.supersedes);
       if (d.supersedes === d.uid)
@@ -5811,7 +5817,8 @@ function decisionLine(map2, d) {
   }
   const a = d.answer;
   const why = a.why ? ` Why: ${a.why}` : "";
-  return `${head}: ${answerLabel(d, a.value)}${why} (${a.by === "jev" ? "Jev" : personName(map2, a.by)}, ${a.at})`;
+  const followUp = d.follow_up ? ` Code change: ${d.follow_up}. While that ticket is open, the code may not follow this answer yet.` : "";
+  return `${head}: ${answerLabel(d, a.value)}${why} (${a.by === "jev" ? "Jev" : personName(map2, a.by)}, ${a.at})${followUp}`;
 }
 function formatPack(map2, pack3) {
   const lines = [];
@@ -5939,7 +5946,7 @@ Before you start a task:
 
 Tools: \`.map/tools.yaml\` lists the tools. Use only tools with \`status: granted\` and \`who: agents\`. Run \`map doctor\` to see which tools are ready on this machine. In a fresh worktree, run the granted setup tool first. Never print, copy or write secret values. Refer to environment variables by name only.
 
-Decisions: \`.map/decisions/\` is a log of questions and answers (ids like D-12). Run \`map decisions\` to see open questions and current answers. Read the decisions in the pack before you change a behavior: an answered decision is a rule; an open one is not. Never change an answer: add a new decision with \`supersedes: <old uid>\`. Never write a reason that a person did not give. If the code cannot answer a question, ask the developer; to record the question, add a decision with no \`answer\` (it goes to the person who decides that area). To suggest an answer yourself, set \`proposed\` with your agent id in people. Only a person (or Jev) gives an \`answer\`.
+Decisions: \`.map/decisions/\` is a log of questions and answers (ids like D-12). Run \`map decisions\` to see open questions and current answers. Read the decisions in the pack before you change a behavior: an answered decision is a rule; an open one is not. Never change an answer: add a new decision with \`supersedes: <old uid>\`. Never write a reason that a person did not give. If the code cannot answer a question, ask the developer; to record the question, add a decision with no \`answer\` (it goes to the person who decides that area). To suggest an answer yourself, set \`proposed\` with your agent id in people. Only a person (or Jev) gives an \`answer\`. An answer with \`follow_up\` links the ticket for its code change: while that ticket is open, the code may not follow the answer yet.
 
 Proof: every change that you finish must have a proof bundle. Run \`map proof <part>...\` to get the template. Put the bundle in the pull request description. Attach screenshots with \`gh pr create --attach\` or \`gh pr comment --attach\`. When proof is missing, say so and say why.
 

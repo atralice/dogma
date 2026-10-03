@@ -53,6 +53,8 @@ Each finding names what went wrong, how it showed up, and the fix.
 
 29. **Answering in the web app is not how decisions get made.** Some answers need context or a suggestion first. Antonio's call (D-19): take the open questions to an agent. The Decisions page has "Decide with an agent" (tick the questions; Claude Code, Claude desktop or Copy prompt), and `map decisions --prompt [--for <person>]` prints the same prompt in any harness. The agent explains each question from the code, recommends, waits, and records only the person's answers. The quick Answer stays for the easy ones.
 
+30. **An answer can need code changes.** The D-15 answer ("warn") did not match the hook, which allowed edits silently. Antonio's call (D-20): the code change is tracked work in a ticket; the PR that records the answer links it in `follow_up`, and implements nothing. The map stores the link only; open or closed comes from the ticket. The session prompt now opens the ticket itself, and packs tell agents that the code may not follow the answer yet.
+
 ## Open items
 
 - Antonio to answer D-12 to D-15 (Claude's suggestions) on the Decisions page.

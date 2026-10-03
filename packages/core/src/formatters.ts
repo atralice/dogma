@@ -49,7 +49,9 @@ export function decisionLine(map: AppMap, d: Decision): string {
   }
   const a = d.answer;
   const why = a.why ? ` Why: ${a.why}` : '';
-  return `${head}: ${answerLabel(d, a.value)}${why} (${a.by === 'jev' ? 'Jev' : personName(map, a.by)}, ${a.at})`;
+  // The map cannot know if the ticket is closed: tell agents how to find out, so a known gap is not a surprise.
+  const followUp = d.follow_up ? ` Code change: ${d.follow_up}. While that ticket is open, the code may not follow this answer yet.` : '';
+  return `${head}: ${answerLabel(d, a.value)}${why} (${a.by === 'jev' ? 'Jev' : personName(map, a.by)}, ${a.at})${followUp}`;
 }
 
 export function formatPack(map: AppMap, pack: Pack): string {

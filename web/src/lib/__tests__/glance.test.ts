@@ -1,7 +1,7 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert';
 import type { AppMap, Control, Decision, Feature, Surface, Zone } from '@appmap/core';
-import { buildDecisionsView, buildGlance, buildSurfaceView, buildFeatureView, buildZoneView, buildControlView } from '../glance';
+import { buildDecisionsView, withFollowUpStates, buildGlance, buildSurfaceView, buildFeatureView, buildZoneView, buildControlView } from '../glance';
 
 /** A yes/no decision; `answer` adds an answer by `by` on `at`. */
 const dq = (n: number, scope: string, extra: Partial<Decision> = {}): Decision => ({
@@ -322,5 +322,15 @@ describe('buildDecisionsView', () => {
     ]);
     assert.deepStrictEqual(view.groups.app.map(g => g.title), ['Whole app', 'Web app', 'Code: API Service']);
     assert.deepStrictEqual(view.groups.audience.map(g => g.title), ['Whole app', 'Trainers', 'Code: API Service']);
+  });
+
+  test('a follow-up ticket shows as a link, and its state comes from GitHub', () => {
+    const url = 'https://github.com/atralice/gb/issues/27';
+    const map = makeMap({ decisions: files('decisions', [dq(1, 'global', { answer: { value: 'yes', by: 'toni', at: '2026-10-05' }, follow_up: url })]) });
+    const view = buildDecisionsView(map);
+    assert.deepStrictEqual(view.all[0].followUp, { url, label: '#27' });
+    const filled = withFollowUpStates(view, { [url]: 'open' });
+    assert.strictEqual(filled.all[0].followUp?.state, 'open');
+    assert.strictEqual(filled.groups.product[0].decisions[0].followUp?.state, 'open');
   });
 });

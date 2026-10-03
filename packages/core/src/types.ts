@@ -145,6 +145,11 @@ export interface Decision {
   proposed?: Proposal;
   /** The `uid` of the decision this one replaces. Each decision replaces at most one, and is replaced at most once. */
   supersedes?: string;
+  /**
+   * The ticket (a GitHub issue, or the client's tracker) for the code change this answer needs. Only a link:
+   * whether the code follows the answer comes from the ticket being open or closed, never from the map.
+   */
+  follow_up?: string;
 }
 
 export type Decider = 'stakeholder' | 'developer' | 'off-limits';

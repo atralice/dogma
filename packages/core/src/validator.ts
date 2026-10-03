@@ -23,7 +23,7 @@ const FIELDS: Record<string, readonly string[]> = {
   surfaces: ['id', 'title', 'what', 'reach', 'entry', 'appears_in', 'audiences', 'owners', 'deprecated'],
   features: ['id', 'surface', 'title', 'what', 'reach', 'entry', 'zones', 'appears_in', 'audiences', 'owners', 'deprecated'],
   zones: ['id', 'title', 'paths', 'deps', 'owners'],
-  decisions: ['uid', 'id', 'title', 'question', 'scope', 'assignee', 'answer', 'proposed', 'supersedes'],
+  decisions: ['uid', 'id', 'title', 'question', 'scope', 'assignee', 'answer', 'proposed', 'supersedes', 'follow_up'],
 };
 const V3_HINTS: Record<string, string> = {
   status: 'v4 stores no work status: remove it, or set `deprecated: true`',
@@ -257,6 +257,10 @@ export function validate(map: AppMap, options: ValidateOptions = {}): Validation
       checkPerson(file, 'proposed.by', d.proposed.by);
       if (!isDate(d.proposed.at)) err(file, 'proposed.at', 'missing or not a YYYY-MM-DD date');
       checkValue(file, 'proposed.value', d, d.proposed.value);
+    }
+    if (d.follow_up !== undefined) {
+      if (!isText(d.follow_up) || !/^https?:\/\/\S+$/.test(d.follow_up)) err(file, 'follow_up', 'must be the URL of the ticket for the code change');
+      else if (!d.answer) warn(file, 'follow_up', 'an open question has no code change to follow up yet');
     }
     if (d.supersedes !== undefined) {
       const prev = decisionsByUid.get(d.supersedes);

@@ -1,5 +1,5 @@
 import type { AppMap, Decision, Feature, Surface, Zone } from '@appmap/core';
-import { alwaysAsk, answerLabel, answerOptions, assigneeFor, attribution, controlFor, controlLine, decisionChain, decisionState, deciderLabel, index, labelsFor, person, personName, reduceMapDecisions } from '@appmap/core';
+import { alwaysAsk, answerLabel, followUpLabel, answerOptions, assigneeFor, attribution, controlFor, controlLine, decisionChain, decisionState, deciderLabel, index, labelsFor, person, personName, reduceMapDecisions } from '@appmap/core';
 
 // View models for the repo pages. The map is a code index: parts are present unless `deprecated`,
 // and deprecated parts are hidden. There is no work status to show.
@@ -79,6 +79,8 @@ export interface DecisionView {
   scope: string;
   /** "Whole app", or the title of the surface, feature or zone. */
   scopeTitle: string;
+  /** The ticket for the code change this answer needs. `state` is filled from GitHub when it can be read. */
+  followUp?: { url: string; label: string; state?: 'open' | 'closed' };
 }
 
 export interface FeatureView {
@@ -266,6 +268,7 @@ export function decisionView(map: AppMap, d: Decision): DecisionView {
     assignee: assignee ? { id: assignee, name: name(assignee) } : undefined,
     scope: d.scope,
     scopeTitle: d.scope === 'global' ? 'Whole app' : subjectTitle(map, d.scope),
+    followUp: d.follow_up ? { url: d.follow_up, label: followUpLabel(d.follow_up) } : undefined,
   };
 }
 
@@ -448,5 +451,17 @@ export function buildControlView(map: AppMap): ControlView {
       const name = (id?: string) => (id ? (map.tools.tools?.find(t => t.id === id)?.name ?? id) : undefined);
       return { tests: p.tests === undefined ? undefined : ([] as string[]).concat(p.tests).join(" && "), preview: name(p.preview), screenshots: name(p.screenshots) };
     })(),
+  };
+}
+
+/** Fills in follow-up ticket states (from GitHub) on every decision in the view. */
+export function withFollowUpStates(view: DecisionsView, states: Record<string, 'open' | 'closed'>): DecisionsView {
+  const fill = <T extends DecisionView>(d: T): T => (d.followUp && states[d.followUp.url] ? { ...d, followUp: { ...d.followUp, state: states[d.followUp.url] } } : d);
+  const fillAll = <T extends DecisionView & { history: DecisionView[] }>(d: T) => ({ ...fill(d), history: d.history.map(fill) });
+  return {
+    all: view.all.map(fillAll),
+    groups: Object.fromEntries(
+      Object.entries(view.groups).map(([k, gs]) => [k, gs.map(g => ({ ...g, decisions: g.decisions.map(fillAll) }))])
+    ) as DecisionsView['groups'],
   };
 }

@@ -143,9 +143,22 @@ export function decisionSessionPrompt(
     '- Explain in a few plain sentences what the question is about and what each option would mean in this code, with the tradeoffs. Give your recommendation and why, and say what you could not check.',
     '- Then ask me. I can answer, ask for more context or other options, or skip. Wait for my answer before the next question.',
     `- Record only the answers that I give. In the decision file, add answer: { value, ${by}, at: ${date} }. Add why only with the reason that I said, in my words. Never answer for me; a skipped question stays open.`,
+    '- If an answer needs a code change, do not change the code. Open a ticket for it (a GitHub issue with `gh issue create`, unless I say the project uses another tracker): put the decision id and the answer in the title, and in the body the answer, what must change, how to check it, and a link to the decision file. Then add follow_up: <ticket URL> to the decision. Tell me the ticket.',
     '- If I want an option that is not in the list, say so: the question needs a new option first, so change the question in the file, then record the answer.',
     '',
-    `After the last question, run \`${cli} validate\` and fix every error. Then open a pull request with the answers and a proof bundle (\`${cli} proof zone:map-files\`).`
+    `After the last question, run \`${cli} validate\` and fix every error. Then open a pull request with the answers, the follow-up tickets, and a proof bundle (\`${cli} proof zone:map-files\`).`
   );
   return lines.join('\n');
+}
+
+/** "#27" for a GitHub issue or pull request URL; the URL itself otherwise. */
+export function followUpLabel(url: string): string {
+  const m = /github\.com\/[^/]+\/[^/]+\/(?:issues|pull)\/(\d+)/.exec(url);
+  return m ? `#${m[1]}` : url;
+}
+
+/** `{ owner, repo, number }` for a GitHub issue URL. */
+export function githubIssueRef(url: string): { owner: string; repo: string; number: number } | null {
+  const m = /github\.com\/([^/]+)\/([^/]+)\/issues\/(\d+)/.exec(url);
+  return m ? { owner: m[1], repo: m[2], number: Number(m[3]) } : null;
 }

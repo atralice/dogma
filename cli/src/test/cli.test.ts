@@ -368,6 +368,18 @@ test('decisions - a session prompt for open questions, filtered by assignee', as
   assert.equal(await decisionPrompt(repo(VALID), 'agos'), 'No open questions wait for agos.');
 });
 
+test('decisions - follow_up links the ticket for the code change, and must be a URL', async () => {
+  const root = variant({
+    ...dec(3, { answer: '{ value: "yes", by: agos, at: 2026-10-06 }', follow_up: 'https://github.com/atralice/gb/issues/27' }),
+    ...dec(4, { follow_up: 'see the ticket' }),
+  });
+  const result = await validate(root);
+  assert.ok(has(result.errors, '[follow_up]: must be the URL of the ticket'));
+  const { map, result: p } = await pack(root, 'payments');
+  assert.ok(formatPack(map, p as FeaturePack).includes('D-3 Rule 3: Yes (Agos, 2026-10-06) Code change: https://github.com/atralice/gb/issues/27. While that ticket is open, the code may not follow this answer yet.'));
+  assert.ok((await decisionPrompt(root)).includes('If an answer needs a code change, do not change the code. Open a ticket'));
+});
+
 test('doctor - checks env names and commands, never values', async () => {
   const root = variant({
     '.map/tools.yaml': `tools:

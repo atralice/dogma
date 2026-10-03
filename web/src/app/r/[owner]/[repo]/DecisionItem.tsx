@@ -76,8 +76,25 @@ export function AnswerForm({ d, onAnswer, change, onDone }: { d: DecisionView; o
   );
 }
 
+/** "#27", with whether the code change is still in progress (open ticket) or done (closed). */
+function FollowUp({ f }: { f: NonNullable<DecisionView['followUp']> }) {
+  const state = f.state === 'closed' ? 'done' : f.state === 'open' ? 'in progress' : undefined;
+  return (
+    <a href={f.url} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} style={{ color: 'inherit', textDecoration: 'none', whiteSpace: 'nowrap' }}>
+      <Tag tone={f.state === 'closed' ? 'confirmed' : 'pending'}>{state ? `code ${state} ${f.label}` : `code change ${f.label}`}</Tag>
+    </a>
+  );
+}
+
 function Summary({ d, mine }: { d: DecisionView; mine?: boolean }) {
-  if (d.answer) return <Text>{d.answer.label}</Text>;
+  if (d.answer) {
+    return (
+      <>
+        <Text>{d.answer.label}</Text>
+        {d.followUp && <> <FollowUp f={d.followUp} /></>}
+      </>
+    );
+  }
   const waiting = mine || !d.assignee ? 'Open' : `Open, waiting for ${d.assignee.name}`;
   return <Text tone="muted">{d.proposed ? `${waiting} · suggested: ${d.proposed.label}` : waiting}</Text>;
 }
@@ -139,6 +156,13 @@ export function DecisionItem({
             </ul>
           )}
           {d.answer?.why && <Text variant="small">Why: {d.answer.why}</Text>}
+          {d.followUp && (
+            <Text variant="small" tone="muted">
+              The code change for this answer is tracked in{' '}
+              <a href={d.followUp.url} target="_blank" rel="noreferrer" style={{ color: 'inherit' }}>{d.followUp.label}</a>
+              {d.followUp.state === 'closed' ? ' (closed: done).' : d.followUp.state === 'open' ? ' (open: the code does not follow this answer yet).' : '.'}
+            </Text>
+          )}
           {d.answer?.said && <Text variant="small" tone="muted">In their words: “{d.answer.said.text}”</Text>}
           {!d.answer && d.proposed?.why && <Text variant="small" tone="muted">{d.proposed.by}'s reason: {d.proposed.why}</Text>}
           <Text variant="small" tone="faint">
