@@ -42,15 +42,13 @@ export interface BranchSwitcherProps extends StyleProps {
   /** In the order to show them; the caller puts the default branch and branches with a pull request first. */
   branches: readonly BranchOption[];
   onSelect: (name: string) => void;
-  /** Accessible name of the trigger. */
-  label?: string;
 }
 
 /**
  * The branch in a `RepoCrumb`: `main ▾` opens a search over the branches. Type to filter, ↑/↓ move, Enter picks,
  * Escape or a click outside closes. The current branch has a dot.
  */
-export function BranchSwitcher({ current, branches, onSelect, label = 'Branch', xstyle, className, style }: BranchSwitcherProps) {
+export function BranchSwitcher({ current, branches, onSelect, xstyle, className, style }: BranchSwitcherProps) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const [pos, setPos] = useState({ top: 0, left: 0 });
@@ -87,7 +85,7 @@ export function BranchSwitcher({ current, branches, onSelect, label = 'Branch', 
       <button
         ref={triggerRef}
         type="button"
-        aria-label={`${label}: ${current}`}
+        aria-label={`Branch: ${current}`}
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-controls={open ? dialogId : undefined}
@@ -101,7 +99,7 @@ export function BranchSwitcher({ current, branches, onSelect, label = 'Branch', 
         </span>
       </button>
       {open && (
-        <div ref={layerRef} id={dialogId} role="dialog" aria-label={`Switch ${label.toLowerCase()}`} {...stylex.props(s.layer, s.at(pos.top, pos.left))}>
+        <div ref={layerRef} id={dialogId} role="dialog" aria-label="Switch branch" {...stylex.props(s.layer, s.at(pos.top, pos.left))}>
           <CommandPalette
             query={query}
             onQueryChange={setQuery}

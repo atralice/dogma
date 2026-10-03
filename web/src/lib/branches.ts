@@ -1,5 +1,4 @@
 import 'server-only';
-import { requireUser } from './auth';
 import { github, githubAll } from './github';
 import { createAppInstallationToken, isAppMode } from './github-app';
 import { orderBranches, summarizeChecks, summarizeReviews, type BranchOption, type PullStatus } from './branch-view';
@@ -19,7 +18,6 @@ interface OpenPull {
  */
 async function pullsToken(owner: string, repo: string, repoToken: string): Promise<{ token: string } | { unavailable: string }> {
   if (!isAppMode()) return { token: repoToken };
-  await requireUser();
   try {
     return { token: await createAppInstallationToken(owner, repo, { pull_requests: 'read', checks: 'read', metadata: 'read' }) };
   } catch {
