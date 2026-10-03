@@ -44,24 +44,37 @@ async function pullStatus(owner: string, repo: string, pull: OpenPull, token: st
   return { ...ref, checks: runs && summarizeChecks(runs), reviews: reviews && summarizeReviews(reviews) };
 }
 
+export interface BranchList {
+  defaultBranch: string;
+  names: string[];
+  /** `null` when they could not be read. */
+  pulls: OpenPull[] | null;
+  auth: { token: string } | { unavailable: string };
+}
+
+/** The repo's branches and open pull requests. It does not depend on the branch shown, so it can start first. */
+export async function listBranches(owner: string, repo: string, repoToken: string, defaultBranch: string): Promise<BranchList> {
+  const auth = await pullsToken(owner, repo, repoToken);
+  const [names, pulls] = await Promise.all([
+    githubAll<{ name: string }>(`/repos/${owner}/${repo}/branches`, repoToken, 'Failed to read branches').then(bs => bs.map(b => b.name), () => []),
+    'token' in auth ? openPulls(owner, repo, auth.token).catch(() => null) : Promise.resolve(null),
+  ]);
+  return { defaultBranch, names, pulls, auth };
+}
+
 /** The branch picker's list, and the open pull request status of `current`. */
-export async function loadBranches(owner: string, repo: string, repoToken: string, defaultBranch: string, current: string): Promise<{
+export async function branchOptions(owner: string, repo: string, list: BranchList, current: string): Promise<{
   branches: BranchOption[];
   pull?: PullStatus;
   pullUnavailable?: string;
 }> {
-  const auth = await pullsToken(owner, repo, repoToken);
-  const [names, pulls] = await Promise.all([
-    githubAll<{ name: string }>(`/repos/${owner}/${repo}/branches`, repoToken, 'Failed to read branches').then(bs => bs.map(b => b.name), () => []),
-    'token' in auth
-      ? openPulls(owner, repo, auth.token).catch(() => null)
-      : Promise.resolve(null),
-  ]);
-  const pullUnavailable = 'unavailable' in auth ? auth.unavailable : pulls === null ? 'Could not read the open pull requests.' : undefined;
+  const { defaultBranch, names, pulls, auth } = list;
   const branches = orderBranches([defaultBranch, current, ...names], pulls ?? [], defaultBranch);
+  if (current === defaultBranch) return { branches };
   const open = pulls?.find(p => p.head === current);
   const pull = open && 'token' in auth ? await pullStatus(owner, repo, open, auth.token) : undefined;
-  return { branches, pull, pullUnavailable: current === defaultBranch ? undefined : pullUnavailable };
+  const pullUnavailable = 'unavailable' in auth ? auth.unavailable : pulls === null ? 'Could not read the open pull requests.' : undefined;
+  return { branches, pull, pullUnavailable };
 }
 
 /** The head sha of `branch`, or null when the repo has no such branch (or it cannot be read). */
