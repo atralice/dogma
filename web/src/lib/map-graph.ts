@@ -1,4 +1,4 @@
-import type { AppMap, Feature, Surface, Zone } from '@appmap/core';
+import type { AppMap, Decider, Feature, Surface, Zone } from '@appmap/core';
 import { attribution, controlFor, controlLine, deciderLabel, personName } from '@appmap/core';
 import { decisionView, type DecisionView } from './glance';
 
@@ -30,6 +30,10 @@ export interface NodeDetail {
   decisions: DecisionView[];
   /** Path under `/r/<owner>/<repo>` of the node's own page. */
   href: string;
+  /** The node's own critical mark, not an inherited one. Null when it has none. */
+  ownMark: Decider | null;
+  /** Features: their surface id. */
+  surfaceId?: string;
 }
 
 export interface GraphNode {
@@ -60,6 +64,8 @@ export interface MapGraph {
   lanes: Array<{ x: number; label: string }>;
   nodes: GraphNode[];
   edges: GraphEdge[];
+  /** Present surfaces, for moving a feature. */
+  surfaceOptions: Array<{ id: string; title: string }>;
   /** For the panel when nothing is selected. */
   summary: {
     surfaces: number;
@@ -111,6 +117,8 @@ function detail(map: AppMap, kind: NodeKind, item: Surface | Feature | Zone, dec
     },
     decisions: map.decisions.map(d => d.data).filter(d => decisionScopes.has(d.scope)).map(d => decisionView(map, d)),
     href: `/${ROUTES[kind]}/${item.id}`,
+    ownMark: map.control.critical?.find(m => m.subject === key)?.decides ?? null,
+    surfaceId: 'surface' in item ? item.surface : undefined,
   };
 }
 
@@ -199,6 +207,7 @@ export function buildMapGraph(map: AppMap): MapGraph {
     ],
     nodes,
     edges,
+    surfaceOptions: surfaces.map(s => ({ id: s.id, title: s.title })),
     summary: {
       surfaces: surfaceNodes.length,
       features: featureNodes.length,

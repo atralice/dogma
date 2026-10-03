@@ -16,6 +16,11 @@ export function person(map: AppMap, id: string | undefined): Person | undefined 
   return id ? map.config.people?.find(p => p.id === id) : undefined;
 }
 
+/** The person whose `github` login matches, ignoring case. */
+export function personByGithub(map: AppMap, login: string | undefined): Person | undefined {
+  return login ? map.config.people?.find(p => p.github?.toLowerCase() === login.toLowerCase()) : undefined;
+}
+
 /** "Agos" for a known person id, the id itself otherwise. */
 export function personName(map: AppMap, id: string | undefined): string {
   return person(map, id)?.name ?? id ?? 'nobody';

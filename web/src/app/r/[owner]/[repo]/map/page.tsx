@@ -1,6 +1,8 @@
 import { loadRepoView } from '@/lib/repo-view';
 import { mapStatus } from '@/lib/map-status';
 import { buildMapGraph } from '@/lib/map-graph';
+import { requireUser } from '@/lib/auth';
+import { personByGithub } from '@appmap/core';
 import { RepoHeader } from '../RepoHeader';
 import MapView from './MapView';
 import { Text } from '@appmap/ui';
@@ -21,10 +23,18 @@ export default async function MapPage({ params }: { params: Promise<{ owner: str
     );
   }
 
+  // Who is signed in, so control edits record the right person.
+  const { session, token } = await requireUser();
+  const login = token?.login;
+  const person = personByGithub(map, login);
+  const actor = person
+    ? { personId: person.id, name: person.name, login }
+    : { name: session.user?.name ?? login ?? 'Someone', login };
+
   return (
     <div>
       <RepoHeader owner={owner} repo={repo} config={map.config} />
-      <MapView owner={owner} repo={repo} graph={buildMapGraph(map)} />
+      <MapView owner={owner} repo={repo} graph={buildMapGraph(map)} actor={actor} today={new Date().toISOString().slice(0, 10)} />
     </div>
   );
 }

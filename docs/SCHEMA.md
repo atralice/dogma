@@ -38,7 +38,7 @@ Every file under `surfaces/`, `features/`, `zones/` and `decisions/` has an `id`
 | `name` | yes | |
 | `github` | no | `owner/repo` |
 | `description` | no | One sentence, 160 characters at most (longer is a warning) |
-| `people` | no | `[{id, name, role?}]`. Owners and every `by`, `who`, `recorded_by` and `granted_by` field reference these ids. |
+| `people` | no | `[{id, name, role?, github?}]`. `github` is the person's GitHub login, so the web app can tell who is signed in. Owners and every `by`, `who`, `recorded_by` and `granted_by` field reference these ids. |
 
 Owners are people, not GitHub handles, and never come from CODEOWNERS.
 

@@ -10,6 +10,8 @@ export interface Person {
   name: string;
   /** Plain role, e.g. "Developer" or "Head of Payments". */
   role?: string;
+  /** GitHub login, so the web app can tell who is signed in. Never used as an owner. */
+  github?: string;
 }
 
 export interface AppMapConfig {

@@ -4,7 +4,8 @@
 import { build } from 'esbuild';
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'fs';
 import { join, resolve } from 'path';
-import { loadMap, type VirtualFS } from '@appmap/core';
+import { loadMap, personByGithub, type VirtualFS } from '@appmap/core';
+import { execFileSync } from 'child_process';
 import { buildMapGraph } from '@/lib/map-graph';
 
 const webDir = resolve(__dirname, '..', '..');
@@ -48,7 +49,14 @@ async function main() {
     logLevel: 'warning',
   });
 
-  const data = JSON.stringify({ owner, repo, config: map.config, graph: buildMapGraph(map) }).replace(/</g, '\\u003c');
+  // The preview has no sign-in: act as the local git user's GitHub login when `gh` knows it.
+  let login: string | undefined;
+  try {
+    login = execFileSync('gh', ['api', 'user', '--jq', '.login'], { encoding: 'utf-8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+  } catch {}
+  const person = personByGithub(map, login);
+  const actor = person ? { personId: person.id, name: person.name, login } : login ? { name: login, login } : null;
+  const data = JSON.stringify({ owner, repo, config: map.config, graph: buildMapGraph(map), actor }).replace(/</g, '\\u003c');
   const css = readFileSync(join(projectRoot, 'ui/dist/styles.css'), 'utf-8');
   const reset = readFileSync(join(webDir, 'src/app/reset.css'), 'utf-8');
   writeFileSync(
