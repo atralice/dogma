@@ -10,6 +10,8 @@ import MapView from '@/app/r/[owner]/[repo]/map/MapView';
 import DecisionsView from '@/app/r/[owner]/[repo]/decisions/DecisionsView';
 import ControlView from '@/app/r/[owner]/[repo]/control/ControlView';
 import TicketsView from '@/app/r/[owner]/[repo]/tickets/TicketsView';
+import E2EDashboardView from '@/app/r/[owner]/[repo]/control/e2e/E2EDashboardView';
+import type { E2EDashboard } from '@/lib/e2e-dashboard';
 import type { Ticket, TicketContext } from '@/lib/ticket-prompt';
 import { setPath } from '../screenshots/stubs/navigation';
 
@@ -23,6 +25,7 @@ type Data = {
   graphs: MapGraphs;
   decisions: DecisionsViewModel;
   control: ControlViewModel;
+  e2e: E2EDashboard;
   tickets: Ticket[] | null | 'failed';
   ticketContexts: Record<number, TicketContext>;
 };
@@ -37,6 +40,7 @@ const body =
   page === '/map' ? <MapView {...props} graphs={data.graphs} actor={data.actor} today={today} />
   : page === '/decisions' ? <DecisionsView {...props} decisions={data.decisions} actor={data.actor} today={today} />
   : page === '/tickets' ? <TicketsView {...props} tickets={data.tickets} contexts={data.ticketContexts} />
+  : page === '/control/e2e' ? <E2EDashboardView {...props} e2e={data.e2e} />
   : page === '/control' ? <ControlView {...props} control={data.control} actor={data.actor} today={today} />
   : <GlanceView {...props} glance={data.glance} />;
 

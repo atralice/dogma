@@ -12,10 +12,11 @@ async function main() {
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 1280, height: 1024 }, colorScheme: 'dark' });
   mkdirSync(outDir, { recursive: true });
-  for (const name of ['product', 'map', 'decisions', 'tickets', 'control']) {
+  for (const name of ['product', 'map', 'decisions', 'tickets', 'control', 'control/e2e']) {
+    const file = `${repo}-${name.replace('/', '-')}.png`;
     await page.goto(`${base}/r/${owner}/${repo}/${name === 'product' ? '' : `${name}/`}`, { waitUntil: 'networkidle' });
-    await page.screenshot({ path: join(outDir, `${repo}-${name}.png`), fullPage: true });
-    console.log(`${repo}-${name}.png`);
+    await page.screenshot({ path: join(outDir, file), fullPage: true });
+    console.log(file);
   }
   await browser.close();
   server.close();

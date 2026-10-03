@@ -1,0 +1,11 @@
+id: e2e-dashboard
+surface: mission-control
+title: E2E Dashboard
+what: Shows which features, surfaces and zones list e2e tests, the test files, and the critical parts and zones with no e2e tests.
+reach: Select a repository, select Control, then select E2E tests.
+entry:
+  - 'web/src/app/r/[owner]/[repo]/control/e2e'
+  - 'web/src/lib/e2e-dashboard.ts'
+zones: [web, core]
+tests: [web/e2e/map-and-control.test.ts]
+owners: [antonio]
