@@ -1,0 +1,8 @@
+id: proof-template
+surface: cli
+title: Proof Template
+what: Prints a proof bundle template for a change. It fills in the reason when a proof tool is missing.
+reach: Run `map proof <part>...`.
+entry: [packages/core/src/proof.ts]
+zones: [cli, core]
+owners: [antonio]

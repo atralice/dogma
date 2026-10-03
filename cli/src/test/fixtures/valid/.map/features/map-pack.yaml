@@ -1,8 +1,0 @@
-id: map-pack
-surface: cli
-title: Map Pack
-what: CLI command to pack context for a feature, surface, or zone
-status: shipped
-owners: [atralice]
-zones: [cli, map-files]
-depends_on: []

@@ -1,7 +1,0 @@
-id: dec
-subjects: [pattern:existing, pattern:missing]
-status: confirmed
-chosen: Choice
-rejected: Alternative
-why_chosen: Reason A
-why_rejected: Reason B

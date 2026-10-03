@@ -1,8 +1,0 @@
-id: map-validate
-surface: cli
-title: Map Validate
-what: CLI command to validate AppMap schema
-status: shipped
-owners: [atralice]
-zones: [cli, map-files]
-depends_on: []

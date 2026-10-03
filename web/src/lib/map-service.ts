@@ -31,7 +31,7 @@ export async function loadMapFromGitHub(owner: string, repo: string, token: stri
 
   const fs = new GitHubFS({ owner, repo, ref: sha ?? branch, token });
   const map = await loadMap(fs, '.map');
-  const validationResult = await validate(map, fs, '.map');
+  const validationResult = validate(map);
   const loaded = { map, warnings: flattenValidationResult(validationResult), sha: sha ?? branch, repo: `${owner}/${repo}` };
 
   if (sha) {

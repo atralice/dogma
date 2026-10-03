@@ -1,0 +1,6 @@
+id: onboarding
+title: Onboarding
+what: The agent skill that makes the first map of a repo and records the first round of control.
+reach: Paste the onboarding prompt into an agent in the repo.
+entry: [skills/appmap-onboard/SKILL.md]
+owners: [antonio]

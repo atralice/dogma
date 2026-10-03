@@ -1,0 +1,39 @@
+# What agents and the developer can connect to. Names only, never secret values.
+# Every entry stays `missing` until the developer grants it (status: granted, granted_by, granted_at).
+tools:
+  - id: github
+    name: GitHub CLI
+    kind: review
+    reaches: Pull requests, reviews and comments on atralice/appmap
+    mode: read-write
+    who: agents
+    how: Run `gh`. It uses the login of the developer. Attach screenshots with `gh pr create --attach` or `gh pr comment --attach`.
+    status: missing
+  - id: pr-preview
+    name: Pull request preview
+    kind: environment
+    reaches: The web app for one pull request, on Railway environment appmap-pr-<number>
+    mode: read
+    who: agents
+    how: Open https://web-appmap-pr-<number>.up.railway.app. Pushes often do not deploy the preview, so check that the deployment has the new commit.
+    status: missing
+  - id: railway
+    name: Railway
+    kind: deploy
+    reaches: Railway project appmap, with the web and ui-gallery services in production and in pull request environments
+    mode: read-write
+    who: developer
+    how: Use the Railway CLI or the Railway MCP server.
+    status: missing
+  - id: web-screenshots
+    name: Web screenshots
+    kind: screenshot
+    reaches: Screenshots of the web views, made from fixture maps with Playwright
+    mode: read
+    who: agents
+    how: Run `npm run screenshots --workspace=@appmap/web`. The files go to docs/screenshots.
+    status: missing
+proof:
+  tests: npm run build:core && (cd cli && npm test) && npm test --workspace=@appmap/web
+  preview: pr-preview
+  screenshots: web-screenshots

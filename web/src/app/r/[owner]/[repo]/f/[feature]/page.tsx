@@ -18,16 +18,9 @@ export default async function FeaturePage({
     return notFound();
   }
 
-  const decisions = map.decisions.map(d => d.data);
-  const featureView = buildFeatureView(map, featureId, map.ownership, map.criticality, decisions);
+  // Hidden when the feature or its surface is deprecated.
+  const featureView = buildFeatureView(map, featureId);
   if (!featureView) {
-    return notFound();
-  }
-
-  // Check if feature or its surface is deprecated
-  const feature = map.features.find(f => f.data.id === featureId);
-  const surface = feature ? map.surfaces.find(s => s.data.id === feature.data.surface) : null;
-  if (feature?.data.status === 'deprecated' || surface?.data.status === 'deprecated') {
     return notFound();
   }
 

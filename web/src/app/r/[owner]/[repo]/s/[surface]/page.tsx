@@ -18,7 +18,7 @@ export default async function SurfacePage({
     return notFound();
   }
 
-  const surfaceView = buildSurfaceView(map, surfaceId, map.criticality, map.ownership);
+  const surfaceView = buildSurfaceView(map, surfaceId);
   if (!surfaceView) {
     return notFound();
   }

@@ -1,4 +1,4 @@
-# AppMap: developer handoff (main @ 3d39340)
+# AppMap: developer handoff (updated 2026-10-03, Phase 1 build)
 
 ## 1. What AppMap is
 AppMap turns one developer into a "one-man software factory". Agents move fast, and the app's owners stay in control without reading code. Source: `docs/PRODUCT_SPEC.md` (approved by Antonio on October 2, 2026).
@@ -9,26 +9,17 @@ AppMap turns one developer into a "one-man software factory". Agents move fast, 
 - **Phase 3:** dashboard, GitHub sync, trust ramp.
 
 ## 2. What's built
-- **core + cli:** the schema v3 validator and loader. `map validate` exits 1 on errors. `map pack` and `map whoowns` print JSON only. No other commands.
-- **web:** Next.js 16 app that only reads. It loads `.map/` through the GitHub API.
-  - Routes: `/r/[owner]/[repo]` (Mission Control glance: counts, surface grid, empty state with seed commands), `/s/`, `/f/`, `/z/`, `/implementation`, `/control`, plus sign-in and a PR-preview auth handoff.
-  - The pack modal copies as Markdown or JSON.
-- **Auth:** GitHub App or OAuth sign-in. `ALLOWED_GITHUB_LOGINS` is required and blocks everyone if missing.
-- **ui:** StyleX components with tests and a gallery.
-- **Railway:** web and ui-gallery services.
-- **CI:** `validate-schema.yml` runs the CLI tests, `map validate`, the web build and the web tests. `ui.yml` runs tokens, lint, tests and builds.
+- **Schema v4 (Phase 1 subset):** parts with `reach` and `entry`, zones with globs, people as owners, no stored work status (present or `deprecated: true`), `control.yaml` (critical marks, delegation, always-ask, each with who and when), `tools.yaml` (names-only tool catalog and proof config), decisions with who, when and scope. Reference: `docs/SCHEMA.md`.
+- **core:** loader, validator (pointers, drift, "not mapped yet", control, tools, credential check, STE sentence-length warnings), control logic (`controlFor`, `checkFiles`, built-in always-ask defaults), compact pack and index, the AGENTS.md block, the proof bundle template.
+- **cli:** `map validate | pack | check | proof | agents`. It ships as one committed bundle, `cli/bin/map.mjs`, so `npx -y github:atralice/appmap <command>` works with nothing installed. CI fails when the bundle is out of date.
+- **Onboarding skill:** `skills/appmap-onboard/SKILL.md`, loaded with one pasted prompt (README). Steps: draft, validate, checked versus guessed, first round of control, tool catalog, AGENTS.md block, report. Includes the v3 migration.
+- **Proof loop:** the AGENTS.md block tells agents to attach a proof bundle (`map proof`) to every pull request, with screenshots through `gh pr create --attach` / `gh pr comment --attach`. The developer approves with a GitHub review that names the commit.
+- **AppMap's own map** is v4 and dogfoods the block in `AGENTS.md`.
+- **web:** Next.js 16 app that only reads, adapted to v4 (no status words; control, always-ask and tools on the control page; the empty state shows the onboarding prompt). Auth: GitHub App or OAuth, `ALLOWED_GITHUB_LOGINS` required, PR-preview sign-in handoff.
+- **ui:** StyleX components with tests and a gallery. **Railway:** web and ui-gallery services.
 
 ## 3. Not built yet
-- **Phase 1 (MVP):**
-  - an onboarding skill
-  - `reach`
-  - drift checks
-  - critical marks, delegation and the always-ask floor, with who and when, enforced by agents
-  - a tooling catalog
-  - a compact `map pack`
-  - proof bundles
-  - the AGENTS.md block
-  - decisions with who and when
+- **Phase 1 exit test on Bloc:** run the onboarding prompt in `atralice/gb` (its map is still v3 and the CLI asks for migration), record Agos's first round of control through Antonio, then run exit tests A to D.
 - **Phase 2:** stakeholder sign-in, inbox, approvals, decision capture, translation.
 - **Phase 3:** derived in-flight, GitHub sync, risk list, tooling managed from the app, trust ramp.
 
@@ -38,10 +29,9 @@ The approved product spec is now the single source of truth at `docs/PRODUCT_SPE
 **Note on existing code:** Antonio is comfortable with the new team starting development from scratch. The existing code in this repo is reference only. The team should use `docs/PRODUCT_SPEC.md` and `docs/HANDOFF.md` as their starting point, not the assumption that the current implementation must be preserved.
 
 **Current code vs the approved spec:**
-- Types, the validator, SCHEMA.md and `seed.sh` still use `building`/`candidate`. `glance.ts` and `displayFeatureStatus()` still show "in flight/parked" counts and lists. The spec says: present or deprecated only, with in-flight coming from open PRs. Both maps need migrating.
-- Owners are GitHub logins. The spec wants people.
-- Decisions lack who and when.
-- `caps.yaml` is never read.
+- Bloc's map (`atralice/gb`) is still v3. Onboarding migrates it.
+- AppMap's own `control.yaml` has no critical marks yet: the v3 marks had no person or date, so they are listed in a comment for Antonio to confirm.
+- Every tool in AppMap's own `tools.yaml` is `missing` until Antonio grants it.
 - Web is for allowlisted engineers only.
 - Open issues: [#20](https://github.com/atralice/appmap/issues/20) (Mission Control follow-ups, such as "No reach recorded" and accessibility) and [#12](https://github.com/atralice/appmap/issues/12) (tree API, `npm ci` on Railway).
 
@@ -50,16 +40,12 @@ The approved product spec is now the single source of truth at `docs/PRODUCT_SPE
 - If A2 (stakeholder questions) is confirmed: what answers her.
 - Translation from the STE English source.
 - Non-GitHub sign-in.
-- Control records vs `caps.yaml`.
-- Tooling catalog shape.
-- Proof bundle.
 - Decision capture flow.
 - Trust ramp signals.
 - GitHub sync and packaging.
-- Status migration.
 
 ## 6. Where to start
-- **Key files:** PRODUCT_SPEC.md, SCHEMA.md, `packages/core/src/`, `cli/src/index.ts`, `web/src/lib/glance.ts`.
-- **Run:** Node 22, `npm ci`, `npm run build:core`. CLI: `cd cli && npm run build && npm link`. Web: copy `web/.env.example`, then `npm run dev --workspace=@appmap/web`.
+- **Key files:** PRODUCT_SPEC.md, SCHEMA.md, `skills/appmap-onboard/SKILL.md`, `packages/core/src/`, `cli/src/index.ts`, `web/src/lib/glance.ts`.
+- **Run:** Node 22, `npm ci`, `npm run build:core`. CLI: `node cli/bin/map.mjs <command>` (rebuild with `npm run bundle:cli`). Web: copy `web/.env.example`, then `npm run dev --workspace=@appmap/web`.
 - **Test:** `cd cli && npm test`, `npm test --workspace=@appmap/web`, `cd ui && npm test`.
 - **Deploy:** Railway runs `npm run build:web` and `npm run start:web`.

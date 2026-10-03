@@ -1,5 +1,6 @@
 id: mission-control
 title: Mission Control
-what: Web dashboard where you view and navigate your map
-owners: [atralice]
-status: active
+what: Web app where you browse the map of a repository.
+reach: Open the AppMap web app and sign in with GitHub.
+entry: [web/src/app/page.tsx]
+owners: [antonio]

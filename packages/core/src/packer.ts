@@ -1,154 +1,164 @@
-import type {
-  AppMap,
-  PackResult,
-  PackedFeature,
-  PackedSurface,
-  Feature
-} from './types.js';
+import type { AlwaysAskItem, AppMap, Decision, Feature, Person, Surface, Tool, Zone } from './types.js';
+import { SCHEMA_VERSION } from './types.js';
+import { alwaysAsk, controlFor, person, type EffectiveControl } from './control.js';
 
-export function pack(map: AppMap, target: string | null): PackResult {
-  const fatalErrors = map.errors.filter(e => e.fatal);
-  if (fatalErrors.length > 0) {
-    throw new Error(`Failed to load data: ${fatalErrors.map(e => `${e.file}: ${e.error}`).join(', ')}`);
-  }
+/** One proof step: what to run or use, or why it can't be produced. */
+export type ProofStep = { how: string } | { missing: string };
 
-  if (map.config.schema_version !== 3) {
-    throw new Error(`Unsupported schema version: ${map.config.schema_version}. Expected 3.`);
-  }
-
-  const surfaces = map.surfaces.map(i => i.data);
-  const features = map.features.map(i => i.data);
-  const surfaceIds = new Set(surfaces.map(s => s.id));
-  const featureIds = new Set(features.map(f => f.id));
-  
-  if (surfaceIds.size !== surfaces.length) {
-    throw new Error('Duplicate surface IDs found');
-  }
-  if (featureIds.size !== features.length) {
-    throw new Error('Duplicate feature IDs found');
-  }
-
-  if (!target) {
-    return packDefault(map);
-  }
-
-  if (target.startsWith('surface:')) {
-    const surfaceId = target.slice('surface:'.length);
-    return packSurface(map, surfaceId);
-  }
-
-  const featureId = target.startsWith('feature:') ? target.slice('feature:'.length) : target;
-  return packFeature(map, featureId);
+export interface ProofPlan {
+  tests: ProofStep;
+  preview: ProofStep;
+  screenshots: ProofStep;
 }
 
-function packDefault(map: AppMap): PackResult {
-  const features = map.features.map(i => i.data);
-  const shippedCriticalFeatures = features.filter(f => {
-    if (f.status !== 'shipped') return false;
-    return map.criticality.some(c => c.subject === `feature:${f.id}` && c.level === 'critical');
-  });
+interface PackBase {
+  schema_version: number;
+  control: EffectiveControl;
+  alwaysAsk: AlwaysAskItem[];
+  tools: Tool[];
+  proof: ProofPlan;
+  decisions: Decision[];
+}
 
-  const packed = shippedCriticalFeatures.map(f => packFeatureData(map, f));
+export interface FeaturePack extends PackBase {
+  type: 'feature';
+  feature: Feature;
+  surface: Surface | undefined;
+  zones: Zone[];
+  owners: Person[];
+}
 
+export interface SurfacePack extends PackBase {
+  type: 'surface';
+  surface: Surface;
+  features: Feature[];
+  owners: Person[];
+}
+
+export interface ZonePack extends PackBase {
+  type: 'zone';
+  zone: Zone;
+  features: Feature[];
+  owners: Person[];
+}
+
+export type Pack = FeaturePack | SurfacePack | ZonePack;
+
+export interface MapIndex {
+  type: 'index';
+  schema_version: number;
+  name: string;
+  description?: string;
+  surfaces: Array<{ surface: Surface; critical: boolean; features: Array<{ feature: Feature; critical: boolean }> }>;
+  zones: Array<{ zone: Zone; critical: boolean }>;
+  alwaysAsk: AlwaysAskItem[];
+  missingTools: Tool[];
+  decisionCount: number;
+}
+
+export function proofPlan(map: AppMap): ProofPlan {
+  const cfg = map.tools.proof ?? {};
+  const tool = (id: string | undefined, what: string): ProofStep => {
+    if (!id) return { missing: `no ${what} tool in the catalog` };
+    const t = map.tools.tools?.find(t => t.id === id);
+    if (!t) return { missing: `${what} tool "${id}" is not in the catalog` };
+    if (t.status !== 'granted') return { missing: `${t.name} is missing (not granted yet)` };
+    if (t.who !== 'agents') return { missing: `${t.name} is for the developer only` };
+    return { how: `${t.name}: ${t.how}` };
+  };
+  return {
+    tests: cfg.tests ? { how: cfg.tests } : { missing: 'no test command in tools.yaml' },
+    preview: tool(cfg.preview, 'preview'),
+    screenshots: tool(cfg.screenshots, 'screenshot'),
+  };
+}
+
+/** Decisions whose scope is global or one of `subjects`. */
+function decisionsFor(map: AppMap, subjects: ReadonlySet<string>): Decision[] {
+  return map.decisions.map(d => d.data).filter(d => d.scope === 'global' || subjects.has(d.scope));
+}
+
+const people = (map: AppMap, ids: readonly string[] | undefined) =>
+  (ids ?? []).map(id => person(map, id) ?? { id, name: id });
+
+function base(map: AppMap, subject: string, related: ReadonlySet<string>): PackBase {
   return {
     schema_version: map.config.schema_version,
-    type: 'multi-feature',
-    data: packed
+    control: controlFor(map, subject),
+    alwaysAsk: alwaysAsk(map),
+    tools: map.tools.tools ?? [],
+    proof: proofPlan(map),
+    decisions: decisionsFor(map, related),
   };
 }
 
-function packSurface(map: AppMap, surfaceId: string): PackResult {
-  const surfaces = map.surfaces.map(i => i.data);
-  const features = map.features.map(i => i.data);
-  const zones = map.zones.map(i => i.data);
-  
-  const surface = surfaces.find(s => s.id === surfaceId);
-  if (!surface) {
-    throw new Error(`Surface not found: ${surfaceId}`);
+/** `feature:x`, `surface:x`, `zone:x`, or a bare id resolved as feature, then surface, then zone. */
+export function resolveSubject(map: AppMap, input: string): string | null {
+  const has = (kind: string, id: string) =>
+    (kind === 'feature' ? map.features : kind === 'surface' ? map.surfaces : kind === 'zone' ? map.zones : []).some(
+      i => i.data.id === id
+    );
+  const i = input.indexOf(':');
+  if (i !== -1) return has(input.slice(0, i), input.slice(i + 1)) ? input : null;
+  const kind = ['feature', 'surface', 'zone'].find(k => has(k, input));
+  return kind ? `${kind}:${input}` : null;
+}
+
+export function pack(map: AppMap, target: string): Pack {
+  const fatal = map.errors.filter(e => e.fatal);
+  if (fatal.length > 0) throw new Error(`Failed to load the map: ${fatal.map(e => `${e.file}: ${e.error}`).join(', ')}`);
+  if (map.config.schema_version !== SCHEMA_VERSION) {
+    throw new Error(`Unsupported schema version ${map.config.schema_version}. Expected ${SCHEMA_VERSION}.`);
   }
 
-  const surfaceFeatures = features.filter(f => f.surface === surfaceId);
-  const featureSubjects = new Set(surfaceFeatures.map(f => `feature:${f.id}`));
-  featureSubjects.add(`surface:${surfaceId}`);
-  
-  const relatedDecisions = map.decisions
-    .map(d => d.data)
-    .filter(d => d.subjects.some(s => featureSubjects.has(s)));
+  const subject = resolveSubject(map, target);
+  if (!subject) throw new Error(`Not found: ${target}. Run \`map pack\` with no target to list parts and zones.`);
+  const [kind, id] = subject.split(':', 2);
 
-  const zoneIds = new Set<string>();
-  for (const feature of surfaceFeatures) {
-    if (feature.zones) {
-      feature.zones.forEach(z => zoneIds.add(z));
-    }
+  if (kind === 'feature') {
+    const feature = map.features.find(f => f.data.id === id)!.data;
+    const related = new Set([subject, `surface:${feature.surface}`, ...(feature.zones ?? []).map(z => `zone:${z}`)]);
+    return {
+      type: 'feature',
+      ...base(map, subject, related),
+      feature,
+      surface: map.surfaces.find(s => s.data.id === feature.surface)?.data,
+      zones: map.zones.map(z => z.data).filter(z => feature.zones?.includes(z.id)),
+      owners: people(map, feature.owners),
+    };
   }
-  const relatedZones = zones.filter(z => zoneIds.has(z.id));
-  
-  for (const zone of relatedZones) {
-    featureSubjects.add(`zone:${zone.id}`);
+  if (kind === 'surface') {
+    const surface = map.surfaces.find(s => s.data.id === id)!.data;
+    const features = map.features.map(f => f.data).filter(f => f.surface === id && !f.deprecated);
+    const related = new Set([subject, ...features.map(f => `feature:${f.id}`)]);
+    return { type: 'surface', ...base(map, subject, related), surface, features, owners: people(map, surface.owners) };
   }
+  const zone = map.zones.find(z => z.data.id === id)!.data;
+  const features = map.features.map(f => f.data).filter(f => f.zones?.includes(id) && !f.deprecated);
+  const related = new Set([subject, ...features.map(f => `feature:${f.id}`)]);
+  return { type: 'zone', ...base(map, subject, related), zone, features, owners: people(map, zone.owners) };
+}
 
-  const relatedOwnership = map.ownership.filter(o => featureSubjects.has(o.subject));
-  const relatedCriticality = map.criticality.filter(c => featureSubjects.has(c.subject));
-
-  const packed: PackedSurface = {
-    surface,
-    features: surfaceFeatures,
-    zones: relatedZones,
-    decisions: relatedDecisions,
-    ownership: relatedOwnership,
-    criticality: relatedCriticality
-  };
-
+/** Every present part and zone, one line each, so an agent can find the right part from product words. */
+export function index(map: AppMap): MapIndex {
+  const critical = (subject: string) => controlFor(map, subject).critical;
+  const features = map.features.map(f => f.data).filter(f => !f.deprecated);
   return {
+    type: 'index',
     schema_version: map.config.schema_version,
-    type: 'surface',
-    data: packed
-  };
-}
-
-function packFeature(map: AppMap, featureId: string): PackResult {
-  const features = map.features.map(i => i.data);
-  const feature = features.find(f => f.id === featureId);
-
-  if (!feature) {
-    throw new Error(`Feature not found: ${featureId}`);
-  }
-
-  const packed = packFeatureData(map, feature);
-  
-  return {
-    schema_version: map.config.schema_version,
-    type: 'feature',
-    data: packed
-  };
-}
-
-function packFeatureData(map: AppMap, feature: Feature): PackedFeature {
-  const surfaces = map.surfaces.map(i => i.data);
-  const zones = map.zones.map(i => i.data);
-  
-  const surface = surfaces.find(s => s.id === feature.surface);
-  if (!surface) {
-    throw new Error(`Surface not found for feature ${feature.id}: ${feature.surface}`);
-  }
-
-  const featureZones = feature.zones
-    ? zones.filter(z => feature.zones!.includes(z.id))
-    : [];
-
-  const relatedDecisions = map.decisions
-    .map(d => d.data)
-    .filter(d => d.subjects.includes(`feature:${feature.id}`));
-
-  const featureOwnership = map.ownership.find(o => o.subject === `feature:${feature.id}`);
-  const featureCriticality = map.criticality.find(c => c.subject === `feature:${feature.id}`);
-
-  return {
-    feature,
-    surface,
-    zones: featureZones,
-    decisions: relatedDecisions,
-    ownership: featureOwnership,
-    criticality: featureCriticality
+    name: map.config.name,
+    description: map.config.description,
+    surfaces: map.surfaces
+      .map(s => s.data)
+      .filter(s => !s.deprecated)
+      .map(surface => ({
+        surface,
+        critical: critical(`surface:${surface.id}`),
+        features: features.filter(f => f.surface === surface.id).map(feature => ({ feature, critical: critical(`feature:${feature.id}`) })),
+      })),
+    zones: map.zones.map(z => ({ zone: z.data, critical: critical(`zone:${z.data.id}`) })),
+    alwaysAsk: alwaysAsk(map),
+    missingTools: (map.tools.tools ?? []).filter(t => t.status !== 'granted'),
+    decisionCount: map.decisions.length,
   };
 }

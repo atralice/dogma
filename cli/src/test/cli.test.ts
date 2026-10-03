@@ -1,315 +1,366 @@
 import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'fs';
+import { tmpdir } from 'os';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import { spawnSync } from 'child_process';
-import { validate, pack, whoowns } from '../cli-adapter.js';
+import { agentsBlock, formatCheck, formatPack, upsertAgentsBlock, AGENTS_END, AGENTS_START, PROOF_END, PROOF_START } from '@appmap/core';
+import type { FeaturePack } from '@appmap/core';
+import { validate, pack, check, proof, writeAgentsBlock } from '../cli-adapter.js';
+import { VERSION } from '../version.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
-const srcTestDir = join(__dirname, '..', '..', 'src', 'test');
-const fixturesDir = join(srcTestDir, 'fixtures');
-const workspaceRoot = join(__dirname, '..', '..', '..');
+const cliDir = join(__dirname, '..', '..');
+const cliPath = join(cliDir, 'dist', 'index.js');
+const workspaceRoot = join(cliDir, '..');
 
-test('validate - valid fixture passes', async () => {
-  const validDir = join(fixturesDir, 'valid');
-  const result = await validate(validDir);
-  assert.equal(result.errors.length, 0, `Expected no errors, got: ${result.errors.join('\n')}`);
-  assert.equal(result.warnings.length, 0, `Expected no warnings, got: ${result.warnings.join('\n')}`);
+type Files = Record<string, string>;
+
+/** A repo in a temp dir. Keys are repo-relative paths; `.map/` files are YAML text. */
+function repo(files: Files): string {
+  const root = mkdtempSync(join(tmpdir(), 'appmap-test-'));
+  for (const [path, content] of Object.entries(files)) {
+    mkdirSync(dirname(join(root, path)), { recursive: true });
+    writeFileSync(join(root, path), content);
+  }
+  return root;
+}
+
+/** A valid map: one stakeholder-kept zone, a custom always-ask item, a decision, and a tool catalog. */
+const VALID: Files = {
+  '.map/appmap.yaml': `schema_version: 4
+name: bloc
+github: atralice/gb
+people:
+  - { id: antonio, name: Antonio, role: Developer }
+  - { id: agos, name: Agos, role: Owner }
+`,
+  '.map/surfaces/trainer.yaml': `id: trainer
+title: Trainer
+what: The app for trainers.
+reach: Sign in as a trainer.
+`,
+  '.map/features/payments.yaml': `id: payments
+surface: trainer
+title: Membership payments
+what: Trainers see who paid the gym fee.
+reach: Trainer app, then Payments.
+entry: [src/app/trainer/payments]
+zones: [billing]
+owners: [antonio]
+`,
+  '.map/features/roster.yaml': `id: roster
+surface: trainer
+title: Roster
+what: Trainers see their athletes.
+reach: Trainer app, then Roster.
+entry: [src/app/trainer/roster/page.tsx]
+`,
+  '.map/features/old-export.yaml': `id: old-export
+surface: trainer
+title: Old export
+what: A CSV export that is being removed.
+deprecated: true
+`,
+  '.map/zones/billing.yaml': `id: billing
+title: Billing library
+paths: [src/lib/billing/**]
+`,
+  '.map/zones/admin.yaml': `id: admin
+title: Admin tools
+paths: [src/admin/**]
+`,
+  '.map/decisions/grace-period.yaml': `id: grace-period
+what: A membership stays active for 5 days after the due date.
+who: agos
+when: 2026-10-05
+recorded_by: antonio
+scope: zone:billing
+said: { lang: es, text: Cinco días de gracia, siempre. }
+`,
+  '.map/decisions/no-reason.yaml': `id: no-reason
+what: Each set in a block can have its own number of reps.
+who: agos
+when: 2026-10-05
+scope: global
+`,
+  '.map/control.yaml': `developer: antonio
+stakeholder: agos
+critical:
+  - { subject: zone:billing, decides: stakeholder, by: agos, recorded_by: antonio, at: 2026-10-05 }
+  - { subject: zone:admin, decides: off-limits, by: agos, recorded_by: antonio, at: 2026-10-05 }
+always_ask:
+  - id: workout-screen
+    text: The change alters what members see on their workout screen.
+    by: agos
+    recorded_by: antonio
+    at: 2026-10-05
+`,
+  '.map/tools.yaml': `tools:
+  - id: test-db
+    name: Test database
+    kind: database
+    reaches: The local test database
+    mode: read
+    who: agents
+    how: Run psql "$DATABASE_URL" after you load .env.test
+    env: [DATABASE_URL]
+    status: granted
+    granted_by: antonio
+    granted_at: 2026-10-05
+  - id: preview
+    name: Railway preview
+    kind: environment
+    reaches: A preview of the pull request
+    mode: read
+    who: agents
+    how: Open the preview URL from the pull request
+    status: missing
+proof:
+  tests: pnpm test
+  preview: preview
+`,
+  'src/app/trainer/payments/page.tsx': 'export default 1;\n',
+  'src/app/trainer/roster/page.tsx': 'export default 1;\n',
+  'src/lib/billing/cycle.ts': 'export const x = 1;\n',
+  'src/admin/tools.ts': 'export const y = 1;\n',
+  'src/lib/other/helper.ts': 'export const z = 1;\n',
+};
+
+/** VALID with some files replaced (a `null` value removes the file). */
+function variant(changes: Record<string, string | null>): string {
+  const files: Files = { ...VALID };
+  for (const [k, v] of Object.entries(changes)) {
+    if (v === null) delete files[k];
+    else files[k] = v;
+  }
+  return repo(files);
+}
+
+const has = (list: string[], text: string) => list.some(e => e.includes(text));
+
+test('validate - valid map passes and lists code that is not mapped yet', async () => {
+  const result = await validate(repo(VALID));
+  assert.deepEqual(result.errors, []);
+  assert.deepEqual(result.warnings, []);
+  assert.deepEqual(result.unmapped, ['src/lib/other/helper.ts']);
 });
 
-test('validate - bad refs detected', async () => {
-  const badRefsDir = join(fixturesDir, 'bad-refs');
-  const result = await validate(badRefsDir);
-  
-  assert.ok(result.errors.length > 0, 'Expected validation errors');
-  assert.ok(result.errors.some(e => e.includes('unknown surface "nonexistent"')), 'Should detect unknown surface');
-  assert.ok(result.errors.some(e => e.includes('unknown zone "missing-zone"')), 'Should detect unknown zone');
-  assert.ok(result.errors.some(e => e.includes('unknown feature "missing-feature"')), 'Should detect unknown feature');
-});
-
-test('validate - bad enums detected', async () => {
-  const badEnumsDir = join(fixturesDir, 'bad-enums');
-  const result = await validate(badEnumsDir);
-  
-  assert.ok(result.errors.length > 0, 'Expected validation errors');
-  assert.ok(result.errors.some(e => e.includes('invalid value "invalid-status"')), 'Should detect invalid surface status');
-  assert.ok(result.errors.some(e => e.includes('invalid value "invalid-feature-status"')), 'Should detect invalid feature status');
-});
-
-test('validate - duplicate IDs detected', async () => {
-  const duplicatesDir = join(fixturesDir, 'duplicates');
-  const result = await validate(duplicatesDir);
-  
-  assert.ok(result.errors.length > 0, 'Expected validation errors');
-  assert.ok(result.errors.some(e => e.includes('duplicate id "dup"')), 'Should detect duplicate IDs');
-});
-
-test('validate - ID mismatch detected', async () => {
-  const idMismatchDir = join(fixturesDir, 'id-mismatch');
-  const result = await validate(idMismatchDir);
-  
-  assert.ok(result.errors.length > 0, 'Expected validation errors');
-  assert.ok(
-    result.errors.some(e => e.includes('does not match filename') && e.includes('wrong-id') && e.includes('correct-filename')),
-    'Should detect ID/filename mismatch'
-  );
-});
-
-test('validate - malformed YAML detected', async () => {
-  const malformedDir = join(fixturesDir, 'malformed');
-  const result = await validate(malformedDir);
-  
-  assert.ok(result.errors.length > 0, 'Expected validation errors');
-  assert.ok(result.errors.some(e => e.includes('features/bad.yaml')), 'Should report malformed file');
-});
-
-test('validate - empty YAML detected', async () => {
-  const emptyDir = join(fixturesDir, 'empty-yaml');
-  const result = await validate(emptyDir);
-  
-  assert.ok(result.errors.length > 0, 'Expected validation errors');
-  assert.ok(result.errors.some(e => e.includes('empty or invalid YAML')), 'Should detect empty YAML');
-});
-
-test('validate - ownership not array detected', async () => {
-  const ownershipDir = join(fixturesDir, 'ownership-not-array');
-  const result = await validate(ownershipDir);
-  
-  assert.ok(result.errors.length > 0, 'Expected validation errors');
-  assert.ok(result.errors.some(e => e.includes('expected array')), 'Should detect non-array ownership');
-});
-
-test('validate - pattern refs validated', async () => {
-  const patternRefDir = join(fixturesDir, 'pattern-ref');
-  const result = await validate(patternRefDir);
-  
-  assert.ok(result.errors.length > 0, 'Expected validation errors');
-  assert.ok(result.errors.some(e => e.includes('unknown pattern "missing"')), 'Should detect missing pattern');
-  assert.ok(!result.errors.some(e => e.includes('unknown pattern "existing"')), 'Should not error on existing pattern');
-});
-
-test('validate - valid description passes', async () => {
-  const validDescDir = join(fixturesDir, 'valid-description');
-  const result = await validate(validDescDir);
-  assert.equal(result.errors.length, 0, `Expected no errors for valid description, got: ${result.errors.join('\n')}`);
-  assert.equal(result.warnings.length, 0, `Expected no warnings for valid description, got: ${result.warnings.join('\n')}`);
-});
-
-test('validate - empty description detected', async () => {
-  const emptyDescDir = join(fixturesDir, 'empty-description');
-  const result = await validate(emptyDescDir);
-  
-  assert.ok(result.errors.length > 0, 'Expected validation errors');
-  assert.ok(result.errors.some(e => e.includes('description') && e.includes('non-empty string')), 'Should detect empty description');
-});
-
-test('validate - non-string description detected', async () => {
-  const nonStringDescDir = join(fixturesDir, 'non-string-description');
-  const result = await validate(nonStringDescDir);
-  
-  assert.ok(result.errors.length > 0, 'Expected validation errors');
-  assert.ok(result.errors.some(e => e.includes('description') && e.includes('non-empty string')), 'Should detect non-string description');
-});
-
-test('validate - too long description warns', async () => {
-  const tooLongDescDir = join(fixturesDir, 'too-long-description');
-  const result = await validate(tooLongDescDir);
-  
-  assert.equal(result.errors.length, 0, 'Should have no errors for too long description');
-  assert.ok(result.warnings.length > 0, 'Expected validation warnings');
-  assert.ok(result.warnings.some(e => e.includes('description') && e.includes('160 characters')), 'Should warn about too long description');
-});
-
-test('validate - whitespace-only description detected', async () => {
-  const whitespaceDescDir = join(fixturesDir, 'whitespace-description');
-  const result = await validate(whitespaceDescDir);
-  
-  assert.ok(result.errors.length > 0, 'Expected validation errors');
-  assert.ok(result.errors.some(e => e.includes('description') && e.includes('non-empty string')), 'Should detect whitespace-only description');
-});
-
-test('validate - exactly 160 chars passes', async () => {
-  const desc160Dir = join(fixturesDir, 'description-160-chars');
-  const result = await validate(desc160Dir);
-  
-  assert.equal(result.errors.length, 0, 'Should have no errors for 160-char description');
-  assert.equal(result.warnings.length, 0, 'Should have no warnings for 160-char description');
-});
-
-test('validate - exactly 161 chars warns', async () => {
-  const desc161Dir = join(fixturesDir, 'description-161-chars');
-  const result = await validate(desc161Dir);
-  
-  assert.equal(result.errors.length, 0, 'Should have no errors for 161-char description');
-  assert.ok(result.warnings.length > 0, 'Expected validation warnings');
-  assert.ok(result.warnings.some(e => e.includes('description') && e.includes('160 characters')), 'Should warn about 161-char description');
-});
-
-test('validate - real seed (smoke test)', async () => {
+test('validate - real AppMap map (smoke test)', async () => {
   const result = await validate(workspaceRoot);
-  assert.equal(result.errors.length, 0, `Expected no errors in real seed, got: ${result.errors.join('\n')}`);
+  assert.deepEqual(result.errors, [], result.errors.join('\n'));
 });
 
-test('validate CLI - too long description exits 0 with warning', () => {
-  const tooLongDescDir = join(fixturesDir, 'too-long-description');
-  const cliPath = join(__dirname, '..', 'index.js');
-  const proc = spawnSync('node', [cliPath, 'validate'], { cwd: tooLongDescDir, encoding: 'utf8' });
-  
-  assert.equal(proc.status, 0, 'Should exit 0 for warnings only');
-  assert.ok(proc.stderr.includes('warning:'), 'Should print warning to stderr');
-  assert.ok(proc.stderr.includes('160 characters'), 'Should mention character limit in warning');
+test('validate - a v3 map gets a migration message', async () => {
+  const result = await validate(repo({ '.map/appmap.yaml': 'schema_version: 3\nname: old\nmodes: [eng]\n' }));
+  assert.equal(result.errors.length, 1);
+  assert.ok(has(result.errors, 'schema v3 map. Migrate it to v4'));
 });
 
-test('validate CLI - empty description exits 1', () => {
-  const emptyDescDir = join(fixturesDir, 'empty-description');
-  const cliPath = join(__dirname, '..', 'index.js');
-  const proc = spawnSync('node', [cliPath, 'validate'], { cwd: emptyDescDir, encoding: 'utf8' });
-  
-  assert.equal(proc.status, 1, 'Should exit 1 for errors');
-  assert.ok(proc.stderr.includes('description'), 'Should report description error');
+test('validate - a present feature needs reach and entry; a deprecated one does not', async () => {
+  const result = await validate(variant({ '.map/features/roster.yaml': 'id: roster\nsurface: trainer\ntitle: Roster\nwhat: Trainers see athletes.\n' }));
+  assert.ok(has(result.errors, 'roster.yaml [reach]: missing'));
+  assert.ok(has(result.errors, 'roster.yaml [entry]: missing'));
+  assert.ok(!has(result.errors, 'old-export.yaml'));
 });
 
-test('pack - valid fixture feature', async () => {
-  const validDir = join(fixturesDir, 'valid');
-  const result = await pack(validDir, 'map-pack');
-  
-  assert.equal(result.schema_version, 3);
+test('validate - drift: missing entry files and zone globs that match nothing', async () => {
+  const result = await validate(variant({ 'src/app/trainer/roster/page.tsx': null, 'src/admin/tools.ts': null }));
+  assert.ok(has(result.errors, 'roster.yaml [entry]: "src/app/trainer/roster/page.tsx" does not exist (drift'));
+  assert.ok(has(result.errors, 'admin.yaml [paths]: "src/admin/**" matches no file (drift'));
+});
+
+test('validate - unknown references', async () => {
+  const result = await validate(
+    variant({
+      '.map/features/roster.yaml': `id: roster
+surface: nowhere
+title: Roster
+what: Trainers see athletes.
+reach: Trainer app.
+entry: [src/app/trainer/roster/page.tsx]
+zones: [missing-zone]
+owners: ['@antonio']
+`,
+      '.map/decisions/bad.yaml': 'id: bad\nwhat: Something.\nwho: nobody\nwhen: 2026-10-05\nscope: feature:ghost\n',
+    })
+  );
+  assert.ok(has(result.errors, 'unknown surface "nowhere"'));
+  assert.ok(has(result.errors, 'unknown zone "missing-zone"'));
+  assert.ok(has(result.errors, 'unknown person "@antonio"'));
+  assert.ok(has(result.errors, 'bad.yaml [who]: unknown person "nobody"'));
+  assert.ok(has(result.errors, 'bad.yaml [scope]: unknown feature "ghost"'));
+});
+
+test('validate - v3 fields are warnings with a hint', async () => {
+  const result = await validate(
+    variant({ '.map/zones/billing.yaml': 'id: billing\nkind: package\ntitle: Billing\npaths: [src/lib/billing/**]\nstatus: building\n' })
+  );
+  assert.deepEqual(result.errors, []);
+  assert.ok(has(result.warnings, 'billing.yaml [kind]: unknown field: v4 zones have no kind'));
+  assert.ok(has(result.warnings, 'billing.yaml [status]: unknown field: v4 stores no work status'));
+});
+
+test('validate - control records need valid deciders, people and dates; defaults are fixed', async () => {
+  const result = await validate(
+    variant({
+      '.map/control.yaml': `developer: antonio
+critical:
+  - { subject: zone:billing, decides: stakeholder, by: agos, at: 2026-10-05 }
+  - { subject: zone:billing, decides: maybe, by: agos, at: yesterday }
+always_ask:
+  - { id: money, text: Money changes., by: agos, at: 2026-10-05 }
+  - { id: extra, text: Something., at: 2026-10-05 }
+`,
+    })
+  );
+  assert.ok(has(result.errors, 'critical[0].decides]: no stakeholder recorded'));
+  assert.ok(has(result.errors, '"zone:billing" is marked twice'));
+  assert.ok(has(result.errors, 'critical[1].decides]: expected one of'));
+  assert.ok(has(result.errors, 'critical[1].at]: missing or not a YYYY-MM-DD date'));
+  assert.ok(has(result.errors, '"money" is a built-in item'));
+  assert.ok(has(result.errors, 'always_ask[1].by]: missing required field'));
+});
+
+test('validate - only the global owner confirms global decisions', async () => {
+  const result = await validate(
+    variant({ '.map/decisions/no-reason.yaml': 'id: no-reason\nwhat: Reps vary.\nwho: antonio\nwhen: 2026-10-05\nscope: global\n' })
+  );
+  assert.ok(has(result.errors, 'no-reason.yaml [who]: only the global owner (agos)'));
+});
+
+test('validate - credential-like values fail; variable names pass', async () => {
+  const token = 'ghp_' + 'a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8';
+  const result = await validate(
+    variant({
+      '.map/tools.yaml': `tools:
+  - id: db
+    name: Database
+    kind: database
+    reaches: postgres://admin:hunter22@db.example.com/app
+    mode: read
+    who: agents
+    how: Use token ${token}
+    env: [DATABASE_URL, database_url]
+    status: missing
+`,
+    })
+  );
+  assert.ok(has(result.errors, 'tools.yaml [tools[0].reaches]: looks like a URL with a password'));
+  assert.ok(has(result.errors, 'tools.yaml [tools[0].how]: looks like a GitHub token'));
+  assert.ok(has(result.errors, '"database_url" is not a variable name'));
+  assert.ok(!has(result.errors, '"DATABASE_URL"'));
+});
+
+test('validate - long sentences get an STE warning', async () => {
+  const long = Array.from({ length: 30 }, (_, i) => `word${i}`).join(' ') + '.';
+  const result = await validate(variant({ '.map/surfaces/trainer.yaml': `id: trainer\ntitle: Trainer\nwhat: ${long}\nreach: Sign in.\n` }));
+  assert.ok(has(result.warnings, 'trainer.yaml [what]: sentence has 30 words (STE limit is 25)'));
+});
+
+test('validate - duplicate ids, id/filename mismatch and malformed YAML', async () => {
+  const result = await validate(
+    variant({
+      '.map/zones/billing2.yaml': 'id: billing\ntitle: Copy\npaths: [src/lib/billing/**]\n',
+      '.map/features/broken.yaml': 'id: broken\nwhat: [unclosed\n',
+    })
+  );
+  assert.ok(has(result.errors, 'duplicate id "billing"'));
+  assert.ok(has(result.errors, 'id "billing" does not match filename "billing2"'));
+  assert.ok(has(result.errors, 'features/broken.yaml'));
+});
+
+test('pack - a feature inherits control from its zone and carries everything an agent needs', async () => {
+  const { map, result } = await pack(repo(VALID), 'payments');
   assert.equal(result.type, 'feature');
-  
-  const data = result.data as any;
-  assert.equal(data.feature.id, 'map-pack');
-  assert.equal(data.surface.id, 'cli');
-  assert.ok(Array.isArray(data.zones));
-  assert.ok(Array.isArray(data.decisions));
+  const p = result as FeaturePack;
+  assert.equal(p.control.critical, true);
+  assert.equal(p.control.decides, 'stakeholder');
+  assert.deepEqual(p.alwaysAsk.map(a => a.id), ['contradicts-decision', 'money', 'user-data', 'workout-screen']);
+  assert.deepEqual(p.decisions.map(d => d.id).sort(), ['grace-period', 'no-reason']);
+  assert.deepEqual(p.proof.preview, { missing: 'Railway preview is missing (not granted yet)' });
+  assert.deepEqual(p.proof.screenshots, { missing: 'no screenshot tool in the catalog' });
+
+  const text = formatPack(map, p);
+  assert.ok(text.includes('Reach: Trainer app, then Payments.'));
+  assert.ok(text.includes('Critical. Agos (stakeholder) decides. Stop and ask the developer before you change it.'));
+  assert.ok(text.includes('zone:billing: stakeholder, marked by Agos on 2026-10-05, recorded by Antonio'));
+  assert.ok(text.includes('The change alters what members see on their workout screen. (added by Agos on 2026-10-05, recorded by Antonio)'));
+  assert.ok(text.includes('How: Run psql "$DATABASE_URL"'));
+  assert.ok(text.includes('Confirmed by Agos without a reason.'));
 });
 
-test('pack - valid fixture surface', async () => {
-  const validDir = join(fixturesDir, 'valid');
-  const result = await pack(validDir, 'surface:cli');
-  
-  assert.equal(result.schema_version, 3);
-  assert.equal(result.type, 'surface');
-  
-  const data = result.data as any;
-  assert.equal(data.surface.id, 'cli');
-  assert.ok(Array.isArray(data.features));
-  assert.ok(data.features.length > 0);
+test('pack - a feature with no marks is the developer\'s; no owner is a normal state', async () => {
+  const { map, result } = await pack(repo(VALID), 'feature:roster');
+  const text = formatPack(map, result as FeaturePack);
+  assert.ok(text.includes('Not critical. Antonio (developer) approves from the proof.'));
+  assert.ok(text.includes('Owners: no owner yet'));
 });
 
-test('pack - unknown feature throws', async () => {
-  const validDir = join(fixturesDir, 'valid');
-  await assert.rejects(
-    async () => await pack(validDir, 'feature:nonexistent'),
-    /Feature not found/
-  );
+test('pack - no target lists present parts and zones; unknown target throws', async () => {
+  const { result } = await pack(repo(VALID), null);
+  assert.equal(result.type, 'index');
+  if (result.type !== 'index') return;
+  assert.deepEqual(result.surfaces[0].features.map(f => f.feature.id), ['payments', 'roster']);
+  assert.deepEqual(result.zones.map(z => [z.zone.id, z.critical]), [['admin', true], ['billing', true]]);
+  await assert.rejects(() => pack(repo(VALID), 'nope'), /Not found: nope/);
 });
 
-test('pack - unknown surface throws', async () => {
-  const validDir = join(fixturesDir, 'valid');
-  await assert.rejects(
-    async () => await pack(validDir, 'surface:nonexistent'),
-    /Surface not found/
-  );
+test('check - go, ask and refuse, with exit codes 0, 2 and 3', async () => {
+  const root = repo(VALID);
+  const go = await check(root, ['src/app/trainer/roster/page.tsx', 'src/lib/other/helper.ts']);
+  assert.equal(go.result.verdict, 'go');
+  assert.deepEqual(go.result.unmapped, ['src/lib/other/helper.ts']);
+  assert.ok(formatCheck(go.map, go.result).includes('- src/lib/other/helper.ts: not mapped yet'));
+
+  assert.equal((await check(root, ['src/lib/billing/cycle.ts'])).result.verdict, 'ask');
+  assert.equal((await check(join(root, 'src'), ['admin/tools.ts', 'lib/billing/cycle.ts'])).result.verdict, 'refuse');
+
+  const run = (file: string) => spawnSync('node', [cliPath, 'check', file], { cwd: root, encoding: 'utf8' }).status;
+  assert.equal(run('src/app/trainer/roster/page.tsx'), 0);
+  assert.equal(run('src/lib/billing/cycle.ts'), 2);
+  assert.equal(run('src/admin/tools.ts'), 3);
 });
 
-test('pack - duplicates throw before packing', async () => {
-  const duplicatesDir = join(fixturesDir, 'duplicates');
-  await assert.rejects(
-    async () => await pack(duplicatesDir, 'dup'),
-    /Duplicate/
-  );
+test('proof - template has markers, control, and the reason for each missing proof', async () => {
+  const text = await proof(repo(VALID), ['payments'], 'abc1234');
+  assert.ok(text.startsWith(PROOF_START) && text.endsWith(PROOF_END));
+  assert.ok(text.includes('**Parts:** Membership payments (feature:payments)'));
+  assert.ok(text.includes('**Zones:** billing'));
+  assert.ok(text.includes('**Critical:** yes. Agos (stakeholder) decides.'));
+  assert.ok(text.includes('**Preview:** none: Railway preview is missing (not granted yet)'));
+  assert.ok(text.includes('**Screenshots:** none: no screenshot tool in the catalog'));
+  assert.ok(text.includes('(`pnpm test`)'));
+  assert.ok(text.includes('Proof for commit abc1234.'));
 });
 
-test('pack - real seed (smoke test)', async () => {
-  const result = await pack(workspaceRoot, 'map-pack');
-  
-  assert.equal(result.schema_version, 3);
-  assert.equal(result.type, 'feature');
-  
-  const data = result.data as any;
-  assert.equal(data.feature.id, 'map-pack');
+test('agents - the block is appended once, replaced in place, and text around it is kept', async () => {
+  const block = agentsBlock('map');
+  const once = upsertAgentsBlock('# Repo\n\nOur rules.\n', block);
+  assert.equal(once, `# Repo\n\nOur rules.\n\n${block}\n`);
+  const edited = once.replace('## AppMap', '## AppMap (old)') + '\nAfter.\n';
+  const again = upsertAgentsBlock(edited, block);
+  assert.equal(again, `# Repo\n\nOur rules.\n\n${block}\n\nAfter.\n`);
+  assert.equal(upsertAgentsBlock(again, block), again);
+
+  const root = variant({ 'CLAUDE.md': '# Bloc\n' });
+  const path = await writeAgentsBlock(root);
+  assert.equal(path, join(root, 'CLAUDE.md'));
+  const written = readFileSync(path, 'utf-8');
+  assert.ok(written.startsWith('# Bloc\n\n' + AGENTS_START) && written.trimEnd().endsWith(AGENTS_END));
 });
 
-test('whoowns - known feature', async () => {
-  const validDir = join(fixturesDir, 'valid');
-  const result = await whoowns(validDir, 'feature:map-pack');
-  
-  assert.ok(!Array.isArray(result), 'Should return single result');
-  const single = result as any;
-  assert.equal(single.subject, 'feature:map-pack');
-  assert.ok(single.ownership, 'Should have ownership');
-  assert.ok(single.criticality, 'Should have criticality');
-  assert.equal(single.criticality.level, 'critical');
+test('validate CLI - warnings exit 0, errors exit 1', () => {
+  const warn = variant({ '.map/zones/billing.yaml': 'id: billing\nkind: package\ntitle: Billing\npaths: [src/lib/billing/**]\n' });
+  const ok = spawnSync('node', [cliPath, 'validate'], { cwd: warn, encoding: 'utf8' });
+  assert.equal(ok.status, 0);
+  assert.ok(ok.stdout.includes('Validation passed with warnings'));
+
+  const bad = variant({ '.map/features/roster.yaml': 'id: roster\nsurface: trainer\ntitle: Roster\nwhat: x\n' });
+  assert.equal(spawnSync('node', [cliPath, 'validate'], { cwd: bad, encoding: 'utf8' }).status, 1);
 });
 
-test('whoowns - infer feature from bare id', async () => {
-  const validDir = join(fixturesDir, 'valid');
-  const result = await whoowns(validDir, 'map-pack');
-  
-  assert.ok(!Array.isArray(result), 'Should return single result');
-  const single = result as any;
-  assert.equal(single.subject, 'feature:map-pack');
-  assert.ok(single.ownership, 'Should have ownership');
-});
-
-test('whoowns - zone query', async () => {
-  const validDir = join(fixturesDir, 'valid');
-  const result = await whoowns(validDir, 'zone:cli');
-  
-  assert.ok(!Array.isArray(result), 'Should return single result');
-  const single = result as any;
-  assert.equal(single.subject, 'zone:cli');
-  assert.ok(single.criticality, 'Should have criticality');
-  assert.equal(single.criticality.level, 'critical');
-});
-
-test('whoowns - surface query', async () => {
-  const validDir = join(fixturesDir, 'valid');
-  const result = await whoowns(validDir, 'surface:cli');
-  
-  assert.ok(!Array.isArray(result), 'Should return single result');
-  const single = result as any;
-  assert.equal(single.subject, 'surface:cli');
-  assert.ok(single.ownership, 'Should have ownership');
-  assert.deepEqual(single.ownership.owners, ['atralice']);
-  assert.ok(single.metadata, 'Should have metadata');
-  assert.equal(single.metadata.title, 'CLI');
-});
-
-test('whoowns - null criticality when absent', async () => {
-  const validDir = join(fixturesDir, 'valid');
-  const result = await whoowns(validDir, 'surface:cli');
-  
-  assert.ok(!Array.isArray(result), 'Should return single result');
-  const single = result as any;
-  assert.equal(single.subject, 'surface:cli');
-  assert.strictEqual(single.criticality, null, 'Should have null criticality when absent');
-});
-
-test('whoowns - unknown subject throws', async () => {
-  const validDir = join(fixturesDir, 'valid');
-  await assert.rejects(
-    async () => await whoowns(validDir, 'feature:nonexistent'),
-    /Subject not found/
-  );
-});
-
-test('whoowns - no subject returns criticals', async () => {
-  const validDir = join(fixturesDir, 'valid');
-  const result = await whoowns(validDir, null);
-  
-  assert.ok(Array.isArray(result), 'Should return array');
-  assert.ok(result.length > 0, 'Should have at least one critical subject');
-  assert.ok(result.every((r: any) => r.criticality?.level === 'critical'), 'All should be critical');
-});
-
-test('whoowns - real seed (smoke test)', async () => {
-  const result = await whoowns(workspaceRoot, 'feature:map-whoowns');
-  
-  assert.ok(!Array.isArray(result), 'Should return single result');
-  const single = result as any;
-  assert.equal(single.subject, 'feature:map-whoowns');
-  assert.ok(single.ownership, 'Should have ownership');
-  assert.ok(single.metadata, 'Should have metadata');
-  assert.equal(single.metadata.title, 'Map WhoOwns');
+test('version - matches package.json', () => {
+  assert.equal(VERSION, JSON.parse(readFileSync(join(cliDir, 'package.json'), 'utf-8')).version);
 });

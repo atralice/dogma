@@ -1,7 +1,8 @@
-import type { AppMap, Feature, Surface, Zone, Decision, OwnershipEntry, CriticalityEntry } from '@appmap/core';
-import { displayFeatureStatus } from '@appmap/core';
+import type { AppMap, Decision, Feature, Surface, Zone } from '@appmap/core';
+import { alwaysAsk, attribution, controlFor, controlLine, deciderLabel, index, person, personName } from '@appmap/core';
 
-export type DisplayStatus = 'in-flight' | 'shipped' | 'parked';
+// View models for the repo pages. The map is a code index: parts are present unless `deprecated`,
+// and deprecated parts are hidden. There is no work status to show.
 
 export interface GlanceView {
   name: string;
@@ -9,347 +10,291 @@ export interface GlanceView {
   totals: {
     surfaces: number;
     features: number;
-    shipped: number;
-    inFlight: number;
-    parked: number;
+    zones: number;
+    /** Present surfaces, features and zones with a critical mark of their own. */
+    critical: number;
+    decisions: number;
     deprecatedHidden: number;
   };
-  inFlight: Array<{
-    id: string;
-    title: string;
-    surfaceId: string;
-    surfaceTitle: string;
-    what: string;
-  }>;
   surfaces: Array<{
     id: string;
     title: string;
     what: string;
-    counts: {
-      total: number;
-      shipped: number;
-      inFlight: number;
-      parked: number;
-    };
+    critical: boolean;
     features: Array<{
       id: string;
       title: string;
       what: string;
-      status: DisplayStatus;
+      critical: boolean;
     }>;
   }>;
   warnings: string[];
+}
+
+/** Whether a part or zone is critical, and what an agent must do before changing it. */
+export interface ControlSummary {
+  critical: boolean;
+  line: string;
 }
 
 export interface SurfaceView {
   id: string;
   title: string;
   what: string;
+  reach?: string;
+  /** Owner names. Empty is normal: no owner yet. */
+  owners: string[];
+  control: ControlSummary;
   features: Array<{
     id: string;
     title: string;
     what: string;
-    status: DisplayStatus;
+    reach?: string;
+    critical: boolean;
     owners: string[];
-    criticality?: 'critical' | 'standard' | 'experimental';
   }>;
+}
+
+export interface DecisionView {
+  id: string;
+  what: string;
+  /** Absent for a confirmation without a reason. */
+  why?: string;
+  /** "Decided by Agos on 2026-10-05" or "Confirmed by Agos on 2026-10-05, recorded by …". */
+  byline: string;
+  scope: string;
+  said?: { lang: string; text: string };
 }
 
 export interface FeatureView {
   id: string;
   title: string;
   what: string;
-  status: DisplayStatus;
+  reach?: string;
+  entry: string[];
   surfaceId: string;
   surfaceTitle: string;
   owners: string[];
-  criticality?: 'critical' | 'standard' | 'experimental';
+  control: ControlSummary;
   zones: Array<{ id: string; title: string }>;
-  dependsOn: string[];
-  decisions: Array<{
-    id: string;
-    chosen: string;
-    rejected: string;
-    whyChosen: string;
-    whyRejected: string;
-  }>;
-  reach?: string;
-  why?: string;
+  /** Decisions scoped to the feature, its surface or its zones. */
+  decisions: DecisionView[];
 }
 
 export interface ZoneView {
   id: string;
   title: string;
-  kind: 'service' | 'package' | 'db' | '3p';
-  paths?: string[];
+  paths: string[];
+  owners: string[];
+  control: ControlSummary;
   usedByFeatures: Array<{
     id: string;
     title: string;
-    status: DisplayStatus;
+    critical: boolean;
     surfaceTitle: string;
   }>;
 }
 
-/**
- * Maps a feature status to a display status using the core helper.
- * - building => in-flight
- * - shipped => shipped
- * - candidate => parked
- * - deprecated => null (hidden)
- * - unknown => parked (with warning)
- */
-export function displayStatus(status: Feature['status'], warnings?: string[]): DisplayStatus | null {
-  if (status === 'deprecated') {
-    return null;
-  }
-  const mapped = displayFeatureStatus(status);
-  if (mapped === status && status !== 'shipped') {
-    // Unknown status
-    if (warnings) {
-      warnings.push(`Unknown status "${status}" mapped to parked`);
-    }
-    return 'parked';
-  }
-  // Convert core format to DisplayStatus format
-  if (mapped === 'in flight') return 'in-flight';
-  if (mapped === 'shipped') return 'shipped';
-  if (mapped === 'parked') return 'parked';
-  return 'parked'; // fallback
+export interface ControlView {
+  developer?: { name: string; role?: string };
+  stakeholder?: { name: string; role?: string };
+  critical: Array<{
+    subject: string;
+    title: string;
+    /** "Agos (stakeholder)", "nobody: off limits to agents". */
+    decides: string;
+    /** "by Agos on 2026-10-05, recorded by …". */
+    attribution: string;
+  }>;
+  alwaysAsk: Array<{ id: string; text: string; isDefault: boolean; attribution?: string }>;
+  /** The tool catalog by name only: never `how` or env names. */
+  tools: Array<{ id: string; name: string; kind: string; mode: string; who: string; status: 'granted' | 'missing' }>;
 }
 
-/** Sort features within a surface: in flight, shipped, parked, then alphabetical by title. */
-function sortFeatures<T extends { title: string; status: DisplayStatus }>(features: T[]): T[] {
-  const statusOrder: Record<DisplayStatus, number> = {
-    'in-flight': 0,
-    'shipped': 1,
-    'parked': 2,
-  };
-  return features.slice().sort((a, b) => {
-    const statusDiff = statusOrder[a.status] - statusOrder[b.status];
-    if (statusDiff !== 0) return statusDiff;
-    return a.title.localeCompare(b.title);
-  });
+const byTitle = <T extends { title: string }>(a: T, b: T) => a.title.localeCompare(b.title);
+
+const ownerNames = (map: AppMap, ids: string[] | undefined) => (ids ?? []).map(id => personName(map, id));
+
+function controlSummary(map: AppMap, subject: string): ControlSummary {
+  const control = controlFor(map, subject);
+  return { critical: control.critical, line: controlLine(map, control) };
+}
+
+/** Present surfaces by id; a deprecated surface hides its features too. */
+function presentSurfaces(map: AppMap): Map<string, Surface> {
+  return new Map(map.surfaces.filter(s => !s.data.deprecated).map(s => [s.data.id, s.data]));
+}
+
+function presentFeature(map: AppMap, featureId: string): Feature | null {
+  const feature = map.features.find(f => f.data.id === featureId)?.data;
+  if (!feature || feature.deprecated || !presentSurfaces(map).has(feature.surface)) return null;
+  return feature;
 }
 
 export function buildGlance(map: AppMap, warnings: string[]): GlanceView {
-  const viewWarnings: string[] = [];
-  
-  // Filter out deprecated surfaces
-  const activeSurfaces = map.surfaces.filter(s => s.data.status !== 'deprecated');
-  const activeSurfaceIds = new Set(activeSurfaces.map(s => s.data.id));
-  
-  // Filter out deprecated features AND features on deprecated surfaces
-  const activeFeatures = map.features.filter(f => 
-    f.data.status !== 'deprecated' && activeSurfaceIds.has(f.data.surface)
-  );
-  
-  // Count deprecated features (including those on deprecated surfaces)
-  const deprecatedCount = map.features.length - activeFeatures.length;
-  
-  // Map features with display status
-  const featuresWithStatus = activeFeatures.map(f => {
-    const status = displayStatus(f.data.status, viewWarnings);
-    return status ? { feature: f, displayStatus: status } : null;
-  }).filter((f): f is { feature: typeof map.features[0]; displayStatus: DisplayStatus } => f !== null);
-  
-  // Count by status
-  const shipped = featuresWithStatus.filter(f => f.displayStatus === 'shipped').length;
-  const inFlight = featuresWithStatus.filter(f => f.displayStatus === 'in-flight').length;
-  const parked = featuresWithStatus.filter(f => f.displayStatus === 'parked').length;
-  
-  // Build in-flight list
-  const inFlightList = featuresWithStatus
-    .filter(f => f.displayStatus === 'in-flight')
-    .map(({ feature }) => {
-      const surface = map.surfaces.find(s => s.data.id === feature.data.surface);
-      return {
-        id: feature.data.id,
-        title: feature.data.title,
-        surfaceId: feature.data.surface,
-        surfaceTitle: surface?.data.title || feature.data.surface,
-        what: feature.data.what,
-      };
-    })
-    .sort((a, b) => a.title.localeCompare(b.title));
-  
-  // Build surface views
-  const surfaceViews = activeSurfaces.map(surface => {
-    const surfaceFeatures = featuresWithStatus
-      .filter(f => f.feature.data.surface === surface.data.id)
-      .map(({ feature, displayStatus }) => ({
-        id: feature.data.id,
-        title: feature.data.title,
-        what: feature.data.what,
-        status: displayStatus,
-      }));
-    
-    const sorted = sortFeatures(surfaceFeatures);
-    
-    return {
-      id: surface.data.id,
-      title: surface.data.title,
-      what: surface.data.what,
-      counts: {
-        total: sorted.length,
-        shipped: sorted.filter(f => f.status === 'shipped').length,
-        inFlight: sorted.filter(f => f.status === 'in-flight').length,
-        parked: sorted.filter(f => f.status === 'parked').length,
-      },
-      features: sorted,
-    };
-  }).sort((a, b) => {
-    // Sort surfaces by feature count descending, then by title ascending
-    const countDiff = b.counts.total - a.counts.total;
-    if (countDiff !== 0) return countDiff;
-    return a.title.localeCompare(b.title);
-  });
-  
+  // `index` already hides deprecated parts and features on deprecated surfaces.
+  const idx = index(map);
+  const features = idx.surfaces.flatMap(s => s.features);
+
+  const present = new Set([
+    ...idx.surfaces.map(s => `surface:${s.surface.id}`),
+    ...features.map(f => `feature:${f.feature.id}`),
+    ...idx.zones.map(z => `zone:${z.zone.id}`),
+  ]);
+  const critical = new Set((map.control.critical ?? []).map(m => m.subject).filter(s => present.has(s)));
+
+  const surfaces = idx.surfaces
+    .map(({ surface, critical, features }) => ({
+      id: surface.id,
+      title: surface.title,
+      what: surface.what,
+      critical,
+      features: features
+        .map(({ feature, critical }) => ({ id: feature.id, title: feature.title, what: feature.what, critical }))
+        .sort(byTitle),
+    }))
+    // Most features first, then by title.
+    .sort((a, b) => b.features.length - a.features.length || byTitle(a, b));
+
   return {
     name: map.config.name,
     description: map.config.description,
     totals: {
-      surfaces: activeSurfaces.length,
-      features: activeFeatures.length,
-      shipped,
-      inFlight,
-      parked,
-      deprecatedHidden: deprecatedCount,
+      surfaces: idx.surfaces.length,
+      features: features.length,
+      zones: idx.zones.length,
+      critical: critical.size,
+      decisions: idx.decisionCount,
+      deprecatedHidden: map.features.length - features.length,
     },
-    inFlight: inFlightList,
-    surfaces: surfaceViews,
-    warnings: [...warnings, ...viewWarnings],
+    surfaces,
+    warnings,
   };
 }
 
-export function buildSurfaceView(
-  map: AppMap,
-  surfaceId: string,
-  criticality: CriticalityEntry[],
-  ownership: OwnershipEntry[]
-): SurfaceView | null {
-  const surface = map.surfaces.find(s => s.data.id === surfaceId);
-  if (!surface || surface.data.status === 'deprecated') return null;
-  
-  const viewWarnings: string[] = [];
+export function buildSurfaceView(map: AppMap, surfaceId: string): SurfaceView | null {
+  const surface = presentSurfaces(map).get(surfaceId);
+  if (!surface) return null;
+
   const features = map.features
-    .filter(f => f.data.surface === surfaceId && f.data.status !== 'deprecated')
-    .map(f => {
-      const status = displayStatus(f.data.status, viewWarnings);
-      if (!status) return null;
-      
-      const crit = criticality.find(c => c.subject === `feature:${f.data.id}`);
-      const ownershipEntry = ownership?.find(o => o.subject === `feature:${f.data.id}`);
-      const owners = ownershipEntry ? ownershipEntry.owners : f.data.owners;
-      
-      return {
-        id: f.data.id,
-        title: f.data.title,
-        what: f.data.what,
-        status,
-        owners,
-        criticality: crit?.level,
-      };
-    })
-    .filter((f): f is NonNullable<typeof f> => f !== null);
-  
+    .map(f => f.data)
+    .filter(f => f.surface === surfaceId && !f.deprecated)
+    .map(f => ({
+      id: f.id,
+      title: f.title,
+      what: f.what,
+      reach: f.reach,
+      critical: controlFor(map, `feature:${f.id}`).critical,
+      owners: ownerNames(map, f.owners),
+    }))
+    .sort(byTitle);
+
   return {
-    id: surface.data.id,
-    title: surface.data.title,
-    what: surface.data.what,
-    features: sortFeatures(features),
+    id: surface.id,
+    title: surface.title,
+    what: surface.what,
+    reach: surface.reach,
+    owners: ownerNames(map, surface.owners),
+    control: controlSummary(map, `surface:${surface.id}`),
+    features,
   };
 }
 
-export function buildFeatureView(
-  map: AppMap,
-  featureId: string,
-  ownership: OwnershipEntry[],
-  criticality: CriticalityEntry[],
-  decisions: Decision[]
-): FeatureView | null {
-  const feature = map.features.find(f => f.data.id === featureId);
-  if (!feature || feature.data.status === 'deprecated') return null;
-  
-  const viewWarnings: string[] = [];
-  const status = displayStatus(feature.data.status, viewWarnings);
-  if (!status) return null;
-  
-  const surface = map.surfaces.find(s => s.data.id === feature.data.surface);
-  const crit = criticality.find(c => c.subject === `feature:${featureId}`);
-  
-  // Resolve owners: first from ownership.yaml, then fall back to feature file
-  const ownershipEntry = ownership.find(o => o.subject === `feature:${featureId}`);
-  const owners = ownershipEntry ? ownershipEntry.owners : feature.data.owners;
-  
-  const featureZones = feature.data.zones || [];
-  const zones = featureZones
-    .map(zoneId => {
-      const zone = map.zones.find(z => z.data.id === zoneId);
-      return zone ? { id: zone.data.id, title: zone.data.title } : null;
-    })
-    .filter((z): z is { id: string; title: string } => z !== null);
-  
-  // Filter decisions by subjects containing feature:{id}
-  const featureDecisions = decisions
-    .filter(d => d.subjects.includes(`feature:${featureId}`))
-    .map(d => ({
-      id: d.id,
-      chosen: d.chosen,
-      rejected: d.rejected,
-      whyChosen: d.why_chosen,
-      whyRejected: d.why_rejected,
-    }));
-  
+function decisionView(map: AppMap, d: Decision): DecisionView {
+  const by = attribution(map, { by: d.who, at: d.when, recorded_by: d.recorded_by });
+  return { id: d.id, what: d.what, why: d.why, byline: `${d.why ? 'Decided' : 'Confirmed'} ${by}`, scope: d.scope, said: d.said };
+}
+
+export function buildFeatureView(map: AppMap, featureId: string): FeatureView | null {
+  const feature = presentFeature(map, featureId);
+  if (!feature) return null;
+
+  const surface = map.surfaces.find(s => s.data.id === feature.surface);
+  const zones = (feature.zones ?? [])
+    .map(id => map.zones.find(z => z.data.id === id)?.data)
+    .filter((z): z is Zone => z !== undefined)
+    .map(z => ({ id: z.id, title: z.title }));
+
+  const scopes = new Set([`feature:${feature.id}`, `surface:${feature.surface}`, ...zones.map(z => `zone:${z.id}`)]);
+  const decisions = map.decisions.map(d => d.data).filter(d => scopes.has(d.scope)).map(d => decisionView(map, d));
+
   return {
-    id: feature.data.id,
-    title: feature.data.title,
-    what: feature.data.what,
-    status,
-    surfaceId: feature.data.surface,
-    surfaceTitle: surface?.data.title || feature.data.surface,
-    owners,
-    criticality: crit?.level,
+    id: feature.id,
+    title: feature.title,
+    what: feature.what,
+    reach: feature.reach,
+    entry: feature.entry ?? [],
+    surfaceId: feature.surface,
+    surfaceTitle: surface?.data.title || feature.surface,
+    owners: ownerNames(map, feature.owners),
+    control: controlSummary(map, `feature:${feature.id}`),
     zones,
-    dependsOn: feature.data.depends_on || [],
-    decisions: featureDecisions,
-    why: feature.data.why,
+    decisions,
   };
 }
 
 export function buildZoneView(map: AppMap, zoneId: string): ZoneView | null {
-  const zone = map.zones.find(z => z.data.id === zoneId);
+  const zone = map.zones.find(z => z.data.id === zoneId)?.data;
   if (!zone) return null;
-  
-  const viewWarnings: string[] = [];
+
+  const surfaces = presentSurfaces(map);
   const usedByFeatures = map.features
-    .filter(f => {
-      if (!f.data.zones?.includes(zoneId)) return false;
-      if (f.data.status === 'deprecated') return false;
-      const surface = map.surfaces.find(s => s.data.id === f.data.surface);
-      if (surface?.data.status === 'deprecated') return false;
-      return true;
-    })
-    .map(f => {
-      const status = displayStatus(f.data.status, viewWarnings);
-      if (!status) return null;
-      
-      const surface = map.surfaces.find(s => s.data.id === f.data.surface);
-      
-      return {
-        id: f.data.id,
-        title: f.data.title,
-        status,
-        surfaceTitle: surface?.data.title || f.data.surface,
-      };
-    })
-    .filter((f): f is NonNullable<typeof f> => f !== null)
-    .sort((a, b) => a.title.localeCompare(b.title));
-  
+    .map(f => f.data)
+    .filter(f => f.zones?.includes(zoneId) && !f.deprecated && surfaces.has(f.surface))
+    .map(f => ({
+      id: f.id,
+      title: f.title,
+      critical: controlFor(map, `feature:${f.id}`).critical,
+      surfaceTitle: surfaces.get(f.surface)!.title,
+    }))
+    .sort(byTitle);
+
   return {
-    id: zone.data.id,
-    title: zone.data.title,
-    kind: zone.data.kind,
-    paths: zone.data.paths,
+    id: zone.id,
+    title: zone.title,
+    paths: zone.paths ?? [],
+    owners: ownerNames(map, zone.owners),
+    control: controlSummary(map, `zone:${zone.id}`),
     usedByFeatures,
+  };
+}
+
+function subjectTitle(map: AppMap, subject: string): string {
+  const [kind, id] = subject.split(':', 2);
+  const items = kind === 'feature' ? map.features : kind === 'surface' ? map.surfaces : kind === 'zone' ? map.zones : [];
+  return items.find(i => i.data.id === id)?.data.title ?? id ?? subject;
+}
+
+function personView(map: AppMap, id: string | undefined) {
+  if (!id) return undefined;
+  const p = person(map, id);
+  return { name: p?.name ?? id, role: p?.role };
+}
+
+export function buildControlView(map: AppMap): ControlView {
+  const control = map.control;
+  return {
+    developer: personView(map, control.developer),
+    stakeholder: personView(map, control.stakeholder),
+    critical: (control.critical ?? []).map(m => ({
+      subject: m.subject,
+      title: subjectTitle(map, m.subject),
+      decides: deciderLabel(map, m.decides),
+      attribution: attribution(map, m),
+    })),
+    alwaysAsk: alwaysAsk(map).map(a => ({
+      id: a.id,
+      text: a.text,
+      isDefault: a.default === true,
+      attribution: a.default ? undefined : attribution(map, a),
+    })),
+    tools: (map.tools.tools ?? []).map(t => ({
+      id: t.id,
+      name: t.name,
+      kind: t.kind,
+      mode: t.mode,
+      who: t.who === 'agents' ? 'Agents' : 'Developer only',
+      status: t.status,
+    })),
   };
 }

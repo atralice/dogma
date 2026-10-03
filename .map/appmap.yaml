@@ -1,9 +1,8 @@
-# AppMap workspace meta
-schema_version: 3
+schema_version: 4
 name: appmap
 github: atralice/appmap
-modes:
-  - eng
-  - product
-  - dashboard
-description: Map your product surfaces, features and technical architecture in git-tracked YAML files
+description: Guides coding agents on a project, and keeps the app's owners in control without reading code.
+people:
+  - id: antonio
+    name: Antonio Tralice
+    role: Developer and product owner

@@ -1,4 +1,5 @@
 import { Callout } from '@appmap/ui';
+import { ONBOARD_PROMPT } from '@appmap/core';
 import { loadRepoView } from '@/lib/repo-view';
 import { mapStatus } from '@/lib/map-status';
 import EmptyMapState from './EmptyMapState';
@@ -12,7 +13,7 @@ export default async function RepoPage({ params }: { params: Promise<{ owner: st
 
   const status = mapStatus(map);
   if (status.kind === 'missing') {
-    return <EmptyMapState owner={owner} repo={repo} />;
+    return <EmptyMapState owner={owner} repo={repo} prompt={ONBOARD_PROMPT} />;
   }
   if (status.kind === 'error') {
     return (

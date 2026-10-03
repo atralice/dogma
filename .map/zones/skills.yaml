@@ -1,0 +1,3 @@
+id: skills
+title: Agent skills
+paths: [skills/**, .claude/skills/**]

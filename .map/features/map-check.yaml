@@ -1,0 +1,8 @@
+id: map-check
+surface: cli
+title: Map Check
+what: Tells an agent what to do before it changes files. The answer is go, ask, or refuse.
+reach: Run `map check <file>...`.
+entry: [packages/core/src/control.ts]
+zones: [cli, core]
+owners: [antonio]

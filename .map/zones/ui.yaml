@@ -1,6 +1,3 @@
 id: ui
-kind: package
 title: UI components
-paths:
-  - ui/**
-deps: []
+paths: [ui/**]

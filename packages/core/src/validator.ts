@@ -1,71 +1,111 @@
-import type { AppMap, VirtualFS } from './types.js';
-
-const VALID_FEATURE_STATUS = ['candidate', 'building', 'shipped', 'deprecated'];
-const VALID_SURFACE_STATUS = ['active', 'planned', 'deprecated'];
-const VALID_ZONE_KIND = ['service', 'package', 'db', '3p'];
-const VALID_DECISION_STATUS = ['confirmed', 'inferred', 'superseded'];
-const VALID_CRITICALITY_LEVEL = ['critical', 'standard', 'experimental'];
-
-function check(
-  errors: string[],
-  file: string,
-  field: string,
-  condition: boolean,
-  message: string
-): void {
-  if (!condition) {
-    errors.push(`${file} [${field}]: ${message}`);
-  }
-}
-
-function checkEnum<T>(
-  errors: string[],
-  file: string,
-  field: string,
-  value: T | undefined,
-  validValues: readonly T[],
-  required: boolean = false
-): void {
-  if (required && !value) {
-    check(errors, file, field, false, 'missing required field');
-  } else if (value && !validValues.includes(value)) {
-    check(errors, file, field, false, `invalid value "${value}", expected one of: ${validValues.join(', ')}`);
-  }
-}
+import type { AppMap } from './types.js';
+import { DECIDERS, SCHEMA_VERSION, TOOL_KINDS, TOOL_MODES, TOOL_STATUSES, TOOL_USERS } from './types.js';
+import { DEFAULT_ALWAYS_ASK } from './control.js';
+import { globMatcher, pathExists, unmappedFiles } from './paths.js';
+import { ENV_NAME, findCredentials } from './secrets.js';
+import { steWarnings } from './ste.js';
 
 export interface ValidationResult {
   errors: string[];
   warnings: string[];
+  /** Code files no zone or entry points to. Empty when no file list was given. */
+  unmapped: string[];
 }
 
-export async function validate(map: AppMap, fs: VirtualFS, basePath: string = ''): Promise<ValidationResult> {
+export interface ValidateOptions {
+  /** Repo-relative paths of every file in the repo. Without it, pointer and drift checks are skipped. */
+  files?: readonly string[];
+}
+
+// Fields each kind accepts. Anything else is a warning, with a hint for fields that v3 had.
+const FIELDS: Record<string, readonly string[]> = {
+  surfaces: ['id', 'title', 'what', 'reach', 'entry', 'owners', 'deprecated'],
+  features: ['id', 'surface', 'title', 'what', 'reach', 'entry', 'zones', 'owners', 'deprecated'],
+  zones: ['id', 'title', 'paths', 'deps', 'owners'],
+  decisions: ['id', 'what', 'why', 'who', 'when', 'scope', 'recorded_by', 'said'],
+};
+const V3_HINTS: Record<string, string> = {
+  status: 'v4 stores no work status: remove it, or set `deprecated: true`',
+  kind: 'v4 zones have no kind: remove it',
+  depends_on: 'v4 drops feature dependencies: remove it',
+  journey: 'use `reach` for how a user gets there',
+  why: 'the map holds no reasons outside decisions: record a decision with who and when',
+  subjects: 'use `scope`',
+};
+
+const DATE = /^\d{4}-\d{2}-\d{2}$/;
+const isDate = (v: unknown) => typeof v === 'string' && DATE.test(v) && !Number.isNaN(Date.parse(v));
+const isText = (v: unknown) => typeof v === 'string' && v.trim() !== '';
+
+export function validate(map: AppMap, options: ValidateOptions = {}): ValidationResult {
   const errors: string[] = [];
   const warnings: string[] = [];
-  
+  const err = (file: string, field: string, msg: string) => errors.push(`${file} [${field}]: ${msg}`);
+  const warn = (file: string, field: string, msg: string) => warnings.push(`${file} [${field}]: ${msg}`);
+  const files = options.files;
+
   errors.push(...map.errors.map(e => `${e.file}: ${e.error}`));
-  
+
   const config = map.config;
-  
-  check(errors, '.map/appmap.yaml', 'schema_version', !!config.schema_version, 'missing required field');
-  if (config.schema_version && config.schema_version !== 3) {
-    check(errors, '.map/appmap.yaml', 'schema_version', false, `expected 3, got ${config.schema_version}`);
+  if (config.schema_version === 3) {
+    err('appmap.yaml', 'schema_version', 'this is a schema v3 map. Migrate it to v4: see "Migrating from v3" in docs/SCHEMA.md');
+    return { errors, warnings, unmapped: [] };
   }
-  check(errors, '.map/appmap.yaml', 'name', !!config.name, 'missing required field');
-  
+  if (config.schema_version !== SCHEMA_VERSION) {
+    err('appmap.yaml', 'schema_version', `expected ${SCHEMA_VERSION}, got ${config.schema_version ?? 'nothing'}`);
+  }
+  if (!isText(config.name)) err('appmap.yaml', 'name', 'missing required field');
   if (config.description !== undefined) {
-    if (typeof config.description !== 'string' || config.description.trim() === '') {
-      check(errors, '.map/appmap.yaml', 'description', false, 'must be a non-empty string');
-    } else if (config.description.length > 160) {
-      warnings.push('.map/appmap.yaml [description]: longer than 160 characters (should be one sentence)');
-    }
+    if (!isText(config.description)) err('appmap.yaml', 'description', 'must be a non-empty string');
+    else if (config.description.length > 160) warn('appmap.yaml', 'description', 'longer than 160 characters (should be one sentence)');
   }
+
+  const people = new Set<string>();
+  for (const [i, p] of (config.people ?? []).entries()) {
+    const field = `people[${i}]`;
+    if (!isText(p?.id)) err('appmap.yaml', field, 'missing id');
+    else if (people.has(p.id)) err('appmap.yaml', field, `duplicate person "${p.id}"`);
+    else people.add(p.id);
+    if (!isText(p?.name)) err('appmap.yaml', field, 'missing name');
+  }
+  const checkPerson = (file: string, field: string, id: unknown, required = true) => {
+    if (id === undefined || id === null) {
+      if (required) err(file, field, 'missing required field');
+    } else if (typeof id !== 'string' || !people.has(id)) {
+      err(file, field, `unknown person "${String(id)}" (add them to people in appmap.yaml)`);
+    }
+  };
+  const checkOwners = (file: string, owners: unknown) => {
+    if (owners === undefined) return;
+    if (!Array.isArray(owners)) return err(file, 'owners', 'expected a list of person ids');
+    owners.forEach((o, i) => checkPerson(file, `owners[${i}]`, o));
+  };
+  const checkFields = (kind: string, file: string, data: object) => {
+    for (const key of Object.keys(data)) {
+      if (!FIELDS[kind].includes(key)) warn(file, key, `unknown field${V3_HINTS[key] ? `: ${V3_HINTS[key]}` : ''}`);
+    }
+  };
+  const checkSte = (file: string, field: string, text: unknown) => {
+    if (typeof text === 'string') for (const w of steWarnings(text)) warn(file, field, w);
+  };
+  const checkEntry = (file: string, entry: unknown, required: boolean) => {
+    if (entry === undefined || (Array.isArray(entry) && entry.length === 0)) {
+      if (required) err(file, 'entry', 'missing: point to where it starts in the code');
+      return;
+    }
+    if (!Array.isArray(entry)) return err(file, 'entry', 'expected a list of paths');
+    for (const p of entry) {
+      if (typeof p !== 'string' || /[*?{}]/.test(p)) err(file, 'entry', `"${String(p)}" must be a plain file or directory path`);
+      else if (files && !pathExists(files, p)) err(file, 'entry', `"${p}" does not exist (drift: update or remove the pointer)`);
+    }
+  };
 
   /** id → file of the first item with that id; reports missing and duplicate ids. */
   const collectIds = (items: ReadonlyArray<{ file: string; data: { id: string } }>) => {
     const ids = new Map<string, string>();
     for (const { file, data } of items) {
-      if (!data.id) check(errors, file, 'id', false, 'missing required field');
-      else if (ids.has(data.id)) check(errors, file, 'id', false, `duplicate id "${data.id}" (also in ${ids.get(data.id)})`);
+      if (!data.id) err(file, 'id', 'missing required field');
+      else if (ids.has(data.id)) err(file, 'id', `duplicate id "${data.id}" (also in ${ids.get(data.id)})`);
       else ids.set(data.id, file);
     }
     return ids;
@@ -75,144 +115,141 @@ export async function validate(map: AppMap, fs: VirtualFS, basePath: string = ''
   const zoneIds = collectIds(map.zones);
   collectIds(map.decisions);
 
-  for (const { file, data: surface } of map.surfaces) {
-    check(errors, file, 'title', !!surface.title, 'missing required field');
-    check(errors, file, 'what', !!surface.what, 'missing required field');
-    check(errors, file, 'owners', !!surface.owners && surface.owners.length > 0, 'missing required field or empty');
-    checkEnum(errors, file, 'status', surface.status, VALID_SURFACE_STATUS);
+  /** `surface:x`, `feature:x` or `zone:x` that exists; returns an error message or null. */
+  const subjectError = (subject: unknown): string | null => {
+    const m = typeof subject === 'string' ? subject.match(/^(surface|feature|zone):(.+)$/) : null;
+    if (!m) return `invalid subject "${String(subject)}", expected surface:<id>, feature:<id> or zone:<id>`;
+    const ids = m[1] === 'surface' ? surfaceIds : m[1] === 'feature' ? featureIds : zoneIds;
+    return ids.has(m[2]) ? null : `unknown ${m[1]} "${m[2]}"`;
+  };
+
+  for (const { file, data: s } of map.surfaces) {
+    checkFields('surfaces', file, s);
+    if (!isText(s.title)) err(file, 'title', 'missing required field');
+    if (!isText(s.what)) err(file, 'what', 'missing required field');
+    if (!s.deprecated && !isText(s.reach)) warn(file, 'reach', 'missing: say how a user gets there');
+    checkEntry(file, s.entry, false);
+    checkOwners(file, s.owners);
+    checkSte(file, 'what', s.what);
+    checkSte(file, 'reach', s.reach);
   }
 
-  for (const { file, data: feature } of map.features) {
-    check(errors, file, 'surface', !!feature.surface, 'missing required field');
-    if (feature.surface && !surfaceIds.has(feature.surface)) {
-      check(errors, file, 'surface', false, `references unknown surface "${feature.surface}"`);
+  for (const { file, data: f } of map.features) {
+    checkFields('features', file, f);
+    if (!isText(f.surface)) err(file, 'surface', 'missing required field');
+    else if (!surfaceIds.has(f.surface)) err(file, 'surface', `unknown surface "${f.surface}"`);
+    if (!isText(f.title)) err(file, 'title', 'missing required field');
+    if (!isText(f.what)) err(file, 'what', 'missing required field');
+    if (f.deprecated !== undefined && typeof f.deprecated !== 'boolean') err(file, 'deprecated', 'must be true or false');
+    if (!f.deprecated && !isText(f.reach)) err(file, 'reach', 'missing: say how a user gets there');
+    checkEntry(file, f.entry, !f.deprecated);
+    if (f.zones !== undefined) {
+      if (!Array.isArray(f.zones)) err(file, 'zones', 'expected a list of zone ids');
+      else for (const z of f.zones) if (!zoneIds.has(z)) err(file, 'zones', `unknown zone "${z}"`);
     }
-    check(errors, file, 'title', !!feature.title, 'missing required field');
-    check(errors, file, 'what', !!feature.what, 'missing required field');
-    checkEnum(errors, file, 'status', feature.status, VALID_FEATURE_STATUS, true);
-    check(errors, file, 'owners', !!feature.owners && feature.owners.length > 0, 'missing required field or empty');
-    
-    if (feature.zones) {
-      for (const zoneId of feature.zones) {
-        if (!zoneIds.has(zoneId)) {
-          check(errors, file, 'zones', false, `references unknown zone "${zoneId}"`);
-        }
-      }
-    }
-    if (feature.depends_on) {
-      for (const depId of feature.depends_on) {
-        if (!featureIds.has(depId)) {
-          check(errors, file, 'depends_on', false, `references unknown feature "${depId}"`);
-        }
-      }
-    }
+    checkOwners(file, f.owners);
+    checkSte(file, 'what', f.what);
+    checkSte(file, 'reach', f.reach);
   }
 
-  for (const { file, data: zone } of map.zones) {
-    checkEnum(errors, file, 'kind', zone.kind, VALID_ZONE_KIND, true);
-    check(errors, file, 'title', !!zone.title, 'missing required field');
-    
-    if (zone.deps) {
-      for (const depId of zone.deps) {
-        if (!zoneIds.has(depId)) {
-          check(errors, file, 'deps', false, `references unknown zone "${depId}"`);
-        }
+  for (const { file, data: z } of map.zones) {
+    checkFields('zones', file, z);
+    if (!isText(z.title)) err(file, 'title', 'missing required field');
+    if (!Array.isArray(z.paths) || z.paths.length === 0) err(file, 'paths', 'missing: list the globs this zone covers');
+    else if (files) {
+      for (const g of z.paths) {
+        if (!files.some(globMatcher(g))) err(file, 'paths', `"${g}" matches no file (drift: update or remove the pointer)`);
       }
     }
-  }
-
-  for (const { file, data: decision } of map.decisions) {
-    check(errors, file, 'subjects', !!decision.subjects && decision.subjects.length > 0, 'missing required field or empty');
-    if (decision.subjects) {
-      for (const subject of decision.subjects) {
-        const subjectError = await validateSubject(subject, surfaceIds, featureIds, zoneIds, fs, basePath);
-        if (subjectError) {
-          check(errors, file, 'subjects', false, subjectError);
-        }
-      }
+    if (z.deps !== undefined) {
+      if (!Array.isArray(z.deps)) err(file, 'deps', 'expected a list of zone ids');
+      else for (const d of z.deps) if (!zoneIds.has(d)) err(file, 'deps', `unknown zone "${d}"`);
     }
-    checkEnum(errors, file, 'status', decision.status, VALID_DECISION_STATUS, true);
-    check(errors, file, 'chosen', !!decision.chosen, 'missing required field');
-    check(errors, file, 'rejected', !!decision.rejected, 'missing required field');
-    check(errors, file, 'why_chosen', !!decision.why_chosen, 'missing required field');
-    check(errors, file, 'why_rejected', !!decision.why_rejected, 'missing required field');
+    checkOwners(file, z.owners);
   }
 
-  for (const entry of map.ownership) {
-    if (!entry.subject) {
-      errors.push('ownership.yaml: entry missing [subject] field');
+  const control = map.control;
+  // Only the global owner confirms app-wide decisions: the stakeholder, or the developer when there is none.
+  const globalOwner = control.stakeholder ?? control.developer;
+  for (const { file, data: d } of map.decisions) {
+    checkFields('decisions', file, d);
+    if (!isText(d.what)) err(file, 'what', 'missing required field');
+    checkPerson(file, 'who', d.who);
+    if (!isDate(d.when)) err(file, 'when', 'missing or not a YYYY-MM-DD date');
+    checkPerson(file, 'recorded_by', d.recorded_by, false);
+    if (d.scope === 'global') {
+      if (globalOwner && d.who !== globalOwner) err(file, 'who', `only the global owner (${globalOwner}) confirms global decisions`);
     } else {
-      const subjectError = await validateSubject(entry.subject, surfaceIds, featureIds, zoneIds, fs, basePath);
-      if (subjectError) {
-        errors.push(`ownership.yaml [subject="${entry.subject}"]: ${subjectError}`);
-      }
+      const e = d.scope === undefined ? 'missing required field' : subjectError(d.scope);
+      if (e) err(file, 'scope', e === 'missing required field' ? e : `${e} (or use "global")`);
     }
-    if (!entry.owners || entry.owners.length === 0) {
-      errors.push(`ownership.yaml [subject="${entry.subject}"] [owners]: missing or empty`);
+    if (d.said !== undefined && (!isText(d.said?.lang) || !isText(d.said?.text))) err(file, 'said', 'needs lang and text');
+    if (d.why !== undefined && !isText(d.why)) err(file, 'why', 'must be text, or leave it out for a confirmation');
+    checkSte(file, 'what', d.what);
+    checkSte(file, 'why', d.why);
+  }
+
+  if (!control.developer && !control.critical?.length && !control.always_ask?.length) {
+    warnings.push('control.yaml: no control recorded yet. Run the first round of control (onboarding step 4)');
+  } else {
+    checkPerson('control.yaml', 'developer', control.developer);
+    checkPerson('control.yaml', 'stakeholder', control.stakeholder, false);
+  }
+  const marked = new Set<string>();
+  for (const [i, m] of (control.critical ?? []).entries()) {
+    const field = `critical[${i}]`;
+    const e = subjectError(m?.subject);
+    if (e) err('control.yaml', field, e);
+    else if (marked.has(m.subject)) err('control.yaml', field, `"${m.subject}" is marked twice`);
+    else marked.add(m.subject);
+    if (!DECIDERS.includes(m?.decides)) err('control.yaml', `${field}.decides`, `expected one of: ${DECIDERS.join(', ')}`);
+    if (m?.decides === 'stakeholder' && !control.stakeholder) err('control.yaml', `${field}.decides`, 'no stakeholder recorded in control.yaml');
+    checkPerson('control.yaml', `${field}.by`, m?.by);
+    checkPerson('control.yaml', `${field}.recorded_by`, m?.recorded_by, false);
+    if (!isDate(m?.at)) err('control.yaml', `${field}.at`, 'missing or not a YYYY-MM-DD date');
+  }
+  const askIds = new Set<string>(DEFAULT_ALWAYS_ASK.map(a => a.id));
+  for (const [i, a] of (control.always_ask ?? []).entries()) {
+    const field = `always_ask[${i}]`;
+    if (!isText(a?.id)) err('control.yaml', field, 'missing id');
+    else if (DEFAULT_ALWAYS_ASK.some(d => d.id === a.id)) err('control.yaml', field, `"${a.id}" is a built-in item; it is always on and can't be changed`);
+    else if (askIds.has(a.id)) err('control.yaml', field, `duplicate id "${a.id}"`);
+    else askIds.add(a.id);
+    if (!isText(a?.text)) err('control.yaml', `${field}.text`, 'missing required field');
+    checkPerson('control.yaml', `${field}.by`, a?.by);
+    checkPerson('control.yaml', `${field}.recorded_by`, a?.recorded_by, false);
+    if (!isDate(a?.at)) err('control.yaml', `${field}.at`, 'missing or not a YYYY-MM-DD date');
+    checkSte('control.yaml', `${field}.text`, a?.text);
+  }
+
+  const toolIds = new Set<string>();
+  for (const [i, t] of (map.tools.tools ?? []).entries()) {
+    const field = `tools[${i}]`;
+    if (!isText(t?.id)) err('tools.yaml', field, 'missing id');
+    else if (toolIds.has(t.id)) err('tools.yaml', field, `duplicate id "${t.id}"`);
+    else toolIds.add(t.id);
+    for (const key of ['name', 'reaches', 'how'] as const) if (!isText(t?.[key])) err('tools.yaml', `${field}.${key}`, 'missing required field');
+    const enums = [['kind', TOOL_KINDS], ['mode', TOOL_MODES], ['who', TOOL_USERS], ['status', TOOL_STATUSES]] as const;
+    for (const [key, values] of enums) {
+      if (!(values as readonly unknown[]).includes(t?.[key])) err('tools.yaml', `${field}.${key}`, `expected one of: ${values.join(', ')}`);
+    }
+    if (t?.env !== undefined) {
+      if (!Array.isArray(t.env)) err('tools.yaml', `${field}.env`, 'expected a list of variable names');
+      else for (const v of t.env) if (typeof v !== 'string' || !ENV_NAME.test(v)) err('tools.yaml', `${field}.env`, `"${String(v)}" is not a variable name (names only, never values)`);
+    }
+    checkPerson('tools.yaml', `${field}.granted_by`, t?.granted_by, false);
+    if (t?.granted_at !== undefined && !isDate(t.granted_at)) err('tools.yaml', `${field}.granted_at`, 'not a YYYY-MM-DD date');
+  }
+  const proof = map.tools.proof;
+  for (const key of ['preview', 'screenshots'] as const) {
+    if (proof?.[key] !== undefined && !toolIds.has(proof[key]!)) err('tools.yaml', `proof.${key}`, `unknown tool "${proof[key]}"`);
+  }
+
+  for (const { file, data } of map.raw) {
+    for (const c of findCredentials(data)) {
+      err(file, c.path || 'value', `looks like ${c.kind}. Record environment variable names only, never values`);
     }
   }
 
-  for (const entry of map.criticality) {
-    if (!entry.subject) {
-      errors.push('criticality.yaml: entry missing [subject] field');
-    } else {
-      const subjectError = await validateSubject(entry.subject, surfaceIds, featureIds, zoneIds, fs, basePath);
-      if (subjectError) {
-        errors.push(`criticality.yaml [subject="${entry.subject}"]: ${subjectError}`);
-      }
-    }
-    if (!entry.level) {
-      errors.push(`criticality.yaml [subject="${entry.subject}"] [level]: missing`);
-    } else if (!VALID_CRITICALITY_LEVEL.includes(entry.level)) {
-      errors.push(`criticality.yaml [subject="${entry.subject}"] [level]: invalid value "${entry.level}", expected one of: ${VALID_CRITICALITY_LEVEL.join(', ')}`);
-    }
-  }
-
-  return { errors, warnings };
-}
-
-async function validateSubject(
-  subject: string,
-  surfaceIds: Map<string, string>,
-  featureIds: Map<string, string>,
-  zoneIds: Map<string, string>,
-  fs: VirtualFS,
-  basePath: string
-): Promise<string | null> {
-  if (subject === 'workspace') {
-    return null;
-  }
-
-  const match = subject.match(/^(feature|surface|zone|pattern):(.+)$/);
-  if (!match) {
-    return `invalid subject format "${subject}", expected "type:id" or "workspace"`;
-  }
-
-  const [, type, id] = match;
-
-  switch (type) {
-    case 'feature':
-      if (!featureIds.has(id)) {
-        return `references unknown feature "${id}"`;
-      }
-      break;
-    case 'surface':
-      if (!surfaceIds.has(id)) {
-        return `references unknown surface "${id}"`;
-      }
-      break;
-    case 'zone':
-      if (!zoneIds.has(id)) {
-        return `references unknown zone "${id}"`;
-      }
-      break;
-    case 'pattern':
-      const patternPath = basePath ? `${basePath}/patterns/${id}.md` : `patterns/${id}.md`;
-      if (!(await fs.exists(patternPath))) {
-        return `references unknown pattern "${id}" (.map/patterns/${id}.md not found)`;
-      }
-      break;
-  }
-
-  return null;
+  return { errors, warnings, unmapped: files ? unmappedFiles(map, files) : [] };
 }

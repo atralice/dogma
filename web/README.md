@@ -8,7 +8,7 @@ Read-only web interface for AppMap with GitHub App least-privilege access.
 - **Auth:** GitHub App (Contents:Read) OR OAuth fallback
 - **Data:** Loads `.map/` from default branch via GitHub Contents API
 - **Cache:** In-memory MapModel with 5-minute TTL, keyed by `owner/repo@sha`
-- **Core:** Shared `@appmap/core` package (types, loader, pack, whoowns, validate, formatters)
+- **Core:** Shared `@appmap/core` package (types, loader, pack, control, validate, formatters)
 
 ## Authentication Modes
 
@@ -32,12 +32,11 @@ Classic OAuth with `repo` scope:
 
 - `/` — Pick repo (GitHub App installations OR repos with `.map/appmap.yaml`)
 - `/r/:owner/:repo` — Map home with three lens tabs:
-  - **Product:** Surfaces → Features (critical badge from criticality.yaml)
+  - **Product:** Surfaces → Features (critical badge from `control.yaml`)
   - **Implementation:** Zones
-  - **Control:** Ownership + criticality lists (criticals first)
-- **Empty-state:** When `.map/appmap.yaml` missing → Install Map UI with seed commands
+  - **Control:** Developer and stakeholder, critical marks, always-ask list, tool catalog (names only)
+- **Empty-state:** When `.map/appmap.yaml` missing → the one onboarding prompt to paste into an agent
 - Feature detail with **Copy pack** (Markdown primary / JSON secondary)
-- Subject/whoowns view with **Copy whoowns**
 
 ## Setup
 
@@ -142,8 +141,8 @@ Never commit secrets. All sensitive values live in Railway environment variables
 When `/r/:owner/:repo` and `.map/appmap.yaml` missing:
 
 - Show **Install Map** empty-state (don't invent objects)
-- Provide copyable CLI seed commands (schema v3)
-- After `git push`, **Refresh** button reloads dashboard
+- Provide the copyable onboarding prompt (`ONBOARD_PROMPT` from `@appmap/core`)
+- After the agent pushes the map, **Refresh** reloads the dashboard
 - Web never writes to git
 
 ## Dogfooding

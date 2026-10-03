@@ -1,47 +1,47 @@
 #!/usr/bin/env node
 
-import { readFileSync } from 'fs';
-import { join, dirname } from 'path';
-import { fileURLToPath } from 'url';
-import { validate, pack, whoowns } from './cli-adapter.js';
-
-const __dirname = dirname(fileURLToPath(import.meta.url));
-const packageJsonPath = join(__dirname, '..', 'package.json');
-const packageJson = JSON.parse(readFileSync(packageJsonPath, 'utf-8'));
-const VERSION = packageJson.version;
+import { agentsBlock, formatCheck, formatIndex, formatPack, summarizeByDir, DEFAULT_CLI, SCHEMA_VERSION } from '@appmap/core';
+import { validate, pack, check, proof, writeAgentsBlock } from './cli-adapter.js';
+import { VERSION } from './version.js';
 
 function printHelp() {
   console.log(`
-AppMap CLI v${VERSION} - Schema v3
+AppMap CLI v${VERSION} - Schema v${SCHEMA_VERSION}
 
 Usage:
-  map validate              Validate .map/ schema
-  map pack [target]         Pack feature or surface
-  map whoowns [subject]     Show ownership and criticality for a subject
-  map --help               Show this help
-  map --version            Show version
+  map validate [--json]              Check .map/: fields, pointers, drift, control, tools, credentials
+  map pack [target] [--json]         One part or zone: code, control, always-ask, tools, proof, decisions
+                                     With no target: every part and zone, one line each
+  map check <file>... [--json]       Before a change: GO, ASK (stop and ask the developer) or REFUSE
+  map proof <target>... [--commit <sha>]
+                                     A proof bundle template for a change to these parts
+  map agents [--write] [--file <path>] [--cli <command>]
+                                     The AppMap block for AGENTS.md or CLAUDE.md
+  map --help                         Show this help
+  map --version                      Show version
 
-Pack targets:
-  feature:<id>             Pack a specific feature (e.g., feature:map-pack)
-  <id>                     Infer feature by id (e.g., map-pack)
-  surface:<id>             Pack a surface and all its features
-  (no target)              Pack all shipped/critical features
+Targets:
+  feature:<id>, surface:<id>, zone:<id>, or a bare id (feature, then surface, then zone)
 
-WhoOwns subjects:
-  feature:<id>             Query a specific feature (e.g., feature:map-pack)
-  surface:<id>             Query a specific surface (e.g., surface:cli)
-  zone:<id>                Query a specific zone (e.g., zone:cli)
-  <id>                     Infer type by id (e.g., map-pack)
-  (no subject)             List all critical subjects (or all ownership)
-
-Examples:
-  map validate
-  map pack feature:map-pack
-  map pack map-pack
-  map whoowns feature:map-pack
-  map whoowns zone:cli
-  map whoowns
+Run without installing:
+  ${DEFAULT_CLI} <command>
 `);
+}
+
+/** Removes `--name value` from args and returns value. */
+function takeOption(args: string[], name: string): string | undefined {
+  const i = args.indexOf(name);
+  if (i === -1) return undefined;
+  const value = args[i + 1];
+  if (value === undefined || value.startsWith('--')) throw new Error(`${name} needs a value`);
+  args.splice(i, 2);
+  return value;
+}
+
+function takeFlag(args: string[], name: string): boolean {
+  const i = args.indexOf(name);
+  if (i !== -1) args.splice(i, 1);
+  return i !== -1;
 }
 
 async function main() {
@@ -51,57 +51,57 @@ async function main() {
     printHelp();
     process.exit(0);
   }
-
   if (args.includes('--version') || args.includes('-v')) {
     console.log(VERSION);
     process.exit(0);
   }
 
-  const command = args[0];
+  const [command, ...rest] = args;
+  const json = takeFlag(rest, '--json');
+  const cwd = process.cwd();
 
   try {
     if (command === 'validate') {
-      const result = await validate(process.cwd());
-      
-      for (const error of result.errors) {
-        console.error(error);
-      }
-      
-      for (const warning of result.warnings) {
-        console.warn(`warning: ${warning}`);
-      }
-      
-      if (result.errors.length > 0) {
-        process.exit(1);
-      }
-      
-      if (result.warnings.length > 0) {
-        console.log('✓ Validation passed with warnings');
+      const result = await validate(cwd);
+      if (json) {
+        console.log(JSON.stringify(result, null, 2));
       } else {
-        console.log('✓ Validation passed');
+        for (const error of result.errors) console.error(error);
+        for (const warning of result.warnings) console.warn(`warning: ${warning}`);
+        if (result.unmapped.length > 0) {
+          const dirs = summarizeByDir(result.unmapped).slice(0, 8).map(([dir, n]) => `${dir}/ (${n})`);
+          console.log(`Not mapped yet: ${result.unmapped.length} code files that no zone or entry points to: ${dirs.join(', ')}`);
+        }
+        if (result.errors.length === 0) {
+          console.log(result.warnings.length > 0 ? '✓ Validation passed with warnings' : '✓ Validation passed');
+        }
       }
-      process.exit(0);
+      process.exit(result.errors.length > 0 ? 1 : 0);
     } else if (command === 'pack') {
-      const target = args[1] || null;
-      const result = await pack(process.cwd(), target);
-      console.log(JSON.stringify(result, null, 2));
-      process.exit(0);
-    } else if (command === 'whoowns') {
-      const subject = args[1] || null;
-      const result = await whoowns(process.cwd(), subject);
-      console.log(JSON.stringify(result, null, 2));
-      process.exit(0);
+      const { map, result } = await pack(cwd, rest[0] ?? null);
+      console.log(json ? JSON.stringify(result, null, 2) : result.type === 'index' ? formatIndex(map, result) : formatPack(map, result));
+    } else if (command === 'check') {
+      if (rest.length === 0) throw new Error('map check needs at least one file');
+      const { map, result } = await check(cwd, rest);
+      console.log(json ? JSON.stringify(result, null, 2) : formatCheck(map, result));
+      // Exit codes let scripts and hooks act on the verdict: 0 go, 2 ask, 3 refuse.
+      process.exit(result.verdict === 'go' ? 0 : result.verdict === 'ask' ? 2 : 3);
+    } else if (command === 'proof') {
+      const commit = takeOption(rest, '--commit');
+      if (rest.length === 0) throw new Error('map proof needs at least one part, e.g. map proof feature:<id>');
+      console.log(await proof(cwd, rest, commit));
+    } else if (command === 'agents') {
+      const file = takeOption(rest, '--file');
+      const cli = takeOption(rest, '--cli') ?? DEFAULT_CLI;
+      if (takeFlag(rest, '--write')) console.log(`✓ AppMap block written to ${await writeAgentsBlock(cwd, file, cli)}`);
+      else console.log(agentsBlock(cli));
     } else {
       console.error(`Unknown command: ${command}`);
       printHelp();
       process.exit(1);
     }
   } catch (error) {
-    if (error instanceof Error) {
-      console.error(`Error: ${error.message}`);
-    } else {
-      console.error(`Error: ${String(error)}`);
-    }
+    console.error(`Error: ${error instanceof Error ? error.message : String(error)}`);
     process.exit(1);
   }
 }

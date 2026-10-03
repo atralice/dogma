@@ -1,9 +1,8 @@
 import { readFileSync, writeFileSync, mkdirSync } from 'fs';
 import { join, resolve } from 'path';
 import { renderToStaticMarkup } from 'react-dom/server';
-import { loadMap, whoowns, formatPackMarkdown, formatWhoOwnsMarkdown } from '@appmap/core';
-import type { AppMap } from '@appmap/core';
-import { buildGlance, buildSurfaceView, buildFeatureView, buildZoneView } from '@/lib/glance';
+import { loadMap, pack, formatPack } from '@appmap/core';
+import { buildGlance, buildSurfaceView, buildFeatureView, buildZoneView, buildControlView } from '@/lib/glance';
 import GlanceView from '@/app/r/[owner]/[repo]/GlanceView';
 import SurfaceView from '@/app/r/[owner]/[repo]/s/[surface]/SurfaceView';
 import FeatureView from '@/app/r/[owner]/[repo]/f/[feature]/FeatureView';
@@ -40,13 +39,22 @@ class DiskFS {
     }
   }
   
-  async readFile(path: string): Promise<string> {
-    return readFileSync(join(this.root, path), 'utf-8');
+  // Missing paths read as null / [], as VirtualFS expects: control.yaml and tools.yaml are optional.
+  async readFile(path: string): Promise<string | null> {
+    try {
+      return readFileSync(join(this.root, path), 'utf-8');
+    } catch {
+      return null;
+    }
   }
-  
+
   async readDir(path: string): Promise<string[]> {
     const { readdirSync } = require('fs');
-    return readdirSync(join(this.root, path));
+    try {
+      return readdirSync(join(this.root, path));
+    } catch {
+      return [];
+    }
   }
 }
 
@@ -84,7 +92,7 @@ async function main() {
     const gbMap = await loadMap(gbFs, '.');
 
     const gbGlance = buildGlance(gbMap, []);
-    console.log(`GB totals: ${gbGlance.totals.surfaces} surfaces, ${gbGlance.totals.features} features (${gbGlance.totals.shipped} shipped, ${gbGlance.totals.inFlight} in flight, ${gbGlance.totals.parked} parked)`);
+    console.log(`GB totals: ${gbGlance.totals.surfaces} surfaces, ${gbGlance.totals.features} features, ${gbGlance.totals.zones} zones, ${gbGlance.totals.critical} critical`);
 
     // 1. GB home
     console.log('Rendering GB home...');
@@ -111,7 +119,7 @@ async function main() {
 
     // 3. GB Admin surface
     console.log('Rendering GB Admin surface...');
-    const adminSurface = buildSurfaceView(gbMap, 'admin', gbMap.criticality, gbMap.ownership);
+    const adminSurface = buildSurfaceView(gbMap, 'admin');
     if (!adminSurface) {
       console.error('Error: Could not build admin surface view');
       process.exit(1);
@@ -132,13 +140,7 @@ async function main() {
       console.error('Error: No features found in GB map');
       process.exit(1);
     }
-    const featureView = buildFeatureView(
-      gbMap,
-      gbFeature.data.id,
-      gbMap.ownership,
-      gbMap.criticality,
-      gbMap.decisions.map((d: any) => d.data)
-    );
+    const featureView = buildFeatureView(gbMap, gbFeature.data.id);
     if (!featureView) {
       console.error(`Error: Could not build feature view for ${gbFeature.data.id}`);
       process.exit(1);
@@ -154,20 +156,7 @@ async function main() {
 
     // 5. Agent pack modal (render modal overlay with real pack output)
     console.log('Rendering agent pack modal...');
-    const packResult = {
-      type: 'feature' as const,
-      data: {
-        feature: gbFeature.data,
-        surface: gbMap.surfaces.find(s => s.data.id === gbFeature.data.surface)!.data,
-        zones: gbFeature.data.zones?.map(zid => gbMap.zones.find(z => z.data.id === zid)!.data) || [],
-        decisions: gbMap.decisions.filter(d => d.data.subjects.includes(`feature:${gbFeature.data.id}`)).map(d => d.data),
-        ownership: gbMap.ownership.find(o => o.subject === `feature:${gbFeature.data.id}`),
-        criticality: gbMap.criticality.find(c => c.subject === `feature:${gbFeature.data.id}`),
-        depends_on: gbFeature.data.depends_on || [],
-      },
-      schema_version: gbMap.config.schema_version,
-    };
-    const realPackMarkdown = formatPackMarkdown(packResult, { repo: 'atralice/gb', sha: '445bf72' });
+    const realPackMarkdown = formatPack(gbMap, pack(gbMap, `feature:${gbFeature.data.id}`));
     
     const modalOverlay = `
 <dialog open style="box-sizing: border-box; max-height: calc(100vh - 64px); margin: auto; padding: 0; overflow: hidden; border-width: 0; border-radius: 8px; background-color: var(--bg-panel); color: var(--text-default); box-shadow: 0 24px 48px rgba(0,0,0,0.4); font-family: Geist, Helvetica Neue, system-ui, sans-serif; font-size: 14px; line-height: 21px; width: min(800px, calc(100vw - 32px)); position: fixed; inset: 0; z-index: 100;">
@@ -217,13 +206,7 @@ async function main() {
       console.error('Error: Workout Day feature not found');
       process.exit(1);
     }
-    const workoutFeatureView = buildFeatureView(
-      gbMap,
-      workoutFeature.data.id,
-      gbMap.ownership,
-      gbMap.criticality,
-      gbMap.decisions.map((d: any) => d.data)
-    );
+    const workoutFeatureView = buildFeatureView(gbMap, workoutFeature.data.id);
     if (!workoutFeatureView) {
       console.error('Error: Could not build workout day feature view');
       process.exit(1);
@@ -248,38 +231,12 @@ async function main() {
     );
     writeFileSync(join(tempDir, 'implementation.html'), wrapInHTML(implContent, 'Implementation - Bloc'));
 
-    // 9. Control page with real whoowns result
+    // 9. Control page
     console.log('Rendering control page...');
-    const mapData = {
-      surfaces: gbMap.surfaces.map(s => s.data),
-      features: gbMap.features.map(f => f.data),
-      zones: gbMap.zones.map(z => z.data),
-      ownership: gbMap.ownership,
-      criticality: gbMap.criticality,
-    };
-    
-    // Pick the first critical item if one exists, or first feature
-    const firstCritical = gbMap.criticality.find(c => c.level === 'critical');
-    const subject = firstCritical?.subject || `feature:${gbMap.features[0].data.id}`;
-    
-    // Compute real whoowns result
-    const whoOwnsResult = whoowns(gbMap, subject);
-    const whoOwnsFormatted = {
-      markdown: formatWhoOwnsMarkdown(whoOwnsResult, { repo: 'atralice/gb', sha: '445bf72' }),
-      json: whoOwnsResult,
-    };
-    
     const controlContent = renderToStaticMarkup(
       <>
         <RepoHeader owner="atralice" repo="gb" config={gbMap.config} />
-        <ControlView 
-          owner="atralice" 
-          repo="gb" 
-          mapData={mapData} 
-          selectedSubject={subject}
-          whoOwnsResult={whoOwnsFormatted}
-          subjectError={null}
-        />
+        <ControlView owner="atralice" repo="gb" control={buildControlView(gbMap)} />
       </>
     );
     writeFileSync(join(tempDir, 'control.html'), wrapInHTML(controlContent, 'Control - Bloc'));

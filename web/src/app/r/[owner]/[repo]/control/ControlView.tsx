@@ -1,153 +1,135 @@
 'use client';
 
-import { useTransition } from 'react';
-import { useRouter } from 'next/navigation';
-import { 
-  Panel, 
-  PanelBody, 
-  PanelHeader, 
-  Text, 
-  List, 
-  ListItem, 
+import Link from 'next/link';
+import {
+  Panel,
+  PanelBody,
+  PanelHeader,
+  Text,
+  List,
+  ListItem,
   Criticality,
-  SubjectId,
-  CodeBlock,
-  Button,
+  KeyValue,
+  DataTable,
+  Tag,
+  type Column,
+  type KeyValueItem,
 } from '@appmap/ui';
-import type { Surface, Feature, Zone, CriticalityEntry, OwnershipEntry } from '@appmap/core';
-
-interface MapData {
-  surfaces: Surface[];
-  features: Feature[];
-  zones: Zone[];
-  ownership: OwnershipEntry[];
-  criticality: CriticalityEntry[];
-}
+import type { ControlView as ControlViewType } from '@/lib/glance';
 
 interface Props {
   owner: string;
   repo: string;
-  mapData: MapData;
-  selectedSubject: string | null;
-  whoOwnsResult: { markdown: string; json: any } | null;
-  subjectError: string | null;
+  control: ControlViewType;
 }
 
-export default function ControlView({ owner, repo, mapData, selectedSubject, whoOwnsResult, subjectError }: Props) {
-  const router = useRouter();
-  const [isPending, startTransition] = useTransition();
+const ROUTES: Record<string, string> = { surface: 's', feature: 'f', zone: 'z' };
 
-  const titleFor = (subject: string) => {
-    const [type, id] = subject.split(':');
-    const entity =
-      type === 'feature' ? mapData.features.find(f => f.id === id)
-      : type === 'surface' ? mapData.surfaces.find(s => s.id === id)
-      : type === 'zone' ? mapData.zones.find(z => z.id === id)
-      : undefined;
-    return entity?.title || id;
+function PersonValue({ person, missing }: { person?: { name: string; role?: string }; missing: string }) {
+  if (!person) return <Text tone="muted">{missing}</Text>;
+  return (
+    <>
+      <Text>{person.name}</Text>
+      {person.role && <Text tone="muted">· {person.role}</Text>}
+    </>
+  );
+}
+
+export default function ControlView({ owner, repo, control }: Props) {
+  const basePath = `/r/${owner}/${repo}`;
+
+  const hrefFor = (subject: string) => {
+    const [kind, id] = subject.split(':', 2);
+    return ROUTES[kind] ? `${basePath}/${ROUTES[kind]}/${id}` : undefined;
   };
 
-  const getCriticality = (subject: string) => {
-    return mapData.criticality.find(c => c.subject === subject);
-  };
+  const people: KeyValueItem[] = [
+    { term: 'Developer', value: <PersonValue person={control.developer} missing="No developer recorded" /> },
+    { term: 'Stakeholder', value: <PersonValue person={control.stakeholder} missing="No stakeholder yet" /> },
+  ];
 
-  const handleSubjectClick = (subject: string) => {
-    startTransition(() => {
-      router.push(`/r/${owner}/${repo}/control?subject=${encodeURIComponent(subject)}`);
-    });
-  };
-
-  const criticals = mapData.criticality.filter(c => c.level === 'critical');
+  type ToolRow = ControlViewType['tools'][number];
+  const toolColumns: Column<ToolRow>[] = [
+    { key: 'name', header: 'Tool', render: (t: ToolRow) => <Text style={{ fontWeight: 600 }}>{t.name}</Text> },
+    { key: 'kind', header: 'Kind', render: (t: ToolRow) => <Tag>{t.kind}</Tag> },
+    { key: 'mode', header: 'Mode', render: (t: ToolRow) => <Text tone="muted">{t.mode}</Text> },
+    { key: 'who', header: 'Who', render: (t: ToolRow) => <Text tone="muted">{t.who}</Text> },
+    {
+      key: 'status',
+      header: 'Status',
+      render: (t: ToolRow) => <Tag tone={t.status === 'granted' ? 'confirmed' : 'pending'}>{t.status}</Tag>,
+    },
+  ];
 
   return (
-    <main style={{ maxWidth: '1400px', margin: '0 auto', padding: '32px 24px' }}>
+    <main style={{ maxWidth: '1200px', margin: '0 auto', padding: '32px 24px' }}>
       <Text as="h1" variant="title" style={{ marginBottom: '24px' }}>
         Control
       </Text>
 
-      <div style={{ display: 'grid', gridTemplateColumns: '300px minmax(0, 1fr)', gap: '24px', alignItems: 'start' }}>
-        {/* Sidebar */}
-        <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-          <Panel>
-            <PanelHeader title="Critical Items" meta={criticals.length} />
-            <PanelBody>
-              <List aria-label="Critical items">
-                {criticals.map(crit => (
-                  <ListItem
-                    key={crit.subject}
-                    title={titleFor(crit.subject)}
-                    sub={<SubjectId subject={crit.subject} />}
-                    meta={<Criticality level="critical" hideLabel />}
-                    selected={selectedSubject === crit.subject}
-                    onClick={() => handleSubjectClick(crit.subject)}
-                  />
-                ))}
-              </List>
-            </PanelBody>
-          </Panel>
-          <Panel>
-            <PanelHeader title="All Ownership" meta={mapData.ownership.length} />
-            <PanelBody>
-              <List aria-label="All ownership">
-                {mapData.ownership.map(own => (
-                  <ListItem
-                    key={own.subject}
-                    title={titleFor(own.subject)}
-                    sub={own.owners.join(', ')}
-                    meta={getCriticality(own.subject)?.level === 'critical' && <Criticality level="critical" hideLabel />}
-                    selected={selectedSubject === own.subject}
-                    onClick={() => handleSubjectClick(own.subject)}
-                  />
-                ))}
-              </List>
-            </PanelBody>
-          </Panel>
-        </div>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
+        {/* Who decides */}
+        <Panel>
+          <PanelHeader title="People" />
+          <PanelBody>
+            <KeyValue items={people} />
+          </PanelBody>
+        </Panel>
 
-        {/* Detail */}
-        <div>
-          {!selectedSubject ? (
-            <Panel>
-              <PanelHeader title="Ownership & Criticality" />
-              <PanelBody>
-                {subjectError ? (
-                  <Text as="p" tone="muted">{subjectError}</Text>
-                ) : (
-                  <Text as="p" tone="muted">Select an item to view ownership details.</Text>
-                )}
-              </PanelBody>
-            </Panel>
+        {/* Critical marks */}
+        <Panel>
+          <PanelHeader title="Critical" meta={control.critical.length} />
+          <PanelBody>
+            {control.critical.length === 0 ? (
+              <Text tone="muted">Nothing marked critical yet.</Text>
+            ) : (
+              <List aria-label="Critical items">
+                {control.critical.map((mark) => (
+                  <ListItem
+                    key={mark.subject}
+                    title={mark.title}
+                    sub={`${mark.decides} · marked ${mark.attribution}`}
+                    meta={<Criticality level="critical" hideLabel />}
+                    href={hrefFor(mark.subject)}
+                    linkAs={Link}
+                  />
+                ))}
+              </List>
+            )}
+          </PanelBody>
+        </Panel>
+
+        {/* Always ask */}
+        <Panel>
+          <PanelHeader title="Always ask" meta={control.alwaysAsk.length} />
+          <PanelBody>
+            <Text as="p" tone="muted" variant="small" style={{ marginBottom: '12px' }}>
+              Agents stop and ask the developer before a change that does any of these.
+            </Text>
+            <List aria-label="Always ask">
+              {control.alwaysAsk.map((item) => (
+                <ListItem
+                  key={item.id}
+                  title={item.text}
+                  sub={item.attribution && `Added ${item.attribution}`}
+                  meta={item.isDefault && <Tag>default</Tag>}
+                />
+              ))}
+            </List>
+          </PanelBody>
+        </Panel>
+
+        {/* Tool catalog: names only, never values */}
+        <Panel>
+          <PanelHeader title="Tools" meta={control.tools.length} />
+          {control.tools.length === 0 ? (
+            <PanelBody>
+              <Text tone="muted">No tools in the catalog yet.</Text>
+            </PanelBody>
           ) : (
-            <Panel>
-              <PanelHeader title="Ownership" meta={<SubjectId subject={selectedSubject} />} />
-              <PanelBody>
-                {isPending && <Text as="p" tone="muted">Loading...</Text>}
-                {subjectError && <Text as="p" tone="muted">{subjectError}</Text>}
-                {whoOwnsResult && !isPending && (
-                  <div>
-                    <div style={{ display: 'flex', gap: '8px', marginBottom: '12px' }}>
-                      <Button 
-                        size="sm" 
-                        onClick={() => navigator.clipboard.writeText(whoOwnsResult.markdown)}
-                      >
-                        Copy whoowns
-                      </Button>
-                      <Button 
-                        size="sm" 
-                        onClick={() => navigator.clipboard.writeText(JSON.stringify(whoOwnsResult.json, null, 2))}
-                      >
-                        Copy JSON
-                      </Button>
-                    </div>
-                    <CodeBlock prompt={null} style={{ maxHeight: '400px' }}>
-                      {whoOwnsResult.markdown}
-                    </CodeBlock>
-                  </div>
-                )}
-              </PanelBody>
-            </Panel>
+            <DataTable caption="Tool catalog" columns={toolColumns} rows={control.tools} getRowKey={(t) => t.id} />
           )}
-        </div>
+        </Panel>
       </div>
     </main>
   );

@@ -1,35 +1,15 @@
 'use client';
 
 import Link from 'next/link';
-import { Panel, PanelBody, PanelHeader, Text, Criticality, Owner, DataTable, type Column } from '@appmap/ui';
+import { Panel, PanelBody, PanelHeader, Text, Criticality, DataTable, KeyValue, type Column, type KeyValueItem } from '@appmap/ui';
 import type { SurfaceView as SurfaceViewType } from '@/lib/glance';
+import { Owners } from '../../Owners';
 
 interface Props {
   owner: string;
   repo: string;
   surface: SurfaceViewType;
   appName?: string;
-}
-
-function StatusBadge({ status }: { status: 'in-flight' | 'shipped' | 'parked' }) {
-  const colors = {
-    'in-flight': { bg: '#E0F2FE', text: '#0369A1' },
-    'shipped': { bg: '#D1FAE5', text: '#065F46' },
-    'parked': { bg: '#FEF3C7', text: '#92400E' },
-  };
-  const color = colors[status];
-  return (
-    <span style={{ 
-      padding: '4px 12px', 
-      borderRadius: '4px', 
-      fontSize: '13px', 
-      fontWeight: 500,
-      backgroundColor: color.bg,
-      color: color.text,
-    }}>
-      {status === 'in-flight' ? 'in flight' : status}
-    </span>
-  );
 }
 
 export default function SurfaceView({ owner, repo, surface, appName }: Props) {
@@ -51,25 +31,35 @@ export default function SurfaceView({ owner, repo, surface, appName }: Props) {
       header: 'Description', 
       render: (f: typeof surface.features[0]) => <Text tone="muted">{f.what || 'No description yet'}</Text>,
     },
-    { 
-      key: 'status', 
-      header: 'Status', 
-      render: (f: typeof surface.features[0]) => <StatusBadge status={f.status} />,
+    {
+      key: 'reach',
+      header: 'Reach',
+      render: (f: typeof surface.features[0]) => <Text tone="muted">{f.reach || 'No reach recorded'}</Text>,
     },
     {
-      key: 'criticality',
-      header: 'Criticality',
-      render: (f: typeof surface.features[0]) => f.criticality ? <Criticality level={f.criticality} /> : <Text variant="small" tone="faint">—</Text>,
+      key: 'critical',
+      header: 'Critical',
+      render: (f: typeof surface.features[0]) => f.critical ? <Criticality level="critical" /> : <Text variant="small" tone="faint">—</Text>,
     },
-    { 
-      key: 'owners', 
-      header: 'Owners', 
-      render: (f: typeof surface.features[0]) => (
-        <span style={{ display: 'inline-flex', gap: '8px' }}>
-          {f.owners.map((login: string) => <Owner key={login} login={login} />)}
-        </span>
+    {
+      key: 'owners',
+      header: 'Owners',
+      render: (f: typeof surface.features[0]) => <Owners names={f.owners} />,
+    },
+  ];
+
+  const details: KeyValueItem[] = [
+    { term: 'Reach', value: surface.reach || <Text tone="muted">No reach recorded</Text> },
+    {
+      term: 'Control',
+      value: (
+        <>
+          {surface.control.critical && <Criticality level="critical" hideLabel />}
+          <Text>{surface.control.line}</Text>
+        </>
       ),
     },
+    { term: 'Owners', value: <Owners names={surface.owners} /> },
   ];
 
   return (
@@ -92,6 +82,14 @@ export default function SurfaceView({ owner, repo, surface, appName }: Props) {
           {surface.what}
         </Text>
       </div>
+
+      {/* Details */}
+      <Panel style={{ marginBottom: '24px' }}>
+        <PanelHeader title="Details" />
+        <PanelBody>
+          <KeyValue items={details} />
+        </PanelBody>
+      </Panel>
 
       {/* Features */}
       <Panel>

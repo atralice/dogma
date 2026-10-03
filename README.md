@@ -6,18 +6,34 @@ AppMap turns one developer into a one-man software factory. It guides agents wor
 
 - **Product Specification:** [`docs/PRODUCT_SPEC.md`](./docs/PRODUCT_SPEC.md) — the single source of truth for what AppMap is and how it works
 - **Developer Handoff:** [`docs/HANDOFF.md`](./docs/HANDOFF.md) — what's built, what's not, and where to start
-- **Schema Reference:** [`docs/SCHEMA.md`](./docs/SCHEMA.md) — technical reference for the current v3 implementation
+- **Schema Reference:** [`docs/SCHEMA.md`](./docs/SCHEMA.md) — what the code reads and checks (schema v4)
+
+## Onboard a repo
+
+Paste this into Claude Code (or another agent) in the repo. It needs `gh` with access to `atralice/appmap`, and nothing else:
+
+```
+Set up AppMap in this repo. Read the onboarding skill with `gh api repos/atralice/appmap/contents/skills/appmap-onboard/SKILL.md -H 'Accept: application/vnd.github.raw'` and follow it.
+```
+
+The skill ([`skills/appmap-onboard/SKILL.md`](./skills/appmap-onboard/SKILL.md)) drafts the map, validates it, lists what it checked and what it guessed, records the first round of control, drafts the tool catalog, and adds the AppMap block to `AGENTS.md` or `CLAUDE.md`. It never commits or pushes.
 
 ## Running locally
 
 **Prerequisites:** Node 22
 
-**Core + CLI:**
+**CLI** (no install needed, see [`cli/README.md`](./cli/README.md)):
+```bash
+npx -y github:atralice/appmap validate   # in any repo with .map/
+node cli/bin/map.mjs pack                # in this repo
+```
+
+**Core + CLI from source:**
 ```bash
 npm ci
 npm run build:core
-cd cli && npm run build && npm link
-map validate  # validates .map/ in current directory
+cd cli && npm test
+npm run bundle:cli   # from the root: rebuild cli/bin/map.mjs, then commit it
 ```
 
 **Web app (Next.js 16, React 19):**

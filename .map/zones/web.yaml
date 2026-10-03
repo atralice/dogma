@@ -1,6 +1,4 @@
 id: web
-kind: service
-title: Web dashboard
-paths:
-  - web/**
+title: Web app
+paths: [web/**]
 deps: [core, ui]

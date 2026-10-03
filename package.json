@@ -16,6 +16,13 @@
     "build:cli": "npm run build --workspace=@appmap/cli",
     "build:ui": "npm run build --workspace=@appmap/ui",
     "build:web": "npm run build:core && npm run build:ui && npm run build --workspace=@appmap/web",
-    "start:web": "npm run start --workspace=@appmap/web"
-  }
+    "start:web": "npm run start --workspace=@appmap/web",
+    "bundle:cli": "npm run build:core && npm run bundle --workspace=@appmap/cli"
+  },
+  "bin": {
+    "map": "cli/bin/map.mjs"
+  },
+  "files": [
+    "cli/bin/map.mjs"
+  ]
 }

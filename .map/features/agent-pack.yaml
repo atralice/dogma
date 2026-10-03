@@ -1,7 +1,8 @@
 id: agent-pack
 surface: mission-control
 title: Agent Pack
-what: Copy a feature's context as markdown or JSON for an AI agent
-status: shipped
-owners: [atralice]
+what: Copies the pack of a feature as Markdown or JSON, for an agent.
+reach: Open a feature, then select the pack button.
+entry: [web/src/lib/actions.ts]
 zones: [web, core]
+owners: [antonio]

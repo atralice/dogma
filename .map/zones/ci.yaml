@@ -1,0 +1,3 @@
+id: ci
+title: CI workflows
+paths: [.github/**]

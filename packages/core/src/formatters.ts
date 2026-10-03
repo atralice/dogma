@@ -1,196 +1,119 @@
-import type { PackResult, PackedFeature, PackedSurface, WhoOwnsResult } from './types.js';
+import type { AlwaysAskItem, AppMap, Decision, Person, Tool } from './types.js';
+import type { MapIndex, Pack, ProofStep } from './packer.js';
+import { attribution, deciderLabel, personName, type CheckResult, type EffectiveControl } from './control.js';
 
-export interface FormatContext {
-  repo?: string;
-  sha?: string;
-}
+// Compact text for agents and people. It reads as plain text in a terminal and as Markdown in the web app.
 
-/**
- * Maps a raw feature status to a user-facing display term.
- * - building => "in flight"
- * - candidate => "parked"
- * - shipped => "shipped"
- * - deprecated => "deprecated"
- */
-export function displayFeatureStatus(status: string): string {
-  switch (status) {
-    case 'building':
-      return 'in flight';
-    case 'candidate':
-      return 'parked';
-    case 'shipped':
-      return 'shipped';
-    case 'deprecated':
-      return 'deprecated';
-    default:
-      return status;
+const owners = (people: Person[]) =>
+  people.length ? people.map(p => (p.role ? `${p.name}, ${p.role}` : p.name)).join('; ') : 'no owner yet';
+
+/** What an agent must do, in one line. */
+export function controlLine(map: AppMap, control: EffectiveControl): string {
+  if (control.decides === 'off-limits') return 'Off limits. Refuse: agents do not change this area.';
+  if (control.decides === 'stakeholder') {
+    return `Critical. ${deciderLabel(map, 'stakeholder')} decides. Stop and ask the developer before you change it.`;
   }
+  const who = deciderLabel(map, 'developer');
+  return control.critical ? `Critical. ${who} decides and approves from the proof.` : `Not critical. ${who} approves from the proof.`;
 }
 
-export function formatPackMarkdown(result: PackResult, context?: FormatContext): string {
-  if (result.type === 'feature') {
-    return formatPackedFeature(result.data, result.schema_version, context);
-  } else if (result.type === 'surface') {
-    return formatPackedSurface(result.data, result.schema_version, context);
+function controlSection(map: AppMap, control: EffectiveControl): string[] {
+  const lines = ['## Control', controlLine(map, control)];
+  for (const m of control.marks) lines.push(`- ${m.subject}: ${m.decides}, marked ${attribution(map, m)}`);
+  return lines;
+}
+
+function alwaysAskSection(map: AppMap, items: AlwaysAskItem[]): string[] {
+  return [
+    '## Always ask',
+    'Stop and ask the developer before a change that does any of these:',
+    ...items.map(a => `- ${a.text}${a.default ? ' (default)' : ` (added ${attribution(map, a)})`}`),
+  ];
+}
+
+const toolLine = (t: Tool) =>
+  `- [${t.status}] ${t.name} (${t.kind}, ${t.mode}, ${t.who === 'agents' ? 'agents may use' : 'developer only'}): ${t.reaches}.` +
+  (t.status === 'granted' && t.who === 'agents' ? ` How: ${t.how}` : '');
+
+const step = (s: ProofStep) => ('how' in s ? s.how : `none. Say so in the proof: ${s.missing}`);
+
+function decisionLine(map: AppMap, d: Decision): string {
+  const reason = d.why ? ` Why: ${d.why}` : ` Confirmed by ${personName(map, d.who)} without a reason.`;
+  return `- ${d.what}${reason} (${personName(map, d.who)}, ${d.when}, scope ${d.scope})`;
+}
+
+export function formatPack(map: AppMap, pack: Pack): string {
+  const lines: string[] = [];
+  if (pack.type === 'feature') {
+    const f = pack.feature;
+    lines.push(`# ${f.title} (feature:${f.id})${f.deprecated ? ' [deprecated]' : ''}`);
+    lines.push(`Surface: ${pack.surface?.title ?? f.surface}`);
+    lines.push(f.what.trim());
+    lines.push(`Reach: ${f.reach ?? 'not recorded'}`);
+    lines.push(`Entry: ${(f.entry ?? []).join(', ') || 'not recorded'}`);
+    lines.push(`Zones: ${pack.zones.map(z => `${z.id} (${z.paths.join(', ')})`).join('; ') || 'none'}`);
+  } else if (pack.type === 'surface') {
+    const s = pack.surface;
+    lines.push(`# ${s.title} (surface:${s.id})${s.deprecated ? ' [deprecated]' : ''}`);
+    lines.push(s.what.trim());
+    lines.push(`Reach: ${s.reach ?? 'not recorded'}`);
+    if (s.entry?.length) lines.push(`Entry: ${s.entry.join(', ')}`);
+    lines.push('Features:');
+    for (const f of pack.features) lines.push(`- ${f.id}: ${f.title}. Reach: ${f.reach ?? 'not recorded'}`);
   } else {
-    return result.data.map(f => formatPackedFeature(f, result.schema_version, context)).join('\n\n---\n\n');
+    const z = pack.zone;
+    lines.push(`# ${z.title} (zone:${z.id})`);
+    lines.push(`Paths: ${z.paths.join(', ')}`);
+    lines.push(`Depends on: ${(z.deps ?? []).join(', ') || 'nothing'}`);
+    lines.push(`Features: ${pack.features.map(f => f.id).join(', ') || 'none'}`);
   }
-}
-
-function formatPackedFeature(packed: PackedFeature, schemaVersion: number, context?: FormatContext): string {
-  const lines: string[] = [];
-  
-  lines.push(`# Feature: ${packed.feature.title} (\`${packed.feature.id}\`)`);
-  lines.push('');
-  lines.push(`**Surface:** ${packed.surface.title} (\`${packed.surface.id}\`)`);
-  lines.push(`**Status:** ${displayFeatureStatus(packed.feature.status)}`);
-  lines.push(`**Criticality:** ${packed.criticality?.level || 'standard'}`);
-  lines.push(`**Owners:** ${packed.feature.owners.join(', ')}`);
-  lines.push('');
-  
-  lines.push('## What');
-  lines.push(packed.feature.what);
-  lines.push('');
-  
-  if (packed.feature.why) {
-    lines.push('## Why');
-    lines.push(packed.feature.why);
-    lines.push('');
-  }
-  
-  if (packed.zones.length > 0) {
-    lines.push('## Zones');
-    for (const zone of packed.zones) {
-      lines.push(`- \`${zone.id}\` (${zone.kind}) — ${zone.title}`);
-      if (zone.paths && zone.paths.length > 0) {
-        lines.push(`  - paths: \`${zone.paths.join('`, `')}\``);
-      }
-    }
-    lines.push('');
-  }
-  
-  if (packed.decisions.length > 0) {
-    lines.push('## Decisions');
-    for (const decision of packed.decisions) {
-      lines.push(`### ${decision.id} (${decision.status})`);
-      lines.push(`- **Chosen:** ${decision.chosen}`);
-      lines.push(`- **Rejected:** ${decision.rejected}`);
-      lines.push(`- **Why chosen:** ${decision.why_chosen}`);
-    }
-    lines.push('');
-  }
-  
-  if (packed.ownership || packed.criticality) {
-    lines.push('## Ownership / criticality (related subjects)');
-    const owners = packed.ownership?.owners.join(', ') || '—';
-    const crit = packed.criticality?.level || '—';
-    lines.push(`- \`feature:${packed.feature.id}\` — owners: ${owners} — criticality: ${crit}`);
-    lines.push('');
-  }
-  
-  lines.push(packFooter(schemaVersion, context));
+  lines.push(`Owners: ${owners(pack.owners)}`);
+  lines.push('', ...controlSection(map, pack.control));
+  lines.push('', ...alwaysAskSection(map, pack.alwaysAsk));
+  lines.push('', '## Tools', 'Use only granted tools that agents may use. Never print secret values.');
+  lines.push(...(pack.tools.length ? pack.tools.map(toolLine) : ['- no tools in the catalog']));
+  lines.push('', '## Proof', `- Tests: ${step(pack.proof.tests)}`, `- Preview: ${step(pack.proof.preview)}`, `- Screenshots: ${step(pack.proof.screenshots)}`);
+  lines.push('', '## Decisions');
+  lines.push(...(pack.decisions.length ? pack.decisions.map(d => decisionLine(map, d)) : ['no decision recorded']));
   return lines.join('\n');
 }
 
-/** `---` then `_AppMap pack · owner/repo@abc1234 · schema 3_`, so a pasted pack says where it came from. */
-function packFooter(schemaVersion: number, context?: FormatContext): string {
-  const repoInfo = context?.repo && context?.sha ? ` ${context.repo}@${context.sha.slice(0, 7)}` : '';
-  return `---\n_AppMap pack ·${repoInfo} · schema ${schemaVersion}_`;
-}
-
-function formatPackedSurface(packed: PackedSurface, schemaVersion: number, context?: FormatContext): string {
-  const lines: string[] = [];
-  
-  lines.push(`# ${packed.surface.title}`);
-  lines.push('');
-  lines.push(`**Surface:** \`surface:${packed.surface.id}\``);
-  lines.push(`**Status:** ${packed.surface.status || 'active'}`);
-  lines.push('');
-  lines.push('## What');
-  lines.push('');
-  lines.push(packed.surface.what);
-  
-  const surfaceOwnership = packed.ownership.find(o => o.subject === `surface:${packed.surface.id}`);
-  if (surfaceOwnership) {
-    lines.push('');
-    lines.push('## Ownership');
-    lines.push('');
-    lines.push(`**Owners:** ${surfaceOwnership.owners.join(', ')}`);
-    if (surfaceOwnership.backup && surfaceOwnership.backup.length > 0) {
-      lines.push(`**Backup:** ${surfaceOwnership.backup.join(', ')}`);
+export function formatIndex(map: AppMap, idx: MapIndex): string {
+  const mark = (critical: boolean) => (critical ? ' [critical]' : '');
+  const lines = [`# ${idx.name}`];
+  if (idx.description) lines.push(idx.description);
+  lines.push('', '## Parts', 'Run `map pack <id>` for one part: its code, control, tools and proof.');
+  for (const { surface, critical, features } of idx.surfaces) {
+    lines.push(`- ${surface.id}: ${surface.title}${mark(critical)}. Reach: ${surface.reach ?? 'not recorded'}`);
+    for (const { feature, critical: c } of features) {
+      lines.push(`  - ${feature.id}: ${feature.title}${mark(c)}. Reach: ${feature.reach ?? 'not recorded'}`);
     }
   }
-  
-  if (packed.features.length > 0) {
-    lines.push('');
-    lines.push('## Features');
-    lines.push('');
-    for (const feature of packed.features) {
-      const crit = packed.criticality.find(c => c.subject === `feature:${feature.id}`);
-      const critBadge = crit?.level === 'critical' ? ' 🔴' : '';
-      lines.push(`- **${feature.title}** (\`feature:${feature.id}\`)${critBadge} — ${displayFeatureStatus(feature.status)}`);
-      lines.push(`  ${feature.what}`);
-    }
-  }
-  
-  if (packed.zones.length > 0) {
-    lines.push('');
-    lines.push('## Implementation Zones');
-    lines.push('');
-    for (const zone of packed.zones) {
-      lines.push(`- **${zone.title}** (\`zone:${zone.id}\`) — ${zone.kind}`);
-    }
-  }
-
-  lines.push('');
-  lines.push(packFooter(schemaVersion, context));
+  lines.push('', '## Zones');
+  for (const { zone, critical } of idx.zones) lines.push(`- ${zone.id}: ${zone.title}${mark(critical)} (${zone.paths.join(', ')})`);
+  lines.push('', ...alwaysAskSection(map, idx.alwaysAsk));
+  if (idx.missingTools.length) lines.push('', `Missing tools: ${idx.missingTools.map(t => t.name).join(', ')}`);
+  lines.push('', `Decisions recorded: ${idx.decisionCount}`);
   return lines.join('\n');
 }
 
-export function formatWhoOwnsMarkdown(result: WhoOwnsResult | WhoOwnsResult[], context?: FormatContext): string {
-  if (Array.isArray(result)) {
-    const lines: string[] = [];
-    lines.push('# Ownership Summary');
-    lines.push('');
-    
-    for (const item of result) {
-      lines.push(formatSingleWhoOwns(item, context));
-      lines.push('');
-    }
-    
-    return lines.join('\n');
-  }
-  
-  return formatSingleWhoOwns(result, context);
-}
+const VERDICT_TEXT = {
+  refuse: 'REFUSE. At least one file is in an off-limits area. Do not change it.',
+  ask: 'ASK. The stakeholder decides at least one of these areas. Stop and ask the developer before you change anything.',
+  go: 'GO. The developer decides these areas and approves from the proof.',
+} as const;
 
-function formatSingleWhoOwns(result: WhoOwnsResult, context?: FormatContext): string {
-  const lines: string[] = [];
-  
-  lines.push(`# Who owns \`${result.subject}\``);
-  lines.push('');
-  lines.push(`**Owners:** ${result.ownership?.owners.join(', ') || '—'}`);
-  lines.push(`**Backup:** ${result.ownership?.backup?.join(', ') || '—'}`);
-  lines.push(`**Criticality:** ${result.criticality?.level || '—'}`);
-  lines.push('');
-  
-  if (result.metadata) {
-    lines.push('## Metadata');
-    if (result.metadata.title) {
-      lines.push(`- **Title:** ${result.metadata.title}`);
-    }
-    if (result.metadata.status) {
-      lines.push(`- **Status:** ${displayFeatureStatus(result.metadata.status)}`);
-    }
-    if (result.metadata.what) {
-      lines.push(`- **What:** ${result.metadata.what}`);
-    }
-    lines.push('');
+export function formatCheck(map: AppMap, result: CheckResult): string {
+  const lines = [VERDICT_TEXT[result.verdict], ''];
+  for (const c of result.files) {
+    const where = [
+      ...c.zones.map(z => `zone ${z.id}`),
+      ...c.features.map(f => `feature ${f.id}`),
+      ...c.surfaces.map(s => `surface ${s.id}`),
+    ];
+    const status = c.control.critical ? `critical, ${deciderLabel(map, c.control.decides)}` : 'not critical';
+    lines.push(`- ${c.file}: ${where.length ? `${where.join(', ')}. ${status}` : 'not mapped yet'}`);
   }
-  
-  lines.push('---');
-  const repoInfo = context?.repo && context?.sha ? ` ${context.repo}@${context.sha.slice(0, 7)}` : '';
-  lines.push(`_AppMap whoowns ·${repoInfo}_`);
-  
+  lines.push('', ...alwaysAskSection(map, result.alwaysAsk));
   return lines.join('\n');
 }

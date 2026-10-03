@@ -1,0 +1,118 @@
+import type { AlwaysAskItem, AppMap, CriticalMark, Decider, Feature, Person, Surface, Zone } from './types.js';
+import { entryHas, zoneHas } from './paths.js';
+
+/** Always on. The stakeholder can add items but can't remove these. */
+export const DEFAULT_ALWAYS_ASK: readonly AlwaysAskItem[] = [
+  { id: 'contradicts-decision', text: 'The change contradicts a recorded decision.', default: true },
+  { id: 'money', text: 'The change touches money: prices, payments, fees, billing or payouts.', default: true },
+  { id: 'user-data', text: 'The change deletes user data, or shows user data to people who could not see it before.', default: true },
+];
+
+export function alwaysAsk(map: AppMap): AlwaysAskItem[] {
+  return [...DEFAULT_ALWAYS_ASK, ...(map.control.always_ask ?? [])];
+}
+
+export function person(map: AppMap, id: string | undefined): Person | undefined {
+  return id ? map.config.people?.find(p => p.id === id) : undefined;
+}
+
+/** "Agos" for a known person id, the id itself otherwise. */
+export function personName(map: AppMap, id: string | undefined): string {
+  return person(map, id)?.name ?? id ?? 'nobody';
+}
+
+/** "Agos (stakeholder)", "Antonio Tralice (developer)" or "nobody: off limits". */
+export function deciderLabel(map: AppMap, decides: Decider): string {
+  if (decides === 'off-limits') return 'nobody: off limits to agents';
+  const id = decides === 'stakeholder' ? map.control.stakeholder : map.control.developer;
+  return id ? `${personName(map, id)} (${decides})` : `the ${decides}`;
+}
+
+/** "marked by Agos on 2026-10-05, recorded by Antonio Tralice" */
+export function attribution(map: AppMap, a: { by?: string; recorded_by?: string; at?: string }): string {
+  let s = `by ${personName(map, a.by)}${a.at ? ` on ${a.at}` : ''}`;
+  if (a.recorded_by && a.recorded_by !== a.by) s += `, recorded by ${personName(map, a.recorded_by)}`;
+  return s;
+}
+
+const RANK: Record<Decider, number> = { developer: 0, stakeholder: 1, 'off-limits': 2 };
+
+export interface EffectiveControl {
+  critical: boolean;
+  /** The strictest call among the marks that apply. `developer` when nothing is critical. */
+  decides: Decider;
+  /** The marks that apply, strictest first. */
+  marks: CriticalMark[];
+}
+
+export function strictest(marks: readonly CriticalMark[]): EffectiveControl {
+  const sorted = [...marks].sort((a, b) => RANK[b.decides] - RANK[a.decides]);
+  return { critical: sorted.length > 0, decides: sorted[0]?.decides ?? 'developer', marks: sorted };
+}
+
+const marksFor = (map: AppMap, subjects: ReadonlySet<string>) =>
+  (map.control.critical ?? []).filter(m => subjects.has(m.subject));
+
+/**
+ * Control for a part or zone. A feature inherits marks from its surface and its zones.
+ * Unknown subjects read as not critical.
+ */
+export function controlFor(map: AppMap, subject: string): EffectiveControl {
+  const subjects = new Set([subject]);
+  const [kind, id] = subject.split(':', 2);
+  if (kind === 'feature') {
+    const feature = map.features.find(f => f.data.id === id)?.data;
+    if (feature) {
+      subjects.add(`surface:${feature.surface}`);
+      for (const z of feature.zones ?? []) subjects.add(`zone:${z}`);
+    }
+  }
+  return strictest(marksFor(map, subjects));
+}
+
+export type Verdict = 'go' | 'ask' | 'refuse';
+
+export interface FileCheck {
+  file: string;
+  zones: Zone[];
+  features: Feature[];
+  surfaces: Surface[];
+  control: EffectiveControl;
+}
+
+export interface CheckResult {
+  /** `refuse`: an off-limits area. `ask`: the stakeholder decides; stop and ask the developer. `go`: the developer decides. */
+  verdict: Verdict;
+  files: FileCheck[];
+  /** Files no zone or entry points to. */
+  unmapped: string[];
+  alwaysAsk: AlwaysAskItem[];
+}
+
+/**
+ * What an agent must do before changing `files`. Zone marks apply to files in the zone.
+ * Feature and surface marks apply to files under their `entry`, and a surface's marks also apply to its features' entries.
+ */
+export function checkFiles(map: AppMap, files: readonly string[]): CheckResult {
+  const zones = map.zones.map(z => z.data);
+  const features = map.features.map(f => f.data);
+  const surfaces = map.surfaces.map(s => s.data);
+
+  const checks = files.map((file): FileCheck => {
+    const inZones = zones.filter(z => zoneHas(z, file));
+    const inFeatures = features.filter(f => entryHas(f, file));
+    const surfaceIds = new Set([...surfaces.filter(s => entryHas(s, file)).map(s => s.id), ...inFeatures.map(f => f.surface)]);
+    const inSurfaces = surfaces.filter(s => surfaceIds.has(s.id));
+    const subjects = new Set([
+      ...inZones.map(z => `zone:${z.id}`),
+      ...inFeatures.map(f => `feature:${f.id}`),
+      ...inSurfaces.map(s => `surface:${s.id}`),
+    ]);
+    return { file, zones: inZones, features: inFeatures, surfaces: inSurfaces, control: strictest(marksFor(map, subjects)) };
+  });
+
+  const worst = strictest(checks.flatMap(c => c.control.marks)).decides;
+  const verdict: Verdict = worst === 'off-limits' ? 'refuse' : worst === 'stakeholder' ? 'ask' : 'go';
+  const unmapped = checks.filter(c => c.zones.length === 0 && c.features.length === 0 && c.surfaces.length === 0).map(c => c.file);
+  return { verdict, files: checks, unmapped, alwaysAsk: alwaysAsk(map) };
+}

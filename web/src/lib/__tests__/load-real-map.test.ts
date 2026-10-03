@@ -3,7 +3,7 @@ import assert from 'node:assert';
 import { readFileSync, readdirSync, statSync } from 'fs';
 import { join } from 'path';
 import { GitHubFS } from '../github-fs';
-import { loadMap } from '@appmap/core';
+import { loadMap, SCHEMA_VERSION } from '@appmap/core';
 
 // Generate mock from REAL .map/ directory on disk
 function generateMockFromRealMap(mapDir: string) {
@@ -90,7 +90,7 @@ describe('Load real appmap repo', () => {
 
       // Verify the map loaded correctly
       assert.ok(map.config, 'Config should exist');
-      assert.strictEqual(map.config.schema_version, 3, 'Should be schema v3');
+      assert.strictEqual(map.config.schema_version, SCHEMA_VERSION, `Should be schema v${SCHEMA_VERSION}`);
       assert.strictEqual(map.config.name, 'appmap', 'Name should be appmap');
       assert.strictEqual(map.config.github, 'atralice/appmap', 'GitHub should be atralice/appmap');
 

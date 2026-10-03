@@ -1,0 +1,6 @@
+id: map-is-code-index
+what: The map is an index of the code. It stores no work status. A feature is present in the code, or it is deprecated.
+why: The map is not a work tracker. A feature is in flight when an open pull request touches its zones.
+who: antonio
+when: 2026-10-02
+scope: global
