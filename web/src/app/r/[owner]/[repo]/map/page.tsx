@@ -10,11 +10,11 @@ import MapView from './MapView';
 export default async function MapPage({ params }: { params: Promise<{ owner: string; repo: string }> }) {
   const { owner, repo } = await params;
   // The map and the signed-in user don't depend on each other: load them together.
-  const [{ map, otherBranch }, { session, token }] = await Promise.all([loadRepoView(owner, repo), requireUser()]);
+  const [{ map, branchView }, { session, token }] = await Promise.all([loadRepoView(owner, repo), requireUser()]);
 
   const status = mapStatus(map);
   if (status.kind !== 'ok') {
-    return <MapStatusScreen owner={owner} repo={repo} status={status} config={map.config} branch={otherBranch} />;
+    return <MapStatusScreen owner={owner} repo={repo} status={status} config={map.config} branch={branchView} />;
   }
 
   const login = token?.login;
@@ -25,7 +25,7 @@ export default async function MapPage({ params }: { params: Promise<{ owner: str
 
   return (
     <div>
-      <RepoHeader owner={owner} repo={repo} config={map.config} branch={otherBranch} />
+      <RepoHeader owner={owner} repo={repo} config={map.config} branch={branchView} />
       <MapView owner={owner} repo={repo} graphs={buildMapGraphs(map)} actor={actor} today={new Date().toISOString().slice(0, 10)} />
     </div>
   );

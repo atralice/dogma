@@ -9,11 +9,11 @@ import TicketsView from './TicketsView';
 
 export default async function TicketsPage({ params }: { params: Promise<{ owner: string; repo: string }> }) {
   const { owner, repo } = await params;
-  const { map, otherBranch } = await loadRepoView(owner, repo);
+  const { map, branchView } = await loadRepoView(owner, repo);
 
   const status = mapStatus(map);
   if (status.kind !== 'ok') {
-    return <MapStatusScreen owner={owner} repo={repo} status={status} config={map.config} branch={otherBranch} />;
+    return <MapStatusScreen owner={owner} repo={repo} status={status} config={map.config} branch={branchView} />;
   }
 
   // The pull requests do not depend on the issues: read them at the same time. `readPulls` never throws.
@@ -41,7 +41,7 @@ export default async function TicketsPage({ params }: { params: Promise<{ owner:
 
   return (
     <div>
-      <RepoHeader owner={owner} repo={repo} config={map.config} branch={otherBranch} />
+      <RepoHeader owner={owner} repo={repo} config={map.config} branch={branchView} />
       <TicketsView owner={owner} repo={repo} tickets={tickets} contexts={contexts} pulls={pulls} />
     </div>
   );

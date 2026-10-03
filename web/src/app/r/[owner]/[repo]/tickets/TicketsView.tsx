@@ -70,7 +70,7 @@ export default function TicketsView({ owner, repo, tickets, contexts, pulls }: P
   const all = Array.isArray(tickets) ? tickets : [];
   const pullOf = pulls ?? {};
   const byNumber = new Map(all.map((t) => [t.number, t]));
-  // D-22: a ticket in progress cannot be picked again.
+  // D-23: a ticket in progress cannot be picked again.
   const { pick, update } = usePick(owner, repo, new Set(all.filter((t) => !pullOf[t.number]).map((t) => t.number)));
   const [filter, setFilter] = useState<TicketFilter>(NO_FILTER);
   const [more, setMore] = useState(false);

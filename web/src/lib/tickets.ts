@@ -59,7 +59,7 @@ const PULLS_QUERY = `query($owner: String!, $repo: String!, $after: String) {
 }`;
 
 /**
- * The open pull requests of a repo, keyed by the issue each one closes (D-21). `null` when the token cannot
+ * The open pull requests of a repo, keyed by the issue each one closes (D-22). `null` when the token cannot
  * read pull requests: the GitHub App then needs the Pull requests (read) permission. Other errors throw.
  */
 export async function openPullsByIssue(owner: string, repo: string, token: string): Promise<Record<number, TicketPull> | null> {

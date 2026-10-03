@@ -12,11 +12,11 @@ export default async function FeaturePage({
   params: Promise<{ owner: string; repo: string; feature: string }> 
 }) {
   const { owner, repo, feature: featureId } = await params;
-  const { map, otherBranch } = await loadRepoView(owner, repo);
+  const { map, branchView } = await loadRepoView(owner, repo);
 
   const status = mapStatus(map);
   if (status.kind !== 'ok') {
-    return <MapStatusScreen owner={owner} repo={repo} status={status} config={map.config} branch={otherBranch} />;
+    return <MapStatusScreen owner={owner} repo={repo} status={status} config={map.config} branch={branchView} />;
   }
 
   // Hidden when the feature or its surface is deprecated.
@@ -27,7 +27,7 @@ export default async function FeaturePage({
 
   return (
     <div>
-      <RepoHeader owner={owner} repo={repo} config={map.config} branch={otherBranch} />
+      <RepoHeader owner={owner} repo={repo} config={map.config} branch={branchView} />
       <FeatureView owner={owner} repo={repo} feature={featureView} appName={map.config.name} />
     </div>
   );
