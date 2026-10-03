@@ -485,7 +485,7 @@ test('hook - asks for kept areas, denies off-limits ones, and stays out of the w
   const root = repo(VALID);
   const ask = await hookDecision({ tool_input: { file_path: join(root, 'src/lib/billing/cycle.ts') } });
   assert.equal(ask?.hookSpecificOutput.permissionDecision, 'ask');
-  assert.ok(ask?.hookSpecificOutput.permissionDecisionReason.includes('src/lib/billing/cycle.ts is in a critical area (zone:billing). Agos (stakeholder) decides it.'));
+  assert.ok(ask?.hookSpecificOutput.permissionDecisionReason?.includes('src/lib/billing/cycle.ts is in a critical area (zone:billing). Agos (stakeholder) decides it.'));
 
   const deny = await hookDecision({ cwd: root, tool_input: { file_path: 'src/admin/new-file.ts' } });
   assert.equal(deny?.hookSpecificOutput.permissionDecision, 'deny');
@@ -501,6 +501,28 @@ test('hook - asks for kept areas, denies off-limits ones, and stays out of the w
   });
   assert.equal(run.status, 0);
   assert.equal(JSON.parse(run.stdout).hookSpecificOutput.permissionDecision, 'deny');
+});
+
+test('hook - a broken map allows the edit and warns the developer and the agent (D-15)', async () => {
+  const root = variant({ '.map/appmap.yaml': 'schema: [unclosed\n' });
+  const out = await hookDecision({ tool_input: { file_path: join(root, 'src/lib/billing/cycle.ts') } });
+  assert.ok(out);
+  assert.equal(out.hookSpecificOutput.permissionDecision, undefined);
+  assert.ok(out.systemMessage?.includes('the map does not load (appmap.yaml:'));
+  assert.ok(out.systemMessage?.includes('Critical marks are not checked. Run `map validate`'));
+  assert.ok(out.hookSpecificOutput.additionalContext?.includes('Critical marks are not checked'));
+
+  assert.equal(await hookDecision({ tool_input: { file_path: join(tmpdir(), 'elsewhere.txt') } }), null);
+
+  const run = spawnSync('node', [cliPath, 'hook'], {
+    cwd: root,
+    input: JSON.stringify({ tool_name: 'Edit', tool_input: { file_path: join(root, 'README.md') } }),
+    encoding: 'utf8',
+  });
+  assert.equal(run.status, 0);
+  const json = JSON.parse(run.stdout);
+  assert.ok(json.systemMessage.includes('the map does not load'));
+  assert.equal(json.hookSpecificOutput.permissionDecision, undefined);
 });
 
 test('proof - template has markers, control, and the reason for each missing proof', async () => {
