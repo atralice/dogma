@@ -79,7 +79,7 @@ export interface ListItemProps extends Omit<HTMLAttributes<HTMLLIElement>, 'titl
   title: ReactNode;
   /** Second line: usually a `<SubjectId>` or a short description. */
   sub?: ReactNode;
-  /** Right-aligned: `Tag`, `StatusGlyph`, `Criticality`. */
+  /** Right-aligned: `Tag`, `CriticalMark`. */
   meta?: ReactNode;
   /** Renders the row as a link. */
   href?: string;

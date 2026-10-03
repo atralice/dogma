@@ -9,7 +9,7 @@ describe('edgePath', () => {
 
 describe('MapNode', () => {
   it('is a plain node without onSelect', () => {
-    render(<MapNode kind="zone" title="map-files" meta="package" x={0} y={0} />);
+    render(<MapNode kind="zone" title="map-files" meta=".map/**" x={0} y={0} />);
     expect(screen.queryByRole('button')).toBeNull();
     expect(screen.getByText('map-files').closest('[data-kind]')).toHaveAttribute('data-kind', 'zone');
   });
@@ -17,12 +17,11 @@ describe('MapNode', () => {
   it('is a toggle button with onSelect and reports selection', async () => {
     const onSelect = vi.fn();
     const { rerender } = render(
-      <MapNode kind="feature" title="Map Pack" subject="feature:map-pack" status="building" criticality="critical" x={0} y={0} onSelect={onSelect} />,
+      <MapNode kind="feature" title="Map Pack" subject="feature:map-pack" critical x={0} y={0} onSelect={onSelect} />,
     );
     const node = screen.getByRole('button', { name: /Map Pack/ });
     expect(node).toHaveAttribute('aria-pressed', 'false');
     expect(node).toHaveTextContent('critical');
-    expect(node).toHaveTextContent('building');
     node.click();
     expect(onSelect).toHaveBeenCalledTimes(1);
     rerender(<MapNode kind="feature" title="Map Pack" x={0} y={0} onSelect={onSelect} selected />);

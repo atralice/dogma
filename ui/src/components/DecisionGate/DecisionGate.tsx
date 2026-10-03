@@ -1,10 +1,15 @@
 import * as stylex from '@stylexjs/stylex';
 import { Children, cloneElement, isValidElement, type HTMLAttributes, type ReactElement, type ReactNode } from 'react';
-import type { DecisionStatus } from '../../lib/schema.js';
 import { sx, type StyleProps } from '../../lib/sx.js';
 import { colors, space } from '../../tokens/tokens.stylex.js';
 import { SubjectId } from '../SubjectId/SubjectId.js';
 import { Tag, type TagTone } from '../Tag/Tag.js';
+
+/**
+ * Where a decision stands in the approval queue. A view state, not a map field:
+ * the map only stores decisions a person made.
+ */
+export type DecisionStatus = 'inferred' | 'confirmed' | 'superseded';
 
 export interface DecisionGateProps extends Omit<HTMLAttributes<HTMLElement>, 'title' | 'className' | 'style'>, StyleProps {
   /** The `chosen` text. */

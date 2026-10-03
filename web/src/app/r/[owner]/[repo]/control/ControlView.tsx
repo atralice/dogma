@@ -8,7 +8,7 @@ import {
   Text,
   List,
   ListItem,
-  Criticality,
+  CriticalMark,
   KeyValue,
   Tag,
   Button,
@@ -87,7 +87,7 @@ export default function ControlView({ owner, repo, control, actor, today }: Prop
                     key={mark.subject}
                     title={mark.title}
                     sub={`${mark.decides} · marked ${mark.attribution}`}
-                    meta={<Criticality level="critical" hideLabel />}
+                    meta={<CriticalMark hideLabel />}
                     href={hrefFor(mark.subject)}
                     linkAs={Link}
                   />

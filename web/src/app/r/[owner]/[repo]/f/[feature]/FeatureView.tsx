@@ -9,7 +9,7 @@ import {
   Text, 
   KeyValue, 
   type KeyValueItem,
-  Criticality,
+  CriticalMark,
   InlineCode,
   Button,
   Modal,
@@ -69,7 +69,7 @@ export default function FeatureView({ owner, repo, feature, appName }: Props) {
       term: 'Control',
       value: (
         <>
-          {feature.control.critical && <Criticality level="critical" hideLabel />}
+          {feature.control.critical && <CriticalMark hideLabel />}
           <Text>{feature.control.line}</Text>
         </>
       ),

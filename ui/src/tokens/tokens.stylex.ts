@@ -38,11 +38,11 @@ export const colors = stylex.defineVars({
   onCrit: "#0c0d0e",
   /** Background of a blind-spot row or a blocking decision. */
   critWash: "#ff8a4c1f",
-  /** In motion, awaiting a human: status `building`, a decision waiting on its owner, sync in progress. Paired with the half-filled glyph. */
+  /** In motion, awaiting a human: a decision waiting on its owner, sync in progress. Paired with a word such as "awaiting owner". */
   pending: "#f2c14e",
   /** Background of a pending decision card. */
   pendingWash: "#f2c14e1f",
-  /** Settled and true: status `shipped`, decision `confirmed`, owner-confirmed feature. Blue, not green, so it never pairs red-green with `crit`. */
+  /** Settled and true: decision `confirmed`, owner-confirmed feature. Blue, not green, so it never pairs red-green with `crit`. */
   confirmed: "#6cb8ff",
   /** Background of a confirmed decision tag. */
   confirmedWash: "#6cb8ff1f",

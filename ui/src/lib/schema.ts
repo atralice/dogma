@@ -1,10 +1,6 @@
-// Enums from the AppMap schema (docs/SCHEMA.md). Keep in sync with cli/src/types.ts.
+// Subject and mode helpers. The map's own types (parts, zones, people, control) live in
+// packages/core/src/types.ts and docs/SCHEMA.md. The map stores no work status.
 
-export type FeatureStatus = 'candidate' | 'building' | 'shipped' | 'deprecated';
-export type SurfaceStatus = 'active' | 'planned' | 'deprecated';
-export type CriticalityLevel = 'critical' | 'standard' | 'experimental';
-export type DecisionStatus = 'confirmed' | 'inferred' | 'superseded';
-export type ZoneKind = 'service' | 'package' | 'db' | '3p';
 export type SubjectKind = 'surface' | 'feature' | 'zone' | 'decision' | 'workspace';
 export type Mode = 'eng' | 'product' | 'dashboard';
 

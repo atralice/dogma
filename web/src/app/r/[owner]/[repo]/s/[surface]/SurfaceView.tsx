@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { Panel, PanelBody, PanelHeader, Text, Criticality, DataTable, KeyValue, type Column, type KeyValueItem } from '@appmap/ui';
+import { Panel, PanelBody, PanelHeader, Text, CriticalMark, DataTable, KeyValue, type Column, type KeyValueItem } from '@appmap/ui';
 import type { SurfaceView as SurfaceViewType } from '@/lib/glance';
 import { Owners } from '../../Owners';
 
@@ -39,7 +39,7 @@ export default function SurfaceView({ owner, repo, surface, appName }: Props) {
     {
       key: 'critical',
       header: 'Critical',
-      render: (f: typeof surface.features[0]) => f.critical ? <Criticality level="critical" /> : <Text variant="small" tone="faint">—</Text>,
+      render: (f: typeof surface.features[0]) => f.critical ? <CriticalMark /> : <Text variant="small" tone="faint">—</Text>,
     },
     {
       key: 'owners',
@@ -54,7 +54,7 @@ export default function SurfaceView({ owner, repo, surface, appName }: Props) {
       term: 'Control',
       value: (
         <>
-          {surface.control.critical && <Criticality level="critical" hideLabel />}
+          {surface.control.critical && <CriticalMark hideLabel />}
           <Text>{surface.control.line}</Text>
         </>
       ),
