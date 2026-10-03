@@ -1,5 +1,6 @@
 import { createRoot } from 'react-dom/client';
-import { ThemeRoot } from '@appmap/ui';
+import { ThemeProvider } from '@/app/ThemeProvider';
+import { parseTheme, THEME_COOKIE } from '@/lib/theme';
 import type { AppMapConfig } from '@appmap/core';
 import type { MapGraphs } from '@/lib/map-graph';
 import type { EditActor } from '@/lib/map-edits';
@@ -40,9 +41,13 @@ const body =
   : page === '/control' ? <ControlView {...props} control={data.control} actor={data.actor} today={today} />
   : <GlanceView {...props} glance={data.glance} />;
 
+// The theme toggle keeps its cookie here too, as in the app.
+const theme = parseTheme(document.cookie.match(new RegExp(`(?:^|; )${THEME_COOKIE}=([^;]*)`))?.[1]);
+document.documentElement.style.colorScheme = theme;
+
 createRoot(document.getElementById('root')!).render(
-  <ThemeRoot theme="dark" style={{ display: 'flow-root', minHeight: '100vh' }}>
+  <ThemeProvider initial={theme}>
     <RepoHeader owner={data.owner} repo={data.repo} config={data.config} />
     {body}
-  </ThemeRoot>
+  </ThemeProvider>
 );
