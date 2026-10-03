@@ -1,13 +1,14 @@
 // Subject and mode helpers. The map's own types (parts, zones, people, control) live in
 // packages/core/src/types.ts and docs/SCHEMA.md. The map stores no work status.
 
-export type SubjectKind = 'surface' | 'feature' | 'zone' | 'decision' | 'workspace';
+/** Kinds of `kind:id` subjects. Decision scopes also use the bare subject `global`. */
+export type SubjectKind = 'surface' | 'feature' | 'zone' | 'decision';
 export type Mode = 'eng' | 'product' | 'dashboard';
 
 export const MODES: readonly Mode[] = ['eng', 'product', 'dashboard'];
 
 export interface Subject {
-  /** `null` for bare subjects such as `workspace`. */
+  /** `null` for bare subjects such as `global`. */
   kind: string | null;
   id: string;
 }

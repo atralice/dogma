@@ -16,10 +16,10 @@ import {
   CodeBlock,
   Tag,
   SubjectId,
+  OwnerList,
 } from '@appmap/ui';
 import type { FeatureView as FeatureViewType } from '@/lib/glance';
 import { packFeature } from '@/lib/actions';
-import { Owners } from '../../Owners';
 import { DecisionItem } from '../../DecisionItem';
 
 interface Props {
@@ -74,7 +74,7 @@ export default function FeatureView({ owner, repo, feature, appName }: Props) {
         </>
       ),
     },
-    { term: 'Owners', value: <Owners names={feature.owners} /> },
+    { term: 'Owners', value: <OwnerList people={feature.owners} /> },
   ];
 
   return (

@@ -1,6 +1,6 @@
 import type { AppMap, Decider, Feature, Surface, Zone } from '@appmap/core';
-import { attribution, controlFor, controlLine, deciderLabel, labelsFor, personName, reduceMapDecisions } from '@appmap/core';
-import { decisionView, type DecisionView } from './glance';
+import { attribution, controlFor, controlLine, deciderLabel, labelsFor, reduceMapDecisions } from '@appmap/core';
+import { decisionView, ownerViews, type DecisionView, type OwnerView } from './glance';
 
 // View model for the Map page: three lanes (surfaces → features → zones) laid out on a canvas,
 // with what the side panel shows for each node. Deprecated parts are hidden, as everywhere else.
@@ -30,8 +30,8 @@ export interface NodeDetail {
   entry: string[];
   /** Zone globs. */
   paths: string[];
-  /** Owner names. Empty is normal: no owner yet. */
-  owners: string[];
+  /** Empty is normal: no owner yet. */
+  owners: OwnerView[];
   control: {
     critical: boolean;
     line: string;
@@ -129,7 +129,7 @@ function detail(map: AppMap, kind: NodeKind, item: Surface | Feature | Zone, dec
     reach: 'reach' in item ? item.reach : undefined,
     entry: 'entry' in item ? (item.entry ?? []) : [],
     paths: 'paths' in item ? (item.paths ?? []) : [],
-    owners: (item.owners ?? []).map(id => personName(map, id)),
+    owners: ownerViews(map, item.owners),
     control: {
       critical: control.critical,
       line: controlLine(map, control),

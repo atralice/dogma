@@ -17,12 +17,12 @@ import {
   InlineCode,
   Button,
   ModeSwitch,
+  OwnerList,
 } from '@appmap/ui';
 import { MAP_VIEWS, relatedKeys, type GraphNode, type MapGraph, type MapGraphs, type MapViewKind } from '@/lib/map-graph';
 import type { DecisionView } from '@/lib/glance';
 import { buildEditPrompt, type EditActor, type MapEdit } from '@/lib/map-edits';
 import { usePendingEdits } from '../usePendingEdits';
-import { Owners } from '../Owners';
 import { InlineText } from '../InlineText';
 import { DecisionItem } from '../DecisionItem';
 import { AddAlwaysAsk, EditForm, PendingChanges } from './MapEdits';
@@ -92,7 +92,7 @@ function NodePanel({ node, basePath, onClear, onEdit }: { node: GraphNode; baseP
       ),
     });
   }
-  if (!node.group) items.push({ term: 'Owners', value: <Owners names={d.owners} /> });
+  if (!node.group) items.push({ term: 'Owners', value: <OwnerList people={d.owners} /> });
 
   return (
     <Panel>

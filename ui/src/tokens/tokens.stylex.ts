@@ -42,7 +42,7 @@ export const colors = stylex.defineVars({
   pending: "#f2c14e",
   /** Background of a pending decision card. */
   pendingWash: "#f2c14e1f",
-  /** Settled and true: decision `confirmed`, owner-confirmed feature. Blue, not green, so it never pairs red-green with `crit`. */
+  /** Settled and true: a decision a person answered, owner-confirmed feature. Blue, not green, so it never pairs red-green with `crit`. */
   confirmed: "#6cb8ff",
   /** Background of a confirmed decision tag. */
   confirmedWash: "#6cb8ff1f",

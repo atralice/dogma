@@ -32,7 +32,7 @@ import { ThemeRoot, CriticalMark, Owner, SubjectId } from '@appmap/ui';
 | Shell | `ThemeRoot`, `AppBar`, `AppBarSpacer`, `Wordmark`, `RepoCrumb`, `SyncStatus`, `SearchTrigger`, `CommandPalette` (+ `CommandInput`, `CommandList`, `CommandGroup`, `CommandItem`, `CommandCliItem`, `CommandEmpty`, `CommandFooter`; filter with `matches`) |
 | Actions & navigation | `Button`, `LinkButton`, `TextLink`, `Kbd`, `ModeSwitch`, `Tabs`, `Disclosure` |
 | Overlays | `Modal` (native `<dialog>`, with `ModalHeader`, `ModalTitle`, `ModalDescription`, `ModalBody`, `ModalFooter`), `BareModal` (hosts the palette), `Tooltip` |
-| Signals | `SubjectId`, `Tag`, `CritBadge`, `CriticalMark`, `Owner`, `BusFactor` |
+| Signals | `SubjectId`, `Tag`, `CritBadge`, `CriticalMark`, `Owner`, `OwnerList`, `BusFactor` |
 | Data | `Readout`, `ReadoutStrip`, `Coverage`, `Sparkline`, `ChangePulse`, `PulseLegend`, `DataTable`, `CellTitle`, `KeyValue`, `List`, `ListItem` |
 | Control | `DecisionGate`, `DecisionList`, `PackBudget`, `CodeBlock`, `InlineCode`, `Callout` |
 | Layout & text | `Panel`, `PanelHeader`, `PanelBody`, `Text` (variants `display`…`code`, tones `muted`/`faint`/…), `Label` |

@@ -6,10 +6,10 @@ import { SubjectId } from '../SubjectId/SubjectId.js';
 import { Tag, type TagTone } from '../Tag/Tag.js';
 
 /**
- * Where a decision stands in the approval queue. A view state, not a map field:
- * the map only stores decisions a person made.
+ * Where a decision stands: core's `decisionState` (`open` question, `proposed` answer from an agent,
+ * `answered` by a person), plus `superseded` for an older decision in a chain.
  */
-export type DecisionStatus = 'inferred' | 'confirmed' | 'superseded';
+export type DecisionStatus = 'open' | 'proposed' | 'answered' | 'superseded';
 
 export interface DecisionGateProps extends Omit<HTMLAttributes<HTMLElement>, 'title' | 'className' | 'style'>, StyleProps {
   /** The `chosen` text. */
@@ -34,8 +34,9 @@ export interface DecisionGateProps extends Omit<HTMLAttributes<HTMLElement>, 'ti
 }
 
 const STATE: Record<DecisionStatus, { tone: TagTone; label: string }> = {
-  inferred: { tone: 'pending', label: 'awaiting owner' },
-  confirmed: { tone: 'confirmed', label: 'confirmed' },
+  open: { tone: 'pending', label: 'awaiting answer' },
+  proposed: { tone: 'pending', label: 'proposed' },
+  answered: { tone: 'confirmed', label: 'answered' },
   superseded: { tone: 'neutral', label: 'superseded' },
 };
 
@@ -64,7 +65,7 @@ const s = stylex.create({
 });
 
 /**
- * A decision at the human gate. Agents propose (`inferred`), owners confirm or reject.
+ * A decision at the human gate. Agents may only propose; a person answers.
  * Every decision is recorded; importance only decides whether it blocks.
  */
 export function DecisionGate({

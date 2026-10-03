@@ -1,9 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { Panel, PanelBody, PanelHeader, Text, InlineCode, List, ListItem, KeyValue, CriticalMark, type KeyValueItem } from '@appmap/ui';
+import { Panel, PanelBody, PanelHeader, Text, InlineCode, List, ListItem, KeyValue, CriticalMark, OwnerList, type KeyValueItem } from '@appmap/ui';
 import type { ZoneView as ZoneViewType } from '@/lib/glance';
-import { Owners } from '../../Owners';
 
 interface Props {
   owner: string;
@@ -26,7 +25,7 @@ export default function ZoneView({ owner, repo, zone, appName }: Props) {
         </>
       ),
     },
-    { term: 'Owners', value: <Owners names={zone.owners} /> },
+    { term: 'Owners', value: <OwnerList people={zone.owners} /> },
   ];
 
   return (
