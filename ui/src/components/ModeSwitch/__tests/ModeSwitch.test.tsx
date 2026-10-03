@@ -12,4 +12,9 @@ describe('ModeSwitch', () => {
     await userEvent.click(buttons[2]);
     expect(onChange).toHaveBeenCalledWith('dashboard');
   });
+
+  it('keeps the dot out of the accessible name', () => {
+    render(<ModeSwitch value="product" onChange={() => {}} />);
+    expect(screen.getByRole('button', { name: 'product' })).toHaveAttribute('aria-pressed', 'true');
+  });
 });
