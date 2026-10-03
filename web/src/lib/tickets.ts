@@ -4,9 +4,14 @@ import { github, githubAll, json } from './github';
 import { createAppInstallationToken, isAppMode } from './github-app';
 import type { Ticket } from './ticket-prompt';
 
-/** True when the token cannot read the issues: no access (403, but not a rate limit), no repo (404), or issues turned off (410). */
+/**
+ * True when the token cannot read the issues: no access (403, but not a rate limit), no repo (404), or issues
+ * turned off (410). A primary rate limit has no requests remaining; a secondary one sends retry-after.
+ */
 const noIssueAccess = (res: Response) =>
-  res.status === 404 || res.status === 410 || (res.status === 403 && res.headers.get('x-ratelimit-remaining') !== '0');
+  res.status === 404 ||
+  res.status === 410 ||
+  (res.status === 403 && res.headers.get('x-ratelimit-remaining') !== '0' && !res.headers.has('retry-after'));
 
 /**
  * All the open issues of a repo, as tickets, the most recently updated first. Pull requests are left out.
