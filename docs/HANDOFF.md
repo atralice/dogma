@@ -14,7 +14,7 @@ AppMap turns one developer into a "one-man software factory". Agents move fast, 
 - **cli:** `map validate | pack | check | proof | agents`. It ships as one committed bundle, `cli/bin/map.mjs`, so `npx -y github:atralice/appmap <command>` works with nothing installed. CI fails when the bundle is out of date.
 - **Onboarding skill:** `skills/appmap-onboard/SKILL.md`, loaded with one pasted prompt (README). Steps: draft, validate, checked versus guessed, first round of control, tool catalog, AGENTS.md block, report. Includes the v3 migration.
 - **Proof loop:** the AGENTS.md block tells agents to attach a proof bundle (`map proof`) to every pull request, with screenshots through `gh pr create --attach` / `gh pr comment --attach`. The developer approves with a GitHub review that names the commit.
-- **AppMap's own map** is v4 and dogfoods the block in `AGENTS.md`.
+- **AppMap's own map** is v4. Antonio recorded its first round of control on 2026-10-03 (sign-in, preview sign-in and the core library are kept by the stakeholder) and granted all four tools. `CLAUDE.md` imports the `AGENTS.md` block, and `.claude/settings.json` runs `map hook` before every edit, so Claude Code asks before it changes a kept area.
 - **web:** Next.js 16 app that only reads, adapted to v4 (no status words; control, always-ask and tools on the control page; the empty state shows the onboarding prompt). Auth: GitHub App or OAuth, `ALLOWED_GITHUB_LOGINS` required, PR-preview sign-in handoff.
 - **ui:** StyleX components with tests and a gallery. **Railway:** web and ui-gallery services.
 
@@ -30,8 +30,6 @@ The approved product spec is now the single source of truth at `docs/PRODUCT_SPE
 
 **Current code vs the approved spec:**
 - Bloc's map (`atralice/gb`) is still v3. Onboarding migrates it.
-- AppMap's own `control.yaml` has no critical marks yet: the v3 marks had no person or date, so they are listed in a comment for Antonio to confirm.
-- Every tool in AppMap's own `tools.yaml` is `missing` until Antonio grants it.
 - Web is for allowlisted engineers only.
 - Open issues: [#20](https://github.com/atralice/appmap/issues/20) (Mission Control follow-ups, such as "No reach recorded" and accessibility) and [#12](https://github.com/atralice/appmap/issues/12) (tree API, `npm ci` on Railway).
 

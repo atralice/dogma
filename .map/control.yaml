@@ -1,8 +1,18 @@
 # Who decides what. Every call records who made it, who wrote it down, and when.
-# AppMap has no separate stakeholder: Antonio is the developer and the product owner.
+# On AppMap, Antonio is the developer and the stakeholder.
 developer: antonio
-critical: []
-# The v3 map marked these as critical, without who or when. They are not recorded here
-# until Antonio confirms them: feature:map-validate, feature:map-pack, feature:map-browser,
-# feature:agent-pack, feature:sign-in, feature:allowlist, zone:cli, zone:map-files, zone:web, zone:core.
+stakeholder: antonio
+critical:
+  - subject: feature:sign-in
+    decides: stakeholder
+    by: antonio
+    at: 2026-10-03
+  - subject: feature:preview-sign-in
+    decides: stakeholder
+    by: antonio
+    at: 2026-10-03
+  - subject: zone:core
+    decides: stakeholder
+    by: antonio
+    at: 2026-10-03
 always_ask: []

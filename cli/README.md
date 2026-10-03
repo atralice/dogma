@@ -22,6 +22,7 @@ In this repo, `node cli/bin/map.mjs <command>` runs the same file.
 | `map check <file>... [--json]` | What an agent must do before changing these files: `GO` (exit 0), `ASK` (exit 2: the stakeholder decides; stop and ask the developer) or `REFUSE` (exit 3: off limits). |
 | `map proof <target>... [--commit <sha>]` | A proof bundle template for the pull request description. Missing proof comes pre-filled with the reason. |
 | `map agents [--write] [--file <path>] [--cli <command>]` | Prints the AppMap block for `AGENTS.md` or `CLAUDE.md`, or writes it between its markers. |
+| `map hook` | A Claude Code `PreToolUse` hook. It reads the hook JSON on stdin and runs `map check` on the edited file: ASK becomes a permission prompt for the developer, REFUSE blocks the edit, GO prints nothing. Files outside a mapped repo, and maps that fail to load, are left alone. This repo uses it in `.claude/settings.json`. |
 
 Targets are `feature:<id>`, `surface:<id>`, `zone:<id>`, or a bare id (tried as feature, then surface, then zone).
 

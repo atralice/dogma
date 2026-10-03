@@ -188,6 +188,25 @@ Show the developer the missing tools as a day-one access checklist. Change an en
 
 Run `map agents --write`. It adds a marked block to `AGENTS.md`, or to `CLAUDE.md` when only that file exists. The block points agents to the map, control, the tool catalog and the proof loop. It changes nothing outside its markers. To pick the file, use `--file CLAUDE.md`.
 
+If the developer uses Claude Code, do two more things:
+1. Claude Code reads `CLAUDE.md`, not `AGENTS.md`. When the block went into `AGENTS.md`, add the line `@AGENTS.md` to `CLAUDE.md` (create the file if needed).
+2. Offer the control hook. With it, Claude Code runs `map check` before every file edit. An edit in an area the stakeholder kept shows the developer a permission prompt, and an edit in an off-limits area is blocked. If the developer agrees, merge this into `.claude/settings.json`. Keep every setting that is already there.
+
+```json
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit",
+        "hooks": [{ "type": "command", "command": "npx -y github:atralice/appmap hook", "timeout": 60 }]
+      }
+    ]
+  }
+}
+```
+
+The hook starts to work in the next Claude Code session. It does not see edits made through shell commands.
+
 ## Step 7. Report
 
 Run `map validate` one last time. Then tell the developer:

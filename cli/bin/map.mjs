@@ -5798,6 +5798,25 @@ async function check(cwd, files) {
   const rel = files.map((f) => relative(root, resolve(cwd, f)).split(sep).join("/"));
   return { map: map2, result: checkFiles(map2, rel) };
 }
+async function hookDecision(input) {
+  const target = input.tool_input?.file_path ?? input.tool_input?.notebook_path;
+  if (!target) return null;
+  const file = resolve(input.cwd ?? process.cwd(), target);
+  const mapDir = findMapDir(dirname(file));
+  if (!mapDir) return null;
+  const root = dirname(mapDir);
+  const rel = relative(root, file).split(sep).join("/");
+  if (rel.startsWith("../")) return null;
+  const map2 = await loadMap(new NodeFSAdapter(), mapDir);
+  if (map2.errors.some((e) => e.fatal)) return null;
+  const { verdict, files } = checkFiles(map2, [rel]);
+  if (verdict === "go") return null;
+  const areas = files[0].control.marks.map((m) => m.subject).join(", ");
+  const reason = verdict === "refuse" ? `AppMap: ${rel} is in an off-limits area (${areas}). Agents do not change it. Tell the developer.` : `AppMap: ${rel} is in a critical area (${areas}). ${deciderLabel(map2, "stakeholder")} decides it. Approve only if the stakeholder agreed to this change.`;
+  return {
+    hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: verdict === "refuse" ? "deny" : "ask", permissionDecisionReason: reason }
+  };
+}
 function headCommit(root) {
   try {
     return execFileSync("git", ["-C", root, "rev-parse", "--short", "HEAD"], { encoding: "utf-8", stdio: ["ignore", "pipe", "ignore"] }).trim();
@@ -5839,6 +5858,8 @@ Usage:
                                      A proof bundle template for a change to these parts
   map agents [--write] [--file <path>] [--cli <command>]
                                      The AppMap block for AGENTS.md or CLAUDE.md
+  map hook                           Claude Code PreToolUse hook: reads the hook JSON on stdin and
+                                     asks the developer (ASK) or blocks the edit (REFUSE)
   map --help                         Show this help
   map --version                      Show version
 
@@ -5909,6 +5930,11 @@ async function main() {
       const cli = takeOption(rest, "--cli") ?? DEFAULT_CLI;
       if (takeFlag(rest, "--write")) console.log(`\u2713 AppMap block written to ${await writeAgentsBlock(cwd, file, cli)}`);
       else console.log(agentsBlock(cli));
+    } else if (command === "hook") {
+      let stdin = "";
+      for await (const chunk of process.stdin) stdin += chunk;
+      const decision = await hookDecision(JSON.parse(stdin || "{}"));
+      if (decision) console.log(JSON.stringify(decision));
     } else {
       console.error(`Unknown command: ${command}`);
       printHelp();

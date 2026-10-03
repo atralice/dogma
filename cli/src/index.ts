@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 import { agentsBlock, formatCheck, formatIndex, formatPack, summarizeByDir, DEFAULT_CLI, SCHEMA_VERSION } from '@appmap/core';
-import { validate, pack, check, proof, writeAgentsBlock } from './cli-adapter.js';
+import { validate, pack, check, proof, writeAgentsBlock, hookDecision } from './cli-adapter.js';
 import { VERSION } from './version.js';
 
 function printHelp() {
@@ -17,6 +17,8 @@ Usage:
                                      A proof bundle template for a change to these parts
   map agents [--write] [--file <path>] [--cli <command>]
                                      The AppMap block for AGENTS.md or CLAUDE.md
+  map hook                           Claude Code PreToolUse hook: reads the hook JSON on stdin and
+                                     asks the developer (ASK) or blocks the edit (REFUSE)
   map --help                         Show this help
   map --version                      Show version
 
@@ -95,6 +97,11 @@ async function main() {
       const cli = takeOption(rest, '--cli') ?? DEFAULT_CLI;
       if (takeFlag(rest, '--write')) console.log(`✓ AppMap block written to ${await writeAgentsBlock(cwd, file, cli)}`);
       else console.log(agentsBlock(cli));
+    } else if (command === 'hook') {
+      let stdin = '';
+      for await (const chunk of process.stdin) stdin += chunk;
+      const decision = await hookDecision(JSON.parse(stdin || '{}'));
+      if (decision) console.log(JSON.stringify(decision));
     } else {
       console.error(`Unknown command: ${command}`);
       printHelp();

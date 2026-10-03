@@ -7,7 +7,7 @@ import { fileURLToPath } from 'url';
 import { spawnSync } from 'child_process';
 import { agentsBlock, formatCheck, formatPack, upsertAgentsBlock, AGENTS_END, AGENTS_START, PROOF_END, PROOF_START } from '@appmap/core';
 import type { FeaturePack } from '@appmap/core';
-import { validate, pack, check, proof, writeAgentsBlock } from '../cli-adapter.js';
+import { validate, pack, check, proof, writeAgentsBlock, hookDecision } from '../cli-adapter.js';
 import { VERSION } from '../version.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -321,6 +321,28 @@ test('check - go, ask and refuse, with exit codes 0, 2 and 3', async () => {
   assert.equal(run('src/app/trainer/roster/page.tsx'), 0);
   assert.equal(run('src/lib/billing/cycle.ts'), 2);
   assert.equal(run('src/admin/tools.ts'), 3);
+});
+
+test('hook - asks for kept areas, denies off-limits ones, and stays out of the way elsewhere', async () => {
+  const root = repo(VALID);
+  const ask = await hookDecision({ tool_input: { file_path: join(root, 'src/lib/billing/cycle.ts') } });
+  assert.equal(ask?.hookSpecificOutput.permissionDecision, 'ask');
+  assert.ok(ask?.hookSpecificOutput.permissionDecisionReason.includes('src/lib/billing/cycle.ts is in a critical area (zone:billing). Agos (stakeholder) decides it.'));
+
+  const deny = await hookDecision({ cwd: root, tool_input: { file_path: 'src/admin/new-file.ts' } });
+  assert.equal(deny?.hookSpecificOutput.permissionDecision, 'deny');
+
+  assert.equal(await hookDecision({ tool_input: { file_path: join(root, 'src/app/trainer/roster/page.tsx') } }), null);
+  assert.equal(await hookDecision({ tool_input: { file_path: join(tmpdir(), 'elsewhere.txt') } }), null);
+  assert.equal(await hookDecision({}), null);
+
+  const run = spawnSync('node', [cliPath, 'hook'], {
+    cwd: root,
+    input: JSON.stringify({ tool_name: 'Edit', tool_input: { file_path: join(root, 'src/admin/tools.ts') } }),
+    encoding: 'utf8',
+  });
+  assert.equal(run.status, 0);
+  assert.equal(JSON.parse(run.stdout).hookSpecificOutput.permissionDecision, 'deny');
 });
 
 test('proof - template has markers, control, and the reason for each missing proof', async () => {

@@ -7,6 +7,7 @@ import {
   pack as corePack,
   index as coreIndex,
   checkFiles,
+  deciderLabel,
   proofTemplate,
   agentsBlock,
   upsertAgentsBlock,
@@ -78,6 +79,45 @@ export async function check(cwd: string, files: string[]): Promise<{ map: AppMap
   const { map, root } = await load(cwd);
   const rel = files.map(f => relative(root, resolve(cwd, f)).split(sep).join('/'));
   return { map, result: checkFiles(map, rel) };
+}
+
+/** The part of a Claude Code PreToolUse hook payload that `hookDecision` reads. */
+export interface HookInput {
+  tool_input?: { file_path?: string; notebook_path?: string };
+  cwd?: string;
+}
+
+export interface HookOutput {
+  hookSpecificOutput: { hookEventName: 'PreToolUse'; permissionDecision: 'ask' | 'deny'; permissionDecisionReason: string };
+}
+
+/**
+ * The Claude Code permission decision for a file edit: `ask` puts the edit in front of the developer,
+ * `deny` blocks it, and null lets the normal permission flow decide. Files outside a mapped repo,
+ * and maps that fail to load, return null so a broken map never blocks every edit.
+ */
+export async function hookDecision(input: HookInput): Promise<HookOutput | null> {
+  const target = input.tool_input?.file_path ?? input.tool_input?.notebook_path;
+  if (!target) return null;
+  const file = resolve(input.cwd ?? process.cwd(), target);
+  const mapDir = findMapDir(dirname(file));
+  if (!mapDir) return null;
+  const root = dirname(mapDir);
+  const rel = relative(root, file).split(sep).join('/');
+  if (rel.startsWith('../')) return null;
+  const map = await loadMap(new NodeFSAdapter(), mapDir);
+  if (map.errors.some(e => e.fatal)) return null;
+
+  const { verdict, files } = checkFiles(map, [rel]);
+  if (verdict === 'go') return null;
+  const areas = files[0].control.marks.map(m => m.subject).join(', ');
+  const reason =
+    verdict === 'refuse'
+      ? `AppMap: ${rel} is in an off-limits area (${areas}). Agents do not change it. Tell the developer.`
+      : `AppMap: ${rel} is in a critical area (${areas}). ${deciderLabel(map, 'stakeholder')} decides it. Approve only if the stakeholder agreed to this change.`;
+  return {
+    hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: verdict === 'refuse' ? 'deny' : 'ask', permissionDecisionReason: reason },
+  };
 }
 
 function headCommit(root: string): string | undefined {
