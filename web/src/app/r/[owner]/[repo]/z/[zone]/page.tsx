@@ -12,11 +12,11 @@ export default async function ZonePage({
   params: Promise<{ owner: string; repo: string; zone: string }> 
 }) {
   const { owner, repo, zone: zoneId } = await params;
-  const { map, otherBranch } = await loadRepoView(owner, repo);
+  const { map, branchView } = await loadRepoView(owner, repo);
 
   const status = mapStatus(map);
   if (status.kind !== 'ok') {
-    return <MapStatusScreen owner={owner} repo={repo} status={status} config={map.config} branch={otherBranch} />;
+    return <MapStatusScreen owner={owner} repo={repo} status={status} config={map.config} branch={branchView} />;
   }
 
   const zoneView = buildZoneView(map, zoneId);
@@ -26,7 +26,7 @@ export default async function ZonePage({
 
   return (
     <div>
-      <RepoHeader owner={owner} repo={repo} config={map.config} branch={otherBranch} />
+      <RepoHeader owner={owner} repo={repo} config={map.config} branch={branchView} />
       <ZoneView owner={owner} repo={repo} zone={zoneView} appName={map.config.name} />
     </div>
   );

@@ -10,6 +10,7 @@ import {
   Avatar,
   AvatarStack,
   Breadcrumb,
+  BranchSwitcher,
   Checkbox,
   CheckboxGroup,
   ChoiceGroup,
@@ -175,6 +176,15 @@ const SECTIONS = [
   'AppBar pieces',
 ];
 
+const galleryBranches = [
+  { name: 'main', hint: 'production' },
+  { name: 'claude/map-any-branch-c6ae4c', hint: '#50' },
+  { name: 'feature/tickets-41-40', hint: '#48' },
+  { name: 'ticket/40-numbers-lower', hint: '#47' },
+  { name: 'decide/d12-d15-answers' },
+  { name: 'docs/product-spec-v2' },
+];
+
 /** A critical part only one person (or nobody) can own. */
 const atRisk = (f: FeatureRow) => f.critical && f.owners.length <= 1;
 
@@ -287,6 +297,7 @@ function Gallery() {
     new URLSearchParams(location.search).get('theme') === 'light' ? 'light' : 'dark',
   );
   const [mode, setMode] = useState<Mode>('eng');
+  const [branch, setBranch] = useState('main');
   const [tab, setTab] = useState('surface');
   const [selectedRow, setSelectedRow] = useState<string | null>('map-pack');
   const [listPick, setListPick] = useState('cli');
@@ -313,7 +324,7 @@ function Gallery() {
     <ThemeRoot theme={theme} xstyle={g.page}>
       <AppBar>
         <Wordmark />
-        <RepoCrumb repo="atralice/appmap" branch="main" sha="776235d" />
+        <RepoCrumb repo="atralice/appmap" branch={<BranchSwitcher current={branch} branches={galleryBranches} onSelect={setBranch} />} sha="776235d" />
         <AppBarSpacer />
         <SearchTrigger onClick={() => setModal('palette')} />
         <ModeSwitch value={mode} onChange={setMode} />
@@ -698,6 +709,7 @@ function Gallery() {
         </Section>
 
         <Section name="AppBar pieces">
+          <RepoCrumb repo="appmap" branch={<BranchSwitcher current={branch} branches={galleryBranches} onSelect={setBranch} />} />
           <SyncStatus>synced 4m ago</SyncStatus>
           <SyncStatus state="syncing">syncing…</SyncStatus>
           <SyncStatus state="error">sync failed · retry</SyncStatus>

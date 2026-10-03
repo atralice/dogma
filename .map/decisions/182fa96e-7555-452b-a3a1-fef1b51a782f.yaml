@@ -1,0 +1,15 @@
+uid: 182fa96e-7555-452b-a3a1-fef1b51a782f
+id: D-22
+title: How a ticket finds its pull request
+question:
+  type: choice
+  instructions: On the Tickets page, how does AppMap find the open pull request of a ticket?
+  criteria:
+    closes-link: The "Closes #N" link that GitHub keeps from a pull request to an issue.
+    text-search: Any open pull request whose text names "#N".
+scope: feature:ticket-prompt
+answer:
+  value: closes-link
+  by: antonio
+  at: "2026-10-03"
+  recorded_by: claude
