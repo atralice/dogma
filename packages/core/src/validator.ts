@@ -288,13 +288,24 @@ export function validate(map: AppMap, options: ValidateOptions = {}): Validation
     checkPerson('control.yaml', 'developer', control.developer);
     checkPerson('control.yaml', 'stakeholder', control.stakeholder, false);
   }
+  /** Owners of an existing `surface:x`, `feature:x` or `zone:x`. */
+  const ownersOf = (subject: string): unknown => {
+    const [kind, id] = subject.split(':', 2);
+    const items = kind === 'surface' ? map.surfaces : kind === 'feature' ? map.features : map.zones;
+    return items.find(i => i.data.id === id)?.data.owners;
+  };
   const marked = new Set<string>();
   for (const [i, m] of (control.critical ?? []).entries()) {
     const field = `critical[${i}]`;
     const e = subjectError(m?.subject);
     if (e) err('control.yaml', field, e);
     else if (marked.has(m.subject)) err('control.yaml', field, `"${m.subject}" is marked twice`);
-    else marked.add(m.subject);
+    else {
+      marked.add(m.subject);
+      // No owner is normal, except in a critical area: the spec lists it as a risk.
+      const owners = ownersOf(m.subject);
+      if (!Array.isArray(owners) || owners.length === 0) warn('control.yaml', field, `"${m.subject}" is critical but has no owner yet`);
+    }
     if (!DECIDERS.includes(m?.decides)) err('control.yaml', `${field}.decides`, `expected one of: ${DECIDERS.join(', ')}`);
     if (m?.decides === 'stakeholder' && !control.stakeholder) err('control.yaml', `${field}.decides`, 'no stakeholder recorded in control.yaml');
     checkPerson('control.yaml', `${field}.by`, m?.by);
