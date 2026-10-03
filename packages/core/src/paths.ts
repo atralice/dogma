@@ -32,10 +32,6 @@ export function globMatcher(glob: string): (file: string) => boolean {
 export const zoneHas = (zone: Zone, file: string) => (zone.paths ?? []).some(g => globMatcher(g)(file));
 export const entryHas = (item: Feature | Surface, file: string) => (item.entry ?? []).some(e => underEntry(file, e));
 
-export function zonesForFile(map: AppMap, file: string): Zone[] {
-  return map.zones.map(z => z.data).filter(z => zoneHas(z, file));
-}
-
 const CODE_EXT = /\.(tsx?|jsx?|mjs|cjs|py|go|rb|rs|java|kt|swift|php|cs|ex|exs|sql|prisma|graphql|vue|svelte|astro|css|scss|sh)$/;
 const NOT_CODE = /(^|\/)(node_modules|dist|build|\.next|vendor|coverage|__snapshots__|__tests__|__tests)\/|^\.map\/|\.(test|spec)\.[a-z]+$/;
 

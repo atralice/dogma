@@ -1,6 +1,6 @@
 import { loadRepoView } from '@/lib/repo-view';
 import { mapStatus } from '@/lib/map-status';
-import { buildDecisionsView, withFollowUpStates } from '@/lib/glance';
+import { buildDecisionsView } from '@/lib/glance';
 import { followUpStates } from '@/lib/follow-ups';
 import { requireRepoToken, requireUser } from '@/lib/auth';
 import { personByGithub } from '@appmap/core';
@@ -31,9 +31,8 @@ export default async function DecisionsPage({ params }: { params: Promise<{ owne
     : { name: session.user?.name ?? token?.login ?? 'Someone', login: token?.login };
 
   // Whether each follow-up ticket is still open comes from GitHub, not from the map.
-  const view = buildDecisionsView(map);
-  const urls = view.all.flatMap((d) => (d.followUp ? [d.followUp.url] : []));
-  const decisions = urls.length ? withFollowUpStates(view, await followUpStates(urls, owner, repo, await requireRepoToken(owner, repo))) : view;
+  const urls = map.decisions.flatMap((d) => (d.data.follow_up ? [d.data.follow_up] : []));
+  const decisions = buildDecisionsView(map, urls.length ? await followUpStates(urls, owner, repo, await requireRepoToken(owner, repo)) : {});
 
   return (
     <div>

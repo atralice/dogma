@@ -62,7 +62,6 @@ export interface DecisionView {
   title: string;
   /** The question, in full. */
   question: string;
-  type: 'noul' | 'choice' | 'score';
   options: Array<{ value: string | number; label: string }>;
   state: 'answered' | 'proposed' | 'open';
   answer?: {
@@ -245,7 +244,7 @@ export function buildSurfaceView(map: AppMap, surfaceId: string): SurfaceView | 
   };
 }
 
-export function decisionView(map: AppMap, d: Decision): DecisionView {
+export function decisionView(map: AppMap, d: Decision, followUpStates: Record<string, 'open' | 'closed'> = {}): DecisionView {
   const name = (id?: string) => (id === 'jev' ? 'Jev' : personName(map, id));
   const a = d.answer;
   const assignee = assigneeFor(map, d);
@@ -254,7 +253,6 @@ export function decisionView(map: AppMap, d: Decision): DecisionView {
     id: d.id,
     title: d.title,
     question: d.question.instructions,
-    type: d.question.type,
     options: answerOptions(d),
     state: decisionState(d),
     answer: a && {
@@ -268,7 +266,7 @@ export function decisionView(map: AppMap, d: Decision): DecisionView {
     assignee: assignee ? { id: assignee, name: name(assignee) } : undefined,
     scope: d.scope,
     scopeTitle: d.scope === 'global' ? 'Whole app' : subjectTitle(map, d.scope),
-    followUp: d.follow_up ? { url: d.follow_up, label: followUpLabel(d.follow_up) } : undefined,
+    followUp: d.follow_up ? { url: d.follow_up, label: followUpLabel(d.follow_up), state: followUpStates[d.follow_up] } : undefined,
   };
 }
 
@@ -289,10 +287,11 @@ export interface DecisionsView {
 
 const byNumber = (a: { id: string }, b: { id: string }) => Number(a.id.slice(2)) - Number(b.id.slice(2));
 
-export function buildDecisionsView(map: AppMap): DecisionsView {
+/** `followUpStates`: open or closed per follow-up ticket URL, read from GitHub by the caller. */
+export function buildDecisionsView(map: AppMap, followUpStates: Record<string, 'open' | 'closed'> = {}): DecisionsView {
   const log = reduceMapDecisions(map);
   const all = log.current
-    .map(d => ({ ...decisionView(map, d), history: decisionChain(log, d.uid).slice(0, -1).map(old => decisionView(map, old)) }))
+    .map(d => ({ ...decisionView(map, d, followUpStates), history: decisionChain(log, d.uid).slice(0, -1).map(old => decisionView(map, old, followUpStates)) }))
     .sort(byNumber);
 
   const features = new Map(map.features.map(f => [f.data.id, f.data]));
@@ -451,17 +450,5 @@ export function buildControlView(map: AppMap): ControlView {
       const name = (id?: string) => (id ? (map.tools.tools?.find(t => t.id === id)?.name ?? id) : undefined);
       return { tests: p.tests === undefined ? undefined : ([] as string[]).concat(p.tests).join(" && "), preview: name(p.preview), screenshots: name(p.screenshots) };
     })(),
-  };
-}
-
-/** Fills in follow-up ticket states (from GitHub) on every decision in the view. */
-export function withFollowUpStates(view: DecisionsView, states: Record<string, 'open' | 'closed'>): DecisionsView {
-  const fill = <T extends DecisionView>(d: T): T => (d.followUp && states[d.followUp.url] ? { ...d, followUp: { ...d.followUp, state: states[d.followUp.url] } } : d);
-  const fillAll = <T extends DecisionView & { history: DecisionView[] }>(d: T) => ({ ...fill(d), history: d.history.map(fill) });
-  return {
-    all: view.all.map(fillAll),
-    groups: Object.fromEntries(
-      Object.entries(view.groups).map(([k, gs]) => [k, gs.map(g => ({ ...g, decisions: g.decisions.map(fillAll) }))])
-    ) as DecisionsView['groups'],
   };
 }

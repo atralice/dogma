@@ -79,12 +79,6 @@ export function assigneeFor(map: AppMap, d: Decision): string | undefined {
   return controlFor(map, d.scope).decides === 'stakeholder' ? (stakeholder ?? developer) : developer;
 }
 
-/** The next free `D-` number. */
-export function nextDecisionId(decisions: readonly Decision[]): string {
-  const max = Math.max(0, ...decisions.map(d => Number(/^D-(\d+)$/.exec(d.id)?.[1] ?? 0)));
-  return `D-${max + 1}`;
-}
-
 /** What a decision session needs to know about one open question. The web app's decision view has this shape. */
 export interface DecisionBrief {
   uid: string;

@@ -37,10 +37,10 @@ tools:
   - id: web-screenshots
     name: Web screenshots
     kind: screenshot
-    reaches: Screenshots of the web views, made from fixture maps with Playwright
+    reaches: Screenshots of the Product, Map, Decisions and Control pages, made from the local preview with Playwright
     mode: read
     who: agents
-    how: Run `npm run screenshots --workspace=@appmap/web`. The files go to docs/screenshots.
+    how: Run `npm run screenshots --workspace=@appmap/web`. It renders the preview pages and saves them to docs/screenshots. The first time, run `npx playwright install chromium`.
     requires: [npx]
     status: granted
     granted_by: antonio

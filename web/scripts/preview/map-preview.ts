@@ -94,8 +94,6 @@ async function main() {
     writeFileSync(join(base, dir, 'index.html'), html(title));
   }
   writeFileSync(join(outDir, 'index.html'), `<!DOCTYPE html><meta http-equiv="refresh" content="0; url=/r/${owner}/${repo}/map/">`);
-  // The old single-page name keeps working.
-  writeFileSync(join(outDir, 'map.html'), `<!DOCTYPE html><meta http-equiv="refresh" content="0; url=/r/${owner}/${repo}/map/">`);
   console.log(`✓ Preview of ${map.config.name} in ${outDir}. Serve it on port 5180 and open http://localhost:5180/r/${owner}/${repo}/map/`);
 }
 

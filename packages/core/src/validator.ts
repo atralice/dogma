@@ -32,9 +32,6 @@ const V3_HINTS: Record<string, string> = {
   journey: 'use `reach` for how a user gets there',
   why: 'the map holds no reasons outside decisions: record a decision with who and when',
   subjects: 'use `scope`',
-  what: 'decisions are questions now: use `title`, `question` and `answer` (see docs/SCHEMA.md)',
-  who: 'use `answer.by`, or `proposed.by` for an agent',
-  when: 'use `answer.at`',
 };
 
 const DATE = /^\d{4}-\d{2}-\d{2}$/;

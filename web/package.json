@@ -8,7 +8,7 @@
     "start": "next start",
     "lint": "tsc --noEmit",
     "test": "node --import tsx --test 'src/lib/__tests__/*.test.ts'",
-    "screenshots": "npx esbuild scripts/screenshots/entry.tsx --bundle --platform=node --format=cjs --jsx=automatic --alias:next/navigation=./scripts/screenshots/stubs/navigation.ts --alias:next/link=./scripts/screenshots/stubs/link.tsx --alias:server-only=./scripts/screenshots/stubs/server-only.ts --alias:@=./src --external:playwright --loader:.css=empty --outfile=.screenshots/bundle.cjs && node .screenshots/bundle.cjs && npx tsx scripts/screenshots/capture.ts",
+    "screenshots": "npm run preview:map && tsx scripts/screenshots/capture.ts",
     "preview:map": "tsx scripts/preview/map-preview.ts"
   },
   "dependencies": {
