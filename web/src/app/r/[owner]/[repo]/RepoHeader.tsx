@@ -5,7 +5,7 @@ import { usePathname } from 'next/navigation';
 import { AppBar, LinkButton, RepoCrumb, Wordmark, Text } from '@appmap/ui';
 import type { AppMapConfig } from '@appmap/core';
 
-export function RepoHeader({ owner, repo, config }: { owner: string; repo: string; config?: AppMapConfig }) {
+export function RepoHeader({ owner, repo, config, branch }: { owner: string; repo: string; config?: AppMapConfig; branch?: string }) {
   const pathname = usePathname();
   const basePath = `/r/${owner}/${repo}`;
   
@@ -25,7 +25,10 @@ export function RepoHeader({ owner, repo, config }: { owner: string; repo: strin
         {repoPath ? (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '2px', minWidth: 0 }}>
             <RepoCrumb repo={appName} />
-            <Text variant="small" tone="faint" style={{ fontSize: '12px' }}>{repoPath}</Text>
+            <Text variant="small" tone="faint" style={{ fontSize: '12px' }}>
+              {repoPath}
+              {branch && <> · map from branch <span style={{ fontFamily: 'var(--font-mono, monospace)' }}>{branch}</span></>}
+            </Text>
           </div>
         ) : (
           <RepoCrumb repo={appName} />

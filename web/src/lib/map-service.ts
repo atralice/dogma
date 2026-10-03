@@ -15,6 +15,8 @@ export interface LoadedMap {
   repo: string;
   /** The branch the map was read from. */
   branch: string;
+  /** Set when that is not the repo's default branch, e.g. on a pull request preview. */
+  otherBranch?: string;
 }
 
 function flattenValidationResult(result: { errors: string[]; warnings: string[] }): string[] {
@@ -46,7 +48,7 @@ export async function loadMapFromGitHub(owner: string, repo: string, token: stri
   const fs = new GitHubFS({ owner, repo, ref: sha ?? branch, token });
   const map = await loadMap(fs, '.map');
   const validationResult = validate(map);
-  const loaded = { map, warnings: flattenValidationResult(validationResult), sha: sha ?? branch, repo: `${owner}/${repo}`, branch };
+  const loaded = { map, warnings: flattenValidationResult(validationResult), sha: sha ?? branch, repo: `${owner}/${repo}`, branch, otherBranch: branch !== defaultBranch ? branch : undefined };
 
   if (sha) {
     cache.set(key, { loaded, timestamp: Date.now() });

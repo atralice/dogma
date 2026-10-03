@@ -10,7 +10,7 @@ export default async function ImplementationPage({
   params: Promise<{ owner: string; repo: string }> 
 }) {
   const { owner, repo } = await params;
-  const { map } = await loadRepoView(owner, repo);
+  const { map, otherBranch } = await loadRepoView(owner, repo);
 
   const status = mapStatus(map);
   if (status.kind !== 'ok') {
@@ -28,7 +28,7 @@ export default async function ImplementationPage({
 
   return (
     <div>
-      <RepoHeader owner={owner} repo={repo} config={map.config} />
+      <RepoHeader owner={owner} repo={repo} config={map.config} branch={otherBranch} />
       <ImplementationView owner={owner} repo={repo} zones={zones} />
     </div>
   );

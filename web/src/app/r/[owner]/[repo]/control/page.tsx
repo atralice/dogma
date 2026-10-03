@@ -9,7 +9,7 @@ import { Text } from '@appmap/ui';
 
 export default async function ControlPage({ params }: { params: Promise<{ owner: string; repo: string }> }) {
   const { owner, repo } = await params;
-  const { map } = await loadRepoView(owner, repo);
+  const { map, otherBranch } = await loadRepoView(owner, repo);
 
   const status = mapStatus(map);
   if (status.kind !== 'ok') {
@@ -32,7 +32,7 @@ export default async function ControlPage({ params }: { params: Promise<{ owner:
 
   return (
     <div>
-      <RepoHeader owner={owner} repo={repo} config={map.config} />
+      <RepoHeader owner={owner} repo={repo} config={map.config} branch={otherBranch} />
       <ControlView owner={owner} repo={repo} control={buildControlView(map)} actor={actor} today={new Date().toISOString().slice(0, 10)} />
     </div>
   );
