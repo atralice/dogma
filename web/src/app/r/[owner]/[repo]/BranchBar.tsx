@@ -2,30 +2,28 @@
 
 import Link from 'next/link';
 import type { ReactNode } from 'react';
-import { Select, Tag, Text, type TagTone } from '@appmap/ui';
+import { BranchSwitcher, Tag, Text, type TagTone } from '@appmap/ui';
 import type { BranchView } from '@/lib/branch-view';
 import type { DiffItem } from '@/lib/map-diff';
 
 /**
- * Picks the branch whose map every page shows. `?branch=` sets it for this repo (proxy.ts); a full load, not a Link,
- * so nothing prefetches a branch change.
+ * The branch in the header crumb: a search over the repo's branches. `?branch=` sets it for this repo (proxy.ts);
+ * a full load, not a Link, so nothing prefetches a branch change.
  */
 export function BranchPicker({ branch }: { branch: BranchView }) {
   const options = branch.branches.map(b => ({
-    value: b.name,
-    label: b.name === branch.defaultBranch ? `${b.name} (production)` : b.pr ? `${b.name} · #${b.pr.number}` : b.name,
+    name: b.name,
+    hint: b.name === branch.defaultBranch ? 'production' : b.pr ? `#${b.pr.number}` : undefined,
   }));
   return (
-    <Select
-      aria-label="Branch"
-      options={options}
-      value={branch.current}
-      onChange={e => {
+    <BranchSwitcher
+      current={branch.current}
+      branches={options}
+      onSelect={name => {
         const url = new URL(window.location.href);
-        url.searchParams.set('branch', e.target.value);
+        url.searchParams.set('branch', name);
         window.location.assign(url);
       }}
-      style={{ width: 'auto', maxWidth: '280px' }}
     />
   );
 }
