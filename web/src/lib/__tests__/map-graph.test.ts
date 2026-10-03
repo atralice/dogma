@@ -100,7 +100,7 @@ test('map graph - critical marks, inherited control and decisions per node', () 
   assert.equal(payments.control.line, 'Critical. Agos (stakeholder) decides. Stop and ask the developer before you change it.');
   assert.deepEqual(payments.control.marks.map((m) => m.attribution), ['by Agos on 2026-10-05, recorded by Antonio']);
   assert.deepEqual(payments.decisions.map((d) => d.id), ['D-4'], 'only the head of the chain');
-  assert.deepEqual(node('feature:roster').detail.owners, ['Antonio']);
+  assert.deepEqual(node('feature:roster').detail.owners.map((o) => o.name), ['Antonio']);
   assert.equal(node('zone:db').detail.href, '/z/db');
   assert.deepEqual(graph.summary.critical, [{ key: 'zone:billing', title: 'Billing', decides: 'Agos (stakeholder)' }]);
   assert.deepEqual(graph.summary.globalDecisions.map((d) => d.id), ['D-3']);

@@ -139,7 +139,7 @@ describe('buildSurfaceView', () => {
     assert.strictEqual(buildSurfaceView(map, 'nope'), null);
   });
 
-  test('shows reach, owner names and control; a missing owner is empty', () => {
+  test('shows reach, owners as people and control; a missing owner is empty', () => {
     const map = makeMap({
       surfaces: files('surfaces', [createSurface('a', 'Payments', { reach: 'Trainer app, then Payments', owners: ['agos'] })]),
       features: files('features', [
@@ -150,12 +150,12 @@ describe('buildSurfaceView', () => {
     });
     const view = buildSurfaceView(map, 'a')!;
     assert.strictEqual(view.reach, 'Trainer app, then Payments');
-    assert.deepStrictEqual(view.owners, ['Agos']);
+    assert.deepStrictEqual(view.owners, [{ id: 'agos', name: 'Agos', role: 'Head of Payments' }]);
     assert.strictEqual(view.control.critical, false);
     assert.match(view.control.line, /^Not critical\./);
     const refunds = view.features.find(f => f.id === '1')!;
     // Unknown person ids fall back to the id.
-    assert.deepStrictEqual(refunds.owners, ['Toni', 'ghost']);
+    assert.deepStrictEqual(refunds.owners.map(o => [o.id, o.name]), [['toni', 'Toni'], ['ghost', 'ghost']]);
     assert.strictEqual(refunds.critical, true);
     const invoices = view.features.find(f => f.id === '2')!;
     assert.deepStrictEqual(invoices.owners, []);

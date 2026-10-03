@@ -1,9 +1,8 @@
 'use client';
 
 import Link from 'next/link';
-import { Panel, PanelBody, PanelHeader, Text, Criticality, DataTable, KeyValue, type Column, type KeyValueItem } from '@appmap/ui';
+import { Panel, PanelBody, PanelHeader, Text, CriticalMark, DataTable, KeyValue, OwnerList, type Column, type KeyValueItem, Breadcrumb } from '@appmap/ui';
 import type { SurfaceView as SurfaceViewType } from '@/lib/glance';
-import { Owners } from '../../Owners';
 
 interface Props {
   owner: string;
@@ -39,12 +38,12 @@ export default function SurfaceView({ owner, repo, surface, appName }: Props) {
     {
       key: 'critical',
       header: 'Critical',
-      render: (f: typeof surface.features[0]) => f.critical ? <Criticality level="critical" /> : <Text variant="small" tone="faint">—</Text>,
+      render: (f: typeof surface.features[0]) => f.critical ? <CriticalMark /> : <Text variant="small" tone="faint">—</Text>,
     },
     {
       key: 'owners',
       header: 'Owners',
-      render: (f: typeof surface.features[0]) => <Owners names={f.owners} />,
+      render: (f: typeof surface.features[0]) => <OwnerList people={f.owners} />,
     },
   ];
 
@@ -54,24 +53,17 @@ export default function SurfaceView({ owner, repo, surface, appName }: Props) {
       term: 'Control',
       value: (
         <>
-          {surface.control.critical && <Criticality level="critical" hideLabel />}
+          {surface.control.critical && <CriticalMark hideLabel />}
           <Text>{surface.control.line}</Text>
         </>
       ),
     },
-    { term: 'Owners', value: <Owners names={surface.owners} /> },
+    { term: 'Owners', value: <OwnerList people={surface.owners} showRoles /> },
   ];
 
   return (
     <main style={{ maxWidth: '1200px', margin: '0 auto', padding: '32px 24px' }}>
-      {/* Breadcrumb */}
-      <div style={{ marginBottom: '16px' }}>
-        <Link href={basePath} style={{ color: 'var(--text-muted)', textDecoration: 'none' }}>
-          {repoLabel}
-        </Link>
-        <span style={{ margin: '0 8px', color: 'var(--text-faint)' }}>›</span>
-        <Text as="span" variant="body">{surface.title}</Text>
-      </div>
+      <Breadcrumb linkAs={Link} style={{ marginBottom: '16px' }} items={[{ label: repoLabel, href: basePath }, { label: surface.title }]} />
 
       {/* Surface header */}
       <div style={{ marginBottom: '32px' }}>

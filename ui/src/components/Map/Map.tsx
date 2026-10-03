@@ -1,11 +1,9 @@
 import * as stylex from '@stylexjs/stylex';
 import type { HTMLAttributes, ReactNode } from 'react';
-import type { CriticalityLevel, FeatureStatus, SurfaceStatus } from '../../lib/schema.js';
 import { shared, text } from '../../lib/styles.js';
 import { sx, type StyleProps } from '../../lib/sx.js';
 import { colors, fonts, radius, space } from '../../tokens/tokens.stylex.js';
-import { Criticality } from '../Criticality/Criticality.js';
-import { StatusGlyph } from '../StatusGlyph/StatusGlyph.js';
+import { CriticalMark } from '../CriticalMark/CriticalMark.js';
 import { SubjectId } from '../SubjectId/SubjectId.js';
 
 const s = stylex.create({
@@ -80,10 +78,10 @@ export interface MapNodeProps extends Omit<HTMLAttributes<HTMLElement>, 'title' 
   title: ReactNode;
   /** Full subject for surfaces/features (`feature:map-pack`). */
   subject?: string;
-  /** Second line for zones, e.g. the zone kind (`package`). */
+  /** Second line for zones, e.g. the path glob (`cli/src/**`). */
   meta?: ReactNode;
-  status?: FeatureStatus | SurfaceStatus;
-  criticality?: CriticalityLevel;
+  /** Marked critical in `.map/control.yaml`: shows ▲. */
+  critical?: boolean;
   selected?: boolean;
   /** Unrelated to the current selection. */
   dimmed?: boolean;
@@ -99,8 +97,7 @@ export function MapNode({
   title,
   subject,
   meta,
-  status,
-  criticality,
+  critical,
   selected,
   dimmed,
   x,
@@ -132,8 +129,7 @@ export function MapNode({
       <span {...stylex.props(s.head)}>
         <span {...stylex.props(s.title, kind === 'surface' && s.titleSurface, kind === 'zone' && s.titleZone)}>{title}</span>
         <span {...stylex.props(s.glyphs)}>
-          {criticality === 'critical' && <Criticality level="critical" hideLabel />}
-          {status && <StatusGlyph status={status} hideLabel />}
+          {critical && <CriticalMark hideLabel />}
         </span>
       </span>
       {subject && <SubjectId subject={subject} xstyle={s.sid} />}

@@ -1,7 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { Button, LinkButton, ModeSwitch, Panel, PanelBody, PanelHeader, Text } from '@appmap/ui';
+import { Button, LinkButton, ModeSwitch, Panel, PanelBody, PanelHeader, Text, CopyButton, Checkbox } from '@appmap/ui';
 import { decisionSessionPrompt } from '@appmap/core';
 import type { DecisionsView as DecisionsViewModel } from '@/lib/glance';
 import { MAP_VIEWS, type MapViewKind } from '@/lib/map-graph';
@@ -27,7 +27,6 @@ const VIEW_HINT: Record<MapViewKind, string> = {
 
 /** Hands the chosen open questions to an agent that explains each one, recommends, and records only your answers. */
 function DecideWithAgent({ repo, prompt, count }: { repo: string; prompt: string; count: number }) {
-  const [copied, setCopied] = useState(false);
   if (count === 0) return null;
   return (
     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center', paddingTop: '12px', borderTop: '1px solid color-mix(in srgb, currentColor 12%, transparent)' }}>
@@ -36,16 +35,7 @@ function DecideWithAgent({ repo, prompt, count }: { repo: string; prompt: string
       </Text>
       {prompt.length <= CLI_PROMPT_LIMIT && <LinkButton href={claudeCliLink(repo, prompt)} size="sm" variant="primary">Open in Claude Code</LinkButton>}
       {prompt.length <= DESKTOP_PROMPT_LIMIT && <LinkButton href={claudeDesktopLink(prompt)} size="sm">Open in Claude desktop</LinkButton>}
-      <Button
-        size="sm"
-        onClick={async () => {
-          await navigator.clipboard.writeText(prompt);
-          setCopied(true);
-          setTimeout(() => setCopied(false), 1500);
-        }}
-      >
-        {copied ? 'Copied' : 'Copy prompt'}
-      </Button>
+      <CopyButton text={prompt} label="Copy prompt" size="sm" />
     </div>
   );
 }
@@ -97,12 +87,11 @@ export default function DecisionsView({ owner, repo, decisions, actor, today }: 
                 </Text>
                 {mine.map((d) => (
                   <div key={d.uid} style={{ display: 'flex', gap: '10px', alignItems: 'flex-start' }}>
-                    <input
-                      type="checkbox"
+                    <Checkbox
                       checked={!skipped.has(d.uid)}
                       onChange={() => toggle(d.uid)}
                       aria-label={`Take ${d.id} to an agent`}
-                      style={{ marginTop: '14px' }}
+                      style={{ marginTop: '12px' }}
                     />
                     <div style={{ flex: 1, minWidth: 0 }}>
                       <DecisionItem d={d} history={d.history} onAnswer={answer(d.uid)} queued={queued.has(d.uid)} mine />

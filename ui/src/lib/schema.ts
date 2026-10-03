@@ -1,17 +1,18 @@
-// Enums from the AppMap schema (docs/SCHEMA.md). Keep in sync with cli/src/types.ts.
+// Types from the AppMap schema v4 (docs/SCHEMA.md). Keep in sync with packages/core/src/types.ts and decisions.ts.
+// The map stores no work status: a part is present unless deprecated.
 
-export type FeatureStatus = 'candidate' | 'building' | 'shipped' | 'deprecated';
-export type SurfaceStatus = 'active' | 'planned' | 'deprecated';
-export type CriticalityLevel = 'critical' | 'standard' | 'experimental';
-export type DecisionStatus = 'confirmed' | 'inferred' | 'superseded';
-export type ZoneKind = 'service' | 'package' | 'db' | '3p';
-export type SubjectKind = 'surface' | 'feature' | 'zone' | 'decision' | 'workspace';
+/** Who decides a part marked critical in control.yaml. */
+export type Decider = 'stakeholder' | 'developer' | 'off-limits';
+/** Answered (has `answer`), proposed (only `proposed`, e.g. by an agent), or open. */
+export type DecisionState = 'answered' | 'proposed' | 'open';
+/** Kinds of `kind:id` subjects. Decision scopes also use the bare subject `global`. */
+export type SubjectKind = 'surface' | 'feature' | 'zone' | 'decision';
 export type Mode = 'eng' | 'product' | 'dashboard';
 
 export const MODES: readonly Mode[] = ['eng', 'product', 'dashboard'];
 
 export interface Subject {
-  /** `null` for bare subjects such as `workspace`. */
+  /** `null` for bare subjects such as `global`. */
   kind: string | null;
   id: string;
 }

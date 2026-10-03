@@ -1,16 +1,43 @@
-// Dogfood data: AppMap-on-AppMap, from the repo's own .map/ (Sep 2026).
-// Commit counts come from git history; coverage and pack sizes are illustrative until those exist.
-import type { CriticalityLevel, FeatureStatus, SurfaceStatus } from '../src/index.js';
+// Dogfood data: AppMap-on-AppMap, from the repo's own .map/ (schema v4, Oct 2026).
+// The map stores no work status: a part is present unless deprecated, and deprecated parts are hidden.
+// Critical marks are illustrative: control.yaml has `critical: []` until Antonio confirms the
+// subjects the v3 map marked critical, which are the ones marked here.
+// The zone pulse comes from git history; feature sparklines, coverage and pack sizes are illustrative.
+import type { PersonData } from '../src/index.js';
+
+// Schema v4 (Oct 2026), from .map/appmap.yaml and .map/decisions/. Agos is the stakeholder from docs/SCHEMA.md's example.
+export const people: PersonData[] = [
+  { id: 'antonio', name: 'Antonio Tralice', role: 'Developer and product owner' },
+  { id: 'claude', name: 'Claude', role: 'Coding agent', agent: true },
+  { id: 'agos', name: 'Agos', role: 'Stakeholder' },
+];
+
+/** Resolves owner ids to people. An empty list means no owner yet. */
+export const ownersOf = (ids: readonly string[]): PersonData[] => ids.map((id) => people.find((p) => p.id === id) ?? { id, name: id });
+
+export interface SurfaceRow {
+  id: string;
+  title: string;
+  reach: string;
+  owners: string[];
+}
+
+export const surfaces: SurfaceRow[] = [
+  { id: 'cli', title: 'Map CLI', reach: 'Run `npx -y github:atralice/appmap <command>` in the repo.', owners: ['antonio'] },
+  { id: 'mission-control', title: 'Mission Control', reach: 'Open the AppMap web app and sign in with GitHub.', owners: ['antonio'] },
+  { id: 'onboarding', title: 'Onboarding', reach: 'Paste the onboarding prompt into an agent in the repo.', owners: ['antonio'] },
+];
 
 export interface FeatureRow {
   id: string;
   title: string;
   surface: string;
-  surfaceStatus: SurfaceStatus;
-  status: FeatureStatus;
-  criticality: CriticalityLevel;
-  owner: string;
-  backups: number;
+  /** How a user gets there, in plain words. */
+  reach: string;
+  /** Person ids. Empty is normal: no owner yet. */
+  owners: string[];
+  /** Marked critical in control.yaml. */
+  critical: boolean;
   explained: number;
   touched: number;
   total: number;
@@ -19,13 +46,37 @@ export interface FeatureRow {
 }
 
 export const features: FeatureRow[] = [
-  { id: 'map-validate', title: 'Map Validate', surface: 'cli', surfaceStatus: 'active', status: 'building', criticality: 'critical', owner: 'atralice', backups: 0, explained: 0, touched: 1, total: 1, zones: ['cli', 'map-files'], week: [0, 0, 0, 0, 2, 1, 0] },
-  { id: 'map-pack', title: 'Map Pack', surface: 'cli', surfaceStatus: 'active', status: 'building', criticality: 'critical', owner: 'atralice', backups: 0, explained: 0, touched: 1, total: 1, zones: ['cli', 'map-files'], week: [0, 0, 0, 0, 2, 0, 0] },
-  { id: 'map-whoowns', title: 'Map WhoOwns', surface: 'cli', surfaceStatus: 'active', status: 'candidate', criticality: 'standard', owner: 'atralice', backups: 0, explained: 1, touched: 1, total: 1, zones: ['cli', 'map-files'], week: [0, 0, 0, 0, 0, 1, 0] },
-  { id: 'surface-feature-model', title: 'Surface & Feature Model', surface: 'map-authoring', surfaceStatus: 'active', status: 'shipped', criticality: 'standard', owner: 'atralice', backups: 0, explained: 1, touched: 1, total: 1, zones: ['docs', 'map-files'], week: [1, 0, 0, 0, 1, 0, 0] },
-  { id: 'zone-model', title: 'Zone Model', surface: 'map-authoring', surfaceStatus: 'active', status: 'building', criticality: 'standard', owner: 'atralice', backups: 0, explained: 1, touched: 2, total: 2, zones: ['docs', 'map-files'], week: [0, 0, 0, 0, 2, 1, 0] },
-  { id: 'jev-gates', title: 'JEV Quality Gates', surface: 'control', surfaceStatus: 'active', status: 'candidate', criticality: 'standard', owner: 'atralice', backups: 0, explained: 0, touched: 0, total: 0, zones: ['docs'], week: [0, 0, 0, 0, 0, 0, 0] },
-  { id: 'github-sync', title: 'GitHub Sync', surface: 'integrations', surfaceStatus: 'planned', status: 'candidate', criticality: 'standard', owner: 'atralice', backups: 0, explained: 0, touched: 0, total: 0, zones: ['github'], week: [0, 0, 0, 0, 0, 0, 0] },
+  { id: 'map-validate', title: 'Map Validate', surface: 'cli', reach: 'Run `map validate`.', owners: ['antonio'], critical: true, explained: 0, touched: 1, total: 1, zones: ['cli', 'core'], week: [0, 0, 0, 0, 2, 1, 0] },
+  { id: 'map-pack', title: 'Map Pack', surface: 'cli', reach: 'Run `map pack`, or `map pack <id>`.', owners: ['antonio'], critical: true, explained: 0, touched: 1, total: 1, zones: ['cli', 'core'], week: [0, 0, 0, 0, 2, 0, 0] },
+  { id: 'map-check', title: 'Map Check', surface: 'cli', reach: 'Run `map check <file>...`.', owners: ['antonio'], critical: false, explained: 1, touched: 1, total: 1, zones: ['cli', 'core'], week: [0, 0, 0, 0, 0, 0, 1] },
+  { id: 'agents-block', title: 'Agents Block', surface: 'cli', reach: 'Run `map agents --write`.', owners: ['antonio'], critical: false, explained: 1, touched: 1, total: 1, zones: ['cli', 'core'], week: [0, 0, 0, 0, 0, 0, 1] },
+  { id: 'proof-template', title: 'Proof Template', surface: 'cli', reach: 'Run `map proof <part>...`.', owners: ['antonio'], critical: false, explained: 0, touched: 0, total: 1, zones: ['cli', 'core'], week: [0, 0, 0, 0, 0, 0, 1] },
+  { id: 'repo-glance', title: 'Repo Glance', surface: 'mission-control', reach: 'Sign in, then select a repository.', owners: ['antonio'], critical: false, explained: 1, touched: 2, total: 2, zones: ['web', 'core'], week: [0, 0, 3, 1, 0, 2, 1] },
+  { id: 'map-browser', title: 'Map Browser', surface: 'mission-control', reach: 'Select a repository, then select a surface, a feature or a zone.', owners: ['antonio'], critical: true, explained: 0, touched: 2, total: 2, zones: ['web', 'core'], week: [0, 0, 2, 1, 0, 4, 1] },
+  { id: 'agent-pack', title: 'Agent Pack', surface: 'mission-control', reach: 'Open a feature, then select the pack button.', owners: ['antonio'], critical: true, explained: 0, touched: 1, total: 1, zones: ['web', 'core'], week: [0, 0, 0, 0, 0, 1, 0] },
+  { id: 'sign-in', title: 'Sign In', surface: 'mission-control', reach: 'Open the web app and select Sign in with GitHub.', owners: ['antonio'], critical: true, explained: 1, touched: 1, total: 1, zones: ['web'], week: [1, 0, 0, 0, 0, 0, 0] },
+  { id: 'preview-sign-in', title: 'Preview Sign In', surface: 'mission-control', reach: 'Open a pull request preview and select Sign in with GitHub.', owners: ['antonio'], critical: false, explained: 1, touched: 1, total: 1, zones: ['web'], week: [0, 2, 1, 0, 0, 0, 0] },
+  { id: 'onboard-skill', title: 'Onboarding Skill', surface: 'onboarding', reach: 'Paste the onboarding prompt into an agent in the repo.', owners: ['antonio'], critical: false, explained: 0, touched: 0, total: 1, zones: ['skills'], week: [0, 0, 0, 0, 0, 0, 1] },
+];
+
+export interface ZoneRow {
+  id: string;
+  title: string;
+  paths: string[];
+  /** The real map names no zone owners yet. */
+  owners: string[];
+  critical: boolean;
+}
+
+export const zones: ZoneRow[] = [
+  { id: 'cli', title: 'CLI package', paths: ['cli/src/**', 'cli/bin/**', 'cli/scripts/**'], owners: [], critical: true },
+  { id: 'core', title: 'Core library', paths: ['packages/core/src/**'], owners: [], critical: true },
+  { id: 'web', title: 'Web app', paths: ['web/**'], owners: [], critical: true },
+  { id: 'ui', title: 'UI components', paths: ['ui/**'], owners: [], critical: false },
+  { id: 'skills', title: 'Agent skills', paths: ['skills/**', '.claude/skills/**'], owners: [], critical: false },
+  { id: 'map-files', title: 'Map files', paths: ['.map/**'], owners: [], critical: true },
+  { id: 'docs', title: 'Documentation', paths: ['docs/**', 'README.md'], owners: [], critical: false },
+  { id: 'ci', title: 'CI workflows', paths: ['.github/**'], owners: [], critical: false },
 ];
 
 /** Commits per zone per day, Sep 12 → Sep 25. */
@@ -33,13 +84,36 @@ export const pulse = [
   { label: 'cli', counts: [0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0] },
   { label: 'map-files', counts: [0, 0, 0, 0, 0, 0, 1, 0, 0, 2, 1, 0, 0, 0] },
   { label: 'docs', counts: [0, 0, 0, 0, 0, 0, 2, 2, 0, 3, 1, 0, 0, 0] },
-  { label: 'github', counts: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
 ];
 export const pulseAxis = ['12', null, null, '15', null, null, '18', null, null, '21', null, null, null, '25'];
 
 export const packSegments = [
-  { label: 'feature+surface', tokens: 620 },
+  { label: 'part+reach', tokens: 620 },
   { label: 'decisions', tokens: 540 },
-  { label: 'zones+paths', tokens: 710 },
-  { label: 'owners+crit', tokens: 240 },
+  { label: 'zones+entry', tokens: 710 },
+  { label: 'owners+control', tokens: 240 },
 ];
+
+
+export const apps = [
+  { id: 'cli', title: 'CLI' },
+  { id: 'web', title: 'Web' },
+  { id: 'agent', title: 'Agent' },
+  { id: 'gallery', title: 'Gallery' },
+];
+
+/** D-6 from docs/SCHEMA.md: a choice question, with Claude's suggestion. */
+export const d6 = {
+  id: 'D-6',
+  title: 'Where proof goes',
+  question: 'Where do a proof bundle and its screenshots go?',
+  options: [
+    { value: 'pr-branch', label: 'Committed on the pull request branch.' },
+    { value: 'gh-attach', label: 'In the pull request description, with screenshots attached by gh --attach.' },
+  ],
+  suggested: 'gh-attach',
+};
+
+export const editPrompt = `Apply these map changes to atralice/appmap, run map validate, and open a pull request:
+- feature:map-pack: Reach → map pack <subject> from any shell
+- Always ask: before a change that touches sign-in`;

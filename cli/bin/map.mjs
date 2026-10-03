@@ -6110,7 +6110,16 @@ async function hookDecision(input) {
   const rel = relative(root, file).split(sep).join("/");
   if (rel.startsWith("../")) return null;
   const map2 = await loadMap(new NodeFSAdapter(), mapDir);
-  if (map2.errors.some((e) => e.fatal)) return null;
+  const fatal = map2.errors.filter((e) => e.fatal);
+  if (fatal.length > 0) {
+    const more = fatal.length > 1 ? `, +${fatal.length - 1} more` : "";
+    const errors = `${fatal[0].file}: ${fatal[0].error.split("\n")[0]}${more}`;
+    const warning = `AppMap: the map does not load (${errors}). Critical marks are not checked. Run \`map validate\` and fix the map.`;
+    return {
+      systemMessage: warning,
+      hookSpecificOutput: { hookEventName: "PreToolUse", additionalContext: `${warning} Do not rely on AppMap control until the map loads.` }
+    };
+  }
   const { verdict, files } = checkFiles(map2, [rel]);
   if (verdict === "go") return null;
   const areas = files[0].control.marks.map((m) => m.subject).join(", ");
@@ -6196,7 +6205,8 @@ Usage:
   map agents [--write] [--file <path>] [--cli <command>]
                                      The AppMap block for AGENTS.md or CLAUDE.md
   map hook                           Claude Code PreToolUse hook: reads the hook JSON on stdin and
-                                     asks the developer (ASK) or blocks the edit (REFUSE)
+                                     asks the developer (ASK) or blocks the edit (REFUSE); warns
+                                     when the map does not load
   map --help                         Show this help
   map --version                      Show version
 

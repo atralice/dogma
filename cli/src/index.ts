@@ -23,7 +23,8 @@ Usage:
   map agents [--write] [--file <path>] [--cli <command>]
                                      The AppMap block for AGENTS.md or CLAUDE.md
   map hook                           Claude Code PreToolUse hook: reads the hook JSON on stdin and
-                                     asks the developer (ASK) or blocks the edit (REFUSE)
+                                     asks the developer (ASK) or blocks the edit (REFUSE); warns
+                                     when the map does not load
   map --help                         Show this help
   map --version                      Show version
 

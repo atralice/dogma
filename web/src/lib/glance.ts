@@ -1,4 +1,4 @@
-import type { AppMap, Decision, Feature, Surface, Zone } from '@appmap/core';
+import type { AppMap, Decision, Feature, Person, Surface, Zone } from '@appmap/core';
 import { alwaysAsk, answerLabel, followUpLabel, answerOptions, assigneeFor, attribution, controlFor, controlLine, decisionChain, decisionState, deciderLabel, index, labelsFor, person, personName, reduceMapDecisions } from '@appmap/core';
 
 // View models for the repo pages. The map is a code index: parts are present unless `deprecated`,
@@ -37,13 +37,16 @@ export interface ControlSummary {
   line: string;
 }
 
+/** An owner: the person record from `people[]`. Unknown person ids fall back to the id as the name. */
+export type OwnerView = Person;
+
 export interface SurfaceView {
   id: string;
   title: string;
   what: string;
   reach?: string;
-  /** Owner names. Empty is normal: no owner yet. */
-  owners: string[];
+  /** Empty is normal: no owner yet. */
+  owners: OwnerView[];
   control: ControlSummary;
   features: Array<{
     id: string;
@@ -51,7 +54,7 @@ export interface SurfaceView {
     what: string;
     reach?: string;
     critical: boolean;
-    owners: string[];
+    owners: OwnerView[];
   }>;
 }
 
@@ -90,7 +93,7 @@ export interface FeatureView {
   entry: string[];
   surfaceId: string;
   surfaceTitle: string;
-  owners: string[];
+  owners: OwnerView[];
   control: ControlSummary;
   zones: Array<{ id: string; title: string }>;
   /** Decisions scoped to the feature, its surface or its zones. */
@@ -101,7 +104,7 @@ export interface ZoneView {
   id: string;
   title: string;
   paths: string[];
-  owners: string[];
+  owners: OwnerView[];
   control: ControlSummary;
   usedByFeatures: Array<{
     id: string;
@@ -157,7 +160,8 @@ const TOOL_GROUPS: Array<{ kind: string; label: string }> = [
 
 const byTitle = <T extends { title: string }>(a: T, b: T) => a.title.localeCompare(b.title);
 
-const ownerNames = (map: AppMap, ids: string[] | undefined) => (ids ?? []).map(id => personName(map, id));
+export const ownerViews = (map: AppMap, ids: string[] | undefined): OwnerView[] =>
+  (ids ?? []).map(id => person(map, id) ?? { id, name: id });
 
 function controlSummary(map: AppMap, subject: string): ControlSummary {
   const control = controlFor(map, subject);
@@ -229,7 +233,7 @@ export function buildSurfaceView(map: AppMap, surfaceId: string): SurfaceView | 
       what: f.what,
       reach: f.reach,
       critical: controlFor(map, `feature:${f.id}`).critical,
-      owners: ownerNames(map, f.owners),
+      owners: ownerViews(map, f.owners),
     }))
     .sort(byTitle);
 
@@ -238,7 +242,7 @@ export function buildSurfaceView(map: AppMap, surfaceId: string): SurfaceView | 
     title: surface.title,
     what: surface.what,
     reach: surface.reach,
-    owners: ownerNames(map, surface.owners),
+    owners: ownerViews(map, surface.owners),
     control: controlSummary(map, `surface:${surface.id}`),
     features,
   };
@@ -366,7 +370,7 @@ export function buildFeatureView(map: AppMap, featureId: string): FeatureView | 
     entry: feature.entry ?? [],
     surfaceId: feature.surface,
     surfaceTitle: surface?.data.title || feature.surface,
-    owners: ownerNames(map, feature.owners),
+    owners: ownerViews(map, feature.owners),
     control: controlSummary(map, `feature:${feature.id}`),
     zones,
     decisions,
@@ -393,7 +397,7 @@ export function buildZoneView(map: AppMap, zoneId: string): ZoneView | null {
     id: zone.id,
     title: zone.title,
     paths: zone.paths ?? [],
-    owners: ownerNames(map, zone.owners),
+    owners: ownerViews(map, zone.owners),
     control: controlSummary(map, `zone:${zone.id}`),
     usedByFeatures,
   };
