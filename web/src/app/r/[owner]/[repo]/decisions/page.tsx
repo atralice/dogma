@@ -5,23 +5,17 @@ import { followUpStates } from '@/lib/follow-ups';
 import { requireUser } from '@/lib/auth';
 import { personByGithub } from '@appmap/core';
 import { RepoHeader } from '../RepoHeader';
+import { MapStatusScreen } from '../MapStatusScreen';
 import DecisionsView from './DecisionsView';
-import { Text } from '@appmap/ui';
 
 export default async function DecisionsPage({ params }: { params: Promise<{ owner: string; repo: string }> }) {
   const { owner, repo } = await params;
   // The map and the signed-in user don't depend on each other: load them together.
   const [{ map, otherBranch, token: repoToken }, { session, token }] = await Promise.all([loadRepoView(owner, repo), requireUser()]);
 
-  if (mapStatus(map).kind !== 'ok') {
-    return (
-      <div>
-        <RepoHeader owner={owner} repo={repo} />
-        <main style={{ maxWidth: '900px', margin: '0 auto', padding: '32px 24px' }}>
-          <Text tone="muted">Map not available</Text>
-        </main>
-      </div>
-    );
+  const status = mapStatus(map);
+  if (status.kind !== 'ok') {
+    return <MapStatusScreen owner={owner} repo={repo} status={status} config={map.config} branch={otherBranch} />;
   }
 
   const person = personByGithub(map, token?.login);

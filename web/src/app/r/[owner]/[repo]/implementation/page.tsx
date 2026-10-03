@@ -1,7 +1,7 @@
 import { loadRepoView } from '@/lib/repo-view';
 import { mapStatus } from '@/lib/map-status';
 import { RepoHeader } from '../RepoHeader';
-import { Text } from '@appmap/ui';
+import { MapStatusScreen } from '../MapStatusScreen';
 import ImplementationView from './ImplementationView';
 
 export default async function ImplementationPage({ 
@@ -14,14 +14,7 @@ export default async function ImplementationPage({
 
   const status = mapStatus(map);
   if (status.kind !== 'ok') {
-    return (
-      <div>
-        <RepoHeader owner={owner} repo={repo} />
-        <main style={{ maxWidth: '900px', margin: '0 auto', padding: '32px 24px' }}>
-          <Text tone="muted">Map not available</Text>
-        </main>
-      </div>
-    );
+    return <MapStatusScreen owner={owner} repo={repo} status={status} config={map.config} branch={otherBranch} />;
   }
 
   const zones = map.zones.map(z => z.data);
