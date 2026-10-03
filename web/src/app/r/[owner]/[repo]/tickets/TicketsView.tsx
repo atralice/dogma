@@ -47,6 +47,18 @@ function usePick(owner: string, repo: string, pickable: ReadonlySet<number>) {
 
 const divider = '1px solid color-mix(in srgb, currentColor 12%, transparent)';
 const pickedRow = 'color-mix(in srgb, currentColor 6%, transparent)';
+// Each label gets a hue from a hash of its text, so the same label always has the same colour. Mixed with the
+// text colour, it stays readable on dark and light grounds.
+const labelStyle = (label: string) => {
+  let hash = 0;
+  for (const c of label) hash = (hash * 31 + c.charCodeAt(0)) | 0;
+  const hue = Math.abs(hash) % 360;
+  return {
+    color: `color-mix(in oklch, oklch(0.72 0.14 ${hue}) 65%, currentColor)`,
+    borderColor: `oklch(0.72 0.14 ${hue} / 0.5)`,
+    backgroundColor: `oklch(0.72 0.14 ${hue} / 0.14)`,
+  };
+};
 const STATUSES = ['all', 'to do', 'in progress'] as const;
 const NO_FILTER: TicketFilter = { text: '', author: '', label: '', assignee: '', milestone: '', part: '', status: 'all' };
 
@@ -145,14 +157,20 @@ export default function TicketsView({ owner, repo, tickets, contexts, pulls }: P
                         aria-label={pull ? `#${t.number} is in progress` : `Pick #${t.number}`}
                         title={pull ? 'In progress: it has an open pull request' : undefined}
                       />
-                      <Text style={{ flex: 1, minWidth: 0 }}>
-                        <a href={t.url} target="_blank" rel="noreferrer" style={{ color: 'inherit', textDecoration: 'none' }}>
-                          <Text variant="data" tone="faint">#{t.number}</Text>
-                        </a>{' '}
-                        {t.title}
-                        {critical && <> <CriticalMark hideLabel /></>}
-                      </Text>
-                      {t.labels.map((l) => <Tag key={l} style={{ flexShrink: 0 }}>{l}</Tag>)}
+                      <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                        <Text>
+                          <a href={t.url} target="_blank" rel="noreferrer" style={{ color: 'inherit', textDecoration: 'none' }}>
+                            <Text variant="data" tone="faint">#{t.number}</Text>
+                          </a>{' '}
+                          {t.title}
+                          {critical && <> <CriticalMark hideLabel /></>}
+                        </Text>
+                        {t.labels.length > 0 && (
+                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '4px' }}>
+                            {t.labels.map((l) => <Tag key={l} style={labelStyle(l)}>{l}</Tag>)}
+                          </div>
+                        )}
+                      </div>
                       {pos >= 0 && <Text variant="data" tone="accent" aria-label={`Merge order ${pos + 1}`}>{pos + 1}</Text>}
                       {pull && (
                         <a href={pull.url} target="_blank" rel="noreferrer" style={{ textDecoration: 'none', flexShrink: 0 }}>
