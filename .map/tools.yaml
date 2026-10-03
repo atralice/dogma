@@ -53,7 +53,9 @@ tools:
     who: agents
     how: Run `npm run preview:map --workspace=@appmap/web`, then serve web/.preview on port 5180 (launch config map-preview) and open http://localhost:5180.
     requires: [python3]
-    status: missing
+    status: granted
+    granted_by: antonio
+    granted_at: 2026-10-03
   - id: worktree-init
     name: Worktree setup
     kind: setup
@@ -62,7 +64,9 @@ tools:
     who: agents
     how: Run `bash scripts/worktree-init.sh`. It installs, builds core and ui, rebuilds the CLI bundle, and runs map validate and map doctor.
     requires: [node, npm]
-    status: missing
+    status: granted
+    granted_by: antonio
+    granted_at: 2026-10-03
   - id: railway-mcp
     name: Railway MCP plugin
     kind: plugin

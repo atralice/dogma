@@ -433,6 +433,12 @@ test('proof - template has markers, control, and the reason for each missing pro
   assert.ok(text.includes('Proof for commit abc1234.'));
 });
 
+test('proof - with no target, a template for a map-only change', async () => {
+  const text = await proof(repo(VALID), [], 'abc1234');
+  assert.ok(text.includes('**Parts:** none: a change to the map or the repo setup only'));
+  assert.ok(text.includes('**Critical:** no.'));
+});
+
 test('agents - the block is appended once, replaced in place, and text around it is kept', async () => {
   const block = agentsBlock('map');
   const once = upsertAgentsBlock('# Repo\n\nOur rules.\n', block);

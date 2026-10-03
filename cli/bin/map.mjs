@@ -5856,13 +5856,14 @@ function proofTemplate(map2, targets, commit) {
   const critical = control.decides === "stakeholder" ? `yes. ${deciderLabel(map2, "stakeholder")} decides. The developer gets the stakeholder's call before approval.` : control.decides === "off-limits" ? "yes, off limits. Agents must not make this change." : `${control.critical ? "yes" : "no"}. ${deciderLabel(map2, "developer")} approves from this proof.`;
   const plan = proofPlan(map2);
   const fill = (s, prompt) => "how" in s ? prompt : `none: ${s.missing}`;
+  const partsLine = subjects.length ? subjects.map(title).join(", ") : "none: a change to the map or the repo setup only";
   return [
     PROOF_START,
     "## Proof",
     "",
     "**Summary:** <What changed, in a few plain sentences, for a reader who does not read code. No file paths.>",
     "",
-    `**Parts:** ${subjects.map(title).join(", ")}`,
+    `**Parts:** ${partsLine}`,
     `**Zones:** ${[...zones].join(", ") || "none"}`,
     `**Critical:** ${critical}`,
     "",
@@ -6029,8 +6030,8 @@ Usage:
   map check <file>... [--json]       Before a change: GO, ASK (stop and ask the developer) or REFUSE
   map doctor [--json]                Which catalog tools are ready on this machine (never prints values)
   map decisions [id] [--json]        Current decisions (the head of each chain), or one decision's history
-  map proof <target>... [--commit <sha>]
-                                     A proof bundle template for a change to these parts
+  map proof [target]... [--commit <sha>]
+                                     A proof bundle template for a change to these parts (none: a map-only change)
   map agents [--write] [--file <path>] [--cli <command>]
                                      The AppMap block for AGENTS.md or CLAUDE.md
   map hook                           Claude Code PreToolUse hook: reads the hook JSON on stdin and
@@ -6104,7 +6105,6 @@ async function main() {
       console.log(json2 ? JSON.stringify(chain ?? current, null, 2) : formatDecisions(map2, current, chain));
     } else if (command === "proof") {
       const commit = takeOption(rest, "--commit");
-      if (rest.length === 0) throw new Error("map proof needs at least one part, e.g. map proof feature:<id>");
       console.log(await proof(cwd, rest, commit));
     } else if (command === "agents") {
       const file = takeOption(rest, "--file");

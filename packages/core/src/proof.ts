@@ -36,13 +36,14 @@ export function proofTemplate(map: AppMap, targets: readonly string[], commit?: 
   const plan = proofPlan(map);
   const fill = (s: typeof plan.tests, prompt: string) => ('how' in s ? prompt : `none: ${s.missing}`);
 
+  const partsLine = subjects.length ? subjects.map(title).join(', ') : 'none: a change to the map or the repo setup only';
   return [
     PROOF_START,
     '## Proof',
     '',
     '**Summary:** <What changed, in a few plain sentences, for a reader who does not read code. No file paths.>',
     '',
-    `**Parts:** ${subjects.map(title).join(', ')}`,
+    `**Parts:** ${partsLine}`,
     `**Zones:** ${[...zones].join(', ') || 'none'}`,
     `**Critical:** ${critical}`,
     '',
