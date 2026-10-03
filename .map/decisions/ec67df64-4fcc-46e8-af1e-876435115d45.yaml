@@ -14,3 +14,14 @@ proposed:
   by: claude
   at: "2026-10-03"
   why: These are the questions that the pull request asks. Old open questions also show on the default branch, so they do not tell the reviewer what this branch needs.
+answer:
+  value: branch-only
+  by: antonio
+  at: "2026-10-03"
+  why: Touched-parts would probably get bloated and serve no purpose.
+  said:
+    lang: en
+    text: >-
+      I think the correct thing is branch-only. I mean, touched-parts would be cool, but its probably going to get
+      bloated and serve no purpuse.
+  recorded_by: claude
