@@ -5,7 +5,7 @@ import { join, resolve } from 'path';
 import { chromium, type Browser, type Page } from 'playwright';
 import { servePreview } from '../scripts/preview/serve';
 
-// E2E: the Map page, the Control page, its E2E tests tab and the feature E2E tests tab, in the local preview, rendered from this repo's .map/.
+// E2E: the Map page, the Control page, its E2E tests tab, and the E2E tests tab of features, surfaces and zones, in the local preview, rendered from this repo's .map/.
 // Run `npm run test:e2e --workspace=@appmap/web`. Step screenshots go to web/.e2e (E2E_OUTPUT to change it).
 const outDir = process.env.E2E_OUTPUT || join(resolve(__dirname, '..'), '.e2e');
 let preview: Awaited<ReturnType<typeof servePreview>>;
@@ -88,3 +88,22 @@ test('Add e2e tests: a critical gap hands a prompt to an agent, and each feature
   await shot('e2e-3-feature-covered');
 });
 
+
+test('Surfaces and zones have the same E2E tests tab, with their features and the call to action', async () => {
+  await open('control/e2e/');
+  await page.getByRole('table', { name: 'E2E coverage by zone' }).getByRole('link', { name: 'Core library' }).click();
+  await page.waitForURL(/\/z\/core\/e2e\/?$/);
+  assert.equal(await page.getByRole('navigation', { name: 'Zone' }).getByRole('link', { name: /E2E tests/ }).getAttribute('aria-current'), 'page');
+  const features = await page.getByRole('table', { name: 'E2E tests by feature in this zone' }).innerText();
+  assert.ok(features.includes('Map Page') && features.includes('Map Pack'), 'the zone lists its features, with and without tests');
+  assert.match(await page.getByRole('list', { name: 'Test files' }).innerText(), /Checks .*Map Page/);
+  await shot('e2e-4-zone');
+
+  await open('s/cli/e2e/');
+  assert.equal(await page.getByRole('navigation', { name: 'Surface' }).getByRole('link', { name: /E2E tests/ }).getAttribute('aria-current'), 'page');
+  await page.getByText('Show the prompt').click();
+  const prompt = await page.locator('pre').innerText();
+  assert.ok(prompt.startsWith('Add e2e tests for surface:cli (Map CLI)'));
+  assert.ok(prompt.includes('- Map Pack (feature:map-pack)'), 'the prompt names the features with no e2e tests');
+  await shot('e2e-5-surface');
+});

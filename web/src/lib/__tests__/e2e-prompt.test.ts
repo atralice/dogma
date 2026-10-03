@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert';
 import type { AppMap, Feature } from '@appmap/core';
 import { buildE2EPrompt } from '../e2e-prompt';
-import { buildE2EDashboard, buildFeatureE2EView } from '../e2e-dashboard';
+import { buildE2EDashboard, buildE2ETabView } from '../e2e-dashboard';
 
 const feature = (id: string, extra: Partial<Feature> = {}): Feature => ({ id, surface: 'trainer', title: id[0].toUpperCase() + id.slice(1), what: `Trainers use ${id}.`, reach: `Trainer app, then ${id}.`, entry: [`src/${id}`], ...extra });
 const files = <T extends { id: string }>(dir: string, items: T[]) => items.map(data => ({ file: `${dir}/${data.id}.yaml`, data }));
@@ -54,12 +54,34 @@ test('e2e prompt - with no e2e tests in the map, the agent asks before it adds a
 });
 
 test('e2e tab - a feature shows each file with the other features it checks, and its prompt', () => {
-  const roster = buildFeatureE2EView(map, 'roster')!;
-  assert.deepStrictEqual(roster.tests, [{ file: 'e2e/trainer.spec.ts', alsoChecks: [{ id: 'payments', title: 'Payments' }] }]);
+  const roster = buildE2ETabView(map, 'feature:roster')!;
+  assert.equal(roster.kind, 'feature');
+  assert.deepStrictEqual(roster.surface, { id: 'trainer', title: 'Trainer' });
+  assert.deepStrictEqual(roster.tests, [{ file: 'e2e/trainer.spec.ts', checks: [{ id: 'payments', title: 'Payments' }] }]);
+  assert.deepStrictEqual(roster.features, []);
   assert.ok(roster.prompt.includes('feature:roster'));
-  const invoices = buildFeatureE2EView(map, 'invoices')!;
+  const invoices = buildE2ETabView(map, 'feature:invoices')!;
   assert.equal(invoices.e2e.gap, true);
   assert.deepStrictEqual(invoices.tests, []);
-  assert.equal(buildFeatureE2EView(map, 'nope'), null);
+  assert.equal(buildE2ETabView(map, 'feature:nope'), null);
   assert.deepStrictEqual(Object.keys(buildE2EDashboard(map).gapPrompts), ['feature:invoices', 'zone:admin']);
+});
+
+test('e2e tab - a surface or zone lists its features, and only the files they list', () => {
+  const billing = buildE2ETabView(map, 'zone:billing')!;
+  assert.equal(billing.kind, 'zone');
+  assert.equal(billing.surface, undefined);
+  assert.deepStrictEqual(billing.features.map(f => [f.id, f.tests.length]), [['invoices', 0], ['payments', 1]]);
+  assert.deepStrictEqual(billing.tests, [{ file: 'e2e/trainer.spec.ts', checks: [{ id: 'payments', title: 'Payments' }] }], 'roster is not in billing');
+  assert.equal(billing.e2e.line, '1 of 2 features list e2e tests');
+  assert.ok(billing.prompt.includes('- Invoices (feature:invoices)'));
+
+  const admin = buildE2ETabView(map, 'zone:admin')!;
+  assert.deepStrictEqual(admin.features, []);
+  assert.equal(admin.e2e.gap, true);
+
+  const trainer = buildE2ETabView(map, 'surface:trainer')!;
+  assert.deepStrictEqual(trainer.features.map(f => f.id), ['invoices', 'payments', 'roster']);
+  assert.deepStrictEqual(trainer.tests[0].checks.map(f => f.id), ['payments', 'roster']);
+  assert.equal(buildE2ETabView(map, 'surface:nope'), null);
 });

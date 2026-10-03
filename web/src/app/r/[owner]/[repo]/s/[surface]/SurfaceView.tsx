@@ -4,6 +4,7 @@ import Link from 'next/link';
 import { Panel, PanelBody, PanelHeader, Text, CriticalMark, DataTable, KeyValue, OwnerList, type Column, type KeyValueItem, Breadcrumb } from '@appmap/ui';
 import type { SurfaceView as SurfaceViewType } from '@/lib/glance';
 import { E2ETests } from '../../E2ETests';
+import { E2ETabs } from '../../E2ETabs';
 
 interface Props {
   owner: string;
@@ -73,7 +74,7 @@ export default function SurfaceView({ owner, repo, surface, appName }: Props) {
       <Breadcrumb linkAs={Link} style={{ marginBottom: '16px' }} items={[{ label: repoLabel, href: basePath }, { label: 'Surfaces', href: `${basePath}#surfaces` }, { label: surface.title }]} />
 
       {/* Surface header */}
-      <div style={{ marginBottom: '32px' }}>
+      <div style={{ marginBottom: '16px' }}>
         <Text as="h1" variant="title" style={{ marginBottom: '8px' }}>
           {surface.title}
         </Text>
@@ -81,6 +82,8 @@ export default function SurfaceView({ owner, repo, surface, appName }: Props) {
           {surface.what}
         </Text>
       </div>
+
+      <E2ETabs basePath={basePath} kind="surface" id={surface.id} current="overview" gap={surface.e2e.gap} />
 
       {/* Details */}
       <Panel style={{ marginBottom: '24px' }}>

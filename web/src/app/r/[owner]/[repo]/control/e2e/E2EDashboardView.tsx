@@ -70,8 +70,8 @@ export default function E2EDashboardView({ owner, repo, e2e }: Props) {
   const basePath = `/r/${owner}/${repo}`;
   const href = (subject: string) => {
     const [kind, id] = subject.split(':', 2);
-    // A feature opens on its own E2E tests tab.
-    return ROUTES[kind] ? `${basePath}/${ROUTES[kind]}/${id}${kind === 'feature' ? '/e2e' : ''}` : undefined;
+    // Each part or zone opens on its own E2E tests tab.
+    return ROUTES[kind] ? `${basePath}/${ROUTES[kind]}/${id}/e2e` : undefined;
   };
 
   const coverageColumns = (kind: 'surface' | 'zone'): Column<E2ECoverageRow>[] => [
@@ -80,7 +80,7 @@ export default function E2EDashboardView({ owner, repo, e2e }: Props) {
       header: kind === 'surface' ? 'Surface' : 'Zone',
       render: (r) => (
         <span style={{ display: 'inline-flex', gap: '8px', alignItems: 'center' }}>
-          <TextLink as={Link} href={`${basePath}/${ROUTES[kind]}/${r.id}`}>{r.title}</TextLink>
+          <TextLink as={Link} href={`${basePath}/${ROUTES[kind]}/${r.id}/e2e`}>{r.title}</TextLink>
           {r.critical && <CriticalMark hideLabel />}
         </span>
       ),

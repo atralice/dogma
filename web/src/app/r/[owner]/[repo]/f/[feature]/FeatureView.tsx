@@ -7,7 +7,7 @@ import type { FeatureView as FeatureViewType } from '@/lib/glance';
 import { packFeature } from '@/lib/actions';
 import { DecisionItem } from '../../DecisionItem';
 import { E2ETests } from '../../E2ETests';
-import { FeatureTabs } from './FeatureTabs';
+import { E2ETabs } from '../../E2ETabs';
 
 interface Props {
   owner: string;
@@ -89,7 +89,7 @@ export default function FeatureView({ owner, repo, feature, appName }: Props) {
         </Button>
       </div>
 
-      <FeatureTabs basePath={basePath} id={feature.id} current="overview" gap={feature.e2e.gap} />
+      <E2ETabs basePath={basePath} kind="feature" id={feature.id} current="overview" gap={feature.e2e.gap} />
 
       {packError && (
         <Callout tone="crit" title="Couldn't build the agent pack" role="alert" style={{ marginBottom: '24px' }}>
