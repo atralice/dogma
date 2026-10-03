@@ -14,10 +14,12 @@ interface RepoListClientProps {
   userName: string | null | undefined;
   repos: Repo[];
   error: string | null;
+  /** The error came from GitHub being down or slow, not from our setup. */
+  githubUnavailable: boolean;
   isAppMode: boolean;
 }
 
-export function RepoListClient({ userName, repos, error, isAppMode }: RepoListClientProps) {
+export function RepoListClient({ userName, repos, error, githubUnavailable, isAppMode }: RepoListClientProps) {
   return (
     <div>
       <AppBar>
@@ -38,9 +40,9 @@ export function RepoListClient({ userName, repos, error, isAppMode }: RepoListCl
             </Text>
 
             {error ? (
-              <Callout tone="crit" title="Configuration Error" role="alert">
+              <Callout tone="crit" title={githubUnavailable ? "Couldn't reach GitHub" : 'Configuration Error'} role="alert">
                 <Text as="p">{error}</Text>
-                {isAppMode && (
+                {isAppMode && !githubUnavailable && (
                   <Text as="p" variant="small" tone="muted" style={{ marginTop: '8px' }}>
                     Check GITHUB_APP_ID, GITHUB_APP_PRIVATE_KEY, and GITHUB_APP_INSTALLATION_ID environment variables.
                   </Text>

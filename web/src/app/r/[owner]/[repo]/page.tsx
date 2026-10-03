@@ -9,10 +9,10 @@ import { loadGlanceHistory } from '@/lib/map-history';
 export default async function RepoPage({ params }: { params: Promise<{ owner: string; repo: string }> }) {
   const { owner, repo } = await params;
   const loaded = await loadRepoView(owner, repo);
-  const { map, warnings, otherBranch, token } = loaded;
+  const { map, warnings, branchView, token } = loaded;
 
   const status = mapStatus(map);
-  if (status.kind !== 'ok') return <MapStatusScreen owner={owner} repo={repo} status={status} config={map.config} branch={otherBranch} />;
+  if (status.kind !== 'ok') return <MapStatusScreen owner={owner} repo={repo} status={status} config={map.config} branch={branchView} />;
 
   const glance = buildGlance(map, warnings);
   // Not awaited: the numbers show at once, and their trends stream in when GitHub answers.
@@ -20,7 +20,7 @@ export default async function RepoPage({ params }: { params: Promise<{ owner: st
 
   return (
     <div>
-      <RepoHeader owner={owner} repo={repo} config={map.config} branch={otherBranch} />
+      <RepoHeader owner={owner} repo={repo} config={map.config} branch={branchView} />
       <GlanceView owner={owner} repo={repo} glance={glance} history={history} />
     </div>
   );

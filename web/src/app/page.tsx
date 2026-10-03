@@ -1,6 +1,6 @@
 import { redirect } from 'next/navigation';
 import { requireUser } from '@/lib/auth';
-import { github, githubAll } from '@/lib/github';
+import { github, githubAll, GitHubUnavailableError } from '@/lib/github';
 import { installationToken, isAppMode, listAppInstallations, listInstallationRepos } from '@/lib/github-app';
 import { RepoListClient } from './RepoListClient';
 
@@ -38,12 +38,14 @@ export default async function Home() {
 
   let repos: Repo[] = [];
   let error: string | null = null;
+  let githubUnavailable = false;
   try {
     repos = await listRepos(token?.accessToken ?? '');
   } catch (err) {
     error = err instanceof Error ? err.message : 'Failed to load repositories';
+    githubUnavailable = err instanceof GitHubUnavailableError;
     console.error('Repository loading error:', err);
   }
 
-  return <RepoListClient userName={session.user?.name} repos={repos} error={error} isAppMode={isAppMode()} />;
+  return <RepoListClient userName={session.user?.name} repos={repos} error={error} githubUnavailable={githubUnavailable} isAppMode={isAppMode()} />;
 }
