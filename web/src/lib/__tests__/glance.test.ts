@@ -354,7 +354,7 @@ describe('e2e coverage', () => {
     assert.deepStrictEqual(buildFeatureView(map, 'roster')!.e2e, { tests: [], line: 'No e2e tests', covered: false, gap: true });
     assert.equal(buildSurfaceView(map, 'trainer')!.e2e.line, '1 of 2 features list e2e tests', 'a deprecated feature does not count');
     assert.deepStrictEqual(buildSurfaceView(map, 'trainer')!.features.map(f => [f.id, f.e2e]), [['payments', true], ['roster', false]]);
-    assert.equal(buildZoneView(map, 'admin')!.e2e.line, 'No e2e tests: none of 1 features list them');
+    assert.equal(buildZoneView(map, 'admin')!.e2e.line, 'No e2e tests: none of 1 feature lists them');
     assert.equal(buildZoneView(map, 'admin')!.e2e.gap, true);
   });
 

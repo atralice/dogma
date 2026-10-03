@@ -197,7 +197,8 @@ export function e2eView(map: AppMap, subject: string): E2EView {
   const line = subject.startsWith('feature:')
     ? covered ? `${c.tests.length} e2e test ${c.tests.length === 1 ? 'file' : 'files'}` : 'No e2e tests'
     : c.features === 0 ? 'No e2e tests: no features use it'
-    : covered ? `${c.covered} of ${c.features} features list e2e tests` : `No e2e tests: none of ${c.features} features list them`;
+    : covered ? `${c.covered} of ${c.features} ${c.features === 1 ? 'feature lists' : 'features list'} e2e tests`
+    : `No e2e tests: none of ${c.features} ${c.features === 1 ? 'feature lists' : 'features list'} them`;
   return { tests: c.tests, line, covered, gap: !covered && controlFor(map, subject).marks.some(m => m.subject === subject) };
 }
 
