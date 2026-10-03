@@ -6057,12 +6057,13 @@ async function load2(cwd) {
 var SKIP_DIRS = /* @__PURE__ */ new Set([".git", "node_modules", "dist", ".next", "build", "coverage"]);
 function listFiles(root) {
   try {
-    const out = execFileSync("git", ["-C", root, "ls-files", "-co", "--exclude-standard", "-z"], {
+    const git = (...args) => execFileSync("git", ["-C", root, "ls-files", ...args, "-z"], {
       encoding: "utf-8",
       stdio: ["ignore", "pipe", "ignore"],
       maxBuffer: 64 * 1024 * 1024
-    });
-    return out.split("\0").filter(Boolean);
+    }).split("\0").filter(Boolean);
+    const deleted = new Set(git("-d"));
+    return git("-co", "--exclude-standard").filter((f) => !deleted.has(f));
   } catch {
     const files = [];
     const walk = (dir) => {

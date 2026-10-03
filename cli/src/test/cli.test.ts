@@ -1,10 +1,10 @@
 import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
-import { spawnSync } from 'child_process';
+import { execFileSync, spawnSync } from 'child_process';
 import { agentsBlock, formatCheck, formatPack, upsertAgentsBlock, AGENTS_END, AGENTS_START, PROOF_END, PROOF_START } from '@appmap/core';
 import type { FeaturePack } from '@appmap/core';
 import { validate, pack, check, proof, writeAgentsBlock, hookDecision, decisions, doctor, decisionPrompt } from '../cli-adapter.js';
@@ -199,6 +199,17 @@ test('validate - drift: missing entry files and zone globs that match nothing', 
   const result = await validate(variant({ 'src/app/trainer/roster/page.tsx': null, 'src/admin/tools.ts': null }));
   assert.ok(has(result.errors, 'roster.yaml [entry]: "src/app/trainer/roster/page.tsx" does not exist (drift'));
   assert.ok(has(result.errors, 'admin.yaml [paths]: "src/admin/**" matches no file (drift'));
+});
+
+test('validate - drift in a git repo: a deleted entry file fails before the deletion is committed', async () => {
+  const root = repo(VALID);
+  const git = (...args: string[]) => execFileSync('git', ['-C', root, ...args], { stdio: 'ignore' });
+  git('init', '-q');
+  git('add', '-A');
+  git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'map');
+  assert.deepEqual((await validate(root)).errors, []);
+  rmSync(join(root, 'src/app/trainer/roster/page.tsx'));
+  assert.ok(has((await validate(root)).errors, 'roster.yaml [entry]: "src/app/trainer/roster/page.tsx" does not exist (drift'));
 });
 
 test('validate - unknown references', async () => {

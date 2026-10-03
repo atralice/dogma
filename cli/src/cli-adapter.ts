@@ -48,15 +48,20 @@ export async function load(cwd: string): Promise<Loaded> {
 
 const SKIP_DIRS = new Set(['.git', 'node_modules', 'dist', '.next', 'build', 'coverage']);
 
-/** Repo-relative paths of tracked and untracked (not ignored) files. Walks the disk when git is not available. */
+/**
+ * Repo-relative paths of the files on disk: tracked and untracked (not ignored), minus tracked files deleted
+ * but not committed yet, so a dead pointer fails before the commit. Walks the disk when git is not available.
+ */
 export function listFiles(root: string): string[] {
   try {
-    const out = execFileSync('git', ['-C', root, 'ls-files', '-co', '--exclude-standard', '-z'], {
-      encoding: 'utf-8',
-      stdio: ['ignore', 'pipe', 'ignore'],
-      maxBuffer: 64 * 1024 * 1024
-    });
-    return out.split('\0').filter(Boolean);
+    const git = (...args: string[]) =>
+      execFileSync('git', ['-C', root, 'ls-files', ...args, '-z'], {
+        encoding: 'utf-8',
+        stdio: ['ignore', 'pipe', 'ignore'],
+        maxBuffer: 64 * 1024 * 1024
+      }).split('\0').filter(Boolean);
+    const deleted = new Set(git('-d'));
+    return git('-co', '--exclude-standard').filter(f => !deleted.has(f));
   } catch {
     const files: string[] = [];
     const walk = (dir: string) => {
