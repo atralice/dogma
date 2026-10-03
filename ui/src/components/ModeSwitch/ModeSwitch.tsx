@@ -57,7 +57,6 @@ const s = stylex.create({
   pressed: {
     backgroundColor: colors.raised,
     color: colors.ink,
-    boxShadow: `inset 0 0 0 1px ${colors.lineStrong}`,
   },
   dot: {
     flexShrink: 0,
