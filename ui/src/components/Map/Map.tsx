@@ -42,7 +42,11 @@ const s = stylex.create({
   button: { cursor: 'pointer', borderColor: { default: colors.lineStrong, ':hover': colors.controlBorder } },
   surface: { borderRadius: radius.md, backgroundColor: colors.raised },
   zone: { borderStyle: 'dashed', backgroundColor: colors.canvas, fontFamily: fonts.mono, fontSize: 12 },
-  selected: { borderColor: { default: colors.accent, ':hover': colors.accent }, boxShadow: `0 0 0 3px ${colors.accentWash}` },
+  selected: {
+    borderColor: { default: colors.accent, ':hover': colors.accent },
+    // Wash over the node's own fill: accentWash is translucent and edges run behind nodes.
+    backgroundImage: `linear-gradient(${colors.accentWash}, ${colors.accentWash})`,
+  },
   dimmed: { opacity: { default: 0.45, ':hover': 0.8 } },
   head: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: space.s2 },
   title: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontWeight: 500 },
