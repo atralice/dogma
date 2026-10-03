@@ -1,7 +1,10 @@
 import 'server-only';
 import { cache } from 'react';
 import { requireRepoToken } from './auth';
-import { loadMapFromGitHub, type LoadedMap } from './map-service';
+import { loadBranches, branchSha } from './branches';
+import type { BranchView } from './branch-view';
+import { diffMaps } from './map-diff';
+import { loadMapAt, loadMapFromGitHub, type LoadedMap } from './map-service';
 
 /**
  * Loads a repo's map with full authorization checks.
@@ -13,8 +16,16 @@ import { loadMapFromGitHub, type LoadedMap } from './map-service';
  * 
  * Server actions (packFeature) keep their own checks.
  */
-export const loadRepoView = cache(async (owner: string, repo: string): Promise<LoadedMap & { token: string }> => {
+export const loadRepoView = cache(async (owner: string, repo: string): Promise<LoadedMap & { token: string; branchView: BranchView }> => {
   const token = await requireRepoToken(owner, repo);
+  const loaded = await loadMapFromGitHub(owner, repo, token);
+  const { branch, defaultBranch } = loaded;
+  // On another branch, the difference is always from the default branch: production.
+  const [list, base] = await Promise.all([
+    loadBranches(owner, repo, token, defaultBranch, branch),
+    branch === defaultBranch ? null : branchSha(owner, repo, defaultBranch, token).then(sha => loadMapAt(owner, repo, token, defaultBranch, sha)),
+  ]);
+  const branchView: BranchView = { current: branch, defaultBranch, ...list, ...(base && { diff: diffMaps(base.map, loaded.map) }) };
   // The token is returned so a page can make more reads (follow-up issues) without asking GitHub for another.
-  return { ...(await loadMapFromGitHub(owner, repo, token)), token };
+  return { ...loaded, token, branchView };
 });

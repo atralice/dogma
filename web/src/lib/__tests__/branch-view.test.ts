@@ -1,0 +1,125 @@
+import { describe, test } from 'node:test';
+import assert from 'node:assert';
+import type { AppMap, Decision, Feature, Zone } from '@appmap/core';
+import { orderBranches, resolveBranch, summarizeChecks, summarizeReviews } from '../branch-view';
+import { diffMaps } from '../map-diff';
+
+const file = <T>(data: T) => ({ file: 'x.yaml', data });
+const feature = (id: string, extra: Partial<Feature> = {}): Feature => ({ id, surface: 's', title: `F ${id}`, what: 'w', reach: 'r', entry: ['e'], zones: ['web'], ...extra });
+const zone = (id: string, paths = [`${id}/**`]): Zone => ({ id, title: `Z ${id}`, paths });
+const decision = (n: number, extra: Partial<Decision> = {}): Decision => ({
+  uid: `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`,
+  id: `D-${n}`,
+  title: `Decision ${n}`,
+  question: { type: 'noul', instructions: `Is ${n} on?` },
+  scope: 'global',
+  ...extra,
+});
+const makeMap = (partial: Partial<AppMap> = {}): AppMap => ({
+  config: { schema_version: 4, name: 'T', github: 'o/r', people: [{ id: 'agos', name: 'Agos', role: 'Payments' }] },
+  surfaces: [],
+  features: [],
+  zones: [],
+  decisions: [],
+  control: {},
+  tools: {},
+  raw: [],
+  errors: [],
+  ...partial,
+});
+
+describe('diffMaps', () => {
+  test('sorts features into added, changed, deprecated and removed, and lists the zones they touch', () => {
+    const base = makeMap({
+      features: [feature('same'), feature('edit'), feature('old'), feature('gone', { zones: ['cli'] })].map(file),
+      zones: [zone('web'), zone('cli'), zone('core'), zone('docs')].map(file),
+    });
+    const head = makeMap({
+      features: [feature('same'), feature('edit', { what: 'new words' }), feature('old', { deprecated: true, zones: ['core'] }), feature('new', { zones: ['payments'] })].map(file),
+      zones: [zone('web'), zone('cli'), zone('core'), zone('docs', ['documentation/**']), zone('payments')].map(file),
+    });
+    const diff = diffMaps(base, head);
+    assert.deepEqual(diff.features.added.map(f => f.id), ['new']);
+    assert.deepEqual(diff.features.changed.map(f => f.id), ['edit']);
+    assert.deepEqual(diff.features.deprecated.map(f => f.id), ['old']);
+    assert.deepEqual(diff.features.removed.map(f => f.id), ['gone']);
+    assert.deepEqual(diff.zonesTouched.map(z => z.id), ['core', 'docs', 'payments', 'web']);
+    assert.equal(diff.zonesTouched.find(z => z.id === 'payments')?.title, 'Z payments');
+  });
+
+  test('key order in YAML is not a change', () => {
+    const f = feature('a');
+    const reordered = Object.fromEntries(Object.entries(f).reverse()) as unknown as Feature;
+    const diff = diffMaps(makeMap({ features: [file(f)] }), makeMap({ features: [file(reordered)] }));
+    assert.deepEqual(diff.features, { added: [], changed: [], deprecated: [], removed: [] });
+    assert.deepEqual(diff.zonesTouched, []);
+  });
+
+  test('pending decisions are the ones the branch adds or changes without an answer', () => {
+    const answered = { value: 'yes', by: 'agos', at: '2026-10-03' };
+    const base = makeMap({ decisions: [decision(1), decision(2), decision(3)].map(file) });
+    const head = makeMap({
+      decisions: [
+        decision(1), // open on main too: not from this branch
+        decision(2, { title: 'Renamed' }), // changed, still open
+        decision(3, { answer: answered }), // answered on the branch
+        decision(4, { assignee: 'agos' }), // new and open
+      ].map(file),
+    });
+    assert.deepEqual(
+      diffMaps(base, head).pendingDecisions.map(d => [d.id, d.assignee]),
+      [['D-2', undefined], ['D-4', 'Agos']]
+    );
+  });
+});
+
+describe('orderBranches', () => {
+  test('the default branch first, then branches with an open pull request (newest first), then the rest by name', () => {
+    const pulls = [
+      { number: 7, title: 'Old', url: 'u7', head: 'feat/old' },
+      { number: 9, title: 'New', url: 'u9', head: 'feat/new' },
+    ];
+    const order = orderBranches(['zeta', 'feat/old', 'main', 'alpha', 'feat/new', 'main'], pulls, 'main');
+    assert.deepEqual(order.map(b => b.name), ['main', 'feat/new', 'feat/old', 'alpha', 'zeta']);
+    assert.deepEqual(order[1].pr, { number: 9, title: 'New', url: 'u9' });
+    assert.equal(order[3].pr, undefined);
+  });
+});
+
+describe('resolveBranch', () => {
+  const shas: Record<string, string> = { main: 'm1', 'feat/x': 'x1', preview: 'p1' };
+  const lookup = async (b: string) => shas[b] ?? null;
+
+  test('the picked branch wins over the deploy branch', async () => {
+    assert.deepEqual(await resolveBranch(['feat/x', 'preview'], 'main', lookup), { branch: 'feat/x', sha: 'x1' });
+  });
+  test('picking the default branch goes back to it, even on a preview deploy', async () => {
+    assert.deepEqual(await resolveBranch(['main', 'preview'], 'main', lookup), { branch: 'main', sha: 'm1' });
+  });
+  test('a picked branch that was deleted falls back', async () => {
+    assert.deepEqual(await resolveBranch(['merged', 'preview'], 'main', lookup), { branch: 'preview', sha: 'p1' });
+    assert.deepEqual(await resolveBranch(['merged', undefined], 'main', lookup), { branch: 'main', sha: 'm1' });
+  });
+});
+
+describe('pull request status', () => {
+  test('checks: not completed is pending, failures and cancels fail, the rest pass', () => {
+    assert.deepEqual(
+      summarizeChecks([
+        { status: 'completed', conclusion: 'success' },
+        { status: 'completed', conclusion: 'skipped' },
+        { status: 'completed', conclusion: 'failure' },
+        { status: 'completed', conclusion: 'cancelled' },
+        { status: 'in_progress', conclusion: null },
+      ]),
+      { passed: 2, failed: 2, pending: 1 }
+    );
+  });
+  test('reviews: the latest approving or blocking review of each reviewer counts', () => {
+    const r = (login: string, state: string) => ({ user: { login }, state });
+    assert.deepEqual(
+      summarizeReviews([r('agos', 'CHANGES_REQUESTED'), r('agos', 'COMMENTED'), r('agos', 'APPROVED'), r('toni', 'APPROVED'), r('toni', 'DISMISSED'), r('bo', 'CHANGES_REQUESTED'), { user: null, state: 'APPROVED' }]),
+      { approved: ['agos'], changesRequested: ['bo'] }
+    );
+  });
+});

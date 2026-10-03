@@ -1,0 +1,71 @@
+import 'server-only';
+import { requireUser } from './auth';
+import { github, githubAll } from './github';
+import { createAppInstallationToken, isAppMode } from './github-app';
+import { orderBranches, summarizeChecks, summarizeReviews, type BranchOption, type PullStatus } from './branch-view';
+
+interface OpenPull {
+  number: number;
+  title: string;
+  url: string;
+  head: string;
+  sha: string;
+  draft: boolean;
+}
+
+/**
+ * A token that can read pull requests and checks, or the reason there is none. The App mints it apart from the
+ * code token: if the App has no Pull requests or Checks permission, only the pull request status is missing.
+ */
+async function pullsToken(owner: string, repo: string, repoToken: string): Promise<{ token: string } | { unavailable: string }> {
+  if (!isAppMode()) return { token: repoToken };
+  await requireUser();
+  try {
+    return { token: await createAppInstallationToken(owner, repo, { pull_requests: 'read', checks: 'read', metadata: 'read' }) };
+  } catch {
+    return { unavailable: 'The GitHub App needs the Pull requests (read) and Checks (read) permissions to show pull request status.' };
+  }
+}
+
+/** Open pull requests whose head branch is in this repo. Pull requests from forks have no branch here. */
+async function openPulls(owner: string, repo: string, token: string): Promise<OpenPull[]> {
+  const pulls = await githubAll<any>(`/repos/${owner}/${repo}/pulls?state=open&sort=created&direction=desc`, token, 'Failed to read pull requests');
+  return pulls
+    .filter(p => p.head?.repo?.full_name?.toLowerCase() === `${owner}/${repo}`.toLowerCase())
+    .map(p => ({ number: p.number, title: p.title, url: p.html_url, head: p.head.ref, sha: p.head.sha, draft: !!p.draft }));
+}
+
+async function pullStatus(owner: string, repo: string, pull: OpenPull, token: string): Promise<PullStatus> {
+  const [runs, reviews] = await Promise.all([
+    githubAll<any>(`/repos/${owner}/${repo}/commits/${pull.sha}/check-runs`, token, 'Failed to read checks', 'check_runs').catch(() => null),
+    githubAll<any>(`/repos/${owner}/${repo}/pulls/${pull.number}/reviews`, token, 'Failed to read reviews').catch(() => null),
+  ]);
+  const { head, sha, ...ref } = pull;
+  return { ...ref, checks: runs && summarizeChecks(runs), reviews: reviews && summarizeReviews(reviews) };
+}
+
+/** The branch picker's list, and the open pull request status of `current`. */
+export async function loadBranches(owner: string, repo: string, repoToken: string, defaultBranch: string, current: string): Promise<{
+  branches: BranchOption[];
+  pull?: PullStatus;
+  pullUnavailable?: string;
+}> {
+  const auth = await pullsToken(owner, repo, repoToken);
+  const [names, pulls] = await Promise.all([
+    githubAll<{ name: string }>(`/repos/${owner}/${repo}/branches`, repoToken, 'Failed to read branches').then(bs => bs.map(b => b.name), () => []),
+    'token' in auth
+      ? openPulls(owner, repo, auth.token).catch(() => null)
+      : Promise.resolve(null),
+  ]);
+  const pullUnavailable = 'unavailable' in auth ? auth.unavailable : pulls === null ? 'Could not read the open pull requests.' : undefined;
+  const branches = orderBranches([defaultBranch, current, ...names], pulls ?? [], defaultBranch);
+  const open = pulls?.find(p => p.head === current);
+  const pull = open && 'token' in auth ? await pullStatus(owner, repo, open, auth.token) : undefined;
+  return { branches, pull, pullUnavailable: current === defaultBranch ? undefined : pullUnavailable };
+}
+
+/** The head sha of `branch`, or null when the repo has no such branch (or it cannot be read). */
+export async function branchSha(owner: string, repo: string, branch: string, token: string): Promise<string | null> {
+  const res = await github(`/repos/${owner}/${repo}/git/ref/heads/${branch.split('/').map(encodeURIComponent).join('/')}`, token);
+  return res.ok ? (await res.json()).object.sha : null;
+}

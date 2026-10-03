@@ -1,13 +1,14 @@
 'use client';
 
 import { Button, Callout, CodeBlock, InlineCode, Panel, PanelBody, PanelHeader, Text, TextLink, CopyButton } from '@appmap/ui';
+import type { BranchView } from '@/lib/branch-view';
 import { RepoHeader } from './RepoHeader';
 
 /** `prompt` is core's `ONBOARD_PROMPT`, passed from the server page so core stays out of the client bundle. */
-export default function EmptyMapState({ owner, repo, prompt }: { owner: string; repo: string; prompt: string }) {
+export default function EmptyMapState({ owner, repo, prompt, branch }: { owner: string; repo: string; prompt: string; branch?: BranchView }) {
   return (
     <div>
-      <RepoHeader owner={owner} repo={repo} />
+      <RepoHeader owner={owner} repo={repo} branch={branch} />
 
       <main style={{ maxWidth: '900px', margin: '0 auto', padding: '32px 24px' }}>
         <Panel>
