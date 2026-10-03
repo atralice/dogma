@@ -67,5 +67,5 @@ export async function loadBranches(owner: string, repo: string, repoToken: strin
 /** The head sha of `branch`, or null when the repo has no such branch (or it cannot be read). */
 export async function branchSha(owner: string, repo: string, branch: string, token: string): Promise<string | null> {
   const res = await github(`/repos/${owner}/${repo}/git/ref/heads/${branch.split('/').map(encodeURIComponent).join('/')}`, token);
-  return res.ok ? (await res.json()).object.sha : null;
+  return res.ok ? ((await res.json())?.object?.sha ?? null) : null;
 }

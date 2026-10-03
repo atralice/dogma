@@ -10,6 +10,19 @@ export const branchCookieOptions = (owner: string, repo: string) => ({
   maxAge: 60 * 60 * 24 * 30,
 });
 
+/**
+ * A name git allows for a branch (a subset of `git check-ref-format`). The name comes from a URL or a cookie and goes
+ * into a GitHub API path, so `..` and the like must never pass.
+ */
+export function isBranchName(name: string): boolean {
+  return (
+    name.length > 0 &&
+    name.length <= 255 &&
+    !/\.\.|\/\/|@\{|\.lock(\/|$)|\/\.|[\x00-\x20\x7f~^:?*[\\]/.test(name) &&
+    !/^[/.-]|[/.]$/.test(name)
+  );
+}
+
 export interface PullRef {
   number: number;
   title: string;
@@ -66,7 +79,7 @@ export async function resolveBranch(
   lookup: (branch: string) => Promise<string | null>
 ): Promise<{ branch: string; sha: string | null }> {
   for (const branch of candidates) {
-    if (!branch) continue;
+    if (!branch || !isBranchName(branch)) continue;
     if (branch === defaultBranch) break;
     const sha = await lookup(branch);
     if (sha) return { branch, sha };

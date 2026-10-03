@@ -17,6 +17,13 @@ describe('proxy: ?branch= picks the branch for one repo', () => {
     assert.equal(res.headers.get('location'), 'https://appmap.test/r/atralice/appmap');
     assert.equal(res.cookies.get('appmap-branch')?.value, 'main');
   });
+  test('a name that is not a branch name sets no cookie', () => {
+    for (const bad of ['../../../../user', 'a/../b', '/x', 'x.', 'a b', 'a~1', '']) {
+      const res = proxy(new NextRequest(`https://appmap.test/r/atralice/appmap?branch=${encodeURIComponent(bad)}`));
+      assert.equal(res.headers.get('location'), 'https://appmap.test/r/atralice/appmap', bad);
+      assert.equal(res.cookies.get('appmap-branch'), undefined, bad);
+    }
+  });
   test('without the parameter, the request goes on with its path for sign-in', () => {
     const res = proxy(new NextRequest('https://appmap.test/r/atralice/appmap/map'));
     assert.equal(res.headers.get('location'), null);

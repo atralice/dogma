@@ -1,7 +1,7 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert';
 import type { AppMap, Decision, Feature, Zone } from '@appmap/core';
-import { orderBranches, resolveBranch, summarizeChecks, summarizeReviews } from '../branch-view';
+import { isBranchName, orderBranches, resolveBranch, summarizeChecks, summarizeReviews } from '../branch-view';
 import { diffMaps } from '../map-diff';
 
 const file = <T>(data: T) => ({ file: 'x.yaml', data });
@@ -96,10 +96,21 @@ describe('resolveBranch', () => {
   test('picking the default branch goes back to it, even on a preview deploy', async () => {
     assert.deepEqual(await resolveBranch(['main', 'preview'], 'main', lookup), { branch: 'main', sha: 'm1' });
   });
+  test('a picked name that is not a branch name is never looked up', async () => {
+    const asked: string[] = [];
+    const result = await resolveBranch(['../../user', 'preview'], 'main', async b => (asked.push(b), shas[b] ?? null));
+    assert.deepEqual(result, { branch: 'preview', sha: 'p1' });
+    assert.deepEqual(asked, ['preview']);
+  });
   test('a picked branch that was deleted falls back', async () => {
     assert.deepEqual(await resolveBranch(['merged', 'preview'], 'main', lookup), { branch: 'preview', sha: 'p1' });
     assert.deepEqual(await resolveBranch(['merged', undefined], 'main', lookup), { branch: 'main', sha: 'm1' });
   });
+});
+
+test('isBranchName accepts git branch names and rejects path tricks', () => {
+  for (const ok of ['main', 'feat/x', 'claude/map-any-branch-c6ae4c', 'v1.2', 'a_b-c']) assert.ok(isBranchName(ok), ok);
+  for (const bad of ['', '..', 'a/../b', '../user', '/a', 'a/', '.a', 'a.', 'a//b', 'a b', 'a:b', 'a?b', 'a\\b', 'x.lock', 'a@{1}', 'a/.b']) assert.ok(!isBranchName(bad), bad);
 });
 
 describe('pull request status', () => {
