@@ -4,7 +4,7 @@ import { existsSync, readFileSync, readdirSync } from 'fs';
 import { join } from 'path';
 import { loadMap, type VirtualFS } from '@appmap/core';
 import { ticketContext, ticketParts } from '../ticket-context';
-import { buildTicketPrompt, doneWhen, type PickedTicket, type Ticket } from '../ticket-prompt';
+import { buildTicketPrompt, doneWhen, filterTickets, pullsByIssue, type PickedTicket, type Ticket, type TicketFilter } from '../ticket-prompt';
 
 const disk: VirtualFS = {
   readFile: async (p) => (existsSync(p) ? readFileSync(p, 'utf-8') : null),
@@ -13,7 +13,7 @@ const disk: VirtualFS = {
 };
 const loadOwnMap = () => loadMap(disk, join(__dirname, '..', '..', '..', '..', '.map'));
 
-const ticket = (number: number, title: string, body = ''): Ticket => ({ number, title, body, url: `https://github.com/atralice/appmap/issues/${number}`, labels: [] });
+const ticket = (number: number, title: string, body = ''): Ticket => ({ number, title, body, url: `https://github.com/atralice/appmap/issues/${number}`, labels: [], author: 'atralice', assignees: [], milestone: null });
 const pick = (t: Ticket, important = false): PickedTicket => ({ ticket: t, context: { parts: [], decisions: {} }, important });
 
 test('tickets - parts come from ids, titles, kind:id and file paths, not from common zone words', async () => {
@@ -105,4 +105,30 @@ test('tickets - a # comment in a code block does not end "Done when"', () => {
   const text = '## Done when\n```bash\n# check the preview\nnpm test\n```\n- Docs updated.\n\n## Related\nR';
   assert.equal(doneWhen(text).doneWhen, '```bash\n# check the preview\nnpm test\n```\n- Docs updated.');
   assert.equal(doneWhen('```\n## Done when\nnot a heading\n```').doneWhen, undefined);
+});
+
+test('tickets - an open pull request that closes a ticket puts it in progress; the first one wins', () => {
+  const pr = (number: number, closes: number[], isDraft = false) => ({ number, url: `u${number}`, isDraft, closingIssuesReferences: { nodes: closes.map((n) => ({ number: n })) } });
+  assert.deepEqual(pullsByIssue([pr(46, [38]), pr(47, [40, 41], true), pr(48, [38])]), {
+    38: { number: 46, url: 'u46', draft: false },
+    40: { number: 47, url: 'u47', draft: true },
+    41: { number: 47, url: 'u47', draft: true },
+  });
+});
+
+test('tickets - filters: text or #number, author, label, part and status', () => {
+  const a = { ...ticket(38, 'Feature page actions'), author: 'atralice', labels: ['feature'] };
+  const b = { ...ticket(41, 'Dashboard history'), author: 'someone', labels: ['idea'] };
+  const none: TicketFilter = { text: '', author: '', label: '', assignee: '', milestone: '', part: '', status: 'all' };
+  const pulls = { 38: { number: 46, url: '', draft: false } };
+  const contexts = { 41: { parts: [{ subject: 'feature:repo-glance', title: 'Repo Glance', control: '', critical: true }], decisions: {} } };
+  const nums = (f: Partial<typeof none>) => filterTickets([a, b], { ...none, ...f }, pulls, contexts).map((t) => t.number);
+  assert.deepEqual(nums({}), [38, 41]);
+  assert.deepEqual(nums({ text: 'dash' }), [41]);
+  assert.deepEqual(nums({ text: '#38' }), [38]);
+  assert.deepEqual(nums({ author: 'someone' }), [41]);
+  assert.deepEqual(nums({ label: 'feature' }), [38]);
+  assert.deepEqual(nums({ part: 'feature:repo-glance' }), [41]);
+  assert.deepEqual(nums({ status: 'in progress' }), [38]);
+  assert.deepEqual(nums({ status: 'to do' }), [41]);
 });

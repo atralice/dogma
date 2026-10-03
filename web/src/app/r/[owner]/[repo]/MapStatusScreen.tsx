@@ -1,6 +1,7 @@
 import { Callout } from '@appmap/ui';
 import { ONBOARD_PROMPT, type AppMapConfig } from '@appmap/core';
 import type { MapStatus } from '@/lib/map-status';
+import type { BranchView } from '@/lib/branch-view';
 import EmptyMapState from './EmptyMapState';
 import { RepoHeader } from './RepoHeader';
 
@@ -13,9 +14,9 @@ export function MapStatusScreen({ owner, repo, status, config, branch }: {
   repo: string;
   status: Exclude<MapStatus, { kind: 'ok' }>;
   config?: AppMapConfig;
-  branch?: string;
+  branch?: BranchView;
 }) {
-  if (status.kind === 'missing') return <EmptyMapState owner={owner} repo={repo} prompt={ONBOARD_PROMPT} />;
+  if (status.kind === 'missing') return <EmptyMapState owner={owner} repo={repo} prompt={ONBOARD_PROMPT} branch={branch} />;
   return (
     <div>
       <RepoHeader owner={owner} repo={repo} config={config} branch={branch} />

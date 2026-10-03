@@ -1,7 +1,10 @@
 import 'server-only';
 import { cache } from 'react';
 import { requireRepoToken } from './auth';
-import { loadMapFromGitHub, type LoadedMap } from './map-service';
+import { branchOptions, branchSha, listBranches } from './branches';
+import type { BranchView } from './branch-view';
+import { branchDiff } from './map-diff';
+import { defaultBranchOf, loadMapAt, loadMapFromGitHub, type LoadedMap } from './map-service';
 
 /**
  * Loads a repo's map with full authorization checks.
@@ -13,8 +16,29 @@ import { loadMapFromGitHub, type LoadedMap } from './map-service';
  * 
  * Server actions (packFeature) keep their own checks.
  */
-export const loadRepoView = cache(async (owner: string, repo: string): Promise<LoadedMap & { token: string }> => {
+export const loadRepoView = cache(async (owner: string, repo: string): Promise<LoadedMap & { token: string; branchView: BranchView }> => {
   const token = await requireRepoToken(owner, repo);
+  const defaultBranch = await defaultBranchOf(owner, repo, token);
+  // Each head sha is asked for once: the shown branch's lookup and the base both need the default branch's.
+  const shas = new Map<string, Promise<string | null>>();
+  const lookup = (b: string) => shas.get(b) ?? shas.set(b, branchSha(owner, repo, b, token)).get(b)!;
+  // None of these needs the shown branch's map, so they start together with it.
+  const listing = listBranches(owner, repo, token, defaultBranch);
+  // The difference is always from the default branch: production. On it, this is the same (shared) read as the map.
+  // ponytail: with no sha (ref unreadable) the read is not shared and runs twice on main; rare, so not handled.
+  const base = lookup(defaultBranch).then(sha => loadMapAt(owner, repo, token, defaultBranch, sha));
+  // Awaited below; if the map load throws first, these must not be unhandled rejections.
+  listing.catch(() => {});
+  base.catch(() => {});
+  const loaded = await loadMapFromGitHub(owner, repo, token, defaultBranch, lookup);
+  const { branch } = loaded;
+  const [options, diff] = await Promise.all([
+    listing.then(list => branchOptions(owner, repo, list, branch)),
+    branch === defaultBranch
+      ? undefined
+      : base.then(b => branchDiff(b.map, loaded.map)),
+  ]);
+  const branchView: BranchView = { current: branch, defaultBranch, ...options, ...(diff && { diff }) };
   // The token is returned so a page can make more reads (follow-up issues) without asking GitHub for another.
-  return { ...(await loadMapFromGitHub(owner, repo, token)), token };
+  return { ...loaded, token, branchView };
 });
