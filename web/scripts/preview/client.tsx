@@ -13,7 +13,8 @@ import TicketsView from '@/app/r/[owner]/[repo]/tickets/TicketsView';
 import E2EDashboardView from '@/app/r/[owner]/[repo]/control/e2e/E2EDashboardView';
 import type { E2EDashboard, E2ETabView } from '@/lib/e2e-dashboard';
 import E2ETab from '@/app/r/[owner]/[repo]/E2ETab';
-import type { Ticket, TicketContext } from '@/lib/ticket-prompt';
+import type { Ticket, TicketContext, TicketPull } from '@/lib/ticket-prompt';
+import type { BranchView } from '@/lib/branch-view';
 import { setPath } from '../screenshots/stubs/navigation';
 
 // Browser entry for the local preview: the same components the app renders, fed from window data.
@@ -21,6 +22,8 @@ type Data = {
   owner: string;
   repo: string;
   config: AppMapConfig;
+  /** Set when the preview was made with --branch. */
+  branch?: BranchView;
   actor: EditActor | null;
   glance: GlanceViewModel;
   graphs: MapGraphs;
@@ -30,6 +33,7 @@ type Data = {
   e2eTabs: Record<string, E2ETabView>;
   tickets: Ticket[] | null | 'failed';
   ticketContexts: Record<number, TicketContext>;
+  pulls: Record<number, TicketPull> | null;
 };
 const data = (window as unknown as { __APPMAP_PREVIEW__: Data }).__APPMAP_PREVIEW__;
 const base = `/r/${data.owner}/${data.repo}`;
@@ -44,14 +48,14 @@ const body =
   e2eTab ? <E2ETab {...props} view={e2eTab} appName={data.config.name} />
   : page === '/map' ? <MapView {...props} graphs={data.graphs} actor={data.actor} today={today} />
   : page === '/decisions' ? <DecisionsView {...props} decisions={data.decisions} actor={data.actor} today={today} />
-  : page === '/tickets' ? <TicketsView {...props} tickets={data.tickets} contexts={data.ticketContexts} />
+  : page === '/tickets' ? <TicketsView {...props} tickets={data.tickets} contexts={data.ticketContexts} pulls={data.pulls} />
   : page === '/control/e2e' ? <E2EDashboardView {...props} e2e={data.e2e} />
   : page === '/control' ? <ControlView {...props} control={data.control} actor={data.actor} today={today} />
   : <GlanceView {...props} glance={data.glance} />;
 
 createRoot(document.getElementById('root')!).render(
   <ThemeRoot theme="dark" style={{ display: 'flow-root', minHeight: '100vh' }}>
-    <RepoHeader owner={data.owner} repo={data.repo} config={data.config} />
+    <RepoHeader owner={data.owner} repo={data.repo} config={data.config} branch={data.branch} />
     {body}
   </ThemeRoot>
 );

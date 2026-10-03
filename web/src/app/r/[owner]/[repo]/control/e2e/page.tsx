@@ -8,16 +8,16 @@ import E2EDashboardView from './E2EDashboardView';
 
 export default async function E2EPage({ params }: { params: Promise<{ owner: string; repo: string }> }) {
   const { owner, repo } = await params;
-  const [{ map, otherBranch }] = await Promise.all([loadRepoView(owner, repo), requireUser()]);
+  const [{ map, branchView }] = await Promise.all([loadRepoView(owner, repo), requireUser()]);
 
   const status = mapStatus(map);
   if (status.kind !== 'ok') {
-    return <MapStatusScreen owner={owner} repo={repo} status={status} config={map.config} branch={otherBranch} />;
+    return <MapStatusScreen owner={owner} repo={repo} status={status} config={map.config} branch={branchView} />;
   }
 
   return (
     <div>
-      <RepoHeader owner={owner} repo={repo} config={map.config} branch={otherBranch} />
+      <RepoHeader owner={owner} repo={repo} config={map.config} branch={branchView} />
       <E2EDashboardView owner={owner} repo={repo} e2e={buildE2EDashboard(map)} />
     </div>
   );

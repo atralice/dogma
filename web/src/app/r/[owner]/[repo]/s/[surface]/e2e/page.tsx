@@ -8,11 +8,11 @@ import E2ETab from '../../../E2ETab';
 
 export default async function SurfaceE2EPage({ params }: { params: Promise<{ owner: string; repo: string; surface: string }> }) {
   const { owner, repo, surface: id } = await params;
-  const { map, otherBranch } = await loadRepoView(owner, repo);
+  const { map, branchView } = await loadRepoView(owner, repo);
 
   const status = mapStatus(map);
   if (status.kind !== 'ok') {
-    return <MapStatusScreen owner={owner} repo={repo} status={status} config={map.config} branch={otherBranch} />;
+    return <MapStatusScreen owner={owner} repo={repo} status={status} config={map.config} branch={branchView} />;
   }
 
   // Hidden when it is deprecated.
@@ -21,7 +21,7 @@ export default async function SurfaceE2EPage({ params }: { params: Promise<{ own
 
   return (
     <div>
-      <RepoHeader owner={owner} repo={repo} config={map.config} branch={otherBranch} />
+      <RepoHeader owner={owner} repo={repo} config={map.config} branch={branchView} />
       <E2ETab owner={owner} repo={repo} view={view} appName={map.config.name} />
     </div>
   );

@@ -7,16 +7,16 @@ import { buildGlance } from '@/lib/glance';
 
 export default async function RepoPage({ params }: { params: Promise<{ owner: string; repo: string }> }) {
   const { owner, repo } = await params;
-  const { map, warnings, otherBranch } = await loadRepoView(owner, repo);
+  const { map, warnings, branchView } = await loadRepoView(owner, repo);
 
   const status = mapStatus(map);
-  if (status.kind !== 'ok') return <MapStatusScreen owner={owner} repo={repo} status={status} config={map.config} branch={otherBranch} />;
+  if (status.kind !== 'ok') return <MapStatusScreen owner={owner} repo={repo} status={status} config={map.config} branch={branchView} />;
 
   const glance = buildGlance(map, warnings);
 
   return (
     <div>
-      <RepoHeader owner={owner} repo={repo} config={map.config} branch={otherBranch} />
+      <RepoHeader owner={owner} repo={repo} config={map.config} branch={branchView} />
       <GlanceView owner={owner} repo={repo} glance={glance} />
     </div>
   );
