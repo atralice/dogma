@@ -197,14 +197,9 @@ To generate screenshots for documentation:
 1. Build the UI package first: `npm run build:ui` (from monorepo root, or `npm run build` in `ui/`)
 2. Install Chromium browser: `npx playwright install chromium`
 
-**Generate:**
+**Generate** (renders the local preview of this repo's `.map/`, then captures the Product, Map, Decisions and Control pages):
 ```bash
-GB_MAP_DIR=/path/to/gb/.map npm run screenshots
+npm run screenshots --workspace=@appmap/web
 ```
 
-Optionally set `ARTIFACTS_DIR` to copy screenshots to a specific location:
-```bash
-GB_MAP_DIR=/path/to/gb/.map ARTIFACTS_DIR=/opt/cursor/artifacts npm run screenshots
-```
-
-Screenshots are saved to `docs/screenshots/`.
+Screenshots are saved to `docs/screenshots/` (set `OUTPUT_DIR` for another folder).
