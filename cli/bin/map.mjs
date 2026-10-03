@@ -6103,7 +6103,8 @@ async function hookDecision(input) {
   const map2 = await loadMap(new NodeFSAdapter(), mapDir);
   const fatal = map2.errors.filter((e) => e.fatal);
   if (fatal.length > 0) {
-    const errors = fatal.map((e) => `${e.file}: ${e.error.split("\n")[0]}`).join("; ");
+    const more = fatal.length > 1 ? `, +${fatal.length - 1} more` : "";
+    const errors = `${fatal[0].file}: ${fatal[0].error.split("\n")[0]}${more}`;
     const warning = `AppMap: the map does not load (${errors}). Critical marks are not checked. Run \`map validate\` and fix the map.`;
     return {
       systemMessage: warning,

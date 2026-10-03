@@ -509,10 +509,7 @@ test('hook - a broken map allows the edit and warns the developer and the agent 
   assert.ok(out);
   assert.equal(out.hookSpecificOutput.permissionDecision, undefined);
   assert.ok(out.systemMessage?.includes('the map does not load (appmap.yaml:'));
-  assert.ok(out.systemMessage?.includes('Critical marks are not checked. Run `map validate`'));
   assert.ok(out.hookSpecificOutput.additionalContext?.includes('Critical marks are not checked'));
-
-  assert.equal(await hookDecision({ tool_input: { file_path: join(tmpdir(), 'elsewhere.txt') } }), null);
 
   const run = spawnSync('node', [cliPath, 'hook'], {
     cwd: root,

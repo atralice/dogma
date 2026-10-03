@@ -101,13 +101,11 @@ export interface HookInput {
 }
 
 export interface HookOutput {
-  /** Shown to the developer. */
   systemMessage?: string;
   hookSpecificOutput: {
     hookEventName: 'PreToolUse';
     permissionDecision?: 'ask' | 'deny';
     permissionDecisionReason?: string;
-    /** Told to the agent. */
     additionalContext?: string;
   };
 }
@@ -129,7 +127,8 @@ export async function hookDecision(input: HookInput): Promise<HookOutput | null>
   const map = await loadMap(new NodeFSAdapter(), mapDir);
   const fatal = map.errors.filter(e => e.fatal);
   if (fatal.length > 0) {
-    const errors = fatal.map(e => `${e.file}: ${e.error.split('\n')[0]}`).join('; ');
+    const more = fatal.length > 1 ? `, +${fatal.length - 1} more` : '';
+    const errors = `${fatal[0].file}: ${fatal[0].error.split('\n')[0]}${more}`;
     const warning = `AppMap: the map does not load (${errors}). Critical marks are not checked. Run \`map validate\` and fix the map.`;
     return {
       systemMessage: warning,
