@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { Panel, PanelBody, PanelHeader, Text, KeyValue, type KeyValueItem, CriticalMark, InlineCode, Button, Modal, CodeBlock, Tag, SubjectId, Breadcrumb, TextLink, OwnerList } from '@appmap/ui';
+import { Callout, Panel, PanelBody, PanelHeader, Text, KeyValue, type KeyValueItem, CriticalMark, InlineCode, Button, Modal, CodeBlock, Tag, SubjectId, Breadcrumb, TextLink, OwnerList } from '@appmap/ui';
 import type { FeatureView as FeatureViewType } from '@/lib/glance';
 import { packFeature } from '@/lib/actions';
 import { DecisionItem } from '../../DecisionItem';
@@ -19,17 +19,21 @@ export default function FeatureView({ owner, repo, feature, appName }: Props) {
   const [packOpen, setPackOpen] = useState(false);
   const [packData, setPackData] = useState<{ json: any; markdown: string } | null>(null);
   const [loading, setLoading] = useState(false);
+  const [packError, setPackError] = useState(false);
 
   const repoLabel = appName || `${owner}/${repo}`;
 
   const handleCopyPack = async () => {
     setLoading(true);
+    setPackError(false);
     try {
       const result = await packFeature(owner, repo, `feature:${feature.id}`);
       setPackData(result);
       setPackOpen(true);
     } catch (error) {
       console.error('Failed to load pack:', error);
+      // Next hides server-action error messages in production, so the note does not repeat them.
+      setPackError(true);
     } finally {
       setLoading(false);
     }
@@ -81,6 +85,12 @@ export default function FeatureView({ owner, repo, feature, appName }: Props) {
           {loading ? 'Loading...' : 'Copy agent pack'}
         </Button>
       </div>
+
+      {packError && (
+        <Callout tone="crit" title="Couldn't build the agent pack" role="alert" style={{ marginBottom: '24px' }}>
+          AppMap could not read the map or build the pack. Try again in a moment.
+        </Callout>
+      )}
 
       {/* Details */}
       <Panel style={{ marginBottom: '24px' }}>

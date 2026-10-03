@@ -2,6 +2,7 @@ import { notFound } from 'next/navigation';
 import { loadRepoView } from '@/lib/repo-view';
 import { mapStatus } from '@/lib/map-status';
 import { RepoHeader } from '../../RepoHeader';
+import { MapStatusScreen } from '../../MapStatusScreen';
 import ZoneView from './ZoneView';
 import { buildZoneView } from '@/lib/glance';
 
@@ -15,7 +16,7 @@ export default async function ZonePage({
 
   const status = mapStatus(map);
   if (status.kind !== 'ok') {
-    return notFound();
+    return <MapStatusScreen owner={owner} repo={repo} status={status} config={map.config} branch={otherBranch} />;
   }
 
   const zoneView = buildZoneView(map, zoneId);

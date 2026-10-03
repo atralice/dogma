@@ -203,3 +203,5 @@ npm run screenshots --workspace=@appmap/web
 ```
 
 Screenshots are saved to `docs/screenshots/` (set `OUTPUT_DIR` for another folder).
+
+Run the command from the monorepo root. npm runs the script in `web/`, so a relative `OUTPUT_DIR` starts from `web/`. Use an absolute path to be sure.
