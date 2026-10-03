@@ -1,6 +1,9 @@
 /** How long one GitHub API call may take. A GitHub outage then fails the page instead of hanging it. */
 export const GITHUB_TIMEOUT_MS = 15_000;
 
+/** GitHub is down or slow (a timeout, a network failure or a 5xx), so our config is not the cause. */
+export class GitHubUnavailableError extends Error {}
+
 /**
  * GET/POST against the GitHub REST API. `path` starts with `/`. Rejects with a readable error after
  * `timeoutMs`; a caller's own `init.signal` still aborts the call too.
@@ -19,11 +22,15 @@ export async function github(path: string, token: string, init?: RequestInit, ti
       },
     });
   } catch (error) {
-    // A caller's own abort passes through; only our timeout gets the GitHub wording.
-    if (timeout.aborted && !init?.signal?.aborted) {
-      throw new Error(`GitHub did not answer in ${timeoutMs / 1000} s (${path.split('?')[0]}). GitHub may be down; try again later.`, { cause: error });
-    }
-    throw error;
+    // A caller's own abort passes through; our timeout and network failures get the GitHub wording.
+    if (init?.signal?.aborted) throw error;
+    const where = path.split('?')[0];
+    throw new GitHubUnavailableError(
+      timeout.aborted
+        ? `GitHub did not answer in ${timeoutMs / 1000} s (${where}). GitHub may be down; try again later.`
+        : `Could not reach GitHub (${where}). GitHub may be down; try again later.`,
+      { cause: error },
+    );
   }
 }
 
@@ -31,7 +38,8 @@ export async function github(path: string, token: string, init?: RequestInit, ti
 export async function json<T = any>(response: Response, what: string): Promise<T> {
   if (!response.ok) {
     const text = await response.text().catch(() => response.statusText);
-    throw new Error(`${what} (${response.status}): ${text}`);
+    const ErrorType = response.status >= 500 ? GitHubUnavailableError : Error;
+    throw new ErrorType(`${what} (${response.status}): ${text}`);
   }
   return response.json();
 }
