@@ -1,8 +1,8 @@
 import { loadRepoView } from '@/lib/repo-view';
 import { mapStatus } from '@/lib/map-status';
-import { openTickets, requireIssuesToken } from '@/lib/tickets';
+import { openPullsByIssue, openTickets, requireIssuesToken, requirePullsToken } from '@/lib/tickets';
 import { ticketContext } from '@/lib/ticket-context';
-import type { Ticket, TicketContext } from '@/lib/ticket-prompt';
+import type { Ticket, TicketContext, TicketPull } from '@/lib/ticket-prompt';
 import { RepoHeader } from '../RepoHeader';
 import { MapStatusScreen } from '../MapStatusScreen';
 import TicketsView from './TicketsView';
@@ -33,12 +33,26 @@ export default async function TicketsPage({ params }: { params: Promise<{ owner:
       tickets = 'failed';
     }
   }
+  // `null`: no access to the pull requests, so the page cannot tell which tickets are in progress.
+  let pulls: Record<number, TicketPull> | null = {};
+  if (Array.isArray(tickets)) pulls = await readPulls(owner, repo);
   const contexts: Record<number, TicketContext> = Object.fromEntries((Array.isArray(tickets) ? tickets : []).map((t) => [t.number, ticketContext(map, t)]));
 
   return (
     <div>
       <RepoHeader owner={owner} repo={repo} config={map.config} branch={otherBranch} />
-      <TicketsView owner={owner} repo={repo} tickets={tickets} contexts={contexts} />
+      <TicketsView owner={owner} repo={repo} tickets={tickets} contexts={contexts} pulls={pulls} />
     </div>
   );
+}
+
+/** A missing permission gives `null`; an outage gives no pull requests, so the tickets still show. */
+async function readPulls(owner: string, repo: string): Promise<Record<number, TicketPull> | null> {
+  try {
+    return await openPullsByIssue(owner, repo, await requirePullsToken(owner, repo));
+  } catch (err) {
+    console.warn(`Pull requests of ${owner}/${repo}: ${(err as Error).message}`);
+    // The App refuses (422) a token with a permission it does not have.
+    return /\(422\)/.test((err as Error).message) ? null : {};
+  }
 }

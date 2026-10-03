@@ -10,7 +10,7 @@ import { execFileSync } from 'child_process';
 import { buildMapGraphs } from '@/lib/map-graph';
 import { buildControlView, buildDecisionsView, buildGlance } from '@/lib/glance';
 import { ticketContext } from '@/lib/ticket-context';
-import type { Ticket } from '@/lib/ticket-prompt';
+import { pullsByIssue, type Ticket, type TicketPull } from '@/lib/ticket-prompt';
 import { validate } from '@appmap/core';
 
 const webDir = resolve(__dirname, '..', '..');
@@ -65,12 +65,27 @@ async function main() {
   let tickets: Ticket[] | null = null;
   try {
     const issues = JSON.parse(
-      execFileSync('gh', ['issue', 'list', '--repo', `${owner}/${repo}`, '--state', 'open', '--limit', '100', '--json', 'number,title,url,body,labels'], {
+      execFileSync('gh', ['issue', 'list', '--repo', `${owner}/${repo}`, '--state', 'open', '--limit', '100', '--json', 'number,title,url,body,labels,author,assignees,milestone'], {
         encoding: 'utf-8',
         stdio: ['ignore', 'pipe', 'ignore'],
       })
     );
-    tickets = issues.map((i: any) => ({ number: i.number, title: i.title, url: i.url, body: i.body ?? '', labels: i.labels.map((l: { name: string }) => l.name) }));
+    tickets = issues.map((i: any) => ({ number: i.number, title: i.title, url: i.url, body: i.body ?? '', labels: i.labels.map((l: { name: string }) => l.name),
+      author: i.author?.login ?? '',
+      assignees: i.assignees.map((a: { login: string }) => a.login),
+      milestone: i.milestone?.title ?? null,
+    }));
+  } catch {}
+  // Open pull requests through `gh`, keyed by the issue each one closes. `null` without `gh`.
+  let pulls: Record<number, TicketPull> | null = null;
+  try {
+    const prs = JSON.parse(
+      execFileSync('gh', ['pr', 'list', '--repo', `${owner}/${repo}`, '--state', 'open', '--limit', '100', '--json', 'number,url,isDraft,closingIssuesReferences'], {
+        encoding: 'utf-8',
+        stdio: ['ignore', 'pipe', 'ignore'],
+      })
+    );
+    pulls = pullsByIssue(prs.map((p: any) => ({ ...p, closingIssuesReferences: { nodes: p.closingIssuesReferences } })));
   } catch {}
   const warnings = (({ errors, warnings }) => [...errors, ...warnings])(validate(map));
   const data = JSON.stringify({
@@ -83,6 +98,7 @@ async function main() {
     decisions: buildDecisionsView(map),
     control: buildControlView(map),
     tickets,
+    pulls,
     ticketContexts: Object.fromEntries((tickets ?? []).map((t) => [t.number, ticketContext(map, t)])),
   }).replace(/</g, '\\u003c');
   const css = readFileSync(join(projectRoot, 'ui/dist/styles.css'), 'utf-8');
