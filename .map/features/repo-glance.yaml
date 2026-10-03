@@ -1,7 +1,7 @@
 id: repo-glance
 surface: mission-control
 title: Repo Glance
-what: Shows one repository at a glance. It shows the name, the description, counts and a grid of surfaces. Each count has a trend that shows the count at the last changes to the map. The trend comes from the git history of .map/, so it needs no new storage.
+what: Shows one repository at a glance. It shows the name, the description and a grid of surfaces. Below the grid, it shows the counts. Each count has a trend that shows the count at the last changes to the map. The trend comes from the git history of .map/, so it needs no new storage.
 reach: Sign in, then select a repository.
 entry:
   - 'web/src/app/r/[owner]/[repo]/page.tsx'
