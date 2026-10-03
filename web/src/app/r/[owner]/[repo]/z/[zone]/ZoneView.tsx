@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { Panel, PanelBody, PanelHeader, Text, InlineCode, List, ListItem, KeyValue, Criticality, type KeyValueItem } from '@appmap/ui';
+import { Panel, PanelBody, PanelHeader, Text, InlineCode, List, ListItem, KeyValue, Criticality, type KeyValueItem, Breadcrumb } from '@appmap/ui';
 import type { ZoneView as ZoneViewType } from '@/lib/glance';
 import { Owners } from '../../Owners';
 
@@ -31,18 +31,11 @@ export default function ZoneView({ owner, repo, zone, appName }: Props) {
 
   return (
     <main style={{ maxWidth: '1200px', margin: '0 auto', padding: '32px 24px' }}>
-      {/* Breadcrumb */}
-      <div style={{ marginBottom: '16px' }}>
-        <Link href={basePath} style={{ color: 'var(--text-muted)', textDecoration: 'none' }}>
-          {repoLabel}
-        </Link>
-        <span style={{ margin: '0 8px', color: 'var(--text-faint)' }}>›</span>
-        <Link href={`${basePath}/implementation`} style={{ color: 'var(--text-muted)', textDecoration: 'none' }}>
-          Implementation
-        </Link>
-        <span style={{ margin: '0 8px', color: 'var(--text-faint)' }}>›</span>
-        <Text as="span" variant="body">{zone.title}</Text>
-      </div>
+      <Breadcrumb
+        linkAs={Link}
+        style={{ marginBottom: '16px' }}
+        items={[{ label: repoLabel, href: basePath }, { label: 'Implementation', href: `${basePath}/implementation` }, { label: zone.title }]}
+      />
 
       {/* Zone header */}
       <div style={{ marginBottom: '32px' }}>

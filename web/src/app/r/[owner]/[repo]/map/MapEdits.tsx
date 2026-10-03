@@ -1,8 +1,8 @@
 'use client';
 
-import { useState, type CSSProperties } from 'react';
+import { useState } from 'react';
 import type { Decider } from '@appmap/core';
-import { Button, LinkButton, Panel, PanelBody, PanelHeader, Text } from '@appmap/ui';
+import { Button, LinkButton, Panel, PanelBody, PanelHeader, Text, Field, TextInput, TextArea, Select, CheckboxGroup, CopyButton } from '@appmap/ui';
 import type { GraphNode, MapGraph } from '@/lib/map-graph';
 import {
   claudeCliLink,
@@ -12,18 +12,6 @@ import {
   type MapEdit,
 } from '@/lib/map-edits';
 
-// Inputs follow the text colour, so they fit any theme without their own palette.
-const field: CSSProperties = {
-  width: '100%',
-  boxSizing: 'border-box',
-  padding: '6px 8px',
-  font: 'inherit',
-  color: 'inherit',
-  background: 'color-mix(in srgb, currentColor 5%, transparent)',
-  border: '1px solid color-mix(in srgb, currentColor 22%, transparent)',
-  borderRadius: '4px',
-};
-const row: CSSProperties = { display: 'flex', flexDirection: 'column', gap: '6px' };
 
 const CONTROL_OPTIONS: Array<{ value: Decider | 'none'; label: string }> = [
   { value: 'none', label: 'Not critical: the developer decides' },
@@ -53,8 +41,6 @@ export function EditForm({
     control: (d.ownMark ?? 'none') as Decider | 'none',
   });
   const [lists, setLists] = useState({ appears_in: d.appearsIn ?? [], audiences: d.audiences ?? [] });
-  const toggle = (k: keyof typeof lists, id: string) =>
-    setLists(l => ({ ...l, [k]: l[k].includes(id) ? l[k].filter(x => x !== id) : [...l[k], id] }));
   const set = (k: keyof typeof values) => (e: { target: { value: string } }) => setValues(v => ({ ...v, [k]: e.target.value }));
 
   const save = () => {
@@ -77,65 +63,40 @@ export function EditForm({
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
-      <label style={row}>
-        <Text variant="label">Title</Text>
-        <input style={field} value={values.title} onChange={set('title')} />
-      </label>
+      <Field label="Title">{(p) => <TextInput {...p} value={values.title} onChange={set('title')} />}</Field>
       {node.kind !== 'zone' && (
         <>
-          <label style={row}>
-            <Text variant="label">What</Text>
-            <textarea style={{ ...field, minHeight: '64px', resize: 'vertical' }} value={values.what} onChange={set('what')} />
-          </label>
-          <label style={row}>
-            <Text variant="label">Reach</Text>
-            <input style={field} value={values.reach} onChange={set('reach')} placeholder="How a user gets there" />
-          </label>
+          <Field label="What">{(p) => <TextArea {...p} value={values.what} onChange={set('what')} />}</Field>
+          <Field label="Reach">{(p) => <TextInput {...p} value={values.reach} onChange={set('reach')} placeholder="How a user gets there" />}</Field>
         </>
       )}
       {node.kind === 'feature' && (
-        <label style={row}>
-          <Text variant="label">Surface</Text>
-          <select style={field} value={values.surface} onChange={set('surface')}>
-            {graph.surfaceOptions.map(s => (
-              <option key={s.id} value={s.id}>{s.title}</option>
-            ))}
-          </select>
-        </label>
+        <Field label="Surface">
+          {(p) => <Select {...p} value={values.surface} onChange={set('surface')} options={graph.surfaceOptions.map(s => ({ value: s.id, label: s.title }))} />}
+        </Field>
       )}
       {node.kind !== 'zone' &&
         ([
           ['appears_in', 'Appears in', graph.labelOptions.apps],
           ['audiences', 'Seen by', graph.labelOptions.audiences],
         ] as const).map(([k, label, options]) => (
-          <fieldset key={k} style={{ ...row, border: 0, padding: 0, margin: 0 }}>
-            <legend style={{ marginBottom: '6px', padding: 0 }}><Text variant="label">{label}</Text></legend>
-            {options.length === 0 ? (
-              <Text variant="small" tone="muted">None declared yet in appmap.yaml.</Text>
-            ) : (
-              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px 14px' }}>
-                {options.map(o => (
-                  <label key={o.id} style={{ display: 'inline-flex', gap: '6px', alignItems: 'center', cursor: 'pointer' }}>
-                    <input type="checkbox" checked={lists[k].includes(o.id)} onChange={() => toggle(k, o.id)} />
-                    <Text variant="small">{o.title}</Text>
-                  </label>
-                ))}
-              </div>
-            )}
+          <CheckboxGroup
+            key={k}
+            legend={label}
+            options={options.map(o => ({ value: o.id, label: o.title }))}
+            value={lists[k]}
+            onChange={(v) => setLists(l => ({ ...l, [k]: v }))}
+          >
+            {options.length === 0 && <Text variant="small" tone="muted">None declared yet in appmap.yaml.</Text>}
             {node.kind === 'feature' && lists[k].length === 0 && <Text variant="small" tone="muted">Empty: it uses its surface's list.</Text>}
-          </fieldset>
+          </CheckboxGroup>
         ))}
-      <label style={row}>
-        <Text variant="label">Control</Text>
-        <select style={field} value={values.control} onChange={set('control')}>
-          {CONTROL_OPTIONS.map(o => (
-            <option key={o.value} value={o.value}>{o.label}</option>
-          ))}
-        </select>
-        {d.control.critical && !d.ownMark && (
-          <Text variant="small" tone="muted">It also inherits a mark from its surface or zones. Change that mark on the surface or zone.</Text>
-        )}
-      </label>
+      <Field
+        label="Control"
+        hint={d.control.critical && !d.ownMark ? 'It also inherits a mark from its surface or zones. Change that mark on the surface or zone.' : undefined}
+      >
+        {(p) => <Select {...p} value={values.control} onChange={set('control')} options={CONTROL_OPTIONS} />}
+      </Field>
       <div style={{ display: 'flex', gap: '8px' }}>
         <Button size="sm" variant="primary" onClick={save}>Add to changes</Button>
         <Button size="sm" variant="ghost" onClick={onCancel}>Cancel</Button>
@@ -152,19 +113,20 @@ export function AddAlwaysAsk({ onAdd }: { onAdd: (edit: MapEdit) => void }) {
     setText('');
   };
   return (
-    <div style={row}>
-      <Text variant="label">Add an always-ask item</Text>
-      <div style={{ display: 'flex', gap: '8px' }}>
-        <input
-          style={field}
-          value={text}
-          onChange={e => setText(e.target.value)}
-          onKeyDown={e => e.key === 'Enter' && add()}
-          placeholder="Agents stop and ask before a change that…"
-        />
-        <Button size="sm" onClick={add}>Add</Button>
-      </div>
-    </div>
+    <Field label="Add an always-ask item">
+      {(p) => (
+        <div style={{ display: 'flex', gap: '8px', alignItems: 'center' }}>
+          <TextInput
+            {...p}
+            value={text}
+            onChange={e => setText(e.target.value)}
+            onKeyDown={e => e.key === 'Enter' && add()}
+            placeholder="Agents stop and ask before a change that…"
+          />
+          <Button size="sm" onClick={add}>Add</Button>
+        </div>
+      )}
+    </Field>
   );
 }
 
@@ -192,12 +154,6 @@ export function PendingChanges({
   onRemove: (index: number) => void;
   onClear: () => void;
 }) {
-  const [copied, setCopied] = useState(false);
-  const copy = async () => {
-    await navigator.clipboard.writeText(prompt);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 1500);
-  };
   const tooLongForCli = prompt.length > CLI_PROMPT_LIMIT;
 
   return (
@@ -209,14 +165,7 @@ export function PendingChanges({
             {edits.map((e, i) => (
               <div key={i} style={{ display: 'flex', gap: '8px', justifyContent: 'space-between', alignItems: 'baseline' }}>
                 <Text variant="small">{editLabel(e)}</Text>
-                <button
-                  type="button"
-                  aria-label="Remove this change"
-                  onClick={() => onRemove(i)}
-                  style={{ background: 'none', border: 0, padding: 0, cursor: 'pointer', color: 'inherit', opacity: 0.6 }}
-                >
-                  ✕
-                </button>
+                <Button size="sm" variant="ghost" aria-label="Remove this change" onClick={() => onRemove(i)}>✕</Button>
               </div>
             ))}
           </div>
@@ -230,7 +179,7 @@ export function PendingChanges({
             {prompt.length <= DESKTOP_PROMPT_LIMIT && (
               <LinkButton href={claudeDesktopLink(prompt)} size="sm">Open in Claude desktop</LinkButton>
             )}
-            <Button size="sm" onClick={copy}>{copied ? 'Copied' : 'Copy prompt'}</Button>
+            <CopyButton text={prompt} label="Copy prompt" size="sm" />
           </div>
           <details>
             <summary style={{ cursor: 'pointer' }}><Text variant="small" tone="muted">Show the prompt</Text></summary>
