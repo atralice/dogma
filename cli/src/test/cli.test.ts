@@ -93,10 +93,12 @@ deprecated: true
   '.map/zones/billing.yaml': `id: billing
 title: Billing library
 paths: [src/lib/billing/**]
+owners: [agos]
 `,
   '.map/zones/admin.yaml': `id: admin
 title: Admin tools
 paths: [src/admin/**]
+owners: [agos]
 `,
   [`.map/decisions/${U1}.yaml`]: `uid: ${U1}
 id: D-1
@@ -262,6 +264,12 @@ always_ask:
   assert.ok(has(result.errors, 'critical[1].at]: missing or not a YYYY-MM-DD date'));
   assert.ok(has(result.errors, '"money" is a built-in item'));
   assert.ok(has(result.errors, 'always_ask[1].by]: missing required field'));
+});
+
+test('validate - a critical area with no owner is a warning; elsewhere no owner is normal', async () => {
+  const result = await validate(variant({ '.map/zones/billing.yaml': 'id: billing\ntitle: Billing library\npaths: [src/lib/billing/**]\n' }));
+  assert.deepEqual(result.errors, []);
+  assert.deepEqual(result.warnings, ['control.yaml [critical[0]]: "zone:billing" is critical but has no owner yet']);
 });
 
 test('validate - only the global owner answers global decisions', async () => {

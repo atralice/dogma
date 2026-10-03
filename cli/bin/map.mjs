@@ -5586,6 +5586,11 @@ function validate(map2, options = {}) {
     checkPerson("control.yaml", "developer", control.developer);
     checkPerson("control.yaml", "stakeholder", control.stakeholder, false);
   }
+  const ownersOf = (subject) => {
+    const [kind, id] = subject.split(":", 2);
+    const items = kind === "surface" ? map2.surfaces : kind === "feature" ? map2.features : map2.zones;
+    return items.find((i) => i.data.id === id)?.data.owners;
+  };
   const marked = /* @__PURE__ */ new Set();
   for (const [i, m] of (control.critical ?? []).entries()) {
     const field = `critical[${i}]`;
@@ -5594,8 +5599,12 @@ function validate(map2, options = {}) {
       err("control.yaml", field, e);
     else if (marked.has(m.subject))
       err("control.yaml", field, `"${m.subject}" is marked twice`);
-    else
+    else {
       marked.add(m.subject);
+      const owners2 = ownersOf(m.subject);
+      if (!Array.isArray(owners2) || owners2.length === 0)
+        warn("control.yaml", field, `"${m.subject}" is critical but has no owner yet`);
+    }
     if (!DECIDERS.includes(m?.decides))
       err("control.yaml", `${field}.decides`, `expected one of: ${DECIDERS.join(", ")}`);
     if (m?.decides === "stakeholder" && !control.stakeholder)
