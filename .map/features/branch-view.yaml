@@ -1,0 +1,13 @@
+id: branch-view
+surface: mission-control
+title: Branch View
+what: Shows the map of a branch that you pick. On another branch, it shows the features added, changed or deprecated, the zones touched, and the pull request status.
+reach: Select a repository, then select the branch next to the repository name in the top bar.
+entry:
+  - 'web/src/app/r/[owner]/[repo]/BranchBar.tsx'
+  - 'web/src/lib/branch-view.ts'
+  - 'web/src/lib/branches.ts'
+  - 'web/src/lib/map-diff.ts'
+  - 'ui/src/components/BranchSwitcher'
+zones: [web, ui]
+owners: [antonio]

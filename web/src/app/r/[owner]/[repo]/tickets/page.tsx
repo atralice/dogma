@@ -9,11 +9,11 @@ import TicketsView from './TicketsView';
 
 export default async function TicketsPage({ params }: { params: Promise<{ owner: string; repo: string }> }) {
   const { owner, repo } = await params;
-  const { map, otherBranch } = await loadRepoView(owner, repo);
+  const { map, branchView } = await loadRepoView(owner, repo);
 
   const status = mapStatus(map);
   if (status.kind !== 'ok') {
-    return <MapStatusScreen owner={owner} repo={repo} status={status} config={map.config} branch={otherBranch} />;
+    return <MapStatusScreen owner={owner} repo={repo} status={status} config={map.config} branch={branchView} />;
   }
 
   // The App mints the issues token apart from the code token; without the Issues permission it refuses (422).
@@ -37,7 +37,7 @@ export default async function TicketsPage({ params }: { params: Promise<{ owner:
 
   return (
     <div>
-      <RepoHeader owner={owner} repo={repo} config={map.config} branch={otherBranch} />
+      <RepoHeader owner={owner} repo={repo} config={map.config} branch={branchView} />
       <TicketsView owner={owner} repo={repo} tickets={tickets} contexts={contexts} />
     </div>
   );
