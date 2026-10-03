@@ -2,8 +2,9 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { AppBar, LinkButton, RepoCrumb, Wordmark, Text, NavTabs } from '@appmap/ui';
+import { AppBar, AppBarSpacer, LinkButton, RepoCrumb, Wordmark, Text, NavTabs } from '@appmap/ui';
 import type { AppMapConfig } from '@appmap/core';
+import { ThemeToggle } from '@/app/ThemeToggle';
 
 export function RepoHeader({ owner, repo, config, branch }: { owner: string; repo: string; config?: AppMapConfig; branch?: string }) {
   const pathname = usePathname();
@@ -41,6 +42,8 @@ export function RepoHeader({ owner, repo, config, branch }: { owner: string; rep
           <RepoCrumb repo={appName} />
         )}
         <LinkButton as={Link} href="/" variant="ghost" size="sm">← Back to repos</LinkButton>
+        <AppBarSpacer />
+        <ThemeToggle />
       </AppBar>
       {config && (
         <NavTabs aria-label="Repo" linkAs={Link} items={tabs} current={current} style={{ paddingInline: '24px' }} />
