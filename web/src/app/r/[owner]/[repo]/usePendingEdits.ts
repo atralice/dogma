@@ -3,7 +3,9 @@
 import { useEffect, useState } from 'react';
 import { addEdit, type MapEdit } from '@/lib/map-edits';
 
-const storageKey = (owner: string, repo: string) => `appmap:map-edits:${owner}/${repo}`;
+// Bump the version when MapEdit changes shape; an old draft is then ignored instead of read wrong.
+const storageKey = (owner: string, repo: string) => `appmap:map-edits:v2:${owner}/${repo}`;
+const KNOWN: ReadonlySet<MapEdit['type']> = new Set(['set', 'mark', 'always-ask', 'answer', 'tool']);
 
 /**
  * Pending map edits for one repo, shared by the Map and Decisions pages. They survive a reload in this
@@ -16,7 +18,8 @@ export function usePendingEdits(owner: string, repo: string, isApplied: (edit: M
       const saved = localStorage.getItem(storageKey(owner, repo));
       if (!saved) return;
       // Edits the map already shows (the agent's pull request landed) leave the draft.
-      const all: MapEdit[] = JSON.parse(saved);
+      const parsed: unknown = JSON.parse(saved);
+      const all = (Array.isArray(parsed) ? parsed : []).filter((e): e is MapEdit => KNOWN.has(e?.type));
       const open = all.filter(e => !isApplied(e));
       setEdits(open);
       if (open.length !== all.length) {

@@ -315,7 +315,8 @@ describe('buildDecisionsView', () => {
       ['D-3', 'open', 'Toni'],
     ]);
     assert.strictEqual(view.all[1].proposed?.label, 'Five days.');
-    assert.deepStrictEqual(view.groups.product.map(g => [g.title, g.decisions.map(d => d.id)]), [
+    const ids = (uids: string[]) => uids.map(uid => view.all.find(d => d.uid === uid)!.id);
+    assert.deepStrictEqual(view.groups.product.map(g => [g.title, ids(g.uids)]), [
       ['Whole app', ['D-1']],
       ['Trainer', ['D-2']],
       ['Code: API Service', ['D-3']],
@@ -331,6 +332,6 @@ describe('buildDecisionsView', () => {
     assert.deepStrictEqual(view.all[0].followUp, { url, label: '#27', state: undefined });
     const filled = buildDecisionsView(map, { [url]: 'open' });
     assert.strictEqual(filled.all[0].followUp?.state, 'open');
-    assert.strictEqual(filled.groups.product[0].decisions[0].followUp?.state, 'open');
+
   });
 });

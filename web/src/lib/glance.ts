@@ -275,7 +275,8 @@ export interface DecisionGroup {
   title: string;
   /** What the group is: the whole app, a surface, an app, an audience, or a code zone. */
   kind: 'whole' | 'surface' | 'app' | 'audience' | 'zone';
-  decisions: Array<DecisionView & { history: DecisionView[] }>;
+  /** Decision uids, in order. The decisions themselves are sent once, in `all`. */
+  uids: string[];
 }
 
 export interface DecisionsView {
@@ -308,8 +309,8 @@ export function buildDecisionsView(map: AppMap, followUpStates: Record<string, '
     const groups = new Map<string, DecisionGroup>();
     for (const d of all) {
       for (const g of keyOf(d)) {
-        if (!groups.has(g.key)) groups.set(g.key, { ...g, decisions: [] });
-        groups.get(g.key)!.decisions.push(d);
+        if (!groups.has(g.key)) groups.set(g.key, { ...g, uids: [] });
+        groups.get(g.key)!.uids.push(d.uid);
       }
     }
     const rank: Record<DecisionGroup['kind'], number> = { whole: 0, surface: 1, app: 1, audience: 1, zone: 2 };

@@ -2,7 +2,7 @@ import { loadRepoView } from '@/lib/repo-view';
 import { mapStatus } from '@/lib/map-status';
 import { buildDecisionsView } from '@/lib/glance';
 import { followUpStates } from '@/lib/follow-ups';
-import { requireRepoToken, requireUser } from '@/lib/auth';
+import { requireUser } from '@/lib/auth';
 import { personByGithub } from '@appmap/core';
 import { RepoHeader } from '../RepoHeader';
 import DecisionsView from './DecisionsView';
@@ -10,7 +10,8 @@ import { Text } from '@appmap/ui';
 
 export default async function DecisionsPage({ params }: { params: Promise<{ owner: string; repo: string }> }) {
   const { owner, repo } = await params;
-  const { map, otherBranch } = await loadRepoView(owner, repo);
+  // The map and the signed-in user don't depend on each other: load them together.
+  const [{ map, otherBranch, token: repoToken }, { session, token }] = await Promise.all([loadRepoView(owner, repo), requireUser()]);
 
   if (mapStatus(map).kind !== 'ok') {
     return (
@@ -23,8 +24,6 @@ export default async function DecisionsPage({ params }: { params: Promise<{ owne
     );
   }
 
-  // Who is signed in, so a confirmation names the person who made it.
-  const { session, token } = await requireUser();
   const person = personByGithub(map, token?.login);
   const actor = person
     ? { personId: person.id, name: person.name, login: token?.login }
@@ -32,7 +31,7 @@ export default async function DecisionsPage({ params }: { params: Promise<{ owne
 
   // Whether each follow-up ticket is still open comes from GitHub, not from the map.
   const urls = map.decisions.flatMap((d) => (d.data.follow_up ? [d.data.follow_up] : []));
-  const decisions = buildDecisionsView(map, urls.length ? await followUpStates(urls, owner, repo, await requireRepoToken(owner, repo)) : {});
+  const decisions = buildDecisionsView(map, urls.length ? await followUpStates(urls, owner, repo, repoToken) : {});
 
   return (
     <div>

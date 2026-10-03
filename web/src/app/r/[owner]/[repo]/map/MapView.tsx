@@ -18,7 +18,7 @@ import {
   Button,
   ModeSwitch,
 } from '@appmap/ui';
-import { MAP_VIEWS, relatedKeys, type GraphNode, type MapGraph, type MapViewKind } from '@/lib/map-graph';
+import { MAP_VIEWS, relatedKeys, type GraphNode, type MapGraph, type MapGraphs, type MapViewKind } from '@/lib/map-graph';
 import type { DecisionView } from '@/lib/glance';
 import { buildEditPrompt, type EditActor, type MapEdit } from '@/lib/map-edits';
 import { usePendingEdits } from '../usePendingEdits';
@@ -30,8 +30,8 @@ import { AddAlwaysAsk, EditForm, PendingChanges } from './MapEdits';
 interface Props {
   owner: string;
   repo: string;
-  /** One graph per view; the left lane changes, features and zones stay. */
-  graphs: Record<MapViewKind, MapGraph>;
+  /** One graph per view (the left lane changes, features and zones stay), plus node details shared by all views. */
+  graphs: MapGraphs;
   initialView?: MapViewKind;
   /** Preselected node key, e.g. `feature:map-pack`. */
   initialSelected?: string;
@@ -170,7 +170,9 @@ function SummaryPanel({ graph, onSelect, onAdd }: { graph: MapGraph; onSelect: (
   );
 }
 
-export default function MapView({ owner, repo, graphs, initialView = 'product', initialSelected, actor, today }: Props) {
+export default function MapView({ owner, repo, graphs: { views: graphs, details }, initialView = 'product', initialSelected, actor, today }: Props) {
+  /** A node with its details: group nodes carry their own, every other node's are shared across views. */
+  const withDetail = (n: GraphNode): GraphNode => (n.detail ? n : { ...n, detail: details[n.key] });
   const basePath = `/r/${owner}/${repo}`;
   const [selected, setSelectedRaw] = useState<string | null>(initialSelected ?? null);
   const [editing, setEditing] = useState(false);
@@ -188,7 +190,8 @@ export default function MapView({ owner, repo, graphs, initialView = 'product', 
   };
   const onlyUnset = view !== 'product' && graph.nodes.filter((n) => n.group).every((n) => n.id === 'not-set');
   const { edits, add, remove, clear } = usePendingEdits(owner, repo, (e) => {
-    const n = graphs.product.nodes.find((x) => 'key' in e && x.key === e.key);
+    const found = graphs.product.nodes.find((x) => 'key' in e && x.key === e.key);
+    const n = found && withDetail(found);
     if (!n) return false;
     if (e.type === 'mark') return n.detail.ownMark === e.decides;
     if (e.type !== 'set') return false;
@@ -198,7 +201,8 @@ export default function MapView({ owner, repo, graphs, initialView = 'product', 
   const edited = new Set(edits.flatMap((e) => (e.type === 'set' || e.type === 'mark' ? [e.key] : [])));
   const prompt = buildEditPrompt(`${owner}/${repo}`, edits, actor, today);
   const related = useMemo(() => (selected ? relatedKeys(graph, selected) : null), [graph, selected]);
-  const node = selected ? graph.nodes.find((n) => n.key === selected) : undefined;
+  const found = selected ? graph.nodes.find((n) => n.key === selected) : undefined;
+  const node = found && withDetail(found);
   const toggle = (key: string) => setSelected(selected === key ? null : key);
 
   return (

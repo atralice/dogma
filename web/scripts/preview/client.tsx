@@ -1,7 +1,7 @@
 import { createRoot } from 'react-dom/client';
 import { ThemeRoot } from '@appmap/ui';
 import type { AppMapConfig } from '@appmap/core';
-import type { MapGraph, MapViewKind } from '@/lib/map-graph';
+import type { MapGraphs } from '@/lib/map-graph';
 import type { EditActor } from '@/lib/map-edits';
 import type { ControlView as ControlViewModel, DecisionsView as DecisionsViewModel, GlanceView as GlanceViewModel } from '@/lib/glance';
 import { RepoHeader } from '@/app/r/[owner]/[repo]/RepoHeader';
@@ -18,7 +18,7 @@ type Data = {
   config: AppMapConfig;
   actor: EditActor | null;
   glance: GlanceViewModel;
-  graphs: Record<MapViewKind, MapGraph>;
+  graphs: MapGraphs;
   decisions: DecisionsViewModel;
   control: ControlViewModel;
 };

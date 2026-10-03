@@ -9,7 +9,8 @@ import { Text } from '@appmap/ui';
 
 export default async function ControlPage({ params }: { params: Promise<{ owner: string; repo: string }> }) {
   const { owner, repo } = await params;
-  const { map, otherBranch } = await loadRepoView(owner, repo);
+  // The map and the signed-in user don't depend on each other: load them together.
+  const [{ map, otherBranch }, { session, token }] = await Promise.all([loadRepoView(owner, repo), requireUser()]);
 
   const status = mapStatus(map);
   if (status.kind !== 'ok') {
@@ -23,8 +24,6 @@ export default async function ControlPage({ params }: { params: Promise<{ owner:
     );
   }
 
-  // Who is signed in, so a grant names the person who made it.
-  const { session, token } = await requireUser();
   const person = personByGithub(map, token?.login);
   const actor = person
     ? { personId: person.id, name: person.name, login: token?.login }

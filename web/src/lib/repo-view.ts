@@ -13,6 +13,8 @@ import { loadMapFromGitHub, type LoadedMap } from './map-service';
  * 
  * Server actions (packFeature) keep their own checks.
  */
-export const loadRepoView = cache(async (owner: string, repo: string): Promise<LoadedMap> => 
-  loadMapFromGitHub(owner, repo, await requireRepoToken(owner, repo))
-);
+export const loadRepoView = cache(async (owner: string, repo: string): Promise<LoadedMap & { token: string }> => {
+  const token = await requireRepoToken(owner, repo);
+  // The token is returned so a page can make more reads (follow-up issues) without asking GitHub for another.
+  return { ...(await loadMapFromGitHub(owner, repo, token)), token };
+});

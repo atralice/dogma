@@ -69,6 +69,7 @@ export interface GraphNode {
   x: number;
   y: number;
   width: number;
+  /** Absent in views from `buildMapGraphs`: look it up in `details`. */
   detail: NodeDetail;
 }
 
@@ -304,9 +305,26 @@ export function buildMapGraph(map: AppMap, view: MapViewKind = 'product'): MapGr
   };
 }
 
-/** Every view of the map, for the Map page's view switcher. */
-export function buildMapGraphs(map: AppMap): Record<MapViewKind, MapGraph> {
-  return { product: buildMapGraph(map, 'product'), app: buildMapGraph(map, 'app'), audience: buildMapGraph(map, 'audience') };
+export interface MapGraphs {
+  views: Record<MapViewKind, MapGraph>;
+  /** Details of every surface, feature and zone, by key, sent once for all views. Group nodes keep their own. */
+  details: Record<string, NodeDetail>;
+}
+
+/** Every view of the map, for the Map page's view switcher. Node details are shared, not repeated per view. */
+export function buildMapGraphs(map: AppMap): MapGraphs {
+  const details: Record<string, NodeDetail> = {};
+  const strip = (g: MapGraph): MapGraph => ({
+    ...g,
+    nodes: g.nodes.map(n => {
+      if (n.group) return n;
+      details[n.key] = n.detail;
+      const { detail: _shared, ...rest } = n;
+      return rest as GraphNode;
+    }),
+  });
+  const views = { product: strip(buildMapGraph(map, 'product')), app: strip(buildMapGraph(map, 'app')), audience: strip(buildMapGraph(map, 'audience')) };
+  return { views, details };
 }
 
 /**

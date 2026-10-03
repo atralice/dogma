@@ -9,7 +9,8 @@ import { Text } from '@appmap/ui';
 
 export default async function MapPage({ params }: { params: Promise<{ owner: string; repo: string }> }) {
   const { owner, repo } = await params;
-  const { map, otherBranch } = await loadRepoView(owner, repo);
+  // The map and the signed-in user don't depend on each other: load them together.
+  const [{ map, otherBranch }, { session, token }] = await Promise.all([loadRepoView(owner, repo), requireUser()]);
 
   const status = mapStatus(map);
   if (status.kind !== 'ok') {
@@ -23,8 +24,6 @@ export default async function MapPage({ params }: { params: Promise<{ owner: str
     );
   }
 
-  // Who is signed in, so control edits record the right person.
-  const { session, token } = await requireUser();
   const login = token?.login;
   const person = personByGithub(map, login);
   const actor = person
