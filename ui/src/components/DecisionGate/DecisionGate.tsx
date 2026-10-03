@@ -1,15 +1,13 @@
 import * as stylex from '@stylexjs/stylex';
 import { Children, cloneElement, isValidElement, type HTMLAttributes, type ReactElement, type ReactNode } from 'react';
+import type { DecisionState } from '../../lib/schema.js';
 import { sx, type StyleProps } from '../../lib/sx.js';
 import { colors, space } from '../../tokens/tokens.stylex.js';
 import { SubjectId } from '../SubjectId/SubjectId.js';
 import { Tag, type TagTone } from '../Tag/Tag.js';
 
-/**
- * Where a decision stands: core's `decisionState` (`open` question, `proposed` answer from an agent,
- * `answered` by a person), plus `superseded` for an older decision in a chain.
- */
-export type DecisionStatus = 'open' | 'proposed' | 'answered' | 'superseded';
+/** Where a decision stands: its `DecisionState`, or `superseded` for an older decision in a chain. */
+export type DecisionStatus = DecisionState | 'superseded';
 
 export interface DecisionGateProps extends Omit<HTMLAttributes<HTMLElement>, 'title' | 'className' | 'style'>, StyleProps {
   /** The `chosen` text. */

@@ -18,11 +18,14 @@ export * from './components/CommandPalette/CommandPalette.js';
 export * from './components/Modal/Modal.js';
 export * from './components/Disclosure/Disclosure.js';
 export * from './components/Tooltip/Tooltip.js';
+export * from './components/Page/Page.js';
+export * from './components/Field/Field.js';
+export * from './components/CopyButton/CopyButton.js';
 
 export * from './components/SubjectId/SubjectId.js';
 export * from './components/Tag/Tag.js';
 export * from './components/CriticalMark/CriticalMark.js';
-export * from './components/Owner/Owner.js';
+export * from './components/Person/Person.js';
 export * from './components/BusFactor/BusFactor.js';
 
 export * from './components/Coverage/Coverage.js';

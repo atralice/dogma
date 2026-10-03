@@ -3,17 +3,10 @@
 // Critical marks are illustrative: control.yaml has `critical: []` until Antonio confirms the
 // subjects the v3 map marked critical, which are the ones marked here.
 // The zone pulse comes from git history; feature sparklines, coverage and pack sizes are illustrative.
+import type { PersonData } from '../src/index.js';
 
-export interface Person {
-  id: string;
-  name: string;
-  role?: string;
-}
-
-export const people: Person[] = [{ id: 'antonio', name: 'Antonio Tralice', role: 'Developer and product owner' }];
-
-/** Resolves owner ids to people. An empty list means no owner yet. */
-export const ownersOf = (ids: readonly string[]): Person[] => ids.map((id) => people.find((p) => p.id === id) ?? { id, name: id });
+/** Resolves owner ids to people (`people` below). An empty list means no owner yet. */
+export const ownersOf = (ids: readonly string[]): PersonData[] => ids.map((id) => people.find((p) => p.id === id) ?? { id, name: id });
 
 export interface SurfaceRow {
   id: string;
@@ -93,3 +86,33 @@ export const packSegments = [
   { label: 'zones+entry', tokens: 710 },
   { label: 'owners+control', tokens: 240 },
 ];
+
+// Schema v4 (Oct 2026), from .map/appmap.yaml and .map/decisions/. Agos is the stakeholder from docs/SCHEMA.md's example.
+export const people: PersonData[] = [
+  { id: 'antonio', name: 'Antonio Tralice', role: 'Developer and product owner' },
+  { id: 'claude', name: 'Claude', role: 'Coding agent', agent: true },
+  { id: 'agos', name: 'Agos', role: 'Stakeholder' },
+];
+
+export const apps = [
+  { id: 'cli', title: 'CLI' },
+  { id: 'web', title: 'Web' },
+  { id: 'agent', title: 'Agent' },
+  { id: 'gallery', title: 'Gallery' },
+];
+
+/** D-6 from docs/SCHEMA.md: a choice question, with Claude's suggestion. */
+export const d6 = {
+  id: 'D-6',
+  title: 'Where proof goes',
+  question: 'Where do a proof bundle and its screenshots go?',
+  options: [
+    { value: 'pr-branch', label: 'Committed on the pull request branch.' },
+    { value: 'gh-attach', label: 'In the pull request description, with screenshots attached by gh --attach.' },
+  ],
+  suggested: 'gh-attach',
+};
+
+export const editPrompt = `Apply these map changes to atralice/appmap, run map validate, and open a pull request:
+- feature:map-pack: Reach → map pack <subject> from any shell
+- Always ask: before a change that touches sign-in`;

@@ -2,22 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { 
-  Panel, 
-  PanelBody, 
-  PanelHeader, 
-  Text, 
-  KeyValue, 
-  type KeyValueItem,
-  CriticalMark,
-  InlineCode,
-  Button,
-  Modal,
-  CodeBlock,
-  Tag,
-  SubjectId,
-  OwnerList,
-} from '@appmap/ui';
+import { Panel, PanelBody, PanelHeader, Text, KeyValue, type KeyValueItem, CriticalMark, InlineCode, Button, Modal, CodeBlock, Tag, SubjectId, Breadcrumb, TextLink, OwnerList } from '@appmap/ui';
 import type { FeatureView as FeatureViewType } from '@/lib/glance';
 import { packFeature } from '@/lib/actions';
 import { DecisionItem } from '../../DecisionItem';
@@ -53,9 +38,9 @@ export default function FeatureView({ owner, repo, feature, appName }: Props) {
   const items: KeyValueItem[] = [
     { term: 'ID', value: <InlineCode>{`feature:${feature.id}`}</InlineCode> },
     { term: 'Surface', value: (
-      <Link href={`${basePath}/s/${feature.surfaceId}`} style={{ textDecoration: 'none', color: 'var(--text-link)' }}>
+      <TextLink as={Link} href={`${basePath}/s/${feature.surfaceId}`}>
         {feature.surfaceTitle}
-      </Link>
+      </TextLink>
     )},
     { term: 'Description', value: feature.what || 'No description yet' },
     { term: 'Reach', value: feature.reach || <Text tone="muted">No reach recorded</Text> },
@@ -74,23 +59,16 @@ export default function FeatureView({ owner, repo, feature, appName }: Props) {
         </>
       ),
     },
-    { term: 'Owners', value: <OwnerList people={feature.owners} /> },
+    { term: 'Owners', value: <OwnerList people={feature.owners} showRoles /> },
   ];
 
   return (
     <main style={{ maxWidth: '1200px', margin: '0 auto', padding: '32px 24px' }}>
-      {/* Breadcrumb */}
-      <div style={{ marginBottom: '16px' }}>
-        <Link href={basePath} style={{ color: 'var(--text-muted)', textDecoration: 'none' }}>
-          {repoLabel}
-        </Link>
-        <span style={{ margin: '0 8px', color: 'var(--text-faint)' }}>›</span>
-        <Link href={`${basePath}/s/${feature.surfaceId}`} style={{ color: 'var(--text-muted)', textDecoration: 'none' }}>
-          {feature.surfaceTitle}
-        </Link>
-        <span style={{ margin: '0 8px', color: 'var(--text-faint)' }}>›</span>
-        <Text as="span" variant="body">{feature.title}</Text>
-      </div>
+      <Breadcrumb
+        linkAs={Link}
+        style={{ marginBottom: '16px' }}
+        items={[{ label: repoLabel, href: basePath }, { label: feature.surfaceTitle, href: `${basePath}/s/${feature.surfaceId}` }, { label: feature.title }]}
+      />
 
       {/* Feature header */}
       <div style={{ marginBottom: '32px', display: 'flex', justifyContent: 'space-between', alignItems: 'start' }}>

@@ -7,6 +7,21 @@ import { colors, radius, space } from '../src/tokens/tokens.stylex.js';
 import {
   AppBar,
   AppBarSpacer,
+  Avatar,
+  AvatarStack,
+  Breadcrumb,
+  Checkbox,
+  CheckboxGroup,
+  ChoiceGroup,
+  CopyButton,
+  Field,
+  NavTabs,
+  Page,
+  PageHeader,
+  Person,
+  Select,
+  TextArea,
+  TextInput,
   BusFactor,
   Button,
   Callout,
@@ -50,7 +65,6 @@ import {
   ModalTitle,
   Tooltip,
   ModeSwitch,
-  Owner,
   OwnerList,
   PackBudget,
   Panel,
@@ -72,7 +86,7 @@ import {
   type Theme,
   Wordmark,
 } from '../src/index.js';
-import { features, ownersOf, packSegments, people, pulse, pulseAxis, surfaces, zones, type FeatureRow } from './data.js';
+import { apps, d6, editPrompt, features, ownersOf, packSegments, people, pulse, pulseAxis, surfaces, zones, type FeatureRow } from './data.js';
 
 const g = stylex.create({
   section: {
@@ -99,11 +113,17 @@ const g = stylex.create({
   nav: { display: 'flex', flexWrap: 'wrap', rowGap: 6, columnGap: space.s2, marginBottom: space.s2 },
   scrollX: { maxWidth: '100%', overflowX: 'auto' },
   full: { width: '100%' },
+  gap: { width: space.s6 },
   stack: { display: 'grid', gap: space.s3 },
   tableMin: { minWidth: 820 },
   w440: { width: 440 },
   w380: { width: 380 },
   stackGap: { marginTop: space.s3 },
+  formGrid: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: space.s6, width: '100%', alignItems: 'start' },
+  navTabs: { paddingInline: space.s6 },
+  break: { flexBasis: '100%', height: 0 },
+  avatarRow: { display: 'inline-flex', alignItems: 'center', gap: space.s3 },
+  pageDemo: { paddingBlock: space.s6 },
   twoCol: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: space.s6 },
 });
 
@@ -130,10 +150,15 @@ function Section({ name, note, children }: { name: string; note?: string; childr
 /** Keep in sync with the <Section name> values below; drives the jump links. */
 const SECTIONS = [
   'Button',
+  'CopyButton',
+  'Field · TextInput · Select',
+  'Checkbox · ChoiceGroup',
   'ModeSwitch · Tabs',
+  'Page · PageHeader · Breadcrumb · NavTabs',
+  'Person · Avatar · AvatarStack',
   'SubjectId · Tag · CritBadge',
   'CriticalMark',
-  'Owner · BusFactor · Coverage',
+  'OwnerList · BusFactor · Coverage',
   'Readout · ReadoutStrip',
   'ChangePulse · Sparkline',
   'Panel · DataTable',
@@ -163,7 +188,7 @@ const columns: Column<FeatureRow>[] = [
   { key: 'feature', header: 'Feature', render: (f) => <CellTitle title={f.title} sub={<SubjectId subject={`feature:${f.id}`} />} /> },
   { key: 'reach', header: 'Reach', render: (f) => <Text variant="small" tone="muted">{f.reach}</Text> },
   { key: 'crit', header: 'Critical', render: (f) => (f.critical ? <CriticalMark /> : <Text variant="small" tone="faint">—</Text>) },
-  { key: 'owner', header: 'Owner', render: (f) => <OwnerList people={ownersOf(f.owners)} roles={false} /> },
+  { key: 'owner', header: 'Owner', render: (f) => <OwnerList people={ownersOf(f.owners)} /> },
   { key: 'bus', header: <Tooltip content="People who own it"><span tabIndex={0} {...stylex.props(g.help, shared.focusRing)}>Bus</span></Tooltip>, render: (f) => <BusFactor count={f.owners.length} risk={atRisk(f)} /> },
   { key: 'cov', header: <Tooltip content="People who recorded map explain, of those expected"><span tabIndex={0} {...stylex.props(g.help, shared.focusRing)}>Explained</span></Tooltip>, render: (f) => <Coverage explained={f.explained} touched={f.touched} total={f.total} low={f.critical && f.explained < f.total} /> },
   { key: 'week', header: '7d', align: 'end', render: (f) => <Sparkline values={f.week} /> },
@@ -265,6 +290,9 @@ function Gallery() {
   const [picked, setPicked] = useState<string | null>(null);
   const [modal, setModal] = useState<'confirm' | 'inspect' | 'palette' | null>(null);
   const [paletteQuery, setPaletteQuery] = useState('');
+  const [answer, setAnswer] = useState<string | undefined>(d6.suggested);
+  const [appsPicked, setAppsPicked] = useState<string[]>(['cli', 'agent']);
+  const [takeToAgent, setTakeToAgent] = useState(true);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -304,13 +332,71 @@ function Gallery() {
           ))}
         </nav>
 
-        <Section name="Button" note="primary · secondary · ghost · sm · shortcut">
+        <Section name="Button" note="primary · secondary · ghost · md (28px) and sm (24px) · shortcut · link">
           <Button variant="primary">Confirm decision</Button>
           <Button>Reject</Button>
           <Button variant="ghost">Open YAML</Button>
-          <Button size="sm" shortcut="P">Copy pack</Button>
+          <Button shortcut="P">Copy pack</Button>
           <Button disabled>Disabled</Button>
+          <LinkButton href="#" variant="ghost">← Back to repos</LinkButton>
+          <span {...stylex.props(g.break)} />
+          <Button variant="primary" size="sm">Confirm decision</Button>
+          <Button size="sm">Reject</Button>
+          <Button variant="ghost" size="sm">Open YAML</Button>
+          <Button size="sm" shortcut="P">Copy pack</Button>
+          <Button size="sm" disabled>Disabled</Button>
           <LinkButton href="#" variant="ghost" size="sm">← Back to repos</LinkButton>
+        </Section>
+
+        <Section name="CopyButton" note="primary · secondary · ghost at md and sm · same height per size · Copied for 1.5s">
+          <CopyButton text={editPrompt} label="Copy prompt" variant="primary" />
+          <CopyButton text={editPrompt} label="Copy prompt" />
+          <CopyButton text={editPrompt} label="Copy prompt" variant="ghost" />
+          <span {...stylex.props(g.break)} />
+          <CopyButton text={editPrompt} label="Copy prompt" variant="primary" size="sm" />
+          <CopyButton text={editPrompt} label="Copy prompt" size="sm" />
+          <CopyButton text={editPrompt} label="Copy prompt" variant="ghost" size="sm" />
+        </Section>
+
+        <Section name="Field · TextInput · Select" note="label above · hint or error below · input wells in raised">
+          <div {...stylex.props(g.formGrid)}>
+            <Field label="Title" hint="What people call it">{(p) => <TextInput {...p} defaultValue="Map pack" />}</Field>
+            <Field label="Reach" error="Missing reach is a warning">{(p) => <TextInput {...p} placeholder="How a user gets there" />}</Field>
+            <Field label="What">{(p) => <TextArea {...p} defaultValue="Prints a compact context pack for one subject, sized for an agent's prompt." />}</Field>
+            <Field label="Control">
+              {(p) => (
+                <Select
+                  {...p}
+                  defaultValue="stakeholder"
+                  options={[
+                    { value: 'none', label: 'Not critical: the developer decides' },
+                    { value: 'stakeholder', label: 'Critical: the stakeholder decides' },
+                    { value: 'developer', label: 'Critical: the developer decides' },
+                    { value: 'off-limits', label: 'Off limits to agents' },
+                  ]}
+                />
+              )}
+            </Field>
+          </div>
+        </Section>
+
+        <Section name="Checkbox · ChoiceGroup" note="answer a decision · ↑/↓ moves the choice">
+          <div {...stylex.props(g.formGrid)}>
+            <div {...stylex.props(g.stack)}>
+              <CheckboxGroup legend="Appears in" options={apps.map((a) => ({ value: a.id, label: a.title }))} value={appsPicked} onChange={setAppsPicked} />
+              <Checkbox label="Take D-6 to an agent" checked={takeToAgent} onChange={() => setTakeToAgent(!takeToAgent)} />
+              <Checkbox label="Disabled" disabled />
+            </div>
+            <div {...stylex.props(g.stack)}>
+              <Text variant="small" tone="muted">{d6.id} · {d6.question}</Text>
+              <ChoiceGroup
+                aria-label={`Answer ${d6.id}`}
+                value={answer}
+                onChange={setAnswer}
+                options={d6.options.map((o) => ({ ...o, meta: o.value === d6.suggested ? 'suggested by Claude' : undefined }))}
+              />
+            </div>
+          </div>
         </Section>
 
         <Section name="ModeSwitch · Tabs">
@@ -326,6 +412,46 @@ function Gallery() {
               { id: 'decisions', label: 'Decisions', count: 3 },
             ]}
           />
+        </Section>
+
+        <Section name="Page · PageHeader · Breadcrumb · NavTabs" note="every repo page: <main>, h1, intro, crumbs, nav">
+          <div {...stylex.props(g.full, g.framed)}>
+            <NavTabs
+              aria-label="Repo"
+              current="decisions"
+              xstyle={g.navTabs}
+              items={[
+                { id: 'home', label: 'Overview', href: '#page-pageheader-breadcrumb-navtabs' },
+                { id: 'map', label: 'Map', href: '#page-pageheader-breadcrumb-navtabs' },
+                { id: 'implementation', label: 'Implementation', href: '#page-pageheader-breadcrumb-navtabs' },
+                { id: 'decisions', label: 'Decisions', href: '#page-pageheader-breadcrumb-navtabs', count: 4 },
+                { id: 'control', label: 'Control', href: '#page-pageheader-breadcrumb-navtabs' },
+              ]}
+            />
+            <Page width="narrow" xstyle={g.pageDemo}>
+              <PageHeader
+                crumbs={<Breadcrumb items={[{ label: 'Overview', href: '#' }, { label: 'CLI', href: '#' }, { label: 'Map pack' }]} />}
+                title="Decisions"
+                description="12 answered, 4 open. A new answer never edits an old one: it replaces it, and the old one stays in the history."
+                actions={<CopyButton text={editPrompt} label="Copy prompt" size="sm" />}
+              />
+            </Page>
+          </div>
+        </Section>
+
+        <Section name="Person · Avatar · AvatarStack" note="people[] by name · an agent is a dashed square: it proposes, never decides">
+          {people.map((p) => (
+            <Person key={p.id} person={p} showRole />
+          ))}
+          <span {...stylex.props(g.gap)} />
+          {(['sm', 'md', 'lg'] as const).map((size) => (
+            <span key={size} {...stylex.props(g.avatarRow)}>
+              <Avatar name="Antonio Tralice" size={size} />
+              <Avatar name="Claude" agent size={size} />
+              <AvatarStack people={[...people, { name: 'Maria Rossi' }, { name: 'Lu Chen' }]} max={3} size={size} />
+            </span>
+          ))}
+          <Person person={people[0]} size="lg" />
         </Section>
 
         <Section name="SubjectId · Tag · CritBadge">
@@ -347,10 +473,10 @@ function Gallery() {
           <CriticalMark hideLabel />
         </Section>
 
-        <Section name="Owner · BusFactor · Coverage">
-          <Owner name={antonio.name} role={antonio.role} />
-          <Owner name="María del Carmen Rossi" />
-          <Owner />
+        <Section name="OwnerList · BusFactor · Coverage" note="owners as people · no owner is a normal state, never crit">
+          <OwnerList people={ownersOf(['antonio'])} showRoles />
+          <OwnerList people={people} />
+          <OwnerList people={[]} />
           <BusFactor count={1} risk />
           <BusFactor count={2} />
           <BusFactor count={5} />
@@ -399,7 +525,7 @@ function Gallery() {
           </Panel>
         </Section>
 
-        <Section name="DecisionGate">
+        <Section name="DecisionGate" note="v3 states (inferred · confirmed · superseded); v4 is open · proposed · answered">
           <Panel xstyle={g.w440}>
             <PanelHeader title="Decision queue" actions={<Tag tone="pending">2 waiting</Tag>} />
             <DecisionList>
@@ -523,7 +649,7 @@ function Gallery() {
                     { term: 'subject', value: <SubjectId subject="feature:map-pack" /> },
                     { term: 'reach', value: mapPack.reach },
                     { term: 'control', value: <CriticalMark /> },
-                    { term: 'owners', value: <Owner name={antonio.name} role={antonio.role} /> },
+                    { term: 'owners', value: <OwnerList people={[antonio]} showRoles /> },
                     { term: 'zones', value: <>{mapPack.zones.map((z) => <Tag key={z}>{z}</Tag>)}</> },
                   ]}
                 />

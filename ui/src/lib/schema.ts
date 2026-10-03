@@ -1,6 +1,10 @@
-// Subject and mode helpers. The map's own types (parts, zones, people, control) live in
-// packages/core/src/types.ts and docs/SCHEMA.md. The map stores no work status.
+// Types from the AppMap schema v4 (docs/SCHEMA.md). Keep in sync with packages/core/src/types.ts and decisions.ts.
+// The map stores no work status: a part is present unless deprecated.
 
+/** Who decides a part marked critical in control.yaml. */
+export type Decider = 'stakeholder' | 'developer' | 'off-limits';
+/** Answered (has `answer`), proposed (only `proposed`, e.g. by an agent), or open. */
+export type DecisionState = 'answered' | 'proposed' | 'open';
 /** Kinds of `kind:id` subjects. Decision scopes also use the bare subject `global`. */
 export type SubjectKind = 'surface' | 'feature' | 'zone' | 'decision';
 export type Mode = 'eng' | 'product' | 'dashboard';

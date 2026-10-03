@@ -2,23 +2,7 @@
 
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
-import {
-  MapCanvas,
-  MapEdges,
-  MapLane,
-  MapNode,
-  Panel,
-  PanelBody,
-  PanelHeader,
-  Text,
-  KeyValue,
-  type KeyValueItem,
-  CriticalMark,
-  InlineCode,
-  Button,
-  ModeSwitch,
-  OwnerList,
-} from '@appmap/ui';
+import { MapCanvas, MapEdges, MapLane, MapNode, Panel, PanelBody, PanelHeader, Text, KeyValue, type KeyValueItem, CriticalMark, InlineCode, Button, ModeSwitch, TextLink, OwnerList } from '@appmap/ui';
 import { MAP_VIEWS, relatedKeys, type GraphNode, type MapGraph, type MapGraphs, type MapViewKind } from '@/lib/map-graph';
 import type { DecisionView } from '@/lib/glance';
 import { buildEditPrompt, type EditActor, type MapEdit } from '@/lib/map-edits';
@@ -92,7 +76,7 @@ function NodePanel({ node, basePath, onClear, onEdit }: { node: GraphNode; baseP
       ),
     });
   }
-  if (!node.group) items.push({ term: 'Owners', value: <OwnerList people={d.owners} /> });
+  if (!node.group) items.push({ term: 'Owners', value: <OwnerList people={d.owners} showRoles /> });
 
   return (
     <Panel>
@@ -102,9 +86,7 @@ function NodePanel({ node, basePath, onClear, onEdit }: { node: GraphNode; baseP
         actions={
           <span style={{ display: 'inline-flex', gap: '12px', alignItems: 'center' }}>
           {!node.group && <Button size="sm" variant="ghost" onClick={onEdit}>Edit</Button>}
-          <button type="button" onClick={onClear} aria-label="Clear selection" style={{ background: 'none', border: 0, padding: 0, cursor: 'pointer', color: 'var(--text-muted)' }}>
-            ✕
-          </button>
+          <Button size="sm" variant="ghost" onClick={onClear} aria-label="Clear selection">✕</Button>
           </span>
         }
       />
@@ -119,9 +101,9 @@ function NodePanel({ node, basePath, onClear, onEdit }: { node: GraphNode; baseP
                 <Text variant="label" as="p" style={{ marginBottom: '8px' }}>Decisions</Text>
                 <Decisions decisions={d.decisions} />
               </div>
-              <Link href={`${basePath}${d.href}`} style={{ color: 'var(--text-link)', textDecoration: 'none' }}>
+              <TextLink as={Link} href={`${basePath}${d.href}`}>
                 Open {KIND_LABEL[node.kind].toLowerCase()} page →
-              </Link>
+              </TextLink>
             </>
           )}
         </div>
@@ -224,8 +206,8 @@ export default function MapView({ owner, repo, graphs: { views: graphs, details 
       )}
 
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '24px', alignItems: 'flex-start' }}>
-        <div
-          style={{ flex: '1 1 640px', minWidth: 0, overflowX: 'auto', border: '1px solid var(--border-default)', borderRadius: '8px' }}
+        <Panel
+          style={{ flex: '1 1 640px', minWidth: 0, overflowX: 'auto' }}
           onKeyDown={(e) => e.key === 'Escape' && setSelected(null)}
         >
           <MapCanvas
@@ -270,7 +252,7 @@ export default function MapView({ owner, repo, graphs: { views: graphs, details 
               />
             ))}
           </MapCanvas>
-        </div>
+        </Panel>
 
         <aside style={{ flex: '0 1 360px', minWidth: '280px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
           {node && editing ? (

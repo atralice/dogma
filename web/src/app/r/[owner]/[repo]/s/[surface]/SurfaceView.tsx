@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { Panel, PanelBody, PanelHeader, Text, CriticalMark, DataTable, KeyValue, OwnerList, type Column, type KeyValueItem } from '@appmap/ui';
+import { Panel, PanelBody, PanelHeader, Text, CriticalMark, DataTable, KeyValue, OwnerList, type Column, type KeyValueItem, Breadcrumb } from '@appmap/ui';
 import type { SurfaceView as SurfaceViewType } from '@/lib/glance';
 
 interface Props {
@@ -43,7 +43,7 @@ export default function SurfaceView({ owner, repo, surface, appName }: Props) {
     {
       key: 'owners',
       header: 'Owners',
-      render: (f: typeof surface.features[0]) => <OwnerList people={f.owners} roles={false} />,
+      render: (f: typeof surface.features[0]) => <OwnerList people={f.owners} />,
     },
   ];
 
@@ -58,19 +58,12 @@ export default function SurfaceView({ owner, repo, surface, appName }: Props) {
         </>
       ),
     },
-    { term: 'Owners', value: <OwnerList people={surface.owners} /> },
+    { term: 'Owners', value: <OwnerList people={surface.owners} showRoles /> },
   ];
 
   return (
     <main style={{ maxWidth: '1200px', margin: '0 auto', padding: '32px 24px' }}>
-      {/* Breadcrumb */}
-      <div style={{ marginBottom: '16px' }}>
-        <Link href={basePath} style={{ color: 'var(--text-muted)', textDecoration: 'none' }}>
-          {repoLabel}
-        </Link>
-        <span style={{ margin: '0 8px', color: 'var(--text-faint)' }}>›</span>
-        <Text as="span" variant="body">{surface.title}</Text>
-      </div>
+      <Breadcrumb linkAs={Link} style={{ marginBottom: '16px' }} items={[{ label: repoLabel, href: basePath }, { label: surface.title }]} />
 
       {/* Surface header */}
       <div style={{ marginBottom: '32px' }}>

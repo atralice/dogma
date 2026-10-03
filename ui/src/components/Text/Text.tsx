@@ -1,5 +1,5 @@
 import * as stylex from '@stylexjs/stylex';
-import type { AnchorHTMLAttributes, HTMLAttributes, Ref } from 'react';
+import type { AnchorHTMLAttributes, ElementType, HTMLAttributes, Ref } from 'react';
 import { shared, text } from '../../lib/styles.js';
 import { sx, type StyleProps } from '../../lib/sx.js';
 import { colors } from '../../tokens/tokens.stylex.js';
@@ -48,9 +48,14 @@ export function Label(props: Omit<TextProps, 'variant' | 'tone'>) {
   return <Text variant="label" {...props} />;
 }
 
-export type TextLinkProps = Omit<AnchorHTMLAttributes<HTMLAnchorElement>, 'className' | 'style'> & StyleProps & { ref?: Ref<HTMLAnchorElement> };
+export type TextLinkProps = Omit<AnchorHTMLAttributes<HTMLAnchorElement>, 'className' | 'style'> &
+  StyleProps & {
+    /** Component to render with, e.g. Next's `Link`. Defaults to `a`. */
+    as?: ElementType;
+    ref?: Ref<HTMLAnchorElement>;
+  };
 
 /** A link inside running text, in `accent`. For navigation that looks like a control use `LinkButton`. */
-export function TextLink({ xstyle, className, style, ...rest }: TextLinkProps) {
-  return <a {...rest} {...sx([link.root, shared.focusRing, xstyle], className, style)} />;
+export function TextLink({ as: Tag = 'a', xstyle, className, style, ...rest }: TextLinkProps) {
+  return <Tag {...rest} {...sx([link.root, shared.focusRing, xstyle], className, style)} />;
 }
