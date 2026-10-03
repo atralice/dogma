@@ -15,6 +15,7 @@ export * from './components/ModeSwitch/ModeSwitch.js';
 export * from './components/Tabs/Tabs.js';
 export * from './components/AppBar/AppBar.js';
 export * from './components/CommandPalette/CommandPalette.js';
+export * from './components/BranchSwitcher/BranchSwitcher.js';
 export * from './components/Modal/Modal.js';
 export * from './components/Disclosure/Disclosure.js';
 export * from './components/Tooltip/Tooltip.js';

@@ -129,7 +129,8 @@ export function Wordmark({ xstyle, className, style, children = 'appmap', ...res
 
 export interface RepoCrumbProps extends SpanProps {
   repo: string;
-  branch?: string;
+  /** A branch name, or a `BranchSwitcher` to change it. */
+  branch?: ReactNode;
   /** Short head sha. */
   sha?: string;
 }
