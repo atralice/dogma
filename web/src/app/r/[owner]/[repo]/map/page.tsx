@@ -1,6 +1,6 @@
 import { loadRepoView } from '@/lib/repo-view';
 import { mapStatus } from '@/lib/map-status';
-import { buildMapGraph } from '@/lib/map-graph';
+import { buildMapGraphs } from '@/lib/map-graph';
 import { requireUser } from '@/lib/auth';
 import { personByGithub } from '@appmap/core';
 import { RepoHeader } from '../RepoHeader';
@@ -34,7 +34,7 @@ export default async function MapPage({ params }: { params: Promise<{ owner: str
   return (
     <div>
       <RepoHeader owner={owner} repo={repo} config={map.config} />
-      <MapView owner={owner} repo={repo} graph={buildMapGraph(map)} actor={actor} today={new Date().toISOString().slice(0, 10)} />
+      <MapView owner={owner} repo={repo} graphs={buildMapGraphs(map)} actor={actor} today={new Date().toISOString().slice(0, 10)} />
     </div>
   );
 }

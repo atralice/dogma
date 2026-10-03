@@ -38,6 +38,8 @@ Every file under `surfaces/`, `features/`, `zones/` and `decisions/` has an `id`
 | `name` | yes | |
 | `github` | no | `owner/repo` |
 | `description` | no | One sentence, 160 characters at most (longer is a warning) |
+| `apps` | no | `[{id, title}]`: the apps or clients the product has (web, admin, mobile, cli). Parts reference them in `appears_in`. |
+| `audiences` | no | `[{id, title}]`: the kinds of users who see the product (trainer, athlete, admin). Not the people who decide. Parts reference them in `audiences`. |
 | `people` | no | `[{id, name, role?, github?}]`. `github` is the person's GitHub login, so the web app can tell who is signed in. Owners and every `by`, `who`, `recorded_by` and `granted_by` field reference these ids. |
 
 Owners are people, not GitHub handles, and never come from CODEOWNERS.
@@ -49,6 +51,8 @@ Owners are people, not GitHub handles, and never come from CODEOWNERS.
 | `id`, `title`, `what` | yes | |
 | `reach` | recommended | How a user gets there. Missing is a warning. |
 | `entry` | no | Repo-relative files or directories. Each must exist. |
+| `appears_in` | no | App ids from `apps`. |
+| `audiences` | no | Audience ids from `audiences`. |
 | `owners` | no | Person ids. None means "no owner yet". |
 | `deprecated` | no | `true` hides it from views. |
 
@@ -60,6 +64,8 @@ Owners are people, not GitHub handles, and never come from CODEOWNERS.
 | `reach` | yes, unless deprecated | "Trainer app, open a client, then Programs." |
 | `entry` | yes, unless deprecated | Repo-relative files or directories, not globs. Each must exist, or it is drift. Brackets such as `[owner]` are fine. |
 | `zones` | no | Zone ids. |
+| `appears_in` | no | App ids. Without it, the feature uses its surface's. |
+| `audiences` | no | Audience ids. Without it, the feature uses its surface's. |
 | `owners` | no | Person ids. |
 | `deprecated` | no | `true` for a feature that is being removed. |
 

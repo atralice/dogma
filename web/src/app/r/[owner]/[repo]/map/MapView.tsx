@@ -16,8 +16,9 @@ import {
   Criticality,
   InlineCode,
   Button,
+  ModeSwitch,
 } from '@appmap/ui';
-import { relatedKeys, type GraphNode, type MapGraph } from '@/lib/map-graph';
+import { MAP_VIEWS, relatedKeys, type GraphNode, type MapGraph, type MapViewKind } from '@/lib/map-graph';
 import type { DecisionView } from '@/lib/glance';
 import { addEdit, buildEditPrompt, type EditActor, type MapEdit } from '@/lib/map-edits';
 import { Owners } from '../Owners';
@@ -26,7 +27,9 @@ import { AddAlwaysAsk, EditForm, PendingChanges } from './MapEdits';
 interface Props {
   owner: string;
   repo: string;
-  graph: MapGraph;
+  /** One graph per view; the left lane changes, features and zones stay. */
+  graphs: Record<MapViewKind, MapGraph>;
+  initialView?: MapViewKind;
   /** Preselected node key, e.g. `feature:map-pack`. */
   initialSelected?: string;
   /** The signed-in person, recorded on control edits. */
@@ -36,6 +39,14 @@ interface Props {
 }
 
 const KIND_LABEL = { surface: 'Surface', feature: 'Feature', zone: 'Zone' } as const;
+const GROUP_LABEL = { app: 'App', audience: 'Audience' } as const;
+const nodeLabel = (n: GraphNode) => (n.group ? GROUP_LABEL[n.group] : KIND_LABEL[n.kind]);
+const VIEW_HINT: Record<MapViewKind, string> = {
+  product: 'Grouped by surface: the areas of the product.',
+  app: 'Grouped by the app each feature appears in.',
+  audience: 'Grouped by the kind of user who sees each feature.',
+};
+const VIEW_IDS = MAP_VIEWS.map((v) => v.id);
 
 function Decisions({ decisions }: { decisions: DecisionView[] }) {
   if (decisions.length === 0) return <Text tone="muted">No decision recorded</Text>;
@@ -56,7 +67,7 @@ function NodePanel({ node, basePath, onClear, onEdit }: { node: GraphNode; baseP
   const d = node.detail;
   const items: KeyValueItem[] = [];
   if (d.what) items.push({ term: 'What', value: d.what });
-  if (node.kind !== 'zone') items.push({ term: 'Reach', value: d.reach || <Text tone="muted">No reach recorded</Text> });
+  if (node.kind !== 'zone' && !node.group) items.push({ term: 'Reach', value: d.reach || <Text tone="muted">No reach recorded</Text> });
   if (d.entry.length) items.push({ term: 'Entry', value: d.entry.map((p) => <InlineCode key={p}>{p}</InlineCode>) });
   if (d.paths.length) items.push({ term: 'Paths', value: d.paths.map((p) => <InlineCode key={p}>{p}</InlineCode>) });
   items.push({
@@ -82,16 +93,16 @@ function NodePanel({ node, basePath, onClear, onEdit }: { node: GraphNode; baseP
       ),
     });
   }
-  items.push({ term: 'Owners', value: <Owners names={d.owners} /> });
+  if (!node.group) items.push({ term: 'Owners', value: <Owners names={d.owners} /> });
 
   return (
     <Panel>
       <PanelHeader
         title={node.title}
-        meta={KIND_LABEL[node.kind]}
+        meta={nodeLabel(node)}
         actions={
           <span style={{ display: 'inline-flex', gap: '12px', alignItems: 'center' }}>
-          <Button size="sm" variant="ghost" onClick={onEdit}>Edit</Button>
+          {!node.group && <Button size="sm" variant="ghost" onClick={onEdit}>Edit</Button>}
           <button type="button" onClick={onClear} aria-label="Clear selection" style={{ background: 'none', border: 0, padding: 0, cursor: 'pointer', color: 'var(--text-muted)' }}>
             ✕
           </button>
@@ -101,13 +112,19 @@ function NodePanel({ node, basePath, onClear, onEdit }: { node: GraphNode; baseP
       <PanelBody>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
           <KeyValue items={items} />
-          <div>
-            <Text variant="label" as="p" style={{ marginBottom: '8px' }}>Decisions</Text>
-            <Decisions decisions={d.decisions} />
-          </div>
-          <Link href={`${basePath}${d.href}`} style={{ color: 'var(--text-link)', textDecoration: 'none' }}>
-            Open {KIND_LABEL[node.kind].toLowerCase()} page →
-          </Link>
+          {node.group ? (
+            <Text variant="small" tone="muted">Select a feature to see its control and decisions.</Text>
+          ) : (
+            <>
+              <div>
+                <Text variant="label" as="p" style={{ marginBottom: '8px' }}>Decisions</Text>
+                <Decisions decisions={d.decisions} />
+              </div>
+              <Link href={`${basePath}${d.href}`} style={{ color: 'var(--text-link)', textDecoration: 'none' }}>
+                Open {KIND_LABEL[node.kind].toLowerCase()} page →
+              </Link>
+            </>
+          )}
         </div>
       </PanelBody>
     </Panel>
@@ -156,7 +173,7 @@ function SummaryPanel({ graph, onSelect, onAdd }: { graph: MapGraph; onSelect: (
 
 const storageKey = (owner: string, repo: string) => `appmap:map-edits:${owner}/${repo}`;
 
-export default function MapView({ owner, repo, graph, initialSelected, actor, today }: Props) {
+export default function MapView({ owner, repo, graphs, initialView = 'product', initialSelected, actor, today }: Props) {
   const basePath = `/r/${owner}/${repo}`;
   const [selected, setSelectedRaw] = useState<string | null>(initialSelected ?? null);
   const [editing, setEditing] = useState(false);
@@ -165,6 +182,14 @@ export default function MapView({ owner, repo, graph, initialSelected, actor, to
     setEditing(false);
   };
 
+  const [view, setView] = useState<MapViewKind>(initialView);
+  const graph = graphs[view];
+  // Only the app and audience groups change between views; a selected feature or zone stays selected.
+  const changeView = (next: MapViewKind) => {
+    setView(next);
+    if (selected && !graphs[next].nodes.some((n) => n.key === selected)) setSelected(null);
+  };
+  const onlyUnset = view !== 'product' && graph.nodes.filter((n) => n.group).every((n) => n.id === 'not-set');
   // Pending edits survive a reload in this browser only. They are a draft, not shared state.
   const [edits, setEdits] = useState<MapEdit[]>([]);
   useEffect(() => {
@@ -191,9 +216,18 @@ export default function MapView({ owner, repo, graph, initialSelected, actor, to
       <Text as="h1" variant="title" style={{ marginBottom: '8px' }}>
         Map
       </Text>
-      <Text tone="muted" as="p" style={{ marginBottom: '24px' }}>
+      <Text tone="muted" as="p" style={{ marginBottom: '16px' }}>
         What users see, and the code behind it. ▲ marks a critical area. Zones have dashed borders.
       </Text>
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px', alignItems: 'center', marginBottom: '16px' }}>
+        <ModeSwitch<MapViewKind> value={view} onChange={changeView} modes={VIEW_IDS} aria-label="Map view" />
+        <Text variant="small" tone="muted">{VIEW_HINT[view]}</Text>
+      </div>
+      {onlyUnset && (
+        <Text variant="small" tone="muted" as="p" style={{ marginBottom: '16px' }}>
+          No {view === 'app' ? 'apps' : 'audiences'} are recorded yet. Declare them in appmap.yaml, or select a surface and use Edit to set them.
+        </Text>
+      )}
 
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '24px', alignItems: 'flex-start' }}>
         <div
@@ -229,7 +263,7 @@ export default function MapView({ owner, repo, graph, initialSelected, actor, to
                     n.title
                   )
                 }
-                subject={n.kind === 'zone' ? undefined : n.key}
+                subject={n.subject}
                 meta={n.meta}
                 criticality={n.critical ? 'critical' : undefined}
                 selected={selected === n.key}
@@ -238,7 +272,7 @@ export default function MapView({ owner, repo, graph, initialSelected, actor, to
                 y={n.y}
                 width={n.width}
                 onSelect={() => toggle(n.key)}
-                aria-label={`${KIND_LABEL[n.kind]} ${n.title}${n.critical ? ', critical' : ''}${edited.has(n.key) ? ', edited' : ''}`}
+                aria-label={`${nodeLabel(n)} ${n.title}${n.critical ? ', critical' : ''}${edited.has(n.key) ? ', edited' : ''}`}
               />
             ))}
           </MapCanvas>
@@ -247,7 +281,7 @@ export default function MapView({ owner, repo, graph, initialSelected, actor, to
         <aside style={{ flex: '0 1 360px', minWidth: '280px', display: 'flex', flexDirection: 'column', gap: '16px' }}>
           {node && editing ? (
             <Panel>
-              <PanelHeader title={`Edit ${node.title}`} meta={KIND_LABEL[node.kind]} />
+              <PanelHeader title={`Edit ${node.title}`} meta={nodeLabel(node)} />
               <PanelBody>
                 <EditForm
                   node={node}

@@ -9,7 +9,6 @@ import {
   claudeDesktopLink,
   CLI_PROMPT_LIMIT,
   DESKTOP_PROMPT_LIMIT,
-  type EditField,
   type MapEdit,
 } from '@/lib/map-edits';
 
@@ -53,14 +52,23 @@ export function EditForm({
     surface: d.surfaceId ?? '',
     control: (d.ownMark ?? 'none') as Decider | 'none',
   });
+  const [lists, setLists] = useState({ appears_in: d.appearsIn ?? [], audiences: d.audiences ?? [] });
+  const toggle = (k: keyof typeof lists, id: string) =>
+    setLists(l => ({ ...l, [k]: l[k].includes(id) ? l[k].filter(x => x !== id) : [...l[k], id] }));
   const set = (k: keyof typeof values) => (e: { target: { value: string } }) => setValues(v => ({ ...v, [k]: e.target.value }));
 
   const save = () => {
     const edits: MapEdit[] = [];
-    const original: Record<EditField, string> = { title: node.title, what: d.what ?? '', reach: d.reach ?? '', surface: d.surfaceId ?? '' };
+    const original: Record<'title' | 'what' | 'reach' | 'surface', string> = { title: node.title, what: d.what ?? '', reach: d.reach ?? '', surface: d.surfaceId ?? '' };
     for (const k of ['title', 'what', 'reach', 'surface'] as const) {
       const to = values[k].trim();
       if (to && to !== original[k]) edits.push({ type: 'set', key: node.key, title: node.title, field: k, from: original[k] || undefined, to });
+    }
+    const originalLists = { appears_in: d.appearsIn ?? [], audiences: d.audiences ?? [] };
+    for (const k of ['appears_in', 'audiences'] as const) {
+      const to = lists[k].join(', ');
+      const from = originalLists[k].join(', ');
+      if (to !== from) edits.push({ type: 'set', key: node.key, title: node.title, field: k, from: d[k === 'appears_in' ? 'appearsIn' : 'audiences'] ? from : undefined, to });
     }
     const decides = values.control === 'none' ? null : values.control;
     if (decides !== d.ownMark) edits.push({ type: 'mark', key: node.key, title: node.title, from: d.ownMark, decides });
@@ -95,6 +103,28 @@ export function EditForm({
           </select>
         </label>
       )}
+      {node.kind !== 'zone' &&
+        ([
+          ['appears_in', 'Appears in', graph.labelOptions.apps],
+          ['audiences', 'Seen by', graph.labelOptions.audiences],
+        ] as const).map(([k, label, options]) => (
+          <fieldset key={k} style={{ ...row, border: 0, padding: 0, margin: 0 }}>
+            <legend style={{ marginBottom: '6px', padding: 0 }}><Text variant="label">{label}</Text></legend>
+            {options.length === 0 ? (
+              <Text variant="small" tone="muted">None declared yet in appmap.yaml.</Text>
+            ) : (
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px 14px' }}>
+                {options.map(o => (
+                  <label key={o.id} style={{ display: 'inline-flex', gap: '6px', alignItems: 'center', cursor: 'pointer' }}>
+                    <input type="checkbox" checked={lists[k].includes(o.id)} onChange={() => toggle(k, o.id)} />
+                    <Text variant="small">{o.title}</Text>
+                  </label>
+                ))}
+              </div>
+            )}
+            {node.kind === 'feature' && lists[k].length === 0 && <Text variant="small" tone="muted">Empty: it uses its surface's list.</Text>}
+          </fieldset>
+        ))}
       <label style={row}>
         <Text variant="label">Control</Text>
         <select style={field} value={values.control} onChange={set('control')}>
@@ -138,7 +168,7 @@ export function AddAlwaysAsk({ onAdd }: { onAdd: (edit: MapEdit) => void }) {
   );
 }
 
-const EDIT_TEXT: Record<string, string> = { title: 'Title', what: 'What', reach: 'Reach', surface: 'Surface' };
+const EDIT_TEXT: Record<string, string> = { title: 'Title', what: 'What', reach: 'Reach', surface: 'Surface', appears_in: 'Appears in', audiences: 'Seen by' };
 
 function editLabel(e: MapEdit): string {
   if (e.type === 'always-ask') return `Always ask: ${e.text}`;

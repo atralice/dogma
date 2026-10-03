@@ -5,4 +5,6 @@ what: Runs map check before Claude Code edits a file. It asks the developer befo
 reach: Edit a file in Claude Code in a repo that has the hook in .claude/settings.json.
 entry: [cli/src/cli-adapter.ts, .claude/settings.json]
 zones: [cli, core]
+appears_in: [agent]
+audiences: [agent]
 owners: [antonio]

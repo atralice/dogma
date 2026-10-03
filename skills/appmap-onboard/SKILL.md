@@ -42,6 +42,8 @@ Then write these files.
 
 **Zones** are areas of the code. Each zone has `paths` (globs) and `deps` (the zones it depends on). Make zones that match how the code is organized, for example one per app section, one per domain library, and one for the database schema.
 
+**Apps and audiences** let people see the map by where things appear and by who sees them. In `appmap.yaml`, declare `apps` (the apps or clients, for example web, admin, mobile, cli) and `audiences` (the kinds of users, for example trainer, athlete, admin). Find them in the route tree, the separate apps of a monorepo, and the roles in the auth code. On each surface, set `appears_in` and `audiences`. Set them on a feature only when it differs from its surface. These are guesses: put them in the checked-versus-guessed list (step 3).
+
 **People** go in `appmap.yaml`. Owners and every `by` field use a person id, never a GitHub handle. Do not take owners from CODEOWNERS. When you do not know the owner, leave `owners` out: "no owner yet" is a normal state.
 
 Do not map tests, build configuration or tooling as parts. Code that no zone or entry points to shows as "not mapped yet". That is a normal gap, not an error.
@@ -52,6 +54,12 @@ schema_version: 4
 name: bloc
 github: atralice/gb
 description: Gym app for trainers and their athletes.   # one sentence, 160 characters at most
+apps:
+  - { id: web, title: Web app }
+  - { id: admin, title: Admin }
+audiences:
+  - { id: trainer, title: Trainers }
+  - { id: athlete, title: Athletes }
 people:
   - id: antonio
     name: Antonio Tralice
@@ -68,6 +76,8 @@ title: Trainer app
 what: The app that trainers use to manage athletes, programs and payments.
 reach: Sign in as a trainer.
 entry: [src/app/trainer/layout.tsx]   # optional for surfaces
+appears_in: [web]
+audiences: [trainer]
 owners: [antonio]                 # optional
 ```
 

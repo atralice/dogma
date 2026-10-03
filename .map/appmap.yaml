@@ -7,3 +7,15 @@ people:
     name: Antonio Tralice
     role: Developer and product owner
     github: atralice
+apps:
+  - id: cli
+    title: Map CLI
+  - id: web
+    title: Web app
+  - id: agent
+    title: Agent harness
+audiences:
+  - id: developer
+    title: Developers
+  - id: agent
+    title: Coding agents

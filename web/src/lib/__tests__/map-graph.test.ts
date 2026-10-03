@@ -7,14 +7,20 @@ const file = <T,>(data: T) => ({ file: 'x.yaml', data });
 
 /** Two surfaces, three features (one deprecated), three zones; billing is kept by the stakeholder. */
 const map: AppMap = {
-  config: { schema_version: 4, name: 'bloc', people: [{ id: 'agos', name: 'Agos' }, { id: 'antonio', name: 'Antonio' }] },
+  config: {
+    schema_version: 4,
+    name: 'bloc',
+    people: [{ id: 'agos', name: 'Agos' }, { id: 'antonio', name: 'Antonio' }],
+    apps: [{ id: 'web', title: 'Web app' }, { id: 'mobile', title: 'Mobile app' }],
+    audiences: [{ id: 'trainer', title: 'Trainers' }, { id: 'athlete', title: 'Athletes' }],
+  },
   surfaces: [
-    file({ id: 'trainer', title: 'Trainer', what: 'For trainers.', reach: 'Sign in as a trainer.' }),
-    file({ id: 'athlete', title: 'Athlete', what: 'For athletes.' }),
+    file({ id: 'trainer', title: 'Trainer', what: 'For trainers.', reach: 'Sign in as a trainer.', appears_in: ['web'], audiences: ['trainer'] }),
+    file({ id: 'athlete', title: 'Athlete', what: 'For athletes.', appears_in: ['mobile'] }),
   ],
   features: [
     file({ id: 'payments', surface: 'trainer', title: 'Payments', what: 'Fees.', reach: 'Trainer app, then Payments.', entry: ['src/pay'], zones: ['billing', 'db'] }),
-    file({ id: 'roster', surface: 'trainer', title: 'Roster', what: 'Athletes.', reach: 'Trainer app.', entry: ['src/roster'], zones: ['db'], owners: ['antonio'] }),
+    file({ id: 'roster', surface: 'trainer', title: 'Roster', what: 'Athletes.', reach: 'Trainer app.', entry: ['src/roster'], zones: ['db'], owners: ['antonio'], appears_in: ['web', 'mobile'], audiences: ['trainer', 'athlete'] }),
     file({ id: 'day', surface: 'athlete', title: 'Workout day', what: 'Log sets.', reach: 'Athlete app.', entry: ['src/day'], zones: ['workouts'] }),
     file({ id: 'old', surface: 'athlete', title: 'Old export', what: 'Going away.', deprecated: true, zones: ['db'] }),
   ],
@@ -93,4 +99,24 @@ test('map graph - the selected node and its path', () => {
   assert.deepEqual(sorted('feature:payments'), ['feature:payments', 'surface:trainer', 'zone:billing', 'zone:db']);
   assert.deepEqual(sorted('surface:trainer'), ['feature:payments', 'feature:roster', 'surface:trainer', 'zone:billing', 'zone:db']);
   assert.deepEqual(sorted('zone:db'), ['feature:payments', 'feature:roster', 'surface:trainer', 'zone:db']);
+});
+
+test('map graph - the app view groups features by where they appear; a feature can sit in two apps', () => {
+  const g = buildMapGraph(map, 'app');
+  assert.deepEqual(g.lanes[0].label, 'Apps · 2');
+  const groups = g.nodes.filter((n) => n.group === 'app').map((n) => [n.key, n.title, n.meta]);
+  assert.deepEqual(groups, [['app:web', 'Web app', '2 features.'], ['app:mobile', 'Mobile app', '2 features.']]);
+  assert.deepEqual(g.nodes.filter((n) => n.kind === 'feature').map((n) => n.id), ['payments', 'roster', 'day']);
+  const into = (key: string) => g.edges.filter((e) => e.to === key).map((e) => e.from).sort();
+  assert.deepEqual(into('feature:roster'), ['app:mobile', 'app:web']);
+  assert.deepEqual([...relatedKeys(g, 'app:mobile')].sort(), ['app:mobile', 'feature:day', 'feature:roster', 'zone:db', 'zone:workouts']);
+});
+
+test('map graph - the audience view puts features with no audience under "Not set"', () => {
+  const g = buildMapGraph(map, 'audience');
+  const groups = g.nodes.filter((n) => n.group === 'audience');
+  assert.deepEqual(groups.map((n) => n.key), ['audience:trainer', 'audience:athlete', 'audience:not-set']);
+  assert.deepEqual(g.edges.filter((e) => e.from === 'audience:not-set').map((e) => e.to), ['feature:day']);
+  assert.equal(groups[0].detail.control.line, '1 of 2 features are critical.');
+  assert.deepEqual(g.summary.critical.map((c) => c.key), ['zone:billing']);
 });

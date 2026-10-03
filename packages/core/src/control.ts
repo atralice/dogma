@@ -1,4 +1,4 @@
-import type { AlwaysAskItem, AppMap, CriticalMark, Decider, Feature, Person, Surface, Zone } from './types.js';
+import type { AlwaysAskItem, AppMap, CriticalMark, Decider, Feature, Label, Person, Surface, Zone } from './types.js';
 import { entryHas, zoneHas } from './paths.js';
 
 /** Always on. The stakeholder can add items but can't remove these. */
@@ -14,6 +14,17 @@ export function alwaysAsk(map: AppMap): AlwaysAskItem[] {
 
 export function person(map: AppMap, id: string | undefined): Person | undefined {
   return id ? map.config.people?.find(p => p.id === id) : undefined;
+}
+
+/**
+ * The apps a feature appears in, or the audiences who see it: its own list, else its surface's.
+ * Unknown ids are dropped; `validate` reports them.
+ */
+export function labelsFor(map: AppMap, feature: Feature, key: 'appears_in' | 'audiences'): Label[] {
+  const surface = map.surfaces.find(s => s.data.id === feature.surface)?.data;
+  const ids = feature[key] ?? surface?.[key] ?? [];
+  const labels = (key === 'appears_in' ? map.config.apps : map.config.audiences) ?? [];
+  return ids.map(id => labels.find(l => l.id === id)).filter((l): l is Label => l !== undefined);
 }
 
 /** The person whose `github` login matches, ignoring case. */

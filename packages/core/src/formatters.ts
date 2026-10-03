@@ -1,6 +1,6 @@
 import type { AlwaysAskItem, AppMap, Decision, Person, Tool } from './types.js';
 import type { MapIndex, Pack, ProofStep } from './packer.js';
-import { attribution, deciderLabel, personName, type CheckResult, type EffectiveControl } from './control.js';
+import { attribution, deciderLabel, labelsFor, personName, type CheckResult, type EffectiveControl } from './control.js';
 
 // Compact text for agents and people. It reads as plain text in a terminal and as Markdown in the web app.
 
@@ -52,6 +52,10 @@ export function formatPack(map: AppMap, pack: Pack): string {
     lines.push(`Reach: ${f.reach ?? 'not recorded'}`);
     lines.push(`Entry: ${(f.entry ?? []).join(', ') || 'not recorded'}`);
     lines.push(`Zones: ${pack.zones.map(z => `${z.id} (${z.paths.join(', ')})`).join('; ') || 'none'}`);
+    const apps = labelsFor(map, f, 'appears_in');
+    const audiences = labelsFor(map, f, 'audiences');
+    if (apps.length) lines.push(`Appears in: ${apps.map(l => l.title).join(', ')}`);
+    if (audiences.length) lines.push(`Seen by: ${audiences.map(l => l.title).join(', ')}`);
   } else if (pack.type === 'surface') {
     const s = pack.surface;
     lines.push(`# ${s.title} (surface:${s.id})${s.deprecated ? ' [deprecated]' : ''}`);

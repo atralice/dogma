@@ -19,8 +19,8 @@ export interface ValidateOptions {
 
 // Fields each kind accepts. Anything else is a warning, with a hint for fields that v3 had.
 const FIELDS: Record<string, readonly string[]> = {
-  surfaces: ['id', 'title', 'what', 'reach', 'entry', 'owners', 'deprecated'],
-  features: ['id', 'surface', 'title', 'what', 'reach', 'entry', 'zones', 'owners', 'deprecated'],
+  surfaces: ['id', 'title', 'what', 'reach', 'entry', 'appears_in', 'audiences', 'owners', 'deprecated'],
+  features: ['id', 'surface', 'title', 'what', 'reach', 'entry', 'zones', 'appears_in', 'audiences', 'owners', 'deprecated'],
   zones: ['id', 'title', 'paths', 'deps', 'owners'],
   decisions: ['id', 'what', 'why', 'who', 'when', 'scope', 'recorded_by', 'said'],
 };
@@ -68,6 +68,27 @@ export function validate(map: AppMap, options: ValidateOptions = {}): Validation
     else people.add(p.id);
     if (!isText(p?.name)) err('appmap.yaml', field, 'missing name');
   }
+  /** ids declared in a label list (`apps`, `audiences`). */
+  const labelIds = (key: 'apps' | 'audiences') => {
+    const ids = new Set<string>();
+    for (const [i, l] of (config[key] ?? []).entries()) {
+      const field = `${key}[${i}]`;
+      if (!isText(l?.id) || !/^[a-z0-9][a-z0-9-]*$/.test(l.id)) err('appmap.yaml', field, 'id must be lowercase letters, digits and dashes');
+      else if (ids.has(l.id)) err('appmap.yaml', field, `duplicate id "${l.id}"`);
+      else ids.add(l.id);
+      if (!isText(l?.title)) err('appmap.yaml', field, 'missing title');
+    }
+    return ids;
+  };
+  const appIds = labelIds('apps');
+  const audienceIds = labelIds('audiences');
+  const checkLabels = (file: string, key: 'appears_in' | 'audiences', value: unknown) => {
+    if (value === undefined) return;
+    const known = key === 'appears_in' ? appIds : audienceIds;
+    const list = key === 'appears_in' ? 'apps' : 'audiences';
+    if (!Array.isArray(value)) return err(file, key, `expected a list of ids from ${list} in appmap.yaml`);
+    for (const v of value) if (typeof v !== 'string' || !known.has(v)) err(file, key, `unknown ${list === 'apps' ? 'app' : 'audience'} "${String(v)}" (add it to ${list} in appmap.yaml)`);
+  };
   const checkPerson = (file: string, field: string, id: unknown, required = true) => {
     if (id === undefined || id === null) {
       if (required) err(file, field, 'missing required field');
@@ -129,6 +150,8 @@ export function validate(map: AppMap, options: ValidateOptions = {}): Validation
     if (!isText(s.what)) err(file, 'what', 'missing required field');
     if (!s.deprecated && !isText(s.reach)) warn(file, 'reach', 'missing: say how a user gets there');
     checkEntry(file, s.entry, false);
+    checkLabels(file, 'appears_in', s.appears_in);
+    checkLabels(file, 'audiences', s.audiences);
     checkOwners(file, s.owners);
     checkSte(file, 'what', s.what);
     checkSte(file, 'reach', s.reach);
@@ -147,6 +170,8 @@ export function validate(map: AppMap, options: ValidateOptions = {}): Validation
       if (!Array.isArray(f.zones)) err(file, 'zones', 'expected a list of zone ids');
       else for (const z of f.zones) if (!zoneIds.has(z)) err(file, 'zones', `unknown zone "${z}"`);
     }
+    checkLabels(file, 'appears_in', f.appears_in);
+    checkLabels(file, 'audiences', f.audiences);
     checkOwners(file, f.owners);
     checkSte(file, 'what', f.what);
     checkSte(file, 'reach', f.reach);

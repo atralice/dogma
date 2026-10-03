@@ -3,7 +3,10 @@ import type { Decider } from '@appmap/core';
 // Edits made in the web app never write to git. They become a prompt that the developer's agent applies,
 // so the repo stays the source of truth and every change goes through validation and a pull request.
 
-export type EditField = 'title' | 'what' | 'reach' | 'surface';
+export type EditField = 'title' | 'what' | 'reach' | 'surface' | 'appears_in' | 'audiences';
+
+/** Fields whose value is a comma-separated list of ids. */
+export const LIST_FIELDS: ReadonlySet<EditField> = new Set(['appears_in', 'audiences']);
 
 export type MapEdit =
   | { type: 'set'; key: string; title: string; field: EditField; from?: string; to: string }
@@ -48,6 +51,10 @@ function describe(e: MapEdit): string {
     return `${target}: mark it ${DECIDES_TEXT[e.decides]}${e.from ? ` (it was ${DECIDES_TEXT[e.from]})` : ''}.`;
   }
   const was = e.from ? ` (it was ${quote(e.from)})` : '';
+  if (LIST_FIELDS.has(e.field)) {
+    const list = (v?: string) => `[${v ?? ''}]`;
+    return `${target}: set ${e.field} to ${e.to ? list(e.to) : '[] (remove its own list, so it uses its surface\'s)'}${e.from !== undefined ? ` (it was ${list(e.from)})` : ''}.`;
+  }
   if (e.field === 'surface') return `${target}: move it to surface:${e.to}${e.from ? ` (it was surface:${e.from})` : ''}.`;
   return `${target}: set ${e.field} to ${quote(e.to)}${was}.`;
 }

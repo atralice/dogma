@@ -5080,6 +5080,12 @@ function alwaysAsk(map2) {
 function person(map2, id) {
   return id ? map2.config.people?.find((p) => p.id === id) : void 0;
 }
+function labelsFor(map2, feature, key) {
+  const surface = map2.surfaces.find((s) => s.data.id === feature.surface)?.data;
+  const ids = feature[key] ?? surface?.[key] ?? [];
+  const labels = (key === "appears_in" ? map2.config.apps : map2.config.audiences) ?? [];
+  return ids.map((id) => labels.find((l) => l.id === id)).filter((l) => l !== void 0);
+}
 function personName(map2, id) {
   return person(map2, id)?.name ?? id ?? "nobody";
 }
@@ -5138,8 +5144,8 @@ function checkFiles(map2, files) {
 
 // ../packages/core/dist/validator.js
 var FIELDS = {
-  surfaces: ["id", "title", "what", "reach", "entry", "owners", "deprecated"],
-  features: ["id", "surface", "title", "what", "reach", "entry", "zones", "owners", "deprecated"],
+  surfaces: ["id", "title", "what", "reach", "entry", "appears_in", "audiences", "owners", "deprecated"],
+  features: ["id", "surface", "title", "what", "reach", "entry", "zones", "appears_in", "audiences", "owners", "deprecated"],
   zones: ["id", "title", "paths", "deps", "owners"],
   decisions: ["id", "what", "why", "who", "when", "scope", "recorded_by", "said"]
 };
@@ -5189,6 +5195,34 @@ function validate(map2, options = {}) {
     if (!isText(p?.name))
       err("appmap.yaml", field, "missing name");
   }
+  const labelIds = (key) => {
+    const ids = /* @__PURE__ */ new Set();
+    for (const [i, l] of (config[key] ?? []).entries()) {
+      const field = `${key}[${i}]`;
+      if (!isText(l?.id) || !/^[a-z0-9][a-z0-9-]*$/.test(l.id))
+        err("appmap.yaml", field, "id must be lowercase letters, digits and dashes");
+      else if (ids.has(l.id))
+        err("appmap.yaml", field, `duplicate id "${l.id}"`);
+      else
+        ids.add(l.id);
+      if (!isText(l?.title))
+        err("appmap.yaml", field, "missing title");
+    }
+    return ids;
+  };
+  const appIds = labelIds("apps");
+  const audienceIds = labelIds("audiences");
+  const checkLabels = (file, key, value) => {
+    if (value === void 0)
+      return;
+    const known = key === "appears_in" ? appIds : audienceIds;
+    const list = key === "appears_in" ? "apps" : "audiences";
+    if (!Array.isArray(value))
+      return err(file, key, `expected a list of ids from ${list} in appmap.yaml`);
+    for (const v of value)
+      if (typeof v !== "string" || !known.has(v))
+        err(file, key, `unknown ${list === "apps" ? "app" : "audience"} "${String(v)}" (add it to ${list} in appmap.yaml)`);
+  };
   const checkPerson = (file, field, id, required = true) => {
     if (id === void 0 || id === null) {
       if (required)
@@ -5262,6 +5296,8 @@ function validate(map2, options = {}) {
     if (!s.deprecated && !isText(s.reach))
       warn(file, "reach", "missing: say how a user gets there");
     checkEntry(file, s.entry, false);
+    checkLabels(file, "appears_in", s.appears_in);
+    checkLabels(file, "audiences", s.audiences);
     checkOwners(file, s.owners);
     checkSte(file, "what", s.what);
     checkSte(file, "reach", s.reach);
@@ -5289,6 +5325,8 @@ function validate(map2, options = {}) {
           if (!zoneIds.has(z))
             err(file, "zones", `unknown zone "${z}"`);
     }
+    checkLabels(file, "appears_in", f.appears_in);
+    checkLabels(file, "audiences", f.audiences);
     checkOwners(file, f.owners);
     checkSte(file, "what", f.what);
     checkSte(file, "reach", f.reach);
@@ -5563,6 +5601,12 @@ function formatPack(map2, pack3) {
     lines.push(`Reach: ${f.reach ?? "not recorded"}`);
     lines.push(`Entry: ${(f.entry ?? []).join(", ") || "not recorded"}`);
     lines.push(`Zones: ${pack3.zones.map((z) => `${z.id} (${z.paths.join(", ")})`).join("; ") || "none"}`);
+    const apps = labelsFor(map2, f, "appears_in");
+    const audiences = labelsFor(map2, f, "audiences");
+    if (apps.length)
+      lines.push(`Appears in: ${apps.map((l) => l.title).join(", ")}`);
+    if (audiences.length)
+      lines.push(`Seen by: ${audiences.map((l) => l.title).join(", ")}`);
   } else if (pack3.type === "surface") {
     const s = pack3.surface;
     lines.push(`# ${s.title} (surface:${s.id})${s.deprecated ? " [deprecated]" : ""}`);

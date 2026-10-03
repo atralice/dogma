@@ -14,12 +14,22 @@ export interface Person {
   github?: string;
 }
 
+/** A named group the map refers to by id: an app (`web`, `admin`) or an audience (`trainer`). */
+export interface Label {
+  id: string;
+  title: string;
+}
+
 export interface AppMapConfig {
   schema_version: number;
   name: string;
   github?: string | null;
   description?: string;
   people?: Person[];
+  /** The apps or clients the product has, e.g. web, admin, mobile, cli. */
+  apps?: Label[];
+  /** The kinds of users who see the product, e.g. trainer, athlete, admin. Not the people who decide. */
+  audiences?: Label[];
 }
 
 /** A product area a user enters. Surfaces group features. */
@@ -31,6 +41,10 @@ export interface Surface {
   reach?: string;
   /** Repo-relative files or directories where the surface starts in code. */
   entry?: string[];
+  /** App ids from `apps` in appmap.yaml. */
+  appears_in?: string[];
+  /** Audience ids from `audiences` in appmap.yaml. */
+  audiences?: string[];
   owners?: string[];
   /** Being phased out. Hidden from views, kept for agents. */
   deprecated?: boolean;
@@ -47,6 +61,10 @@ export interface Feature {
   /** Repo-relative files or directories where the feature starts in code. Required unless deprecated. */
   entry?: string[];
   zones?: string[];
+  /** App ids. Defaults to the surface's. */
+  appears_in?: string[];
+  /** Audience ids. Defaults to the surface's. */
+  audiences?: string[];
   owners?: string[];
   deprecated?: boolean;
 }

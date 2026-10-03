@@ -35,11 +35,19 @@ github: atralice/gb
 people:
   - { id: antonio, name: Antonio, role: Developer }
   - { id: agos, name: Agos, role: Owner }
+apps:
+  - { id: web, title: Web app }
+  - { id: admin, title: Admin app }
+audiences:
+  - { id: trainer, title: Trainers }
+  - { id: athlete, title: Athletes }
 `,
   '.map/surfaces/trainer.yaml': `id: trainer
 title: Trainer
 what: The app for trainers.
 reach: Sign in as a trainer.
+appears_in: [web]
+audiences: [trainer]
 `,
   '.map/features/payments.yaml': `id: payments
 surface: trainer
@@ -56,6 +64,7 @@ title: Roster
 what: Trainers see their athletes.
 reach: Trainer app, then Roster.
 entry: [src/app/trainer/roster/page.tsx]
+audiences: [trainer, athlete]
 `,
   '.map/features/old-export.yaml': `id: old-export
 surface: trainer
@@ -253,6 +262,14 @@ test('validate - credential-like values fail; variable names pass', async () => 
   assert.ok(!has(result.errors, '"DATABASE_URL"'));
 });
 
+test('validate - apps and audiences must be declared in appmap.yaml', async () => {
+  const result = await validate(
+    variant({ '.map/surfaces/trainer.yaml': 'id: trainer\ntitle: Trainer\nwhat: For trainers.\nreach: Sign in.\nappears_in: [mobile]\naudiences: [Trainer]\n' })
+  );
+  assert.ok(has(result.errors, 'trainer.yaml [appears_in]: unknown app "mobile" (add it to apps in appmap.yaml)'));
+  assert.ok(has(result.errors, 'trainer.yaml [audiences]: unknown audience "Trainer"'));
+});
+
 test('validate - long sentences get an STE warning', async () => {
   const long = Array.from({ length: 30 }, (_, i) => `word${i}`).join(' ') + '.';
   const result = await validate(variant({ '.map/surfaces/trainer.yaml': `id: trainer\ntitle: Trainer\nwhat: ${long}\nreach: Sign in.\n` }));
@@ -284,6 +301,8 @@ test('pack - a feature inherits control from its zone and carries everything an 
 
   const text = formatPack(map, p);
   assert.ok(text.includes('Reach: Trainer app, then Payments.'));
+  assert.ok(text.includes('Appears in: Web app'), 'a feature inherits its surface apps');
+  assert.ok(text.includes('Seen by: Trainers'));
   assert.ok(text.includes('Critical. Agos (stakeholder) decides. Stop and ask the developer before you change it.'));
   assert.ok(text.includes('zone:billing: stakeholder, marked by Agos on 2026-10-05, recorded by Antonio'));
   assert.ok(text.includes('The change alters what members see on their workout screen. (added by Agos on 2026-10-05, recorded by Antonio)'));
@@ -296,6 +315,7 @@ test('pack - a feature with no marks is the developer\'s; no owner is a normal s
   const text = formatPack(map, result as FeaturePack);
   assert.ok(text.includes('Not critical. Antonio (developer) approves from the proof.'));
   assert.ok(text.includes('Owners: no owner yet'));
+  assert.ok(text.includes('Seen by: Trainers, Athletes'), 'a feature list overrides the surface list');
 });
 
 test('pack - no target lists present parts and zones; unknown target throws', async () => {

@@ -5,4 +5,5 @@ what: Writes the AppMap block into AGENTS.md or CLAUDE.md. The block tells agent
 reach: Run `map agents --write`.
 entry: [packages/core/src/agents.ts]
 zones: [cli, core]
+audiences: [agent]
 owners: [antonio]
