@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { Button, Callout, Checkbox, CopyButton, CriticalMark, LinkButton, ModeSwitch, Panel, PanelHeader, Select, Tag, Text, TextInput } from '@appmap/ui';
-import { buildTicketPrompt, filterTickets, type PickedTicket, type Ticket, type TicketContext, type TicketFilter, type TicketPull } from '@/lib/ticket-prompt';
+import { buildTicketPrompt, filterTickets, shortTitle, type PickedTicket, type Ticket, type TicketContext, type TicketFilter, type TicketPull } from '@/lib/ticket-prompt';
 import { claudeCliLink, claudeDesktopLink, CLI_PROMPT_LIMIT, DESKTOP_PROMPT_LIMIT } from '@/lib/map-edits';
 
 interface Props {
@@ -149,9 +149,10 @@ export default function TicketsView({ owner, repo, tickets, contexts, pulls }: P
                         <a href={t.url} target="_blank" rel="noreferrer" style={{ color: 'inherit', textDecoration: 'none' }}>
                           <Text variant="data" tone="faint">#{t.number}</Text>
                         </a>{' '}
-                        {t.title}
+                        {shortTitle(t)}
                         {critical && <> <CriticalMark hideLabel /></>}
                       </Text>
+                      {t.labels.map((l) => <Tag key={l} style={{ flexShrink: 0 }}>{l}</Tag>)}
                       {pos >= 0 && <Text variant="data" tone="accent" aria-label={`Merge order ${pos + 1}`}>{pos + 1}</Text>}
                       {pull && (
                         <a href={pull.url} target="_blank" rel="noreferrer" style={{ textDecoration: 'none', flexShrink: 0 }}>
@@ -181,7 +182,7 @@ export default function TicketsView({ owner, repo, tickets, contexts, pulls }: P
                           <Text variant="data" tone="faint" style={{ width: '16px', paddingTop: '1px' }}>{i + 1}</Text>
                           <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '6px' }}>
                             <Text variant="small" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={ticket.title}>
-                              #{ticket.number} {ticket.title}
+                              #{ticket.number} {shortTitle(ticket)}
                             </Text>
                             <Checkbox label="Important" title="Plan it with the agent first, and answer its critical calls yourself" checked={important} onChange={(e) => markImportant(ticket.number, e.target.checked)} />
                           </div>
