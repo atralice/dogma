@@ -5,10 +5,14 @@ import { github } from '../github';
 const realFetch = globalThis.fetch;
 afterEach(() => { globalThis.fetch = realFetch; });
 
-/** A fetch that never answers, like GitHub during an outage, but still honors its abort signal. */
+/**
+ * A fetch that never answers, like GitHub during an outage, but still honors its abort signal.
+ * `AbortSignal.timeout` does not keep the process alive, so a ref'd timer stands in for the open socket.
+ */
 function hangingFetch() {
   globalThis.fetch = ((_url: string, init?: RequestInit) => new Promise((_resolve, reject) => {
-    init?.signal?.addEventListener('abort', () => reject(init.signal!.reason));
+    const socket = setTimeout(() => {}, 60_000);
+    init?.signal?.addEventListener('abort', () => { clearTimeout(socket); reject(init.signal!.reason); });
   })) as typeof fetch;
 }
 
