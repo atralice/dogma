@@ -10,3 +10,8 @@ proposed:
   by: claude
   at: "2026-10-03"
   why: npx from GitHub must run with no build step and no install of the monorepo.
+answer:
+  value: "yes"
+  by: antonio
+  at: "2026-10-03"
+  why: This process should be as automatic as possible, and if there are any errors we should report.

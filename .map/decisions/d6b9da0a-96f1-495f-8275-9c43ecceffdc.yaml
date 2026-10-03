@@ -7,9 +7,14 @@ question:
   criteria:
     allow: Allow the edit. CI catches the broken map.
     block: Block every edit until the map is fixed.
+    warn: Allow the edit, and warn the agent and the developer that the map is broken and critical marks are not checked.
 scope: feature:control-hook
 proposed:
   value: allow
   by: claude
   at: "2026-10-03"
   why: A broken map must not block every edit.
+answer:
+  value: warn
+  by: antonio
+  at: "2026-10-03"
