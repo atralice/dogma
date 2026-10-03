@@ -1,0 +1,14 @@
+uid: 46bf43a2-0379-4f28-ba9e-2a962df0a154
+id: D-3
+title: Map is a code index
+question:
+  type: noul
+  instructions: >-
+    Is the map only an index of the code, with no stored work status, so that a feature is present in the code or
+    deprecated?
+scope: global
+answer:
+  value: "yes"
+  by: antonio
+  at: "2026-10-02"
+  why: The map is not a work tracker. A feature is in flight when an open pull request touches its zones.

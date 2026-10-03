@@ -1,0 +1,89 @@
+# What agents and the developer can connect to. Names only, never secret values.
+# AppMap has no database: it keeps no data of its own and reads each repo's map from GitHub.
+# Every entry stays `missing` until the developer grants it (status: granted, granted_by, granted_at).
+tools:
+  - id: github
+    name: GitHub CLI
+    kind: review
+    reaches: Pull requests, reviews and comments on atralice/appmap
+    mode: read-write
+    who: agents
+    requires: [gh]
+    how: Run `gh`. It uses the login of the developer. Attach screenshots with `gh pr create --attach` or `gh pr comment --attach`.
+    status: granted
+    granted_by: antonio
+    granted_at: 2026-10-03
+  - id: pr-preview
+    name: Pull request preview
+    kind: environment
+    reaches: The web app for one pull request, on Railway environment appmap-pr-<number>
+    mode: read
+    who: agents
+    how: Open https://web-appmap-pr-<number>.up.railway.app. Pushes often do not deploy the preview, so check that the deployment has the new commit.
+    status: granted
+    granted_by: antonio
+    granted_at: 2026-10-03
+  - id: railway
+    name: Railway
+    kind: deploy
+    reaches: Railway project appmap, with the web and ui-gallery services in production and in pull request environments
+    mode: read-write
+    who: developer
+    how: Use the Railway CLI. Pull request environments often skip a deploy on push, so deploy the commit by hand.
+    requires: [railway]
+    status: granted
+    granted_by: antonio
+    granted_at: 2026-10-03
+  - id: web-screenshots
+    name: Web screenshots
+    kind: screenshot
+    reaches: Screenshots of the Product, Map, Decisions and Control pages, made from the local preview with Playwright
+    mode: read
+    who: agents
+    how: Run `npm run screenshots --workspace=@appmap/web`. It renders the preview pages and saves them to docs/screenshots. The first time, run `npx playwright install chromium`.
+    requires: [npx]
+    status: granted
+    granted_by: antonio
+    granted_at: 2026-10-03
+  - id: map-preview
+    name: Local map preview
+    kind: environment
+    reaches: The Map, Decisions and Control pages, rendered from the .map/ on disk, with no GitHub sign-in
+    mode: read
+    who: agents
+    how: Run `npm run preview:map --workspace=@appmap/web`, then serve web/.preview on port 5180 (launch config map-preview) and open http://localhost:5180.
+    requires: [python3]
+    status: granted
+    granted_by: antonio
+    granted_at: 2026-10-03
+  - id: worktree-init
+    name: Worktree setup
+    kind: setup
+    reaches: A fresh clone or worktree of this repo
+    mode: write
+    who: agents
+    how: Run `bash scripts/worktree-init.sh`. It installs, builds core and ui, rebuilds the CLI bundle, and runs map validate and map doctor.
+    requires: [node, npm]
+    status: granted
+    granted_by: antonio
+    granted_at: 2026-10-03
+  - id: railway-mcp
+    name: Railway MCP plugin
+    kind: plugin
+    reaches: Railway project appmap through the Claude Code railway plugin (logs, deployments, variables, domains)
+    mode: read-write
+    who: developer
+    how: Use the plugin's MCP tools in Claude Code. Variable values are secrets; read names only.
+    status: missing
+  - id: stylex-skill
+    name: StyleX skill
+    kind: plugin
+    reaches: The rules for StyleX styles in ui/ and in code that uses @appmap/ui
+    mode: read
+    who: agents
+    how: Claude Code loads .claude/skills/stylex when a change touches StyleX styles.
+    status: missing
+proof:
+  tests: npm run build:core && (cd cli && npm test) && npm test --workspace=@appmap/web
+  preview: pr-preview
+  screenshots: web-screenshots

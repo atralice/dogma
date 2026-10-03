@@ -1,7 +1,27 @@
-import { existsSync } from 'fs';
-import { dirname, join } from 'path';
-import { loadMap, pack as corePack, whoowns as coreWhoowns, validate as coreValidate } from '@appmap/core';
-import type { PackResult, WhoOwnsResult, ValidationResult } from '@appmap/core';
+import { execFileSync } from 'child_process';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'fs';
+import { dirname, join, relative, resolve, sep } from 'path';
+import {
+  loadMap,
+  validate as coreValidate,
+  pack as corePack,
+  index as coreIndex,
+  checkFiles,
+  deciderLabel,
+  proofTemplate,
+  agentsBlock,
+  upsertAgentsBlock,
+  DEFAULT_CLI,
+  reduceMapDecisions,
+  decisionChain,
+  findDecision,
+  decisionBrief,
+  decisionSessionPrompt,
+  assigneeFor,
+  personName,
+  toolReadiness
+} from '@appmap/core';
+import type { AppMap, CheckResult, Decision, MapIndex, Pack, ToolReadiness, ValidationResult } from '@appmap/core';
 import { NodeFSAdapter } from './fs-adapter.js';
 
 const NOT_FOUND = '.map/ directory not found (searched up from current directory)';
@@ -14,23 +34,167 @@ function findMapDir(start: string): string | null {
   }
 }
 
-async function loadNearest(cwd: string) {
+export interface Loaded {
+  map: AppMap;
+  /** The repo root: the directory that holds `.map/`. */
+  root: string;
+}
+
+export async function load(cwd: string): Promise<Loaded> {
   const mapDir = findMapDir(cwd);
   if (!mapDir) throw new Error(NOT_FOUND);
-  const fs = new NodeFSAdapter();
-  return { fs, mapDir, map: await loadMap(fs, mapDir) };
+  return { map: await loadMap(new NodeFSAdapter(), mapDir), root: dirname(mapDir) };
+}
+
+const SKIP_DIRS = new Set(['.git', 'node_modules', 'dist', '.next', 'build', 'coverage']);
+
+/**
+ * Repo-relative paths of the files on disk: tracked and untracked (not ignored), minus tracked files deleted
+ * but not committed yet, so a dead pointer fails before the commit. Walks the disk when git is not available.
+ */
+export function listFiles(root: string): string[] {
+  try {
+    const git = (...args: string[]) =>
+      execFileSync('git', ['-C', root, 'ls-files', ...args, '-z'], {
+        encoding: 'utf-8',
+        stdio: ['ignore', 'pipe', 'ignore'],
+        maxBuffer: 64 * 1024 * 1024
+      }).split('\0').filter(Boolean);
+    const deleted = new Set(git('-d'));
+    return git('-co', '--exclude-standard').filter(f => !deleted.has(f));
+  } catch {
+    const files: string[] = [];
+    const walk = (dir: string) => {
+      for (const entry of readdirSync(dir, { withFileTypes: true })) {
+        if (entry.isDirectory()) {
+          if (!SKIP_DIRS.has(entry.name)) walk(join(dir, entry.name));
+        } else files.push(relative(root, join(dir, entry.name)).split(sep).join('/'));
+      }
+    };
+    walk(root);
+    return files;
+  }
 }
 
 export async function validate(cwd: string): Promise<ValidationResult> {
-  if (!findMapDir(cwd)) return { errors: [NOT_FOUND], warnings: [] };
-  const { fs, mapDir, map } = await loadNearest(cwd);
-  return coreValidate(map, fs, mapDir);
+  if (!findMapDir(cwd)) return { errors: [NOT_FOUND], warnings: [], unmapped: [] };
+  const { map, root } = await load(cwd);
+  return coreValidate(map, { files: listFiles(root) });
 }
 
-export async function pack(cwd: string, target: string | null): Promise<PackResult> {
-  return corePack((await loadNearest(cwd)).map, target);
+export async function pack(cwd: string, target: string | null): Promise<{ map: AppMap; result: Pack | MapIndex }> {
+  const { map } = await load(cwd);
+  return { map, result: target ? corePack(map, target) : coreIndex(map) };
 }
 
-export async function whoowns(cwd: string, subject: string | null): Promise<WhoOwnsResult | WhoOwnsResult[]> {
-  return coreWhoowns((await loadNearest(cwd)).map, subject);
+/** Control for files given relative to `cwd`. */
+export async function check(cwd: string, files: string[]): Promise<{ map: AppMap; result: CheckResult }> {
+  const { map, root } = await load(cwd);
+  const rel = files.map(f => relative(root, resolve(cwd, f)).split(sep).join('/'));
+  return { map, result: checkFiles(map, rel) };
+}
+
+/** The part of a Claude Code PreToolUse hook payload that `hookDecision` reads. */
+export interface HookInput {
+  tool_input?: { file_path?: string; notebook_path?: string };
+  cwd?: string;
+}
+
+export interface HookOutput {
+  hookSpecificOutput: { hookEventName: 'PreToolUse'; permissionDecision: 'ask' | 'deny'; permissionDecisionReason: string };
+}
+
+/**
+ * The Claude Code permission decision for a file edit: `ask` puts the edit in front of the developer,
+ * `deny` blocks it, and null lets the normal permission flow decide. Files outside a mapped repo,
+ * and maps that fail to load, return null so a broken map never blocks every edit.
+ */
+export async function hookDecision(input: HookInput): Promise<HookOutput | null> {
+  const target = input.tool_input?.file_path ?? input.tool_input?.notebook_path;
+  if (!target) return null;
+  const file = resolve(input.cwd ?? process.cwd(), target);
+  const mapDir = findMapDir(dirname(file));
+  if (!mapDir) return null;
+  const root = dirname(mapDir);
+  const rel = relative(root, file).split(sep).join('/');
+  if (rel.startsWith('../')) return null;
+  const map = await loadMap(new NodeFSAdapter(), mapDir);
+  if (map.errors.some(e => e.fatal)) return null;
+
+  const { verdict, files } = checkFiles(map, [rel]);
+  if (verdict === 'go') return null;
+  const areas = files[0].control.marks.map(m => m.subject).join(', ');
+  const reason =
+    verdict === 'refuse'
+      ? `AppMap: ${rel} is in an off-limits area (${areas}). Agents do not change it. Tell the developer.`
+      : `AppMap: ${rel} is in a critical area (${areas}). ${deciderLabel(map, 'stakeholder')} decides it. Approve only if the stakeholder agreed to this change.`;
+  return {
+    hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: verdict === 'refuse' ? 'deny' : 'ask', permissionDecisionReason: reason },
+  };
+}
+
+function headCommit(root: string): string | undefined {
+  try {
+    return execFileSync('git', ['-C', root, 'rev-parse', '--short', 'HEAD'], { encoding: 'utf-8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+  } catch {
+    return undefined;
+  }
+}
+
+export async function proof(cwd: string, targets: string[], commit?: string): Promise<string> {
+  const { map, root } = await load(cwd);
+  return proofTemplate(map, targets, commit ?? headCommit(root));
+}
+
+/** The file the block goes in: the given one, else AGENTS.md or CLAUDE.md when one exists, else AGENTS.md. */
+export function agentsFile(root: string, file?: string): string {
+  if (file) return resolve(root, file);
+  const found = ['AGENTS.md', 'CLAUDE.md'].find(f => existsSync(join(root, f)));
+  return join(root, found ?? 'AGENTS.md');
+}
+
+/** Writes the block into the agents file and returns its path. */
+export async function writeAgentsBlock(cwd: string, file?: string, cli: string = DEFAULT_CLI): Promise<string> {
+  const { root } = await load(cwd);
+  const path = agentsFile(root, file);
+  const content = existsSync(path) ? readFileSync(path, 'utf-8') : '';
+  writeFileSync(path, upsertAgentsBlock(content, agentsBlock(cli)));
+  return path;
+}
+
+/** Current decisions, or the chain of one decision. */
+export async function decisions(cwd: string, id: string | null): Promise<{ map: AppMap; current: Decision[]; chain?: Decision[] }> {
+  const { map } = await load(cwd);
+  const log = reduceMapDecisions(map);
+  if (!id) return { map, current: log.current };
+  const found = findDecision(log, id);
+  if (!found) throw new Error(`Not found: decision ${id}. Run \`map decisions\` to list them.`);
+  return { map, current: log.current, chain: decisionChain(log, found.uid) };
+}
+
+function commandExists(name: string): boolean {
+  try {
+    execFileSync(process.platform === 'win32' ? 'where' : 'which', [name], { stdio: 'ignore' });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Which catalog tools are ready here: granted, commands on the PATH, env vars set (presence only). */
+export async function doctor(cwd: string): Promise<ToolReadiness[]> {
+  const { map } = await load(cwd);
+  return toolReadiness(map, name => Boolean(process.env[name]), commandExists);
+}
+
+/** A decision-session prompt for the open questions, optionally only those waiting for one person. */
+export async function decisionPrompt(cwd: string, forPerson?: string): Promise<string> {
+  const { map } = await load(cwd);
+  const open = reduceMapDecisions(map).current.filter(d => !d.answer && (!forPerson || assigneeFor(map, d) === forPerson));
+  if (open.length === 0) return forPerson ? `No open questions wait for ${forPerson}.` : 'No open questions.';
+  const name = (id?: string) => personName(map, id);
+  const num = (id: string) => Number(id.slice(2));
+  const briefs = open.sort((a, b) => num(a.id) - num(b.id)).map(d => decisionBrief(d, name));
+  const person = forPerson ? { id: forPerson, name: name(forPerson) } : { name: 'the developer' };
+  return decisionSessionPrompt(map.config.github ?? map.config.name, briefs, person, new Date().toISOString().slice(0, 10));
 }

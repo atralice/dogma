@@ -396,6 +396,10 @@ AppMap reads merged PRs and commits and attaches each to the parts and zones it 
 - Client self-serve install.
 - Slack or email notifications.
 - Importing from Notion, Confluence or Slack.
+- **Local companion: connect the web app to the developer's own agent harness** (idea, Antonio, 2026-10-03). Today the web app hands work to an agent one way: a deep link or a copied prompt, and the page never sees the result. With the companion, the page sends work (decide open questions, apply map edits, grant a tool) straight to the developer's machine and shows the result.
+  - **How:** one command in the repo (for example `map connect`) starts a small server on localhost. The web app detects it and shows "Connected to your harness"; without it, the page falls back to deep links and Copy prompt.
+  - **Harness side:** join the open Claude Code session through an MCP channel (a research preview in Claude Code), or start sessions with the Claude Agent SDK, or reach other harnesses through ACP (Agent Client Protocol).
+  - **Constraints:** the server must allow the AppMap origin under the browser's private-network rules, accept only the AppMap origin, and pair once with a code the developer confirms in the terminal. The web app still never writes to the repo: the local agent does, under the developer's control and the control hook.
 
 ## 10. Site versus what's built
 

@@ -1,8 +1,3 @@
 id: docs
-kind: package
 title: Documentation
-paths:
-  - docs/**
-  - SPEC.md
-  - README.md
-deps: []
+paths: [docs/**, README.md]

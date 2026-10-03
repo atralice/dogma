@@ -1,0 +1,3 @@
+id: dev-setup
+title: Developer setup
+paths: [scripts/**, .claude/settings.json, .claude/launch.json, AGENTS.md, CLAUDE.md]

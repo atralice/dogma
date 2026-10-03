@@ -1,520 +1,337 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert';
-import type { AppMap, Feature, Surface, Zone, Decision } from '@appmap/core';
-import {
-  displayStatus,
-  buildGlance,
-  buildSurfaceView,
-  buildFeatureView,
-  buildZoneView,
-  type DisplayStatus,
-} from '../glance';
+import type { AppMap, Control, Decision, Feature, Surface, Zone } from '@appmap/core';
+import { buildDecisionsView, buildGlance, buildSurfaceView, buildFeatureView, buildZoneView, buildControlView } from '../glance';
 
-const baseConfig = { schema_version: 3, name: 'TestApp', github: 'test/repo', modes: [], description: 'A test app' };
+/** A yes/no decision; `answer` adds an answer by `by` on `at`. */
+const dq = (n: number, scope: string, extra: Partial<Decision> = {}): Decision => ({
+  uid: `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`,
+  id: `D-${n}`,
+  title: `Decision ${n}`,
+  question: { type: 'noul', instructions: `Is ${n} on?` },
+  scope,
+  ...extra,
+});
 
-const createFeature = (id: string, surface: string, status: Feature['status'], title: string = id): Feature => ({
+
+const makeMap = (partial: Partial<AppMap> = {}): AppMap => ({
+  config: {
+    schema_version: 4,
+    name: 'TestApp',
+    github: 'test/repo',
+    description: 'A test app',
+    people: [
+      { id: 'toni', name: 'Toni', role: 'Developer' },
+      { id: 'agos', name: 'Agos', role: 'Head of Payments' },
+    ],
+  },
+  surfaces: [],
+  features: [],
+  zones: [],
+  decisions: [],
+  control: {},
+  tools: {},
+  raw: [],
+  errors: [],
+  ...partial,
+});
+
+const createFeature = (id: string, surface: string, title: string = id, extra: Partial<Feature> = {}): Feature => ({
   id,
   surface,
   title,
   what: `What is ${id}`,
-  status,
-  owners: ['alice'],
+  reach: `Open ${id}`,
+  entry: [`src/${id}`],
+  ...extra,
 });
 
-const createSurface = (id: string, title: string = id, status?: Surface['status']): Surface => ({
+const createSurface = (id: string, title: string = id, extra: Partial<Surface> = {}): Surface => ({
   id,
   title,
   what: `What is ${id}`,
-  owners: ['bob'],
-  status,
+  ...extra,
 });
 
-const createZone = (id: string, title: string = id): Zone => ({
-  id,
-  kind: 'service',
-  title,
-  paths: [`src/${id}`],
-});
+const createZone = (id: string, title: string = id): Zone => ({ id, title, paths: [`src/${id}/**`] });
 
-describe('displayStatus', () => {
-  test('building => in-flight', () => {
-    assert.strictEqual(displayStatus('building'), 'in-flight');
-  });
+const files = <T extends { id: string }>(dir: string, items: T[]) => items.map(data => ({ file: `${dir}/${data.id}.yaml`, data }));
 
-  test('shipped => shipped', () => {
-    assert.strictEqual(displayStatus('shipped'), 'shipped');
-  });
-
-  test('candidate => parked', () => {
-    assert.strictEqual(displayStatus('candidate'), 'parked');
-  });
-
-  test('deprecated => null', () => {
-    assert.strictEqual(displayStatus('deprecated'), null);
-  });
-
-  test('unknown status => parked with warning', () => {
-    const warnings: string[] = [];
-    assert.strictEqual(displayStatus('unknown' as any, warnings), 'parked');
-    assert.strictEqual(warnings.length, 1);
-    assert.match(warnings[0], /Unknown status "unknown"/);
-  });
+const mark = (subject: string, decides: 'stakeholder' | 'developer' | 'off-limits' = 'stakeholder') => ({
+  subject,
+  decides,
+  by: 'agos',
+  at: '2026-10-05',
 });
 
 describe('buildGlance', () => {
   test('includes name and description', () => {
-    const map: AppMap = {
-      config: baseConfig,
-      surfaces: [],
-      features: [],
-      zones: [],
-      decisions: [],
-      ownership: [],
-      criticality: [],
-      errors: [],
-    };
-    const glance = buildGlance(map, []);
+    const glance = buildGlance(makeMap(), []);
     assert.strictEqual(glance.name, 'TestApp');
     assert.strictEqual(glance.description, 'A test app');
   });
 
-  test('counts exclude deprecated features', () => {
-    const map: AppMap = {
-      config: baseConfig,
-      surfaces: [
-        { file: 's/a.yaml', data: createSurface('a', 'Surface A') },
-      ],
-      features: [
-        { file: 'f/1.yaml', data: createFeature('1', 'a', 'shipped') },
-        { file: 'f/2.yaml', data: createFeature('2', 'a', 'building') },
-        { file: 'f/3.yaml', data: createFeature('3', 'a', 'candidate') },
-        { file: 'f/4.yaml', data: createFeature('4', 'a', 'deprecated') },
-      ],
-      zones: [],
-      decisions: [],
-      ownership: [],
-      criticality: [],
-      errors: [],
-    };
+  test('counts present parts and zones; deprecated items are hidden', () => {
+    const map = makeMap({
+      surfaces: files('surfaces', [createSurface('a', 'Active'), createSurface('d', 'Old', { deprecated: true })]),
+      features: files('features', [
+        createFeature('1', 'a'),
+        createFeature('2', 'a'),
+        createFeature('3', 'a', '3', { deprecated: true }),
+        createFeature('4', 'd'),
+      ]),
+      zones: files('zones', [createZone('api'), createZone('db')]),
+    });
     const glance = buildGlance(map, []);
-    assert.strictEqual(glance.totals.features, 3);
-    assert.strictEqual(glance.totals.shipped, 1);
-    assert.strictEqual(glance.totals.inFlight, 1);
-    assert.strictEqual(glance.totals.parked, 1);
-    assert.strictEqual(glance.totals.deprecatedHidden, 1);
-  });
-
-  test('deprecated surfaces are hidden and their features excluded from totals', () => {
-    const map: AppMap = {
-      config: baseConfig,
-      surfaces: [
-        { file: 's/a.yaml', data: createSurface('a', 'Active') },
-        { file: 's/d.yaml', data: createSurface('d', 'Deprecated', 'deprecated') },
-      ],
-      features: [
-        { file: 'f/1.yaml', data: createFeature('1', 'a', 'shipped', 'Active Feature') },
-        { file: 'f/2.yaml', data: createFeature('2', 'd', 'shipped', 'Hidden Feature') },
-        { file: 'f/3.yaml', data: createFeature('3', 'd', 'building', 'In Flight Hidden') },
-      ],
-      zones: [],
-      decisions: [],
-      ownership: [],
-      criticality: [],
-      errors: [],
-    };
-    const glance = buildGlance(map, []);
-    // Surfaces: only active surface is counted
     assert.strictEqual(glance.totals.surfaces, 1);
-    assert.strictEqual(glance.surfaces.length, 1);
-    assert.strictEqual(glance.surfaces[0].id, 'a');
-    // Features: only feature on active surface is counted
-    assert.strictEqual(glance.totals.features, 1);
-    assert.strictEqual(glance.totals.shipped, 1);
-    assert.strictEqual(glance.totals.inFlight, 0);
+    assert.strictEqual(glance.totals.features, 2);
+    assert.strictEqual(glance.totals.zones, 2);
     assert.strictEqual(glance.totals.deprecatedHidden, 2);
-    // In-flight list should not include feature on deprecated surface
-    assert.strictEqual(glance.inFlight.length, 0);
+    assert.deepStrictEqual(glance.surfaces.map(s => s.id), ['a']);
   });
 
-  test('in-flight list contains only building features', () => {
-    const map: AppMap = {
-      config: baseConfig,
-      surfaces: [
-        { file: 's/a.yaml', data: createSurface('a', 'Surface A') },
-      ],
-      features: [
-        { file: 'f/1.yaml', data: createFeature('1', 'a', 'building', 'Feature One') },
-        { file: 'f/2.yaml', data: createFeature('2', 'a', 'shipped', 'Feature Two') },
-        { file: 'f/3.yaml', data: createFeature('3', 'a', 'building', 'Feature Three') },
-      ],
-      zones: [],
-      decisions: [],
-      ownership: [],
-      criticality: [],
-      errors: [],
+  test('critical counts marks on present items; decisions are counted', () => {
+    const control: Control = {
+      developer: 'toni',
+      stakeholder: 'agos',
+      critical: [mark('surface:a'), mark('zone:api', 'off-limits'), mark('feature:gone')],
     };
+    const decisions: Decision[] = [dq(1, 'global', { answer: { value: 'yes', by: 'agos', at: '2026-10-05' } })];
+    const map = makeMap({
+      surfaces: files('surfaces', [createSurface('a')]),
+      features: files('features', [createFeature('1', 'a'), createFeature('gone', 'a', 'gone', { deprecated: true })]),
+      zones: files('zones', [createZone('api')]),
+      decisions: files('decisions', decisions),
+      control,
+    });
     const glance = buildGlance(map, []);
-    assert.strictEqual(glance.inFlight.length, 2);
-    assert.strictEqual(glance.inFlight[0].title, 'Feature One');
-    assert.strictEqual(glance.inFlight[1].title, 'Feature Three');
+    assert.strictEqual(glance.totals.critical, 2);
+    assert.strictEqual(glance.totals.decisions, 1);
+    assert.strictEqual(glance.surfaces[0].critical, true);
+    // A feature inherits its surface's mark.
+    assert.strictEqual(glance.surfaces[0].features[0].critical, true);
   });
 
-  test('features are sorted: in-flight, shipped, parked, then alphabetically', () => {
-    const map: AppMap = {
-      config: baseConfig,
-      surfaces: [
-        { file: 's/a.yaml', data: createSurface('a', 'Surface A') },
-      ],
-      features: [
-        { file: 'f/1.yaml', data: createFeature('1', 'a', 'candidate', 'Zebra') },
-        { file: 'f/2.yaml', data: createFeature('2', 'a', 'shipped', 'Apple') },
-        { file: 'f/3.yaml', data: createFeature('3', 'a', 'building', 'Banana') },
-        { file: 'f/4.yaml', data: createFeature('4', 'a', 'shipped', 'Cherry') },
-        { file: 'f/5.yaml', data: createFeature('5', 'a', 'building', 'Avocado') },
-      ],
-      zones: [],
-      decisions: [],
-      ownership: [],
-      criticality: [],
-      errors: [],
-    };
+  test('surfaces sort by feature count, features by title', () => {
+    const map = makeMap({
+      surfaces: files('surfaces', [createSurface('a', 'Small'), createSurface('b', 'Big')]),
+      features: files('features', [
+        createFeature('1', 'a', 'Only'),
+        createFeature('2', 'b', 'Zebra'),
+        createFeature('3', 'b', 'Apple'),
+      ]),
+    });
     const glance = buildGlance(map, []);
-    const surface = glance.surfaces[0];
-    const titles = surface.features.map(f => f.title);
-    // in-flight first (Avocado, Banana), then shipped (Apple, Cherry), then parked (Zebra)
-    assert.deepStrictEqual(titles, ['Avocado', 'Banana', 'Apple', 'Cherry', 'Zebra']);
+    assert.deepStrictEqual(glance.surfaces.map(s => s.title), ['Big', 'Small']);
+    assert.deepStrictEqual(glance.surfaces[0].features.map(f => f.title), ['Apple', 'Zebra']);
   });
 
-  test('surface counts add up to repo totals', () => {
-    const map: AppMap = {
-      config: baseConfig,
-      surfaces: [
-        { file: 's/a.yaml', data: createSurface('a', 'Surface A') },
-        { file: 's/b.yaml', data: createSurface('b', 'Surface B') },
-      ],
-      features: [
-        { file: 'f/1.yaml', data: createFeature('1', 'a', 'shipped') },
-        { file: 'f/2.yaml', data: createFeature('2', 'a', 'building') },
-        { file: 'f/3.yaml', data: createFeature('3', 'b', 'candidate') },
-        { file: 'f/4.yaml', data: createFeature('4', 'b', 'shipped') },
-      ],
-      zones: [],
-      decisions: [],
-      ownership: [],
-      criticality: [],
-      errors: [],
-    };
-    const glance = buildGlance(map, []);
-    
-    const surfaceTotals = glance.surfaces.reduce((acc, s) => ({
-      total: acc.total + s.counts.total,
-      shipped: acc.shipped + s.counts.shipped,
-      inFlight: acc.inFlight + s.counts.inFlight,
-      parked: acc.parked + s.counts.parked,
-    }), { total: 0, shipped: 0, inFlight: 0, parked: 0 });
-    
-    assert.strictEqual(surfaceTotals.total, glance.totals.features);
-    assert.strictEqual(surfaceTotals.shipped, glance.totals.shipped);
-    assert.strictEqual(surfaceTotals.inFlight, glance.totals.inFlight);
-    assert.strictEqual(surfaceTotals.parked, glance.totals.parked);
-  });
-
-  test('merges load warnings and view warnings', () => {
-    const map: AppMap = {
-      config: baseConfig,
-      surfaces: [
-        { file: 's/a.yaml', data: createSurface('a', 'Surface A') },
-      ],
-      features: [
-        { file: 'f/1.yaml', data: createFeature('1', 'a', 'unknown' as any) },
-      ],
-      zones: [],
-      decisions: [],
-      ownership: [],
-      criticality: [],
-      errors: [],
-    };
-    const glance = buildGlance(map, ['load warning']);
-    assert.strictEqual(glance.warnings.length, 2);
-    assert.strictEqual(glance.warnings[0], 'load warning');
-    assert.match(glance.warnings[1], /Unknown status/);
+  test('passes load warnings through', () => {
+    const glance = buildGlance(makeMap(), ['load warning']);
+    assert.deepStrictEqual(glance.warnings, ['load warning']);
   });
 });
 
 describe('buildSurfaceView', () => {
-  test('returns null for deprecated surface', () => {
-    const map: AppMap = {
-      config: baseConfig,
-      surfaces: [
-        { file: 's/d.yaml', data: createSurface('d', 'Deprecated', 'deprecated') },
-      ],
-      features: [],
-      zones: [],
-      decisions: [],
-      ownership: [],
-      criticality: [],
-      errors: [],
-    };
-    const view = buildSurfaceView(map, 'd', [], []);
-    assert.strictEqual(view, null);
+  test('returns null for a deprecated or unknown surface', () => {
+    const map = makeMap({ surfaces: files('surfaces', [createSurface('d', 'Old', { deprecated: true })]) });
+    assert.strictEqual(buildSurfaceView(map, 'd'), null);
+    assert.strictEqual(buildSurfaceView(map, 'nope'), null);
   });
 
-  test('empty surface has zero features', () => {
-    const map: AppMap = {
-      config: baseConfig,
-      surfaces: [
-        { file: 's/empty.yaml', data: createSurface('empty', 'Empty Surface') },
-      ],
-      features: [],
-      zones: [],
-      decisions: [],
-      ownership: [],
-      criticality: [],
-      errors: [],
-    };
-    const view = buildSurfaceView(map, 'empty', [], []);
-    assert.strictEqual(view!.features.length, 0);
-    assert.strictEqual(view!.title, 'Empty Surface');
-  });
-
-  test('includes criticality', () => {
-    const map: AppMap = {
-      config: baseConfig,
-      surfaces: [
-        { file: 's/a.yaml', data: createSurface('a', 'Surface A') },
-      ],
-      features: [
-        { file: 'f/1.yaml', data: createFeature('1', 'a', 'shipped') },
-      ],
-      zones: [],
-      decisions: [],
-      ownership: [],
-      criticality: [
-        { subject: 'feature:1', level: 'critical' },
-      ],
-      errors: [],
-    };
-    const view = buildSurfaceView(map, 'a', map.criticality, map.ownership);
-    assert.strictEqual(view!.features[0].criticality, 'critical');
-  });
-
-  test('resolves feature owners from ownership.yaml with fallback', () => {
-    const map: AppMap = {
-      config: baseConfig,
-      surfaces: [
-        { file: 's/a.yaml', data: createSurface('a', 'Surface A') },
-      ],
-      features: [
-        { file: 'f/1.yaml', data: createFeature('1', 'a', 'shipped') },
-        { file: 'f/2.yaml', data: createFeature('2', 'a', 'building') },
-      ],
-      zones: [],
-      decisions: [],
-      ownership: [
-        { subject: 'feature:1', owners: ['bob', 'charlie'] },
-      ],
-      criticality: [],
-      errors: [],
-    };
-    const view = buildSurfaceView(map, 'a', map.criticality, map.ownership);
-    assert.deepStrictEqual(view!.features.find(f => f.id === '1')!.owners, ['bob', 'charlie']);
-    assert.deepStrictEqual(view!.features.find(f => f.id === '2')!.owners, ['alice']);
+  test('shows reach, owner names and control; a missing owner is empty', () => {
+    const map = makeMap({
+      surfaces: files('surfaces', [createSurface('a', 'Payments', { reach: 'Trainer app, then Payments', owners: ['agos'] })]),
+      features: files('features', [
+        createFeature('1', 'a', 'Refunds', { owners: ['toni', 'ghost'] }),
+        createFeature('2', 'a', 'Invoices', { reach: undefined }),
+      ]),
+      control: { developer: 'toni', stakeholder: 'agos', critical: [mark('feature:1')] },
+    });
+    const view = buildSurfaceView(map, 'a')!;
+    assert.strictEqual(view.reach, 'Trainer app, then Payments');
+    assert.deepStrictEqual(view.owners, ['Agos']);
+    assert.strictEqual(view.control.critical, false);
+    assert.match(view.control.line, /^Not critical\./);
+    const refunds = view.features.find(f => f.id === '1')!;
+    // Unknown person ids fall back to the id.
+    assert.deepStrictEqual(refunds.owners, ['Toni', 'ghost']);
+    assert.strictEqual(refunds.critical, true);
+    const invoices = view.features.find(f => f.id === '2')!;
+    assert.deepStrictEqual(invoices.owners, []);
+    assert.strictEqual(invoices.reach, undefined);
   });
 });
 
 describe('buildFeatureView', () => {
-  test('returns null for deprecated feature', () => {
-    const map: AppMap = {
-      config: baseConfig,
-      surfaces: [],
-      features: [
-        { file: 'f/d.yaml', data: createFeature('d', 'a', 'deprecated') },
-      ],
-      zones: [],
-      decisions: [],
-      ownership: [],
-      criticality: [],
-      errors: [],
-    };
-    const view = buildFeatureView(map, 'd', [], [], []);
-    assert.strictEqual(view, null);
+  test('returns null for a deprecated feature or one on a deprecated surface', () => {
+    const map = makeMap({
+      surfaces: files('surfaces', [createSurface('a'), createSurface('d', 'Old', { deprecated: true })]),
+      features: files('features', [createFeature('x', 'a', 'x', { deprecated: true }), createFeature('y', 'd')]),
+    });
+    assert.strictEqual(buildFeatureView(map, 'x'), null);
+    assert.strictEqual(buildFeatureView(map, 'y'), null);
   });
 
-  test('includes zones with titles', () => {
-    const map: AppMap = {
-      config: baseConfig,
-      surfaces: [
-        { file: 's/a.yaml', data: createSurface('a', 'Surface A') },
-      ],
-      features: [
-        { file: 'f/1.yaml', data: { ...createFeature('1', 'a', 'shipped'), zones: ['api', 'db'] } },
-      ],
-      zones: [
-        { file: 'z/api.yaml', data: createZone('api', 'API Service') },
-        { file: 'z/db.yaml', data: createZone('db', 'Database') },
-      ],
-      decisions: [],
-      ownership: [],
-      criticality: [],
-      errors: [],
-    };
-    const view = buildFeatureView(map, '1', [], [], []);
-    assert.strictEqual(view!.zones.length, 2);
-    assert.strictEqual(view!.zones[0].title, 'API Service');
-    assert.strictEqual(view!.zones[1].title, 'Database');
+  test('includes reach, entry, zones with titles and control', () => {
+    const map = makeMap({
+      surfaces: files('surfaces', [createSurface('a', 'Surface A')]),
+      features: files('features', [createFeature('1', 'a', 'One', { zones: ['api', 'db'], entry: ['src/one', 'src/one.ts'] })]),
+      zones: files('zones', [createZone('api', 'API Service'), createZone('db', 'Database')]),
+      control: { developer: 'toni', stakeholder: 'agos', critical: [mark('zone:db')] },
+    });
+    const view = buildFeatureView(map, '1')!;
+    assert.strictEqual(view.reach, 'Open 1');
+    assert.deepStrictEqual(view.entry, ['src/one', 'src/one.ts']);
+    assert.deepStrictEqual(view.zones, [{ id: 'api', title: 'API Service' }, { id: 'db', title: 'Database' }]);
+    assert.strictEqual(view.surfaceTitle, 'Surface A');
+    assert.strictEqual(view.control.critical, true);
+    assert.match(view.control.line, /Agos \(stakeholder\) decides/);
+    assert.deepStrictEqual(view.owners, []);
   });
 
-  test('filters decisions by feature subject', () => {
+  test('shows decisions scoped to the feature, its surface or its zones', () => {
     const decisions: Decision[] = [
-      {
-        id: 'd1',
-        subjects: ['feature:1', 'zone:api'],
-        status: 'confirmed',
-        chosen: 'REST',
-        rejected: 'GraphQL',
-        why_chosen: 'Simpler',
-        why_rejected: 'Too complex',
-      },
-      {
-        id: 'd2',
-        subjects: ['feature:2'],
-        status: 'confirmed',
-        chosen: 'SQL',
-        rejected: 'NoSQL',
-        why_chosen: 'ACID',
-        why_rejected: 'Eventual consistency',
-      },
+      dq(1, 'feature:1', { answer: { value: 'yes', by: 'agos', at: '2026-10-05', why: 'Fewer support tickets.' } }),
+      dq(2, 'zone:api', { answer: { value: 'no', by: 'agos', at: '2026-10-06', recorded_by: 'toni' } }),
+      dq(3, 'feature:2', { answer: { value: 'yes', by: 'agos', at: '2026-10-06' } }),
+      dq(4, 'global', { answer: { value: 'yes', by: 'agos', at: '2026-10-06' } }),
     ];
-    const map: AppMap = {
-      config: baseConfig,
-      surfaces: [
-        { file: 's/a.yaml', data: createSurface('a', 'Surface A') },
-      ],
-      features: [
-        { file: 'f/1.yaml', data: createFeature('1', 'a', 'shipped') },
-      ],
-      zones: [],
-      decisions: decisions.map((d, i) => ({ file: `d/${i}.yaml`, data: d })),
-      ownership: [],
-      criticality: [],
-      errors: [],
-    };
-    const view = buildFeatureView(map, '1', [], [], decisions);
-    assert.strictEqual(view!.decisions.length, 1);
-    assert.strictEqual(view!.decisions[0].id, 'd1');
-  });
-
-  test('resolves owners from ownership.yaml', () => {
-    const map: AppMap = {
-      config: baseConfig,
-      surfaces: [
-        { file: 's/a.yaml', data: createSurface('a', 'Surface A') },
-      ],
-      features: [
-        { file: 'f/1.yaml', data: createFeature('1', 'a', 'shipped') },
-      ],
-      zones: [],
-      decisions: [],
-      ownership: [
-        { subject: 'feature:1', owners: ['bob', 'charlie'] },
-      ],
-      criticality: [],
-      errors: [],
-    };
-    const view = buildFeatureView(map, '1', map.ownership, [], []);
-    assert.deepStrictEqual(view!.owners, ['bob', 'charlie']);
-  });
-
-  test('falls back to feature file owners when not in ownership.yaml', () => {
-    const map: AppMap = {
-      config: baseConfig,
-      surfaces: [
-        { file: 's/a.yaml', data: createSurface('a', 'Surface A') },
-      ],
-      features: [
-        { file: 'f/1.yaml', data: createFeature('1', 'a', 'shipped') },
-      ],
-      zones: [],
-      decisions: [],
-      ownership: [],
-      criticality: [],
-      errors: [],
-    };
-    const view = buildFeatureView(map, '1', [], [], []);
-    assert.deepStrictEqual(view!.owners, ['alice']);
+    const map = makeMap({
+      surfaces: files('surfaces', [createSurface('a')]),
+      features: files('features', [createFeature('1', 'a', 'One', { zones: ['api'] }), createFeature('2', 'a')]),
+      zones: files('zones', [createZone('api')]),
+      decisions: files('decisions', decisions),
+    });
+    const view = buildFeatureView(map, '1')!;
+    assert.deepStrictEqual(view.decisions.map(d => d.id), ['D-1', 'D-2']);
+    assert.strictEqual(view.decisions[0].answer?.why, 'Fewer support tickets.');
+    assert.strictEqual(view.decisions[0].answer?.label, 'Yes');
+    assert.strictEqual(view.decisions[1].answer?.label, 'No');
+    assert.strictEqual(view.decisions[1].answer?.byline, 'Agos on 2026-10-06, recorded by Toni');
   });
 });
 
 describe('buildZoneView', () => {
-  test('lists features using the zone', () => {
-    const map: AppMap = {
-      config: baseConfig,
-      surfaces: [
-        { file: 's/a.yaml', data: createSurface('a', 'Surface A') },
-      ],
-      features: [
-        { file: 'f/1.yaml', data: { ...createFeature('1', 'a', 'shipped', 'Feature One'), zones: ['api'] } },
-        { file: 'f/2.yaml', data: { ...createFeature('2', 'a', 'building', 'Feature Two'), zones: ['api', 'db'] } },
-        { file: 'f/3.yaml', data: { ...createFeature('3', 'a', 'shipped', 'Feature Three'), zones: ['db'] } },
-      ],
-      zones: [
-        { file: 'z/api.yaml', data: createZone('api', 'API Service') },
-      ],
-      decisions: [],
-      ownership: [],
-      criticality: [],
-      errors: [],
-    };
-    const view = buildZoneView(map, 'api');
-    assert.strictEqual(view!.usedByFeatures.length, 2);
-    assert.strictEqual(view!.usedByFeatures[0].title, 'Feature One');
-    assert.strictEqual(view!.usedByFeatures[1].title, 'Feature Two');
+  test('lists present features using the zone, without kind', () => {
+    const map = makeMap({
+      surfaces: files('surfaces', [createSurface('a', 'Surface A'), createSurface('d', 'Old', { deprecated: true })]),
+      features: files('features', [
+        createFeature('1', 'a', 'Feature One', { zones: ['api'] }),
+        createFeature('2', 'a', 'Feature Two', { zones: ['api', 'db'] }),
+        createFeature('3', 'a', 'Feature Three', { zones: ['db'] }),
+        createFeature('4', 'a', 'Deprecated', { zones: ['api'], deprecated: true }),
+        createFeature('5', 'd', 'On old surface', { zones: ['api'] }),
+      ]),
+      zones: files('zones', [createZone('api', 'API Service')]),
+    });
+    const view = buildZoneView(map, 'api')!;
+    assert.deepStrictEqual(view.usedByFeatures.map(f => f.title), ['Feature One', 'Feature Two']);
+    assert.strictEqual(view.usedByFeatures[0].surfaceTitle, 'Surface A');
+    assert.deepStrictEqual(view.paths, ['src/api/**']);
+    assert.ok(!('kind' in view));
+  });
+});
+
+describe('buildControlView', () => {
+  test('names people, marks, always-ask defaults and tools without values', () => {
+    const map = makeMap({
+      surfaces: files('surfaces', [createSurface('pay', 'Payments')]),
+      control: {
+        developer: 'toni',
+        stakeholder: 'agos',
+        critical: [{ ...mark('surface:pay'), recorded_by: 'toni' }, mark('zone:secrets', 'off-limits')],
+        always_ask: [{ id: 'emails', text: 'The change sends email to users.', by: 'agos', at: '2026-10-05' }],
+      },
+      tools: {
+        tools: [
+          { id: 'db', name: 'Staging DB', kind: 'database', reaches: 'staging data', mode: 'read', who: 'agents', how: 'psql $DATABASE_URL', env: ['DATABASE_URL'], status: 'granted' },
+          { id: 'deploy', name: 'Deploy', kind: 'deploy', reaches: 'production', mode: 'write', who: 'developer', how: 'railway up', status: 'missing' },
+        ],
+      },
+    });
+    const view = buildControlView(map);
+    assert.deepStrictEqual(view.developer, { name: 'Toni', role: 'Developer' });
+    assert.deepStrictEqual(view.stakeholder, { name: 'Agos', role: 'Head of Payments' });
+
+    assert.deepStrictEqual(view.critical[0], {
+      subject: 'surface:pay',
+      title: 'Payments',
+      decides: 'Agos (stakeholder)',
+      attribution: 'by Agos on 2026-10-05, recorded by Toni',
+    });
+    assert.strictEqual(view.critical[1].decides, 'nobody: off limits to agents');
+
+    assert.strictEqual(view.alwaysAsk.filter(a => a.isDefault).length, 3);
+    const own = view.alwaysAsk.find(a => a.id === 'emails')!;
+    assert.strictEqual(own.isDefault, false);
+    assert.strictEqual(own.attribution, 'by Agos on 2026-10-05');
+
+    const tools = view.toolGroups.flatMap(g => g.tools);
+    assert.strictEqual(view.toolGroups[0].label, 'Databases');
+    assert.deepStrictEqual(view.toolGroups[0].tools.map(t => [t.id, t.who, t.status]), [['db', 'Agents', 'granted']]);
+    assert.strictEqual(tools[1].who, 'Developer only');
+    // Env var names are shown so a developer can set them up; values never exist in the map.
+    assert.deepStrictEqual(tools[0].env, ['DATABASE_URL']);
   });
 
-  test('excludes deprecated features from used-by list', () => {
-    const map: AppMap = {
-      config: baseConfig,
-      surfaces: [
-        { file: 's/a.yaml', data: createSurface('a', 'Surface A') },
-      ],
-      features: [
-        { file: 'f/1.yaml', data: { ...createFeature('1', 'a', 'shipped'), zones: ['api'] } },
-        { file: 'f/2.yaml', data: { ...createFeature('2', 'a', 'deprecated'), zones: ['api'] } },
-      ],
-      zones: [
-        { file: 'z/api.yaml', data: createZone('api', 'API Service') },
-      ],
-      decisions: [],
-      ownership: [],
-      criticality: [],
-      errors: [],
-    };
-    const view = buildZoneView(map, 'api');
-    assert.strictEqual(view!.usedByFeatures.length, 1);
-    assert.strictEqual(view!.usedByFeatures[0].id, '1');
+  test('a map without control has no people and only the default always-ask items', () => {
+    const view = buildControlView(makeMap());
+    assert.strictEqual(view.developer, undefined);
+    assert.strictEqual(view.stakeholder, undefined);
+    assert.deepStrictEqual(view.critical, []);
+    assert.ok(view.toolGroups.every(g => g.tools.length === 0));
+    assert.ok(view.alwaysAsk.every(a => a.isDefault));
+  });
+});
+
+describe('buildDecisionsView', () => {
+  test('groups decisions like the map, with states, labels and default assignees', () => {
+    const map = makeMap({
+      config: {
+        schema_version: 4,
+        name: 'bloc',
+        people: [{ id: 'toni', name: 'Toni' }, { id: 'agos', name: 'Agos' }, { id: 'bot', name: 'Bot', agent: true }],
+        apps: [{ id: 'web', title: 'Web app' }],
+        audiences: [{ id: 'trainer', title: 'Trainers' }],
+      },
+      surfaces: files('surfaces', [createSurface('a', 'Trainer', { appears_in: ['web'], audiences: ['trainer'] })]),
+      features: files('features', [createFeature('1', 'a', 'Payments', { zones: ['api'] })]),
+      zones: files('zones', [createZone('api', 'API Service')]),
+      control: { developer: 'toni', stakeholder: 'agos', critical: [mark('feature:1')] },
+      decisions: files('decisions', [
+        dq(1, 'global', { answer: { value: 'yes', by: 'agos', at: '2026-10-05' } }),
+        dq(2, 'feature:1', {
+          question: { type: 'choice', instructions: 'Which grace period?', criteria: { five: 'Five days.', none: 'No grace.' } },
+          proposed: { value: 'five', by: 'bot', at: '2026-10-05' },
+        }),
+        dq(3, 'zone:api'),
+      ]),
+    });
+    const view = buildDecisionsView(map);
+    assert.deepStrictEqual(view.all.map(d => [d.id, d.state, d.assignee?.name]), [
+      ['D-1', 'answered', 'Agos'],
+      ['D-2', 'proposed', 'Agos'],
+      ['D-3', 'open', 'Toni'],
+    ]);
+    assert.strictEqual(view.all[1].proposed?.label, 'Five days.');
+    const ids = (uids: string[]) => uids.map(uid => view.all.find(d => d.uid === uid)!.id);
+    assert.deepStrictEqual(view.groups.product.map(g => [g.title, ids(g.uids)]), [
+      ['Whole app', ['D-1']],
+      ['Trainer', ['D-2']],
+      ['Code: API Service', ['D-3']],
+    ]);
+    assert.deepStrictEqual(view.groups.app.map(g => g.title), ['Whole app', 'Web app', 'Code: API Service']);
+    assert.deepStrictEqual(view.groups.audience.map(g => g.title), ['Whole app', 'Trainers', 'Code: API Service']);
   });
 
-  test('excludes features on deprecated surfaces from used-by list', () => {
-    const map: AppMap = {
-      config: baseConfig,
-      surfaces: [
-        { file: 's/active.yaml', data: createSurface('active', 'Active Surface') },
-        { file: 's/deprecated.yaml', data: { ...createSurface('deprecated', 'Deprecated Surface'), status: 'deprecated' } },
-      ],
-      features: [
-        { file: 'f/1.yaml', data: { ...createFeature('1', 'active', 'shipped'), zones: ['api'] } },
-        { file: 'f/2.yaml', data: { ...createFeature('2', 'deprecated', 'shipped'), zones: ['api'] } },
-      ],
-      zones: [
-        { file: 'z/api.yaml', data: createZone('api', 'API Service') },
-      ],
-      decisions: [],
-      ownership: [],
-      criticality: [],
-      errors: [],
-    };
-    const view = buildZoneView(map, 'api');
-    assert.strictEqual(view!.usedByFeatures.length, 1);
-    assert.strictEqual(view!.usedByFeatures[0].id, '1');
+  test('a follow-up ticket shows as a link, and its state comes from GitHub', () => {
+    const url = 'https://github.com/atralice/gb/issues/27';
+    const map = makeMap({ decisions: files('decisions', [dq(1, 'global', { answer: { value: 'yes', by: 'toni', at: '2026-10-05' }, follow_up: url })]) });
+    const view = buildDecisionsView(map);
+    assert.deepStrictEqual(view.all[0].followUp, { url, label: '#27', state: undefined });
+    const filled = buildDecisionsView(map, { [url]: 'open' });
+    assert.strictEqual(filled.all[0].followUp?.state, 'open');
+
   });
 });

@@ -1,6 +1,0 @@
-id: bad-surface-ref
-surface: nonexistent
-title: Feature with bad surface
-what: Test
-status: shipped
-owners: [bob]

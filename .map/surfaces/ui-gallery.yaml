@@ -1,0 +1,8 @@
+id: ui-gallery
+title: UI Gallery
+what: The design system gallery. It shows the components of @appmap/ui.
+reach: Open the ui-gallery service, or run `npm run gallery` in ui.
+entry: [ui/gallery/main.tsx]
+appears_in: [gallery]
+audiences: [developer]
+owners: [antonio]

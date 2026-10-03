@@ -6,8 +6,11 @@ on:
       - '.map/**'
       - 'cli/**'
       - 'packages/core/**'
+      - 'skills/**'
       - 'ui/**'
       - 'web/**'
+      - 'package.json'
+      - 'package-lock.json'
   push:
     branches:
       - main
@@ -40,8 +43,14 @@ jobs:
       - name: Run CLI tests
         run: cd cli && npm test
       
-      - name: Validate schema
+      - name: Validate this repo's map
         run: cd cli && node dist/index.js validate
+
+      # npx github:atralice/appmap runs the committed bundle, so it must match the source.
+      - name: Check the CLI bundle is up to date
+        run: |
+          npm run bundle --workspace=@appmap/cli
+          git diff --exit-code -- cli/bin/map.mjs || (echo "cli/bin/map.mjs is out of date: run npm run bundle:cli and commit it" && exit 1)
       
       - name: Build web (includes ui)
         run: npm run build:web

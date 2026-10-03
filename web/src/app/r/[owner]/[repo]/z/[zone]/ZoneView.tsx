@@ -1,8 +1,9 @@
 'use client';
 
 import Link from 'next/link';
-import { Panel, PanelBody, PanelHeader, Text, Tag, InlineCode, List, ListItem } from '@appmap/ui';
+import { Panel, PanelBody, PanelHeader, Text, InlineCode, List, ListItem, KeyValue, Criticality, type KeyValueItem } from '@appmap/ui';
 import type { ZoneView as ZoneViewType } from '@/lib/glance';
+import { Owners } from '../../Owners';
 
 interface Props {
   owner: string;
@@ -11,30 +12,22 @@ interface Props {
   appName?: string;
 }
 
-function StatusBadge({ status }: { status: 'in-flight' | 'shipped' | 'parked' }) {
-  const colors = {
-    'in-flight': { bg: '#E0F2FE', text: '#0369A1' },
-    'shipped': { bg: '#D1FAE5', text: '#065F46' },
-    'parked': { bg: '#FEF3C7', text: '#92400E' },
-  };
-  const color = colors[status];
-  return (
-    <span style={{ 
-      padding: '4px 12px', 
-      borderRadius: '4px', 
-      fontSize: '13px', 
-      fontWeight: 500,
-      backgroundColor: color.bg,
-      color: color.text,
-    }}>
-      {status === 'in-flight' ? 'in flight' : status}
-    </span>
-  );
-}
-
 export default function ZoneView({ owner, repo, zone, appName }: Props) {
   const basePath = `/r/${owner}/${repo}`;
   const repoLabel = appName || `${owner}/${repo}`;
+
+  const details: KeyValueItem[] = [
+    {
+      term: 'Control',
+      value: (
+        <>
+          {zone.control.critical && <Criticality level="critical" hideLabel />}
+          <Text>{zone.control.line}</Text>
+        </>
+      ),
+    },
+    { term: 'Owners', value: <Owners names={zone.owners} /> },
+  ];
 
   return (
     <main style={{ maxWidth: '1200px', margin: '0 auto', padding: '32px 24px' }}>
@@ -53,19 +46,24 @@ export default function ZoneView({ owner, repo, zone, appName }: Props) {
 
       {/* Zone header */}
       <div style={{ marginBottom: '32px' }}>
-        <div style={{ display: 'flex', alignItems: 'center', gap: '12px', marginBottom: '8px' }}>
-          <Text as="h1" variant="title">
-            {zone.title}
-          </Text>
-          <Tag>{zone.kind}</Tag>
-        </div>
+        <Text as="h1" variant="title" style={{ marginBottom: '8px' }}>
+          {zone.title}
+        </Text>
         <Text as="p" tone="muted" style={{ fontSize: '14px' }}>
           <InlineCode>{`zone:${zone.id}`}</InlineCode>
         </Text>
       </div>
 
+      {/* Details */}
+      <Panel style={{ marginBottom: '24px' }}>
+        <PanelHeader title="Details" />
+        <PanelBody>
+          <KeyValue items={details} />
+        </PanelBody>
+      </Panel>
+
       {/* Paths */}
-      {zone.paths && zone.paths.length > 0 && (
+      {zone.paths.length > 0 && (
         <Panel style={{ marginBottom: '24px' }}>
           <PanelHeader title="Paths" meta={zone.paths.length} />
           <PanelBody>
@@ -96,7 +94,7 @@ export default function ZoneView({ owner, repo, zone, appName }: Props) {
                 key={feature.id}
                 title={feature.title}
                 sub={feature.surfaceTitle}
-                meta={<StatusBadge status={feature.status} />}
+                meta={feature.critical && <Criticality level="critical" hideLabel />}
                 href={`${basePath}/f/${feature.id}`}
                 linkAs={Link}
               />

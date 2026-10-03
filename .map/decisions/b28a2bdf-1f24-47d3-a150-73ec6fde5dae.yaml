@@ -1,0 +1,15 @@
+uid: b28a2bdf-1f24-47d3-a150-73ec6fde5dae
+id: D-4
+title: Schema v4
+question:
+  type: choice
+  instructions: How does the map format change for Phase 1?
+  criteria:
+    new-v4: A new schema v4 with only what Phase 1 needs. Maps in v3 must migrate.
+    patch-v3: Patch schema v3 in place.
+scope: global
+answer:
+  value: new-v4
+  by: antonio
+  at: "2026-10-03"
+  recorded_by: claude

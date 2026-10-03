@@ -1,480 +1,190 @@
-# AppMap Schema v3
+# AppMap Schema v4
 
-**Version:** 3  
-**Status:** Current  
-**Date:** 2026-09-21
+**Version:** 4 (Phase 1 subset)
+**Date:** 2026-10-03
 
-> **Note:** This document describes the current v3 schema implementation. For product decisions and direction, see [`PRODUCT_SPEC.md`](PRODUCT_SPEC.md), which is the authoritative source. For example, `building` and `candidate` statuses shown here are being removed in favor of a simpler model.
-
----
+> For product decisions, see [`PRODUCT_SPEC.md`](PRODUCT_SPEC.md). It is the authoritative source. This file describes what the code reads and checks.
 
 ## Overview
 
-AppMap uses a **text-file source of truth** under `.map/` in your product repository. All objects are stored as YAML files in git — no separate database, no Foam/wiki system.
+The map is a code index, not documentation and not a work tracker. It lives in `.map/` in the product repo. It holds:
 
-The schema organizes your map into three conceptual **lenses** (views of the same data):
+- **Parts:** surfaces and features, the things a user sees. Each has a plain `reach` and code pointers (`entry`).
+- **Zones:** areas of the code, as globs, with dependencies.
+- **Control:** what is critical, who decides it, and the always-ask list. Every call records who made it and when.
+- **Tool catalog:** what agents and the developer can connect to, by name only, and how a change produces proof.
+- **Decisions:** what a person decided or confirmed, with who, when and scope.
 
-1. **Product lens** — what you're building (Surfaces, Features)
-2. **Implementation lens** — how it's built (Zones, Patterns, Tooling)
-3. **Control lens** — who decides, owns, and gates what (Decisions, Ownership, Criticality)
-
-These are **documentation/linking concepts**, not separate databases. One source-of-truth tree; objects link across lenses via subjects and refs.
-
----
-
-## Schema Version
-
-Workspace schema version is declared in `.map/appmap.yaml`:
-
-```yaml
-schema_version: 3
-name: your-product
-github: org/repo
-modes:
-  - eng
-  - product
-  - dashboard
-description: A one-sentence summary of what your product does
-```
-
-**appmap.yaml fields:**
-
-| Field | Type | Required | Description |
-|-------|------|----------|-------------|
-| `schema_version` | number | ✓ | Schema version (must be `3`) |
-| `name` | string | ✓ | Display name of the product |
-| `github` | string | | GitHub repository in `owner/repo` format |
-| `modes` | string[] | | Supported modes (e.g., `eng`, `product`, `dashboard`) |
-| `description` | string | | One-sentence plain-English summary of what the product does (max 160 characters recommended) |
-
-**Breaking changes:**
-- **v1 → v2:** Flow is no longer the primary product object. Surface and Feature are now primary in the product lens.
-- **v2 → v3:** Region renamed to Zone throughout. Directory `regions/` → `zones/`, field `regions` → `zones`, subject prefix `region:` → `zone:`.
-
----
-
-## Directory Structure
+The map stores no work status. A feature is present in the code, or it is deprecated. "In flight" will come from open pull requests (Phase 3).
 
 ```
 .map/
-  appmap.yaml              # workspace metadata + schema version
-  
-  # Product lens
-  surfaces/                # product areas / neighborhoods
-    <id>.yaml
-  features/                # shippable capabilities
-    <id>.yaml
-  
-  # Implementation lens
-  zones/                   # components, services, packages, 3rd parties
-    <id>.yaml
-  patterns/                # architectural patterns (non-decision guidance)
-    <id>.md
-  skills/                  # agent skills inventory (or link to .agents/)
-  tooling/                 # CLI/MCP/script declarations
-    clis.yaml
-    caps.yaml
-  env/
-    catalog.yaml           # environment variable names only (no secrets)
-  integrations/            # 3rd party integrations metadata
-    <id>.yaml
-  quality-gates/           # lint/test/CI requirements
-    <id>.yaml
-  jobs/                    # background jobs metadata
-    <id>.yaml
-  deploy/                  # preview/deploy targets
-    <id>.yaml
-  
-  # Control lens
-  decisions/               # atomic decision records
-    <id>.yaml
-  ownership.yaml           # subject → owners mapping
-  criticality.yaml         # subject → criticality level
+  appmap.yaml          # name, schema_version: 4, people
+  surfaces/<id>.yaml
+  features/<id>.yaml
+  zones/<id>.yaml
+  decisions/<id>.yaml
+  control.yaml         # developer, stakeholder, critical marks, always-ask items
+  tools.yaml           # tool catalog and proof config
 ```
 
----
+Every file under `surfaces/`, `features/`, `zones/` and `decisions/` has an `id` equal to its file name. Missing directories and files read as empty.
 
-## Product Lens
+## appmap.yaml
 
-### Surface
+| Field | Required | Notes |
+|---|---|---|
+| `schema_version` | yes | `4` |
+| `name` | yes | |
+| `github` | no | `owner/repo` |
+| `description` | no | One sentence, 160 characters at most (longer is a warning) |
+| `apps` | no | `[{id, title}]`: the apps or clients the product has (web, admin, mobile, cli). Parts reference them in `appears_in`. |
+| `audiences` | no | `[{id, title}]`: the kinds of users who see the product (trainer, athlete, admin). Not the people who decide. Parts reference them in `audiences`. |
+| `people` | no | `[{id, name, role?, github?, agent?}]`. `github` is the person's GitHub login, so the web app can tell who is signed in. `agent: true` marks a coding agent: it can propose decisions, never make them. Owners and every `by`, `who`, `recorded_by` and `granted_by` field reference these ids. |
 
-A **Surface** is a product neighborhood or area — a slice of your product from the user's perspective.
+Owners are people, not GitHub handles, and never come from CODEOWNERS.
 
-**File:** `.map/surfaces/<id>.yaml`
+## Surface
 
-| Field | Type | Required | Description |
-|-------|------|----------|-------------|
-| `id` | string | ✓ | Unique identifier (lowercase, hyphens) |
-| `title` | string | ✓ | Human-readable name |
-| `what` | string | ✓ | What this surface is / does |
-| `owners` | string[] | ✓ | GitHub logins of owners |
-| `status` | enum | | `active` \| `planned` \| `deprecated` |
+| Field | Required | Notes |
+|---|---|---|
+| `id`, `title`, `what` | yes | |
+| `reach` | recommended | How a user gets there. Missing is a warning. |
+| `entry` | no | Repo-relative files or directories. Each must exist. |
+| `appears_in` | no | App ids from `apps`. |
+| `audiences` | no | Audience ids from `audiences`. |
+| `owners` | no | Person ids. None means "no owner yet". |
+| `deprecated` | no | `true` hides it from views. |
 
-**Example:** `.map/surfaces/checkout.yaml`
+## Feature
+
+| Field | Required | Notes |
+|---|---|---|
+| `id`, `surface`, `title`, `what` | yes | `surface` must exist. |
+| `reach` | yes, unless deprecated | "Trainer app, open a client, then Programs." |
+| `entry` | yes, unless deprecated | Repo-relative files or directories, not globs. Each must exist, or it is drift. Brackets such as `[owner]` are fine. |
+| `zones` | no | Zone ids. |
+| `appears_in` | no | App ids. Without it, the feature uses its surface's. |
+| `audiences` | no | Audience ids. Without it, the feature uses its surface's. |
+| `owners` | no | Person ids. |
+| `deprecated` | no | `true` for a feature that is being removed. |
+
+## Zone
+
+| Field | Required | Notes |
+|---|---|---|
+| `id`, `title` | yes | |
+| `paths` | yes | Repo-relative globs ([picomatch](https://github.com/micromatch/picomatch)). Each must match at least one file, or it is drift. In globs, `[...]` is a character class: escape literal brackets as `\[owner\]`, or use `**`. |
+| `deps` | no | Zone ids. |
+| `owners` | no | Person ids. |
+
+Code that no zone or entry points to is reported as "not mapped yet". That is a normal gap, not an error.
+
+## Decision
+
+A decision is a question with an answer, in the same shape as a TypeSafe Jev question, so a person or (later) Jev can answer it. Files are `.map/decisions/<uid>.yaml`.
 
 ```yaml
-id: checkout
-title: Checkout & Orders
-what: Customer order placement, payment collection, and order fulfillment flows
-owners: [atralice]
-status: active
+uid: 31f64793-7e2d-410f-b103-2625aa895ba4   # stable; links use it
+id: D-6                                     # what people say; can be renumbered
+title: Where proof goes
+question:
+  type: choice                              # noul (yes/no) | choice | score
+  instructions: Where do a proof bundle and its screenshots go?
+  criteria:                                 # choice: option id → text; score: levels, lowest first; noul: optional text
+    pr-branch: Committed on the pull request branch.
+    gh-attach: In the pull request description, with screenshots attached by gh --attach.
+scope: global                               # global | surface:<id> | feature:<id> | zone:<id>
+assignee: antonio                           # optional; default: whoever decides the scope in control.yaml
+answer:                                     # absent while the question is open
+  value: gh-attach                          # "yes"/"no", an option id, or a level (1-based)
+  by: antonio                               # a person, or jev; never an agent
+  at: 2026-10-03
+  why: The GitHub CLI can upload screenshots to a pull request.   # only a reason the person gave
+  said: { lang: en, text: "…" }             # their own words
+  recorded_by: claude
+  # Jev answers may add: probabilities, confidence
+proposed: { value: gh-attach, by: claude, at: 2026-10-03, why: "…" }   # a suggestion, never the answer
+supersedes: <uid of the decision this one replaces>
+follow_up: https://github.com/atralice/appmap/issues/27   # the ticket for the code change this answer needs
 ```
 
----
+- **State:** answered (has `answer`), proposed (only `proposed`), or open. Packs, agents and the web app treat only answered decisions as rules.
+- **Log:** a changed answer never edits the old decision. It is a new decision (next free D-number, same question and scope) with `supersedes` set to the old uid. Chains cannot fork or loop, and a successor's answer is not dated before its predecessor's. `reduceDecisions` folds the log to the head of each chain; `map decisions` lists open questions and answers; `map decisions D-6` shows a chain.
+- **People:** `answer.by` must be a person who is not an agent (or `jev`). An agent (`people[].agent: true`) may only set `proposed`. Only the global owner (the stakeholder, or the developer when there is none) answers `global` decisions.
+- **Follow-up:** when an answer needs a code change, the change is tracked work: a ticket (a GitHub issue, or the client's tracker) holds the decision id, the answer, what must change and how to check it. The decision stores only the ticket's URL in `follow_up`. Whether the code follows the answer comes from the ticket being open or closed, never from a stored status. Packs tell agents about the ticket, and the Decisions page shows its state when the GitHub App can read issues (Issues: read).
+- **Assignment:** an open question waits for `assignee`, or by default for whoever decides its scope: the stakeholder for areas they kept, the developer otherwise.
 
-### Feature
-
-A **Feature** is a shippable capability within a Surface. Features are the primary unit of product work.
-
-**File:** `.map/features/<id>.yaml`
-
-| Field | Type | Required | Description |
-|-------|------|----------|-------------|
-| `id` | string | ✓ | Unique identifier |
-| `surface` | string | ✓ | Surface ID this feature belongs to |
-| `title` | string | ✓ | Human-readable name |
-| `what` | string | ✓ | What this feature does |
-| `why` | string | | Why this feature exists / business rationale |
-| `status` | enum | ✓ | `candidate` \| `building` \| `shipped` \| `deprecated` |
-| `phases` | string[] | | Optional phases/stages of delivery |
-| `depends_on` | string[] | | Feature IDs this depends on |
-| `owners` | string[] | ✓ | GitHub logins of owners |
-| `linear_links` | string[] | | Linear issue URLs or IDs |
-| `journey` | object | | Optional: inline steps object only (no pointer) |
-| `zones` | string[] | | Zone IDs this feature touches |
-
-**Note:** Criticality is stored in `.map/criticality.yaml`, not inline in features.
-
-**Journey attachment:** A feature MAY have an optional journey describing user steps. Journey is **inline-only** (no pointer union):
+## control.yaml
 
 ```yaml
-journey:
-  steps:
-    - cart
-    - payment_method
-    - enqueue_order
-    - confirm_or_fail
+developer: antonio            # person id; decides everything the stakeholder did not keep
+stakeholder: agos             # person id; optional
+critical:
+  - subject: zone:payments    # surface:<id>, feature:<id> or zone:<id>
+    decides: stakeholder      # stakeholder | developer | off-limits
+    by: agos
+    recorded_by: antonio
+    at: 2026-10-05
+always_ask:                   # the stakeholder's own items
+  - id: workout-screen
+    text: The change alters what members see on their workout screen.
+    by: agos
+    recorded_by: antonio
+    at: 2026-10-05
 ```
 
-**Example:** `.map/features/map-pack.yaml`
+- A feature inherits the marks of its surface and its zones. The strictest call wins: `off-limits`, then `stakeholder`, then `developer`. Anything not marked is the developer's.
+- `decides: stakeholder` needs a `stakeholder`.
+- Three always-ask items are built in and can't be removed or redefined: `contradicts-decision`, `money`, `user-data`.
+- `map check <file>...` applies zone marks to files in the zone, and feature and surface marks to files under their `entry`. It answers `GO` (exit 0), `ASK` (exit 2) or `REFUSE` (exit 3). `map hook` gives the same answer to Claude Code as a permission decision (`ask` or `deny`).
+
+## tools.yaml
 
 ```yaml
-id: map-pack
-surface: cli
-title: Map Pack
-what: CLI command to pack context for a feature, surface, or zone into a token-budgeted slice
-status: building
-owners: [atralice]
-zones: [cli, map-files]
-depends_on: []
+tools:
+  - id: test-db
+    name: Test database
+    kind: database            # database | environment | deploy | review | screenshot | plugin | setup | other
+    reaches: The local Postgres test database
+    mode: read                # read | write | read-write
+    who: agents               # agents | developer
+    how: Load .env.test, then run psql "$DATABASE_URL".
+    env: [DATABASE_URL]       # names only: ^[A-Z][A-Z0-9_]*$, what must be set in the agent's shell
+    requires: [psql]          # commands needed on the PATH
+    status: missing           # missing | granted
+    granted_by: antonio       # optional
+    granted_at: 2026-10-05    # optional
+proof:
+  tests: pnpm test            # a command, or a list of commands
+  preview: railway-preview    # tool id
+  screenshots: playwright     # tool id
 ```
 
----
+`plugin` is an MCP server or agent plugin; `setup` is a script that prepares a fresh clone or worktree. Agents use only tools with `status: granted` and `who: agents`. `map doctor` reports which tools are ready on a machine: granted, commands on the PATH, env vars set (presence only, never values). The pack states missing proof plainly ("Railway preview is missing (not granted yet)").
 
-## Implementation Lens
+## Checks
 
-### Zone
+`map validate` reports errors (exit 1) and warnings (exit 0):
 
-A **Zone** is a technical component: service, package, database, or 3rd-party integration.
+- **Errors:** missing required fields, wrong enum values, unknown references (surface, zone, person, scope, subject, tool), duplicate ids, an id that does not match its file name, malformed YAML, drift (an `entry` that does not exist, or a zone glob that matches no file), invalid control records, and **any value in any map file that looks like a credential** (known token prefixes, private keys, JWTs, URLs with passwords, `password: …` assignments, long random-looking strings).
+- **Warnings:** unknown fields (with a hint for v3 fields such as `status` and `kind`), a surface with no `reach`, a description longer than 160 characters, no control recorded yet, and STE sentence length (more than 25 words).
 
-**File:** `.map/zones/<id>.yaml`
+Pointer and drift checks need the repo's file list. The CLI reads it with `git ls-files`, or walks the disk outside git. The web app has no file list and skips these checks.
 
-| Field | Type | Required | Description |
-|-------|------|----------|-------------|
-| `id` | string | ✓ | Unique identifier |
-| `kind` | enum | ✓ | `service` \| `package` \| `db` \| `3p` |
-| `title` | string | ✓ | Human-readable name |
-| `paths` | string[] | | Code paths (glob patterns) |
-| `deps` | string[] | | Zone IDs this depends on |
+## Proof bundle
 
-**Example:** `.map/zones/cli.yaml`
+Every finished change carries a proof bundle in its pull request description, between `<!-- appmap:proof v1 -->` and `<!-- /appmap:proof -->`. `map proof <part>...` prints a template: summary, parts, zones, control, tests, preview, screenshots, what was not verified, and the commit. Screenshots are attached with `gh pr create --attach` or `gh pr comment --attach`. The developer approves with a GitHub review that names the commit, which records who approved which proof.
 
-```yaml
-id: cli
-kind: package
-title: CLI package
-paths:
-  - cli/**
-deps: []
-```
+## Migrating from v3
 
----
+`map validate` stops on a v3 map with a pointer to this section. The onboarding skill ([`skills/appmap-onboard/SKILL.md`](../skills/appmap-onboard/SKILL.md)) does the migration as part of onboarding:
 
-### Pattern
-
-A **Pattern** documents architectural patterns, conventions, or standards that are **not atomic decisions**.
-
-**File:** `.map/patterns/<id>.md`
-
-Patterns are markdown files for true architectural guidance (e.g., "How we structure API routes", "Database naming conventions"). 
-
-**Important distinction:**
-- **Decisions** = atomic choice records stored as YAML in `.map/decisions/` (e.g., "chosen X over Y because Z")
-- **Patterns** = non-decision architectural documentation stored as markdown in `.map/patterns/`
-
-Link to patterns from decisions using `ref: pattern:<id>` when a decision references architectural guidance.
-
----
-
-### Tooling
-
-Declared inventory of tools available in this workspace.
-
-**File:** `.map/tooling/clis.yaml`
-
-```yaml
-- name: gh
-  kind: cli
-  install_hint: "brew install gh"
-  requires_caps: [github:read]
-
-- name: stripe
-  kind: cli
-  install_hint: "brew install stripe/stripe-cli/stripe"
-  requires_caps: [stripe:read]
-```
-
-**File:** `.map/tooling/caps.yaml`
-
-Capability declarations and role mappings.
-
-```yaml
-caps:
-  - id: db:write
-    title: Database write access
-    roles: [senior, staff]
-  
-  - id: stripe:read
-    title: Stripe read-only
-    roles: [junior, senior, staff, product]
-```
-
----
-
-### Environment Catalog
-
-**File:** `.map/env/catalog.yaml`
-
-Declares environment variable **names only** (never values or secrets).
-
-```yaml
-vars:
-  - name: DATABASE_URL
-    required: true
-    description: Postgres connection string
-  
-  - name: STRIPE_SECRET_KEY
-    required: true
-    description: Stripe API key
-```
-
----
-
-## Control Lens
-
-### Decision
-
-A **Decision** is an atomic record of a choice made for a feature, surface, zone, or workspace.
-
-**File:** `.map/decisions/<id>.yaml`
-
-| Field | Type | Required | Description |
-|-------|------|----------|-------------|
-| `id` | string | ✓ | Unique identifier |
-| `subjects` | string[] | ✓ | Subject references (see below) |
-| `status` | enum | ✓ | `confirmed` \| `inferred` \| `superseded` |
-| `chosen` | string | ✓ | What was chosen |
-| `rejected` | string | ✓ | What was rejected (alternatives) |
-| `why_chosen` | string | ✓ | Rationale for chosen |
-| `why_rejected` | string | ✓ | Rationale for rejected |
-| `assumption` | object | | Optional assumption with status |
-| `evidence` | object[] | | Evidence (PR links, commits, notes) |
-
-**Note:** Scope is derived from the subjects prefix (`feature:`, `surface:`, `zone:`, or `workspace`).
-
-**Subject format:**
-
-- `feature:<id>` — references a feature
-- `surface:<id>` — references a surface
-- `zone:<id>` — references a zone
-- `pattern:<id>` — references a pattern
-- `workspace` — workspace-level decision
-
-**Example:** `.map/decisions/zone-not-region.yaml`
-
-```yaml
-id: zone-not-region
-subjects: [workspace, feature:zone-model]
-status: confirmed
-chosen: "Zone" as the term for technical components
-rejected: "Region" as the term for technical components
-why_chosen: |
-  Clearer semantics — "zone" implies bounded technical area.
-  Avoids geographic confusion — "region" overloaded in cloud contexts.
-why_rejected: |
-  "Region" was the initial term but caused confusion with infrastructure regions.
-assumption:
-  text: "Zone" is sufficiently clear and unambiguous for technical components.
-  status: confirmed
-evidence:
-  - type: note
-    ref: "Schema v3 renames region→zone across all files."
-```
-
----
-
-### Ownership
-
-**File:** `.map/ownership.yaml`
-
-Maps subjects to owners and optional backup owners.
-
-```yaml
-- subject: feature:map-pack
-  owners: [atralice]
-  backup: []
-
-- subject: surface:cli
-  owners: [atralice]
-  backup: []
-
-- subject: zone:cli
-  owners: [atralice]
-  backup: []
-```
-
-Subject format same as decisions: `feature:<id>`, `surface:<id>`, `zone:<id>`, etc.
-
----
-
-### Criticality
-
-**File:** `.map/criticality.yaml`
-
-Maps subjects to criticality levels.
-
-```yaml
-- subject: feature:map-pack
-  level: critical
-
-- subject: feature:map-validate
-  level: critical
-
-- subject: zone:cli
-  level: critical
-
-- subject: zone:map-files
-  level: critical
-
-- subject: feature:jev-gates
-  level: standard
-```
-
-**Levels:**
-
-- `critical` — core product capability; outage = incident; whiteboard required
-- `standard` — important but not business-critical
-- `experimental` — prototype / exploratory; lighter process
-
----
-
-## Packing by Feature/Surface
-
-When agents or CLI tools pack context (e.g., `map pack feature:map-pack`), they gather:
-
-1. The feature/surface YAML
-2. All decisions with matching subjects
-3. All zones referenced by the feature
-4. Ownership and criticality for those subjects
-5. Relevant tooling/caps from tooling/
-6. Code paths from zones (bounded by token budget)
-
-**Surface pack** includes all features on that surface.
-
-**Feature pack** is scoped to one feature and its direct dependencies.
-
----
-
-## Migration from v1
-
-**Breaking changes:**
-
-1. **Flow → Feature + Surface:** 
-   - Old: `.map/flows/<id>.yaml` with `flow` field in decisions
-   - New: `.map/features/<id>.yaml` with `surface` field, `feature:<id>` in decisions
-   
-2. **Decision subjects:**
-   - Old: `flow: <id>` top-level field
-   - New: `subjects: [feature:<id>]` array (scope is derived from prefix)
-
-3. **Ownership/criticality subjects:**
-   - Old: `subject: flow:<id>`
-   - New: `subject: feature:<id>` or `surface:<id>`
-
-4. **Criticality location:**
-   - Old: Inline `criticality` field in feature YAML
-   - New: Centralized in `.map/criticality.yaml` only
-
-5. **Journey format:**
-   - Old: `steps: [...]` top-level array
-   - New: `journey: { steps: [...] }` inline object (or absent)
-
-**Migration steps:**
-
-### v1 → v2
-
-1. Bump `schema_version: 2` in `.map/appmap.yaml` (remove duplicate `version` field if present)
-2. Create `.map/surfaces/` directory and at least one surface
-3. Move `.map/flows/<id>.yaml` → `.map/features/<id>.yaml`
-   - Add `surface: <surface-id>` field
-   - Remove inline `criticality` field (move to `.map/criticality.yaml`)
-   - Wrap `steps` array as `journey: { steps: [...] }` if present
-4. Update all `.map/decisions/*.yaml`:
-   - Change `flow: <id>` to `subjects: [feature:<id>]`
-   - Remove `scope` field (derived from subjects prefix)
-5. Update `.map/ownership.yaml` and `.map/criticality.yaml`:
-   - Change `flow:<id>` to `feature:<id>` in subjects
-6. Delete `.map/flows/` directory
-7. Use `.map/patterns/` for architectural patterns only; convert ADRs to `.map/decisions/*.yaml`
-
-### v2 → v3 (Region → Zone)
-
-**Breaking change:** Schema v3 renames "region" to "zone" throughout for clearer semantics and to avoid cloud infrastructure terminology confusion.
-
-1. Bump `schema_version: 3` in `.map/appmap.yaml`
-2. Rename directory: `.map/regions/` → `.map/zones/`
-3. Update all `.map/features/*.yaml`:
-   - Change `regions: [...]` field to `zones: [...]`
-4. Update all `.map/decisions/*.yaml`:
-   - Change any `region:<id>` subjects to `zone:<id>`
-5. Update `.map/ownership.yaml` and `.map/criticality.yaml`:
-   - Change any `subject: region:<id>` to `subject: zone:<id>`
-6. **CLI impact:** `map validate` and `map pack` commands must be updated to:
-   - Load from `.map/zones/` instead of `.map/regions/`
-   - Parse `zones` field instead of `regions` in features
-   - Handle `zone:<id>` subject prefix instead of `region:<id>`
-
-**Note:** CLI changes are tracked in a separate PR. This schema change breaks v2 validation/pack until CLI is updated.
-
----
-
-## Validation
-
-CLI validation (`map validate`) checks:
-
-- `schema_version` is present and equals `3`
-- Required fields are present (`name`, `schema_version` in config; `id`, `title`, `what`, `owners` in surfaces/features; etc.)
-- `description` in config, if present, is a non-empty string (warns if longer than 160 characters)
-- All references resolve (surface in feature, zone in feature.zones, feature dependencies, etc.)
-- Subject format is valid (`feature:<id>`, `surface:<id>`, `zone:<id>`, `pattern:<id>`, or `workspace`)
-- Enum values are valid (status, kind, criticality level)
-- No duplicate IDs within each object type
-
----
-
-## See Also
-
-- [Decision: Text-based Source of Truth](../.map/decisions/storage-text-sot.yaml)
-- [Decision: Schema v2 Object Model](../.map/decisions/schema-v2-surface-feature.yaml)
-- [SPEC.md](../SPEC.md) — technical architecture
-- [PRODUCT.md](PRODUCT.md) — product vision
+- `appmap.yaml`: `schema_version: 4`; remove `modes`; add `people`.
+- Features: remove `status` (`shipped`/`building` are present; delete `candidate`; `deprecated` becomes `deprecated: true`). Remove `depends_on`, `phases`, `linear_links`, `why`, `journey`. Add `reach` and `entry`.
+- Surfaces: remove `status`; delete `planned` surfaces.
+- Zones: remove `kind`; delete zones with no paths.
+- `ownership.yaml`: removed. Put person ids in `owners`.
+- `criticality.yaml`: removed. Its marks have no person or date, so they are candidates for the first round of control, not records.
+- Decisions: questions with answers (see Decision). Keep an old decision only when a person and a date can be named.
+- `env/`, `tooling/`, `patterns/`: removed. Draft `tools.yaml` from them.

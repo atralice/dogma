@@ -1,78 +1,18 @@
 'use client';
 
-import { useState, useEffect } from 'react';
-import { Button, Callout, CodeBlock, Disclosure, InlineCode, Panel, PanelBody, PanelHeader, Text, TextLink } from '@appmap/ui';
+import { useState } from 'react';
+import { Button, Callout, CodeBlock, InlineCode, Panel, PanelBody, PanelHeader, Text, TextLink } from '@appmap/ui';
 import { RepoHeader } from './RepoHeader';
 
-export default function EmptyMapState({ owner, repo }: { owner: string; repo: string }) {
+/** `prompt` is core's `ONBOARD_PROMPT`, passed from the server page so core stays out of the client bundle. */
+export default function EmptyMapState({ owner, repo, prompt }: { owner: string; repo: string; prompt: string }) {
   const [copied, setCopied] = useState(false);
-  const [origin, setOrigin] = useState('');
 
-  useEffect(() => {
-    setOrigin(window.location.origin);
-  }, []);
-
-  const quickStartCommand = origin 
-    ? `curl -fsSL "${origin}/install/seed.sh" | bash -s -- '${owner}' '${repo}'`
-    : `curl -fsSL "https://YOUR-HOST/install/seed.sh" | bash -s -- '${owner}' '${repo}'`;
-
-  const copyQuickStart = () => {
-    navigator.clipboard.writeText(quickStartCommand);
+  const copyPrompt = () => {
+    navigator.clipboard.writeText(prompt);
     setCopied(true);
     setTimeout(() => setCopied(false), 2000);
   };
-
-  const detailedSteps = `# In your local ${repo} clone:
-
-# 1. Create .map directory
-mkdir -p .map/surfaces .map/features .map/zones
-
-# 2. Create appmap.yaml (schema v3)
-cat > .map/appmap.yaml << 'EOF'
-schema_version: 3
-name: ${repo}
-github: ${owner}/${repo}
-modes:
-  - eng
-EOF
-
-# 3. Create a surface
-cat > .map/surfaces/core.yaml << 'EOF'
-id: core
-title: Core
-what: Main product surface
-owners:
-  - ${owner}
-status: active
-EOF
-
-# 4. Create a feature
-cat > .map/features/example.yaml << 'EOF'
-id: example
-surface: core
-title: Example Feature
-what: Example feature to demonstrate AppMap
-status: building
-owners:
-  - ${owner}
-EOF
-
-# 5. Create a zone
-cat > .map/zones/main.yaml << 'EOF'
-id: main
-kind: package
-title: Main codebase
-paths:
-  - src/**
-EOF
-
-# 6. Validate (if map CLI is installed)
-map validate
-
-# 7. Commit and push
-git add .map/
-git commit -m "Add AppMap configuration"
-git push`;
 
   return (
     <div>
@@ -80,7 +20,7 @@ git push`;
 
       <main style={{ maxWidth: '900px', margin: '0 auto', padding: '32px 24px' }}>
         <Panel>
-          <PanelHeader title="Install map" />
+          <PanelHeader title="Set up map" />
           <PanelBody>
             <Text as="p" style={{ marginBottom: '24px' }}>
               <Text as="strong">{owner}/{repo}</Text> doesn't have a <InlineCode>.map/</InlineCode> directory yet.
@@ -89,26 +29,18 @@ git push`;
             <section style={{ marginBottom: '24px' }}>
               <Text as="h3" variant="heading" style={{ marginBottom: '4px' }}>Quick Start</Text>
               <Text as="p" tone="muted" style={{ marginBottom: '12px' }}>
-                Run this command in your local <InlineCode>{repo}</InlineCode> clone:
+                Paste this into Claude Code or another agent in the repo:
               </Text>
 
               <div style={{ display: 'flex', alignItems: 'flex-start', gap: '8px' }}>
-                <CodeBlock style={{ flex: 1, minWidth: 0 }}>{quickStartCommand}</CodeBlock>
-                <Button variant="primary" size="sm" onClick={copyQuickStart} style={{ marginTop: '8px' }}>
+                <CodeBlock prompt={null} style={{ flex: 1, minWidth: 0, whiteSpace: 'pre-wrap' }}>{prompt}</CodeBlock>
+                <Button variant="primary" size="sm" onClick={copyPrompt} style={{ marginTop: '8px' }}>
                   {copied ? '✓ Copied' : 'Copy'}
                 </Button>
               </div>
-
-              <Text as="p" variant="small" tone="muted" style={{ marginTop: '12px', marginBottom: '12px' }}>
-                Creates minimal schema-v3 seed under <InlineCode>.map/</InlineCode>, validates, and prints git instructions.
-              </Text>
-
-              <Disclosure summary="Detailed steps">
-                <CodeBlock prompt={null} style={{ maxHeight: '500px' }}>{detailedSteps}</CodeBlock>
-              </Disclosure>
             </section>
 
-            <Callout tone="pending" title="After pushing your map:" style={{ marginBottom: '24px' }}>
+            <Callout tone="pending" title="After the agent pushes your map:" style={{ marginBottom: '24px' }}>
               <ol style={{ margin: 0, paddingLeft: '20px' }}>
                 <li>Wait a few seconds for GitHub to sync</li>
                 <li>

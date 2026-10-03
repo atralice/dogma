@@ -8,7 +8,7 @@ Read-only web interface for AppMap with GitHub App least-privilege access.
 - **Auth:** GitHub App (Contents:Read) OR OAuth fallback
 - **Data:** Loads `.map/` from default branch via GitHub Contents API
 - **Cache:** In-memory MapModel with 5-minute TTL, keyed by `owner/repo@sha`
-- **Core:** Shared `@appmap/core` package (types, loader, pack, whoowns, validate, formatters)
+- **Core:** Shared `@appmap/core` package (types, loader, pack, control, validate, formatters)
 
 ## Authentication Modes
 
@@ -32,12 +32,25 @@ Classic OAuth with `repo` scope:
 
 - `/` — Pick repo (GitHub App installations OR repos with `.map/appmap.yaml`)
 - `/r/:owner/:repo` — Map home with three lens tabs:
-  - **Product:** Surfaces → Features (critical badge from criticality.yaml)
+  - **Product:** Surfaces → Features (critical badge from `control.yaml`)
   - **Implementation:** Zones
-  - **Control:** Ownership + criticality lists (criticals first)
-- **Empty-state:** When `.map/appmap.yaml` missing → Install Map UI with seed commands
+  - **Control:** Developer and stakeholder, critical marks, always-ask list, tool catalog (names only)
+- **Empty-state:** When `.map/appmap.yaml` missing → the one onboarding prompt to paste into an agent
+- `/r/:owner/:repo/map` — **Map:** surfaces → features → zones on one canvas. Select a node to light up its path and see reach, entry points, who decides (with who marked it and when), owners and decisions
 - Feature detail with **Copy pack** (Markdown primary / JSON secondary)
-- Subject/whoowns view with **Copy whoowns**
+
+## Preview the map locally
+
+No GitHub sign-in needed: this renders the real Map page from a repo's `.map/` on disk.
+
+```bash
+npm run build:core && npm run build:ui
+npm run preview:map --workspace=@appmap/web            # this repo
+npm run preview:map --workspace=@appmap/web -- ../gb   # any repo with a v4 map
+python3 -m http.server 5180 --directory web/.preview   # then open http://localhost:5180/map.html
+```
+
+In the Claude desktop app, `.claude/launch.json` has this server as `map-preview`.
 
 ## Setup
 
@@ -142,8 +155,8 @@ Never commit secrets. All sensitive values live in Railway environment variables
 When `/r/:owner/:repo` and `.map/appmap.yaml` missing:
 
 - Show **Install Map** empty-state (don't invent objects)
-- Provide copyable CLI seed commands (schema v3)
-- After `git push`, **Refresh** button reloads dashboard
+- Provide the copyable onboarding prompt (`ONBOARD_PROMPT` from `@appmap/core`)
+- After the agent pushes the map, **Refresh** reloads the dashboard
 - Web never writes to git
 
 ## Dogfooding
@@ -184,14 +197,9 @@ To generate screenshots for documentation:
 1. Build the UI package first: `npm run build:ui` (from monorepo root, or `npm run build` in `ui/`)
 2. Install Chromium browser: `npx playwright install chromium`
 
-**Generate:**
+**Generate** (renders the local preview of this repo's `.map/`, then captures the Product, Map, Decisions and Control pages):
 ```bash
-GB_MAP_DIR=/path/to/gb/.map npm run screenshots
+npm run screenshots --workspace=@appmap/web
 ```
 
-Optionally set `ARTIFACTS_DIR` to copy screenshots to a specific location:
-```bash
-GB_MAP_DIR=/path/to/gb/.map ARTIFACTS_DIR=/opt/cursor/artifacts npm run screenshots
-```
-
-Screenshots are saved to `docs/screenshots/`.
+Screenshots are saved to `docs/screenshots/` (set `OUTPUT_DIR` for another folder).

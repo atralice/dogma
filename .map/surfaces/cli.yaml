@@ -1,5 +1,8 @@
 id: cli
-title: CLI
-what: Command-line interface for local AppMap operations (pack, validate, whoowns, doctor)
-owners: [atralice]
-status: active
+title: Map CLI
+what: Commands that read the map. Agents and developers use them in a repo that has a .map/ directory.
+reach: Run `npx -y github:atralice/appmap <command>` in the repo.
+entry: [cli/src/index.ts]
+appears_in: [cli]
+audiences: [developer, agent]
+owners: [antonio]

@@ -1,21 +1,23 @@
 {
   "name": "@appmap/cli",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "type": "module",
   "bin": {
-    "map": "./dist/index.js"
+    "map": "./bin/map.mjs"
   },
   "scripts": {
     "build": "tsc",
     "dev": "tsc --watch",
     "test": "npm run build && node --test dist/test/*.test.js",
-    "lint": "tsc --noEmit"
+    "lint": "tsc --noEmit",
+    "bundle": "node scripts/bundle.mjs"
   },
   "dependencies": {
     "@appmap/core": "file:../packages/core"
   },
   "devDependencies": {
     "@types/node": "^20.10.0",
+    "esbuild": "^0.28.2",
     "typescript": "^5.3.3"
   }
 }

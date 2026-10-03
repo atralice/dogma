@@ -1,7 +1,0 @@
-id: allowlist
-surface: mission-control
-title: Allowlist
-what: Restrict dashboard access to configured GitHub logins
-status: shipped
-owners: [atralice]
-zones: [web]

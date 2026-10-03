@@ -1,0 +1,8 @@
+id: onboard-skill
+surface: onboarding
+title: Onboarding Skill
+what: Drafts parts and zones, lists what it checked and what it guessed, records the first round of control, and drafts the tool catalog.
+reach: Paste the onboarding prompt into an agent in the repo.
+entry: [skills/appmap-onboard/SKILL.md]
+zones: [skills]
+owners: [antonio]

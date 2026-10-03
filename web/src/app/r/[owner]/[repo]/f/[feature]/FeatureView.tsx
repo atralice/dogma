@@ -10,42 +10,23 @@ import {
   KeyValue, 
   type KeyValueItem,
   Criticality,
-  Owner,
   InlineCode,
   Button,
   Modal,
   CodeBlock,
   Tag,
+  SubjectId,
 } from '@appmap/ui';
 import type { FeatureView as FeatureViewType } from '@/lib/glance';
 import { packFeature } from '@/lib/actions';
+import { Owners } from '../../Owners';
+import { DecisionItem } from '../../DecisionItem';
 
 interface Props {
   owner: string;
   repo: string;
   feature: FeatureViewType;
   appName?: string;
-}
-
-function StatusBadge({ status }: { status: 'in-flight' | 'shipped' | 'parked' }) {
-  const colors = {
-    'in-flight': { bg: '#E0F2FE', text: '#0369A1' },
-    'shipped': { bg: '#D1FAE5', text: '#065F46' },
-    'parked': { bg: '#FEF3C7', text: '#92400E' },
-  };
-  const color = colors[status];
-  return (
-    <span style={{ 
-      padding: '4px 12px', 
-      borderRadius: '4px', 
-      fontSize: '13px', 
-      fontWeight: 500,
-      backgroundColor: color.bg,
-      color: color.text,
-    }}>
-      {status === 'in-flight' ? 'in flight' : status}
-    </span>
-  );
 }
 
 export default function FeatureView({ owner, repo, feature, appName }: Props) {
@@ -71,24 +52,29 @@ export default function FeatureView({ owner, repo, feature, appName }: Props) {
 
   const items: KeyValueItem[] = [
     { term: 'ID', value: <InlineCode>{`feature:${feature.id}`}</InlineCode> },
-    { term: 'Status', value: <StatusBadge status={feature.status} /> },
     { term: 'Surface', value: (
       <Link href={`${basePath}/s/${feature.surfaceId}`} style={{ textDecoration: 'none', color: 'var(--text-link)' }}>
         {feature.surfaceTitle}
       </Link>
     )},
     { term: 'Description', value: feature.what || 'No description yet' },
-    ...(feature.why ? [{ term: 'Why', value: feature.why }] : []),
-    ...(feature.criticality ? [{ term: 'Criticality', value: <Criticality level={feature.criticality} /> }] : []),
-    { 
-      term: 'Owners', 
+    { term: 'Reach', value: feature.reach || <Text tone="muted">No reach recorded</Text> },
+    {
+      term: 'Entry',
+      value: feature.entry.length > 0
+        ? feature.entry.map((path) => <InlineCode key={path}>{path}</InlineCode>)
+        : <Text tone="muted">No entry recorded</Text>,
+    },
+    {
+      term: 'Control',
       value: (
-        <span style={{ display: 'inline-flex', gap: '8px' }}>
-          {feature.owners.map((login) => <Owner key={login} login={login} />)}
-        </span>
+        <>
+          {feature.control.critical && <Criticality level="critical" hideLabel />}
+          <Text>{feature.control.line}</Text>
+        </>
       ),
     },
-    { term: 'Reach', value: <Text tone="muted">No reach recorded</Text> },
+    { term: 'Owners', value: <Owners names={feature.owners} /> },
   ];
 
   return (
@@ -146,76 +132,16 @@ export default function FeatureView({ owner, repo, feature, appName }: Props) {
         </Panel>
       )}
 
-      {/* Dependencies */}
-      {feature.dependsOn.length > 0 && (
-        <Panel style={{ marginBottom: '24px' }}>
-          <PanelHeader title="Dependencies" meta={feature.dependsOn.length} />
-          <PanelBody>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-              {feature.dependsOn.map((dep) => (
-                <InlineCode key={dep}>{dep}</InlineCode>
-              ))}
-            </div>
-          </PanelBody>
-        </Panel>
-      )}
-
       {/* Decisions */}
       {feature.decisions.length > 0 && (
         <Panel>
           <PanelHeader title="Decisions" meta={feature.decisions.length} />
           <PanelBody>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-              {feature.decisions.map((decision) => (
-                <div key={decision.id}>
-                  <Text as="div" variant="body" style={{ fontWeight: 600, marginBottom: '8px' }}>
-                    {decision.chosen} over {decision.rejected}
-                  </Text>
-                  <div style={{ display: 'grid', gap: '8px' }}>
-                    <div>
-                      <Text as="span" variant="small" tone="muted">Why chosen: </Text>
-                      <Text as="span" variant="small">{decision.whyChosen}</Text>
-                    </div>
-                    <div>
-                      <Text as="span" variant="small" tone="muted">Why rejected: </Text>
-                      <Text as="span" variant="small">{decision.whyRejected}</Text>
-                    </div>
-                  </div>
-                </div>
-              ))}
-            </div>
+            {feature.decisions.map((d) => (
+              <DecisionItem key={d.uid} d={d} />
+            ))}
           </PanelBody>
         </Panel>
-      )}
-
-      {/* Pack Modal */}
-      {packOpen && packData && (
-        <Modal
-          open={packOpen}
-          onClose={() => setPackOpen(false)}
-          title="Agent Pack"
-          style={{ maxWidth: '800px', width: '90vw' }}
-        >
-          <div style={{ padding: '24px' }}>
-            <div style={{ display: 'flex', gap: '8px', marginBottom: '16px' }}>
-              <Button 
-                size="sm" 
-                onClick={() => navigator.clipboard.writeText(packData.markdown)}
-              >
-                Copy markdown
-              </Button>
-              <Button 
-                size="sm" 
-                onClick={() => navigator.clipboard.writeText(JSON.stringify(packData.json, null, 2))}
-              >
-                Copy JSON
-              </Button>
-            </div>
-            <CodeBlock prompt={null} style={{ maxHeight: '500px', overflow: 'auto' }}>
-              {packData.markdown}
-            </CodeBlock>
-          </div>
-        </Modal>
       )}
     </main>
   );

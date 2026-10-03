@@ -1,7 +1,8 @@
 id: sign-in
 surface: mission-control
 title: Sign In
-what: Authenticate via GitHub OAuth to access the dashboard
-status: shipped
-owners: [atralice]
+what: Signs you in with GitHub. Only the GitHub logins on the allowlist can sign in.
+reach: Open the web app and select Sign in with GitHub.
+entry: [web/src/lib/auth.ts, web/src/lib/allowlist.ts, web/src/app/auth/signin]
 zones: [web]
+owners: [antonio]

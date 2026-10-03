@@ -1,26 +1,16 @@
 import { loadRepoView } from '@/lib/repo-view';
 import { mapStatus } from '@/lib/map-status';
+import { buildControlView } from '@/lib/glance';
+import { requireUser } from '@/lib/auth';
+import { personByGithub } from '@appmap/core';
 import { RepoHeader } from '../RepoHeader';
 import ControlView from './ControlView';
 import { Text } from '@appmap/ui';
-import { whoowns, formatWhoOwnsMarkdown } from '@appmap/core';
 
-function normalizeSubject(param: string | string[] | undefined): string | null {
-  if (!param) return null;
-  if (Array.isArray(param)) return param[0] || null;
-  return param;
-}
-
-export default async function ControlPage({ 
-  params,
-  searchParams,
-}: { 
-  params: Promise<{ owner: string; repo: string }>;
-  searchParams: Promise<{ subject?: string | string[] }>;
-}) {
+export default async function ControlPage({ params }: { params: Promise<{ owner: string; repo: string }> }) {
   const { owner, repo } = await params;
-  const { subject: subjectParam } = await searchParams;
-  const { map, sha } = await loadRepoView(owner, repo);
+  // The map and the signed-in user don't depend on each other: load them together.
+  const [{ map, otherBranch }, { session, token }] = await Promise.all([loadRepoView(owner, repo), requireUser()]);
 
   const status = mapStatus(map);
   if (status.kind !== 'ok') {
@@ -34,51 +24,15 @@ export default async function ControlPage({
     );
   }
 
-  const mapData = {
-    surfaces: map.surfaces.map(s => s.data),
-    features: map.features.map(f => f.data),
-    zones: map.zones.map(z => z.data),
-    ownership: map.ownership,
-    criticality: map.criticality,
-  };
-
-  const subject = normalizeSubject(subjectParam);
-  let whoOwnsResult: { markdown: string; json: any } | null = null;
-  let subjectError: string | null = null;
-  let resolvedSubject: string | null = null;
-
-  if (subject) {
-    try {
-      const result = whoowns(map, subject);
-      // whoowns can return single result or array; we only handle single subject queries
-      if (!Array.isArray(result)) {
-        resolvedSubject = result.subject;
-        whoOwnsResult = {
-          markdown: formatWhoOwnsMarkdown(result, { repo: `${owner}/${repo}`, sha }),
-          json: result,
-        };
-      }
-    } catch (error) {
-      const errorMessage = error instanceof Error ? error.message : String(error);
-      if (errorMessage.includes('not found') || errorMessage.includes('unknown')) {
-        subjectError = "That item isn't in the map.";
-      } else {
-        subjectError = "Couldn't load ownership for this item.";
-      }
-    }
-  }
+  const person = personByGithub(map, token?.login);
+  const actor = person
+    ? { personId: person.id, name: person.name, login: token?.login }
+    : { name: session.user?.name ?? token?.login ?? 'Someone', login: token?.login };
 
   return (
     <div>
-      <RepoHeader owner={owner} repo={repo} config={map.config} />
-      <ControlView 
-        owner={owner} 
-        repo={repo} 
-        mapData={mapData} 
-        selectedSubject={resolvedSubject}
-        whoOwnsResult={whoOwnsResult}
-        subjectError={subjectError}
-      />
+      <RepoHeader owner={owner} repo={repo} config={map.config} branch={otherBranch} />
+      <ControlView owner={owner} repo={repo} control={buildControlView(map)} actor={actor} today={new Date().toISOString().slice(0, 10)} />
     </div>
   );
 }

@@ -1,8 +1,0 @@
-- subject: feature:map-validate
-  level: critical
-- subject: feature:map-pack
-  level: critical
-- subject: zone:cli
-  level: critical
-- subject: zone:map-files
-  level: critical

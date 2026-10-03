@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { Panel, PanelHeader, DataTable, Text, Tag, InlineCode, type Column } from '@appmap/ui';
+import { Panel, PanelHeader, DataTable, Text, InlineCode, type Column } from '@appmap/ui';
 import type { Zone } from '@appmap/core';
 
 interface ImplementationViewProps {
@@ -27,11 +27,6 @@ export default function ImplementationView({ owner, repo, zones }: Implementatio
           </div>
         </div>
       ),
-    },
-    { 
-      key: 'kind', 
-      header: 'Kind', 
-      render: (z: Zone) => <Tag>{z.kind}</Tag>,
     },
     {
       key: 'paths',

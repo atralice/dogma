@@ -1,68 +1,39 @@
 import { chromium } from 'playwright';
-import { readdirSync, copyFileSync, mkdirSync, existsSync } from 'fs';
+import { createServer } from 'http';
+import { existsSync, mkdirSync, readdirSync, readFileSync, statSync } from 'fs';
 import { join, resolve } from 'path';
+import type { AddressInfo } from 'net';
 
-// Find the monorepo root (where package.json has workspaces)
-const cwd = process.cwd();
-const projectRoot = cwd.endsWith('/web') ? resolve(cwd, '..') : cwd;
-const htmlDir = process.env.TEMP_DIR || join(projectRoot, 'web/.screenshots/html');
-const outDir = process.env.OUTPUT_DIR || join(projectRoot, 'docs/screenshots');
-const artifactsDir = process.env.ARTIFACTS_DIR; // Optional
+// Screenshots of the local preview pages (web/.preview, written by `npm run preview:map`) into docs/screenshots.
+const webDir = resolve(__dirname, '..', '..');
+const root = join(webDir, '.preview');
+const outDir = process.env.OUTPUT_DIR || join(webDir, '..', 'docs/screenshots');
 
-async function captureScreenshots() {
-  try {
-    if (!existsSync(htmlDir)) {
-      console.error(`Error: HTML directory not found: ${htmlDir}`);
-      process.exit(1);
-    }
+async function main() {
+  const server = createServer((req, res) => {
+    let path = join(root, decodeURIComponent((req.url ?? '/').split('?')[0]));
+    if (existsSync(path) && statSync(path).isDirectory()) path = join(path, 'index.html');
+    if (!path.startsWith(root) || !existsSync(path)) return res.writeHead(404).end();
+    res.writeHead(200, { 'Content-Type': path.endsWith('.js') ? 'text/javascript' : 'text/html' }).end(readFileSync(path));
+  });
+  await new Promise<void>(done => server.listen(0, done));
+  const base = `http://localhost:${(server.address() as AddressInfo).port}`;
 
-    mkdirSync(outDir, { recursive: true });
-    if (artifactsDir) {
-      mkdirSync(artifactsDir, { recursive: true });
-    }
-
-    const browser = await chromium.launch();
-    const context = await browser.newContext({
-      viewport: { width: 1280, height: 1024 },
-      colorScheme: 'dark',
-    });
-    const page = await context.newPage();
-
-    const files = readdirSync(htmlDir).filter(f => f.endsWith('.html'));
-    
-    if (files.length === 0) {
-      console.error(`Error: No HTML files found in ${htmlDir}`);
-      await browser.close();
-      process.exit(1);
-    }
-    
-    for (const file of files) {
-      const htmlPath = join(htmlDir, file);
-      const pngName = file.replace('.html', '.png');
-      const pngPath = join(outDir, pngName);
-      
-      console.log(`Capturing ${pngName}...`);
-      await page.goto(`file://${htmlPath}`);
-      await page.screenshot({ path: pngPath, fullPage: true });
-      
-      // Copy to artifacts if dir is set
-      if (artifactsDir) {
-        copyFileSync(pngPath, join(artifactsDir, pngName));
-      }
-    }
-
-    await browser.close();
-    console.log(`Screenshots saved to ${outDir}`);
-    if (artifactsDir) {
-      console.log(`and ${artifactsDir}`);
-    }
-  } catch (error) {
-    console.error('Error during screenshot capture:', error);
-    process.exit(1);
+  const [owner] = readdirSync(join(root, 'r'));
+  const [repo] = readdirSync(join(root, 'r', owner));
+  const browser = await chromium.launch();
+  const page = await browser.newPage({ viewport: { width: 1280, height: 1024 }, colorScheme: 'dark' });
+  mkdirSync(outDir, { recursive: true });
+  for (const name of ['product', 'map', 'decisions', 'control']) {
+    await page.goto(`${base}/r/${owner}/${repo}/${name === 'product' ? '' : `${name}/`}`, { waitUntil: 'networkidle' });
+    await page.screenshot({ path: join(outDir, `${repo}-${name}.png`), fullPage: true });
+    console.log(`${repo}-${name}.png`);
   }
+  await browser.close();
+  server.close();
 }
 
-captureScreenshots().catch((error) => {
-  console.error('Fatal error:', error);
+main().catch(error => {
+  console.error(error);
   process.exit(1);
 });

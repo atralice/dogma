@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { Panel, PanelBody, PanelHeader, Text, Tag, Callout } from '@appmap/ui';
+import { Panel, PanelBody, PanelHeader, Text, Criticality } from '@appmap/ui';
 import type { GlanceView as GlanceViewType } from '@/lib/glance';
 
 interface Props {
@@ -11,24 +11,14 @@ interface Props {
   glance: GlanceViewType;
 }
 
-function StatusBadge({ status }: { status: 'in-flight' | 'shipped' | 'parked' }) {
-  const colors = {
-    'in-flight': { bg: '#E0F2FE', text: '#0369A1' },
-    'shipped': { bg: '#D1FAE5', text: '#065F46' },
-    'parked': { bg: '#FEF3C7', text: '#92400E' },
-  };
-  const color = colors[status];
+function Total({ label, value }: { label: string; value: number }) {
   return (
-    <span style={{ 
-      padding: '2px 8px', 
-      borderRadius: '4px', 
-      fontSize: '12px', 
-      fontWeight: 500,
-      backgroundColor: color.bg,
-      color: color.text,
-    }}>
-      {status === 'in-flight' ? 'in flight' : status}
-    </span>
+    <div style={{ padding: '16px', border: '1px solid var(--border-default)', borderRadius: '8px', minWidth: '140px' }}>
+      <Text as="div" variant="small" tone="muted">{label}</Text>
+      <Text as="div" variant="heading" style={{ fontSize: '24px', marginTop: '4px' }}>
+        {value}
+      </Text>
+    </div>
   );
 }
 
@@ -52,36 +42,11 @@ export default function GlanceView({ owner, repo, glance }: Props) {
 
       {/* Totals */}
       <div style={{ display: 'flex', gap: '16px', marginBottom: '24px', flexWrap: 'wrap' }}>
-        <div style={{ padding: '16px', border: '1px solid var(--border-default)', borderRadius: '8px', minWidth: '140px' }}>
-          <Text as="div" variant="small" tone="muted">Surfaces</Text>
-          <Text as="div" variant="heading" style={{ fontSize: '24px', marginTop: '4px' }}>
-            {glance.totals.surfaces}
-          </Text>
-        </div>
-        <div style={{ padding: '16px', border: '1px solid var(--border-default)', borderRadius: '8px', minWidth: '140px' }}>
-          <Text as="div" variant="small" tone="muted">Features</Text>
-          <Text as="div" variant="heading" style={{ fontSize: '24px', marginTop: '4px' }}>
-            {glance.totals.features}
-          </Text>
-        </div>
-        <div style={{ padding: '16px', border: '1px solid var(--border-default)', borderRadius: '8px', minWidth: '140px' }}>
-          <Text as="div" variant="small" tone="muted">Shipped</Text>
-          <Text as="div" variant="heading" style={{ fontSize: '24px', marginTop: '4px', color: '#065F46' }}>
-            {glance.totals.shipped}
-          </Text>
-        </div>
-        <div style={{ padding: '16px', border: '1px solid var(--border-default)', borderRadius: '8px', minWidth: '140px' }}>
-          <Text as="div" variant="small" tone="muted">In flight</Text>
-          <Text as="div" variant="heading" style={{ fontSize: '24px', marginTop: '4px', color: '#0369A1' }}>
-            {glance.totals.inFlight}
-          </Text>
-        </div>
-        <div style={{ padding: '16px', border: '1px solid var(--border-default)', borderRadius: '8px', minWidth: '140px' }}>
-          <Text as="div" variant="small" tone="muted">Parked</Text>
-          <Text as="div" variant="heading" style={{ fontSize: '24px', marginTop: '4px', color: '#92400E' }}>
-            {glance.totals.parked}
-          </Text>
-        </div>
+        <Total label="Surfaces" value={glance.totals.surfaces} />
+        <Total label="Features" value={glance.totals.features} />
+        <Total label="Zones" value={glance.totals.zones} />
+        <Total label="Critical" value={glance.totals.critical} />
+        <Total label="Decisions" value={glance.totals.decisions} />
       </div>
 
       {/* Deprecated note */}
@@ -123,44 +88,6 @@ export default function GlanceView({ owner, repo, glance }: Props) {
         </div>
       )}
 
-      {/* In flight now */}
-      {glance.inFlight.length > 0 && (
-        <div style={{ marginBottom: '32px' }}>
-          <Text as="h2" variant="heading" style={{ marginBottom: '16px' }}>
-            In flight now
-          </Text>
-          <div style={{ display: 'grid', gap: '12px' }}>
-            {glance.inFlight.map((feature) => (
-              <Link
-                key={feature.id}
-                href={`${basePath}/f/${feature.id}`}
-                style={{
-                  display: 'block',
-                  padding: '16px',
-                  border: '1px solid var(--border-default)',
-                  borderRadius: '8px',
-                  textDecoration: 'none',
-                  color: 'inherit',
-                  transition: 'border-color 0.2s',
-                }}
-                onMouseEnter={(e) => e.currentTarget.style.borderColor = 'var(--border-strong)'}
-                onMouseLeave={(e) => e.currentTarget.style.borderColor = 'var(--border-default)'}
-              >
-                <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'start', marginBottom: '8px' }}>
-                  <Text as="div" variant="body" style={{ fontWeight: 600 }}>
-                    {feature.title}
-                  </Text>
-                  <Tag>{feature.surfaceTitle}</Tag>
-                </div>
-                <Text as="div" tone="muted" variant="small">
-                  {feature.what}
-                </Text>
-              </Link>
-            ))}
-          </div>
-        </div>
-      )}
-
       {/* Surface grid */}
       <div>
         <Text as="h2" variant="heading" style={{ marginBottom: '16px' }}>
@@ -182,7 +109,12 @@ export default function GlanceView({ owner, repo, glance }: Props) {
                       {surface.title}
                     </Link>
                   }
-                  meta={`${surface.counts.total} feature${surface.counts.total === 1 ? '' : 's'}`}
+                  meta={
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+                      {surface.critical && <Criticality level="critical" hideLabel />}
+                      {`${surface.features.length} feature${surface.features.length === 1 ? '' : 's'}`}
+                    </span>
+                  }
                 />
                 <PanelBody>
                   <Text as="p" tone="muted" variant="small" style={{ marginBottom: '16px' }}>
@@ -193,53 +125,31 @@ export default function GlanceView({ owner, repo, glance }: Props) {
                       No features mapped yet.
                     </Text>
                   ) : (
-                    <>
-                      <div style={{ display: 'flex', gap: '12px', marginBottom: '12px', flexWrap: 'wrap' }}>
-                        {surface.counts.inFlight > 0 && (
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                            <StatusBadge status="in-flight" />
-                            <Text variant="small">{surface.counts.inFlight}</Text>
-                          </div>
-                        )}
-                        {surface.counts.shipped > 0 && (
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                            <StatusBadge status="shipped" />
-                            <Text variant="small">{surface.counts.shipped}</Text>
-                          </div>
-                        )}
-                        {surface.counts.parked > 0 && (
-                          <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
-                            <StatusBadge status="parked" />
-                            <Text variant="small">{surface.counts.parked}</Text>
-                          </div>
-                        )}
-                      </div>
-                      <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                        {surface.features.slice(0, 3).map((feature) => (
-                          <Link
-                            key={feature.id}
-                            href={`${basePath}/f/${feature.id}`}
-                            style={{
-                              display: 'flex',
-                              alignItems: 'center',
-                              gap: '8px',
-                              textDecoration: 'none',
-                              color: 'inherit',
-                            }}
-                          >
-                            <StatusBadge status={feature.status} />
-                            <Text variant="small" style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                              {feature.title}
-                            </Text>
-                          </Link>
-                        ))}
-                        {surface.features.length > 3 && (
-                          <Text variant="small" tone="faint">
-                            +{surface.features.length - 3} more
+                    <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                      {surface.features.slice(0, 3).map((feature) => (
+                        <Link
+                          key={feature.id}
+                          href={`${basePath}/f/${feature.id}`}
+                          style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            gap: '8px',
+                            textDecoration: 'none',
+                            color: 'inherit',
+                          }}
+                        >
+                          <Text variant="small" style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+                            {feature.title}
                           </Text>
-                        )}
-                      </div>
-                    </>
+                          {feature.critical && <Criticality level="critical" hideLabel />}
+                        </Link>
+                      ))}
+                      {surface.features.length > 3 && (
+                        <Text variant="small" tone="faint">
+                          +{surface.features.length - 3} more
+                        </Text>
+                      )}
+                    </div>
                   )}
                 </PanelBody>
               </Panel>

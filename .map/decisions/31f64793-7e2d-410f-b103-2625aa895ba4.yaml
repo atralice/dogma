@@ -1,0 +1,21 @@
+uid: 31f64793-7e2d-410f-b103-2625aa895ba4
+id: D-6
+title: Where proof goes
+question:
+  type: choice
+  instructions: Where do a proof bundle and its screenshots go?
+  criteria:
+    pr-branch: Committed on the pull request branch.
+    orphan-branch: On a separate orphan branch.
+    ci-artifacts: In CI artifacts or external storage.
+    gh-attach: In the pull request description, with screenshots attached by gh --attach.
+scope: global
+answer:
+  value: gh-attach
+  by: antonio
+  at: "2026-10-03"
+  why: The GitHub CLI can upload screenshots to a pull request.
+  said:
+    lang: en
+    text: I think its possible to update screenshots to github via their cli tool.
+  recorded_by: claude

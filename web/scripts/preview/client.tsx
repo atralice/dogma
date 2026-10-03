@@ -1,0 +1,43 @@
+import { createRoot } from 'react-dom/client';
+import { ThemeRoot } from '@appmap/ui';
+import type { AppMapConfig } from '@appmap/core';
+import type { MapGraphs } from '@/lib/map-graph';
+import type { EditActor } from '@/lib/map-edits';
+import type { ControlView as ControlViewModel, DecisionsView as DecisionsViewModel, GlanceView as GlanceViewModel } from '@/lib/glance';
+import { RepoHeader } from '@/app/r/[owner]/[repo]/RepoHeader';
+import GlanceView from '@/app/r/[owner]/[repo]/GlanceView';
+import MapView from '@/app/r/[owner]/[repo]/map/MapView';
+import DecisionsView from '@/app/r/[owner]/[repo]/decisions/DecisionsView';
+import ControlView from '@/app/r/[owner]/[repo]/control/ControlView';
+import { setPath } from '../screenshots/stubs/navigation';
+
+// Browser entry for the local preview: the same components the app renders, fed from window data.
+type Data = {
+  owner: string;
+  repo: string;
+  config: AppMapConfig;
+  actor: EditActor | null;
+  glance: GlanceViewModel;
+  graphs: MapGraphs;
+  decisions: DecisionsViewModel;
+  control: ControlViewModel;
+};
+const data = (window as unknown as { __APPMAP_PREVIEW__: Data }).__APPMAP_PREVIEW__;
+const base = `/r/${data.owner}/${data.repo}`;
+const page = location.pathname.replace(/\/(index\.html)?$/, '').slice(base.length) || '/';
+setPath(`${base}${page === '/' ? '' : page}`);
+const today = new Date().toISOString().slice(0, 10);
+const props = { owner: data.owner, repo: data.repo };
+
+const body =
+  page === '/map' ? <MapView {...props} graphs={data.graphs} actor={data.actor} today={today} />
+  : page === '/decisions' ? <DecisionsView {...props} decisions={data.decisions} actor={data.actor} today={today} />
+  : page === '/control' ? <ControlView {...props} control={data.control} actor={data.actor} today={today} />
+  : <GlanceView {...props} glance={data.glance} />;
+
+createRoot(document.getElementById('root')!).render(
+  <ThemeRoot theme="dark" style={{ display: 'flow-root', minHeight: '100vh' }}>
+    <RepoHeader owner={data.owner} repo={data.repo} config={data.config} />
+    {body}
+  </ThemeRoot>
+);
