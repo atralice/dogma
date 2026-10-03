@@ -13,15 +13,29 @@ export interface LoadedMap {
   warnings: string[];
   sha: string;
   repo: string;
+  /** The branch the map was read from. */
+  branch: string;
 }
 
 function flattenValidationResult(result: { errors: string[]; warnings: string[] }): string[] {
   return [...result.errors, ...result.warnings];
 }
 
+/**
+ * The branch a deploy prefers: `APPMAP_MAP_BRANCH`, or the branch Railway built this deploy from.
+ * A pull request preview of AppMap then shows the maps on its own branch. Production builds the default branch.
+ */
+const preferredBranch = () => process.env.APPMAP_MAP_BRANCH || process.env.RAILWAY_GIT_BRANCH || undefined;
+
 export async function loadMapFromGitHub(owner: string, repo: string, token: string): Promise<LoadedMap> {
-  const { default_branch: branch } = await json(await github(`/repos/${owner}/${repo}`, token), 'Failed to get repo info');
-  const ref = await github(`/repos/${owner}/${repo}/git/ref/heads/${branch}`, token);
+  const { default_branch: defaultBranch } = await json(await github(`/repos/${owner}/${repo}`, token), 'Failed to get repo info');
+  // Use the preferred branch only when this repo has it; every other repo reads its default branch.
+  const preferred = preferredBranch();
+  const preferredRef = preferred && preferred !== defaultBranch
+    ? await github(`/repos/${owner}/${repo}/git/ref/heads/${preferred.split('/').map(encodeURIComponent).join('/')}`, token)
+    : null;
+  const branch = preferredRef?.ok ? preferred! : defaultBranch;
+  const ref = preferredRef?.ok ? preferredRef : await github(`/repos/${owner}/${repo}/git/ref/heads/${branch}`, token);
   // Without a sha there's no stable snapshot: read the branch and don't cache.
   const sha: string | null = ref.ok ? (await ref.json()).object.sha : null;
   const key = `${owner}/${repo}@${sha}`;
@@ -32,7 +46,7 @@ export async function loadMapFromGitHub(owner: string, repo: string, token: stri
   const fs = new GitHubFS({ owner, repo, ref: sha ?? branch, token });
   const map = await loadMap(fs, '.map');
   const validationResult = validate(map);
-  const loaded = { map, warnings: flattenValidationResult(validationResult), sha: sha ?? branch, repo: `${owner}/${repo}` };
+  const loaded = { map, warnings: flattenValidationResult(validationResult), sha: sha ?? branch, repo: `${owner}/${repo}`, branch };
 
   if (sha) {
     cache.set(key, { loaded, timestamp: Date.now() });
