@@ -18,13 +18,14 @@ Install the AppMap GitHub App on target repos (`atralice/gb`, `atralice/appmap`)
 - **Permission:** Contents: Read (+ Metadata: Read)
 - **User sign-in:** Identity only (`read:user`) — session proves who is browsing
 - **Server loads:** Uses installation access token (not user repo scope)
+- **Access:** Any GitHub account can sign in. A person opens a repo only when they can read it on GitHub (any role, from the repo, a team or the org; anyone for a public repo). The server asks GitHub with the installation token and keeps the answer 5 minutes (1 minute for a no).
 - **Env:** `GITHUB_AUTH_MODE=app` (default when App creds present)
 
 ### OAuth Fallback (Temporary)
 
 Classic OAuth with `repo` scope:
 - **User sign-in:** OAuth with `repo` + `read:user`
-- **Server loads:** Uses user's access token
+- **Server loads:** Uses user's access token (GitHub checks access)
 - **Env:** `GITHUB_AUTH_MODE=oauth_repo`
 - **Caveat:** GitHub has no read-only OAuth scope for private repos, so `repo` grants **write** access to every repo the user can reach. The app only reads, but the token could write if leaked. Prefer `app` mode (read-only, per-repo tokens); use `oauth_repo` only for local development. PR previews require `app` mode.
 
@@ -90,8 +91,6 @@ GITHUB_CLIENT_SECRET=your_oauth_client_secret
 NEXTAUTH_SECRET=$(openssl rand -base64 32)
 NEXTAUTH_URL=http://localhost:3000
 
-# Authorization (REQUIRED - fail closed if unset)
-ALLOWED_GITHUB_LOGINS=user1,user2,user3
 ```
 
 #### GitHub App (Preferred)
@@ -133,7 +132,6 @@ AppMap web deploys to Railway with monorepo support.
    - `GITHUB_CLIENT_SECRET`
    - `NEXTAUTH_SECRET` (generate: `openssl rand -base64 32`)
    - `NEXTAUTH_URL=https://${{RAILWAY_PUBLIC_DOMAIN}}` (set explicitly - Railway provides the variable)
-   - `ALLOWED_GITHUB_LOGINS=user1,user2` (REQUIRED - comma-separated list)
    - `GITHUB_AUTH_MODE=app`
    - `GITHUB_APP_ID`
    - `GITHUB_APP_PRIVATE_KEY` (paste full PEM)

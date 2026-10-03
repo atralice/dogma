@@ -1,8 +1,8 @@
 id: sign-in
 surface: mission-control
 title: Sign In
-what: Signs you in with GitHub. Only the GitHub logins on the allowlist can sign in.
+what: Signs you in with GitHub. Any GitHub account can sign in. You see only the repositories that you can read on GitHub.
 reach: Open the web app and select Sign in with GitHub.
-entry: [web/src/lib/auth.ts, web/src/lib/allowlist.ts, web/src/app/auth/signin]
+entry: [web/src/lib/auth.ts, web/src/app/auth/signin]
 zones: [web]
 owners: [antonio]

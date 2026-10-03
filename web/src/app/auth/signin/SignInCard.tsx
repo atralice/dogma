@@ -1,17 +1,15 @@
 'use client';
 
 import { signIn } from 'next-auth/react';
-import { Button, Callout, Panel, PanelBody, Text } from '@appmap/ui';
+import { Button, Panel, PanelBody, Text } from '@appmap/ui';
 
 /** `handoffUrl` is set on previews: sign-in runs on production, which hands the session back. */
 export function SignInCard({
   callbackUrl,
   handoffUrl,
-  accessDenied,
 }: {
   callbackUrl: string;
   handoffUrl: string | null;
-  accessDenied: boolean;
 }) {
   return (
     <div style={{ maxWidth: '500px', margin: '4rem auto', padding: '0 24px', textAlign: 'center' }}>
@@ -22,11 +20,6 @@ export function SignInCard({
             <Text variant="body" tone="muted">
               Repo-centric software map for agent-speed teams
             </Text>
-            {accessDenied && (
-              <Callout tone="crit" title="Access denied" role="alert" style={{ width: '100%', textAlign: 'left' }}>
-                This GitHub account isn't on the allowlist for this deployment.
-              </Callout>
-            )}
             <Button
               variant="primary"
               onClick={() => (handoffUrl ? window.location.assign(handoffUrl) : signIn('github', { callbackUrl }))}

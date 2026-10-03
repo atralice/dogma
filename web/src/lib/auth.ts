@@ -3,11 +3,11 @@ import { getServerSession, type NextAuthOptions } from 'next-auth';
 import { getToken } from 'next-auth/jwt';
 import GitHubProvider from 'next-auth/providers/github';
 import { cookies, headers } from 'next/headers';
-import { redirect } from 'next/navigation';
+import { notFound, redirect } from 'next/navigation';
 import { cache } from 'react';
-import { createAppInstallationToken, isAppMode, isRepoInInstallation } from './github-app';
-import { requireAllowedUser } from './allowlist';
+import { canUserRead, createAppInstallationToken, isAppMode, isRepoInInstallation } from './github-app';
 
+// Any GitHub account can sign in. Each repo is open only to the logins that can read it on GitHub (D-21).
 export const authOptions: NextAuthOptions = {
   providers: [
     GitHubProvider({
@@ -23,23 +23,14 @@ export const authOptions: NextAuthOptions = {
       return token;
     },
     // The session keeps its defaults; the GitHub token stays in the JWT, never sent to the client.
-    async signIn({ profile }) {
-      try {
-        requireAllowedUser((profile as any)?.login);
-        return true;
-      } catch (err) {
-        console.warn(`Sign-in denied: ${(err as Error).message}`);
-        return false;
-      }
-    },
   },
   pages: { signIn: '/auth/signin' },
   secret: process.env.NEXTAUTH_SECRET,
 };
 
 /**
- * The signed-in, allowlisted user's session and JWT. Without a session, redirects to sign-in and
- * then back to `returnPath` (a same-origin path), else to the page that was asked for (`proxy.ts`).
+ * The signed-in user's session and JWT. Without a session, redirects to sign-in and then back to
+ * `returnPath` (a same-origin path), else to the page that was asked for (`proxy.ts`).
  * Cached per request: pages and `requireRepoToken` both call it, and it should decode the session once.
  */
 export const requireUser = cache(async (returnPath?: string) => {
@@ -49,24 +40,24 @@ export const requireUser = cache(async (returnPath?: string) => {
     redirect(path ? `/auth/signin?callbackUrl=${encodeURIComponent(path)}` : '/auth/signin');
   }
   const token = await getToken({ req: { cookies: await cookies() } as any, secret: process.env.NEXTAUTH_SECRET });
-  try {
-    requireAllowedUser(token?.login);
-  } catch {
-    // e.g. a session whose login was removed from ALLOWED_GITHUB_LOGINS: same page NextAuth shows on refusal.
-    redirect('/auth/signin?error=AccessDenied');
-  }
   return { session, token };
 });
 
-/** A token that can read `owner/repo`: the App installation's, or the user's OAuth token. */
-export async function requireRepoToken(owner: string, repo: string): Promise<string> {
+/**
+ * A token that can read `owner/repo`: the App installation's, or the user's OAuth token. In App mode the
+ * signed-in login must also be able to read the repo on GitHub; if not, the page is a 404, as on GitHub.
+ * In OAuth mode GitHub checks the user's own token. Cached per request: a page and its loaders share one check.
+ */
+export const requireRepoToken = cache(async (owner: string, repo: string): Promise<string> => {
   const { token } = await requireUser();
   if (isAppMode()) {
     if (!(await isRepoInInstallation(owner, repo))) {
       throw new Error(`Repository ${owner}/${repo} is not in the GitHub App installation`);
     }
-    return createAppInstallationToken(owner, repo);
+    const repoToken = await createAppInstallationToken(owner, repo);
+    if (!token?.login || !(await canUserRead(owner, repo, token.login, repoToken))) notFound();
+    return repoToken;
   }
   if (!token?.accessToken) redirect('/auth/signin');
   return token.accessToken;
-}
+});

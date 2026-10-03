@@ -1,0 +1,17 @@
+uid: 11d32b27-b02a-4200-b241-b73f5c95bc06
+id: D-21
+title: Who can open a repo
+question:
+  type: choice
+  instructions: Who can sign in to the web app and open the map of a repository?
+  criteria:
+    allowlist: Only the GitHub logins in ALLOWED_GITHUB_LOGINS can sign in. The GitHub App gives them all its repositories.
+    github-write: Each person opens only the repositories that they can write to on GitHub.
+    github-read: Each person opens only the repositories that they can read on GitHub. A public repository is open to all persons. There is no allowlist.
+scope: feature:sign-in
+answer:
+  value: github-read
+  by: antonio
+  at: "2026-10-03"
+  why: The persons who have access on GitHub already have access. We use GitHub for the permissions.
+  recorded_by: claude

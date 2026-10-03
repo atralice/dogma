@@ -1,5 +1,5 @@
 import 'server-only';
-import { requireRepoToken, requireUser } from './auth';
+import { requireRepoToken } from './auth';
 import { github, githubAll, json } from './github';
 import { createAppInstallationToken, isAppMode } from './github-app';
 import type { Ticket } from './ticket-prompt';
@@ -40,8 +40,8 @@ export async function openTickets(owner: string, repo: string, token: string): P
  * has no Issues permission, only the Tickets page fails, not the map.
  */
 export async function requireIssuesToken(owner: string, repo: string): Promise<string> {
-  if (!isAppMode()) return requireRepoToken(owner, repo);
-  // GitHub refuses (422) a token narrowed to a repo outside the installation, so this needs no other repo check.
-  await requireUser();
+  // Also the access check: the signed-in login must be able to read the repo on GitHub.
+  const repoToken = await requireRepoToken(owner, repo);
+  if (!isAppMode()) return repoToken;
   return createAppInstallationToken(owner, repo, { issues: 'read', metadata: 'read' });
 }

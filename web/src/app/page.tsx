@@ -1,7 +1,7 @@
 import { redirect } from 'next/navigation';
 import { requireUser } from '@/lib/auth';
 import { github, githubAll, GitHubUnavailableError } from '@/lib/github';
-import { installationToken, isAppMode, listAppInstallations, listInstallationRepos } from '@/lib/github-app';
+import { canUserRead, installationToken, isAppMode, listAppInstallations, listInstallationRepos } from '@/lib/github-app';
 import { RepoListClient } from './RepoListClient';
 
 type Repo = { owner: string; repo: string; fullName: string; hasMap: boolean };
@@ -17,12 +17,17 @@ async function withMapFlag(repos: Array<{ owner: string; repo: string }>, token:
   );
 }
 
-async function listRepos(accessToken: string): Promise<Repo[]> {
+async function listRepos(accessToken: string, login: string | undefined): Promise<Repo[]> {
   if (isAppMode()) {
+    if (!login) return [];
     const perInstallation = await Promise.all(
-      (await listAppInstallations()).map(async ({ installationId }) =>
-        withMapFlag(await listInstallationRepos(installationId), await installationToken(installationId)),
-      ),
+      (await listAppInstallations()).map(async ({ installationId }) => {
+        const token = await installationToken(installationId);
+        // Only the repos this login can read on GitHub (D-21).
+        const repos = await listInstallationRepos(installationId);
+        const readable = await Promise.all(repos.map((r) => canUserRead(r.owner, r.repo, login, token, r.private)));
+        return withMapFlag(repos.filter((_, i) => readable[i]), token);
+      }),
     );
     return perInstallation.flat();
   }
@@ -40,7 +45,7 @@ export default async function Home() {
   let error: string | null = null;
   let githubUnavailable = false;
   try {
-    repos = await listRepos(token?.accessToken ?? '');
+    repos = await listRepos(token?.accessToken ?? '', token?.login);
   } catch (err) {
     error = err instanceof Error ? err.message : 'Failed to load repositories';
     githubUnavailable = err instanceof GitHubUnavailableError;

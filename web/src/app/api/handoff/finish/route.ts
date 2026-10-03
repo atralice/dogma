@@ -1,6 +1,5 @@
 import { NextResponse, type NextRequest } from 'next/server';
 import { encode } from 'next-auth/jwt';
-import { requireAllowedUser } from '@/lib/allowlist';
 import { isAppMode } from '@/lib/github-app';
 import { redeemHandoffCode } from '@/lib/handoff';
 
@@ -18,7 +17,6 @@ export async function GET(req: NextRequest) {
   let user;
   try {
     user = await redeemHandoffCode(req.nextUrl.searchParams.get('code') ?? '', ownOrigin);
-    requireAllowedUser(user.login);
   } catch (err) {
     console.warn(`Preview sign-in rejected: ${(err as Error).message}`);
     return new Response('Sign-in link is invalid, expired or already used. Sign in again.', { status: 400 });

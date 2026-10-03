@@ -35,7 +35,7 @@ export function RepoListClient({ userName, repos, error, githubUnavailable, isAp
           <PanelBody>
             <Text as="p" tone="muted" style={{ marginBottom: '16px' }}>
               {isAppMode
-                ? 'Repositories where AppMap GitHub App is installed:'
+                ? 'Repositories that have the AppMap GitHub App and that you can read on GitHub:'
                 : 'Choose a repository with a .map/ directory:'}
             </Text>
 
@@ -52,7 +52,7 @@ export function RepoListClient({ userName, repos, error, githubUnavailable, isAp
               <div>
                 <Text as="p">
                   {isAppMode
-                    ? 'No repositories found. Install the AppMap GitHub App on your repos.'
+                    ? 'No repositories found. Install the AppMap GitHub App on a repo that you can read on GitHub.'
                     : 'No repositories with .map/appmap.yaml found.'}
                 </Text>
                 <Text as="p" variant="small" tone="muted" style={{ marginTop: '8px' }}>

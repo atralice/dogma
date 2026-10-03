@@ -64,9 +64,34 @@ export async function listAppInstallations(): Promise<Array<{ owner: string; ins
   return installations.map((i) => ({ owner: i.account.login, installationId: i.id }));
 }
 
-export async function listInstallationRepos(installationId: number): Promise<Array<{ owner: string; repo: string }>> {
+export async function listInstallationRepos(installationId: number): Promise<Array<{ owner: string; repo: string; private: boolean }>> {
   const repos = await githubAll<any>('/installation/repositories', await installationToken(installationId), 'GitHub App repos list error', 'repositories');
-  return repos.map((repo) => ({ owner: repo.owner.login, repo: repo.name }));
+  return repos.map((repo) => ({ owner: repo.owner.login, repo: repo.name, private: repo.private }));
+}
+
+// A login's read access to a repo. A yes is kept 5 min and a no 1 min, so a new collaborator waits a minute at most.
+const accessCache = new Map<string, { canRead: boolean; expiresAt: number }>();
+const ACCESS_TTL = { yes: 5 * 60 * 1000, no: 60 * 1000 };
+
+/**
+ * True when `login` can read `owner/repo` on GitHub: any role from a repo, team, org or enterprise grant, or
+ * anyone when the repo is public. `token` is an installation token for the repo (Metadata: read). Pass
+ * `isPrivate` when it is known, to skip the repo lookup for a login with no role.
+ */
+export async function canUserRead(owner: string, repo: string, login: string, token: string, isPrivate?: boolean): Promise<boolean> {
+  const key = `${owner}/${repo}:${login}`.toLowerCase();
+  const cached = accessCache.get(key);
+  if (cached && Date.now() < cached.expiresAt) return cached.canRead;
+
+  const path = `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
+  // GitHub answers 404 for a login that is not a collaborator.
+  const res = await github(`${path}/collaborators/${encodeURIComponent(login)}/permission`, token);
+  const permission = res.status === 404 ? 'none' : (await json<{ permission: string }>(res, 'GitHub permission check error')).permission;
+  const canRead = permission !== 'none' || !(isPrivate ?? (await json<{ private: boolean }>(await github(path, token), 'Failed to get repo info')).private);
+
+  accessCache.set(key, { canRead, expiresAt: Date.now() + (canRead ? ACCESS_TTL.yes : ACCESS_TTL.no) });
+  if (accessCache.size > 1000) accessCache.delete(accessCache.keys().next().value!); // Map keeps insertion order: oldest first
+  return canRead;
 }
 
 async function findInstallation(owner: string) {
