@@ -38,8 +38,12 @@ const toolLine = (t: Tool) =>
 const step = (s: ProofStep) => ('how' in s ? s.how : `none. Say so in the proof: ${s.missing}`);
 
 function decisionLine(map: AppMap, d: Decision): string {
+  if (d.status === 'proposed') {
+    return `- PROPOSED, not a rule yet: ${d.what}${d.why ? ` Why: ${d.why}` : ''} (proposed by ${personName(map, d.who)}, ${d.when}, scope ${d.scope}). Ask the developer before you rely on it.`;
+  }
   const reason = d.why ? ` Why: ${d.why}` : ` Confirmed by ${personName(map, d.who)} without a reason.`;
-  return `- ${d.what}${reason} (${personName(map, d.who)}, ${d.when}, scope ${d.scope})`;
+  const replaces = d.supersedes ? ` Replaces ${d.supersedes}.` : '';
+  return `- ${d.what}${reason}${replaces} (${personName(map, d.who)}, ${d.when}, scope ${d.scope})`;
 }
 
 export function formatPack(map: AppMap, pack: Pack): string {
@@ -120,4 +124,17 @@ export function formatCheck(map: AppMap, result: CheckResult): string {
   }
   lines.push('', ...alwaysAskSection(map, result.alwaysAsk));
   return lines.join('\n');
+}
+
+/** The current decisions, or one decision's chain (oldest first) when `chain` is given. */
+export function formatDecisions(map: AppMap, current: Decision[], chain?: Decision[]): string {
+  if (chain) {
+    return [`# History of ${chain[chain.length - 1].id}`, ...chain.map((d, i) => `${i + 1}. [${d.id}] ${decisionLine(map, d).slice(2)}`)].join('\n');
+  }
+  if (current.length === 0) return 'no decision recorded';
+  const proposed = current.filter(d => d.status === 'proposed').length;
+  return [
+    `# Decisions (${current.length} current${proposed ? `, ${proposed} proposed and waiting for a person` : ''})`,
+    ...current.map(d => `- [${d.id}]${decisionLine(map, d).slice(1)}`),
+  ].join('\n');
 }

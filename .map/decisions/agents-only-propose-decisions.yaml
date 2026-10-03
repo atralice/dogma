@@ -1,0 +1,7 @@
+id: agents-only-propose-decisions
+what: A decision by an agent has status proposed. It becomes a decision when a person confirms it in a new entry that supersedes it.
+why: The spec says an agent never writes a reason without a person behind it.
+who: claude
+when: 2026-10-03
+scope: global
+status: proposed

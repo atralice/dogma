@@ -4,6 +4,8 @@ export * from './paths.js';
 export * from './secrets.js';
 export * from './ste.js';
 export * from './control.js';
+export * from './decisions.js';
+export * from './doctor.js';
 export * from './validator.js';
 export * from './packer.js';
 export * from './formatters.js';

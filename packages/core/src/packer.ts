@@ -1,6 +1,7 @@
 import type { AlwaysAskItem, AppMap, Decision, Feature, Person, Surface, Tool, Zone } from './types.js';
 import { SCHEMA_VERSION } from './types.js';
 import { alwaysAsk, controlFor, person, type EffectiveControl } from './control.js';
+import { reduceMapDecisions } from './decisions.js';
 
 /** One proof step: what to run or use, or why it can't be produced. */
 export type ProofStep = { how: string } | { missing: string };
@@ -74,8 +75,9 @@ export function proofPlan(map: AppMap): ProofPlan {
 }
 
 /** Decisions whose scope is global or one of `subjects`. */
+/** Current decisions (the head of each chain) whose scope is global or one of `subjects`. */
 function decisionsFor(map: AppMap, subjects: ReadonlySet<string>): Decision[] {
-  return map.decisions.map(d => d.data).filter(d => d.scope === 'global' || subjects.has(d.scope));
+  return reduceMapDecisions(map).current.filter(d => d.scope === 'global' || subjects.has(d.scope));
 }
 
 const people = (map: AppMap, ids: readonly string[] | undefined) =>
@@ -159,6 +161,6 @@ export function index(map: AppMap): MapIndex {
     zones: map.zones.map(z => ({ zone: z.data, critical: critical(`zone:${z.data.id}`) })),
     alwaysAsk: alwaysAsk(map),
     missingTools: (map.tools.tools ?? []).filter(t => t.status !== 'granted'),
-    decisionCount: map.decisions.length,
+    decisionCount: reduceMapDecisions(map).current.length,
   };
 }

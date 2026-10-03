@@ -1811,7 +1811,7 @@ var require_picomatch2 = __commonJS({
 // ../packages/core/dist/types.js
 var SCHEMA_VERSION = 4;
 var DECIDERS = ["stakeholder", "developer", "off-limits"];
-var TOOL_KINDS = ["database", "environment", "deploy", "review", "screenshot", "other"];
+var TOOL_KINDS = ["database", "environment", "deploy", "review", "screenshot", "plugin", "setup", "other"];
 var TOOL_MODES = ["read", "write", "read-write"];
 var TOOL_USERS = ["agents", "developer"];
 var TOOL_STATUSES = ["granted", "missing"];
@@ -4907,7 +4907,7 @@ async function loadMap(fs, basePath = "") {
       errors.push({ file: "appmap.yaml", error: "expected a mapping", fatal: true });
     return { config: { schema_version: 0, name: "" }, ...empty, raw, errors };
   }
-  const [surfaces, features, zones, decisions, control, tools] = await Promise.all([
+  const [surfaces, features, zones, decisions2, control, tools] = await Promise.all([
     loadYamlDir(fs, at("surfaces"), "surfaces"),
     loadYamlDir(fs, at("features"), "features"),
     loadYamlDir(fs, at("zones"), "zones"),
@@ -4915,7 +4915,7 @@ async function loadMap(fs, basePath = "") {
     loadObjectFile(fs, at("control.yaml"), "control.yaml"),
     loadObjectFile(fs, at("tools.yaml"), "tools.yaml")
   ]);
-  for (const r of [surfaces, features, zones, decisions]) {
+  for (const r of [surfaces, features, zones, decisions2]) {
     errors.push(...r.errors);
     raw.push(...r.items);
   }
@@ -4929,7 +4929,7 @@ async function loadMap(fs, basePath = "") {
     surfaces: surfaces.items,
     features: features.items,
     zones: zones.items,
-    decisions: decisions.items,
+    decisions: decisions2.items,
     control: control.value,
     tools: tools.value,
     raw,
@@ -5142,12 +5142,67 @@ function checkFiles(map2, files) {
   return { verdict, files: checks, unmapped, alwaysAsk: alwaysAsk(map2) };
 }
 
+// ../packages/core/dist/decisions.js
+function reduceDecisions(decisions2) {
+  const byId = new Map(decisions2.map((d) => [d.id, d]));
+  const supersededBy = /* @__PURE__ */ new Map();
+  for (const d of decisions2) {
+    const prev = d.supersedes;
+    if (!prev || prev === d.id || !byId.has(prev) || supersededBy.has(prev))
+      continue;
+    supersededBy.set(prev, d.id);
+  }
+  return { current: decisions2.filter((d) => !supersededBy.has(d.id)), supersededBy, byId };
+}
+function decisionChain(log, id) {
+  const seen = /* @__PURE__ */ new Set();
+  let root = log.byId.get(id);
+  while (root?.supersedes && log.byId.has(root.supersedes) && !seen.has(root.id)) {
+    seen.add(root.id);
+    root = log.byId.get(root.supersedes);
+  }
+  const chain = [];
+  const walked = /* @__PURE__ */ new Set();
+  for (let d = root; d && !walked.has(d.id); d = log.byId.get(log.supersededBy.get(d.id) ?? "")) {
+    walked.add(d.id);
+    chain.push(d);
+  }
+  return chain;
+}
+var reduceMapDecisions = (map2) => reduceDecisions(map2.decisions.map((d) => d.data));
+
+// ../packages/core/dist/doctor.js
+function toolReadiness(map2, envIsSet, commandExists2) {
+  return (map2.tools.tools ?? []).map((tool) => {
+    const missingEnv = (tool.env ?? []).filter((n) => !envIsSet(n));
+    const missingCommands = (tool.requires ?? []).filter((c) => !commandExists2(c));
+    return { tool, missingEnv, missingCommands, ready: tool.status === "granted" && !missingEnv.length && !missingCommands.length };
+  });
+}
+function formatDoctor(rows) {
+  if (rows.length === 0)
+    return "No tools in the catalog (.map/tools.yaml).";
+  const lines = ["# Tools on this machine"];
+  for (const r of rows) {
+    const problems = [
+      r.tool.status !== "granted" ? "not granted yet" : "",
+      r.missingCommands.length ? `command not found: ${r.missingCommands.join(", ")}` : "",
+      r.missingEnv.length ? `not set: ${r.missingEnv.join(", ")}` : ""
+    ].filter(Boolean);
+    const who = r.tool.who === "agents" ? "agents" : "developer only";
+    lines.push(`${r.ready ? "\u2713" : "\u2717"} ${r.tool.name} (${r.tool.kind}, ${who})${problems.length ? `: ${problems.join("; ")}` : ""}`);
+  }
+  const ready = rows.filter((r) => r.ready).length;
+  lines.push("", `${ready} of ${rows.length} ready.`);
+  return lines.join("\n");
+}
+
 // ../packages/core/dist/validator.js
 var FIELDS = {
   surfaces: ["id", "title", "what", "reach", "entry", "appears_in", "audiences", "owners", "deprecated"],
   features: ["id", "surface", "title", "what", "reach", "entry", "zones", "appears_in", "audiences", "owners", "deprecated"],
   zones: ["id", "title", "paths", "deps", "owners"],
-  decisions: ["id", "what", "why", "who", "when", "scope", "recorded_by", "said"]
+  decisions: ["id", "what", "why", "who", "when", "scope", "recorded_by", "said", "supersedes", "status"]
 };
 var V3_HINTS = {
   status: "v4 stores no work status: remove it, or set `deprecated: true`",
@@ -5355,8 +5410,29 @@ function validate(map2, options = {}) {
   }
   const control = map2.control;
   const globalOwner = control.stakeholder ?? control.developer;
+  const decisionsById = new Map(map2.decisions.map((d) => [d.data.id, d.data]));
+  const replacedBy = /* @__PURE__ */ new Map();
+  const isAgent = (id) => config.people?.some((p) => p.id === id && p.agent === true) ?? false;
   for (const { file, data: d } of map2.decisions) {
     checkFields("decisions", file, d);
+    if (d.status !== void 0 && d.status !== "proposed")
+      err(file, "status", 'the only status is "proposed"; leave it out for a decision a person made');
+    if (isAgent(d.who) && d.status !== "proposed")
+      err(file, "status", `${d.who} is an agent: an agent can only propose a decision (status: proposed) until a person confirms it`);
+    if (d.supersedes !== void 0) {
+      const prev = decisionsById.get(d.supersedes);
+      if (d.supersedes === d.id)
+        err(file, "supersedes", "a decision cannot replace itself");
+      else if (!prev)
+        err(file, "supersedes", `unknown decision "${d.supersedes}"`);
+      else if (replacedBy.has(d.supersedes))
+        err(file, "supersedes", `"${d.supersedes}" is already replaced by "${replacedBy.get(d.supersedes)}" (a chain cannot fork)`);
+      else {
+        replacedBy.set(d.supersedes, d.id);
+        if (isDate(prev.when) && isDate(d.when) && d.when < prev.when)
+          err(file, "when", `is before the decision it replaces (${prev.id}, ${prev.when})`);
+      }
+    }
     if (!isText(d.what))
       err(file, "what", "missing required field");
     checkPerson(file, "who", d.who);
@@ -5364,7 +5440,7 @@ function validate(map2, options = {}) {
       err(file, "when", "missing or not a YYYY-MM-DD date");
     checkPerson(file, "recorded_by", d.recorded_by, false);
     if (d.scope === "global") {
-      if (globalOwner && d.who !== globalOwner)
+      if (globalOwner && d.who !== globalOwner && d.status !== "proposed")
         err(file, "who", `only the global owner (${globalOwner}) confirms global decisions`);
     } else {
       const e = d.scope === void 0 ? "missing required field" : subjectError(d.scope);
@@ -5377,6 +5453,16 @@ function validate(map2, options = {}) {
       err(file, "why", "must be text, or leave it out for a confirmation");
     checkSte(file, "what", d.what);
     checkSte(file, "why", d.why);
+  }
+  for (const start of replacedBy.keys()) {
+    const seen = /* @__PURE__ */ new Set();
+    for (let id = start; id; id = replacedBy.get(id)) {
+      if (seen.has(id)) {
+        errors.push(`decisions: the supersedes links loop through "${start}"`);
+        break;
+      }
+      seen.add(id);
+    }
   }
   if (!control.developer && !control.critical?.length && !control.always_ask?.length) {
     warnings.push("control.yaml: no control recorded yet. Run the first round of control (onboarding step 4)");
@@ -5447,6 +5533,14 @@ function validate(map2, options = {}) {
           if (typeof v !== "string" || !ENV_NAME.test(v))
             err("tools.yaml", `${field}.env`, `"${String(v)}" is not a variable name (names only, never values)`);
     }
+    if (t?.requires !== void 0) {
+      if (!Array.isArray(t.requires))
+        err("tools.yaml", `${field}.requires`, "expected a list of command names");
+      else
+        for (const c of t.requires)
+          if (typeof c !== "string" || !/^[A-Za-z0-9._-]+$/.test(c))
+            err("tools.yaml", `${field}.requires`, `"${String(c)}" is not a command name`);
+    }
     checkPerson("tools.yaml", `${field}.granted_by`, t?.granted_by, false);
     if (t?.granted_at !== void 0 && !isDate(t.granted_at))
       err("tools.yaml", `${field}.granted_at`, "not a YYYY-MM-DD date");
@@ -5486,7 +5580,7 @@ function proofPlan(map2) {
   };
 }
 function decisionsFor(map2, subjects) {
-  return map2.decisions.map((d) => d.data).filter((d) => d.scope === "global" || subjects.has(d.scope));
+  return reduceMapDecisions(map2).current.filter((d) => d.scope === "global" || subjects.has(d.scope));
 }
 var people = (map2, ids) => (ids ?? []).map((id) => person(map2, id) ?? { id, name: id });
 function base(map2, subject, related) {
@@ -5557,7 +5651,7 @@ function index(map2) {
     zones: map2.zones.map((z) => ({ zone: z.data, critical: critical(`zone:${z.data.id}`) })),
     alwaysAsk: alwaysAsk(map2),
     missingTools: (map2.tools.tools ?? []).filter((t) => t.status !== "granted"),
-    decisionCount: map2.decisions.length
+    decisionCount: reduceMapDecisions(map2).current.length
   };
 }
 
@@ -5588,8 +5682,12 @@ function alwaysAskSection(map2, items) {
 var toolLine = (t) => `- [${t.status}] ${t.name} (${t.kind}, ${t.mode}, ${t.who === "agents" ? "agents may use" : "developer only"}): ${t.reaches}.` + (t.status === "granted" && t.who === "agents" ? ` How: ${t.how}` : "");
 var step = (s) => "how" in s ? s.how : `none. Say so in the proof: ${s.missing}`;
 function decisionLine(map2, d) {
+  if (d.status === "proposed") {
+    return `- PROPOSED, not a rule yet: ${d.what}${d.why ? ` Why: ${d.why}` : ""} (proposed by ${personName(map2, d.who)}, ${d.when}, scope ${d.scope}). Ask the developer before you rely on it.`;
+  }
   const reason = d.why ? ` Why: ${d.why}` : ` Confirmed by ${personName(map2, d.who)} without a reason.`;
-  return `- ${d.what}${reason} (${personName(map2, d.who)}, ${d.when}, scope ${d.scope})`;
+  const replaces = d.supersedes ? ` Replaces ${d.supersedes}.` : "";
+  return `- ${d.what}${reason}${replaces} (${personName(map2, d.who)}, ${d.when}, scope ${d.scope})`;
 }
 function formatPack(map2, pack3) {
   const lines = [];
@@ -5673,6 +5771,18 @@ function formatCheck(map2, result) {
   }
   lines.push("", ...alwaysAskSection(map2, result.alwaysAsk));
   return lines.join("\n");
+}
+function formatDecisions(map2, current, chain) {
+  if (chain) {
+    return [`# History of ${chain[chain.length - 1].id}`, ...chain.map((d, i) => `${i + 1}. [${d.id}] ${decisionLine(map2, d).slice(2)}`)].join("\n");
+  }
+  if (current.length === 0)
+    return "no decision recorded";
+  const proposed = current.filter((d) => d.status === "proposed").length;
+  return [
+    `# Decisions (${current.length} current${proposed ? `, ${proposed} proposed and waiting for a person` : ""})`,
+    ...current.map((d) => `- [${d.id}]${decisionLine(map2, d).slice(1)}`)
+  ].join("\n");
 }
 
 // ../packages/core/dist/agents.js
@@ -5884,6 +5994,25 @@ async function writeAgentsBlock(cwd, file, cli = DEFAULT_CLI) {
   writeFileSync(path, upsertAgentsBlock(content, agentsBlock(cli)));
   return path;
 }
+async function decisions(cwd, id) {
+  const { map: map2 } = await load2(cwd);
+  const log = reduceMapDecisions(map2);
+  if (!id) return { map: map2, current: log.current };
+  if (!log.byId.has(id)) throw new Error(`Not found: decision ${id}. Run \`map decisions\` to list them.`);
+  return { map: map2, current: log.current, chain: decisionChain(log, id) };
+}
+function commandExists(name) {
+  try {
+    execFileSync(process.platform === "win32" ? "where" : "which", [name], { stdio: "ignore" });
+    return true;
+  } catch {
+    return false;
+  }
+}
+async function doctor(cwd) {
+  const { map: map2 } = await load2(cwd);
+  return toolReadiness(map2, (name) => Boolean(process.env[name]), commandExists);
+}
 
 // src/version.ts
 var VERSION = "0.2.0";
@@ -5898,6 +6027,8 @@ Usage:
   map pack [target] [--json]         One part or zone: code, control, always-ask, tools, proof, decisions
                                      With no target: every part and zone, one line each
   map check <file>... [--json]       Before a change: GO, ASK (stop and ask the developer) or REFUSE
+  map doctor [--json]                Which catalog tools are ready on this machine (never prints values)
+  map decisions [id] [--json]        Current decisions (the head of each chain), or one decision's history
   map proof <target>... [--commit <sha>]
                                      A proof bundle template for a change to these parts
   map agents [--write] [--file <path>] [--cli <command>]
@@ -5965,6 +6096,12 @@ async function main() {
       const { map: map2, result } = await check(cwd, rest);
       console.log(json2 ? JSON.stringify(result, null, 2) : formatCheck(map2, result));
       process.exit(result.verdict === "go" ? 0 : result.verdict === "ask" ? 2 : 3);
+    } else if (command === "doctor") {
+      const rows = await doctor(cwd);
+      console.log(json2 ? JSON.stringify(rows.map((r) => ({ id: r.tool.id, ready: r.ready, missingEnv: r.missingEnv, missingCommands: r.missingCommands })), null, 2) : formatDoctor(rows));
+    } else if (command === "decisions") {
+      const { map: map2, current, chain } = await decisions(cwd, rest[0] ?? null);
+      console.log(json2 ? JSON.stringify(chain ?? current, null, 2) : formatDecisions(map2, current, chain));
     } else if (command === "proof") {
       const commit = takeOption(rest, "--commit");
       if (rest.length === 0) throw new Error("map proof needs at least one part, e.g. map proof feature:<id>");

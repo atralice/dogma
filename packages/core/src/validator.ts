@@ -22,7 +22,7 @@ const FIELDS: Record<string, readonly string[]> = {
   surfaces: ['id', 'title', 'what', 'reach', 'entry', 'appears_in', 'audiences', 'owners', 'deprecated'],
   features: ['id', 'surface', 'title', 'what', 'reach', 'entry', 'zones', 'appears_in', 'audiences', 'owners', 'deprecated'],
   zones: ['id', 'title', 'paths', 'deps', 'owners'],
-  decisions: ['id', 'what', 'why', 'who', 'when', 'scope', 'recorded_by', 'said'],
+  decisions: ['id', 'what', 'why', 'who', 'when', 'scope', 'recorded_by', 'said', 'supersedes', 'status'],
 };
 const V3_HINTS: Record<string, string> = {
   status: 'v4 stores no work status: remove it, or set `deprecated: true`',
@@ -196,14 +196,29 @@ export function validate(map: AppMap, options: ValidateOptions = {}): Validation
   const control = map.control;
   // Only the global owner confirms app-wide decisions: the stakeholder, or the developer when there is none.
   const globalOwner = control.stakeholder ?? control.developer;
+  const decisionsById = new Map(map.decisions.map(d => [d.data.id, d.data]));
+  const replacedBy = new Map<string, string>();
+  const isAgent = (id: unknown) => config.people?.some(p => p.id === id && p.agent === true) ?? false;
   for (const { file, data: d } of map.decisions) {
     checkFields('decisions', file, d);
+    if (d.status !== undefined && d.status !== 'proposed') err(file, 'status', 'the only status is "proposed"; leave it out for a decision a person made');
+    if (isAgent(d.who) && d.status !== 'proposed') err(file, 'status', `${d.who} is an agent: an agent can only propose a decision (status: proposed) until a person confirms it`);
+    if (d.supersedes !== undefined) {
+      const prev = decisionsById.get(d.supersedes);
+      if (d.supersedes === d.id) err(file, 'supersedes', 'a decision cannot replace itself');
+      else if (!prev) err(file, 'supersedes', `unknown decision "${d.supersedes}"`);
+      else if (replacedBy.has(d.supersedes)) err(file, 'supersedes', `"${d.supersedes}" is already replaced by "${replacedBy.get(d.supersedes)}" (a chain cannot fork)`);
+      else {
+        replacedBy.set(d.supersedes, d.id);
+        if (isDate(prev.when) && isDate(d.when) && d.when < prev.when) err(file, 'when', `is before the decision it replaces (${prev.id}, ${prev.when})`);
+      }
+    }
     if (!isText(d.what)) err(file, 'what', 'missing required field');
     checkPerson(file, 'who', d.who);
     if (!isDate(d.when)) err(file, 'when', 'missing or not a YYYY-MM-DD date');
     checkPerson(file, 'recorded_by', d.recorded_by, false);
     if (d.scope === 'global') {
-      if (globalOwner && d.who !== globalOwner) err(file, 'who', `only the global owner (${globalOwner}) confirms global decisions`);
+      if (globalOwner && d.who !== globalOwner && d.status !== 'proposed') err(file, 'who', `only the global owner (${globalOwner}) confirms global decisions`);
     } else {
       const e = d.scope === undefined ? 'missing required field' : subjectError(d.scope);
       if (e) err(file, 'scope', e === 'missing required field' ? e : `${e} (or use "global")`);
@@ -212,6 +227,17 @@ export function validate(map: AppMap, options: ValidateOptions = {}): Validation
     if (d.why !== undefined && !isText(d.why)) err(file, 'why', 'must be text, or leave it out for a confirmation');
     checkSte(file, 'what', d.what);
     checkSte(file, 'why', d.why);
+  }
+
+  for (const start of replacedBy.keys()) {
+    const seen = new Set<string>();
+    for (let id: string | undefined = start; id; id = replacedBy.get(id)) {
+      if (seen.has(id)) {
+        errors.push(`decisions: the supersedes links loop through "${start}"`);
+        break;
+      }
+      seen.add(id);
+    }
   }
 
   if (!control.developer && !control.critical?.length && !control.always_ask?.length) {
@@ -261,6 +287,10 @@ export function validate(map: AppMap, options: ValidateOptions = {}): Validation
     if (t?.env !== undefined) {
       if (!Array.isArray(t.env)) err('tools.yaml', `${field}.env`, 'expected a list of variable names');
       else for (const v of t.env) if (typeof v !== 'string' || !ENV_NAME.test(v)) err('tools.yaml', `${field}.env`, `"${String(v)}" is not a variable name (names only, never values)`);
+    }
+    if (t?.requires !== undefined) {
+      if (!Array.isArray(t.requires)) err('tools.yaml', `${field}.requires`, 'expected a list of command names');
+      else for (const c of t.requires) if (typeof c !== 'string' || !/^[A-Za-z0-9._-]+$/.test(c)) err('tools.yaml', `${field}.requires`, `"${String(c)}" is not a command name`);
     }
     checkPerson('tools.yaml', `${field}.granted_by`, t?.granted_by, false);
     if (t?.granted_at !== undefined && !isDate(t.granted_at)) err('tools.yaml', `${field}.granted_at`, 'not a YYYY-MM-DD date');

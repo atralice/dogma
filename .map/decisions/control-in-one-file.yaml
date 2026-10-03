@@ -1,0 +1,6 @@
+id: control-in-one-file
+what: Critical marks, delegation and always-ask items live in one file, .map/control.yaml.
+who: antonio
+when: 2026-10-03
+recorded_by: claude
+scope: zone:map-files

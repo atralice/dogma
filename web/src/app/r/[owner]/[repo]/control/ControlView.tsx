@@ -10,17 +10,23 @@ import {
   ListItem,
   Criticality,
   KeyValue,
-  DataTable,
   Tag,
-  type Column,
+  Button,
+  InlineCode,
   type KeyValueItem,
 } from '@appmap/ui';
 import type { ControlView as ControlViewType } from '@/lib/glance';
+import { buildEditPrompt, type EditActor } from '@/lib/map-edits';
+import { usePendingEdits } from '../usePendingEdits';
+import { PendingChanges } from '../map/MapEdits';
+import { InlineText } from '../InlineText';
 
 interface Props {
   owner: string;
   repo: string;
   control: ControlViewType;
+  actor: EditActor | null;
+  today: string;
 }
 
 const ROUTES: Record<string, string> = { surface: 's', feature: 'f', zone: 'z' };
@@ -35,7 +41,9 @@ function PersonValue({ person, missing }: { person?: { name: string; role?: stri
   );
 }
 
-export default function ControlView({ owner, repo, control }: Props) {
+export default function ControlView({ owner, repo, control, actor, today }: Props) {
+  const { edits, add, remove, clear } = usePendingEdits(owner, repo);
+  const queuedTools = new Map(edits.flatMap((e) => (e.type === 'tool' ? [[e.id, e.verdict] as const] : [])));
   const basePath = `/r/${owner}/${repo}`;
 
   const hrefFor = (subject: string) => {
@@ -46,19 +54,6 @@ export default function ControlView({ owner, repo, control }: Props) {
   const people: KeyValueItem[] = [
     { term: 'Developer', value: <PersonValue person={control.developer} missing="No developer recorded" /> },
     { term: 'Stakeholder', value: <PersonValue person={control.stakeholder} missing="No stakeholder yet" /> },
-  ];
-
-  type ToolRow = ControlViewType['tools'][number];
-  const toolColumns: Column<ToolRow>[] = [
-    { key: 'name', header: 'Tool', render: (t: ToolRow) => <Text style={{ fontWeight: 600 }}>{t.name}</Text> },
-    { key: 'kind', header: 'Kind', render: (t: ToolRow) => <Tag>{t.kind}</Tag> },
-    { key: 'mode', header: 'Mode', render: (t: ToolRow) => <Text tone="muted">{t.mode}</Text> },
-    { key: 'who', header: 'Who', render: (t: ToolRow) => <Text tone="muted">{t.who}</Text> },
-    {
-      key: 'status',
-      header: 'Status',
-      render: (t: ToolRow) => <Tag tone={t.status === 'granted' ? 'confirmed' : 'pending'}>{t.status}</Tag>,
-    },
   ];
 
   return (
@@ -119,17 +114,76 @@ export default function ControlView({ owner, repo, control }: Props) {
           </PanelBody>
         </Panel>
 
-        {/* Tool catalog: names only, never values */}
+        {/* Tool catalog: env var names only, never values */}
         <Panel>
-          <PanelHeader title="Tools" meta={control.tools.length} />
-          {control.tools.length === 0 ? (
-            <PanelBody>
-              <Text tone="muted">No tools in the catalog yet.</Text>
-            </PanelBody>
-          ) : (
-            <DataTable caption="Tool catalog" columns={toolColumns} rows={control.tools} getRowKey={(t) => t.id} />
-          )}
+          <PanelHeader title="Tools" meta={control.toolGroups.reduce((n, g) => n + g.tools.length, 0)} />
+          <PanelBody>
+            <Text as="p" tone="muted" variant="small" style={{ marginBottom: '16px' }}>
+              What agents and the developer can connect to. Agents use only granted tools marked Agents. Run <InlineCode>map doctor</InlineCode> to check which ones are ready on a machine.
+            </Text>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+              {control.toolGroups.filter((g) => g.tools.length > 0 || g.kind === 'database').map((group) => (
+                <section key={group.kind}>
+                  <Text variant="label" as="h3" style={{ marginBottom: '8px' }}>{group.label}</Text>
+                  {group.tools.length === 0 ? (
+                    <Text variant="small" tone="faint">{group.kind === 'database' ? 'No database in the catalog.' : 'None.'}</Text>
+                  ) : (
+                    group.tools.map((t) => {
+                      const queued = queuedTools.get(t.id);
+                      return (
+                        <div key={t.id} style={{ display: 'flex', gap: '16px', justifyContent: 'space-between', alignItems: 'flex-start', paddingBlock: '10px', borderTop: '1px solid color-mix(in srgb, currentColor 12%, transparent)' }}>
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', minWidth: 0 }}>
+                            <span style={{ display: 'inline-flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+                              <Text style={{ fontWeight: 600 }}>{t.name}</Text>
+                              <Tag tone={t.status === 'granted' ? 'confirmed' : 'pending'}>{t.status}</Tag>
+                              <Text variant="small" tone="muted">{t.who} · {t.mode}</Text>
+                            </span>
+                            <Text variant="small">{t.reaches}</Text>
+                            <Text variant="small" tone="muted"><InlineText text={t.how} /></Text>
+                            {(t.requires.length > 0 || t.env.length > 0) && (
+                              <span style={{ display: 'inline-flex', gap: '6px', flexWrap: 'wrap', alignItems: 'baseline' }}>
+                                {t.requires.length > 0 && <Text variant="small" tone="faint">Needs</Text>}
+                                {t.requires.map((c) => <InlineCode key={c}>{c}</InlineCode>)}
+                                {t.env.length > 0 && <Text variant="small" tone="faint">Env</Text>}
+                                {t.env.map((e) => <InlineCode key={e}>{e}</InlineCode>)}
+                              </span>
+                            )}
+                            {t.granted && <Text variant="small" tone="faint">Granted {t.granted}</Text>}
+                          </div>
+                          {queued ? (
+                            <Text variant="small" tone="accent">{queued === 'grant' ? 'Grant' : 'Revoke'} queued</Text>
+                          ) : (
+                            <Button size="sm" variant={t.status === 'granted' ? 'ghost' : 'secondary'} onClick={() => add({ type: 'tool', id: t.id, name: t.name, verdict: t.status === 'granted' ? 'revoke' : 'grant' })}>
+                              {t.status === 'granted' ? 'Revoke' : 'Grant'}
+                            </Button>
+                          )}
+                        </div>
+                      );
+                    })
+                  )}
+                </section>
+              ))}
+            </div>
+          </PanelBody>
         </Panel>
+
+        {/* Proof: how every change shows it works */}
+        <Panel>
+          <PanelHeader title="Proof" />
+          <PanelBody>
+            <KeyValue
+              items={[
+                { term: 'Tests', value: control.proof.tests ? <InlineCode>{control.proof.tests}</InlineCode> : <Text tone="muted">No test command</Text> },
+                { term: 'Preview', value: control.proof.preview ?? <Text tone="muted">No preview tool</Text> },
+                { term: 'Screenshots', value: control.proof.screenshots ?? <Text tone="muted">No screenshot tool</Text> },
+              ]}
+            />
+          </PanelBody>
+        </Panel>
+
+        {edits.length > 0 && (
+          <PendingChanges repo={`${owner}/${repo}`} edits={edits} prompt={buildEditPrompt(`${owner}/${repo}`, edits, actor, today)} onRemove={remove} onClear={clear} />
+        )}
       </div>
     </main>
   );

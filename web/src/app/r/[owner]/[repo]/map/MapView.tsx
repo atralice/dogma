@@ -1,6 +1,6 @@
 'use client';
 
-import { useEffect, useMemo, useState } from 'react';
+import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import {
   MapCanvas,
@@ -20,8 +20,10 @@ import {
 } from '@appmap/ui';
 import { MAP_VIEWS, relatedKeys, type GraphNode, type MapGraph, type MapViewKind } from '@/lib/map-graph';
 import type { DecisionView } from '@/lib/glance';
-import { addEdit, buildEditPrompt, type EditActor, type MapEdit } from '@/lib/map-edits';
+import { buildEditPrompt, type EditActor, type MapEdit } from '@/lib/map-edits';
+import { usePendingEdits } from '../usePendingEdits';
 import { Owners } from '../Owners';
+import { InlineText } from '../InlineText';
 import { AddAlwaysAsk, EditForm, PendingChanges } from './MapEdits';
 
 interface Props {
@@ -67,7 +69,7 @@ function NodePanel({ node, basePath, onClear, onEdit }: { node: GraphNode; baseP
   const d = node.detail;
   const items: KeyValueItem[] = [];
   if (d.what) items.push({ term: 'What', value: d.what });
-  if (node.kind !== 'zone' && !node.group) items.push({ term: 'Reach', value: d.reach || <Text tone="muted">No reach recorded</Text> });
+  if (node.kind !== 'zone' && !node.group) items.push({ term: 'Reach', value: d.reach ? <InlineText text={d.reach} /> : <Text tone="muted">No reach recorded</Text> });
   if (d.entry.length) items.push({ term: 'Entry', value: d.entry.map((p) => <InlineCode key={p}>{p}</InlineCode>) });
   if (d.paths.length) items.push({ term: 'Paths', value: d.paths.map((p) => <InlineCode key={p}>{p}</InlineCode>) });
   items.push({
@@ -171,8 +173,6 @@ function SummaryPanel({ graph, onSelect, onAdd }: { graph: MapGraph; onSelect: (
   );
 }
 
-const storageKey = (owner: string, repo: string) => `appmap:map-edits:${owner}/${repo}`;
-
 export default function MapView({ owner, repo, graphs, initialView = 'product', initialSelected, actor, today }: Props) {
   const basePath = `/r/${owner}/${repo}`;
   const [selected, setSelectedRaw] = useState<string | null>(initialSelected ?? null);
@@ -190,22 +190,8 @@ export default function MapView({ owner, repo, graphs, initialView = 'product', 
     if (selected && !graphs[next].nodes.some((n) => n.key === selected)) setSelected(null);
   };
   const onlyUnset = view !== 'product' && graph.nodes.filter((n) => n.group).every((n) => n.id === 'not-set');
-  // Pending edits survive a reload in this browser only. They are a draft, not shared state.
-  const [edits, setEdits] = useState<MapEdit[]>([]);
-  useEffect(() => {
-    try {
-      const saved = localStorage.getItem(storageKey(owner, repo));
-      if (saved) setEdits(JSON.parse(saved));
-    } catch {}
-  }, [owner, repo]);
-  const updateEdits = (next: MapEdit[]) => {
-    setEdits(next);
-    try {
-      if (next.length) localStorage.setItem(storageKey(owner, repo), JSON.stringify(next));
-      else localStorage.removeItem(storageKey(owner, repo));
-    } catch {}
-  };
-  const edited = new Set(edits.flatMap((e) => (e.type === 'always-ask' ? [] : [e.key])));
+  const { edits, add, remove, clear } = usePendingEdits(owner, repo);
+  const edited = new Set(edits.flatMap((e) => (e.type === 'set' || e.type === 'mark' ? [e.key] : [])));
   const prompt = buildEditPrompt(`${owner}/${repo}`, edits, actor, today);
   const related = useMemo(() => (selected ? relatedKeys(graph, selected) : null), [graph, selected]);
   const node = selected ? graph.nodes.find((n) => n.key === selected) : undefined;
@@ -287,7 +273,7 @@ export default function MapView({ owner, repo, graphs, initialView = 'product', 
                   node={node}
                   graph={graph}
                   onSave={(next) => {
-                    updateEdits(next.reduce(addEdit, edits));
+                    add(...next);
                     setEditing(false);
                   }}
                   onCancel={() => setEditing(false)}
@@ -297,15 +283,15 @@ export default function MapView({ owner, repo, graphs, initialView = 'product', 
           ) : node ? (
             <NodePanel node={node} basePath={basePath} onClear={() => setSelected(null)} onEdit={() => setEditing(true)} />
           ) : (
-            <SummaryPanel graph={graph} onSelect={setSelected} onAdd={(e) => updateEdits(addEdit(edits, e))} />
+            <SummaryPanel graph={graph} onSelect={setSelected} onAdd={(e) => add(e)} />
           )}
           {edits.length > 0 && (
             <PendingChanges
               repo={`${owner}/${repo}`}
               edits={edits}
               prompt={prompt}
-              onRemove={(i) => updateEdits(edits.filter((_, j) => j !== i))}
-              onClear={() => updateEdits([])}
+              onRemove={remove}
+              onClear={clear}
             />
           )}
         </aside>

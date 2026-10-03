@@ -1,0 +1,6 @@
+id: cli-from-github
+what: Agents run the map CLI with npx from the GitHub repo. AppMap does not publish an npm package.
+who: antonio
+when: 2026-10-03
+recorded_by: claude
+scope: zone:cli

@@ -1,5 +1,5 @@
 import type { AppMap, Decision, Feature, Surface, Zone } from '@appmap/core';
-import { alwaysAsk, attribution, controlFor, controlLine, deciderLabel, index, person, personName } from '@appmap/core';
+import { alwaysAsk, attribution, controlFor, controlLine, decisionChain, deciderLabel, index, person, personName, reduceMapDecisions } from '@appmap/core';
 
 // View models for the repo pages. The map is a code index: parts are present unless `deprecated`,
 // and deprecated parts are hidden. There is no work status to show.
@@ -64,6 +64,8 @@ export interface DecisionView {
   byline: string;
   scope: string;
   said?: { lang: string; text: string };
+  /** Written by an agent, not yet confirmed by a person. */
+  proposed?: boolean;
 }
 
 export interface FeatureView {
@@ -107,9 +109,37 @@ export interface ControlView {
     attribution: string;
   }>;
   alwaysAsk: Array<{ id: string; text: string; isDefault: boolean; attribution?: string }>;
-  /** The tool catalog by name only: never `how` or env names. */
-  tools: Array<{ id: string; name: string; kind: string; mode: string; who: string; status: 'granted' | 'missing' }>;
+  /** The tool catalog, grouped by kind. Names only: env var names, never values. */
+  toolGroups: Array<{ kind: string; label: string; tools: ToolRow[] }>;
+  /** How a change produces proof: the test command, and the preview and screenshot tools. */
+  proof: { tests?: string; preview?: string; screenshots?: string };
 }
+
+export interface ToolRow {
+  id: string;
+  name: string;
+  kind: string;
+  reaches: string;
+  how: string;
+  mode: string;
+  who: string;
+  status: 'granted' | 'missing';
+  env: string[];
+  requires: string[];
+  /** "by Antonio Tralice on 2026-10-03" */
+  granted?: string;
+}
+
+const TOOL_GROUPS: Array<{ kind: string; label: string }> = [
+  { kind: 'database', label: 'Databases' },
+  { kind: 'environment', label: 'Environments and previews' },
+  { kind: 'deploy', label: 'Deploys' },
+  { kind: 'review', label: 'Review' },
+  { kind: 'screenshot', label: 'Screenshots' },
+  { kind: 'plugin', label: 'Plugins and MCP servers' },
+  { kind: 'setup', label: 'Setup scripts' },
+  { kind: 'other', label: 'Other' },
+];
 
 const byTitle = <T extends { title: string }>(a: T, b: T) => a.title.localeCompare(b.title);
 
@@ -202,7 +232,30 @@ export function buildSurfaceView(map: AppMap, surfaceId: string): SurfaceView | 
 
 export function decisionView(map: AppMap, d: Decision): DecisionView {
   const by = attribution(map, { by: d.who, at: d.when, recorded_by: d.recorded_by });
-  return { id: d.id, what: d.what, why: d.why, byline: `${d.why ? 'Decided' : 'Confirmed'} ${by}`, scope: d.scope, said: d.said };
+  const verb = d.status === 'proposed' ? 'Proposed' : d.why ? 'Decided' : 'Confirmed';
+  return { id: d.id, what: d.what, why: d.why, byline: `${verb} ${by}`, scope: d.scope, said: d.said, proposed: d.status === 'proposed' };
+}
+
+export interface DecisionsView {
+  /** Proposed by an agent, waiting for a person to confirm or reject. */
+  proposed: Array<DecisionView & { scopeTitle: string }>;
+  /** The head of each chain, with the older entries it replaced (oldest first). */
+  current: Array<DecisionView & { scopeTitle: string; history: DecisionView[] }>;
+}
+
+export function buildDecisionsView(map: AppMap): DecisionsView {
+  const log = reduceMapDecisions(map);
+  const scopeTitle = (scope: string) => (scope === 'global' ? 'Whole app' : subjectTitle(map, scope));
+  const newestFirst = [...log.current].sort((a, b) => b.when.localeCompare(a.when) || a.id.localeCompare(b.id));
+  const rows = newestFirst.map(d => ({
+    ...decisionView(map, d),
+    scopeTitle: scopeTitle(d.scope),
+    history: decisionChain(log, d.id).slice(0, -1).map(old => decisionView(map, old)),
+  }));
+  return {
+    proposed: rows.filter(r => r.proposed).map(({ history: _history, ...r }) => r),
+    current: rows.filter(r => !r.proposed),
+  };
 }
 
 export function buildFeatureView(map: AppMap, featureId: string): FeatureView | null {
@@ -288,13 +341,28 @@ export function buildControlView(map: AppMap): ControlView {
       isDefault: a.default === true,
       attribution: a.default ? undefined : attribution(map, a),
     })),
-    tools: (map.tools.tools ?? []).map(t => ({
-      id: t.id,
-      name: t.name,
-      kind: t.kind,
-      mode: t.mode,
-      who: t.who === 'agents' ? 'Agents' : 'Developer only',
-      status: t.status,
+    toolGroups: TOOL_GROUPS.map(g => ({
+      ...g,
+      tools: (map.tools.tools ?? [])
+        .filter(t => t.kind === g.kind)
+        .map(t => ({
+          id: t.id,
+          name: t.name,
+          kind: t.kind,
+          reaches: t.reaches,
+          how: t.how,
+          mode: t.mode,
+          who: t.who === 'agents' ? 'Agents' : 'Developer only',
+          status: t.status,
+          env: t.env ?? [],
+          requires: t.requires ?? [],
+          granted: t.status === 'granted' && t.granted_by ? attribution(map, { by: t.granted_by, at: t.granted_at }) : undefined,
+        })),
     })),
+    proof: (() => {
+      const p = map.tools.proof ?? {};
+      const name = (id?: string) => (id ? (map.tools.tools?.find(t => t.id === id)?.name ?? id) : undefined);
+      return { tests: p.tests, preview: name(p.preview), screenshots: name(p.screenshots) };
+    })(),
   };
 }

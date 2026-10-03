@@ -13,6 +13,7 @@ export function RepoHeader({ owner, repo, config }: { owner: string; repo: strin
   const isImplementation = pathname.startsWith(`${basePath}/implementation`) || pathname.startsWith(`${basePath}/z/`);
   const isControl = pathname.startsWith(`${basePath}/control`);
   const isMap = pathname.startsWith(`${basePath}/map`);
+  const isDecisions = pathname.startsWith(`${basePath}/decisions`);
   
   const appName = config?.name || `${owner}/${repo}`;
   const repoPath = config?.name ? `${owner}/${repo}` : undefined;
@@ -41,6 +42,9 @@ export function RepoHeader({ owner, repo, config }: { owner: string; repo: strin
           </Link>
           <Link href={`${basePath}/implementation`} style={{ textDecoration: 'none', color: isImplementation ? 'var(--text-default)' : 'var(--text-muted)', fontWeight: isImplementation ? 600 : 400 }}>
             Implementation
+          </Link>
+          <Link href={`${basePath}/decisions`} style={{ textDecoration: 'none', color: isDecisions ? 'var(--text-default)' : 'var(--text-muted)', fontWeight: isDecisions ? 600 : 400 }}>
+            Decisions
           </Link>
           <Link href={`${basePath}/control`} style={{ textDecoration: 'none', color: isControl ? 'var(--text-default)' : 'var(--text-muted)', fontWeight: isControl ? 600 : 400 }}>
             Control

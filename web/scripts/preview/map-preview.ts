@@ -1,12 +1,15 @@
 // Local, interactive preview of the Map page for a repo on disk, with no GitHub sign-in.
 // Usage: npm run preview:map --workspace=@appmap/web [-- /path/to/repo]   (default: this repo)
-// Writes web/.preview/map.html. Open it in a browser.
+// Writes web/.preview/r/<owner>/<repo>/{,map,decisions,control}/index.html at the app's own paths, so the
+// header links work. Serve web/.preview (launch config map-preview) and open http://localhost:5180.
 import { build } from 'esbuild';
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'fs';
 import { join, resolve } from 'path';
 import { loadMap, personByGithub, type VirtualFS } from '@appmap/core';
 import { execFileSync } from 'child_process';
 import { buildMapGraphs } from '@/lib/map-graph';
+import { buildControlView, buildDecisionsView, buildGlance } from '@/lib/glance';
+import { validate } from '@appmap/core';
 
 const webDir = resolve(__dirname, '..', '..');
 const projectRoot = resolve(webDir, '..');
@@ -34,7 +37,7 @@ async function main() {
   mkdirSync(outDir, { recursive: true });
   await build({
     entryPoints: [join(__dirname, 'client.tsx')],
-    outfile: join(outDir, 'map.js'),
+    outfile: join(outDir, 'preview.js'),
     bundle: true,
     platform: 'browser',
     format: 'iife',
@@ -56,17 +59,25 @@ async function main() {
   } catch {}
   const person = personByGithub(map, login);
   const actor = person ? { personId: person.id, name: person.name, login } : login ? { name: login, login } : null;
-  const data = JSON.stringify({ owner, repo, config: map.config, graphs: buildMapGraphs(map), actor }).replace(/</g, '\\u003c');
+  const warnings = (({ errors, warnings }) => [...errors, ...warnings])(validate(map));
+  const data = JSON.stringify({
+    owner,
+    repo,
+    config: map.config,
+    actor,
+    glance: buildGlance(map, warnings),
+    graphs: buildMapGraphs(map),
+    decisions: buildDecisionsView(map),
+    control: buildControlView(map),
+  }).replace(/</g, '\\u003c');
   const css = readFileSync(join(projectRoot, 'ui/dist/styles.css'), 'utf-8');
   const reset = readFileSync(join(webDir, 'src/app/reset.css'), 'utf-8');
-  writeFileSync(
-    join(outDir, 'map.html'),
-    `<!DOCTYPE html>
+  const html = (title: string) => `<!DOCTYPE html>
 <html lang="en" data-theme="dark" style="color-scheme: dark;">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Map · ${map.config.name}</title>
+  <title>${title} · ${map.config.name}</title>
   <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500;600&display=swap" rel="stylesheet">
   <style>${reset}</style>
   <style>${css}</style>
@@ -74,11 +85,18 @@ async function main() {
 <body style="margin: 0; font-family: Geist, system-ui, sans-serif; font-size: 14px; line-height: 21px; -webkit-font-smoothing: antialiased;">
   <div id="root"></div>
   <script>window.__APPMAP_PREVIEW__ = ${data};</script>
-  <script src="map.js"></script>
+  <script src="/preview.js"></script>
 </body>
-</html>`
-  );
-  console.log(`✓ Map preview of ${map.config.name}: ${join(outDir, 'map.html')}`);
+</html>`;
+  const base = join(outDir, 'r', owner, repo);
+  for (const [dir, title] of [['', 'Product'], ['map', 'Map'], ['decisions', 'Decisions'], ['control', 'Control']]) {
+    mkdirSync(join(base, dir), { recursive: true });
+    writeFileSync(join(base, dir, 'index.html'), html(title));
+  }
+  writeFileSync(join(outDir, 'index.html'), `<!DOCTYPE html><meta http-equiv="refresh" content="0; url=/r/${owner}/${repo}/map/">`);
+  // The old single-page name keeps working.
+  writeFileSync(join(outDir, 'map.html'), `<!DOCTYPE html><meta http-equiv="refresh" content="0; url=/r/${owner}/${repo}/map/">`);
+  console.log(`✓ Preview of ${map.config.name} in ${outDir}. Serve it on port 5180 and open http://localhost:5180/r/${owner}/${repo}/map/`);
 }
 
 main().catch((error) => {

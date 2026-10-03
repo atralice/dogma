@@ -236,7 +236,7 @@ async function main() {
     const controlContent = renderToStaticMarkup(
       <>
         <RepoHeader owner="atralice" repo="gb" config={gbMap.config} />
-        <ControlView owner="atralice" repo="gb" control={buildControlView(gbMap)} />
+        <ControlView owner="atralice" repo="gb" control={buildControlView(gbMap)} actor={null} today="2026-10-03" />
       </>
     );
     writeFileSync(join(tempDir, 'control.html'), wrapInHTML(controlContent, 'Control - Bloc'));

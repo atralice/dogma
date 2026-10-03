@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
-import { agentsBlock, formatCheck, formatIndex, formatPack, summarizeByDir, DEFAULT_CLI, SCHEMA_VERSION } from '@appmap/core';
-import { validate, pack, check, proof, writeAgentsBlock, hookDecision } from './cli-adapter.js';
+import { agentsBlock, formatCheck, formatDecisions, formatDoctor, formatIndex, formatPack, summarizeByDir, DEFAULT_CLI, SCHEMA_VERSION } from '@appmap/core';
+import { validate, pack, check, proof, writeAgentsBlock, hookDecision, decisions, doctor } from './cli-adapter.js';
 import { VERSION } from './version.js';
 
 function printHelp() {
@@ -13,6 +13,8 @@ Usage:
   map pack [target] [--json]         One part or zone: code, control, always-ask, tools, proof, decisions
                                      With no target: every part and zone, one line each
   map check <file>... [--json]       Before a change: GO, ASK (stop and ask the developer) or REFUSE
+  map doctor [--json]                Which catalog tools are ready on this machine (never prints values)
+  map decisions [id] [--json]        Current decisions (the head of each chain), or one decision's history
   map proof <target>... [--commit <sha>]
                                      A proof bundle template for a change to these parts
   map agents [--write] [--file <path>] [--cli <command>]
@@ -88,6 +90,12 @@ async function main() {
       console.log(json ? JSON.stringify(result, null, 2) : formatCheck(map, result));
       // Exit codes let scripts and hooks act on the verdict: 0 go, 2 ask, 3 refuse.
       process.exit(result.verdict === 'go' ? 0 : result.verdict === 'ask' ? 2 : 3);
+    } else if (command === 'doctor') {
+      const rows = await doctor(cwd);
+      console.log(json ? JSON.stringify(rows.map(r => ({ id: r.tool.id, ready: r.ready, missingEnv: r.missingEnv, missingCommands: r.missingCommands })), null, 2) : formatDoctor(rows));
+    } else if (command === 'decisions') {
+      const { map, current, chain } = await decisions(cwd, rest[0] ?? null);
+      console.log(json ? JSON.stringify(chain ?? current, null, 2) : formatDecisions(map, current, chain));
     } else if (command === 'proof') {
       const commit = takeOption(rest, '--commit');
       if (rest.length === 0) throw new Error('map proof needs at least one part, e.g. map proof feature:<id>');

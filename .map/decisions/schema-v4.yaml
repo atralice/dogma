@@ -1,0 +1,6 @@
+id: schema-v4
+what: The map format is schema v4, a Phase 1 subset of the spec. Maps in v3 must migrate.
+who: antonio
+when: 2026-10-03
+recorded_by: claude
+scope: global

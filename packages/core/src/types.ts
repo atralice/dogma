@@ -12,6 +12,8 @@ export interface Person {
   role?: string;
   /** GitHub login, so the web app can tell who is signed in. Never used as an owner. */
   github?: string;
+  /** A coding agent. An agent can propose decisions, never make them. */
+  agent?: boolean;
 }
 
 /** A named group the map refers to by id: an app (`web`, `admin`) or an audience (`trainer`). */
@@ -99,6 +101,10 @@ export interface Decision {
   recorded_by?: string;
   /** The person's own words, in their language. */
   said?: { lang: string; text: string };
+  /** The id of the decision this one replaces. Decisions form chains: each replaces at most one, and is replaced at most once. */
+  supersedes?: string;
+  /** `proposed`: written by an agent, or not yet confirmed by a person. Agents and packs treat it as a question, not a rule. */
+  status?: 'proposed';
 }
 
 export type Decider = 'stakeholder' | 'developer' | 'off-limits';
@@ -135,8 +141,11 @@ export interface Control {
   always_ask?: AlwaysAskItem[];
 }
 
-export type ToolKind = 'database' | 'environment' | 'deploy' | 'review' | 'screenshot' | 'other';
-export const TOOL_KINDS: readonly ToolKind[] = ['database', 'environment', 'deploy', 'review', 'screenshot', 'other'];
+/**
+ * `plugin`: an MCP server or agent plugin. `setup`: a script that prepares a fresh clone or worktree.
+ */
+export type ToolKind = 'database' | 'environment' | 'deploy' | 'review' | 'screenshot' | 'plugin' | 'setup' | 'other';
+export const TOOL_KINDS: readonly ToolKind[] = ['database', 'environment', 'deploy', 'review', 'screenshot', 'plugin', 'setup', 'other'];
 export type ToolMode = 'read' | 'write' | 'read-write';
 export const TOOL_MODES: readonly ToolMode[] = ['read', 'write', 'read-write'];
 /** `agents`: agents and the developer may use it. `developer`: only the developer. */
@@ -158,6 +167,8 @@ export interface Tool {
   how: string;
   /** Environment variable names it needs. */
   env?: string[];
+  /** Commands it needs on the PATH, e.g. `gh` or `railway`. `map doctor` checks them. */
+  requires?: string[];
   status: ToolStatus;
   granted_by?: string;
   granted_at?: string;

@@ -7,6 +7,10 @@ people:
     name: Antonio Tralice
     role: Developer and product owner
     github: atralice
+  - id: claude
+    name: Claude
+    role: Coding agent
+    agent: true
 apps:
   - id: cli
     title: Map CLI

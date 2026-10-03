@@ -1,6 +1,8 @@
 import { loadRepoView } from '@/lib/repo-view';
 import { mapStatus } from '@/lib/map-status';
 import { buildControlView } from '@/lib/glance';
+import { requireUser } from '@/lib/auth';
+import { personByGithub } from '@appmap/core';
 import { RepoHeader } from '../RepoHeader';
 import ControlView from './ControlView';
 import { Text } from '@appmap/ui';
@@ -21,10 +23,17 @@ export default async function ControlPage({ params }: { params: Promise<{ owner:
     );
   }
 
+  // Who is signed in, so a grant names the person who made it.
+  const { session, token } = await requireUser();
+  const person = personByGithub(map, token?.login);
+  const actor = person
+    ? { personId: person.id, name: person.name, login: token?.login }
+    : { name: session.user?.name ?? token?.login ?? 'Someone', login: token?.login };
+
   return (
     <div>
       <RepoHeader owner={owner} repo={repo} config={map.config} />
-      <ControlView owner={owner} repo={repo} control={buildControlView(map)} />
+      <ControlView owner={owner} repo={repo} control={buildControlView(map)} actor={actor} today={new Date().toISOString().slice(0, 10)} />
     </div>
   );
 }

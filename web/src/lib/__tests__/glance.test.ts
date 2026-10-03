@@ -256,9 +256,12 @@ describe('buildControlView', () => {
     assert.strictEqual(own.isDefault, false);
     assert.strictEqual(own.attribution, 'by Agos on 2026-10-05');
 
-    assert.deepStrictEqual(view.tools[0], { id: 'db', name: 'Staging DB', kind: 'database', mode: 'read', who: 'Agents', status: 'granted' });
-    assert.strictEqual(view.tools[1].who, 'Developer only');
-    assert.ok(!JSON.stringify(view.tools).includes('DATABASE_URL'));
+    const tools = view.toolGroups.flatMap(g => g.tools);
+    assert.strictEqual(view.toolGroups[0].label, 'Databases');
+    assert.deepStrictEqual(view.toolGroups[0].tools.map(t => [t.id, t.who, t.status]), [['db', 'Agents', 'granted']]);
+    assert.strictEqual(tools[1].who, 'Developer only');
+    // Env var names are shown so a developer can set them up; values never exist in the map.
+    assert.deepStrictEqual(tools[0].env, ['DATABASE_URL']);
   });
 
   test('a map without control has no people and only the default always-ask items', () => {
@@ -266,7 +269,7 @@ describe('buildControlView', () => {
     assert.strictEqual(view.developer, undefined);
     assert.strictEqual(view.stakeholder, undefined);
     assert.deepStrictEqual(view.critical, []);
-    assert.deepStrictEqual(view.tools, []);
+    assert.ok(view.toolGroups.every(g => g.tools.length === 0));
     assert.ok(view.alwaysAsk.every(a => a.isDefault));
   });
 });

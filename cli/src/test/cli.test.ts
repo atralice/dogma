@@ -7,7 +7,7 @@ import { fileURLToPath } from 'url';
 import { spawnSync } from 'child_process';
 import { agentsBlock, formatCheck, formatPack, upsertAgentsBlock, AGENTS_END, AGENTS_START, PROOF_END, PROOF_START } from '@appmap/core';
 import type { FeaturePack } from '@appmap/core';
-import { validate, pack, check, proof, writeAgentsBlock, hookDecision } from '../cli-adapter.js';
+import { validate, pack, check, proof, writeAgentsBlock, hookDecision, decisions, doctor } from '../cli-adapter.js';
 import { VERSION } from '../version.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -35,6 +35,7 @@ github: atralice/gb
 people:
   - { id: antonio, name: Antonio, role: Developer }
   - { id: agos, name: Agos, role: Owner }
+  - { id: claude, name: Claude, role: Coding agent, agent: true }
 apps:
   - { id: web, title: Web app }
   - { id: admin, title: Admin app }
@@ -268,6 +269,61 @@ test('validate - apps and audiences must be declared in appmap.yaml', async () =
   );
   assert.ok(has(result.errors, 'trainer.yaml [appears_in]: unknown app "mobile" (add it to apps in appmap.yaml)'));
   assert.ok(has(result.errors, 'trainer.yaml [audiences]: unknown audience "Trainer"'));
+});
+
+test('decisions - a chain keeps history; only its head counts; agents only propose', async () => {
+  const root = variant({
+    '.map/decisions/grace-7.yaml': 'id: grace-7\nwhat: A membership stays active for 7 days after the due date.\nwhy: Members asked for more time.\nwho: agos\nwhen: 2026-11-01\nscope: zone:billing\nsupersedes: grace-period\n',
+    '.map/decisions/idea.yaml': 'id: idea\nwhat: Cache the roster for one minute.\nwho: claude\nwhen: 2026-10-06\nscope: feature:roster\nstatus: proposed\n',
+  });
+  assert.deepEqual((await validate(root)).errors, []);
+  const { current } = await decisions(root, null);
+  assert.deepEqual(current.map(d => d.id).sort(), ['grace-7', 'idea', 'no-reason']);
+  const { chain } = await decisions(root, 'grace-period');
+  assert.deepEqual(chain?.map(d => d.id), ['grace-period', 'grace-7']);
+
+  const { map, result } = await pack(root, 'payments');
+  const text = formatPack(map, result as FeaturePack);
+  assert.ok(text.includes('7 days') && !text.includes('5 days'), 'the pack holds only the head of the chain');
+  assert.ok(text.includes('Replaces grace-period.'));
+  const roster = formatPack(map, (await pack(root, 'roster')).result as FeaturePack);
+  assert.ok(roster.includes('PROPOSED, not a rule yet: Cache the roster for one minute.'));
+});
+
+test('decisions - forks, loops, unknown links, early dates and unproposed agent decisions fail', async () => {
+  const d = (id: string, extra: string) => `id: ${id}\nwhat: Rule ${id}.\nwho: agos\nwhen: 2026-10-05\nscope: zone:billing\n${extra}`;
+  const result = await validate(
+    variant({
+      '.map/decisions/a.yaml': d('a', 'supersedes: grace-period\n'),
+      '.map/decisions/b.yaml': d('b', 'supersedes: grace-period\n'),
+      '.map/decisions/c.yaml': d('c', 'supersedes: nope\n'),
+      '.map/decisions/x.yaml': d('x', 'supersedes: y\n'),
+      '.map/decisions/y.yaml': d('y', 'supersedes: x\n'),
+      '.map/decisions/early.yaml': 'id: early\nwhat: Old.\nwho: agos\nwhen: 2026-01-01\nscope: zone:billing\nsupersedes: a\n',
+      '.map/decisions/bot.yaml': 'id: bot\nwhat: Bot rule.\nwho: claude\nwhen: 2026-10-05\nscope: zone:billing\n',
+    })
+  );
+  assert.ok(has(result.errors, 'b.yaml [supersedes]: "grace-period" is already replaced by "a" (a chain cannot fork)'));
+  assert.ok(has(result.errors, 'c.yaml [supersedes]: unknown decision "nope"'));
+  assert.ok(has(result.errors, 'the supersedes links loop'));
+  assert.ok(has(result.errors, 'early.yaml [when]: is before the decision it replaces'));
+  assert.ok(has(result.errors, 'bot.yaml [status]: claude is an agent'));
+});
+
+test('doctor - checks env names and commands, never values', async () => {
+  const root = variant({
+    '.map/tools.yaml': `tools:
+  - { id: db, name: Test database, kind: database, reaches: The test DB, mode: read, who: agents, how: psql, env: [APPMAP_TEST_DB_URL], requires: [node], status: granted }
+  - { id: deploy, name: Deploy, kind: deploy, reaches: Prod, mode: write, who: developer, how: x, requires: [no-such-command-xyz], status: granted }
+  - { id: init, name: Worktree setup, kind: setup, reaches: A fresh worktree, mode: write, who: agents, how: bash scripts/init.sh, status: missing }
+`,
+  });
+  process.env.APPMAP_TEST_DB_URL = 'postgres://secret';
+  const rows = await doctor(root);
+  delete process.env.APPMAP_TEST_DB_URL;
+  assert.deepEqual(rows.map(r => [r.tool.id, r.ready]), [['db', true], ['deploy', false], ['init', false]]);
+  assert.deepEqual(rows[1].missingCommands, ['no-such-command-xyz']);
+  assert.ok(!JSON.stringify(rows).includes('secret'));
 });
 
 test('validate - long sentences get an STE warning', async () => {

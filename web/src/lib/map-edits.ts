@@ -12,7 +12,11 @@ export type MapEdit =
   | { type: 'set'; key: string; title: string; field: EditField; from?: string; to: string }
   /** `decides: null` removes the node's own critical mark. */
   | { type: 'mark'; key: string; title: string; from: Decider | null; decides: Decider | null }
-  | { type: 'always-ask'; text: string };
+  | { type: 'always-ask'; text: string }
+  /** A person confirms or rejects a decision an agent proposed. */
+  | { type: 'decision'; id: string; what: string; verdict: 'confirm' | 'reject'; why?: string }
+  /** The developer grants or revokes a catalog tool. */
+  | { type: 'tool'; id: string; name: string; verdict: 'grant' | 'revoke' };
 
 /** Who is making the edits: a person in `.map/appmap.yaml`, or only a GitHub login. */
 export interface EditActor {
@@ -22,7 +26,7 @@ export interface EditActor {
 }
 
 const identity = (e: MapEdit) =>
-  e.type === 'set' ? `set:${e.key}:${e.field}` : e.type === 'mark' ? `mark:${e.key}` : `ask:${e.text}`;
+  e.type === 'set' ? `set:${e.key}:${e.field}` : e.type === 'mark' ? `mark:${e.key}` : e.type === 'decision' ? `decision:${e.id}` : e.type === 'tool' ? `tool:${e.id}` : `ask:${e.text}`;
 
 /** Adds `edit`, replacing an earlier edit of the same thing. An edit back to the original value cancels it. */
 export function addEdit(edits: readonly MapEdit[], edit: MapEdit): MapEdit[] {
@@ -37,14 +41,26 @@ export function addEdit(edits: readonly MapEdit[], edit: MapEdit): MapEdit[] {
 }
 
 const quote = (s: string) => `"${s.replace(/\s+/g, ' ').trim()}"`;
+/** A quoted value that ends a sentence: no extra full stop after a quote that already ends with one. */
+const quoteEnd = (s: string) => (/[.!?]$/.test(s.trim()) ? quote(s) : `${quote(s)}.`);
 const DECIDES_TEXT: Record<Decider, string> = {
   stakeholder: 'critical; the stakeholder decides',
   developer: 'critical; the developer decides',
   'off-limits': 'off limits to agents',
 };
 
-function describe(e: MapEdit): string {
-  if (e.type === 'always-ask') return `Add an always-ask item: ${quote(e.text)}.`;
+function describe(e: MapEdit, who: string): string {
+  if (e.type === 'always-ask') return `Add an always-ask item: ${quoteEnd(e.text)}`;
+  if (e.type === 'tool') {
+    return e.verdict === 'grant'
+      ? `In .map/tools.yaml, grant the tool ${e.id} (${quote(e.name)}): set status: granted, and add granted_by and granted_at for the person below.`
+      : `In .map/tools.yaml, revoke the tool ${e.id} (${quote(e.name)}): set status: missing, and remove granted_by and granted_at.`;
+  }
+  if (e.type === 'decision') {
+    if (e.verdict === 'reject') return `Delete the proposed decision ${e.id} (${quote(e.what)}). ${who} rejected it. It never was a decision.`;
+    const reason = e.why ? ` Their reason, in their words: ${quoteEnd(e.why)}` : ' They gave no reason, so leave out why.';
+    return `Confirm the proposed decision ${e.id} (${quote(e.what)}): add a new decision that supersedes it, with the same what and scope, who: the person below, no status.${reason}`;
+  }
   const target = `${e.key} (${quote(e.title)})`;
   if (e.type === 'mark') {
     if (!e.decides) return `${target}: remove its critical mark. The developer decides it from now on.`;
@@ -60,20 +76,21 @@ function describe(e: MapEdit): string {
 }
 
 export function buildEditPrompt(repo: string, edits: readonly MapEdit[], actor: EditActor | null, date: string): string {
-  const control = edits.some(e => e.type === 'mark' || e.type === 'always-ask');
+  const control = edits.some(e => e.type !== 'set');
+  const who = actor?.name ?? 'The person';
   const lines = [
     `Update the AppMap map of ${repo} (the .map/ directory). These changes come from the AppMap web app:`,
     '',
-    ...edits.map((e, i) => `${i + 1}. ${describe(e)}`),
+    ...edits.map((e, i) => `${i + 1}. ${describe(e, who)}`),
     '',
   ];
   if (control) {
     if (actor?.personId) {
-      lines.push(`Record the control changes with by: ${actor.personId} and at: ${date}. ${actor.name} made these calls in the web app.`);
+      lines.push(`Record the control changes and decisions with by (or who): ${actor.personId} and at (or when): ${date}. ${actor.name} made these calls in the web app.`);
     } else {
-      const who = actor ? `${actor.name}${actor.login ? ` (GitHub @${actor.login})` : ''}` : 'an unknown person';
+      const named = actor ? `${actor.name}${actor.login ? ` (GitHub @${actor.login})` : ''}` : 'an unknown person';
       lines.push(
-        `Record the control changes with at: ${date}. ${who} made these calls in the web app, but is not in people in .map/appmap.yaml. Ask the developer which person id to use for by. Do not guess.`
+        `Record the control changes with at: ${date}. ${named} made these calls in the web app, but is not in people in .map/appmap.yaml. Ask the developer which person id to use for by. Do not guess.`
       );
     }
     lines.push('');

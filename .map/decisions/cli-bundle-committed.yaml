@@ -1,0 +1,7 @@
+id: cli-bundle-committed
+what: The CLI ships as one committed file, cli/bin/map.mjs, with core bundled in. CI fails when the file is out of date.
+why: npx from GitHub must run with no build step and no install of the monorepo.
+who: claude
+when: 2026-10-03
+scope: zone:cli
+status: proposed

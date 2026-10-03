@@ -32,7 +32,7 @@ test('edits - the prompt lists each change and records who made control calls', 
   assert.ok(prompt.includes('3. zone:billing ("Billing"): mark it critical; the stakeholder decides.'));
   assert.ok(prompt.includes('4. zone:admin ("Admin"): remove its critical mark.'));
   assert.ok(prompt.includes('5. Add an always-ask item: "Changes to what members see on the workout screen."'));
-  assert.ok(prompt.includes('Record the control changes with by: agos and at: 2026-10-03.'));
+  assert.ok(prompt.includes('Record the control changes and decisions with by (or who): agos and at (or when): 2026-10-03.'));
   assert.ok(prompt.includes('Run `map validate`'));
 });
 
@@ -46,4 +46,25 @@ test('edits - an unknown person is never guessed; plain map edits need no person
 test('edits - harness links carry the repo and the encoded prompt', () => {
   assert.equal(claudeCliLink('atralice/gb', 'Fix: a & b'), 'claude-cli://open?repo=atralice%2Fgb&q=Fix%3A%20a%20%26%20b');
   assert.equal(claudeDesktopLink('x y'), 'claude://code/new?q=x%20y');
+});
+
+test('edits - confirming or rejecting a proposed decision', () => {
+  const actor = { personId: 'antonio', name: 'Antonio', login: 'atralice' };
+  const confirm = buildEditPrompt('a/b', [{ type: 'decision', id: 'hook-fails-open', what: 'The hook allows the edit.', verdict: 'confirm', why: 'Never block on a broken map.' }], actor, '2026-10-04');
+  assert.ok(confirm.includes('Confirm the proposed decision hook-fails-open ("The hook allows the edit."): add a new decision that supersedes it'));
+  assert.ok(confirm.includes('Their reason, in their words: "Never block on a broken map."'));
+  assert.ok(confirm.includes('by (or who): antonio'));
+  const noReason = buildEditPrompt('a/b', [{ type: 'decision', id: 'x', what: 'X.', verdict: 'confirm' }], actor, '2026-10-04');
+  assert.ok(noReason.includes('They gave no reason, so leave out why.'));
+  const reject = buildEditPrompt('a/b', [{ type: 'decision', id: 'x', what: 'X.', verdict: 'reject' }], actor, '2026-10-04');
+  assert.ok(reject.includes('Delete the proposed decision x ("X."). Antonio rejected it.'));
+});
+
+test('edits - granting and revoking a tool records who did it', () => {
+  const actor = { personId: 'antonio', name: 'Antonio', login: 'atralice' };
+  const grant = buildEditPrompt('a/b', [{ type: 'tool', id: 'worktree-init', name: 'Worktree setup', verdict: 'grant' }], actor, '2026-10-04');
+  assert.ok(grant.includes('grant the tool worktree-init ("Worktree setup"): set status: granted, and add granted_by and granted_at'));
+  assert.ok(grant.includes('by (or who): antonio and at (or when): 2026-10-04'));
+  const revoke = buildEditPrompt('a/b', [{ type: 'tool', id: 'railway', name: 'Railway', verdict: 'revoke' }], actor, '2026-10-04');
+  assert.ok(revoke.includes('revoke the tool railway ("Railway"): set status: missing'));
 });

@@ -1,0 +1,6 @@
+id: control-hook-in-claude-code
+what: In this repo, Claude Code runs map check before every file edit. An edit in a kept area asks the developer. An edit in an off-limits area is blocked.
+who: antonio
+when: 2026-10-03
+recorded_by: claude
+scope: feature:control-hook
