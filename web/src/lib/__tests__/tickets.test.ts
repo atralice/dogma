@@ -4,7 +4,7 @@ import { existsSync, readFileSync, readdirSync } from 'fs';
 import { join } from 'path';
 import { loadMap, type VirtualFS } from '@appmap/core';
 import { ticketContext, ticketParts } from '../ticket-context';
-import { buildTicketPrompt, featureBranchFor, type PickedTicket, type Ticket } from '../ticket-prompt';
+import { buildTicketPrompt, doneWhen, featureBranchFor, type PickedTicket, type Ticket } from '../ticket-prompt';
 
 const disk: VirtualFS = {
   readFile: async (p) => (existsSync(p) ? readFileSync(p, 'utf-8') : null),
@@ -71,4 +71,14 @@ test('tickets - shared parts and decisions appear once, critical parts first; lo
   assert.equal(prompt.split('D-1 One: Yes').length, 2);
   assert.ok(prompt.indexOf('- zone:core') < prompt.indexOf('- feature:a'));
   assert.ok(prompt.includes('[Cut. Read the full ticket: https://github.com/atralice/appmap/issues/1]'));
+});
+
+test('tickets - "Done when" is kept whole and last, even when the body is cut', () => {
+  const long = `## Goal\n${'y'.repeat(4000)}\n\n## Done when\n- It works on Bloc.\n\n## Related\n#38`;
+  assert.deepEqual(doneWhen('No sections.'), { rest: 'No sections.' });
+  assert.equal(doneWhen(long).doneWhen, '- It works on Bloc.');
+  const prompt = buildTicketPrompt('o/r', [pick(ticket(9, 'Long', long))]);
+  assert.ok(prompt.includes('[Cut. Read the full ticket:'));
+  assert.ok(prompt.includes('Done when:\n- It works on Bloc.'));
+  assert.ok(prompt.indexOf('[Cut.') < prompt.indexOf('Done when:\n'));
 });

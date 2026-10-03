@@ -32,11 +32,20 @@ export interface PickedTicket {
   important: boolean;
 }
 
+/** The "Done when" section of a ticket, from its heading to the next heading. It defines done, so it is never cut. */
+export function doneWhen(text: string): { doneWhen?: string; rest: string } {
+  const m = text.match(/^(#{1,6})\s*done when\b[^\n]*\n([\s\S]*?)(?=^#{1,6}\s|(?![\s\S]))/im);
+  if (!m || !m[2].trim()) return { rest: text };
+  return { doneWhen: m[2].trim(), rest: (text.slice(0, m.index) + text.slice(m.index! + m[0].length)).trim() };
+}
+
 /** The ticket body, cut so one long ticket does not push the prompt past the deep-link limits. */
 const BODY_LIMIT = 3000;
 const body = (t: Ticket) => {
-  const text = t.body.trim() || '(no description)';
-  return text.length > BODY_LIMIT ? `${text.slice(0, BODY_LIMIT)}\n[Cut. Read the full ticket: ${t.url}]` : text;
+  const { doneWhen: done, rest } = doneWhen(t.body.trim());
+  const text = rest || (done ? '' : '(no description)');
+  const cut = text.length > BODY_LIMIT ? `${text.slice(0, BODY_LIMIT)}\n[Cut. Read the full ticket: ${t.url}]` : text;
+  return [cut, done && `Done when:\n${done}`].filter(Boolean).join('\n\n');
 };
 
 function contextLines(picked: readonly PickedTicket[]): string[] {

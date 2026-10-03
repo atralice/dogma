@@ -1,5 +1,5 @@
 import 'server-only';
-import { requireRepoToken } from './auth';
+import { requireRepoToken, requireUser } from './auth';
 import { github, json } from './github';
 import { createAppInstallationToken, isAppMode } from './github-app';
 import type { Ticket } from './ticket-prompt';
@@ -13,7 +13,8 @@ const TICKET_LIMIT = 100;
  */
 export async function openTickets(owner: string, repo: string, token: string): Promise<Ticket[] | null> {
   const res = await github(`/repos/${owner}/${repo}/issues?state=open&sort=updated&per_page=${TICKET_LIMIT}`, token, { cache: 'no-store' });
-  if (res.status === 403 || res.status === 404) return null;
+  // 410: the repo has issues turned off.
+  if (res.status === 403 || res.status === 404 || res.status === 410) return null;
   const issues = await json<any[]>(res, 'Failed to read issues');
   return issues
     .filter(i => !i.pull_request)
@@ -31,6 +32,8 @@ export async function openTickets(owner: string, repo: string, token: string): P
  * has no Issues permission, only the Tickets page fails, not the map.
  */
 export async function requireIssuesToken(owner: string, repo: string): Promise<string> {
-  const token = await requireRepoToken(owner, repo);
-  return isAppMode() ? createAppInstallationToken(owner, repo, { issues: 'read', metadata: 'read' }) : token;
+  if (!isAppMode()) return requireRepoToken(owner, repo);
+  // GitHub refuses (422) a token narrowed to a repo outside the installation, so this needs no other repo check.
+  await requireUser();
+  return createAppInstallationToken(owner, repo, { issues: 'read', metadata: 'read' });
 }
