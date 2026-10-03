@@ -9,6 +9,7 @@ import { loadMap, personByGithub, type VirtualFS } from '@appmap/core';
 import { execFileSync } from 'child_process';
 import { buildMapGraphs } from '@/lib/map-graph';
 import { buildControlView, buildDecisionsView, buildGlance } from '@/lib/glance';
+import { buildGlanceHistory, HISTORY_POINTS, treeFS, type GlanceHistory, type MapSnapshot } from '@/lib/glance-history';
 import { ticketContext } from '@/lib/ticket-context';
 import type { Ticket } from '@/lib/ticket-prompt';
 import { validate } from '@appmap/core';
@@ -29,6 +30,24 @@ const diskFS: VirtualFS = {
     return existsSync(path) ? readdirSync(path) : [];
   },
 };
+
+/** The Repo Glance trend from the local git history of `.map/`, as the app reads it from GitHub. Null outside git. */
+async function localHistory(map: Awaited<ReturnType<typeof loadMap>>): Promise<GlanceHistory | null> {
+  const git = (...args: string[]) => execFileSync('git', ['-C', target, ...args], { encoding: 'utf-8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 << 20 });
+  try {
+    const commits = git('log', `-n${HISTORY_POINTS}`, '--format=%H%x09%cI', 'HEAD', '--', '.map').trim().split('\n').filter(Boolean);
+    const snapshots: MapSnapshot[] = [];
+    for (const line of commits) {
+      const [sha, at] = line.split('\t');
+      const paths = git('ls-tree', '-r', '--name-only', sha, '--', '.map').trim().split('\n').filter(Boolean);
+      snapshots.push({ sha, at, map: await loadMap(treeFS(paths, async path => git('show', `${sha}:${path}`)), '.map') });
+    }
+    // The map on disk is the current point, with uncommitted changes.
+    return buildGlanceHistory(snapshots, { sha: 'working-tree', at: new Date().toISOString(), map });
+  } catch {
+    return null;
+  }
+}
 
 async function main() {
   const map = await loadMap(diskFS, join(target, '.map'));
@@ -79,6 +98,7 @@ async function main() {
     config: map.config,
     actor,
     glance: buildGlance(map, warnings),
+    history: await localHistory(map),
     graphs: buildMapGraphs(map),
     decisions: buildDecisionsView(map),
     control: buildControlView(map),
