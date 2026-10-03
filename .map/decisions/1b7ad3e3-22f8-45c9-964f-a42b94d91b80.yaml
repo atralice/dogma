@@ -5,8 +5,8 @@ question:
   type: choice
   instructions: On the Repo Glance page, what does one step of the trend under each number show?
   criteria:
-    change: The map at each of the last 12 commits that changed .map/ on the branch.
-    week: The map at the end of each of the last 12 weeks.
+    change: The map at each of the last commits that changed .map/ on the branch.
+    week: The map at the end of each of the last weeks.
     both: A control that changes between map changes and weeks.
 scope: feature:repo-glance
 proposed:
