@@ -2,7 +2,7 @@ import 'server-only';
 import { getServerSession, type NextAuthOptions } from 'next-auth';
 import { getToken } from 'next-auth/jwt';
 import GitHubProvider from 'next-auth/providers/github';
-import { cookies } from 'next/headers';
+import { cookies, headers } from 'next/headers';
 import { redirect } from 'next/navigation';
 import { cache } from 'react';
 import { createAppInstallationToken, isAppMode, isRepoInInstallation } from './github-app';
@@ -39,12 +39,15 @@ export const authOptions: NextAuthOptions = {
 
 /**
  * The signed-in, allowlisted user's session and JWT. Without a session, redirects to sign-in and
- * then back to `returnPath` (a same-origin path). Cached per request: pages and `requireRepoToken`
- * both call it, and it should decode the session once.
+ * then back to `returnPath` (a same-origin path), else to the page that was asked for (`proxy.ts`).
+ * Cached per request: pages and `requireRepoToken` both call it, and it should decode the session once.
  */
 export const requireUser = cache(async (returnPath?: string) => {
   const session = await getServerSession(authOptions);
-  if (!session) redirect(returnPath ? `/auth/signin?callbackUrl=${encodeURIComponent(returnPath)}` : '/auth/signin');
+  if (!session) {
+    const path = returnPath ?? (await headers()).get('x-pathname');
+    redirect(path ? `/auth/signin?callbackUrl=${encodeURIComponent(path)}` : '/auth/signin');
+  }
   const token = await getToken({ req: { cookies: await cookies() } as any, secret: process.env.NEXTAUTH_SECRET });
   try {
     requireAllowedUser(token?.login);
