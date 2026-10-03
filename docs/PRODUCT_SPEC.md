@@ -448,6 +448,7 @@ Each item gives the current text and a proposed replacement that's true today. P
 - **GitHub as the source of decisions, or GitHub for stakeholders.** Git is evidence and the record of who approved what. Decisions live in AppMap, and stakeholders never need GitHub.
 - **MCP-first or a required CLI for developers.** Agents must work from plain files.
 - **Our own scheduler.** Any cron or routine can run the skills.
+- **Agent orchestration, triggers, or run infrastructure.** For example, factory runners, cloud agent execution, or eval pipelines. AppMap is the map, decisions and control layer. Any agent tool or software factory must be able to read it.
 - **Multi-tenant or integrations before one client works end to end.**
 
 ## 13. Open questions for Antonio
