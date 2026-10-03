@@ -187,7 +187,7 @@ export default function GlanceView({ owner, repo, glance, history, activity }: P
         <Text as="h2" id="pulse-title" variant="heading" style={{ marginBottom: '16px' }}>
           Pulse
         </Text>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(150px, 1fr))', gap: '16px' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '16px' }}>
           {TOTALS.map(([field, label]) => (
             <Total key={field} label={label} value={glance.totals[field]} field={field} history={history} />
           ))}
