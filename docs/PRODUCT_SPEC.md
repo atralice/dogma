@@ -95,7 +95,7 @@ How stakeholder translation relates to the English STE source is a question for 
 What the onboarding skill does:
 
 1. **Draft.** It reads the repo and drafts parts and zones with pointers.
-2. **Validate.** It checks that every pointer resolves, every feature has one surface, and status is only shipped, in flight or parked.
+2. **Validate.** It checks that every pointer resolves, every feature has one surface, and that features are either present in the code or deprecated (being phased out, and hidden). Validate also checks for drift: a feature whose files no longer exist is an error. Code that no feature points to is shown as "not mapped yet," which is a normal gap and not an error.
 3. **Checked versus guessed.** It lists what it verified in code and what it assumed (an idea from a kloss_xyz post). Guesses about the map's structure (is this one feature or two, where does X start) become a short list of questions the developer answers or snoozes in the session.
 4. **First round of control** (5b).
 5. **Config block.** It adds a short marked block to `AGENTS.md` or `CLAUDE.md` that points agents to the map, the critical marks, the tooling catalog and the proof loop. It never commits or pushes.
@@ -140,7 +140,7 @@ The bundle is written for a human who doesn't read code. Missing proof is stated
 ### Acceptance criteria
 
 1. A developer pastes one prompt into Claude Code or another supported agent and gets a first map of parts and zones, with no AppMap CLI installed.
-2. Every pointer resolves, every feature has one surface, every shipped feature has a `reach`, and status is only shipped, in flight or parked.
+2. Every pointer resolves, every feature has one surface, every feature that's present has a `reach`, and features are marked either present or deprecated (hidden).
 3. The skill produces a checked-versus-guessed list. Onboarding questions cover only the map's structure, and none asks something a two-minute code search answers.
 4. Critical marks, delegation and the always-ask list (three defaults plus the stakeholder's own items) are recorded, each with who made the call and when.
 5. Agents refuse off-limits areas. On critical "stakeholder decides" areas and always-ask cases, they stop and ask before changing anything.
@@ -343,11 +343,13 @@ Trust ramp (Phase 3). GitHub sync for changes outside the proof loop (Phase 3). 
 
 **Goal.** Everyone sees the full state of the app, every change shows up whether or not it went through the loop, and review shrinks where it's been earned.
 
-**What exists today.** A Mission Control home (counts, in flight now, a surface grid) in merged appmap PR [#18](https://github.com/atralice/appmap/pull/18), approved ahead of the Bloc test on 2026-09-26. No GitHub sync.
+**What exists today.** A Mission Control home (counts, a surface grid) in merged appmap PR [#18](https://github.com/atralice/appmap/pull/18), approved ahead of the Bloc test on 2026-09-26. No GitHub sync. No derived in-flight list.
 
 ### 8a. Dashboard
 
-The full map view in the same web app: parts, zones, status (shipped, in flight, parked), owners or "no owner yet," critical marks, delegation, the always-ask list, and recorded decisions ("no decision recorded" shown plainly), with the inbox first. Developers manage the tooling catalog here (grant, revoke, see what's missing), which completes the tooling pillar's "controlled from the app." PR [#18](https://github.com/atralice/appmap/pull/18) is the starting point.
+The full map view in the same web app: parts, zones, owners or "no owner yet," critical marks, delegation, the always-ask list, and recorded decisions ("no decision recorded" shown plainly), with the inbox first. Developers manage the tooling catalog here (grant, revoke, see what's missing), which completes the tooling pillar's "controlled from the app." PR [#18](https://github.com/atralice/appmap/pull/18) is the starting point.
+
+**In-flight derived status.** A feature is in flight when an open PR touches its zones. This display depends on the GitHub change sync. Until Phase 3 is complete, the in-flight list is empty.
 
 ### 8b. GitHub change sync
 
@@ -366,12 +368,12 @@ AppMap reads merged PRs and commits and attaches each to the parts and zones it 
 
 ### Acceptance criteria
 
-1. The dashboard shows parts, zones, status, owners, critical marks, delegation, the always-ask list and decisions, with the inbox first.
+1. The dashboard shows parts, zones, owners, critical marks, delegation, the always-ask list and decisions, with the inbox first.
 2. The developer can grant, revoke and see missing tools from the app, with names only and never secret values.
 3. Every merged PR in a synced repo appears under the parts and zones it touched. Ones without proof are marked.
 4. The risk list shows only the defined reasons, each linked to its part and zone.
 5. Each zone shows its trust level and the record behind it. Step-ups need the decider's confirmation, a bad outcome steps the zone down, and always-ask items always ask.
-6. No screen shows any status word other than shipped, in flight, parked.
+6. A feature is shown as in flight only when an open PR touches its zones. Features are marked either present or deprecated. No stored work status words appear anywhere.
 
 ### Exit test (Bloc)
 
@@ -462,6 +464,7 @@ Resolved on 2026-10-02:
 - Requests: AppMap is not a tracker
 - The stakeholder is the app's overseer (section 7)
 - She approves from proof, with the two-approval merge model (section 7)
+- Map purpose and status (2026-10-02, afternoon): the map is a code index, not a work tracker; stored work statuses removed; features are present or deprecated; in-flight derived from open PRs
 
 **Remaining:**
 
@@ -484,3 +487,4 @@ Resolved on 2026-10-02:
 10. **Decision capture:** how a mid-task question reaches the right person (session or inbox), how the answer returns to a waiting agent, and the entry shape across Phases 1 and 2.
 11. **Trust ramp:** which track-record signals can be measured reliably and how step-ups and step-downs are recorded. Product sets thresholds once Phase 2 produces data.
 12. **GitHub sync and packaging:** mapping PRs and commits to parts and zones, and packaging the onboarding skills for Claude Code first, falling back to a raw skill file elsewhere, along with which v4 changes each phase needs.
+13. **Migration note (product decision of 2026-10-02, addressing issue #18).** Existing maps currently use `building` and `candidate` as stored status words (appmap's own map and gb's). These stored work statuses are removed per the decision that the map is a code index with no work status. The migration covers: (a) existing map files that use these status words, (b) code paths in the formatters that write or read them, and (c) the dashboard display. This is an implementation follow-up, not part of this spec.
