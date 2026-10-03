@@ -46,6 +46,8 @@ function usePick(owner: string, repo: string, pickable: ReadonlySet<number>) {
 }
 
 const divider = '1px solid color-mix(in srgb, currentColor 12%, transparent)';
+// One line of body text: the checkbox and the row's other marks centre on the title's first line.
+const lineBox = { display: 'inline-flex', alignItems: 'center', height: '21px', flexShrink: 0 } as const;
 const pickedRow = 'color-mix(in srgb, currentColor 6%, transparent)';
 // Each label gets a hue from a hash of its text, so the same label always has the same colour. Mixed with the
 // text colour, it stays readable on dark and light grounds.
@@ -80,11 +82,14 @@ export default function TicketsView({ owner, repo, tickets, contexts, pulls }: P
         ? { order: pick.order.filter((x) => x !== n), important: pick.important.filter((x) => x !== n) }
         : { ...pick, order: [...pick.order, n] }
     );
-  const move = (i: number, by: -1 | 1) => {
+  const moveTo = (from: number, to: number) => {
+    if (from === to || to < 0 || to >= pick.order.length) return;
     const order = [...pick.order];
-    [order[i], order[i + by]] = [order[i + by], order[i]];
+    order.splice(to, 0, ...order.splice(from, 1));
     update({ ...pick, order });
   };
+  // Drag and drop sets the merge order; the drag handle also takes the arrow keys.
+  const [drag, setDrag] = useState<{ from: number; over: number } | null>(null);
   const markImportant = (n: number, on: boolean) =>
     update({ ...pick, important: on ? [...pick.important, n] : pick.important.filter((x) => x !== n) });
 
@@ -146,17 +151,20 @@ export default function TicketsView({ owner, repo, tickets, contexts, pulls }: P
                   const pos = pick.order.indexOf(t.number);
                   const critical = (contexts[t.number]?.parts ?? []).some((p) => p.critical);
                   return (
-                    <div
+                    // The whole row is the checkbox's label, so a click anywhere on it picks the ticket.
+                    <label
                       key={t.number}
-                      style={{ display: 'flex', gap: '12px', alignItems: 'center', padding: '12px 16px', borderTop: i ? divider : undefined, background: pos >= 0 ? pickedRow : undefined }}
+                      style={{ display: 'flex', gap: '12px', alignItems: 'flex-start', padding: '12px 16px', borderTop: i ? divider : undefined, background: pos >= 0 ? pickedRow : undefined, cursor: pull ? 'default' : 'pointer' }}
                     >
-                      <Checkbox
-                        checked={pos >= 0}
-                        disabled={Boolean(pull)}
-                        onChange={() => toggle(t.number)}
-                        aria-label={pull ? `#${t.number} is in progress` : `Pick #${t.number}`}
-                        title={pull ? 'In progress: it has an open pull request' : undefined}
-                      />
+                      <span style={lineBox}>
+                        <Checkbox
+                          checked={pos >= 0}
+                          disabled={Boolean(pull)}
+                          onChange={() => toggle(t.number)}
+                          aria-label={pull ? `#${t.number} is in progress` : `Pick #${t.number}`}
+                          title={pull ? 'In progress: it has an open pull request' : undefined}
+                        />
+                      </span>
                       <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '6px' }}>
                         <Text>
                           <a href={t.url} target="_blank" rel="noreferrer" style={{ color: 'inherit', textDecoration: 'none' }}>
@@ -171,13 +179,13 @@ export default function TicketsView({ owner, repo, tickets, contexts, pulls }: P
                           </div>
                         )}
                       </div>
-                      {pos >= 0 && <Text variant="data" tone="accent" aria-label={`Merge order ${pos + 1}`}>{pos + 1}</Text>}
+                      {pos >= 0 && <span style={lineBox}><Text variant="data" tone="accent" aria-label={`Merge order ${pos + 1}`}>{pos + 1}</Text></span>}
                       {pull && (
-                        <a href={pull.url} target="_blank" rel="noreferrer" style={{ textDecoration: 'none', flexShrink: 0 }}>
+                        <a href={pull.url} target="_blank" rel="noreferrer" style={{ ...lineBox, textDecoration: 'none' }}>
                           <Tag tone={pull.draft ? 'neutral' : 'pending'}>#{pull.number} {pull.draft ? 'draft' : 'open'}</Tag>
                         </a>
                       )}
-                    </div>
+                    </label>
                   );
                 })}
               </Panel>
@@ -191,12 +199,58 @@ export default function TicketsView({ owner, repo, tickets, contexts, pulls }: P
                   actions={picked.length > 0 && <Button size="sm" variant="ghost" onClick={() => update({ order: [], important: [] })}>Clear</Button>}
                 />
                 {picked.length === 0 ? (
-                  <Text as="p" variant="small" tone="muted" style={{ padding: '16px' }}>Pick tickets. The order you pick is the merge order.</Text>
+                  <Text as="p" variant="small" tone="muted" style={{ padding: '16px' }}>Pick tickets. The order you pick is the merge order. Drag them to change it.</Text>
                 ) : (
                   <>
                     <ol style={{ listStyle: 'none', margin: 0, padding: '0 16px' }}>
                       {picked.map(({ ticket, important }, i) => (
-                        <li key={ticket.number} style={{ display: 'flex', gap: '10px', alignItems: 'flex-start', padding: '12px 0', borderTop: i ? divider : undefined }}>
+                        <li
+                          key={ticket.number}
+                          draggable={picked.length > 1}
+                          onDragStart={(e) => {
+                            e.dataTransfer.effectAllowed = 'move';
+                            setDrag({ from: i, over: i });
+                          }}
+                          onDragOver={(e) => {
+                            if (!drag) return;
+                            e.preventDefault();
+                            if (drag.over !== i) setDrag({ ...drag, over: i });
+                          }}
+                          onDrop={(e) => {
+                            e.preventDefault();
+                            if (drag) moveTo(drag.from, i);
+                            setDrag(null);
+                          }}
+                          onDragEnd={() => setDrag(null)}
+                          style={{
+                            display: 'flex',
+                            gap: '10px',
+                            alignItems: 'flex-start',
+                            padding: '12px 0',
+                            borderTop: i ? divider : undefined,
+                            // Where the dragged ticket lands.
+                            boxShadow: drag && drag.over === i && drag.from !== i ? `inset 0 ${drag.from < i ? -2 : 2}px 0 currentColor` : undefined,
+                            opacity: drag?.from === i ? 0.5 : 1,
+                          }}
+                        >
+                          {picked.length > 1 && (
+                            <button
+                              type="button"
+                              aria-label={`Move #${ticket.number}. Drag it, or use the up and down arrow keys.`}
+                              title="Drag to change the merge order"
+                              onKeyDown={(e) => {
+                                const to = e.key === 'ArrowUp' ? i - 1 : e.key === 'ArrowDown' ? i + 1 : i;
+                                if (to === i) return;
+                                e.preventDefault();
+                                moveTo(i, to);
+                                const list = e.currentTarget.closest('ol');
+                                requestAnimationFrame(() => list?.querySelectorAll<HTMLElement>('li > button')[to]?.focus());
+                              }}
+                              style={{ cursor: 'grab', background: 'none', border: 0, padding: 0, color: 'inherit', opacity: 0.5, lineHeight: '18px', fontSize: '14px' }}
+                            >
+                              ⠿
+                            </button>
+                          )}
                           <Text variant="data" tone="faint" style={{ width: '16px', paddingTop: '1px' }}>{i + 1}</Text>
                           <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '6px' }}>
                             <Text variant="small" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={ticket.title}>
@@ -205,12 +259,6 @@ export default function TicketsView({ owner, repo, tickets, contexts, pulls }: P
                             <Checkbox label="Important" title="Plan it with the agent first, and answer its critical calls yourself" checked={important} onChange={(e) => markImportant(ticket.number, e.target.checked)} />
                           </div>
                           <div style={{ display: 'flex', gap: '2px', flexShrink: 0 }}>
-                            {picked.length > 1 && (
-                              <>
-                                <Button size="sm" variant="ghost" aria-label="Merge earlier" disabled={i === 0} onClick={() => move(i, -1)}>↑</Button>
-                                <Button size="sm" variant="ghost" aria-label="Merge later" disabled={i === picked.length - 1} onClick={() => move(i, 1)}>↓</Button>
-                              </>
-                            )}
                             <Button size="sm" variant="ghost" aria-label="Remove this ticket" onClick={() => toggle(ticket.number)}>✕</Button>
                           </div>
                         </li>
