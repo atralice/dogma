@@ -17,13 +17,23 @@ export default async function TicketsPage({ params }: { params: Promise<{ owner:
   }
 
   // The App mints the issues token apart from the code token; without the Issues permission it refuses (422).
-  let tickets: Ticket[] | null = null;
+  let token: string | null = null;
   try {
-    tickets = await openTickets(owner, repo, await requireIssuesToken(owner, repo));
+    token = await requireIssuesToken(owner, repo);
   } catch (err) {
-    console.warn(`Tickets of ${owner}/${repo}: ${(err as Error).message}`);
+    console.warn(`Issues token for ${owner}/${repo}: ${(err as Error).message}`);
   }
-  const contexts: Record<number, TicketContext> = Object.fromEntries((tickets ?? []).map((t) => [t.number, ticketContext(map, t)]));
+  // `null`: no access to the issues. `failed`: GitHub did not answer (rate limit, outage): try again later.
+  let tickets: Ticket[] | null | 'failed' = null;
+  if (token) {
+    try {
+      tickets = await openTickets(owner, repo, token);
+    } catch (err) {
+      console.warn(`Tickets of ${owner}/${repo}: ${(err as Error).message}`);
+      tickets = 'failed';
+    }
+  }
+  const contexts: Record<number, TicketContext> = Object.fromEntries((Array.isArray(tickets) ? tickets : []).map((t) => [t.number, ticketContext(map, t)]));
 
   return (
     <div>

@@ -8,8 +8,8 @@ import { claudeCliLink, claudeDesktopLink, CLI_PROMPT_LIMIT, DESKTOP_PROMPT_LIMI
 interface Props {
   owner: string;
   repo: string;
-  /** `null`: the token cannot read issues. */
-  tickets: Ticket[] | null;
+  /** `null`: the token cannot read issues. `failed`: GitHub did not answer. */
+  tickets: Ticket[] | null | 'failed';
   contexts: Record<number, TicketContext>;
 }
 
@@ -46,7 +46,7 @@ function usePick(owner: string, repo: string, open: ReadonlySet<number>) {
 const divider = '1px solid color-mix(in srgb, currentColor 12%, transparent)';
 
 export default function TicketsView({ owner, repo, tickets, contexts }: Props) {
-  const byNumber = new Map((tickets ?? []).map((t) => [t.number, t]));
+  const byNumber = new Map((Array.isArray(tickets) ? tickets : []).map((t) => [t.number, t]));
   const { pick, update } = usePick(owner, repo, new Set(byNumber.keys()));
 
   const toggle = (n: number) =>
@@ -76,7 +76,11 @@ export default function TicketsView({ owner, repo, tickets, contexts }: Props) {
         Pick the tickets for your agent, put them in merge order, and copy one prompt. The prompt adds what the map says about the parts each ticket names. Mark a ticket important to plan it with the agent and answer its critical calls yourself.
       </Text>
 
-      {tickets === null ? (
+      {tickets === 'failed' ? (
+        <Callout tone="pending" title="GitHub did not return the issues">
+          This is often a rate limit or a short outage. Reload the page in a few minutes.
+        </Callout>
+      ) : tickets === null ? (
         <Callout tone="pending" title="AppMap cannot read the issues of this repository">
           Give the AppMap GitHub App the Issues (read) permission, then accept the new permission on the installation.
         </Callout>

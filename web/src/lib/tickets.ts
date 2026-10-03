@@ -1,21 +1,24 @@
 import 'server-only';
 import { requireRepoToken, requireUser } from './auth';
-import { github, json } from './github';
+import { github, githubAll, json } from './github';
 import { createAppInstallationToken, isAppMode } from './github-app';
 import type { Ticket } from './ticket-prompt';
 
-/** How many open issues the Tickets page shows: the most recently updated first. */
-const TICKET_LIMIT = 100;
+/** True when the token cannot read the issues: no access (403, but not a rate limit), no repo (404), or issues turned off (410). */
+const noIssueAccess = (res: Response) =>
+  res.status === 404 || res.status === 410 || (res.status === 403 && res.headers.get('x-ratelimit-remaining') !== '0');
 
 /**
- * The open issues of a repo, as tickets. Pull requests are left out. `null` when the token cannot read
- * issues: the GitHub App then needs the Issues (read) permission.
+ * All the open issues of a repo, as tickets, the most recently updated first. Pull requests are left out.
+ * `null` when the token cannot read issues: the GitHub App then needs the Issues (read) permission. Other
+ * errors throw.
  */
 export async function openTickets(owner: string, repo: string, token: string): Promise<Ticket[] | null> {
-  const res = await github(`/repos/${owner}/${repo}/issues?state=open&sort=updated&per_page=${TICKET_LIMIT}`, token, { cache: 'no-store' });
-  // 410: the repo has issues turned off.
-  if (res.status === 403 || res.status === 404 || res.status === 410) return null;
-  const issues = await json<any[]>(res, 'Failed to read issues');
+  const probe = await github(`/repos/${owner}/${repo}/issues?state=open&per_page=1`, token, { cache: 'no-store' });
+  if (noIssueAccess(probe)) return null;
+  await json(probe, 'Failed to read issues');
+  // ponytail: one request for each 100 open issues and pull requests; cache them if big repos make the page slow.
+  const issues = await githubAll<any>(`/repos/${owner}/${repo}/issues?state=open&sort=updated`, token, 'Failed to read issues');
   return issues
     .filter(i => !i.pull_request)
     .map(i => ({

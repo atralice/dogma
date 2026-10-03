@@ -32,11 +32,19 @@ export interface PickedTicket {
   important: boolean;
 }
 
-/** The "Done when" section of a ticket, from its heading to the next heading. It defines done, so it is never cut. */
+/**
+ * The "Done when" section of a ticket, from its heading to the next heading of the same or a higher level,
+ * so its own subheadings stay in it. It defines done, so it is never cut.
+ */
 export function doneWhen(text: string): { doneWhen?: string; rest: string } {
-  const m = text.match(/^(#{1,6})\s*done when\b[^\n]*\n([\s\S]*?)(?=^#{1,6}\s|(?![\s\S]))/im);
-  if (!m || !m[2].trim()) return { rest: text };
-  return { doneWhen: m[2].trim(), rest: (text.slice(0, m.index) + text.slice(m.index! + m[0].length)).trim() };
+  const head = text.match(/^(#{1,6})\s*done when\b[^\n]*(?:\n|$)/im);
+  if (!head) return { rest: text };
+  const start = head.index! + head[0].length;
+  const next = text.slice(start).search(new RegExp(`^#{1,${head[1].length}}\\s`, 'm'));
+  const end = next === -1 ? text.length : start + next;
+  const section = text.slice(start, end).trim();
+  if (!section) return { rest: text };
+  return { doneWhen: section, rest: (text.slice(0, head.index) + text.slice(end)).trim() };
 }
 
 /** The ticket body, cut so one long ticket does not push the prompt past the deep-link limits. */

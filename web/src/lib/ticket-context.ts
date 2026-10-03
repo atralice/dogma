@@ -14,11 +14,12 @@ const filePaths = (text: string) => [...text.matchAll(/(?:^|[\s`'"(])((?:[\w.@[\
  */
 export function ticketParts(map: AppMap, ticket: Pick<Ticket, 'title' | 'body'>): string[] {
   const text = `${ticket.title}\n${ticket.body}`;
-  const named = (kind: string, id: string, title: string) => text.toLowerCase().includes(`${kind}:${id}`) || mentions(text, id) || mentions(text, title);
+  // `feature:map-pack` names `map-pack` as a whole word, so `kind:id` needs no test of its own.
+  const named = (id: string, title: string) => mentions(text, id) || mentions(text, title);
   const paths = filePaths(text);
-  const features = map.features.map(f => f.data).filter(f => !f.deprecated && named('feature', f.id, f.title));
-  const surfaces = map.surfaces.map(s => s.data).filter(s => !s.deprecated && named('surface', s.id, s.title));
-  const zones = map.zones.map(z => z.data).filter(z => text.toLowerCase().includes(`zone:${z.id}`) || paths.some(p => zoneHas(z, p)));
+  const features = map.features.map(f => f.data).filter(f => !f.deprecated && named(f.id, f.title));
+  const surfaces = map.surfaces.map(s => s.data).filter(s => !s.deprecated && named(s.id, s.title));
+  const zones = map.zones.map(z => z.data).filter(z => mentions(text, `zone:${z.id}`) || paths.some(p => zoneHas(z, p)));
   return [
     ...features.map(f => `feature:${f.id}`),
     // A surface named only through one of its features adds nothing.

@@ -23,7 +23,7 @@ type Data = {
   graphs: MapGraphs;
   decisions: DecisionsViewModel;
   control: ControlViewModel;
-  tickets: Ticket[] | null;
+  tickets: Ticket[] | null | 'failed';
   ticketContexts: Record<number, TicketContext>;
 };
 const data = (window as unknown as { __APPMAP_PREVIEW__: Data }).__APPMAP_PREVIEW__;

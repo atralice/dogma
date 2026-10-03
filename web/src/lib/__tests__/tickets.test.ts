@@ -23,6 +23,10 @@ test('tickets - parts come from ids, titles, kind:id and file paths, not from co
   // "core" and "web" alone are words, not zones; a path in the zone counts.
   assert.deepEqual(ticketParts(map, ticket(3, 'Speed up the core of the web app')), []);
   assert.deepEqual(ticketParts(map, ticket(4, 'Bug', 'It breaks in `packages/core/src/loader.ts`.')), ['zone:core']);
+  // `kind:id` is a whole word: feature:map-pack does not also name a feature `map`.
+  const withMap = { ...map, features: [...map.features, { ...map.features[0], data: { ...map.features[0].data, id: 'map', title: 'Plain' } }] };
+  assert.deepEqual(ticketParts(withMap, ticket(5, 'x', 'See feature:map-pack.')), ['feature:map-pack']);
+  assert.deepEqual(ticketParts(withMap, ticket(6, 'x', 'See feature:map.')), ['feature:map']);
 });
 
 test('tickets - the context has the control line and the decisions of each part', async () => {
@@ -81,4 +85,10 @@ test('tickets - "Done when" is kept whole and last, even when the body is cut', 
   assert.ok(prompt.includes('[Cut. Read the full ticket:'));
   assert.ok(prompt.includes('Done when:\n- It works on Bloc.'));
   assert.ok(prompt.indexOf('[Cut.') < prompt.indexOf('Done when:\n'));
+});
+
+test('tickets - "Done when" keeps its own subheadings and ends at the next section', () => {
+  const text = '## Goal\nG\n\n## Done when\n### Web\n- W\n### CLI\n- C\n\n## Related\nR';
+  assert.deepEqual(doneWhen(text), { doneWhen: '### Web\n- W\n### CLI\n- C', rest: '## Goal\nG\n\n## Related\nR' });
+  assert.deepEqual(doneWhen('# Done when\n- last'), { doneWhen: '- last', rest: '' });
 });
