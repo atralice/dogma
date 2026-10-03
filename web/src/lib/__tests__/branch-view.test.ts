@@ -2,7 +2,7 @@ import { describe, test } from 'node:test';
 import assert from 'node:assert';
 import type { AppMap, Decision, Feature, Zone } from '@appmap/core';
 import { isBranchName, orderBranches, resolveBranch, summarizeChecks, summarizeReviews } from '../branch-view';
-import { diffMaps } from '../map-diff';
+import { branchDiff, diffMaps } from '../map-diff';
 
 const file = <T>(data: T) => ({ file: 'x.yaml', data });
 const feature = (id: string, extra: Partial<Feature> = {}): Feature => ({ id, surface: 's', title: `F ${id}`, what: 'w', reach: 'r', entry: ['e'], zones: ['web'], ...extra });
@@ -71,6 +71,16 @@ describe('diffMaps', () => {
       [['D-2', undefined], ['D-4', 'Agos']]
     );
   });
+});
+
+test('branchDiff: an old branch whose map cannot load is not compared, and does not throw', () => {
+  const main = makeMap({ surfaces: [file({ id: 's', title: 'S', what: 'w' })], features: [file(feature('a'))] });
+  // A v3 map: its decisions have no `question`, which made the diff throw and broke every page of the branch.
+  const v3 = makeMap({ config: { schema_version: 3, name: 'T', github: 'o/r' }, decisions: [file({ id: 'D-1', title: 'Old' } as unknown as Decision)] });
+  const none = makeMap({ errors: [{ file: 'appmap.yaml', error: 'file not found', fatal: true }] });
+  assert.equal(branchDiff(main, v3), undefined);
+  assert.equal(branchDiff(main, none), undefined);
+  assert.deepEqual(branchDiff(main, main)?.features.added, []);
 });
 
 describe('orderBranches', () => {

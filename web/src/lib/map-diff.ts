@@ -1,5 +1,6 @@
 import type { AppMap } from '@appmap/core';
 import { buildDecisionsView } from './glance';
+import { mapStatus } from './map-status';
 
 export interface DiffItem {
   id: string;
@@ -55,4 +56,12 @@ export function diffMaps(base: AppMap, head: AppMap): MapDiff {
     zonesTouched: [...zonesTouched].sort().map(id => ({ id, title: zoneTitle(id) })),
     pendingDecisions,
   };
+}
+
+/**
+ * The difference only when both maps are usable. An old branch (a v3 map, or no map) cannot be compared: its page
+ * shows the load error, and the branch picker to go back.
+ */
+export function branchDiff(base: AppMap, head: AppMap): MapDiff | undefined {
+  return mapStatus(base).kind === 'ok' && mapStatus(head).kind === 'ok' ? diffMaps(base, head) : undefined;
 }

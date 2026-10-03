@@ -3,7 +3,7 @@ import { cache } from 'react';
 import { requireRepoToken } from './auth';
 import { loadBranches, branchSha } from './branches';
 import type { BranchView } from './branch-view';
-import { diffMaps } from './map-diff';
+import { branchDiff } from './map-diff';
 import { loadMapAt, loadMapFromGitHub, type LoadedMap } from './map-service';
 
 /**
@@ -25,7 +25,8 @@ export const loadRepoView = cache(async (owner: string, repo: string): Promise<L
     loadBranches(owner, repo, token, defaultBranch, branch),
     branch === defaultBranch ? null : branchSha(owner, repo, defaultBranch, token).then(sha => loadMapAt(owner, repo, token, defaultBranch, sha)),
   ]);
-  const branchView: BranchView = { current: branch, defaultBranch, ...list, ...(base && { diff: diffMaps(base.map, loaded.map) }) };
+  const diff = base ? branchDiff(base.map, loaded.map) : undefined;
+  const branchView: BranchView = { current: branch, defaultBranch, ...list, ...(diff && { diff }) };
   // The token is returned so a page can make more reads (follow-up issues) without asking GitHub for another.
   return { ...loaded, token, branchView };
 });
