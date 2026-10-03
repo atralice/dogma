@@ -8,6 +8,16 @@ export interface Ticket {
   url: string;
   body: string;
   labels: string[];
+  author: string;
+  assignees: string[];
+  milestone: string | null;
+}
+
+/** The open pull request that closes a ticket. */
+export interface TicketPull {
+  number: number;
+  url: string;
+  draft: boolean;
 }
 
 /** One map part the ticket text names, with what an agent must do there. */
@@ -169,4 +179,52 @@ export function buildTicketPrompt(repo: string, picked: readonly PickedTicket[])
     ]),
     ...involvedLines(important, picked.length),
   ].join('\n');
+}
+
+/** The filters of the Tickets page. An empty string means any. */
+export interface TicketFilter {
+  text: string;
+  author: string;
+  label: string;
+  assignee: string;
+  milestone: string;
+  part: string;
+  status: 'all' | 'to do' | 'in progress';
+}
+
+/** The tickets that match every filter. A ticket is in progress when an open pull request closes it. */
+export function filterTickets(
+  tickets: readonly Ticket[],
+  f: TicketFilter,
+  pulls: Readonly<Record<number, TicketPull>>,
+  contexts: Readonly<Record<number, TicketContext>>,
+): Ticket[] {
+  const text = f.text.trim().toLowerCase().replace(/^#/, '');
+  return tickets.filter(
+    (t) =>
+      (!text || t.title.toLowerCase().includes(text) || String(t.number) === text) &&
+      (!f.author || t.author === f.author) &&
+      (!f.label || t.labels.includes(f.label)) &&
+      (!f.assignee || t.assignees.includes(f.assignee)) &&
+      (!f.milestone || t.milestone === f.milestone) &&
+      (!f.part || (contexts[t.number]?.parts ?? []).some((p) => p.subject === f.part)) &&
+      (f.status === 'all' || (f.status === 'in progress') === Boolean(pulls[t.number])),
+  );
+}
+
+/** An open pull request as the GitHub GraphQL API gives it. */
+export interface PullNode {
+  number: number;
+  url: string;
+  isDraft: boolean;
+  closingIssuesReferences: { nodes: { number: number }[] };
+}
+
+/** Each issue that an open pull request closes ("Closes #N"), with that pull request. The first one wins. */
+export function pullsByIssue(pulls: readonly PullNode[]): Record<number, TicketPull> {
+  const out: Record<number, TicketPull> = {};
+  for (const p of pulls) {
+    for (const { number } of p.closingIssuesReferences.nodes) out[number] ??= { number: p.number, url: p.url, draft: p.isDraft };
+  }
+  return out;
 }

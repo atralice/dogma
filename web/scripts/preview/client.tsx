@@ -10,7 +10,7 @@ import MapView from '@/app/r/[owner]/[repo]/map/MapView';
 import DecisionsView from '@/app/r/[owner]/[repo]/decisions/DecisionsView';
 import ControlView from '@/app/r/[owner]/[repo]/control/ControlView';
 import TicketsView from '@/app/r/[owner]/[repo]/tickets/TicketsView';
-import type { Ticket, TicketContext } from '@/lib/ticket-prompt';
+import type { Ticket, TicketContext, TicketPull } from '@/lib/ticket-prompt';
 import type { BranchView } from '@/lib/branch-view';
 import { setPath } from '../screenshots/stubs/navigation';
 
@@ -28,6 +28,7 @@ type Data = {
   control: ControlViewModel;
   tickets: Ticket[] | null | 'failed';
   ticketContexts: Record<number, TicketContext>;
+  pulls: Record<number, TicketPull> | null;
 };
 const data = (window as unknown as { __APPMAP_PREVIEW__: Data }).__APPMAP_PREVIEW__;
 const base = `/r/${data.owner}/${data.repo}`;
@@ -39,7 +40,7 @@ const props = { owner: data.owner, repo: data.repo };
 const body =
   page === '/map' ? <MapView {...props} graphs={data.graphs} actor={data.actor} today={today} />
   : page === '/decisions' ? <DecisionsView {...props} decisions={data.decisions} actor={data.actor} today={today} />
-  : page === '/tickets' ? <TicketsView {...props} tickets={data.tickets} contexts={data.ticketContexts} />
+  : page === '/tickets' ? <TicketsView {...props} tickets={data.tickets} contexts={data.ticketContexts} pulls={data.pulls} />
   : page === '/control' ? <ControlView {...props} control={data.control} actor={data.actor} today={today} />
   : <GlanceView {...props} glance={data.glance} />;
 
