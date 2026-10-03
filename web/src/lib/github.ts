@@ -1,14 +1,30 @@
-/** GET/POST against the GitHub REST API. `path` starts with `/`. */
-export function github(path: string, token: string, init?: RequestInit): Promise<Response> {
-  return fetch(`https://api.github.com${path}`, {
-    ...init,
-    headers: {
-      Authorization: `Bearer ${token}`,
-      Accept: 'application/vnd.github+json',
-      'User-Agent': 'AppMap/1.0',
-      ...(init?.body ? { 'Content-Type': 'application/json' } : {}),
-    },
-  });
+/** How long one GitHub API call may take. A GitHub outage then fails the page instead of hanging it. */
+export const GITHUB_TIMEOUT_MS = 15_000;
+
+/**
+ * GET/POST against the GitHub REST API. `path` starts with `/`. Rejects with a readable error after
+ * `timeoutMs`; a caller's own `init.signal` still aborts the call too.
+ */
+export async function github(path: string, token: string, init?: RequestInit, timeoutMs = GITHUB_TIMEOUT_MS): Promise<Response> {
+  const timeout = AbortSignal.timeout(timeoutMs);
+  try {
+    return await fetch(`https://api.github.com${path}`, {
+      ...init,
+      signal: init?.signal ? AbortSignal.any([init.signal, timeout]) : timeout,
+      headers: {
+        Authorization: `Bearer ${token}`,
+        Accept: 'application/vnd.github+json',
+        'User-Agent': 'AppMap/1.0',
+        ...(init?.body ? { 'Content-Type': 'application/json' } : {}),
+      },
+    });
+  } catch (error) {
+    // A caller's own abort passes through; only our timeout gets the GitHub wording.
+    if (timeout.aborted && !init?.signal?.aborted) {
+      throw new Error(`GitHub did not answer in ${timeoutMs / 1000} s (${path.split('?')[0]}). GitHub may be down; try again later.`, { cause: error });
+    }
+    throw error;
+  }
 }
 
 /** Parses the response body, or throws with GitHub's error text. */
