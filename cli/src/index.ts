@@ -9,7 +9,8 @@ function printHelp() {
 AppMap CLI v${VERSION} - Schema v${SCHEMA_VERSION}
 
 Usage:
-  map validate [--json]              Check .map/: fields, pointers, drift, control, tools, credentials
+  map validate [--json] [--verbose]  Check .map/: fields, pointers, drift, control, tools, credentials
+                                     (--verbose lists every file that is not mapped yet)
   map pack [target] [--json]         One part or zone: code, control, always-ask, tools, proof, decisions
                                      With no target: every part and zone, one line each
   map check <file>... [--json]       Before a change: GO, ASK (stop and ask the developer) or REFUSE
@@ -62,6 +63,7 @@ async function main() {
 
   const [command, ...rest] = args;
   const json = takeFlag(rest, '--json');
+  const verbose = takeFlag(rest, '--verbose');
   const cwd = process.cwd();
 
   try {
@@ -75,6 +77,7 @@ async function main() {
         if (result.unmapped.length > 0) {
           const dirs = summarizeByDir(result.unmapped).slice(0, 8).map(([dir, n]) => `${dir}/ (${n})`);
           console.log(`Not mapped yet: ${result.unmapped.length} code files that no zone or entry points to: ${dirs.join(', ')}`);
+          if (verbose) for (const f of result.unmapped) console.log(`  ${f}`);
         }
         if (result.errors.length === 0) {
           console.log(result.warnings.length > 0 ? '✓ Validation passed with warnings' : '✓ Validation passed');

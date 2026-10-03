@@ -211,7 +211,7 @@ export default function MapView({ owner, repo, graphs, initialView = 'product', 
         Map
       </Text>
       <Text tone="muted" as="p" style={{ marginBottom: '16px' }}>
-        What users see, and the code behind it. ▲ marks a critical area. Zones have dashed borders.
+        What users see, and the code behind it. ▲ marks a critical part or zone; a feature that only uses a critical zone shows it when you select it. Zones have dashed borders.
       </Text>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px', alignItems: 'center', marginBottom: '16px' }}>
         <ModeSwitch<MapViewKind> value={view} onChange={changeView} modes={VIEW_IDS} aria-label="Map view" />
@@ -259,7 +259,7 @@ export default function MapView({ owner, repo, graphs, initialView = 'product', 
                 }
                 subject={n.subject}
                 meta={n.meta}
-                criticality={n.critical ? 'critical' : undefined}
+                criticality={n.critical && !n.viaZones ? 'critical' : undefined}
                 selected={selected === n.key}
                 dimmed={related ? !related.has(n.key) : false}
                 x={n.x}

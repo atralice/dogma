@@ -362,7 +362,7 @@ export function buildControlView(map: AppMap): ControlView {
     proof: (() => {
       const p = map.tools.proof ?? {};
       const name = (id?: string) => (id ? (map.tools.tools?.find(t => t.id === id)?.name ?? id) : undefined);
-      return { tests: p.tests, preview: name(p.preview), screenshots: name(p.screenshots) };
+      return { tests: p.tests === undefined ? undefined : ([] as string[]).concat(p.tests).join(" && "), preview: name(p.preview), screenshots: name(p.screenshots) };
     })(),
   };
 }

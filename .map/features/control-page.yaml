@@ -1,0 +1,9 @@
+id: control-page
+surface: mission-control
+title: Control Page
+what: Shows who decides, the critical marks, the always-ask list, the tool catalog and the proof setup. You grant or revoke tools.
+reach: Select a repository, then select Control.
+entry:
+  - 'web/src/app/r/[owner]/[repo]/control'
+zones: [web, core]
+owners: [antonio]

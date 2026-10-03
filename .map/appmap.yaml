@@ -18,6 +18,8 @@ apps:
     title: Web app
   - id: agent
     title: Agent harness
+  - id: gallery
+    title: UI gallery
 audiences:
   - id: developer
     title: Developers

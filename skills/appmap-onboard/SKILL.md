@@ -38,7 +38,7 @@ Then write these files.
 - A **surface** is a product area that a user enters, for example "Trainer app" or "Admin". Most apps have 3 to 8.
 - A **feature** is a capability that a user sees, on exactly one surface. Name it in the words that a user would use.
 - Every part has a `reach`: how a user gets there, in plain words with the labels on screen. Example: "Trainer app, open a client, then Programs."
-- Every feature has an `entry`: the files or directories where it starts in the code. Use the route file or page, the main component, or the server action. Use plain paths, not globs. Square brackets in Next.js route folders are fine.
+- Every feature has an `entry`: the files or directories where it starts in the code. Use the route file or page, the main component, or the server action. Use plain paths, not globs. A path with square brackets (Next.js route folders such as `app/[id]/page.tsx`) must be quoted in YAML, or written as a block list: `entry: ["app/[id]/page.tsx"]`.
 
 **Zones** are areas of the code. Each zone has `paths` (globs) and `deps` (the zones it depends on). Make zones that match how the code is organized, for example one per app section, one per domain library, and one for the database schema.
 
@@ -46,7 +46,7 @@ Then write these files.
 
 **People** go in `appmap.yaml`. Owners and every `by` field use a person id, never a GitHub handle. Do not take owners from CODEOWNERS. When you do not know the owner, leave `owners` out: "no owner yet" is a normal state.
 
-Do not map tests, build configuration or tooling as parts. Code that no zone or entry points to shows as "not mapped yet". That is a normal gap, not an error.
+Do not map tests, build configuration or tooling as parts. Zones may overlap. Test files are not reported as "not mapped yet", so you do not need zones for them. Code that no zone or entry points to shows as "not mapped yet". That is a normal gap, not an error.
 
 ```yaml
 # .map/appmap.yaml
@@ -101,6 +101,8 @@ title: Payments library
 paths: [src/lib/payments/**]
 deps: [db]
 ```
+
+**Decisions** go in `.map/decisions/<id>.yaml`: `what`, `why` (only a reason a person gave), `who` (a person id), `when` (YYYY-MM-DD), `scope` (`global`, `surface:<id>`, `feature:<id>` or `zone:<id>`). A new decision never edits an old one: it has `supersedes: <old id>`. Onboarding records no decision unless the developer states one. A choice that you make yourself is a decision with `who: <your agent id>` and `status: proposed`; add yourself to `people` with `agent: true`.
 
 The map stores no work status. Do not add `status`. A feature is present in the code, or it is `deprecated: true`. Do not add features that are not in the code yet.
 
@@ -159,7 +161,7 @@ always_ask:                          # the stakeholder's own items; the three de
     at: 2026-10-05
 ```
 
-A feature inherits the marks of its surface and its zones. Run `map pack <id>` on a critical part and check that the control line is correct.
+A feature inherits the marks of its surface and its zones. A mark on a shared zone, such as a core library, makes every feature that lists the zone critical. Tell the stakeholder this before they mark a shared zone. Run `map pack <id>` on a critical part and check that the control line is correct. Run `map check <file>` on one file inside the area and one outside it: the first must say ASK (or REFUSE), the second GO.
 
 ## Step 5. Tool catalog
 
@@ -170,7 +172,7 @@ List what agents and the developer can connect to: databases, test and preview e
 - CI workflows in `.github/workflows/`;
 - deploy configuration: `railway.json`, `vercel.json`, `fly.toml`, `Dockerfile`.
 
-Write `.map/tools.yaml`. Every entry is `status: missing` until the developer grants it. Default `who` to `developer` for anything that writes to production or deploys. Use `agents` for read-only test databases, previews and screenshot tools.
+Write `.map/tools.yaml`. Every entry is `status: missing` until the developer grants it. Use `kind: plugin` for MCP servers and agent plugins, and `kind: setup` for a script that prepares a fresh clone or worktree (make one if the repo needs several commands before work can start). In `requires`, list the commands a tool needs on the PATH. In `env`, list only the variables that must be set in the agent's shell to use the tool; leave out variables that the app reads from its own env files or that only the deploy needs. Then run `map doctor`: it shows which tools are ready on this machine. Default `who` to `developer` for anything that writes to production or deploys. Use `agents` for read-only test databases, previews and screenshot tools.
 
 ```yaml
 # .map/tools.yaml
@@ -182,12 +184,13 @@ tools:
     mode: read                       # read | write | read-write
     who: agents                      # agents | developer (developer only)
     how: Load .env.test, then run psql "$DATABASE_URL".
-    env: [DATABASE_URL]              # names only, never values
+    env: [DATABASE_URL]              # names only, never values: what must be set in the agent's shell
+    requires: [psql]                 # commands it needs on the PATH; map doctor checks them
     status: missing                  # missing | granted
     # granted_by: antonio            # add both when the developer grants it
     # granted_at: 2026-10-05
 proof:
-  tests: pnpm test                   # the command that runs the tests
+  tests: pnpm test                   # the command, or a list of commands, that runs the tests
   preview: railway-preview           # tool id of the preview environment
   screenshots: playwright            # tool id of the screenshot tool
 ```
@@ -200,7 +203,7 @@ Run `map agents --write`. It adds a marked block to `AGENTS.md`, or to `CLAUDE.m
 
 If the developer uses Claude Code, do two more things:
 1. Claude Code reads `CLAUDE.md`, not `AGENTS.md`. When the block went into `AGENTS.md`, add the line `@AGENTS.md` to `CLAUDE.md` (create the file if needed).
-2. Offer the control hook. With it, Claude Code runs `map check` before every file edit. An edit in an area the stakeholder kept shows the developer a permission prompt, and an edit in an off-limits area is blocked. If the developer agrees, merge this into `.claude/settings.json`. Keep every setting that is already there.
+2. Offer the control hook. If `.claude/settings.json` already has a PreToolUse hook that runs `map hook`, leave it. With it, Claude Code runs `map check` before every file edit. An edit in an area the stakeholder kept shows the developer a permission prompt, and an edit in an off-limits area is blocked. If the developer agrees, merge this into `.claude/settings.json`. Keep every setting that is already there.
 
 ```json
 {

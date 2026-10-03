@@ -296,6 +296,9 @@ export function validate(map: AppMap, options: ValidateOptions = {}): Validation
     if (t?.granted_at !== undefined && !isDate(t.granted_at)) err('tools.yaml', `${field}.granted_at`, 'not a YYYY-MM-DD date');
   }
   const proof = map.tools.proof;
+  if (proof?.tests !== undefined && !(isText(proof.tests) || (Array.isArray(proof.tests) && proof.tests.every(isText)))) {
+    err('tools.yaml', 'proof.tests', 'expected a command, or a list of commands');
+  }
   for (const key of ['preview', 'screenshots'] as const) {
     if (proof?.[key] !== undefined && !toolIds.has(proof[key]!)) err('tools.yaml', `proof.${key}`, `unknown tool "${proof[key]}"`);
   }

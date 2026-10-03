@@ -4994,7 +4994,7 @@ function globMatcher(glob) {
 var zoneHas = (zone, file) => (zone.paths ?? []).some((g) => globMatcher(g)(file));
 var entryHas = (item, file) => (item.entry ?? []).some((e) => underEntry(file, e));
 var CODE_EXT = /\.(tsx?|jsx?|mjs|cjs|py|go|rb|rs|java|kt|swift|php|cs|ex|exs|sql|prisma|graphql|vue|svelte|astro|css|scss|sh)$/;
-var NOT_CODE = /(^|\/)(node_modules|dist|build|\.next|vendor|coverage|__snapshots__)\/|^\.map\//;
+var NOT_CODE = /(^|\/)(node_modules|dist|build|\.next|vendor|coverage|__snapshots__|__tests__|__tests)\/|^\.map\/|\.(test|spec)\.[a-z]+$/;
 function unmappedFiles(map2, files) {
   const zones = map2.zones.map((z) => z.data);
   const parts = [...map2.features.map((f) => f.data), ...map2.surfaces.map((s) => s.data)];
@@ -5546,6 +5546,9 @@ function validate(map2, options = {}) {
       err("tools.yaml", `${field}.granted_at`, "not a YYYY-MM-DD date");
   }
   const proof2 = map2.tools.proof;
+  if (proof2?.tests !== void 0 && !(isText(proof2.tests) || Array.isArray(proof2.tests) && proof2.tests.every(isText))) {
+    err("tools.yaml", "proof.tests", "expected a command, or a list of commands");
+  }
   for (const key of ["preview", "screenshots"]) {
     if (proof2?.[key] !== void 0 && !toolIds.has(proof2[key]))
       err("tools.yaml", `proof.${key}`, `unknown tool "${proof2[key]}"`);
@@ -5574,7 +5577,7 @@ function proofPlan(map2) {
     return { how: `${t.name}: ${t.how}` };
   };
   return {
-    tests: cfg.tests ? { how: cfg.tests } : { missing: "no test command in tools.yaml" },
+    tests: cfg.tests?.length ? { how: [].concat(cfg.tests).join(" && ") } : { missing: "no test command in tools.yaml" },
     preview: tool(cfg.preview, "preview"),
     screenshots: tool(cfg.screenshots, "screenshot")
   };
@@ -5646,7 +5649,11 @@ function index(map2) {
     surfaces: map2.surfaces.map((s) => s.data).filter((s) => !s.deprecated).map((surface) => ({
       surface,
       critical: critical(`surface:${surface.id}`),
-      features: features.filter((f) => f.surface === surface.id).map((feature) => ({ feature, critical: critical(`feature:${feature.id}`) }))
+      features: features.filter((f) => f.surface === surface.id).map((feature) => {
+        const marks = controlFor(map2, `feature:${feature.id}`).marks;
+        const viaZones = marks.length && marks.every((m) => m.subject.startsWith("zone:")) ? marks.map((m) => m.subject.slice(5)) : [];
+        return { feature, critical: marks.length > 0, viaZones };
+      })
     })),
     zones: map2.zones.map((z) => ({ zone: z.data, critical: critical(`zone:${z.data.id}`) })),
     alwaysAsk: alwaysAsk(map2),
@@ -5740,8 +5747,9 @@ function formatIndex(map2, idx) {
   lines.push("", "## Parts", "Run `map pack <id>` for one part: its code, control, tools and proof.");
   for (const { surface, critical, features } of idx.surfaces) {
     lines.push(`- ${surface.id}: ${surface.title}${mark(critical)}. Reach: ${surface.reach ?? "not recorded"}`);
-    for (const { feature, critical: c } of features) {
-      lines.push(`  - ${feature.id}: ${feature.title}${mark(c)}. Reach: ${feature.reach ?? "not recorded"}`);
+    for (const { feature, critical: c, viaZones } of features) {
+      const label = viaZones.length ? ` [uses critical zone: ${viaZones.join(", ")}]` : mark(c);
+      lines.push(`  - ${feature.id}: ${feature.title}${label}. Reach: ${feature.reach ?? "not recorded"}`);
     }
   }
   lines.push("", "## Zones");
@@ -5804,9 +5812,9 @@ Before you start a task:
    - GO: continue.
 3. Read the always-ask list. If the change does one of those things, stop and ask the developer.
 
-Tools: \`.map/tools.yaml\` lists the tools. Use only tools with \`status: granted\` and \`who: agents\`. Never print, copy or write secret values. Refer to environment variables by name only.
+Tools: \`.map/tools.yaml\` lists the tools. Use only tools with \`status: granted\` and \`who: agents\`. Run \`map doctor\` to see which tools are ready on this machine. In a fresh worktree, run the granted setup tool first. Never print, copy or write secret values. Refer to environment variables by name only.
 
-Decisions: \`.map/decisions/\` holds what people decided. Read the decisions in the pack before you change a behavior. Never write a reason for a behavior that a person did not give. If the code cannot answer a question, ask the developer. Record the answer as a decision with who and when.
+Decisions: \`.map/decisions/\` is a log of what people decided. Run \`map decisions\` for the current ones. Read the decisions in the pack before you change a behavior. Never edit a decision: add a new one with \`supersedes: <old id>\`. Never write a reason for a behavior that a person did not give. If the code cannot answer a question, ask the developer, and record the answer as a decision with who and when. To record a choice that you made yourself, add a decision with \`who: <your agent id in people>\` and \`status: proposed\`. A proposed decision is a question for a person, not a rule.
 
 Proof: every change that you finish must have a proof bundle. Run \`map proof <part>...\` to get the template. Put the bundle in the pull request description. Attach screenshots with \`gh pr create --attach\` or \`gh pr comment --attach\`. When proof is missing, say so and say why.
 
@@ -6024,7 +6032,8 @@ function printHelp() {
 AppMap CLI v${VERSION} - Schema v${SCHEMA_VERSION}
 
 Usage:
-  map validate [--json]              Check .map/: fields, pointers, drift, control, tools, credentials
+  map validate [--json] [--verbose]  Check .map/: fields, pointers, drift, control, tools, credentials
+                                     (--verbose lists every file that is not mapped yet)
   map pack [target] [--json]         One part or zone: code, control, always-ask, tools, proof, decisions
                                      With no target: every part and zone, one line each
   map check <file>... [--json]       Before a change: GO, ASK (stop and ask the developer) or REFUSE
@@ -6071,6 +6080,7 @@ async function main() {
   }
   const [command, ...rest] = args;
   const json2 = takeFlag(rest, "--json");
+  const verbose = takeFlag(rest, "--verbose");
   const cwd = process.cwd();
   try {
     if (command === "validate") {
@@ -6083,6 +6093,7 @@ async function main() {
         if (result.unmapped.length > 0) {
           const dirs = summarizeByDir(result.unmapped).slice(0, 8).map(([dir, n]) => `${dir}/ (${n})`);
           console.log(`Not mapped yet: ${result.unmapped.length} code files that no zone or entry points to: ${dirs.join(", ")}`);
+          if (verbose) for (const f of result.unmapped) console.log(`  ${f}`);
         }
         if (result.errors.length === 0) {
           console.log(result.warnings.length > 0 ? "\u2713 Validation passed with warnings" : "\u2713 Validation passed");

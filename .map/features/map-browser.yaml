@@ -1,12 +1,12 @@
 id: map-browser
 surface: mission-control
 title: Map Browser
-what: Shows each surface, feature and zone on its own page. It also shows the control record and the code view.
+what: Shows each surface, feature and zone on its own page, and the code view by zone.
 reach: Select a repository, then select a surface, a feature or a zone.
 entry:
   - 'web/src/app/r/[owner]/[repo]/s'
   - 'web/src/app/r/[owner]/[repo]/f'
   - 'web/src/app/r/[owner]/[repo]/z'
-  - 'web/src/app/r/[owner]/[repo]/control'
+  - 'web/src/app/r/[owner]/[repo]/implementation'
 zones: [web, core]
 owners: [antonio]

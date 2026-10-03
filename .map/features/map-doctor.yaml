@@ -1,0 +1,9 @@
+id: map-doctor
+surface: cli
+title: Map Doctor
+what: Shows which catalog tools are ready on this machine. It checks commands on the PATH and environment variable names, never values.
+reach: Run `map doctor`.
+entry:
+  - 'packages/core/src/doctor.ts'
+zones: [cli, core]
+owners: [antonio]

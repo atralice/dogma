@@ -85,6 +85,7 @@ test('map graph - edges link surfaces to features and features to zones, skippin
 test('map graph - critical marks, inherited control and decisions per node', () => {
   assert.equal(node('zone:billing').critical, true);
   assert.equal(node('feature:payments').critical, true);
+  assert.deepEqual(node('feature:payments').viaZones, ['billing'], 'critical only through its zone');
   assert.equal(node('feature:roster').critical, false);
   const payments = node('feature:payments').detail;
   assert.equal(payments.control.line, 'Critical. Agos (stakeholder) decides. Stop and ask the developer before you change it.');

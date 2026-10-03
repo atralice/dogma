@@ -1,0 +1,10 @@
+id: map-page
+surface: mission-control
+title: Map Page
+what: Shows surfaces, features and zones on one canvas. You select a node to see its path, control and decisions. You can change the view to group by app or by audience.
+reach: Select a repository, then select Map.
+entry:
+  - 'web/src/app/r/[owner]/[repo]/map/MapView.tsx'
+  - 'web/src/lib/map-graph.ts'
+zones: [web, core]
+owners: [antonio]

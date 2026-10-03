@@ -6,13 +6,13 @@ AppMap is installed on its own repo: `.map/`, the AGENTS.md block (imported by C
 
 | Piece | Where | Status |
 |---|---|---|
-| Map (3 surfaces, 13 features, 9 zones) | `.map/` | `map validate` passes; every code file is in a zone |
+| Map (4 surfaces, 20 features, 9 zones) | `.map/` | `map validate` passes; every code file is in a zone |
 | Control | `.map/control.yaml` | Antonio is developer and stakeholder. He keeps sign-in, preview sign-in and the core library. |
 | Decision log | `.map/decisions/` | Chains with `supersedes`; 8 decisions by Antonio, 4 proposed by Claude and waiting for him |
-| Tool catalog | `.map/tools.yaml` | 8 tools (review, environments, deploy, screenshots, 2 plugins, 1 setup script). No database: AppMap keeps no data. |
+| Tool catalog | `.map/tools.yaml` | 8 tools, 6 granted (review, 2 environments, deploy, screenshots, setup script); 2 plugins missing. No database: AppMap keeps no data. |
 | Agent instructions | `AGENTS.md`, `CLAUDE.md` | Claude Code reads CLAUDE.md, which imports AGENTS.md |
 | Control hook | `.claude/settings.json` | `map hook` before every Edit/Write |
-| Web | `/r/atralice/appmap/{map,decisions,control}` | Railway PR preview reads the map from its own branch |
+| Web | https://web-appmap-pr-24.up.railway.app/r/atralice/appmap/map | Live on the Railway PR preview; reads the map from its own branch |
 | Local preview | `npm run preview:map --workspace=@appmap/web` | Same pages from disk, no sign-in |
 
 ## Findings and what changed
@@ -35,8 +35,23 @@ Each finding names what went wrong, how it showed up, and the fix.
 14. **A test script selected the wrong row.** `section > div` matched a wrapper, so "Grant" seemed to revoke another tool. The page was right; the selector was wrong. Lesson: name controls; map nodes now have `aria-label`s.
 15. **`gh` can attach screenshots.** The first plan said GitHub's API cannot attach images. Antonio corrected it; proof bundles now attach screenshots with `gh pr comment --attach`.
 
+16. **The live Map page listed a proposed decision as an app-wide rule.** Found on the Railway preview: the Map page and feature pages read the raw log, not the reducer. Fix: every view shows only the head of each chain, and proposed decisions carry "Proposed, waiting for a person".
+17. **The real loop works end to end.** Signed in on the PR preview through production (GitHub App already installed on atralice/appmap and atralice/gb), granted two tools on the live Control page, applied the generated prompt as the agent, validated, committed, deployed by hand, and posted a filled proof bundle with a screenshot on PR #24. The prompt named the right person because `people[].github` matched the signed-in login.
+18. **The prompt asked for `map proof <part>`, but a tool grant has no part.** Found while applying the prompt. Fix: `map proof` works with no target, and edit prompts say `map proof zone:map-files`.
+19. **Applied edits stayed in the draft.** After the grant landed, the Control page still showed both grants as queued. Fix: each page drops pending edits that its data already shows.
+20. **The hook could not be tested in a live session.** Claude Code loads it at session start, and a headless `claude -p` run could not sign in (expired OAuth; the agent must not sign in). It is verified by piping the exact PreToolUse payload: `ask` for kept areas, nothing elsewhere. Open a new Claude Code session in this repo to see the prompt yourself.
+21. **The worktree setup script works.** `bash scripts/worktree-init.sh` ran end to end on this worktree (install, builds, bundle, validate, doctor).
+
+22. **A fresh agent generated a valid map from code alone.** In about 25 tool calls, an agent with no context ran the onboarding skill on a clean copy of this repo, using `npx github:` for the CLI. It made 4 surfaces, 20 features and 9 zones, recorded control, wrote AGENTS.md and CLAUDE.md, and `map validate` passed. Its report drove items 23 to 27.
+23. **The hand-kept map had drifted.** The generated map listed features built in this session that our own map lacked: the decisions log, `map doctor`, the Map, Decisions and Control pages, edit-as-prompt, the local preview and the UI gallery. Nothing flags a missing feature (drift checks catch dead pointers, not new code inside a zone). Fix: the map now has them (20 features, 4 surfaces). Idea for later: flag new route files and CLI commands that no feature points to.
+24. **The skill had gaps.** It called square brackets "fine" (they break YAML flow lists), never mentioned `requires` or `map doctor`, never said where decisions live, did not handle a hook that is already installed, and did not warn that marking a shared zone spreads to every feature. Fix: all five are in the skill now.
+25. **"Not mapped yet" counted test files.** Fix: tests (`__tests__/`, `*.test.*`, `*.spec.*`) are left out; `map validate --verbose` lists every unmapped file.
+26. **One test command was not enough.** This repo has three suites. Fix: `proof.tests` takes a command or a list.
+27. **One critical zone made 16 of 20 features look critical.** Both runs saw it. Fix: the index says `[uses critical zone: core]` instead of `[critical]`, and the Map canvas puts ▲ on parts marked themselves and on the kept zone, not on every feature that uses it. The panel still says it is critical and why.
+
 ## Open items
 
 - Antonio to confirm or reject the 4 proposed decisions on the Decisions page.
-- Antonio to grant or keep missing: local map preview, worktree setup, Railway MCP plugin, StyleX skill.
+- Antonio to grant or keep missing: Railway MCP plugin, StyleX skill. (He granted the local preview and worktree setup from the live Control page.)
+- Every `npx github:` run warns `EBADENGINE` because the root package pins `node: 22.x`. Loosening it may change the Node version Railway picks, so it is left for Antonio.
 - Owner avatars show initials from a GitHub-login rule ("AN"); the `ui/` cleanup task fixes it.

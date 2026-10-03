@@ -64,6 +64,8 @@ export interface GraphNode {
   /** Zones: their first glob. Groups: their feature count. */
   meta?: string;
   critical: boolean;
+  /** Critical only through these shared zones; the canvas marks the zone, not every feature that uses it. */
+  viaZones?: string[];
   x: number;
   y: number;
   width: number;
@@ -215,7 +217,11 @@ export function buildMapGraph(map: AppMap, view: MapViewKind = 'product'): MapGr
     id: f.id,
     title: f.title,
     subject: `feature:${f.id}`,
-    critical: controlFor(map, `feature:${f.id}`).critical,
+    ...(() => {
+      const marks = controlFor(map, `feature:${f.id}`).marks;
+      const viaZones = marks.length && marks.every(m => m.subject.startsWith('zone:')) ? marks.map(m => m.subject.slice(5)) : undefined;
+      return { critical: marks.length > 0, viaZones };
+    })(),
     ...COLUMNS.feature,
     y: TOP + i * PITCH,
     detail: detail(map, 'feature', f, new Set([`feature:${f.id}`, `surface:${f.surface}`, ...(f.zones ?? []).map(z => `zone:${z}`)])),

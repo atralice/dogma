@@ -37,7 +37,7 @@ export function zonesForFile(map: AppMap, file: string): Zone[] {
 }
 
 const CODE_EXT = /\.(tsx?|jsx?|mjs|cjs|py|go|rb|rs|java|kt|swift|php|cs|ex|exs|sql|prisma|graphql|vue|svelte|astro|css|scss|sh)$/;
-const NOT_CODE = /(^|\/)(node_modules|dist|build|\.next|vendor|coverage|__snapshots__)\/|^\.map\//;
+const NOT_CODE = /(^|\/)(node_modules|dist|build|\.next|vendor|coverage|__snapshots__|__tests__|__tests)\/|^\.map\/|\.(test|spec)\.[a-z]+$/;
 
 /** Code files that no zone or entry points to: "not mapped yet". A normal gap, not an error. */
 export function unmappedFiles(map: AppMap, files: readonly string[]): string[] {

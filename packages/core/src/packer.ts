@@ -50,7 +50,7 @@ export interface MapIndex {
   schema_version: number;
   name: string;
   description?: string;
-  surfaces: Array<{ surface: Surface; critical: boolean; features: Array<{ feature: Feature; critical: boolean }> }>;
+  surfaces: Array<{ surface: Surface; critical: boolean; features: Array<{ feature: Feature; critical: boolean; viaZones: string[] }> }>;
   zones: Array<{ zone: Zone; critical: boolean }>;
   alwaysAsk: AlwaysAskItem[];
   missingTools: Tool[];
@@ -68,7 +68,7 @@ export function proofPlan(map: AppMap): ProofPlan {
     return { how: `${t.name}: ${t.how}` };
   };
   return {
-    tests: cfg.tests ? { how: cfg.tests } : { missing: 'no test command in tools.yaml' },
+    tests: cfg.tests?.length ? { how: ([] as string[]).concat(cfg.tests).join(' && ') } : { missing: 'no test command in tools.yaml' },
     preview: tool(cfg.preview, 'preview'),
     screenshots: tool(cfg.screenshots, 'screenshot'),
   };
@@ -156,7 +156,12 @@ export function index(map: AppMap): MapIndex {
       .map(surface => ({
         surface,
         critical: critical(`surface:${surface.id}`),
-        features: features.filter(f => f.surface === surface.id).map(feature => ({ feature, critical: critical(`feature:${feature.id}`) })),
+        features: features.filter(f => f.surface === surface.id).map(feature => {
+          const marks = controlFor(map, `feature:${feature.id}`).marks;
+          // Critical only through shared zones: say which, so "kept" and "touches a kept zone" read differently.
+          const viaZones = marks.length && marks.every(m => m.subject.startsWith('zone:')) ? marks.map(m => m.subject.slice(5)) : [];
+          return { feature, critical: marks.length > 0, viaZones };
+        }),
       })),
     zones: map.zones.map(z => ({ zone: z.data, critical: critical(`zone:${z.data.id}`) })),
     alwaysAsk: alwaysAsk(map),

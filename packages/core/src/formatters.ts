@@ -93,8 +93,9 @@ export function formatIndex(map: AppMap, idx: MapIndex): string {
   lines.push('', '## Parts', 'Run `map pack <id>` for one part: its code, control, tools and proof.');
   for (const { surface, critical, features } of idx.surfaces) {
     lines.push(`- ${surface.id}: ${surface.title}${mark(critical)}. Reach: ${surface.reach ?? 'not recorded'}`);
-    for (const { feature, critical: c } of features) {
-      lines.push(`  - ${feature.id}: ${feature.title}${mark(c)}. Reach: ${feature.reach ?? 'not recorded'}`);
+    for (const { feature, critical: c, viaZones } of features) {
+      const label = viaZones.length ? ` [uses critical zone: ${viaZones.join(', ')}]` : mark(c);
+      lines.push(`  - ${feature.id}: ${feature.title}${label}. Reach: ${feature.reach ?? 'not recorded'}`);
     }
   }
   lines.push('', '## Zones');

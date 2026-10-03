@@ -1,0 +1,9 @@
+id: decisions-page
+surface: mission-control
+title: Decisions Page
+what: Shows the current decisions with their history. You confirm or reject the decisions that an agent proposed.
+reach: Select a repository, then select Decisions.
+entry:
+  - 'web/src/app/r/[owner]/[repo]/decisions'
+zones: [web, core]
+owners: [antonio]

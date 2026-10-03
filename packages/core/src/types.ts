@@ -176,8 +176,8 @@ export interface Tool {
 
 /** How a change produces proof in this project. */
 export interface ProofConfig {
-  /** Command that runs the tests. */
-  tests?: string;
+  /** The command, or commands, that run the tests. */
+  tests?: string | string[];
   /** Tool id of the preview or test environment. */
   preview?: string;
   /** Tool id of the screenshot tool. */
