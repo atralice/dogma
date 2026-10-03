@@ -1,0 +1,16 @@
+uid: 2dc9372e-ceb0-49a9-bfa1-a13c0554ee2d
+id: D-23
+title: E2E tests field in schema v4
+question:
+  type: choice
+  instructions: >-
+    Decision D-4 keeps schema v4 to what Phase 1 needs. How does the map add the optional tests field on features?
+  criteria:
+    in-v4: Add it to schema v4 as an optional field. Maps do not migrate.
+    supersede: Record a new decision that replaces D-4 first.
+scope: global
+proposed:
+  value: in-v4
+  by: claude
+  at: "2026-10-03"
+  why: The field is optional. Maps without it stay valid, so no map must migrate.

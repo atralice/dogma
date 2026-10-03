@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { Panel, PanelBody, PanelHeader, Text, CriticalMark, DataTable, KeyValue, OwnerList, type Column, type KeyValueItem, Breadcrumb } from '@appmap/ui';
 import type { SurfaceView as SurfaceViewType } from '@/lib/glance';
+import { E2ETests } from '../../E2ETests';
 
 interface Props {
   owner: string;
@@ -41,6 +42,11 @@ export default function SurfaceView({ owner, repo, surface, appName }: Props) {
       render: (f: typeof surface.features[0]) => f.critical ? <CriticalMark /> : <Text variant="small" tone="faint">—</Text>,
     },
     {
+      key: 'e2e',
+      header: 'E2E tests',
+      render: (f: typeof surface.features[0]) => f.e2e ? <Text variant="small">Yes</Text> : <Text variant="small" tone="faint">None</Text>,
+    },
+    {
       key: 'owners',
       header: 'Owners',
       render: (f: typeof surface.features[0]) => <OwnerList people={f.owners} />,
@@ -58,6 +64,7 @@ export default function SurfaceView({ owner, repo, surface, appName }: Props) {
         </>
       ),
     },
+    { term: 'E2E tests', value: <E2ETests e2e={surface.e2e} /> },
     { term: 'Owners', value: <OwnerList people={surface.owners} showRoles /> },
   ];
 

@@ -9,6 +9,7 @@ import { buildEditPrompt, type EditActor, type MapEdit } from '@/lib/map-edits';
 import { usePendingEdits } from '../usePendingEdits';
 import { InlineText } from '../InlineText';
 import { DecisionItem } from '../DecisionItem';
+import { E2ETests } from '../E2ETests';
 import { AddAlwaysAsk, EditForm, PendingChanges } from './MapEdits';
 
 interface Props {
@@ -76,6 +77,7 @@ function NodePanel({ node, basePath, onClear, onEdit }: { node: GraphNode; baseP
       ),
     });
   }
+  items.push({ term: 'E2E tests', value: <E2ETests e2e={d.e2e} /> });
   if (!node.group) items.push({ term: 'Owners', value: <OwnerList people={d.owners} showRoles /> });
 
   return (
@@ -136,6 +138,28 @@ function SummaryPanel({ graph, onSelect, onAdd }: { graph: MapGraph; onSelect: (
                     <CriticalMark hideLabel />
                     <Text>{c.title}</Text>
                     <Text variant="small" tone="muted">{c.decides}</Text>
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+          <div>
+            <Text variant="label" as="p" style={{ marginBottom: '8px' }}>E2E tests</Text>
+            <Text as="p" tone="muted" style={{ marginBottom: s.e2e.gaps.length ? '8px' : 0 }}>
+              {s.e2e.covered} of {s.e2e.features} features list e2e tests.
+            </Text>
+            {s.e2e.gaps.length > 0 && (
+              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }} aria-label="Critical, with no e2e tests">
+                {s.e2e.gaps.map((g) => (
+                  <button
+                    key={g.subject}
+                    type="button"
+                    onClick={() => onSelect(g.subject)}
+                    style={{ display: 'flex', gap: '8px', alignItems: 'center', background: 'none', border: 0, padding: 0, cursor: 'pointer', textAlign: 'left' }}
+                  >
+                    <CriticalMark hideLabel />
+                    <Text>{g.title}</Text>
+                    <Text variant="small" tone="crit">no e2e tests</Text>
                   </button>
                 ))}
               </div>

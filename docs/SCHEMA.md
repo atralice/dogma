@@ -64,6 +64,7 @@ Owners are people, not GitHub handles, and never come from CODEOWNERS.
 | `reach` | yes, unless deprecated | "Trainer app, open a client, then Programs." |
 | `entry` | yes, unless deprecated | Repo-relative files or directories, not globs. Each must exist, or it is drift. Brackets such as `[owner]` are fine. |
 | `zones` | no | Zone ids. |
+| `tests` | no | Repo-relative e2e test files that check the feature, not globs. Each must exist, or it is drift. A surface or zone is covered when at least one of its features lists tests. AppMap does not run the tests. |
 | `appears_in` | no | App ids. Without it, the feature uses its surface's. |
 | `audiences` | no | Audience ids. Without it, the feature uses its surface's. |
 | `owners` | no | Person ids. |
@@ -168,7 +169,7 @@ proof:
 `map validate` reports errors (exit 1) and warnings (exit 0):
 
 - **Errors:** missing required fields, wrong enum values, unknown references (surface, zone, person, scope, subject, tool), duplicate ids, an id that does not match its file name, malformed YAML, drift (an `entry` that does not exist, or a zone glob that matches no file), invalid control records, and **any value in any map file that looks like a credential** (known token prefixes, private keys, JWTs, URLs with passwords, `password: …` assignments, long random-looking strings).
-- **Warnings:** unknown fields (with a hint for v3 fields such as `status` and `kind`), a surface with no `reach`, a description longer than 160 characters, no control recorded yet, a critical area with no owner, and STE sentence length (more than 25 words).
+- **Warnings:** unknown fields (with a hint for v3 fields such as `status` and `kind`), a surface with no `reach`, a description longer than 160 characters, no control recorded yet, a critical area with no owner, a critical area with no e2e tests, and STE sentence length (more than 25 words).
 
 Pointer and drift checks need the repo's file list. The CLI reads it with `git ls-files`, or walks the disk outside git. The web app has no file list and skips these checks.
 

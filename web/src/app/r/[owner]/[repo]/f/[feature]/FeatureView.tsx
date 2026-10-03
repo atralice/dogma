@@ -6,6 +6,7 @@ import { Callout, Panel, PanelBody, PanelHeader, Text, KeyValue, type KeyValueIt
 import type { FeatureView as FeatureViewType } from '@/lib/glance';
 import { packFeature } from '@/lib/actions';
 import { DecisionItem } from '../../DecisionItem';
+import { E2ETests } from '../../E2ETests';
 
 interface Props {
   owner: string;
@@ -63,6 +64,7 @@ export default function FeatureView({ owner, repo, feature, appName }: Props) {
         </>
       ),
     },
+    { term: 'E2E tests', value: <E2ETests e2e={feature.e2e} /> },
     { term: 'Owners', value: <OwnerList people={feature.owners} showRoles /> },
   ];
 

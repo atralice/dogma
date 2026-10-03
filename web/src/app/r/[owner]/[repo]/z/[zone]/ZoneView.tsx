@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { Panel, PanelBody, PanelHeader, Text, InlineCode, List, ListItem, KeyValue, CriticalMark, OwnerList, type KeyValueItem, Breadcrumb } from '@appmap/ui';
 import type { ZoneView as ZoneViewType } from '@/lib/glance';
+import { E2ETests } from '../../E2ETests';
 
 interface Props {
   owner: string;
@@ -25,6 +26,7 @@ export default function ZoneView({ owner, repo, zone, appName }: Props) {
         </>
       ),
     },
+    { term: 'E2E tests', value: <E2ETests e2e={zone.e2e} /> },
     { term: 'Owners', value: <OwnerList people={zone.owners} showRoles /> },
   ];
 

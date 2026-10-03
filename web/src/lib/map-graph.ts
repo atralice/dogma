@@ -1,6 +1,6 @@
 import type { AppMap, Decider, Feature, Surface, Zone } from '@appmap/core';
 import { attribution, controlFor, controlLine, deciderLabel, labelsFor, reduceMapDecisions } from '@appmap/core';
-import { decisionView, ownerViews, type DecisionView, type OwnerView } from './glance';
+import { decisionView, e2eSummary, e2eView, ownerViews, type DecisionView, type E2ESummary, type E2EView, type OwnerView } from './glance';
 
 // View model for the Map page: three lanes (surfaces → features → zones) laid out on a canvas,
 // with what the side panel shows for each node. Deprecated parts are hidden, as everywhere else.
@@ -39,6 +39,8 @@ export interface NodeDetail {
     marks: Array<{ subject: string; title: string; decides: string; attribution: string }>;
   };
   decisions: DecisionView[];
+  /** The e2e tests the map points to. */
+  e2e: E2EView;
   /** Path under `/r/<owner>/<repo>` of the node's own page. */
   href: string;
   /** The node's own critical mark, not an inherited one. Null when it has none. */
@@ -97,6 +99,7 @@ export interface MapGraph {
     zones: number;
     critical: Array<{ key: string; title: string; decides: string }>;
     globalDecisions: DecisionView[];
+    e2e: E2ESummary;
   };
 }
 
@@ -142,6 +145,7 @@ function detail(map: AppMap, kind: NodeKind, item: Surface | Feature | Zone, dec
     },
     // Only the head of each decision chain; a replaced decision is history, not a rule.
     decisions: reduceMapDecisions(map).current.filter(d => decisionScopes.has(d.scope)).map(d => decisionView(map, d)),
+    e2e: e2eView(map, key),
     href: `/${ROUTES[kind]}/${item.id}`,
     ownMark: map.control.critical?.find(m => m.subject === key)?.decides ?? null,
     surfaceId: 'surface' in item ? item.surface : undefined,
@@ -184,6 +188,7 @@ function groupsFor(map: AppMap, view: MapViewKind, surfaces: Surface[], features
 
 function groupDetail(map: AppMap, group: Group): NodeDetail {
   const critical = group.members.filter(f => controlFor(map, `feature:${f.id}`).critical).length;
+  const tested = group.members.filter(f => f.tests?.length);
   return {
     what: `${group.members.length} ${group.members.length === 1 ? 'feature' : 'features'}.`,
     entry: [],
@@ -195,6 +200,12 @@ function groupDetail(map: AppMap, group: Group): NodeDetail {
       marks: [],
     },
     decisions: [],
+    e2e: {
+      tests: [...new Set(tested.flatMap(f => f.tests!))],
+      line: tested.length ? `${tested.length} of ${group.members.length} features list e2e tests` : 'No feature here lists e2e tests',
+      covered: tested.length > 0,
+      gap: false,
+    },
     href: '',
     ownMark: null,
   };
@@ -301,6 +312,7 @@ export function buildMapGraph(map: AppMap, view: MapViewKind = 'product'): MapGr
         .filter(m => shown.has(m.subject))
         .map(m => ({ key: m.subject, title: subjectTitle(map, m.subject), decides: deciderLabel(map, m.decides) })),
       globalDecisions: reduceMapDecisions(map).current.filter(d => d.scope === 'global').map(d => decisionView(map, d)),
+      e2e: e2eSummary(map),
     },
   };
 }

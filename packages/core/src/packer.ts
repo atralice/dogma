@@ -2,6 +2,7 @@ import type { AlwaysAskItem, AppMap, Decision, Feature, Person, Surface, Tool, Z
 import { SCHEMA_VERSION } from './types.js';
 import { alwaysAsk, controlFor, person, type EffectiveControl } from './control.js';
 import { reduceMapDecisions } from './decisions.js';
+import { coverageFor, coverageGaps, type Coverage } from './coverage.js';
 
 /** One proof step: what to run or use, or why it can't be produced. */
 export type ProofStep = { how: string } | { missing: string };
@@ -19,6 +20,8 @@ interface PackBase {
   tools: Tool[];
   proof: ProofPlan;
   decisions: Decision[];
+  /** E2E tests the map points to for this part or zone. */
+  coverage: Coverage;
 }
 
 export interface FeaturePack extends PackBase {
@@ -55,6 +58,8 @@ export interface MapIndex {
   alwaysAsk: AlwaysAskItem[];
   missingTools: Tool[];
   decisionCount: number;
+  /** Present features, how many list e2e tests, and critical subjects with no e2e tests. */
+  coverage: { features: number; covered: number; gaps: string[] };
 }
 
 export function proofPlan(map: AppMap): ProofPlan {
@@ -91,6 +96,7 @@ function base(map: AppMap, subject: string, related: ReadonlySet<string>): PackB
     tools: map.tools.tools ?? [],
     proof: proofPlan(map),
     decisions: decisionsFor(map, related),
+    coverage: coverageFor(map, subject),
   };
 }
 
@@ -167,5 +173,10 @@ export function index(map: AppMap): MapIndex {
     alwaysAsk: alwaysAsk(map),
     missingTools: (map.tools.tools ?? []).filter(t => t.status !== 'granted'),
     decisionCount: reduceMapDecisions(map).current.length,
+    coverage: {
+      features: features.length,
+      covered: features.filter(f => f.tests?.length).length,
+      gaps: coverageGaps(map),
+    },
   };
 }

@@ -1,5 +1,5 @@
 import type { AppMap, Decision, Feature, Person, Surface, Zone } from '@appmap/core';
-import { alwaysAsk, answerLabel, followUpLabel, answerOptions, assigneeFor, attribution, controlFor, controlLine, decisionChain, decisionState, deciderLabel, index, labelsFor, person, personName, reduceMapDecisions } from '@appmap/core';
+import { alwaysAsk, answerLabel, followUpLabel, answerOptions, assigneeFor, attribution, controlFor, controlLine, coverageFor, coverageGaps, isCovered, decisionChain, decisionState, deciderLabel, index, labelsFor, person, personName, reduceMapDecisions } from '@appmap/core';
 
 // View models for the repo pages. The map is a code index: parts are present unless `deprecated`,
 // and deprecated parts are hidden. There is no work status to show.
@@ -37,6 +37,24 @@ export interface ControlSummary {
   line: string;
 }
 
+/** The e2e tests the map points to for a part or zone. AppMap reads no test results. */
+export interface E2EView {
+  /** Test files: the feature's own, or those of a surface's or zone's features. */
+  tests: string[];
+  /** "1 of 4 features list e2e tests", or "No e2e tests". */
+  line: string;
+  covered: boolean;
+  /** Critical, with no e2e tests. */
+  gap: boolean;
+}
+
+/** Map-wide e2e coverage, and the critical parts and zones with no e2e tests. */
+export interface E2ESummary {
+  features: number;
+  covered: number;
+  gaps: Array<{ subject: string; title: string }>;
+}
+
 /** An owner: the person record from `people[]`. Unknown person ids fall back to the id as the name. */
 export type OwnerView = Person;
 
@@ -48,6 +66,7 @@ export interface SurfaceView {
   /** Empty is normal: no owner yet. */
   owners: OwnerView[];
   control: ControlSummary;
+  e2e: E2EView;
   features: Array<{
     id: string;
     title: string;
@@ -55,6 +74,7 @@ export interface SurfaceView {
     reach?: string;
     critical: boolean;
     owners: OwnerView[];
+    e2e: boolean;
   }>;
 }
 
@@ -95,6 +115,7 @@ export interface FeatureView {
   surfaceTitle: string;
   owners: OwnerView[];
   control: ControlSummary;
+  e2e: E2EView;
   zones: Array<{ id: string; title: string }>;
   /** Decisions scoped to the feature, its surface or its zones. */
   decisions: DecisionView[];
@@ -106,6 +127,7 @@ export interface ZoneView {
   paths: string[];
   owners: OwnerView[];
   control: ControlSummary;
+  e2e: E2EView;
   usedByFeatures: Array<{
     id: string;
     title: string;
@@ -130,6 +152,7 @@ export interface ControlView {
   toolGroups: Array<{ kind: string; label: string; tools: ToolRow[] }>;
   /** How a change produces proof: the test command, and the preview and screenshot tools. */
   proof: { tests?: string; preview?: string; screenshots?: string };
+  e2e: E2ESummary;
 }
 
 export interface ToolRow {
@@ -166,6 +189,25 @@ export const ownerViews = (map: AppMap, ids: string[] | undefined): OwnerView[] 
 function controlSummary(map: AppMap, subject: string): ControlSummary {
   const control = controlFor(map, subject);
   return { critical: control.critical, line: controlLine(map, control) };
+}
+
+export function e2eView(map: AppMap, subject: string): E2EView {
+  const c = coverageFor(map, subject);
+  const covered = isCovered(c);
+  const line = subject.startsWith('feature:')
+    ? covered ? `${c.tests.length} e2e test ${c.tests.length === 1 ? 'file' : 'files'}` : 'No e2e tests'
+    : c.features === 0 ? 'No e2e tests: no features use it'
+    : covered ? `${c.covered} of ${c.features} features list e2e tests` : `No e2e tests: none of ${c.features} features list them`;
+  return { tests: c.tests, line, covered, gap: !covered && controlFor(map, subject).marks.some(m => m.subject === subject) };
+}
+
+export function e2eSummary(map: AppMap): E2ESummary {
+  const features = index(map).surfaces.flatMap(s => s.features);
+  return {
+    features: features.length,
+    covered: features.filter(f => f.feature.tests?.length).length,
+    gaps: coverageGaps(map).map(subject => ({ subject, title: subjectTitle(map, subject) })),
+  };
 }
 
 /** Present surfaces by id; a deprecated surface hides its features too. */
@@ -234,6 +276,7 @@ export function buildSurfaceView(map: AppMap, surfaceId: string): SurfaceView | 
       reach: f.reach,
       critical: controlFor(map, `feature:${f.id}`).critical,
       owners: ownerViews(map, f.owners),
+      e2e: (f.tests?.length ?? 0) > 0,
     }))
     .sort(byTitle);
 
@@ -244,6 +287,7 @@ export function buildSurfaceView(map: AppMap, surfaceId: string): SurfaceView | 
     reach: surface.reach,
     owners: ownerViews(map, surface.owners),
     control: controlSummary(map, `surface:${surface.id}`),
+    e2e: e2eView(map, `surface:${surface.id}`),
     features,
   };
 }
@@ -372,6 +416,7 @@ export function buildFeatureView(map: AppMap, featureId: string): FeatureView | 
     surfaceTitle: surface?.data.title || feature.surface,
     owners: ownerViews(map, feature.owners),
     control: controlSummary(map, `feature:${feature.id}`),
+    e2e: e2eView(map, `feature:${feature.id}`),
     zones,
     decisions,
   };
@@ -399,6 +444,7 @@ export function buildZoneView(map: AppMap, zoneId: string): ZoneView | null {
     paths: zone.paths ?? [],
     owners: ownerViews(map, zone.owners),
     control: controlSummary(map, `zone:${zone.id}`),
+    e2e: e2eView(map, `zone:${zone.id}`),
     usedByFeatures,
   };
 }
@@ -455,5 +501,6 @@ export function buildControlView(map: AppMap): ControlView {
       const name = (id?: string) => (id ? (map.tools.tools?.find(t => t.id === id)?.name ?? id) : undefined);
       return { tests: p.tests === undefined ? undefined : ([] as string[]).concat(p.tests).join(" && "), preview: name(p.preview), screenshots: name(p.screenshots) };
     })(),
+    e2e: e2eSummary(map),
   };
 }

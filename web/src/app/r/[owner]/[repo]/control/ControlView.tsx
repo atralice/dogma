@@ -97,6 +97,32 @@ export default function ControlView({ owner, repo, control, actor, today }: Prop
           </PanelBody>
         </Panel>
 
+        {/* E2E coverage: where the map points to e2e tests, and the critical gaps */}
+        <Panel>
+          <PanelHeader title="E2E tests" meta={`${control.e2e.covered} of ${control.e2e.features} features`} />
+          <PanelBody>
+            <Text as="p" tone="muted" variant="small" style={{ marginBottom: '12px' }}>
+              Features list their e2e test files in <InlineCode>tests</InlineCode>. A critical part or zone with no e2e tests is a reason to keep it.
+            </Text>
+            {control.e2e.gaps.length === 0 ? (
+              <Text tone="muted">Every critical part and zone has e2e tests.</Text>
+            ) : (
+              <List aria-label="Critical, with no e2e tests">
+                {control.e2e.gaps.map((gap) => (
+                  <ListItem
+                    key={gap.subject}
+                    title={gap.title}
+                    sub={`${gap.subject.split(':', 1)[0]} · critical, with no e2e tests`}
+                    meta={<Tag tone="crit">no e2e tests</Tag>}
+                    href={hrefFor(gap.subject)}
+                    linkAs={Link}
+                  />
+                ))}
+              </List>
+            )}
+          </PanelBody>
+        </Panel>
+
         {/* Always ask */}
         <Panel>
           <PanelHeader title="Always ask" meta={control.alwaysAsk.length} />

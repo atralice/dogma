@@ -335,3 +335,37 @@ describe('buildDecisionsView', () => {
 
   });
 });
+
+describe('e2e coverage', () => {
+  // Payments lists e2e tests; roster does not. Zone billing is critical and covered; zone admin is critical and has none.
+  const map = makeMap({
+    surfaces: files('surfaces', [createSurface('trainer', 'Trainer')]),
+    features: files('features', [
+      createFeature('payments', 'trainer', 'Payments', { zones: ['billing'], tests: ['e2e/payments.spec.ts'] }),
+      createFeature('roster', 'trainer', 'Roster', { zones: ['admin'] }),
+      createFeature('old', 'trainer', 'Old', { deprecated: true, tests: ['e2e/old.spec.ts'] }),
+    ]),
+    zones: files('zones', [createZone('billing', 'Billing'), createZone('admin', 'Admin')]),
+    control: { developer: 'toni', stakeholder: 'agos', critical: [mark('zone:billing'), mark('zone:admin'), mark('feature:roster')] },
+  });
+
+  test('a feature shows its files; a surface or zone counts its present features', () => {
+    assert.deepStrictEqual(buildFeatureView(map, 'payments')!.e2e, { tests: ['e2e/payments.spec.ts'], line: '1 e2e test file', covered: true, gap: false });
+    assert.deepStrictEqual(buildFeatureView(map, 'roster')!.e2e, { tests: [], line: 'No e2e tests', covered: false, gap: true });
+    assert.equal(buildSurfaceView(map, 'trainer')!.e2e.line, '1 of 2 features list e2e tests', 'a deprecated feature does not count');
+    assert.deepStrictEqual(buildSurfaceView(map, 'trainer')!.features.map(f => [f.id, f.e2e]), [['payments', true], ['roster', false]]);
+    assert.equal(buildZoneView(map, 'admin')!.e2e.line, 'No e2e tests: none of 1 features list them');
+    assert.equal(buildZoneView(map, 'admin')!.e2e.gap, true);
+  });
+
+  test('the Control page lists critical parts and zones with no e2e tests', () => {
+    assert.deepStrictEqual(buildControlView(map).e2e, {
+      features: 2,
+      covered: 1,
+      gaps: [
+        { subject: 'zone:admin', title: 'Admin' },
+        { subject: 'feature:roster', title: 'Roster' },
+      ],
+    });
+  });
+});
