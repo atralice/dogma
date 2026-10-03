@@ -16,6 +16,8 @@ export default async function TicketsPage({ params }: { params: Promise<{ owner:
     return <MapStatusScreen owner={owner} repo={repo} status={status} config={map.config} branch={otherBranch} />;
   }
 
+  // The pull requests do not depend on the issues: read them at the same time. `readPulls` never throws.
+  const pullsRead = readPulls(owner, repo);
   // The App mints the issues token apart from the code token; without the Issues permission it refuses (422).
   let token: string | null = null;
   try {
@@ -34,8 +36,7 @@ export default async function TicketsPage({ params }: { params: Promise<{ owner:
     }
   }
   // `null`: no access to the pull requests, so the page cannot tell which tickets are in progress.
-  let pulls: Record<number, TicketPull> | null = {};
-  if (Array.isArray(tickets)) pulls = await readPulls(owner, repo);
+  const pulls = Array.isArray(tickets) ? await pullsRead : {};
   const contexts: Record<number, TicketContext> = Object.fromEntries((Array.isArray(tickets) ? tickets : []).map((t) => [t.number, ticketContext(map, t)]));
 
   return (
