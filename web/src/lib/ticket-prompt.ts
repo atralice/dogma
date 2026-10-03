@@ -228,9 +228,3 @@ export function pullsByIssue(pulls: readonly PullNode[]): Record<number, TicketP
   }
   return out;
 }
-
-/** The title without a leading "Label:" that repeats one of the ticket's labels ("Feature: x" with label feature). */
-export function shortTitle(t: Pick<Ticket, 'title' | 'labels'>): string {
-  const m = t.title.match(/^\s*([^:]{1,30}):\s*(\S.*)$/);
-  return m && t.labels.some((l) => l.toLowerCase() === m[1].trim().toLowerCase()) ? m[2][0].toUpperCase() + m[2].slice(1) : t.title;
-}

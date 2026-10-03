@@ -4,7 +4,7 @@ import { existsSync, readFileSync, readdirSync } from 'fs';
 import { join } from 'path';
 import { loadMap, type VirtualFS } from '@appmap/core';
 import { ticketContext, ticketParts } from '../ticket-context';
-import { buildTicketPrompt, doneWhen, filterTickets, pullsByIssue, shortTitle, type PickedTicket, type Ticket, type TicketFilter } from '../ticket-prompt';
+import { buildTicketPrompt, doneWhen, filterTickets, pullsByIssue, type PickedTicket, type Ticket, type TicketFilter } from '../ticket-prompt';
 
 const disk: VirtualFS = {
   readFile: async (p) => (existsSync(p) ? readFileSync(p, 'utf-8') : null),
@@ -131,10 +131,4 @@ test('tickets - filters: text or #number, author, label, part and status', () =>
   assert.deepEqual(nums({ part: 'feature:repo-glance' }), [41]);
   assert.deepEqual(nums({ status: 'in progress' }), [38]);
   assert.deepEqual(nums({ status: 'to do' }), [41]);
-});
-
-test('tickets - the short title drops a prefix only when it repeats a label', () => {
-  assert.equal(shortTitle({ title: 'Feature: open the map on any branch', labels: ['feature'] }), 'Open the map on any branch');
-  assert.equal(shortTitle({ title: 'Idea: e2e tests', labels: ['bug'] }), 'Idea: e2e tests');
-  assert.equal(shortTitle({ title: 'Plain title', labels: ['feature'] }), 'Plain title');
 });
