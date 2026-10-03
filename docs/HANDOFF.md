@@ -15,10 +15,15 @@ AppMap turns one developer into a "one-man software factory". Agents move fast, 
 - **Onboarding skill:** `skills/appmap-onboard/SKILL.md`, loaded with one pasted prompt (README). Steps: draft, validate, checked versus guessed, first round of control, tool catalog, AGENTS.md block, report. Includes the v3 migration.
 - **Proof loop:** the AGENTS.md block tells agents to attach a proof bundle (`map proof`) to every pull request, with screenshots through `gh pr create --attach` / `gh pr comment --attach`. The developer approves with a GitHub review that names the commit.
 - **AppMap's own map** is v4. Antonio recorded its first round of control on 2026-10-03 (sign-in, preview sign-in and the core library are kept by the stakeholder) and granted all four tools. `CLAUDE.md` imports the `AGENTS.md` block, and `.claude/settings.json` runs `map hook` before every edit, so Claude Code asks before it changes a kept area.
+- **Decision log:** `supersedes` chains folded by `reduceDecisions`; agents (`people[].agent`) only propose (`status: proposed`). `map decisions`.
+- **Control place:** tool kinds `plugin` and `setup`, `requires`, `map doctor`, `scripts/worktree-init.sh`. The control hook (`map hook` in `.claude/settings.json`) asks before an edit in a kept area.
+- **Web, beyond Phase 1:** a Map page (surfaces → features → zones, with product / app / audience views from `apps`, `audiences`, `appears_in`), a Decisions page (history; confirm or reject proposals), a Control page (people, critical marks, always-ask, tools grouped by kind with Grant/Revoke, proof setup). Every edit becomes a prompt (Open in Claude Code / Claude desktop / Copy); the web app never writes to git. PR previews read maps from their own branch. `npm run preview:map --workspace=@appmap/web` serves the pages from disk.
+- **Dogfood:** AppMap runs on itself. `docs/DOGFOOD.md` logs what that found and fixed.
 - **web:** Next.js 16 app that only reads, adapted to v4 (no status words; control, always-ask and tools on the control page; the empty state shows the onboarding prompt). Auth: GitHub App or OAuth, `ALLOWED_GITHUB_LOGINS` required, PR-preview sign-in handoff.
 - **ui:** StyleX components with tests and a gallery. **Railway:** web and ui-gallery services.
 
 ## 3. Not built yet
+- **Open calls for Antonio:** confirm or reject the 4 proposed decisions; grant or leave the 2 plugins; give the GitHub App install link for skill step 7; the `engines` warning (see DOGFOOD.md).
 - **Phase 1 exit test on Bloc:** run the onboarding prompt in `atralice/gb` (its map is still v3 and the CLI asks for migration), record Agos's first round of control through Antonio, then run exit tests A to D.
 - **Phase 2:** stakeholder sign-in, inbox, approvals, decision capture, translation.
 - **Phase 3:** derived in-flight, GitHub sync, risk list, tooling managed from the app, trust ramp.

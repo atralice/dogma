@@ -40,7 +40,7 @@ Every file under `surfaces/`, `features/`, `zones/` and `decisions/` has an `id`
 | `description` | no | One sentence, 160 characters at most (longer is a warning) |
 | `apps` | no | `[{id, title}]`: the apps or clients the product has (web, admin, mobile, cli). Parts reference them in `appears_in`. |
 | `audiences` | no | `[{id, title}]`: the kinds of users who see the product (trainer, athlete, admin). Not the people who decide. Parts reference them in `audiences`. |
-| `people` | no | `[{id, name, role?, github?}]`. `github` is the person's GitHub login, so the web app can tell who is signed in. Owners and every `by`, `who`, `recorded_by` and `granted_by` field reference these ids. |
+| `people` | no | `[{id, name, role?, github?, agent?}]`. `github` is the person's GitHub login, so the web app can tell who is signed in. `agent: true` marks a coding agent: it can propose decisions, never make them. Owners and every `by`, `who`, `recorded_by` and `granted_by` field reference these ids. |
 
 Owners are people, not GitHub handles, and never come from CODEOWNERS.
 
@@ -91,6 +91,10 @@ Code that no zone or entry points to is reported as "not mapped yet". That is a 
 | `scope` | yes | `global`, `surface:<id>`, `feature:<id>` or `zone:<id>`. Only the global owner (the stakeholder, or the developer when there is no stakeholder) confirms `global` decisions. |
 | `recorded_by` | no | Person id, when someone other than `who` wrote it down. |
 | `said` | no | `{lang, text}`: the person's own words, in their language. |
+| `supersedes` | no | The id of the decision this one replaces. |
+| `status` | no | `proposed`: not a rule yet. Required when `who` is an agent. A person confirms it with a new decision that supersedes it. |
+
+Decisions are an append-only log. A change never edits an old entry: it adds one with `supersedes`. The links form chains (each decision replaces at most one and is replaced at most once; no loops; a successor is not dated before what it replaces). `reduceDecisions` folds the log to the head of each chain, and packs, agents and the web app see only those heads. `map decisions` lists them; `map decisions <id>` shows a chain.
 
 ## control.yaml
 
@@ -122,22 +126,23 @@ always_ask:                   # the stakeholder's own items
 tools:
   - id: test-db
     name: Test database
-    kind: database            # database | environment | deploy | review | screenshot | other
+    kind: database            # database | environment | deploy | review | screenshot | plugin | setup | other
     reaches: The local Postgres test database
     mode: read                # read | write | read-write
     who: agents               # agents | developer
     how: Load .env.test, then run psql "$DATABASE_URL".
-    env: [DATABASE_URL]       # names only: ^[A-Z][A-Z0-9_]*$
+    env: [DATABASE_URL]       # names only: ^[A-Z][A-Z0-9_]*$, what must be set in the agent's shell
+    requires: [psql]          # commands needed on the PATH
     status: missing           # missing | granted
     granted_by: antonio       # optional
     granted_at: 2026-10-05    # optional
 proof:
-  tests: pnpm test            # command
+  tests: pnpm test            # a command, or a list of commands
   preview: railway-preview    # tool id
   screenshots: playwright     # tool id
 ```
 
-Agents use only tools with `status: granted` and `who: agents`. The pack states missing proof plainly ("Railway preview is missing (not granted yet)").
+`plugin` is an MCP server or agent plugin; `setup` is a script that prepares a fresh clone or worktree. Agents use only tools with `status: granted` and `who: agents`. `map doctor` reports which tools are ready on a machine: granted, commands on the PATH, env vars set (presence only, never values). The pack states missing proof plainly ("Railway preview is missing (not granted yet)").
 
 ## Checks
 

@@ -16,11 +16,13 @@ In this repo, `node cli/bin/map.mjs <command>` runs the same file.
 
 | Command | What it does |
 |---|---|
-| `map validate [--json]` | Checks fields, references, pointers and drift, control records, the tool catalog and credential-like values. Lists code that is "not mapped yet". Exit 1 on errors. |
+| `map validate [--json] [--verbose]` | Checks fields, references, pointers and drift, control records, decision chains, the tool catalog and credential-like values. Summarizes code that is "not mapped yet" (`--verbose` lists every file). Exit 1 on errors. |
 | `map pack [--json]` | Every present part and zone, one line each, with `reach` and critical marks. Use it to find the part a request is about. |
 | `map pack <target> [--json]` | One feature, surface or zone: reach, entry, zones, owners, control (who decides, with who marked it and when), the always-ask list, tools, proof steps and decisions ("no decision recorded" when there are none). |
 | `map check <file>... [--json]` | What an agent must do before changing these files: `GO` (exit 0), `ASK` (exit 2: the stakeholder decides; stop and ask the developer) or `REFUSE` (exit 3: off limits). |
-| `map proof <target>... [--commit <sha>]` | A proof bundle template for the pull request description. Missing proof comes pre-filled with the reason. |
+| `map decisions [id] [--json]` | The current decisions (the head of each chain), or the history of one decision. Proposed decisions are marked as questions. |
+| `map doctor [--json]` | Which catalog tools are ready on this machine: granted, commands on the PATH, env vars set. Never prints values. |
+| `map proof [target]... [--commit <sha>]` | A proof bundle template for the pull request description. With no target, a template for a map-only change. Missing proof comes pre-filled with the reason. |
 | `map agents [--write] [--file <path>] [--cli <command>]` | Prints the AppMap block for `AGENTS.md` or `CLAUDE.md`, or writes it between its markers. |
 | `map hook` | A Claude Code `PreToolUse` hook. It reads the hook JSON on stdin and runs `map check` on the edited file: ASK becomes a permission prompt for the developer, REFUSE blocks the edit, GO prints nothing. Files outside a mapped repo, and maps that fail to load, are left alone. This repo uses it in `.claude/settings.json`. |
 
