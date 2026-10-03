@@ -101,13 +101,19 @@ export interface HookInput {
 }
 
 export interface HookOutput {
-  hookSpecificOutput: { hookEventName: 'PreToolUse'; permissionDecision: 'ask' | 'deny'; permissionDecisionReason: string };
+  systemMessage?: string;
+  hookSpecificOutput: {
+    hookEventName: 'PreToolUse';
+    permissionDecision?: 'ask' | 'deny';
+    permissionDecisionReason?: string;
+    additionalContext?: string;
+  };
 }
 
 /**
  * The Claude Code permission decision for a file edit: `ask` puts the edit in front of the developer,
- * `deny` blocks it, and null lets the normal permission flow decide. Files outside a mapped repo,
- * and maps that fail to load, return null so a broken map never blocks every edit.
+ * `deny` blocks it, and null lets the normal permission flow decide. Files outside a mapped repo return null.
+ * A map that fails to load never blocks an edit: the hook allows it and warns the developer and the agent (D-15).
  */
 export async function hookDecision(input: HookInput): Promise<HookOutput | null> {
   const target = input.tool_input?.file_path ?? input.tool_input?.notebook_path;
@@ -119,7 +125,16 @@ export async function hookDecision(input: HookInput): Promise<HookOutput | null>
   const rel = relative(root, file).split(sep).join('/');
   if (rel.startsWith('../')) return null;
   const map = await loadMap(new NodeFSAdapter(), mapDir);
-  if (map.errors.some(e => e.fatal)) return null;
+  const fatal = map.errors.filter(e => e.fatal);
+  if (fatal.length > 0) {
+    const more = fatal.length > 1 ? `, +${fatal.length - 1} more` : '';
+    const errors = `${fatal[0].file}: ${fatal[0].error.split('\n')[0]}${more}`;
+    const warning = `AppMap: the map does not load (${errors}). Critical marks are not checked. Run \`map validate\` and fix the map.`;
+    return {
+      systemMessage: warning,
+      hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: `${warning} Do not rely on AppMap control until the map loads.` },
+    };
+  }
 
   const { verdict, files } = checkFiles(map, [rel]);
   if (verdict === 'go') return null;
