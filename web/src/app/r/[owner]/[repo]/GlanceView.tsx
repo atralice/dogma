@@ -73,8 +73,8 @@ export default function GlanceView({ owner, repo, glance }: Props) {
       )}
 
       {/* Surface grid */}
-      <div>
-        <Text as="h2" variant="heading" style={{ marginBottom: '16px' }}>
+      <section id="surfaces" aria-labelledby="surfaces-title">
+        <Text as="h2" id="surfaces-title" variant="heading" style={{ marginBottom: '16px' }}>
           Surfaces
         </Text>
         {glance.surfaces.length === 0 ? (
@@ -140,7 +140,7 @@ export default function GlanceView({ owner, repo, glance }: Props) {
             ))}
           </div>
         )}
-      </div>
+      </section>
     </main>
   );
 }
