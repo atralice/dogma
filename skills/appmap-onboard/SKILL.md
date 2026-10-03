@@ -207,13 +207,21 @@ If the developer uses Claude Code, do two more things:
 
 The hook starts to work in the next Claude Code session. It does not see edits made through shell commands.
 
-## Step 7. Report
+## Step 7. Connect Mission Control
+
+Mission Control is the AppMap web app, at https://web-production-c47e8.up.railway.app. It shows the map, the control record and the tool catalog. It reads `.map/` from the default branch on GitHub. Tell the developer to do these steps. You cannot do them, because they need the developer's GitHub account:
+1. Install the AppMap GitHub App on the account that owns the repo. Select only this repo. The app needs read access to contents and metadata, and nothing more. Antonio has the install link.
+2. Ask Antonio to add the developer's GitHub login to the sign-in allowlist.
+3. When the map is on the default branch, open `https://web-production-c47e8.up.railway.app/r/<owner>/<repo>/map`.
+
+## Step 8. Report
 
 Run `map validate` one last time. Then tell the developer:
 - the number of surfaces, features and zones, and the main "not mapped yet" gaps;
 - the checked and guessed lists, with the questions that are still snoozed;
 - the control status: recorded, or open and waiting for the stakeholder;
 - the missing tools checklist;
+- the Mission Control steps from step 7 that are still open;
 - the files you changed. You did not commit or push anything.
 
 Then suggest a test. In a fresh session, the developer asks for a small change in product words, without paths. The agent must find the part from the map, use catalog tools, and attach a proof bundle.

@@ -36,7 +36,21 @@ Classic OAuth with `repo` scope:
   - **Implementation:** Zones
   - **Control:** Developer and stakeholder, critical marks, always-ask list, tool catalog (names only)
 - **Empty-state:** When `.map/appmap.yaml` missing → the one onboarding prompt to paste into an agent
+- `/r/:owner/:repo/map` — **Map:** surfaces → features → zones on one canvas. Select a node to light up its path and see reach, entry points, who decides (with who marked it and when), owners and decisions
 - Feature detail with **Copy pack** (Markdown primary / JSON secondary)
+
+## Preview the map locally
+
+No GitHub sign-in needed: this renders the real Map page from a repo's `.map/` on disk.
+
+```bash
+npm run build:core && npm run build:ui
+npm run preview:map --workspace=@appmap/web            # this repo
+npm run preview:map --workspace=@appmap/web -- ../gb   # any repo with a v4 map
+python3 -m http.server 5180 --directory web/.preview   # then open http://localhost:5180/map.html
+```
+
+In the Claude desktop app, `.claude/launch.json` has this server as `map-preview`.
 
 ## Setup
 

@@ -200,7 +200,7 @@ export function buildSurfaceView(map: AppMap, surfaceId: string): SurfaceView | 
   };
 }
 
-function decisionView(map: AppMap, d: Decision): DecisionView {
+export function decisionView(map: AppMap, d: Decision): DecisionView {
   const by = attribution(map, { by: d.who, at: d.when, recorded_by: d.recorded_by });
   return { id: d.id, what: d.what, why: d.why, byline: `${d.why ? 'Decided' : 'Confirmed'} ${by}`, scope: d.scope, said: d.said };
 }
