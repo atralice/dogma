@@ -83,19 +83,18 @@ const numbered = (rules: readonly string[]) => rules.map((r, i) => `${i + 1}. ${
 
 function involvedLines(important: readonly PickedTicket[], all: number): string[] {
   if (important.length === 0) return [];
-  const which = important.length === all ? 'all the tickets' : `these tickets only: ${important.map(p => `#${p.ticket.number}`).join(', ')}`;
   return [
     '',
-    `The developer wants to be involved in ${which}. For ${important.length === all ? 'them' : 'these tickets'}:`,
+    `The developer wants to be involved in ${important.map(p => `#${p.ticket.number}`).join(', ')}. For these tickets:`,
     '1. Before you write code, write a short plan: the approach, the decisions that you expect to make, and the questions that you have. Then stop and wait for the developer to approve the plan.',
     '2. Before a call that a person owns (rule 3), or on ASK from `map check`, stop and ask the developer. Do not continue on your best call.',
     '3. Show progress early: after the first step that works, open a draft pull request with screenshots.',
-    ...(important.length === all ? [] : ['For the other tickets, follow the rules above and do not wait.']),
+    ...(important.length < all ? ['For the other tickets, follow the rules above and do not wait.'] : []),
   ];
 }
 
 /** One ticket gets template A; two or more get template B, stacked in the order given. */
-export function buildTicketPrompt(repo: string, picked: readonly PickedTicket[], featureBranch = 'feature/tickets'): string {
+export function buildTicketPrompt(repo: string, picked: readonly PickedTicket[]): string {
   if (picked.length === 0) return '';
   const important = picked.filter(p => p.important);
 
@@ -133,7 +132,7 @@ export function buildTicketPrompt(repo: string, picked: readonly PickedTicket[],
       ...COMMON_RULES.slice(0, 3),
       'Make one branch for each ticket. Ticket 1 starts from the default branch. Each next ticket starts from the branch before it. Each branch must merge into the default branch alone, in the order above, and the app must work on each branch.',
       'Open one pull request for each ticket, to the default branch. Each says "Closes #N" and names the pull request that must merge first.',
-      `Make the branch ${featureBranch} that merges all the ticket branches, and open a draft pull request for it. It is only for tests of all the tickets together, for example in a preview environment. Do not merge it.`,
+      `Make the branch feature/tickets-${picked.map(p => p.ticket.number).join('-')} that merges all the ticket branches, and open a draft pull request for it. It is only for tests of all the tickets together, for example in a preview environment. Do not merge it.`,
       'If a change to one ticket has an effect on a later ticket, update the later branches so that they still work.',
       ...COMMON_RULES.slice(3, 5),
       'In the description of the feature pull request, write the tickets in order with links, how to test all of them together, and all the decisions that you recorded, with the critical ones first, each with a link to its ticket.',
@@ -142,6 +141,3 @@ export function buildTicketPrompt(repo: string, picked: readonly PickedTicket[],
     ...involvedLines(important, picked.length),
   ].join('\n');
 }
-
-/** The branch that merges all the tickets, e.g. `feature/tickets-38-39`. */
-export const featureBranchFor = (picked: readonly PickedTicket[]) => `feature/tickets-${picked.map(p => p.ticket.number).join('-')}`;

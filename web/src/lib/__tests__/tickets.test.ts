@@ -4,7 +4,7 @@ import { existsSync, readFileSync, readdirSync } from 'fs';
 import { join } from 'path';
 import { loadMap, type VirtualFS } from '@appmap/core';
 import { ticketContext, ticketParts } from '../ticket-context';
-import { buildTicketPrompt, doneWhen, featureBranchFor, type PickedTicket, type Ticket } from '../ticket-prompt';
+import { buildTicketPrompt, doneWhen, type PickedTicket, type Ticket } from '../ticket-prompt';
 
 const disk: VirtualFS = {
   readFile: async (p) => (existsSync(p) ? readFileSync(p, 'utf-8') : null),
@@ -49,17 +49,17 @@ test('tickets - one ticket gets one branch and "Closes #n"; no involved block un
   assert.ok(!prompt.includes('wants to be involved'));
 
   const involved = buildTicketPrompt('atralice/appmap', [pick(ticket(43, 'Ticket prompt'), true)]);
-  assert.ok(involved.includes('The developer wants to be involved in all the tickets.'));
+  assert.ok(involved.includes('The developer wants to be involved in #43. For these tickets:'));
   assert.ok(!involved.includes('For the other tickets'));
 });
 
 test('tickets - several tickets stack in the given order, with a feature branch; involved names only important ones', () => {
   const picked = [pick(ticket(7, 'Read Linear tickets')), pick(ticket(3, 'Read Jira tickets'), true)];
-  const prompt = buildTicketPrompt('atralice/appmap', picked, featureBranchFor(picked));
+  const prompt = buildTicketPrompt('atralice/appmap', picked);
   assert.ok(prompt.startsWith('Complete these 2 tickets in atralice/appmap as one piece of work.'));
   assert.ok(prompt.indexOf('1. #7: Read Linear tickets') < prompt.indexOf('2. #3: Read Jira tickets'));
   assert.ok(prompt.includes('Make the branch feature/tickets-7-3 that merges all the ticket branches'));
-  assert.ok(prompt.includes('The developer wants to be involved in these tickets only: #3.'));
+  assert.ok(prompt.includes('The developer wants to be involved in #3. For these tickets:'));
   assert.ok(prompt.includes('For the other tickets, follow the rules above and do not wait.'));
   assert.ok(prompt.includes('merges the ticket pull requests in order.'));
 });

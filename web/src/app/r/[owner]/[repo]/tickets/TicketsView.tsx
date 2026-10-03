@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { Button, Callout, Checkbox, CopyButton, LinkButton, Panel, PanelBody, PanelHeader, Tag, Text } from '@appmap/ui';
-import { buildTicketPrompt, featureBranchFor, type PickedTicket, type Ticket, type TicketContext } from '@/lib/ticket-prompt';
+import { buildTicketPrompt, type PickedTicket, type Ticket, type TicketContext } from '@/lib/ticket-prompt';
 import { claudeCliLink, claudeDesktopLink, CLI_PROMPT_LIMIT, DESKTOP_PROMPT_LIMIT } from '@/lib/map-edits';
 
 interface Props {
@@ -67,7 +67,7 @@ export default function TicketsView({ owner, repo, tickets, contexts }: Props) {
     const ticket = byNumber.get(n);
     return ticket ? [{ ticket, context: contexts[n] ?? { parts: [], decisions: {} }, important: pick.important.includes(n) }] : [];
   });
-  const prompt = buildTicketPrompt(`${owner}/${repo}`, picked, featureBranchFor(picked));
+  const prompt = buildTicketPrompt(`${owner}/${repo}`, picked);
 
   return (
     <main style={{ maxWidth: '1100px', margin: '0 auto', padding: '32px 24px' }}>
