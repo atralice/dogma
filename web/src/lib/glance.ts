@@ -1,5 +1,5 @@
 import type { AppMap, Decision, Feature, Surface, Zone } from '@appmap/core';
-import { alwaysAsk, attribution, controlFor, controlLine, decisionChain, deciderLabel, index, person, personName, reduceMapDecisions } from '@appmap/core';
+import { alwaysAsk, answerLabel, answerOptions, assigneeFor, attribution, controlFor, controlLine, decisionChain, decisionState, deciderLabel, index, labelsFor, person, personName, reduceMapDecisions } from '@appmap/core';
 
 // View models for the repo pages. The map is a code index: parts are present unless `deprecated`,
 // and deprecated parts are hidden. There is no work status to show.
@@ -56,16 +56,29 @@ export interface SurfaceView {
 }
 
 export interface DecisionView {
+  uid: string;
+  /** D-12 */
   id: string;
-  what: string;
-  /** Absent for a confirmation without a reason. */
-  why?: string;
-  /** "Decided by Agos on 2026-10-05" or "Confirmed by Agos on 2026-10-05, recorded by …". */
-  byline: string;
+  title: string;
+  /** The question, in full. */
+  question: string;
+  type: 'noul' | 'choice' | 'score';
+  options: Array<{ value: string | number; label: string }>;
+  state: 'answered' | 'proposed' | 'open';
+  answer?: {
+    value: string | number;
+    label: string;
+    /** "Antonio Tralice on 2026-10-03, recorded by Claude" */
+    byline: string;
+    why?: string;
+    said?: { lang: string; text: string };
+  };
+  proposed?: { value: string | number; label: string; by: string; why?: string };
+  /** Who must answer. */
+  assignee?: { id: string; name: string };
   scope: string;
-  said?: { lang: string; text: string };
-  /** Written by an agent, not yet confirmed by a person. */
-  proposed?: boolean;
+  /** "Whole app", or the title of the surface, feature or zone. */
+  scopeTitle: string;
 }
 
 export interface FeatureView {
@@ -231,30 +244,101 @@ export function buildSurfaceView(map: AppMap, surfaceId: string): SurfaceView | 
 }
 
 export function decisionView(map: AppMap, d: Decision): DecisionView {
-  const by = attribution(map, { by: d.who, at: d.when, recorded_by: d.recorded_by });
-  const verb = d.status === 'proposed' ? 'Proposed' : d.why ? 'Decided' : 'Confirmed';
-  return { id: d.id, what: d.what, why: d.why, byline: `${verb} ${by}`, scope: d.scope, said: d.said, proposed: d.status === 'proposed' };
+  const name = (id?: string) => (id === 'jev' ? 'Jev' : personName(map, id));
+  const a = d.answer;
+  const assignee = assigneeFor(map, d);
+  return {
+    uid: d.uid,
+    id: d.id,
+    title: d.title,
+    question: d.question.instructions,
+    type: d.question.type,
+    options: answerOptions(d),
+    state: decisionState(d),
+    answer: a && {
+      value: a.value,
+      label: answerLabel(d, a.value),
+      byline: `${name(a.by)} on ${a.at}${a.recorded_by && a.recorded_by !== a.by ? `, recorded by ${name(a.recorded_by)}` : ''}`,
+      why: a.why,
+      said: a.said,
+    },
+    proposed: d.proposed && { value: d.proposed.value, label: answerLabel(d, d.proposed.value), by: name(d.proposed.by), why: d.proposed.why },
+    assignee: assignee ? { id: assignee, name: name(assignee) } : undefined,
+    scope: d.scope,
+    scopeTitle: d.scope === 'global' ? 'Whole app' : subjectTitle(map, d.scope),
+  };
+}
+
+export interface DecisionGroup {
+  key: string;
+  title: string;
+  /** What the group is: the whole app, a surface, an app, an audience, or a code zone. */
+  kind: 'whole' | 'surface' | 'app' | 'audience' | 'zone';
+  decisions: Array<DecisionView & { history: DecisionView[] }>;
 }
 
 export interface DecisionsView {
-  /** Proposed by an agent, waiting for a person to confirm or reject. */
-  proposed: Array<DecisionView & { scopeTitle: string }>;
-  /** The head of each chain, with the older entries it replaced (oldest first). */
-  current: Array<DecisionView & { scopeTitle: string; history: DecisionView[] }>;
+  /** Every current decision: the head of each chain. Open and proposed ones are questions, not rules. */
+  all: Array<DecisionView & { history: DecisionView[] }>;
+  /** The same decisions grouped the way the Map groups features. A decision can sit in more than one app or audience. */
+  groups: Record<'product' | 'app' | 'audience', DecisionGroup[]>;
 }
+
+const byNumber = (a: { id: string }, b: { id: string }) => Number(a.id.slice(2)) - Number(b.id.slice(2));
 
 export function buildDecisionsView(map: AppMap): DecisionsView {
   const log = reduceMapDecisions(map);
-  const scopeTitle = (scope: string) => (scope === 'global' ? 'Whole app' : subjectTitle(map, scope));
-  const newestFirst = [...log.current].sort((a, b) => b.when.localeCompare(a.when) || a.id.localeCompare(b.id));
-  const rows = newestFirst.map(d => ({
-    ...decisionView(map, d),
-    scopeTitle: scopeTitle(d.scope),
-    history: decisionChain(log, d.id).slice(0, -1).map(old => decisionView(map, old)),
-  }));
+  const all = log.current
+    .map(d => ({ ...decisionView(map, d), history: decisionChain(log, d.uid).slice(0, -1).map(old => decisionView(map, old)) }))
+    .sort(byNumber);
+
+  const features = new Map(map.features.map(f => [f.data.id, f.data]));
+  const surfaces = new Map(map.surfaces.map(s => [s.data.id, s.data]));
+  /** The features a decision's scope covers: the feature itself, or every feature of a surface. */
+  const featuresOf = (scope: string): Feature[] => {
+    const [kind, id] = scope.split(':', 2);
+    if (kind === 'feature') return features.has(id) ? [features.get(id)!] : [];
+    if (kind === 'surface') return [...features.values()].filter(f => f.surface === id);
+    return [];
+  };
+
+  const group = (keyOf: (d: DecisionView) => Array<{ key: string; title: string; kind: DecisionGroup['kind'] }>) => {
+    const groups = new Map<string, DecisionGroup>();
+    for (const d of all) {
+      for (const g of keyOf(d)) {
+        if (!groups.has(g.key)) groups.set(g.key, { ...g, decisions: [] });
+        groups.get(g.key)!.decisions.push(d);
+      }
+    }
+    const rank: Record<DecisionGroup['kind'], number> = { whole: 0, surface: 1, app: 1, audience: 1, zone: 2 };
+    return [...groups.values()].sort((a, b) => rank[a.kind] - rank[b.kind] || a.title.localeCompare(b.title));
+  };
+  const whole = { key: 'global', title: 'Whole app', kind: 'whole' as const };
+  const zone = (scope: string) => ({ key: scope, title: `Code: ${subjectTitle(map, scope)}`, kind: 'zone' as const });
+
+  const byLabel = (key: 'appears_in' | 'audiences', kind: 'app' | 'audience') => (d: DecisionView) => {
+    if (d.scope === 'global') return [whole];
+    if (d.scope.startsWith('zone:')) return [zone(d.scope)];
+    const fs = featuresOf(d.scope);
+    const labels = new Map(fs.flatMap(f => labelsFor(map, f, key)).map(l => [l.id, l.title]));
+    if (labels.size === 0) return [{ key: `${kind}:not-set`, title: 'Not set', kind }];
+    return [...labels].map(([id, title]) => ({ key: `${kind}:${id}`, title, kind }));
+  };
+
   return {
-    proposed: rows.filter(r => r.proposed).map(({ history: _history, ...r }) => r),
-    current: rows.filter(r => !r.proposed),
+    all,
+    groups: {
+      product: group(d => {
+        if (d.scope === 'global') return [whole];
+        if (d.scope.startsWith('zone:')) return [zone(d.scope)];
+        const [kind, id] = d.scope.split(':', 2);
+        const surfaceId = kind === 'surface' ? id : features.get(id)?.surface;
+        const surface = surfaceId ? surfaces.get(surfaceId) : undefined;
+        return [{ key: `surface:${surfaceId}`, title: surface?.title ?? surfaceId ?? d.scopeTitle, kind: 'surface' }];
+      }),
+      app: group(byLabel('appears_in', 'app')),
+      audience: group(byLabel('audiences', 'audience')),
+    },
   };
 }
 

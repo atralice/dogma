@@ -17,6 +17,23 @@ const workspaceRoot = join(cliDir, '..');
 
 type Files = Record<string, string>;
 
+const U1 = '11111111-1111-4111-8111-111111111111';
+const U2 = '22222222-2222-4222-8222-222222222222';
+const uid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+/** A decision file: a yes/no question in zone:billing; `over` replaces top-level keys (YAML text per key). */
+const dec = (n: number, over: Record<string, string> = {}) => {
+  const keys: Record<string, string> = {
+    uid: uid(n),
+    id: `D-${n}`,
+    title: `Rule ${n}`,
+    question: `{ type: noul, instructions: Is rule ${n} on? }`,
+    scope: 'zone:billing',
+    ...over,
+  };
+  return { [`.map/decisions/${uid(n)}.yaml`]: Object.entries(keys).map(([k, v]) => `${k}: ${v}`).join('\n') + '\n' };
+};
+
+
 /** A repo in a temp dir. Keys are repo-relative paths; `.map/` files are YAML text. */
 function repo(files: Files): string {
   const root = mkdtempSync(join(tmpdir(), 'appmap-test-'));
@@ -81,19 +98,22 @@ paths: [src/lib/billing/**]
 title: Admin tools
 paths: [src/admin/**]
 `,
-  '.map/decisions/grace-period.yaml': `id: grace-period
-what: A membership stays active for 5 days after the due date.
-who: agos
-when: 2026-10-05
-recorded_by: antonio
+  [`.map/decisions/${U1}.yaml`]: `uid: ${U1}
+id: D-1
+title: Grace period
+question:
+  type: choice
+  instructions: How long does a membership stay active after the due date?
+  criteria: { five-days: Five days., none: No grace period. }
 scope: zone:billing
-said: { lang: es, text: Cinco días de gracia, siempre. }
+answer: { value: five-days, by: agos, at: 2026-10-05, recorded_by: antonio, said: { lang: es, text: Cinco días de gracia, siempre. } }
 `,
-  '.map/decisions/no-reason.yaml': `id: no-reason
-what: Each set in a block can have its own number of reps.
-who: agos
-when: 2026-10-05
+  [`.map/decisions/${U2}.yaml`]: `uid: ${U2}
+id: D-2
+title: Reps per set
+question: { type: noul, instructions: Can each set in a block have its own number of reps? }
 scope: global
+answer: { value: "yes", by: agos, at: 2026-10-05 }
 `,
   '.map/control.yaml': `developer: antonio
 stakeholder: agos
@@ -193,14 +213,14 @@ entry: [src/app/trainer/roster/page.tsx]
 zones: [missing-zone]
 owners: ['@antonio']
 `,
-      '.map/decisions/bad.yaml': 'id: bad\nwhat: Something.\nwho: nobody\nwhen: 2026-10-05\nscope: feature:ghost\n',
+      [`.map/decisions/${uid(9)}.yaml`]: `uid: ${uid(9)}\nid: D-9\ntitle: Bad\nquestion: { type: noul, instructions: Is it bad? }\nscope: feature:ghost\nanswer: { value: "yes", by: nobody, at: 2026-10-05 }\n`,
     })
   );
   assert.ok(has(result.errors, 'unknown surface "nowhere"'));
   assert.ok(has(result.errors, 'unknown zone "missing-zone"'));
   assert.ok(has(result.errors, 'unknown person "@antonio"'));
-  assert.ok(has(result.errors, 'bad.yaml [who]: unknown person "nobody"'));
-  assert.ok(has(result.errors, 'bad.yaml [scope]: unknown feature "ghost"'));
+  assert.ok(has(result.errors, '[answer.by]: unknown person "nobody"'));
+  assert.ok(has(result.errors, '[scope]: unknown feature "ghost"'));
 });
 
 test('validate - v3 fields are warnings with a hint', async () => {
@@ -233,11 +253,11 @@ always_ask:
   assert.ok(has(result.errors, 'always_ask[1].by]: missing required field'));
 });
 
-test('validate - only the global owner confirms global decisions', async () => {
+test('validate - only the global owner answers global decisions', async () => {
   const result = await validate(
-    variant({ '.map/decisions/no-reason.yaml': 'id: no-reason\nwhat: Reps vary.\nwho: antonio\nwhen: 2026-10-05\nscope: global\n' })
+    variant({ [`.map/decisions/${U2}.yaml`]: `uid: ${U2}\nid: D-2\ntitle: Reps\nquestion: { type: noul, instructions: Do reps vary? }\nscope: global\nanswer: { value: "yes", by: antonio, at: 2026-10-05 }\n` })
   );
-  assert.ok(has(result.errors, 'no-reason.yaml [who]: only the global owner (agos)'));
+  assert.ok(has(result.errors, '[answer.by]: only the global owner (agos)'));
 });
 
 test('validate - credential-like values fail; variable names pass', async () => {
@@ -271,43 +291,63 @@ test('validate - apps and audiences must be declared in appmap.yaml', async () =
   assert.ok(has(result.errors, 'trainer.yaml [audiences]: unknown audience "Trainer"'));
 });
 
-test('decisions - a chain keeps history; only its head counts; agents only propose', async () => {
+test('decisions - a chain keeps history; only its head counts; open questions wait for their assignee', async () => {
   const root = variant({
-    '.map/decisions/grace-7.yaml': 'id: grace-7\nwhat: A membership stays active for 7 days after the due date.\nwhy: Members asked for more time.\nwho: agos\nwhen: 2026-11-01\nscope: zone:billing\nsupersedes: grace-period\n',
-    '.map/decisions/idea.yaml': 'id: idea\nwhat: Cache the roster for one minute.\nwho: claude\nwhen: 2026-10-06\nscope: feature:roster\nstatus: proposed\n',
+    ...dec(3, {
+      supersedes: U1,
+      question: '{ type: choice, instructions: How long does a membership stay active after the due date?, criteria: { seven-days: Seven days., none: No grace period. } }',
+      answer: '{ value: seven-days, by: agos, at: 2026-11-01, why: Members asked for more time. }',
+    }),
+    ...dec(4, { proposed: '{ value: "yes", by: claude, at: 2026-10-06, why: It is faster. }', scope: 'feature:roster' }),
   });
   assert.deepEqual((await validate(root)).errors, []);
   const { current } = await decisions(root, null);
-  assert.deepEqual(current.map(d => d.id).sort(), ['grace-7', 'idea', 'no-reason']);
-  const { chain } = await decisions(root, 'grace-period');
-  assert.deepEqual(chain?.map(d => d.id), ['grace-period', 'grace-7']);
+  assert.deepEqual(current.map(d => d.id).sort(), ['D-2', 'D-3', 'D-4']);
+  const { chain } = await decisions(root, 'd-1');
+  assert.deepEqual(chain?.map(d => d.id), ['D-1', 'D-3']);
 
   const { map, result } = await pack(root, 'payments');
   const text = formatPack(map, result as FeaturePack);
-  assert.ok(text.includes('7 days') && !text.includes('5 days'), 'the pack holds only the head of the chain');
-  assert.ok(text.includes('Replaces grace-period.'));
+  assert.ok(text.includes('D-3 Rule 3: Seven days. Why: Members asked for more time. (Agos, 2026-11-01)'));
+  assert.ok(!text.includes('Five days'), 'the pack holds only the head of the chain');
   const roster = formatPack(map, (await pack(root, 'roster')).result as FeaturePack);
-  assert.ok(roster.includes('PROPOSED, not a rule yet: Cache the roster for one minute.'));
+  assert.ok(roster.includes('## Open questions'));
+  assert.ok(roster.includes('D-4 Rule 4: OPEN, waiting for Antonio. Is rule 4 on? Proposed by Claude: Yes.'));
 });
 
-test('decisions - forks, loops, unknown links, early dates and unproposed agent decisions fail', async () => {
-  const d = (id: string, extra: string) => `id: ${id}\nwhat: Rule ${id}.\nwho: agos\nwhen: 2026-10-05\nscope: zone:billing\n${extra}`;
+test('decisions - answers must fit the question; links must not fork, loop or go back in time; agents never answer', async () => {
   const result = await validate(
     variant({
-      '.map/decisions/a.yaml': d('a', 'supersedes: grace-period\n'),
-      '.map/decisions/b.yaml': d('b', 'supersedes: grace-period\n'),
-      '.map/decisions/c.yaml': d('c', 'supersedes: nope\n'),
-      '.map/decisions/x.yaml': d('x', 'supersedes: y\n'),
-      '.map/decisions/y.yaml': d('y', 'supersedes: x\n'),
-      '.map/decisions/early.yaml': 'id: early\nwhat: Old.\nwho: agos\nwhen: 2026-01-01\nscope: zone:billing\nsupersedes: a\n',
-      '.map/decisions/bot.yaml': 'id: bot\nwhat: Bot rule.\nwho: claude\nwhen: 2026-10-05\nscope: zone:billing\n',
+      ...dec(3, { supersedes: U1, answer: '{ value: "yes", by: agos, at: 2026-10-06 }' }),
+      ...dec(4, { supersedes: U1 }),
+      ...dec(5, { supersedes: '99999999-9999-4999-8999-999999999999' }),
+      ...dec(6, { supersedes: uid(7) }),
+      ...dec(7, { supersedes: uid(6) }),
+      ...dec(8, { supersedes: uid(3), answer: '{ value: "no", by: agos, at: 2026-01-01 }' }),
+      ...dec(10, { answer: '{ value: "yes", by: claude, at: 2026-10-05 }' }),
+      ...dec(11, { answer: '{ value: maybe, by: agos, at: 2026-10-05 }' }),
+      ...dec(12, { question: '{ type: choice, instructions: Pick one?, criteria: { only: One. } }' }),
     })
   );
-  assert.ok(has(result.errors, 'b.yaml [supersedes]: "grace-period" is already replaced by "a" (a chain cannot fork)'));
-  assert.ok(has(result.errors, 'c.yaml [supersedes]: unknown decision "nope"'));
+  assert.ok(has(result.errors, '[supersedes]: D-1 is already replaced by D-3 (a chain cannot fork)'));
+  assert.ok(has(result.errors, '[supersedes]: unknown decision uid'));
   assert.ok(has(result.errors, 'the supersedes links loop'));
-  assert.ok(has(result.errors, 'early.yaml [when]: is before the decision it replaces'));
-  assert.ok(has(result.errors, 'bot.yaml [status]: claude is an agent'));
+  assert.ok(has(result.errors, '[answer.at]: is before the answer it replaces (D-3, 2026-10-06)'));
+  assert.ok(has(result.errors, '[answer.by]: claude is an agent'));
+  assert.ok(has(result.errors, '[answer.value]: "maybe" is not an answer to this question (expected one of: yes, no)'));
+  assert.ok(has(result.errors, '[question.criteria]: a choice needs at least two options'));
+});
+
+test('decisions - ids are D-numbers and unique; uids are UUIDs', async () => {
+  const result = await validate(
+    variant({
+      [`.map/decisions/${uid(20)}.yaml`]: `uid: ${uid(20)}\nid: D-1\ntitle: Dup\nquestion: { type: noul, instructions: Dup? }\nscope: global\n`,
+      '.map/decisions/not-a-uuid.yaml': 'uid: not-a-uuid\nid: dec-1\ntitle: Bad\nquestion: { type: noul, instructions: Bad? }\nscope: global\n',
+    })
+  );
+  assert.ok(has(result.errors, '[id]: duplicate id "D-1"'));
+  assert.ok(has(result.errors, 'not-a-uuid.yaml [uid]: missing, or not a UUID'));
+  assert.ok(has(result.errors, 'not-a-uuid.yaml [id]: missing, or not like D-12'));
 });
 
 test('doctor - checks env names and commands, never values', async () => {
@@ -351,7 +391,7 @@ test('pack - a feature inherits control from its zone and carries everything an 
   assert.equal(p.control.critical, true);
   assert.equal(p.control.decides, 'stakeholder');
   assert.deepEqual(p.alwaysAsk.map(a => a.id), ['contradicts-decision', 'money', 'user-data', 'workout-screen']);
-  assert.deepEqual(p.decisions.map(d => d.id).sort(), ['grace-period', 'no-reason']);
+  assert.deepEqual(p.decisions.map(d => d.id).sort(), ['D-1', 'D-2']);
   assert.deepEqual(p.proof.preview, { missing: 'Railway preview is missing (not granted yet)' });
   assert.deepEqual(p.proof.screenshots, { missing: 'no screenshot tool in the catalog' });
 
@@ -363,7 +403,8 @@ test('pack - a feature inherits control from its zone and carries everything an 
   assert.ok(text.includes('zone:billing: stakeholder, marked by Agos on 2026-10-05, recorded by Antonio'));
   assert.ok(text.includes('The change alters what members see on their workout screen. (added by Agos on 2026-10-05, recorded by Antonio)'));
   assert.ok(text.includes('How: Run psql "$DATABASE_URL"'));
-  assert.ok(text.includes('Confirmed by Agos without a reason.'));
+  assert.ok(text.includes('D-1 Grace period: Five days. (Agos, 2026-10-05)'));
+  assert.ok(text.includes('D-2 Reps per set: Yes (Agos, 2026-10-05)'));
 });
 
 test('pack - a feature with no marks is the developer\'s; no owner is a normal state', async () => {

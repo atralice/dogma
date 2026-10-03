@@ -1,6 +1,7 @@
 import type { AlwaysAskItem, AppMap, Decision, Person, Tool } from './types.js';
 import type { MapIndex, Pack, ProofStep } from './packer.js';
 import { attribution, deciderLabel, labelsFor, personName, type CheckResult, type EffectiveControl } from './control.js';
+import { answerLabel, assigneeFor } from './decisions.js';
 
 // Compact text for agents and people. It reads as plain text in a terminal and as Markdown in the web app.
 
@@ -37,13 +38,18 @@ const toolLine = (t: Tool) =>
 
 const step = (s: ProofStep) => ('how' in s ? s.how : `none. Say so in the proof: ${s.missing}`);
 
-function decisionLine(map: AppMap, d: Decision): string {
-  if (d.status === 'proposed') {
-    return `- PROPOSED, not a rule yet: ${d.what}${d.why ? ` Why: ${d.why}` : ''} (proposed by ${personName(map, d.who)}, ${d.when}, scope ${d.scope}). Ask the developer before you rely on it.`;
+/** "D-12 Hook when the map is broken: Allow the edit. (Antonio, 2026-10-03)" */
+export function decisionLine(map: AppMap, d: Decision): string {
+  const head = `${d.id} ${d.title}`;
+  if (!d.answer) {
+    const who = personName(map, assigneeFor(map, d));
+    const label = d.proposed ? answerLabel(d, d.proposed.value) : '';
+    const proposal = d.proposed ? ` Proposed by ${personName(map, d.proposed.by)}: ${label}${/[.!?]$/.test(label) ? '' : '.'}` : '';
+    return `${head}: OPEN, waiting for ${who}. ${d.question.instructions}${proposal} Not a rule yet: ask the developer before you rely on it.`;
   }
-  const reason = d.why ? ` Why: ${d.why}` : ` Confirmed by ${personName(map, d.who)} without a reason.`;
-  const replaces = d.supersedes ? ` Replaces ${d.supersedes}.` : '';
-  return `- ${d.what}${reason}${replaces} (${personName(map, d.who)}, ${d.when}, scope ${d.scope})`;
+  const a = d.answer;
+  const why = a.why ? ` Why: ${a.why}` : '';
+  return `${head}: ${answerLabel(d, a.value)}${why} (${a.by === 'jev' ? 'Jev' : personName(map, a.by)}, ${a.at})`;
 }
 
 export function formatPack(map: AppMap, pack: Pack): string {
@@ -81,8 +87,11 @@ export function formatPack(map: AppMap, pack: Pack): string {
   lines.push('', '## Tools', 'Use only granted tools that agents may use. Never print secret values.');
   lines.push(...(pack.tools.length ? pack.tools.map(toolLine) : ['- no tools in the catalog']));
   lines.push('', '## Proof', `- Tests: ${step(pack.proof.tests)}`, `- Preview: ${step(pack.proof.preview)}`, `- Screenshots: ${step(pack.proof.screenshots)}`);
+  const answered = pack.decisions.filter(d => d.answer);
+  const open = pack.decisions.filter(d => !d.answer);
   lines.push('', '## Decisions');
-  lines.push(...(pack.decisions.length ? pack.decisions.map(d => decisionLine(map, d)) : ['no decision recorded']));
+  lines.push(...(answered.length ? answered.map(d => `- ${decisionLine(map, d)}`) : ['no decision recorded']));
+  if (open.length) lines.push('', '## Open questions', ...open.map(d => `- ${decisionLine(map, d)}`));
   return lines.join('\n');
 }
 
@@ -127,15 +136,18 @@ export function formatCheck(map: AppMap, result: CheckResult): string {
   return lines.join('\n');
 }
 
-/** The current decisions, or one decision's chain (oldest first) when `chain` is given. */
+/** The current decisions and open questions, or one decision's chain (oldest first) when `chain` is given. */
 export function formatDecisions(map: AppMap, current: Decision[], chain?: Decision[]): string {
   if (chain) {
-    return [`# History of ${chain[chain.length - 1].id}`, ...chain.map((d, i) => `${i + 1}. [${d.id}] ${decisionLine(map, d).slice(2)}`)].join('\n');
+    return [`# History of ${chain[chain.length - 1].id}`, ...chain.map((d, i) => `${i + 1}. ${decisionLine(map, d)}`)].join('\n');
   }
   if (current.length === 0) return 'no decision recorded';
-  const proposed = current.filter(d => d.status === 'proposed').length;
-  return [
-    `# Decisions (${current.length} current${proposed ? `, ${proposed} proposed and waiting for a person` : ''})`,
-    ...current.map(d => `- [${d.id}]${decisionLine(map, d).slice(1)}`),
-  ].join('\n');
+  const num = (d: Decision) => Number(/^D-(\d+)$/.exec(d.id)?.[1] ?? 0);
+  current = [...current].sort((a, b) => num(a) - num(b));
+  const answered = current.filter(d => d.answer);
+  const open = current.filter(d => !d.answer);
+  const lines = [`# Decisions (${answered.length} answered, ${open.length} open)`];
+  if (open.length) lines.push('', '## Open questions', ...open.map(d => `- ${decisionLine(map, d)}`));
+  lines.push('', '## Answered', ...(answered.length ? answered.map(d => `- ${decisionLine(map, d)}`) : ['none']));
+  return lines.join('\n');
 }

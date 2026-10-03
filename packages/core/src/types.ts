@@ -85,26 +85,66 @@ export interface Zone {
 /** `global`, or `surface:<id>`, `feature:<id>`, `zone:<id>`. */
 export type DecisionScope = string;
 
-/** Something a person decided or confirmed. Agents never write one without a person behind it. */
-export interface Decision {
-  id: string;
-  /** The behavior or rule, in STE English. */
-  what: string;
-  /** The reason the person gave. Absent means a confirmation without a reason. */
-  why?: string;
-  /** Person id of who decided. */
-  who: string;
+/**
+ * A decision is a question with an answer, in the same shape as a TypeSafe Jev question, so a person
+ * or (later) Jev can answer it. `noul`: yes or no. `choice`: one of named options. `score`: a level.
+ */
+export type QuestionType = 'noul' | 'choice' | 'score';
+export const QUESTION_TYPES: readonly QuestionType[] = ['noul', 'choice', 'score'];
+
+export interface Question {
+  type: QuestionType;
+  /** The question, complete enough to answer on its own. */
+  instructions: string;
+  /** noul: optional text. choice: option id → description. score: ordered levels, lowest first. */
+  criteria?: string | Record<string, string> | string[];
+}
+
+/** `yes`/`no` for noul, an option id for choice, a 1-based level for score. */
+export type AnswerValue = string | number;
+
+export interface Answer {
+  value: AnswerValue;
+  /** A person id, or `jev`. Never an agent: agents only propose. */
+  by: string;
   /** YYYY-MM-DD. */
-  when: string;
-  scope: DecisionScope;
-  /** Person id of who wrote it down, when that is not `who`. */
-  recorded_by?: string;
+  at: string;
+  /** The reason the person gave. */
+  why?: string;
   /** The person's own words, in their language. */
   said?: { lang: string; text: string };
-  /** The id of the decision this one replaces. Decisions form chains: each replaces at most one, and is replaced at most once. */
+  /** Person id of who wrote it down, when that is not `by`. */
+  recorded_by?: string;
+  /** Jev answers: the distribution over answers, and how peaked it is. */
+  probabilities?: Record<string, number>;
+  confidence?: number;
+}
+
+/** A suggested answer, usually from an agent. It is never the answer. */
+export interface Proposal {
+  value: AnswerValue;
+  by: string;
+  at: string;
+  why?: string;
+}
+
+/** A question about the product, its answer, and its place in the log. */
+export interface Decision {
+  /** Stable internal id (a UUID). Links use it, so `id` can be renumbered. */
+  uid: string;
+  /** The id people use: `D-12`. */
+  id: string;
+  /** A short name. */
+  title: string;
+  question: Question;
+  scope: DecisionScope;
+  /** Person id of who must answer. Default: whoever decides the scope in control.yaml. */
+  assignee?: string;
+  /** Absent while the question is open. */
+  answer?: Answer;
+  proposed?: Proposal;
+  /** The `uid` of the decision this one replaces. Each decision replaces at most one, and is replaced at most once. */
   supersedes?: string;
-  /** `proposed`: written by an agent, or not yet confirmed by a person. Agents and packs treat it as a question, not a rule. */
-  status?: 'proposed';
 }
 
 export type Decider = 'stakeholder' | 'developer' | 'off-limits';

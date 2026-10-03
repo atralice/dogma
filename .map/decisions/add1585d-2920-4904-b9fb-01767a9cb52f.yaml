@@ -1,0 +1,20 @@
+uid: add1585d-2920-4904-b9fb-01767a9cb52f
+id: D-16
+title: Decision ids
+question:
+  type: choice
+  instructions: How do people refer to a decision?
+  criteria:
+    d-number: D-12, with an internal UUID so the number can change.
+    slug: A short slug and a title.
+scope: feature:decisions-page
+answer:
+  value: d-number
+  by: antonio
+  at: "2026-10-03"
+  said:
+    lang: en
+    text: >-
+      Lets start with D-[number], but put an internal uuid for them, so we can change the slug name if we want in the
+      future.
+  recorded_by: claude

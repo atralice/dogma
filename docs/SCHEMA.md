@@ -82,19 +82,36 @@ Code that no zone or entry points to is reported as "not mapped yet". That is a 
 
 ## Decision
 
-| Field | Required | Notes |
-|---|---|---|
-| `id`, `what` | yes | `what` in STE English. |
-| `why` | no | The reason the person gave. Without it, the entry is a confirmation ("confirmed by X"). |
-| `who` | yes | Person id. Agents never write a decision without a person behind it. |
-| `when` | yes | `YYYY-MM-DD` |
-| `scope` | yes | `global`, `surface:<id>`, `feature:<id>` or `zone:<id>`. Only the global owner (the stakeholder, or the developer when there is no stakeholder) confirms `global` decisions. |
-| `recorded_by` | no | Person id, when someone other than `who` wrote it down. |
-| `said` | no | `{lang, text}`: the person's own words, in their language. |
-| `supersedes` | no | The id of the decision this one replaces. |
-| `status` | no | `proposed`: not a rule yet. Required when `who` is an agent. A person confirms it with a new decision that supersedes it. |
+A decision is a question with an answer, in the same shape as a TypeSafe Jev question, so a person or (later) Jev can answer it. Files are `.map/decisions/<uid>.yaml`.
 
-Decisions are an append-only log. A change never edits an old entry: it adds one with `supersedes`. The links form chains (each decision replaces at most one and is replaced at most once; no loops; a successor is not dated before what it replaces). `reduceDecisions` folds the log to the head of each chain, and packs, agents and the web app see only those heads. `map decisions` lists them; `map decisions <id>` shows a chain.
+```yaml
+uid: 31f64793-7e2d-410f-b103-2625aa895ba4   # stable; links use it
+id: D-6                                     # what people say; can be renumbered
+title: Where proof goes
+question:
+  type: choice                              # noul (yes/no) | choice | score
+  instructions: Where do a proof bundle and its screenshots go?
+  criteria:                                 # choice: option id → text; score: levels, lowest first; noul: optional text
+    pr-branch: Committed on the pull request branch.
+    gh-attach: In the pull request description, with screenshots attached by gh --attach.
+scope: global                               # global | surface:<id> | feature:<id> | zone:<id>
+assignee: antonio                           # optional; default: whoever decides the scope in control.yaml
+answer:                                     # absent while the question is open
+  value: gh-attach                          # "yes"/"no", an option id, or a level (1-based)
+  by: antonio                               # a person, or jev; never an agent
+  at: 2026-10-03
+  why: The GitHub CLI can upload screenshots to a pull request.   # only a reason the person gave
+  said: { lang: en, text: "…" }             # their own words
+  recorded_by: claude
+  # Jev answers may add: probabilities, confidence
+proposed: { value: gh-attach, by: claude, at: 2026-10-03, why: "…" }   # a suggestion, never the answer
+supersedes: <uid of the decision this one replaces>
+```
+
+- **State:** answered (has `answer`), proposed (only `proposed`), or open. Packs, agents and the web app treat only answered decisions as rules.
+- **Log:** a changed answer never edits the old decision. It is a new decision (next free D-number, same question and scope) with `supersedes` set to the old uid. Chains cannot fork or loop, and a successor's answer is not dated before its predecessor's. `reduceDecisions` folds the log to the head of each chain; `map decisions` lists open questions and answers; `map decisions D-6` shows a chain.
+- **People:** `answer.by` must be a person who is not an agent (or `jev`). An agent (`people[].agent: true`) may only set `proposed`. Only the global owner (the stakeholder, or the developer when there is none) answers `global` decisions.
+- **Assignment:** an open question waits for `assignee`, or by default for whoever decides its scope: the stakeholder for areas they kept, the developer otherwise.
 
 ## control.yaml
 
@@ -167,5 +184,5 @@ Every finished change carries a proof bundle in its pull request description, be
 - Zones: remove `kind`; delete zones with no paths.
 - `ownership.yaml`: removed. Put person ids in `owners`.
 - `criticality.yaml`: removed. Its marks have no person or date, so they are candidates for the first round of control, not records.
-- Decisions: new shape (`what`, `why?`, `who`, `when`, `scope`). Keep an old decision only when a person and a date can be named.
+- Decisions: questions with answers (see Decision). Keep an old decision only when a person and a date can be named.
 - `env/`, `tooling/`, `patterns/`: removed. Draft `tools.yaml` from them.

@@ -1,7 +1,0 @@
-id: edits-become-prompts
-what: The web app never writes to the repo. Edits to the map become a prompt that the developer's agent applies in a pull request.
-who: antonio
-when: 2026-10-03
-recorded_by: claude
-scope: feature:map-browser
-said: { lang: en, text: "the changes really are writing down in a prompt what the changes are, then a cta to open a harness with said prompt" }

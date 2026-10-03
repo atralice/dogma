@@ -15,7 +15,7 @@ Usage:
                                      With no target: every part and zone, one line each
   map check <file>... [--json]       Before a change: GO, ASK (stop and ask the developer) or REFUSE
   map doctor [--json]                Which catalog tools are ready on this machine (never prints values)
-  map decisions [id] [--json]        Current decisions (the head of each chain), or one decision's history
+  map decisions [D-n] [--json]       Open questions and current answers (the head of each chain), or one decision's history
   map proof [target]... [--commit <sha>]
                                      A proof bundle template for a change to these parts (none: a map-only change)
   map agents [--write] [--file <path>] [--cli <command>]

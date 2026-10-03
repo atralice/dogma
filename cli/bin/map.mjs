@@ -1810,6 +1810,7 @@ var require_picomatch2 = __commonJS({
 
 // ../packages/core/dist/types.js
 var SCHEMA_VERSION = 4;
+var QUESTION_TYPES = ["noul", "choice", "score"];
 var DECIDERS = ["stakeholder", "developer", "off-limits"];
 var TOOL_KINDS = ["database", "environment", "deploy", "review", "screenshot", "plugin", "setup", "other"];
 var TOOL_MODES = ["read", "write", "read-write"];
@@ -4911,7 +4912,8 @@ async function loadMap(fs, basePath = "") {
     loadYamlDir(fs, at("surfaces"), "surfaces"),
     loadYamlDir(fs, at("features"), "features"),
     loadYamlDir(fs, at("zones"), "zones"),
-    loadYamlDir(fs, at("decisions"), "decisions"),
+    // Decision files are named by uid, so a decision can be renumbered without renaming its file.
+    loadYamlDir(fs, at("decisions"), "decisions", "uid"),
     loadObjectFile(fs, at("control.yaml"), "control.yaml"),
     loadObjectFile(fs, at("tools.yaml"), "tools.yaml")
   ]);
@@ -4936,7 +4938,7 @@ async function loadMap(fs, basePath = "") {
     errors
   };
 }
-async function loadYamlDir(fs, dir, subdir) {
+async function loadYamlDir(fs, dir, subdir, key = "id") {
   const files = (await fs.readDir(dir)).filter((f) => /\.ya?ml$/.test(f)).sort();
   const results = await Promise.all(files.map(async (file) => {
     const relPath = `${subdir}/${file}`;
@@ -4947,7 +4949,8 @@ async function loadYamlDir(fs, dir, subdir) {
         return { items: [], errors: [{ file: relPath, error: "empty or invalid YAML", fatal: true }] };
       }
       const expectedId = file.replace(/\.ya?ml$/, "");
-      const errors = data.id && data.id !== expectedId ? [{ file: relPath, error: `id "${data.id}" does not match filename "${expectedId}"`, fatal: false }] : [];
+      const value = data[key];
+      const errors = value && value !== expectedId ? [{ file: relPath, error: `${key} "${String(value)}" does not match filename "${expectedId}"`, fatal: false }] : [];
       return { items: [{ file: relPath, data }], errors };
     } catch (error) {
       return { items: [], errors: [{ file: relPath, error: message(error), fatal: true }] };
@@ -5144,32 +5147,59 @@ function checkFiles(map2, files) {
 
 // ../packages/core/dist/decisions.js
 function reduceDecisions(decisions2) {
-  const byId = new Map(decisions2.map((d) => [d.id, d]));
+  const byUid = new Map(decisions2.map((d) => [d.uid, d]));
   const supersededBy = /* @__PURE__ */ new Map();
   for (const d of decisions2) {
     const prev = d.supersedes;
-    if (!prev || prev === d.id || !byId.has(prev) || supersededBy.has(prev))
+    if (!prev || prev === d.uid || !byUid.has(prev) || supersededBy.has(prev))
       continue;
-    supersededBy.set(prev, d.id);
+    supersededBy.set(prev, d.uid);
   }
-  return { current: decisions2.filter((d) => !supersededBy.has(d.id)), supersededBy, byId };
+  return { current: decisions2.filter((d) => !supersededBy.has(d.uid)), supersededBy, byUid };
 }
-function decisionChain(log, id) {
+var reduceMapDecisions = (map2) => reduceDecisions(map2.decisions.map((d) => d.data));
+function findDecision(log, ref) {
+  return log.byUid.get(ref) ?? [...log.byUid.values()].find((d) => d.id.toLowerCase() === ref.toLowerCase());
+}
+function decisionChain(log, uid) {
   const seen = /* @__PURE__ */ new Set();
-  let root = log.byId.get(id);
-  while (root?.supersedes && log.byId.has(root.supersedes) && !seen.has(root.id)) {
-    seen.add(root.id);
-    root = log.byId.get(root.supersedes);
+  let root = log.byUid.get(uid);
+  while (root?.supersedes && log.byUid.has(root.supersedes) && !seen.has(root.uid)) {
+    seen.add(root.uid);
+    root = log.byUid.get(root.supersedes);
   }
   const chain = [];
   const walked = /* @__PURE__ */ new Set();
-  for (let d = root; d && !walked.has(d.id); d = log.byId.get(log.supersededBy.get(d.id) ?? "")) {
-    walked.add(d.id);
+  for (let d = root; d && !walked.has(d.uid); d = log.byUid.get(log.supersededBy.get(d.uid) ?? "")) {
+    walked.add(d.uid);
     chain.push(d);
   }
   return chain;
 }
-var reduceMapDecisions = (map2) => reduceDecisions(map2.decisions.map((d) => d.data));
+function answerOptions(d) {
+  const { type: type2, criteria } = d.question;
+  if (type2 === "noul")
+    return [{ value: "yes", label: "Yes" }, { value: "no", label: "No" }];
+  if (type2 === "choice" && criteria && typeof criteria === "object" && !Array.isArray(criteria)) {
+    return Object.entries(criteria).map(([value, label]) => ({ value, label }));
+  }
+  if (type2 === "score" && Array.isArray(criteria))
+    return criteria.map((label, i) => ({ value: i + 1, label }));
+  return [];
+}
+function answerLabel(d, value) {
+  if (value === void 0)
+    return "no answer yet";
+  return answerOptions(d).find((o) => String(o.value) === String(value))?.label ?? String(value);
+}
+function assigneeFor(map2, d) {
+  if (d.assignee)
+    return d.assignee;
+  const { developer, stakeholder } = map2.control;
+  if (d.scope === "global")
+    return stakeholder ?? developer;
+  return controlFor(map2, d.scope).decides === "stakeholder" ? stakeholder ?? developer : developer;
+}
 
 // ../packages/core/dist/doctor.js
 function toolReadiness(map2, envIsSet, commandExists2) {
@@ -5202,7 +5232,7 @@ var FIELDS = {
   surfaces: ["id", "title", "what", "reach", "entry", "appears_in", "audiences", "owners", "deprecated"],
   features: ["id", "surface", "title", "what", "reach", "entry", "zones", "appears_in", "audiences", "owners", "deprecated"],
   zones: ["id", "title", "paths", "deps", "owners"],
-  decisions: ["id", "what", "why", "who", "when", "scope", "recorded_by", "said", "supersedes", "status"]
+  decisions: ["uid", "id", "title", "question", "scope", "assignee", "answer", "proposed", "supersedes"]
 };
 var V3_HINTS = {
   status: "v4 stores no work status: remove it, or set `deprecated: true`",
@@ -5210,9 +5240,13 @@ var V3_HINTS = {
   depends_on: "v4 drops feature dependencies: remove it",
   journey: "use `reach` for how a user gets there",
   why: "the map holds no reasons outside decisions: record a decision with who and when",
-  subjects: "use `scope`"
+  subjects: "use `scope`",
+  what: "decisions are questions now: use `title`, `question` and `answer` (see docs/SCHEMA.md)",
+  who: "use `answer.by`, or `proposed.by` for an agent",
+  when: "use `answer.at`"
 };
 var DATE = /^\d{4}-\d{2}-\d{2}$/;
+var UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 var isDate = (v) => typeof v === "string" && DATE.test(v) && !Number.isNaN(Date.parse(v));
 var isText = (v) => typeof v === "string" && v.trim() !== "";
 function validate(map2, options = {}) {
@@ -5334,7 +5368,6 @@ function validate(map2, options = {}) {
   const surfaceIds = collectIds(map2.surfaces);
   const featureIds = collectIds(map2.features);
   const zoneIds = collectIds(map2.zones);
-  collectIds(map2.decisions);
   const subjectError = (subject) => {
     const m = typeof subject === "string" ? subject.match(/^(surface|feature|zone):(.+)$/) : null;
     if (!m)
@@ -5410,55 +5443,104 @@ function validate(map2, options = {}) {
   }
   const control = map2.control;
   const globalOwner = control.stakeholder ?? control.developer;
-  const decisionsById = new Map(map2.decisions.map((d) => [d.data.id, d.data]));
+  const decisionsByUid = /* @__PURE__ */ new Map();
+  const displayIds = /* @__PURE__ */ new Map();
+  for (const { file, data: d } of map2.decisions) {
+    if (!isText(d.uid) || !UUID.test(d.uid))
+      err(file, "uid", "missing, or not a UUID");
+    else if (decisionsByUid.has(d.uid))
+      err(file, "uid", `duplicate uid "${d.uid}"`);
+    else
+      decisionsByUid.set(d.uid, d);
+    if (!isText(d.id) || !/^D-\d+$/.test(d.id))
+      err(file, "id", "missing, or not like D-12");
+    else if (displayIds.has(d.id))
+      err(file, "id", `duplicate id "${d.id}" (also in ${displayIds.get(d.id)}); renumber one, its uid keeps links working`);
+    else
+      displayIds.set(d.id, file);
+  }
   const replacedBy = /* @__PURE__ */ new Map();
   const isAgent = (id) => config.people?.some((p) => p.id === id && p.agent === true) ?? false;
+  const checkValue = (file, field, d, value) => {
+    const options2 = answerOptions(d);
+    if (options2.length && !options2.some((o) => String(o.value) === String(value))) {
+      err(file, field, `"${String(value)}" is not an answer to this question (expected one of: ${options2.map((o) => o.value).join(", ")})`);
+    }
+  };
   for (const { file, data: d } of map2.decisions) {
     checkFields("decisions", file, d);
-    if (d.status !== void 0 && d.status !== "proposed")
-      err(file, "status", 'the only status is "proposed"; leave it out for a decision a person made');
-    if (isAgent(d.who) && d.status !== "proposed")
-      err(file, "status", `${d.who} is an agent: an agent can only propose a decision (status: proposed) until a person confirms it`);
-    if (d.supersedes !== void 0) {
-      const prev = decisionsById.get(d.supersedes);
-      if (d.supersedes === d.id)
-        err(file, "supersedes", "a decision cannot replace itself");
-      else if (!prev)
-        err(file, "supersedes", `unknown decision "${d.supersedes}"`);
-      else if (replacedBy.has(d.supersedes))
-        err(file, "supersedes", `"${d.supersedes}" is already replaced by "${replacedBy.get(d.supersedes)}" (a chain cannot fork)`);
-      else {
-        replacedBy.set(d.supersedes, d.id);
-        if (isDate(prev.when) && isDate(d.when) && d.when < prev.when)
-          err(file, "when", `is before the decision it replaces (${prev.id}, ${prev.when})`);
+    if (!isText(d.title))
+      err(file, "title", "missing required field");
+    const q = d.question;
+    if (!q || typeof q !== "object")
+      err(file, "question", "missing: a decision is a question (type, instructions, criteria)");
+    else {
+      if (!QUESTION_TYPES.includes(q.type))
+        err(file, "question.type", `expected one of: ${QUESTION_TYPES.join(", ")}`);
+      if (!isText(q.instructions))
+        err(file, "question.instructions", "missing required field");
+      if (q.type === "choice" && (!q.criteria || typeof q.criteria !== "object" || Array.isArray(q.criteria) || Object.keys(q.criteria).length < 2)) {
+        err(file, "question.criteria", "a choice needs at least two options: option id \u2192 description");
       }
+      if (q.type === "score" && (!Array.isArray(q.criteria) || q.criteria.length < 2))
+        err(file, "question.criteria", "a score needs at least two levels, lowest first");
+      if (q.type === "noul" && q.criteria !== void 0 && typeof q.criteria !== "string")
+        err(file, "question.criteria", "for a yes/no question, criteria is optional text");
+      checkSte(file, "question.instructions", q.instructions);
     }
-    if (!isText(d.what))
-      err(file, "what", "missing required field");
-    checkPerson(file, "who", d.who);
-    if (!isDate(d.when))
-      err(file, "when", "missing or not a YYYY-MM-DD date");
-    checkPerson(file, "recorded_by", d.recorded_by, false);
     if (d.scope === "global") {
-      if (globalOwner && d.who !== globalOwner && d.status !== "proposed")
-        err(file, "who", `only the global owner (${globalOwner}) confirms global decisions`);
+      if (globalOwner && d.answer && d.answer.by !== globalOwner && d.answer.by !== "jev")
+        err(file, "answer.by", `only the global owner (${globalOwner}) answers global decisions`);
     } else {
       const e = d.scope === void 0 ? "missing required field" : subjectError(d.scope);
       if (e)
         err(file, "scope", e === "missing required field" ? e : `${e} (or use "global")`);
     }
-    if (d.said !== void 0 && (!isText(d.said?.lang) || !isText(d.said?.text)))
-      err(file, "said", "needs lang and text");
-    if (d.why !== void 0 && !isText(d.why))
-      err(file, "why", "must be text, or leave it out for a confirmation");
-    checkSte(file, "what", d.what);
-    checkSte(file, "why", d.why);
+    checkPerson(file, "assignee", d.assignee, false);
+    if (d.answer !== void 0) {
+      const a = d.answer;
+      if (a.by === "jev") {
+      } else if (isAgent(a.by))
+        err(file, "answer.by", `${a.by} is an agent: an agent can only propose an answer (proposed), never give one`);
+      else
+        checkPerson(file, "answer.by", a.by);
+      if (!isDate(a.at))
+        err(file, "answer.at", "missing or not a YYYY-MM-DD date");
+      checkValue(file, "answer.value", d, a.value);
+      checkPerson(file, "answer.recorded_by", a.recorded_by, false);
+      if (a.said !== void 0 && (!isText(a.said?.lang) || !isText(a.said?.text)))
+        err(file, "answer.said", "needs lang and text");
+      if (a.why !== void 0 && !isText(a.why))
+        err(file, "answer.why", "must be text, or leave it out");
+      checkSte(file, "answer.why", a.why);
+    }
+    if (d.proposed !== void 0) {
+      checkPerson(file, "proposed.by", d.proposed.by);
+      if (!isDate(d.proposed.at))
+        err(file, "proposed.at", "missing or not a YYYY-MM-DD date");
+      checkValue(file, "proposed.value", d, d.proposed.value);
+    }
+    if (d.supersedes !== void 0) {
+      const prev = decisionsByUid.get(d.supersedes);
+      if (d.supersedes === d.uid)
+        err(file, "supersedes", "a decision cannot replace itself");
+      else if (!prev)
+        err(file, "supersedes", `unknown decision uid "${d.supersedes}"`);
+      else if (replacedBy.has(d.supersedes))
+        err(file, "supersedes", `${prev.id} is already replaced by ${decisionsByUid.get(replacedBy.get(d.supersedes))?.id} (a chain cannot fork)`);
+      else {
+        replacedBy.set(d.supersedes, d.uid);
+        const before = prev.answer?.at, after = d.answer?.at;
+        if (isDate(before) && isDate(after) && after < before)
+          err(file, "answer.at", `is before the answer it replaces (${prev.id}, ${before})`);
+      }
+    }
   }
   for (const start of replacedBy.keys()) {
     const seen = /* @__PURE__ */ new Set();
     for (let id = start; id; id = replacedBy.get(id)) {
       if (seen.has(id)) {
-        errors.push(`decisions: the supersedes links loop through "${start}"`);
+        errors.push(`decisions: the supersedes links loop through ${decisionsByUid.get(start)?.id ?? start}`);
         break;
       }
       seen.add(id);
@@ -5689,12 +5771,16 @@ function alwaysAskSection(map2, items) {
 var toolLine = (t) => `- [${t.status}] ${t.name} (${t.kind}, ${t.mode}, ${t.who === "agents" ? "agents may use" : "developer only"}): ${t.reaches}.` + (t.status === "granted" && t.who === "agents" ? ` How: ${t.how}` : "");
 var step = (s) => "how" in s ? s.how : `none. Say so in the proof: ${s.missing}`;
 function decisionLine(map2, d) {
-  if (d.status === "proposed") {
-    return `- PROPOSED, not a rule yet: ${d.what}${d.why ? ` Why: ${d.why}` : ""} (proposed by ${personName(map2, d.who)}, ${d.when}, scope ${d.scope}). Ask the developer before you rely on it.`;
+  const head = `${d.id} ${d.title}`;
+  if (!d.answer) {
+    const who = personName(map2, assigneeFor(map2, d));
+    const label = d.proposed ? answerLabel(d, d.proposed.value) : "";
+    const proposal = d.proposed ? ` Proposed by ${personName(map2, d.proposed.by)}: ${label}${/[.!?]$/.test(label) ? "" : "."}` : "";
+    return `${head}: OPEN, waiting for ${who}. ${d.question.instructions}${proposal} Not a rule yet: ask the developer before you rely on it.`;
   }
-  const reason = d.why ? ` Why: ${d.why}` : ` Confirmed by ${personName(map2, d.who)} without a reason.`;
-  const replaces = d.supersedes ? ` Replaces ${d.supersedes}.` : "";
-  return `- ${d.what}${reason}${replaces} (${personName(map2, d.who)}, ${d.when}, scope ${d.scope})`;
+  const a = d.answer;
+  const why = a.why ? ` Why: ${a.why}` : "";
+  return `${head}: ${answerLabel(d, a.value)}${why} (${a.by === "jev" ? "Jev" : personName(map2, a.by)}, ${a.at})`;
 }
 function formatPack(map2, pack3) {
   const lines = [];
@@ -5735,8 +5821,12 @@ function formatPack(map2, pack3) {
   lines.push("", "## Tools", "Use only granted tools that agents may use. Never print secret values.");
   lines.push(...pack3.tools.length ? pack3.tools.map(toolLine) : ["- no tools in the catalog"]);
   lines.push("", "## Proof", `- Tests: ${step(pack3.proof.tests)}`, `- Preview: ${step(pack3.proof.preview)}`, `- Screenshots: ${step(pack3.proof.screenshots)}`);
+  const answered = pack3.decisions.filter((d) => d.answer);
+  const open = pack3.decisions.filter((d) => !d.answer);
   lines.push("", "## Decisions");
-  lines.push(...pack3.decisions.length ? pack3.decisions.map((d) => decisionLine(map2, d)) : ["no decision recorded"]);
+  lines.push(...answered.length ? answered.map((d) => `- ${decisionLine(map2, d)}`) : ["no decision recorded"]);
+  if (open.length)
+    lines.push("", "## Open questions", ...open.map((d) => `- ${decisionLine(map2, d)}`));
   return lines.join("\n");
 }
 function formatIndex(map2, idx) {
@@ -5782,15 +5872,19 @@ function formatCheck(map2, result) {
 }
 function formatDecisions(map2, current, chain) {
   if (chain) {
-    return [`# History of ${chain[chain.length - 1].id}`, ...chain.map((d, i) => `${i + 1}. [${d.id}] ${decisionLine(map2, d).slice(2)}`)].join("\n");
+    return [`# History of ${chain[chain.length - 1].id}`, ...chain.map((d, i) => `${i + 1}. ${decisionLine(map2, d)}`)].join("\n");
   }
   if (current.length === 0)
     return "no decision recorded";
-  const proposed = current.filter((d) => d.status === "proposed").length;
-  return [
-    `# Decisions (${current.length} current${proposed ? `, ${proposed} proposed and waiting for a person` : ""})`,
-    ...current.map((d) => `- [${d.id}]${decisionLine(map2, d).slice(1)}`)
-  ].join("\n");
+  const num = (d) => Number(/^D-(\d+)$/.exec(d.id)?.[1] ?? 0);
+  current = [...current].sort((a, b) => num(a) - num(b));
+  const answered = current.filter((d) => d.answer);
+  const open = current.filter((d) => !d.answer);
+  const lines = [`# Decisions (${answered.length} answered, ${open.length} open)`];
+  if (open.length)
+    lines.push("", "## Open questions", ...open.map((d) => `- ${decisionLine(map2, d)}`));
+  lines.push("", "## Answered", ...answered.length ? answered.map((d) => `- ${decisionLine(map2, d)}`) : ["none"]);
+  return lines.join("\n");
 }
 
 // ../packages/core/dist/agents.js
@@ -5814,7 +5908,7 @@ Before you start a task:
 
 Tools: \`.map/tools.yaml\` lists the tools. Use only tools with \`status: granted\` and \`who: agents\`. Run \`map doctor\` to see which tools are ready on this machine. In a fresh worktree, run the granted setup tool first. Never print, copy or write secret values. Refer to environment variables by name only.
 
-Decisions: \`.map/decisions/\` is a log of what people decided. Run \`map decisions\` for the current ones. Read the decisions in the pack before you change a behavior. Never edit a decision: add a new one with \`supersedes: <old id>\`. Never write a reason for a behavior that a person did not give. If the code cannot answer a question, ask the developer, and record the answer as a decision with who and when. To record a choice that you made yourself, add a decision with \`who: <your agent id in people>\` and \`status: proposed\`. A proposed decision is a question for a person, not a rule.
+Decisions: \`.map/decisions/\` is a log of questions and answers (ids like D-12). Run \`map decisions\` to see open questions and current answers. Read the decisions in the pack before you change a behavior: an answered decision is a rule; an open one is not. Never change an answer: add a new decision with \`supersedes: <old uid>\`. Never write a reason that a person did not give. If the code cannot answer a question, ask the developer; to record the question, add a decision with no \`answer\` (it goes to the person who decides that area). To suggest an answer yourself, set \`proposed\` with your agent id in people. Only a person (or Jev) gives an \`answer\`.
 
 Proof: every change that you finish must have a proof bundle. Run \`map proof <part>...\` to get the template. Put the bundle in the pull request description. Attach screenshots with \`gh pr create --attach\` or \`gh pr comment --attach\`. When proof is missing, say so and say why.
 
@@ -6007,8 +6101,9 @@ async function decisions(cwd, id) {
   const { map: map2 } = await load2(cwd);
   const log = reduceMapDecisions(map2);
   if (!id) return { map: map2, current: log.current };
-  if (!log.byId.has(id)) throw new Error(`Not found: decision ${id}. Run \`map decisions\` to list them.`);
-  return { map: map2, current: log.current, chain: decisionChain(log, id) };
+  const found = findDecision(log, id);
+  if (!found) throw new Error(`Not found: decision ${id}. Run \`map decisions\` to list them.`);
+  return { map: map2, current: log.current, chain: decisionChain(log, found.uid) };
 }
 function commandExists(name) {
   try {
@@ -6038,7 +6133,7 @@ Usage:
                                      With no target: every part and zone, one line each
   map check <file>... [--json]       Before a change: GO, ASK (stop and ask the developer) or REFUSE
   map doctor [--json]                Which catalog tools are ready on this machine (never prints values)
-  map decisions [id] [--json]        Current decisions (the head of each chain), or one decision's history
+  map decisions [D-n] [--json]       Open questions and current answers (the head of each chain), or one decision's history
   map proof [target]... [--commit <sha>]
                                      A proof bundle template for a change to these parts (none: a map-only change)
   map agents [--write] [--file <path>] [--cli <command>]

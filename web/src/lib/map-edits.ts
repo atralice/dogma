@@ -13,8 +13,11 @@ export type MapEdit =
   /** `decides: null` removes the node's own critical mark. */
   | { type: 'mark'; key: string; title: string; from: Decider | null; decides: Decider | null }
   | { type: 'always-ask'; text: string }
-  /** A person confirms or rejects a decision an agent proposed. */
-  | { type: 'decision'; id: string; what: string; verdict: 'confirm' | 'reject'; why?: string }
+  /**
+   * A person answers an open question, or (`change`) replaces an existing answer with a new decision
+   * that supersedes it. `value` is `yes`/`no`, an option id, or a level.
+   */
+  | { type: 'answer'; uid: string; id: string; title: string; value: string | number; label: string; why?: string; change?: boolean }
   /** The developer grants or revokes a catalog tool. */
   | { type: 'tool'; id: string; name: string; verdict: 'grant' | 'revoke' };
 
@@ -26,7 +29,7 @@ export interface EditActor {
 }
 
 const identity = (e: MapEdit) =>
-  e.type === 'set' ? `set:${e.key}:${e.field}` : e.type === 'mark' ? `mark:${e.key}` : e.type === 'decision' ? `decision:${e.id}` : e.type === 'tool' ? `tool:${e.id}` : `ask:${e.text}`;
+  e.type === 'set' ? `set:${e.key}:${e.field}` : e.type === 'mark' ? `mark:${e.key}` : e.type === 'answer' ? `answer:${e.uid}` : e.type === 'tool' ? `tool:${e.id}` : `ask:${e.text}`;
 
 /** Adds `edit`, replacing an earlier edit of the same thing. An edit back to the original value cancels it. */
 export function addEdit(edits: readonly MapEdit[], edit: MapEdit): MapEdit[] {
@@ -56,10 +59,13 @@ function describe(e: MapEdit, who: string): string {
       ? `In .map/tools.yaml, grant the tool ${e.id} (${quote(e.name)}): set status: granted, and add granted_by and granted_at for the person below.`
       : `In .map/tools.yaml, revoke the tool ${e.id} (${quote(e.name)}): set status: missing, and remove granted_by and granted_at.`;
   }
-  if (e.type === 'decision') {
-    if (e.verdict === 'reject') return `Delete the proposed decision ${e.id} (${quote(e.what)}). ${who} rejected it. It never was a decision.`;
-    const reason = e.why ? ` Their reason, in their words: ${quoteEnd(e.why)}` : ' They gave no reason, so leave out why.';
-    return `Confirm the proposed decision ${e.id} (${quote(e.what)}): add a new decision that supersedes it, with the same what and scope, who: the person below, no status.${reason}`;
+  if (e.type === 'answer') {
+    const value = typeof e.value === 'number' ? String(e.value) : `"${e.value}"`;
+    const reason = e.why ? `, and why: ${quote(e.why)} (their words)` : ' (they gave no reason, so leave out why)';
+    if (e.change) {
+      return `Change the answer to ${e.id} (${quote(e.title)}) to ${quoteEnd(e.label)} Do not edit ${e.id}: add a new file .map/decisions/<new UUID>.yaml with the next free D-number, the same title, question and scope, supersedes: ${e.uid}, and answer value ${value}, by and at for the person below${reason}.`;
+    }
+    return `Answer ${e.id} (${quote(e.title)}) with ${quoteEnd(e.label)} In .map/decisions/${e.uid}.yaml, add answer with value ${value}, by and at for the person below${reason}. Keep any proposed answer as it is.`;
   }
   const target = `${e.key} (${quote(e.title)})`;
   if (e.type === 'mark') {
@@ -86,7 +92,7 @@ export function buildEditPrompt(repo: string, edits: readonly MapEdit[], actor: 
   ];
   if (control) {
     if (actor?.personId) {
-      lines.push(`Record the control changes and decisions with by (or who): ${actor.personId} and at (or when): ${date}. ${actor.name} made these calls in the web app.`);
+      lines.push(`Record the control changes and answers with by: ${actor.personId} and at: ${date}. ${actor.name} made these calls in the web app.`);
     } else {
       const named = actor ? `${actor.name}${actor.login ? ` (GitHub @${actor.login})` : ''}` : 'an unknown person';
       lines.push(

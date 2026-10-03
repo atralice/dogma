@@ -1,7 +1,0 @@
-id: feature-marks-apply-to-entry
-what: map check applies a feature's critical mark only to files under its entry. Zone marks apply to every file in the zone.
-why: Zones are shared by many features. If feature marks covered whole zones, almost every edit would stop and ask.
-who: claude
-when: 2026-10-03
-scope: feature:map-check
-status: proposed

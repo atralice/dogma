@@ -1,0 +1,15 @@
+uid: 1ae7e8ab-fc01-48e6-8cc1-97db180acfc5
+id: D-13
+title: What a feature mark covers
+question:
+  type: choice
+  instructions: Which files does a feature's critical mark cover in map check?
+  criteria:
+    entry: Only files under its entry. A zone mark covers every file in its zone.
+    zones: Every file in the feature's zones.
+scope: feature:map-check
+proposed:
+  value: entry
+  by: claude
+  at: "2026-10-03"
+  why: Zones are shared by many features. If feature marks covered whole zones, almost every edit would stop and ask.

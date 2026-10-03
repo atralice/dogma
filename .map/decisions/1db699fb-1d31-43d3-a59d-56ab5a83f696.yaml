@@ -1,0 +1,12 @@
+uid: 1db699fb-1d31-43d3-a59d-56ab5a83f696
+id: D-12
+title: CLI bundle committed
+question:
+  type: noul
+  instructions: Does the CLI ship as one committed file with core bundled in, and does CI fail when that file is out of date?
+scope: zone:cli
+proposed:
+  value: "yes"
+  by: claude
+  at: "2026-10-03"
+  why: npx from GitHub must run with no build step and no install of the monorepo.

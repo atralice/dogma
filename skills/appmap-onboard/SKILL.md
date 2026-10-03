@@ -102,7 +102,21 @@ paths: [src/lib/payments/**]
 deps: [db]
 ```
 
-**Decisions** go in `.map/decisions/<id>.yaml`: `what`, `why` (only a reason a person gave), `who` (a person id), `when` (YYYY-MM-DD), `scope` (`global`, `surface:<id>`, `feature:<id>` or `zone:<id>`). A new decision never edits an old one: it has `supersedes: <old id>`. Onboarding records no decision unless the developer states one. A choice that you make yourself is a decision with `who: <your agent id>` and `status: proposed`; add yourself to `people` with `agent: true`.
+**Decisions** are questions with answers, in `.map/decisions/<uid>.yaml` (the file is named by a UUID; people use the `id`, like `D-12`):
+
+```yaml
+uid: 3f2b9c1e-…                      # a new UUID; never changes
+id: D-12                             # the next free number
+title: Grace period for fees         # a short name
+question:
+  type: choice                       # noul (yes/no) | choice | score
+  instructions: How long does a membership stay active after its fee is due?
+  criteria: { five-days: Five days., none: No grace period. }   # choice: option → text; score: levels, lowest first
+scope: zone:payments                 # global | surface:<id> | feature:<id> | zone:<id>
+answer: { value: five-days, by: agos, at: 2026-10-05, why: "…only what the person said…" }
+```
+
+Onboarding records no decision unless the developer states one. A question nobody has answered yet has no `answer`; it waits for the person who decides that area (or `assignee`). To suggest an answer yourself, set `proposed: { value, by: <your agent id>, at }` and add yourself to `people` with `agent: true`.
 
 The map stores no work status. Do not add `status`. A feature is present in the code, or it is `deprecated: true`. Do not add features that are not in the code yet.
 

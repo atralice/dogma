@@ -1,6 +1,0 @@
-id: zone-not-region
-what: The map calls an area of the code a zone, not a region.
-why: People confused "region" with cloud regions.
-who: antonio
-when: 2026-09-21
-scope: global

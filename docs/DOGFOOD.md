@@ -49,9 +49,11 @@ Each finding names what went wrong, how it showed up, and the fix.
 26. **One test command was not enough.** This repo has three suites. Fix: `proof.tests` takes a command or a list.
 27. **One critical zone made 16 of 20 features look critical.** Both runs saw it. Fix: the index says `[uses critical zone: core]` instead of `[critical]`, and the Map canvas puts ▲ on parts marked themselves and on the kept zone, not on every feature that uses it. The panel still says it is critical and why.
 
+28. **The decision list was too much text and hard to follow.** Antonio's first look: no ids, and no structure. Fix: a decision is now a question with an answer, in the TypeSafe Jev shape (yes/no, choice or score). It has a D-number for people and a uid for links. It is assigned to the person who decides its area. The page groups decisions like the Map (by surface, app or audience, plus whole app and code areas) and shows one line each; the full question, options, reasons and history open on click. "Waiting for you" lists the signed-in person's open questions. Reject is gone: you answer the question, and an agent's suggestion is only pre-selected. Jev-ready: `answer.by: jev` with probabilities is valid, but nothing calls Jev yet.
+
 ## Open items
 
-- Antonio to confirm or reject the 4 proposed decisions on the Decisions page.
+- Antonio to answer D-12 to D-15 (Claude's suggestions) on the Decisions page.
 - Antonio to grant or keep missing: Railway MCP plugin, StyleX skill. (He granted the local preview and worktree setup from the live Control page.)
 - Every `npx github:` run warns `EBADENGINE` because the root package pins `node: 22.x`. Loosening it may change the Node version Railway picks, so it is left for Antonio.
 - Owner avatars show initials from a GitHub-login rule ("AN"); the `ui/` cleanup task fixes it.

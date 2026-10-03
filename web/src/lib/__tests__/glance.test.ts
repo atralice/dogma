@@ -1,7 +1,18 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert';
 import type { AppMap, Control, Decision, Feature, Surface, Zone } from '@appmap/core';
-import { buildGlance, buildSurfaceView, buildFeatureView, buildZoneView, buildControlView } from '../glance';
+import { buildDecisionsView, buildGlance, buildSurfaceView, buildFeatureView, buildZoneView, buildControlView } from '../glance';
+
+/** A yes/no decision; `answer` adds an answer by `by` on `at`. */
+const dq = (n: number, scope: string, extra: Partial<Decision> = {}): Decision => ({
+  uid: `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`,
+  id: `D-${n}`,
+  title: `Decision ${n}`,
+  question: { type: 'noul', instructions: `Is ${n} on?` },
+  scope,
+  ...extra,
+});
+
 
 const makeMap = (partial: Partial<AppMap> = {}): AppMap => ({
   config: {
@@ -85,7 +96,7 @@ describe('buildGlance', () => {
       stakeholder: 'agos',
       critical: [mark('surface:a'), mark('zone:api', 'off-limits'), mark('feature:gone')],
     };
-    const decisions: Decision[] = [{ id: 'd1', what: 'Prices are in cents.', who: 'agos', when: '2026-10-05', scope: 'global' }];
+    const decisions: Decision[] = [dq(1, 'global', { answer: { value: 'yes', by: 'agos', at: '2026-10-05' } })];
     const map = makeMap({
       surfaces: files('surfaces', [createSurface('a')]),
       features: files('features', [createFeature('1', 'a'), createFeature('gone', 'a', 'gone', { deprecated: true })]),
@@ -181,10 +192,10 @@ describe('buildFeatureView', () => {
 
   test('shows decisions scoped to the feature, its surface or its zones', () => {
     const decisions: Decision[] = [
-      { id: 'd1', what: 'Refunds go to the card.', why: 'Fewer support tickets.', who: 'agos', when: '2026-10-05', scope: 'feature:1' },
-      { id: 'd2', what: 'Amounts are in cents.', who: 'agos', when: '2026-10-06', scope: 'zone:api', recorded_by: 'toni' },
-      { id: 'd3', what: 'Other feature.', who: 'agos', when: '2026-10-06', scope: 'feature:2' },
-      { id: 'd4', what: 'App-wide.', who: 'agos', when: '2026-10-06', scope: 'global' },
+      dq(1, 'feature:1', { answer: { value: 'yes', by: 'agos', at: '2026-10-05', why: 'Fewer support tickets.' } }),
+      dq(2, 'zone:api', { answer: { value: 'no', by: 'agos', at: '2026-10-06', recorded_by: 'toni' } }),
+      dq(3, 'feature:2', { answer: { value: 'yes', by: 'agos', at: '2026-10-06' } }),
+      dq(4, 'global', { answer: { value: 'yes', by: 'agos', at: '2026-10-06' } }),
     ];
     const map = makeMap({
       surfaces: files('surfaces', [createSurface('a')]),
@@ -193,11 +204,11 @@ describe('buildFeatureView', () => {
       decisions: files('decisions', decisions),
     });
     const view = buildFeatureView(map, '1')!;
-    assert.deepStrictEqual(view.decisions.map(d => d.id), ['d1', 'd2']);
-    assert.strictEqual(view.decisions[0].why, 'Fewer support tickets.');
-    assert.strictEqual(view.decisions[0].byline, 'Decided by Agos on 2026-10-05');
-    // No reason: a confirmation.
-    assert.strictEqual(view.decisions[1].byline, 'Confirmed by Agos on 2026-10-06, recorded by Toni');
+    assert.deepStrictEqual(view.decisions.map(d => d.id), ['D-1', 'D-2']);
+    assert.strictEqual(view.decisions[0].answer?.why, 'Fewer support tickets.');
+    assert.strictEqual(view.decisions[0].answer?.label, 'Yes');
+    assert.strictEqual(view.decisions[1].answer?.label, 'No');
+    assert.strictEqual(view.decisions[1].answer?.byline, 'Agos on 2026-10-06, recorded by Toni');
   });
 });
 
@@ -271,5 +282,45 @@ describe('buildControlView', () => {
     assert.deepStrictEqual(view.critical, []);
     assert.ok(view.toolGroups.every(g => g.tools.length === 0));
     assert.ok(view.alwaysAsk.every(a => a.isDefault));
+  });
+});
+
+describe('buildDecisionsView', () => {
+  test('groups decisions like the map, with states, labels and default assignees', () => {
+    const map = makeMap({
+      config: {
+        schema_version: 4,
+        name: 'bloc',
+        people: [{ id: 'toni', name: 'Toni' }, { id: 'agos', name: 'Agos' }, { id: 'bot', name: 'Bot', agent: true }],
+        apps: [{ id: 'web', title: 'Web app' }],
+        audiences: [{ id: 'trainer', title: 'Trainers' }],
+      },
+      surfaces: files('surfaces', [createSurface('a', 'Trainer', { appears_in: ['web'], audiences: ['trainer'] })]),
+      features: files('features', [createFeature('1', 'a', 'Payments', { zones: ['api'] })]),
+      zones: files('zones', [createZone('api', 'API Service')]),
+      control: { developer: 'toni', stakeholder: 'agos', critical: [mark('feature:1')] },
+      decisions: files('decisions', [
+        dq(1, 'global', { answer: { value: 'yes', by: 'agos', at: '2026-10-05' } }),
+        dq(2, 'feature:1', {
+          question: { type: 'choice', instructions: 'Which grace period?', criteria: { five: 'Five days.', none: 'No grace.' } },
+          proposed: { value: 'five', by: 'bot', at: '2026-10-05' },
+        }),
+        dq(3, 'zone:api'),
+      ]),
+    });
+    const view = buildDecisionsView(map);
+    assert.deepStrictEqual(view.all.map(d => [d.id, d.state, d.assignee?.name]), [
+      ['D-1', 'answered', 'Agos'],
+      ['D-2', 'proposed', 'Agos'],
+      ['D-3', 'open', 'Toni'],
+    ]);
+    assert.strictEqual(view.all[1].proposed?.label, 'Five days.');
+    assert.deepStrictEqual(view.groups.product.map(g => [g.title, g.decisions.map(d => d.id)]), [
+      ['Whole app', ['D-1']],
+      ['Trainer', ['D-2']],
+      ['Code: API Service', ['D-3']],
+    ]);
+    assert.deepStrictEqual(view.groups.app.map(g => g.title), ['Whole app', 'Web app', 'Code: API Service']);
+    assert.deepStrictEqual(view.groups.audience.map(g => g.title), ['Whole app', 'Trainers', 'Code: API Service']);
   });
 });

@@ -1,6 +1,0 @@
-id: storage-text-sot
-what: The map is text files under .map/ in the product repository.
-why: Every change has a commit and a review. Any agent can read the files without network access or credentials. Map changes go in the same pull request as the code.
-who: antonio
-when: 2026-09-21
-scope: global

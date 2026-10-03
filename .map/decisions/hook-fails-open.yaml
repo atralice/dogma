@@ -1,7 +1,0 @@
-id: hook-fails-open
-what: The control hook allows the edit when the map cannot load, or when the file is outside a mapped repo.
-why: A broken map must not block every edit. map validate in CI catches the broken map.
-who: claude
-when: 2026-10-03
-scope: feature:control-hook
-status: proposed

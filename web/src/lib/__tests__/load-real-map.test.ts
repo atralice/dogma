@@ -98,7 +98,8 @@ describe('Load real appmap repo', () => {
       const idsOnDisk = (dir: string) =>
         readdirSync(join(mapDir, dir)).filter(f => /\.ya?ml$/.test(f)).map(f => f.replace(/\.ya?ml$/, '')).sort();
       for (const kind of ['surfaces', 'features', 'zones', 'decisions'] as const) {
-        const loaded = map[kind].map((item: { data: { id: string } }) => item.data.id).sort();
+        // Decision files are named by uid; everything else by id.
+        const loaded = map[kind].map((item: { data: { id: string; uid?: string } }) => (kind === 'decisions' ? item.data.uid : item.data.id)).sort();
         assert.deepStrictEqual(loaded, idsOnDisk(kind), `${kind} should match .map/${kind}/`);
       }
       assert.deepStrictEqual(map.errors, [], 'the real map should load without errors');

@@ -14,6 +14,7 @@ import {
   DEFAULT_CLI,
   reduceMapDecisions,
   decisionChain,
+  findDecision,
   toolReadiness
 } from '@appmap/core';
 import type { AppMap, CheckResult, Decision, MapIndex, Pack, ToolReadiness, ValidationResult } from '@appmap/core';
@@ -157,8 +158,9 @@ export async function decisions(cwd: string, id: string | null): Promise<{ map: 
   const { map } = await load(cwd);
   const log = reduceMapDecisions(map);
   if (!id) return { map, current: log.current };
-  if (!log.byId.has(id)) throw new Error(`Not found: decision ${id}. Run \`map decisions\` to list them.`);
-  return { map, current: log.current, chain: decisionChain(log, id) };
+  const found = findDecision(log, id);
+  if (!found) throw new Error(`Not found: decision ${id}. Run \`map decisions\` to list them.`);
+  return { map, current: log.current, chain: decisionChain(log, found.uid) };
 }
 
 function commandExists(name: string): boolean {

@@ -24,6 +24,7 @@ import { buildEditPrompt, type EditActor, type MapEdit } from '@/lib/map-edits';
 import { usePendingEdits } from '../usePendingEdits';
 import { Owners } from '../Owners';
 import { InlineText } from '../InlineText';
+import { DecisionItem } from '../DecisionItem';
 import { AddAlwaysAsk, EditForm, PendingChanges } from './MapEdits';
 
 interface Props {
@@ -53,14 +54,9 @@ const VIEW_IDS = MAP_VIEWS.map((v) => v.id);
 function Decisions({ decisions }: { decisions: DecisionView[] }) {
   if (decisions.length === 0) return <Text tone="muted">No decision recorded</Text>;
   return (
-    <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
+    <div>
       {decisions.map((d) => (
-        <div key={d.id} style={d.proposed ? { opacity: 0.8 } : undefined}>
-          {d.proposed && <Text variant="small" tone="accent" as="p">Proposed, waiting for a person</Text>}
-          <Text>{d.what}</Text>
-          {d.why && <Text variant="small" tone="muted" as="p">Why: {d.why}</Text>}
-          <Text variant="small" tone="faint" as="p">{d.byline}</Text>
-        </div>
+        <DecisionItem key={d.uid} d={d} showScope={false} />
       ))}
     </div>
   );

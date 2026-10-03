@@ -32,7 +32,7 @@ test('edits - the prompt lists each change and records who made control calls', 
   assert.ok(prompt.includes('3. zone:billing ("Billing"): mark it critical; the stakeholder decides.'));
   assert.ok(prompt.includes('4. zone:admin ("Admin"): remove its critical mark.'));
   assert.ok(prompt.includes('5. Add an always-ask item: "Changes to what members see on the workout screen."'));
-  assert.ok(prompt.includes('Record the control changes and decisions with by (or who): agos and at (or when): 2026-10-03.'));
+  assert.ok(prompt.includes('Record the control changes and answers with by: agos and at: 2026-10-03.'));
   assert.ok(prompt.includes('Run `map validate`'));
 });
 
@@ -48,23 +48,26 @@ test('edits - harness links carry the repo and the encoded prompt', () => {
   assert.equal(claudeDesktopLink('x y'), 'claude://code/new?q=x%20y');
 });
 
-test('edits - confirming or rejecting a proposed decision', () => {
+test('edits - answering an open question, and changing an answer with a new decision', () => {
   const actor = { personId: 'antonio', name: 'Antonio', login: 'atralice' };
-  const confirm = buildEditPrompt('a/b', [{ type: 'decision', id: 'hook-fails-open', what: 'The hook allows the edit.', verdict: 'confirm', why: 'Never block on a broken map.' }], actor, '2026-10-04');
-  assert.ok(confirm.includes('Confirm the proposed decision hook-fails-open ("The hook allows the edit."): add a new decision that supersedes it'));
-  assert.ok(confirm.includes('Their reason, in their words: "Never block on a broken map."'));
-  assert.ok(confirm.includes('by (or who): antonio'));
-  const noReason = buildEditPrompt('a/b', [{ type: 'decision', id: 'x', what: 'X.', verdict: 'confirm' }], actor, '2026-10-04');
-  assert.ok(noReason.includes('They gave no reason, so leave out why.'));
-  const reject = buildEditPrompt('a/b', [{ type: 'decision', id: 'x', what: 'X.', verdict: 'reject' }], actor, '2026-10-04');
-  assert.ok(reject.includes('Delete the proposed decision x ("X."). Antonio rejected it.'));
+  const uid = '0e1d2c3b-0000-4000-8000-000000000015';
+  const answer = buildEditPrompt('a/b', [{ type: 'answer', uid, id: 'D-15', title: 'Hook when the map is broken', value: 'allow', label: 'Allow the edit.', why: 'Never block on a broken map.' }], actor, '2026-10-04');
+  assert.ok(answer.includes('Answer D-15 ("Hook when the map is broken") with "Allow the edit."'));
+  assert.ok(answer.includes(`In .map/decisions/${uid}.yaml, add answer with value "allow"`));
+  assert.ok(answer.includes('why: "Never block on a broken map." (their words)'));
+  assert.ok(answer.includes('Record the control changes and answers with by: antonio and at: 2026-10-04.'));
+  const noReason = buildEditPrompt('a/b', [{ type: 'answer', uid, id: 'D-15', title: 'T', value: 2, label: 'Medium' }], actor, '2026-10-04');
+  assert.ok(noReason.includes('value 2,') && noReason.includes('they gave no reason, so leave out why'));
+  const change = buildEditPrompt('a/b', [{ type: 'answer', uid, id: 'D-6', title: 'Where proof goes', value: 'pr-branch', label: 'Committed on the branch.', change: true }], actor, '2026-10-04');
+  assert.ok(change.includes('Do not edit D-6: add a new file .map/decisions/<new UUID>.yaml with the next free D-number'));
+  assert.ok(change.includes(`supersedes: ${uid}`));
 });
 
 test('edits - granting and revoking a tool records who did it', () => {
   const actor = { personId: 'antonio', name: 'Antonio', login: 'atralice' };
   const grant = buildEditPrompt('a/b', [{ type: 'tool', id: 'worktree-init', name: 'Worktree setup', verdict: 'grant' }], actor, '2026-10-04');
   assert.ok(grant.includes('grant the tool worktree-init ("Worktree setup"): set status: granted, and add granted_by and granted_at'));
-  assert.ok(grant.includes('by (or who): antonio and at (or when): 2026-10-04'));
+  assert.ok(grant.includes('by: antonio and at: 2026-10-04'));
   const revoke = buildEditPrompt('a/b', [{ type: 'tool', id: 'railway', name: 'Railway', verdict: 'revoke' }], actor, '2026-10-04');
   assert.ok(revoke.includes('revoke the tool railway ("Railway"): set status: missing'));
 });

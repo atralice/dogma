@@ -1,7 +1,0 @@
-id: map-views
-what: The map has more than one view. It shows features by surface, by the app they appear in, and by the audience that sees them.
-why: A list of features under surfaces is too plain to show how the app is built.
-who: antonio
-when: 2026-10-03
-recorded_by: claude
-scope: feature:map-browser

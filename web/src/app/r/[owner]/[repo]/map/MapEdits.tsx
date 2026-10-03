@@ -173,7 +173,7 @@ const EDIT_TEXT: Record<string, string> = { title: 'Title', what: 'What', reach:
 function editLabel(e: MapEdit): string {
   if (e.type === 'always-ask') return `Always ask: ${e.text}`;
   if (e.type === 'tool') return `${e.verdict === 'grant' ? 'Grant' : 'Revoke'} tool: ${e.name}`;
-  if (e.type === 'decision') return `${e.verdict === 'confirm' ? 'Confirm' : 'Reject'} decision: ${e.what}`;
+  if (e.type === 'answer') return `${e.change ? 'Change' : 'Answer'} ${e.id}: ${e.label}`;
   if (e.type === 'mark') return `${e.title}: ${e.decides ? CONTROL_OPTIONS.find(o => o.value === e.decides)!.label : 'remove critical mark'}`;
   return `${e.title}: ${EDIT_TEXT[e.field]} → ${e.to}`;
 }

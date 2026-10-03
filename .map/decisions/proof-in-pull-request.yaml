@@ -1,8 +1,0 @@
-id: proof-in-pull-request
-what: A proof bundle goes in the pull request description. Screenshots are attached to the pull request with gh --attach.
-why: The GitHub CLI can upload screenshots to a pull request.
-who: antonio
-when: 2026-10-03
-recorded_by: claude
-scope: global
-said: { lang: en, text: "I think its possible to update screenshots to github via their cli tool." }

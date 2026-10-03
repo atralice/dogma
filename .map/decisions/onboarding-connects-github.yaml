@@ -1,7 +1,0 @@
-id: onboarding-connects-github
-what: Developer onboarding includes the install of the AppMap GitHub App on the repo, with read access only.
-who: antonio
-when: 2026-10-03
-recorded_by: claude
-scope: feature:onboard-skill
-said: { lang: en, text: "maybe part of the developer on-boarding process is to install that, and give github permissions." }

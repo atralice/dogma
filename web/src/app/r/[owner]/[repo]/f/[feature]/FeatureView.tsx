@@ -20,6 +20,7 @@ import {
 import type { FeatureView as FeatureViewType } from '@/lib/glance';
 import { packFeature } from '@/lib/actions';
 import { Owners } from '../../Owners';
+import { DecisionItem } from '../../DecisionItem';
 
 interface Props {
   owner: string;
@@ -136,64 +137,11 @@ export default function FeatureView({ owner, repo, feature, appName }: Props) {
         <Panel>
           <PanelHeader title="Decisions" meta={feature.decisions.length} />
           <PanelBody>
-            <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-              {feature.decisions.map((decision) => (
-                <div key={decision.id}>
-                  <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'start', gap: '12px', marginBottom: '8px' }}>
-                    <Text as="div" variant="body" style={{ fontWeight: 600 }}>
-                      {decision.what}
-                    </Text>
-                    {decision.scope !== `feature:${feature.id}` && <SubjectId subject={decision.scope} />}
-                  </div>
-                  <div style={{ display: 'grid', gap: '8px' }}>
-                    {decision.why && (
-                      <div>
-                        <Text as="span" variant="small" tone="muted">Why: </Text>
-                        <Text as="span" variant="small">{decision.why}</Text>
-                      </div>
-                    )}
-                    {decision.said && (
-                      <Text as="div" variant="small" tone="muted" lang={decision.said.lang}>
-                        “{decision.said.text}”
-                      </Text>
-                    )}
-                    <Text as="div" variant="small" tone="faint">{decision.byline}</Text>
-                  </div>
-                </div>
-              ))}
-            </div>
+            {feature.decisions.map((d) => (
+              <DecisionItem key={d.uid} d={d} />
+            ))}
           </PanelBody>
         </Panel>
-      )}
-
-      {/* Pack Modal */}
-      {packOpen && packData && (
-        <Modal
-          open={packOpen}
-          onClose={() => setPackOpen(false)}
-          title="Agent Pack"
-          style={{ maxWidth: '800px', width: '90vw' }}
-        >
-          <div style={{ padding: '24px' }}>
-            <div style={{ display: 'flex', gap: '8px', marginBottom: '16px' }}>
-              <Button 
-                size="sm" 
-                onClick={() => navigator.clipboard.writeText(packData.markdown)}
-              >
-                Copy markdown
-              </Button>
-              <Button 
-                size="sm" 
-                onClick={() => navigator.clipboard.writeText(JSON.stringify(packData.json, null, 2))}
-              >
-                Copy JSON
-              </Button>
-            </div>
-            <CodeBlock prompt={null} style={{ maxHeight: '500px', overflow: 'auto' }}>
-              {packData.markdown}
-            </CodeBlock>
-          </div>
-        </Modal>
       )}
     </main>
   );

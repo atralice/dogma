@@ -46,7 +46,8 @@ export async function loadMap(fs: VirtualFS, basePath: string = ''): Promise<App
     loadYamlDir<Surface>(fs, at('surfaces'), 'surfaces'),
     loadYamlDir<Feature>(fs, at('features'), 'features'),
     loadYamlDir<Zone>(fs, at('zones'), 'zones'),
-    loadYamlDir<Decision>(fs, at('decisions'), 'decisions'),
+    // Decision files are named by uid, so a decision can be renumbered without renaming its file.
+    loadYamlDir<Decision>(fs, at('decisions'), 'decisions', 'uid'),
     loadObjectFile<Control>(fs, at('control.yaml'), 'control.yaml'),
     loadObjectFile<ToolCatalog>(fs, at('tools.yaml'), 'tools.yaml'),
   ]);
@@ -74,7 +75,7 @@ export async function loadMap(fs: VirtualFS, basePath: string = ''): Promise<App
 
 type Loaded<T> = { items: T[]; errors: LoadError[] };
 
-async function loadYamlDir<T extends { id: string }>(fs: VirtualFS, dir: string, subdir: string): Promise<Loaded<LoadedFile<T>>> {
+async function loadYamlDir<T extends object>(fs: VirtualFS, dir: string, subdir: string, key: 'id' | 'uid' = 'id'): Promise<Loaded<LoadedFile<T>>> {
   const files = (await fs.readDir(dir)).filter(f => /\.ya?ml$/.test(f)).sort();
   const results = await Promise.all(
     files.map(async (file): Promise<Loaded<LoadedFile<T>>> => {
@@ -86,9 +87,10 @@ async function loadYamlDir<T extends { id: string }>(fs: VirtualFS, dir: string,
           return { items: [], errors: [{ file: relPath, error: 'empty or invalid YAML', fatal: true }] };
         }
         const expectedId = file.replace(/\.ya?ml$/, '');
+        const value = (data as Record<string, unknown>)[key];
         const errors: LoadError[] =
-          data.id && data.id !== expectedId
-            ? [{ file: relPath, error: `id "${data.id}" does not match filename "${expectedId}"`, fatal: false }]
+          value && value !== expectedId
+            ? [{ file: relPath, error: `${key} "${String(value)}" does not match filename "${expectedId}"`, fatal: false }]
             : [];
         return { items: [{ file: relPath, data }], errors };
       } catch (error) {
