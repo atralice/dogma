@@ -12,11 +12,11 @@ export default async function SurfacePage({
   params: Promise<{ owner: string; repo: string; surface: string }> 
 }) {
   const { owner, repo, surface: surfaceId } = await params;
-  const { map, otherBranch } = await loadRepoView(owner, repo);
+  const { map, branchView } = await loadRepoView(owner, repo);
 
   const status = mapStatus(map);
   if (status.kind !== 'ok') {
-    return <MapStatusScreen owner={owner} repo={repo} status={status} config={map.config} branch={otherBranch} />;
+    return <MapStatusScreen owner={owner} repo={repo} status={status} config={map.config} branch={branchView} />;
   }
 
   const surfaceView = buildSurfaceView(map, surfaceId);
@@ -26,7 +26,7 @@ export default async function SurfacePage({
 
   return (
     <div>
-      <RepoHeader owner={owner} repo={repo} config={map.config} branch={otherBranch} />
+      <RepoHeader owner={owner} repo={repo} config={map.config} branch={branchView} />
       <SurfaceView owner={owner} repo={repo} surface={surfaceView} appName={map.config.name} />
     </div>
   );
