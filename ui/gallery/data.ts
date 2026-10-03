@@ -1,6 +1,6 @@
 // Dogfood data: AppMap-on-AppMap, from the repo's own .map/ (Sep 2026).
 // Commit counts come from git history; coverage and pack sizes are illustrative until those exist.
-import type { CriticalityLevel, FeatureStatus, SurfaceStatus } from '../src/index.js';
+import type { CriticalityLevel, FeatureStatus, PersonData, SurfaceStatus } from '../src/index.js';
 
 export interface FeatureRow {
   id: string;
@@ -43,3 +43,33 @@ export const packSegments = [
   { label: 'zones+paths', tokens: 710 },
   { label: 'owners+crit', tokens: 240 },
 ];
+
+// Schema v4 (Oct 2026), from .map/appmap.yaml and .map/decisions/. Agos is the stakeholder from docs/SCHEMA.md's example.
+export const people: PersonData[] = [
+  { id: 'antonio', name: 'Antonio Tralice', role: 'Developer and product owner' },
+  { id: 'claude', name: 'Claude', role: 'Coding agent', agent: true },
+  { id: 'agos', name: 'Agos', role: 'Stakeholder' },
+];
+
+export const apps = [
+  { id: 'cli', title: 'CLI' },
+  { id: 'web', title: 'Web' },
+  { id: 'agent', title: 'Agent' },
+  { id: 'gallery', title: 'Gallery' },
+];
+
+/** D-6 from docs/SCHEMA.md: a choice question, with Claude's suggestion. */
+export const d6 = {
+  id: 'D-6',
+  title: 'Where proof goes',
+  question: 'Where do a proof bundle and its screenshots go?',
+  options: [
+    { value: 'pr-branch', label: 'Committed on the pull request branch.' },
+    { value: 'gh-attach', label: 'In the pull request description, with screenshots attached by gh --attach.' },
+  ],
+  suggested: 'gh-attach',
+};
+
+export const editPrompt = `Apply these map changes to atralice/appmap, run map validate, and open a pull request:
+- feature:map-pack: Reach → map pack <subject> from any shell
+- Always ask: before a change that touches sign-in`;

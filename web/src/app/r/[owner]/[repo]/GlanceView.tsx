@@ -1,8 +1,7 @@
 'use client';
 
-import { useState } from 'react';
 import Link from 'next/link';
-import { Panel, PanelBody, PanelHeader, Text, Criticality } from '@appmap/ui';
+import { Criticality, Disclosure, Panel, PanelBody, PanelHeader, Text } from '@appmap/ui';
 import type { GlanceView as GlanceViewType } from '@/lib/glance';
 
 interface Props {
@@ -13,17 +12,16 @@ interface Props {
 
 function Total({ label, value }: { label: string; value: number }) {
   return (
-    <div style={{ padding: '16px', border: '1px solid var(--border-default)', borderRadius: '8px', minWidth: '140px' }}>
+    <Panel style={{ padding: '16px', minWidth: '140px' }}>
       <Text as="div" variant="small" tone="muted">{label}</Text>
       <Text as="div" variant="heading" style={{ fontSize: '24px', marginTop: '4px' }}>
         {value}
       </Text>
-    </div>
+    </Panel>
   );
 }
 
 export default function GlanceView({ owner, repo, glance }: Props) {
-  const [warningsExpanded, setWarningsExpanded] = useState(false);
   const basePath = `/r/${owner}/${repo}`;
 
   return (
@@ -60,32 +58,18 @@ export default function GlanceView({ owner, repo, glance }: Props) {
 
       {/* Warnings */}
       {glance.warnings.length > 0 && (
-        <div style={{ marginBottom: '24px' }}>
-          <button
-            onClick={() => setWarningsExpanded(!warningsExpanded)}
-            style={{
-              all: 'unset',
-              cursor: 'pointer',
-              display: 'flex',
-              alignItems: 'center',
-              gap: '8px',
-              color: 'var(--text-warning)',
-              fontWeight: 500,
-            }}
-          >
-            <span>{warningsExpanded ? '▼' : '▶'}</span>
-            <span>{glance.warnings.length} validation warning{glance.warnings.length === 1 ? '' : 's'}</span>
-          </button>
-          {warningsExpanded && (
-            <ul style={{ marginTop: '8px', paddingLeft: '28px', listStyle: 'disc' }}>
-              {glance.warnings.map((warning, i) => (
-                <li key={i}>
-                  <Text tone="muted">{warning}</Text>
-                </li>
-              ))}
-            </ul>
-          )}
-        </div>
+        <Disclosure
+          style={{ marginBottom: '24px' }}
+          summary={`${glance.warnings.length} validation warning${glance.warnings.length === 1 ? '' : 's'}`}
+        >
+          <ul style={{ marginTop: '8px', paddingLeft: '28px', listStyle: 'disc' }}>
+            {glance.warnings.map((warning, i) => (
+              <li key={i}>
+                <Text tone="muted">{warning}</Text>
+              </li>
+            ))}
+          </ul>
+        </Disclosure>
       )}
 
       {/* Surface grid */}

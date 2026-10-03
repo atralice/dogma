@@ -7,6 +7,21 @@ import { colors, radius, space } from '../src/tokens/tokens.stylex.js';
 import {
   AppBar,
   AppBarSpacer,
+  Avatar,
+  AvatarStack,
+  Breadcrumb,
+  Checkbox,
+  CheckboxGroup,
+  ChoiceGroup,
+  CopyButton,
+  Field,
+  NavTabs,
+  Page,
+  PageHeader,
+  Person,
+  Select,
+  TextArea,
+  TextInput,
   BusFactor,
   Button,
   Callout,
@@ -72,7 +87,7 @@ import {
   type Theme,
   Wordmark,
 } from '../src/index.js';
-import { features, packSegments, pulse, pulseAxis, type FeatureRow } from './data.js';
+import { apps, d6, editPrompt, features, packSegments, people, pulse, pulseAxis, type FeatureRow } from './data.js';
 
 const g = stylex.create({
   section: {
@@ -105,6 +120,9 @@ const g = stylex.create({
   w440: { width: 440 },
   w380: { width: 380 },
   stackGap: { marginTop: space.s3 },
+  formGrid: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: space.s6, width: '100%', alignItems: 'start' },
+  navTabs: { paddingInline: space.s6 },
+  pageDemo: { paddingBlock: space.s6 },
   twoCol: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: space.s6 },
 });
 
@@ -131,7 +149,12 @@ function Section({ name, note, children }: { name: string; note?: string; childr
 /** Keep in sync with the <Section name> values below; drives the jump links. */
 const SECTIONS = [
   'Button',
+  'CopyButton',
+  'Field · TextInput · Select',
+  'Checkbox · ChoiceGroup',
   'ModeSwitch · Tabs',
+  'Page · PageHeader · Breadcrumb · NavTabs',
+  'Person · Avatar · AvatarStack',
   'SubjectId · Tag · CritBadge',
   'StatusGlyph · Criticality',
   'Owner · BusFactor · Coverage',
@@ -260,6 +283,9 @@ function Gallery() {
   const [picked, setPicked] = useState<string | null>(null);
   const [modal, setModal] = useState<'confirm' | 'inspect' | 'palette' | null>(null);
   const [paletteQuery, setPaletteQuery] = useState('');
+  const [answer, setAnswer] = useState<string | undefined>(d6.suggested);
+  const [appsPicked, setAppsPicked] = useState<string[]>(['cli', 'agent']);
+  const [takeToAgent, setTakeToAgent] = useState(true);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -308,6 +334,53 @@ function Gallery() {
           <LinkButton href="#" variant="ghost" size="sm">← Back to repos</LinkButton>
         </Section>
 
+        <Section name="CopyButton" note="clipboard · says Copied for 1.5s">
+          <CopyButton text={editPrompt} label="Copy prompt" size="sm" />
+          <CopyButton text="npx -y github:atralice/appmap validate" variant="primary" size="sm" />
+          <CopyButton text="map pack feature:map-pack" variant="ghost" size="sm" label="Copy command" />
+        </Section>
+
+        <Section name="Field · TextInput · Select" note="label above · hint or error below · input wells in raised">
+          <div {...stylex.props(g.formGrid)}>
+            <Field label="Title" hint="What people call it">{(p) => <TextInput {...p} defaultValue="Map pack" />}</Field>
+            <Field label="Reach" error="Missing reach is a warning">{(p) => <TextInput {...p} placeholder="How a user gets there" />}</Field>
+            <Field label="What">{(p) => <TextArea {...p} defaultValue="Prints a compact context pack for one subject, sized for an agent's prompt." />}</Field>
+            <Field label="Control">
+              {(p) => (
+                <Select
+                  {...p}
+                  defaultValue="stakeholder"
+                  options={[
+                    { value: 'none', label: 'Not critical: the developer decides' },
+                    { value: 'stakeholder', label: 'Critical: the stakeholder decides' },
+                    { value: 'developer', label: 'Critical: the developer decides' },
+                    { value: 'off-limits', label: 'Off limits to agents' },
+                  ]}
+                />
+              )}
+            </Field>
+          </div>
+        </Section>
+
+        <Section name="Checkbox · ChoiceGroup" note="answer a decision · ↑/↓ moves the choice">
+          <div {...stylex.props(g.formGrid)}>
+            <div {...stylex.props(g.stack)}>
+              <CheckboxGroup legend="Appears in" options={apps.map((a) => ({ value: a.id, label: a.title }))} value={appsPicked} onChange={setAppsPicked} />
+              <Checkbox label="Take D-6 to an agent" checked={takeToAgent} onChange={() => setTakeToAgent(!takeToAgent)} />
+              <Checkbox label="Disabled" disabled />
+            </div>
+            <div {...stylex.props(g.stack)}>
+              <Text variant="small" tone="muted">{d6.id} · {d6.question}</Text>
+              <ChoiceGroup
+                aria-label={`Answer ${d6.id}`}
+                value={answer}
+                onChange={setAnswer}
+                options={d6.options.map((o) => ({ ...o, meta: o.value === d6.suggested ? 'suggested by Claude' : undefined }))}
+              />
+            </div>
+          </div>
+        </Section>
+
         <Section name="ModeSwitch · Tabs">
           <ModeSwitch value={mode} onChange={setMode} />
           <Tabs
@@ -321,6 +394,45 @@ function Gallery() {
               { id: 'decisions', label: 'Decisions', count: 3 },
             ]}
           />
+        </Section>
+
+        <Section name="Page · PageHeader · Breadcrumb · NavTabs" note="every repo page: <main>, h1, intro, crumbs, nav">
+          <div {...stylex.props(g.full, g.framed)}>
+            <NavTabs
+              aria-label="Repo"
+              current="decisions"
+              xstyle={g.navTabs}
+              items={[
+                { id: 'home', label: 'Overview', href: '#page-pageheader-breadcrumb-navtabs' },
+                { id: 'map', label: 'Map', href: '#page-pageheader-breadcrumb-navtabs' },
+                { id: 'implementation', label: 'Implementation', href: '#page-pageheader-breadcrumb-navtabs' },
+                { id: 'decisions', label: 'Decisions', href: '#page-pageheader-breadcrumb-navtabs', count: 4 },
+                { id: 'control', label: 'Control', href: '#page-pageheader-breadcrumb-navtabs' },
+              ]}
+            />
+            <Page width="narrow" xstyle={g.pageDemo}>
+              <PageHeader
+                crumbs={<Breadcrumb items={[{ label: 'Overview', href: '#' }, { label: 'CLI', href: '#' }, { label: 'Map pack' }]} />}
+                title="Decisions"
+                description="12 answered, 4 open. A new answer never edits an old one: it replaces it, and the old one stays in the history."
+                actions={<CopyButton text={editPrompt} label="Copy prompt" size="sm" />}
+              />
+            </Page>
+          </div>
+        </Section>
+
+        <Section name="Person · Avatar · AvatarStack" note="people[] by name · an agent is a dashed square: it proposes, never decides">
+          {people.map((p) => (
+            <Person key={p.id} person={p} showRole />
+          ))}
+          <span {...stylex.props(g.gap)} />
+          <Avatar name="Antonio Tralice" size="sm" />
+          <Avatar name="Antonio Tralice" />
+          <Avatar name="Antonio Tralice" size="lg" />
+          <Avatar name="Claude" agent size="lg" />
+          <AvatarStack people={people} />
+          <AvatarStack people={[...people, { name: 'Maria Rossi' }, { name: 'Lu Chen' }]} max={3} size="sm" />
+          <Person person={people[0]} size="lg" />
         </Section>
 
         <Section name="SubjectId · Tag · CritBadge">
@@ -337,7 +449,7 @@ function Gallery() {
           <CritBadge>4</CritBadge>
         </Section>
 
-        <Section name="StatusGlyph · Criticality" note="shape carries the meaning; colour confirms it">
+        <Section name="StatusGlyph · Criticality" note="v3 statuses: v4 stores none; StatusGlyph returns with PR state in Phase 3">
           {(['candidate', 'building', 'shipped', 'deprecated', 'active', 'planned'] as const).map((s) => (
             <StatusGlyph key={s} status={s} />
           ))}
@@ -347,7 +459,7 @@ function Gallery() {
           ))}
         </Section>
 
-        <Section name="Owner · BusFactor · Coverage">
+        <Section name="Owner · BusFactor · Coverage" note="v3, by GitHub login: use Person for v4 people">
           <Owner login="atralice" />
           <Owner login="maria-rossi" />
           <Owner />
@@ -399,7 +511,7 @@ function Gallery() {
           </Panel>
         </Section>
 
-        <Section name="DecisionGate">
+        <Section name="DecisionGate" note="v3 states (inferred · confirmed · superseded); v4 is open · proposed · answered">
           <Panel xstyle={g.w440}>
             <PanelHeader title="Decision queue" actions={<Tag tone="pending">2 waiting</Tag>} />
             <DecisionList>

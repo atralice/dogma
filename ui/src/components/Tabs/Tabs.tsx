@@ -1,5 +1,5 @@
 import * as stylex from '@stylexjs/stylex';
-import { useRef, type HTMLAttributes, type KeyboardEvent, type ReactNode } from 'react';
+import { useRef, type ElementType, type HTMLAttributes, type KeyboardEvent, type ReactNode } from 'react';
 import { shared } from '../../lib/styles.js';
 import { sx, type StyleProps } from '../../lib/sx.js';
 import { colors, fonts, space } from '../../tokens/tokens.stylex.js';
@@ -46,6 +46,7 @@ const s = stylex.create({
     color: { default: colors.inkMuted, ':hover': colors.ink },
   },
   selected: { color: colors.ink, borderBottomColor: colors.accent },
+  link: { display: 'inline-block', textDecoration: 'none' },
   count: { marginLeft: space.s1, fontFamily: fonts.mono, fontSize: 11.5, color: colors.inkFaint },
 });
 
@@ -103,5 +104,41 @@ export function Tabs<T extends string = string>({
         );
       })}
     </div>
+  );
+}
+
+export interface NavTabItem extends TabItem {
+  href: string;
+}
+
+export interface NavTabsProps extends Omit<HTMLAttributes<HTMLElement>, 'className' | 'style'>, StyleProps {
+  items: readonly NavTabItem[];
+  /** Id of the current page's tab. */
+  current?: string;
+  /** Link component, e.g. Next's `Link`. Defaults to `a`. */
+  linkAs?: ElementType;
+  bare?: boolean;
+  'aria-label': string;
+}
+
+/** `Tabs` that navigate: a `nav` of links, the current one marked `aria-current="page"`. Tab moves between them. */
+export function NavTabs({ items, current, linkAs: Link = 'a', bare, xstyle, className, style, ...rest }: NavTabsProps) {
+  return (
+    <nav {...rest} {...sx([s.list, bare && s.bare, xstyle], className, style)}>
+      {items.map((item) => {
+        const selected = item.id === current;
+        return (
+          <Link
+            key={item.id}
+            href={item.href}
+            aria-current={selected ? 'page' : undefined}
+            {...stylex.props(s.tab, s.link, selected && s.selected, shared.focusRing)}
+          >
+            {item.label}
+            {item.count !== undefined && <small {...stylex.props(s.count)}>{item.count}</small>}
+          </Link>
+        );
+      })}
+    </nav>
   );
 }

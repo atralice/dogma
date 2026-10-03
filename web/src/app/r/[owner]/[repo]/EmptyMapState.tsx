@@ -1,19 +1,10 @@
 'use client';
 
-import { useState } from 'react';
-import { Button, Callout, CodeBlock, InlineCode, Panel, PanelBody, PanelHeader, Text, TextLink } from '@appmap/ui';
+import { Button, Callout, CodeBlock, InlineCode, Panel, PanelBody, PanelHeader, Text, TextLink, CopyButton } from '@appmap/ui';
 import { RepoHeader } from './RepoHeader';
 
 /** `prompt` is core's `ONBOARD_PROMPT`, passed from the server page so core stays out of the client bundle. */
 export default function EmptyMapState({ owner, repo, prompt }: { owner: string; repo: string; prompt: string }) {
-  const [copied, setCopied] = useState(false);
-
-  const copyPrompt = () => {
-    navigator.clipboard.writeText(prompt);
-    setCopied(true);
-    setTimeout(() => setCopied(false), 2000);
-  };
-
   return (
     <div>
       <RepoHeader owner={owner} repo={repo} />
@@ -34,9 +25,7 @@ export default function EmptyMapState({ owner, repo, prompt }: { owner: string; 
 
               <div style={{ display: 'flex', alignItems: 'flex-start', gap: '8px' }}>
                 <CodeBlock prompt={null} style={{ flex: 1, minWidth: 0, whiteSpace: 'pre-wrap' }}>{prompt}</CodeBlock>
-                <Button variant="primary" size="sm" onClick={copyPrompt} style={{ marginTop: '8px' }}>
-                  {copied ? '✓ Copied' : 'Copy'}
-                </Button>
+                <CopyButton text={prompt} variant="primary" size="sm" style={{ marginTop: '8px' }} />
               </div>
             </section>
 
