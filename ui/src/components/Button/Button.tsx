@@ -58,7 +58,9 @@ const s = stylex.create({
   },
   link: { textDecoration: 'none' },
   sm: { height: 24, paddingInline: space.s2, fontSize: 12 },
-  kbdOnAccent: { backgroundColor: 'transparent', borderColor: colors.onAccent, color: colors.onAccent, opacity: 0.7 },
+  // Inside the button's own border the key-cap keeps its fill, not a second border.
+  kbd: { borderColor: 'transparent' },
+  kbdOnAccent: { backgroundColor: 'transparent', color: colors.onAccent, opacity: 0.7 },
 });
 
 export function Button({ variant = 'secondary', size = 'md', shortcut, xstyle, className, style, children, type = 'button', ...rest }: ButtonProps) {
@@ -70,7 +72,7 @@ export function Button({ variant = 'secondary', size = 'md', shortcut, xstyle, c
     >
       {children}
       {shortcut && (
-        <Kbd aria-hidden xstyle={variant === 'primary' && s.kbdOnAccent}>
+        <Kbd aria-hidden xstyle={[s.kbd, variant === 'primary' && s.kbdOnAccent]}>
           {shortcut}
         </Kbd>
       )}

@@ -104,6 +104,8 @@ const s = stylex.create({
     textAlign: 'left',
   },
   searchText: { flexGrow: 1 },
+  // Inside the field's border the key-caps keep their fill, not a second border.
+  searchKbd: { borderColor: 'transparent' },
 });
 
 /** Top bar: wordmark and crumb on the left, controls pushed right with `<AppBarSpacer />`. Scrolls sideways on narrow screens. */
@@ -181,8 +183,8 @@ export function SearchTrigger({ placeholder = 'Jump to subject…', xstyle, clas
   return (
     <button type="button" {...rest} {...sx([s.search, shared.focusRing, xstyle], className, style)}>
       <span {...stylex.props(s.searchText)}>{placeholder}</span>
-      <Kbd>⌘</Kbd>
-      <Kbd>K</Kbd>
+      <Kbd xstyle={s.searchKbd}>⌘</Kbd>
+      <Kbd xstyle={s.searchKbd}>K</Kbd>
     </button>
   );
 }
