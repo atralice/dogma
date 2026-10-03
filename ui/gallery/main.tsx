@@ -122,6 +122,8 @@ const g = stylex.create({
   stackGap: { marginTop: space.s3 },
   formGrid: { display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(280px, 1fr))', gap: space.s6, width: '100%', alignItems: 'start' },
   navTabs: { paddingInline: space.s6 },
+  break: { flexBasis: '100%', height: 0 },
+  avatarRow: { display: 'inline-flex', alignItems: 'center', gap: space.s3 },
   pageDemo: { paddingBlock: space.s6 },
   twoCol: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(0, 1fr)', gap: space.s6 },
 });
@@ -325,19 +327,30 @@ function Gallery() {
           ))}
         </nav>
 
-        <Section name="Button" note="primary · secondary · ghost · sm · shortcut">
+        <Section name="Button" note="primary · secondary · ghost · md (28px) and sm (24px) · shortcut · link">
           <Button variant="primary">Confirm decision</Button>
           <Button>Reject</Button>
           <Button variant="ghost">Open YAML</Button>
-          <Button size="sm" shortcut="P">Copy pack</Button>
+          <Button shortcut="P">Copy pack</Button>
           <Button disabled>Disabled</Button>
+          <LinkButton href="#" variant="ghost">← Back to repos</LinkButton>
+          <span {...stylex.props(g.break)} />
+          <Button variant="primary" size="sm">Confirm decision</Button>
+          <Button size="sm">Reject</Button>
+          <Button variant="ghost" size="sm">Open YAML</Button>
+          <Button size="sm" shortcut="P">Copy pack</Button>
+          <Button size="sm" disabled>Disabled</Button>
           <LinkButton href="#" variant="ghost" size="sm">← Back to repos</LinkButton>
         </Section>
 
-        <Section name="CopyButton" note="clipboard · says Copied for 1.5s">
+        <Section name="CopyButton" note="primary · secondary · ghost at md and sm · same height per size · Copied for 1.5s">
+          <CopyButton text={editPrompt} label="Copy prompt" variant="primary" />
+          <CopyButton text={editPrompt} label="Copy prompt" />
+          <CopyButton text={editPrompt} label="Copy prompt" variant="ghost" />
+          <span {...stylex.props(g.break)} />
+          <CopyButton text={editPrompt} label="Copy prompt" variant="primary" size="sm" />
           <CopyButton text={editPrompt} label="Copy prompt" size="sm" />
-          <CopyButton text="npx -y github:atralice/appmap validate" variant="primary" size="sm" />
-          <CopyButton text="map pack feature:map-pack" variant="ghost" size="sm" label="Copy command" />
+          <CopyButton text={editPrompt} label="Copy prompt" variant="ghost" size="sm" />
         </Section>
 
         <Section name="Field · TextInput · Select" note="label above · hint or error below · input wells in raised">
@@ -426,12 +439,13 @@ function Gallery() {
             <Person key={p.id} person={p} showRole />
           ))}
           <span {...stylex.props(g.gap)} />
-          <Avatar name="Antonio Tralice" size="sm" />
-          <Avatar name="Antonio Tralice" />
-          <Avatar name="Antonio Tralice" size="lg" />
-          <Avatar name="Claude" agent size="lg" />
-          <AvatarStack people={people} />
-          <AvatarStack people={[...people, { name: 'Maria Rossi' }, { name: 'Lu Chen' }]} max={3} size="sm" />
+          {(['sm', 'md', 'lg'] as const).map((size) => (
+            <span key={size} {...stylex.props(g.avatarRow)}>
+              <Avatar name="Antonio Tralice" size={size} />
+              <Avatar name="Claude" agent size={size} />
+              <AvatarStack people={[...people, { name: 'Maria Rossi' }, { name: 'Lu Chen' }]} max={3} size={size} />
+            </span>
+          ))}
           <Person person={people[0]} size="lg" />
         </Section>
 

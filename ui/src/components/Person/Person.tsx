@@ -37,17 +37,21 @@ const s = stylex.create({
     backgroundColor: colors.raised,
     fontFamily: fonts.mono,
     fontWeight: 500,
+    lineHeight: 1,
     letterSpacing: 0,
     color: colors.ink,
     userSelect: 'none',
   },
   // An agent is a square, never a circle: shape says "can propose, cannot decide" before colour does.
   agent: { borderRadius: radius.xs, borderStyle: 'dashed', borderColor: colors.controlBorder, color: colors.inkMuted },
-  sm: { width: 18, height: 18, fontSize: 9 },
-  md: { width: 24, height: 24, fontSize: 10.5 },
+  sm: { width: 18, height: 18, fontSize: 8 },
+  md: { width: 24, height: 24, fontSize: 10 },
   lg: { width: 36, height: 36, fontSize: 13 },
-  // Overlap inside an AvatarStack; the ring in the ground colour keeps each edge readable.
-  stacked: { marginInlineStart: -6, outlineWidth: 2, outlineStyle: 'solid', outlineColor: colors.panel },
+  // Overlap inside an AvatarStack, sized so the 2px ring never covers the previous avatar's letters.
+  stacked: { outlineWidth: 2, outlineStyle: 'solid', outlineColor: colors.panel },
+  overlap_sm: { marginInlineStart: -2 },
+  overlap_md: { marginInlineStart: -3 },
+  overlap_lg: { marginInlineStart: -6 },
   first: { marginInlineStart: 0 },
   person: { display: 'inline-flex', alignItems: 'center', gap: space.s2, minWidth: 0 },
   names: { display: 'inline-flex', alignItems: 'baseline', gap: 6, minWidth: 0, flexWrap: 'wrap' },
@@ -115,10 +119,10 @@ export function AvatarStack({ people, max = 4, size = 'md', xstyle, className, s
   return (
     <span role="img" aria-label={names} title={names} {...rest} {...sx([s.stack, xstyle], className, style)}>
       {shown.map((p, i) => (
-        <Avatar key={p.id ?? p.name} name={p.name} agent={p.agent} size={size} xstyle={[s.stacked, i === 0 && s.first]} />
+        <Avatar key={p.id ?? p.name} name={p.name} agent={p.agent} size={size} xstyle={[s.stacked, s[`overlap_${size}`], i === 0 && s.first]} />
       ))}
       {hidden > 0 && (
-        <span aria-hidden {...stylex.props(s.mark, s[size], s.stacked, s.more)}>
+        <span aria-hidden {...stylex.props(s.mark, s[size], s.stacked, s[`overlap_${size}`], s.more)}>
           +{hidden}
         </span>
       )}
