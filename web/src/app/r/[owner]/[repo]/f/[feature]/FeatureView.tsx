@@ -2,10 +2,9 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { Panel, PanelBody, PanelHeader, Text, KeyValue, type KeyValueItem, Criticality, InlineCode, Button, Modal, CodeBlock, Tag, SubjectId, Breadcrumb, TextLink } from '@appmap/ui';
+import { Panel, PanelBody, PanelHeader, Text, KeyValue, type KeyValueItem, CriticalMark, InlineCode, Button, Modal, CodeBlock, Tag, SubjectId, Breadcrumb, TextLink, OwnerList } from '@appmap/ui';
 import type { FeatureView as FeatureViewType } from '@/lib/glance';
 import { packFeature } from '@/lib/actions';
-import { Owners } from '../../Owners';
 import { DecisionItem } from '../../DecisionItem';
 
 interface Props {
@@ -55,12 +54,12 @@ export default function FeatureView({ owner, repo, feature, appName }: Props) {
       term: 'Control',
       value: (
         <>
-          {feature.control.critical && <Criticality level="critical" hideLabel />}
+          {feature.control.critical && <CriticalMark hideLabel />}
           <Text>{feature.control.line}</Text>
         </>
       ),
     },
-    { term: 'Owners', value: <Owners names={feature.owners} /> },
+    { term: 'Owners', value: <OwnerList people={feature.owners} showRoles /> },
   ];
 
   return (

@@ -16,11 +16,11 @@ export interface PersonData {
 
 export type AvatarSize = 'sm' | 'md' | 'lg';
 
-/** `Antonio Tralice` → `AT`, `Claude` → `CL`, `maria-rossi` → `MR`. */
+/** `Antonio Tralice` → `AT`, `Claude` → `CL`, `maria-rossi` → `MR`. Counts characters, not UTF-16 units. */
 export function nameInitials(name: string): string {
-  const parts = name.trim().split(/[\s\-_.]+/).filter(Boolean);
+  const parts = name.trim().split(/[\s\-_.]+/).filter(Boolean).map((p) => Array.from(p));
   if (parts.length === 0) return '?';
-  const letters = parts.length > 1 ? parts[0][0] + parts[parts.length - 1][0] : parts[0].slice(0, 2);
+  const letters = parts.length > 1 ? parts[0][0] + parts[parts.length - 1][0] : parts[0].slice(0, 2).join('');
   return letters.toUpperCase();
 }
 
@@ -56,10 +56,15 @@ const s = stylex.create({
   person: { display: 'inline-flex', alignItems: 'center', gap: space.s2, minWidth: 0 },
   names: { display: 'inline-flex', alignItems: 'baseline', gap: 6, minWidth: 0, flexWrap: 'wrap' },
   name: { color: colors.ink, whiteSpace: 'nowrap' },
-  role: { color: colors.inkMuted, whiteSpace: 'nowrap' },
+  // A long role wraps instead of running past a narrow panel.
+  role: { minWidth: 0, color: colors.inkMuted },
   agentWord: { fontFamily: fonts.mono, fontSize: 10.5, letterSpacing: '0.06em', textTransform: 'uppercase', color: colors.inkFaint },
   stack: { display: 'inline-flex', alignItems: 'center' },
   more: { color: colors.inkMuted, backgroundColor: colors.panel },
+  list: { display: 'inline-flex', flexWrap: 'wrap', alignItems: 'center', rowGap: 4, columnGap: space.s3, minWidth: 0 },
+  // No owner is a normal state, not an error: a dashed mark in faint ink, never `crit`.
+  noOwnerMark: { borderStyle: 'dashed', backgroundColor: 'transparent', color: colors.inkFaint },
+  noOwnerText: { color: colors.inkMuted, whiteSpace: 'nowrap' },
 });
 
 export interface AvatarProps extends Omit<HTMLAttributes<HTMLSpanElement>, 'className' | 'style'>, StyleProps {
@@ -126,6 +131,37 @@ export function AvatarStack({ people, max = 4, size = 'md', xstyle, className, s
           +{hidden}
         </span>
       )}
+    </span>
+  );
+}
+
+export interface OwnerListProps extends Omit<HTMLAttributes<HTMLSpanElement>, 'className' | 'style'>, StyleProps {
+  /** The owners, as people. Empty renders the no-owner state. */
+  people: readonly PersonData[];
+  /** Show each owner's role after the name. */
+  showRoles?: boolean;
+  size?: AvatarSize;
+  /** Text for the no-owner state. */
+  missingLabel?: string;
+}
+
+/** Every owner of a subject by name, or "no owner yet" when there is none. Keyed by person id when given. */
+export function OwnerList({ people, showRoles, size = 'sm', missingLabel = 'no owner yet', xstyle, className, style, ...rest }: OwnerListProps) {
+  if (people.length === 0) {
+    return (
+      <span data-missing {...rest} {...sx([s.person, xstyle], className, style)}>
+        <span aria-hidden {...stylex.props(s.mark, s[size], s.noOwnerMark)}>
+          ?
+        </span>
+        <span {...stylex.props(text.body, s.noOwnerText)}>{missingLabel}</span>
+      </span>
+    );
+  }
+  return (
+    <span {...rest} {...sx([s.list, xstyle], className, style)}>
+      {people.map((p, i) => (
+        <Person key={p.id ?? i} person={p} showRole={showRoles} size={size} />
+      ))}
     </span>
   );
 }

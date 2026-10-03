@@ -1,7 +1,7 @@
 'use client';
 
 import Link from 'next/link';
-import { Criticality, Disclosure, Panel, PanelBody, PanelHeader, Text } from '@appmap/ui';
+import { CriticalMark, Disclosure, Panel, PanelBody, PanelHeader, Text } from '@appmap/ui';
 import type { GlanceView as GlanceViewType } from '@/lib/glance';
 
 interface Props {
@@ -95,7 +95,7 @@ export default function GlanceView({ owner, repo, glance }: Props) {
                   }
                   meta={
                     <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
-                      {surface.critical && <Criticality level="critical" hideLabel />}
+                      {surface.critical && <CriticalMark hideLabel />}
                       {`${surface.features.length} feature${surface.features.length === 1 ? '' : 's'}`}
                     </span>
                   }
@@ -125,7 +125,7 @@ export default function GlanceView({ owner, repo, glance }: Props) {
                           <Text variant="small" style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
                             {feature.title}
                           </Text>
-                          {feature.critical && <Criticality level="critical" hideLabel />}
+                          {feature.critical && <CriticalMark hideLabel />}
                         </Link>
                       ))}
                       {surface.features.length > 3 && (

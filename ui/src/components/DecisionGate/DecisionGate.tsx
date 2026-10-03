@@ -1,13 +1,16 @@
 import * as stylex from '@stylexjs/stylex';
 import { Children, cloneElement, isValidElement, type HTMLAttributes, type ReactElement, type ReactNode } from 'react';
-import type { DecisionStatus } from '../../lib/schema.js';
+import type { DecisionState } from '../../lib/schema.js';
 import { sx, type StyleProps } from '../../lib/sx.js';
 import { colors, space } from '../../tokens/tokens.stylex.js';
 import { SubjectId } from '../SubjectId/SubjectId.js';
 import { Tag, type TagTone } from '../Tag/Tag.js';
 
+/** Where a decision stands: its `DecisionState`, or `superseded` for an older decision in a chain. */
+export type DecisionStatus = DecisionState | 'superseded';
+
 export interface DecisionGateProps extends Omit<HTMLAttributes<HTMLElement>, 'title' | 'className' | 'style'>, StyleProps {
-  /** The `chosen` text. */
+  /** The decision's title, or the answer it settled on. */
   title: ReactNode;
   status: DecisionStatus;
   /** An important decision holding a merge until its owner confirms. */
@@ -18,9 +21,9 @@ export interface DecisionGateProps extends Omit<HTMLAttributes<HTMLElement>, 'ti
   subject?: string;
   /** Who proposed it and when: `proposed by claude-code · 2d`. */
   byline?: ReactNode;
-  /** The `rejected` option, shown struck through. */
+  /** An option the person did not choose, shown struck through. */
   rejected?: ReactNode;
-  /** Rationale or assumption after the rejected option. */
+  /** The reason the person gave (`answer.why`), after the option they did not choose. */
   why?: ReactNode;
   /** Confirm / Reject buttons, when the viewer is the owner. */
   actions?: ReactNode;
@@ -29,8 +32,9 @@ export interface DecisionGateProps extends Omit<HTMLAttributes<HTMLElement>, 'ti
 }
 
 const STATE: Record<DecisionStatus, { tone: TagTone; label: string }> = {
-  inferred: { tone: 'pending', label: 'awaiting owner' },
-  confirmed: { tone: 'confirmed', label: 'confirmed' },
+  open: { tone: 'pending', label: 'awaiting answer' },
+  proposed: { tone: 'pending', label: 'proposed' },
+  answered: { tone: 'confirmed', label: 'answered' },
   superseded: { tone: 'neutral', label: 'superseded' },
 };
 
@@ -59,7 +63,7 @@ const s = stylex.create({
 });
 
 /**
- * A decision at the human gate. Agents propose (`inferred`), owners confirm or reject.
+ * A decision at the human gate. Agents may only propose; a person answers.
  * Every decision is recorded; importance only decides whether it blocks.
  */
 export function DecisionGate({

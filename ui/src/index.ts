@@ -24,9 +24,7 @@ export * from './components/CopyButton/CopyButton.js';
 
 export * from './components/SubjectId/SubjectId.js';
 export * from './components/Tag/Tag.js';
-export * from './components/StatusGlyph/StatusGlyph.js';
-export * from './components/Criticality/Criticality.js';
-export * from './components/Owner/Owner.js';
+export * from './components/CriticalMark/CriticalMark.js';
 export * from './components/Person/Person.js';
 export * from './components/BusFactor/BusFactor.js';
 

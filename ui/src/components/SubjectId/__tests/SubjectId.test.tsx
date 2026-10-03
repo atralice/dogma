@@ -6,10 +6,10 @@ describe('SubjectId', () => {
     render(
       <>
         <SubjectId subject="feature:map-pack" />
-        <SubjectId subject="workspace" href="/w" />
+        <SubjectId subject="global" href="/w" />
       </>,
     );
     expect(screen.getByText('feature:').parentElement).toHaveTextContent('feature:map-pack');
-    expect(screen.getByRole('link')).toHaveTextContent(/^workspace$/);
+    expect(screen.getByRole('link')).toHaveTextContent(/^global$/);
   });
 });

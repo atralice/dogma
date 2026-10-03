@@ -39,7 +39,7 @@ import {
   matches,
   Coverage,
   CritBadge,
-  Criticality,
+  CriticalMark,
   DataTable,
   DecisionGate,
   DecisionList,
@@ -65,7 +65,7 @@ import {
   ModalTitle,
   Tooltip,
   ModeSwitch,
-  Owner,
+  OwnerList,
   PackBudget,
   Panel,
   PanelBody,
@@ -76,7 +76,6 @@ import {
   RepoCrumb,
   SearchTrigger,
   Sparkline,
-  StatusGlyph,
   SubjectId,
   SyncStatus,
   Tabs,
@@ -87,7 +86,7 @@ import {
   type Theme,
   Wordmark,
 } from '../src/index.js';
-import { apps, d6, editPrompt, features, packSegments, people, pulse, pulseAxis, type FeatureRow } from './data.js';
+import { apps, d6, editPrompt, features, ownersOf, packSegments, people, pulse, pulseAxis, surfaces, zones, type FeatureRow } from './data.js';
 
 const g = stylex.create({
   section: {
@@ -158,8 +157,8 @@ const SECTIONS = [
   'Page · PageHeader · Breadcrumb · NavTabs',
   'Person · Avatar · AvatarStack',
   'SubjectId · Tag · CritBadge',
-  'StatusGlyph · Criticality',
-  'Owner · BusFactor · Coverage',
+  'CriticalMark',
+  'OwnerList · BusFactor · Coverage',
   'Readout · ReadoutStrip',
   'ChangePulse · Sparkline',
   'Panel · DataTable',
@@ -173,22 +172,34 @@ const SECTIONS = [
   'AppBar pieces',
 ];
 
+/** A critical part only one person (or nobody) can own. */
+const atRisk = (f: FeatureRow) => f.critical && f.owners.length <= 1;
+
+const antonio = people[0];
+const mapPack = features.find((f) => f.id === 'map-pack')!;
+const criticalFeatures = features.filter((f) => f.critical).length;
+const ownedParts = surfaces.filter((s) => s.owners.length > 0).length + features.filter((f) => f.owners.length > 0).length;
+const subjectCount = surfaces.length + features.length + zones.length;
+const unownedZones = zones.filter((z) => z.owners.length === 0).length;
+/** Fewest owners on any critical feature. */
+const criticalOwnerCounts = features.filter((f) => f.critical).map((f) => f.owners.length);
+const busFactor = criticalOwnerCounts.length > 0 ? Math.min(...criticalOwnerCounts) : null;
+
 const columns: Column<FeatureRow>[] = [
   { key: 'feature', header: 'Feature', render: (f) => <CellTitle title={f.title} sub={<SubjectId subject={`feature:${f.id}`} />} /> },
-  { key: 'status', header: 'Status', render: (f) => <StatusGlyph status={f.status} /> },
-  { key: 'crit', header: 'Criticality', render: (f) => <Criticality level={f.criticality} /> },
-  { key: 'owner', header: 'Owner', render: (f) => <Owner login={f.owner} /> },
-  { key: 'bus', header: <Tooltip content="People able to own it: owners + backups"><span tabIndex={0} {...stylex.props(g.help, shared.focusRing)}>Bus</span></Tooltip>, render: (f) => <BusFactor count={1 + f.backups} risk={f.criticality === 'critical' && f.backups === 0} /> },
-  { key: 'cov', header: <Tooltip content="People who recorded map explain, of those expected"><span tabIndex={0} {...stylex.props(g.help, shared.focusRing)}>Explained</span></Tooltip>, render: (f) => <Coverage explained={f.explained} touched={f.touched} total={f.total} low={f.criticality === 'critical' && f.explained < f.total} /> },
+  { key: 'reach', header: 'Reach', render: (f) => <Text variant="small" tone="muted">{f.reach}</Text> },
+  { key: 'crit', header: 'Critical', render: (f) => (f.critical ? <CriticalMark /> : <Text variant="small" tone="faint">—</Text>) },
+  { key: 'owner', header: 'Owner', render: (f) => <OwnerList people={ownersOf(f.owners)} /> },
+  { key: 'bus', header: <Tooltip content="People who own it"><span tabIndex={0} {...stylex.props(g.help, shared.focusRing)}>Bus</span></Tooltip>, render: (f) => <BusFactor count={f.owners.length} risk={atRisk(f)} /> },
+  { key: 'cov', header: <Tooltip content="People who recorded map explain, of those expected"><span tabIndex={0} {...stylex.props(g.help, shared.focusRing)}>Explained</span></Tooltip>, render: (f) => <Coverage explained={f.explained} touched={f.touched} total={f.total} low={f.critical && f.explained < f.total} /> },
   { key: 'week', header: '7d', align: 'end', render: (f) => <Sparkline values={f.week} /> },
 ];
 
 const paletteSubjects = [
   ...features.map((f) => ({ value: `feature:${f.id}`, label: f.title, icon: '◆', meta: <SubjectId subject={`feature:${f.id}`} /> })),
-  { value: 'zone:map-files', label: 'map-files', icon: '▭', meta: 'zone · .map/**' },
-  { value: 'zone:cli', label: 'cli', icon: '▭', meta: 'zone · cli/**' },
+  ...zones.map((z) => ({ value: `zone:${z.id}`, label: z.id, icon: '▭', meta: `zone · ${z.paths[0]}` })),
 ];
-const paletteCommands = ['map pack feature:map-pack', 'map whoowns zone:map-files', 'map validate'];
+const paletteCommands = ['map pack', 'map pack feature:map-pack', 'map check web/src/lib/auth.ts', 'map validate'];
 
 /** The gallery's palette: renders only the items matching the query. */
 function Palette({ query, onQueryChange, onSelect, onClose, autoFocus }: {
@@ -230,43 +241,38 @@ function Palette({ query, onQueryChange, onSelect, onClose, autoFocus }: {
 function MapDemo() {
   const [selected, setSelected] = useState('map-pack');
   const sel = features.find((f) => f.id === selected)!;
-  const surfaces = [
-    { id: 'cli', title: 'CLI', y: 40 },
-    { id: 'map-authoring', title: 'Map Authoring', y: 150 },
-    { id: 'control', title: 'Control', y: 250 },
-    { id: 'integrations', title: 'Integrations', y: 320 },
-  ];
-  const zones = [
-    { id: 'cli', kind: 'package', crit: true, y: 60 },
-    { id: 'map-files', kind: 'package', crit: true, y: 150 },
-    { id: 'docs', kind: 'package', crit: false, y: 240 },
-    { id: 'github', kind: '3p', crit: false, y: 320 },
-  ];
   const fy = (i: number) => 24 + i * 52;
-  const [SX, FX, ZX, H] = [16, 250, 510, 25];
+  const zy = (i: number) => 24 + i * 70;
+  const [SX, FX, ZX, H, W, HT] = [16, 250, 510, 25, 700, 600];
+  const surfaceY = (id: string) => {
+    const rows = features.flatMap((f, i) => (f.surface === id ? [fy(i)] : []));
+    // A surface with no features yet sits below the others.
+    if (rows.length === 0) return fy(features.length) + surfaces.findIndex((s) => s.id === id) * 52;
+    return (rows[0] + rows[rows.length - 1]) / 2;
+  };
+  const zoneY = (id: string) => zy(zones.findIndex((z) => z.id === id));
   const edges = features.flatMap((f, i) => {
-    const s = surfaces.find((x) => x.id === f.surface)!;
     const hot = f.id === selected;
     return [
-      { from: { x: SX + 190, y: s.y + H }, to: { x: FX, y: fy(i) + H }, hot },
-      ...f.zones.map((z) => ({ from: { x: FX + 210, y: fy(i) + H }, to: { x: ZX, y: zones.find((x) => x.id === z)!.y + H }, hot })),
+      { from: { x: SX + 190, y: surfaceY(f.surface) + H }, to: { x: FX, y: fy(i) + H }, hot },
+      ...f.zones.map((z) => ({ from: { x: FX + 210, y: fy(i) + H }, to: { x: ZX, y: zoneY(z) + H }, hot })),
     ];
   });
   return (
     <div {...stylex.props(g.scrollX)}>
-    <MapCanvas width={700} height={420} xstyle={g.framed}>
-      <MapLane x={SX} y={4}>Surfaces · 4</MapLane>
-      <MapLane x={FX} y={4}>Features · 7</MapLane>
-      <MapLane x={ZX} y={4}>Zones · 4</MapLane>
-      <MapEdges edges={edges} width={700} height={420} />
+    <MapCanvas width={W} height={HT} xstyle={g.framed}>
+      <MapLane x={SX} y={4}>Surfaces · {surfaces.length}</MapLane>
+      <MapLane x={FX} y={4}>Features · {features.length}</MapLane>
+      <MapLane x={ZX} y={4}>Zones · {zones.length}</MapLane>
+      <MapEdges edges={edges} width={W} height={HT} />
       {surfaces.map((s) => (
-        <MapNode key={s.id} kind="surface" title={s.title} subject={`surface:${s.id}`} status={s.id === 'integrations' ? 'planned' : 'active'} x={SX} y={s.y} width={190} dimmed={s.id !== sel.surface} />
+        <MapNode key={s.id} kind="surface" title={s.title} subject={`surface:${s.id}`} x={SX} y={surfaceY(s.id)} width={190} dimmed={s.id !== sel.surface} />
       ))}
       {features.map((f, i) => (
-        <MapNode key={f.id} kind="feature" title={f.title} subject={`feature:${f.id}`} status={f.status} criticality={f.criticality} x={FX} y={fy(i)} width={210} selected={f.id === selected} dimmed={f.id !== selected} onSelect={() => setSelected(f.id)} />
+        <MapNode key={f.id} kind="feature" title={f.title} subject={`feature:${f.id}`} critical={f.critical} x={FX} y={fy(i)} width={210} selected={f.id === selected} dimmed={f.id !== selected} onSelect={() => setSelected(f.id)} />
       ))}
-      {zones.map((z) => (
-        <MapNode key={z.id} kind="zone" title={z.id} meta={z.kind} criticality={z.crit ? 'critical' : undefined} x={ZX} y={z.y} width={150} dimmed={!sel.zones.includes(z.id)} />
+      {zones.map((z, i) => (
+        <MapNode key={z.id} kind="zone" title={z.id} meta={z.paths[0]} critical={z.critical} x={ZX} y={zy(i)} width={150} dimmed={!sel.zones.includes(z.id)} />
       ))}
     </MapCanvas>
     </div>
@@ -453,7 +459,7 @@ function Gallery() {
           <SubjectId subject="feature:map-pack" />
           <SubjectId subject="zone:map-files" href="#" />
           <SubjectId subject="decision:zone-not-region" />
-          <SubjectId subject="workspace" />
+          <SubjectId subject="global" />
           <Tag>cli</Tag>
           <Tag tone="accent">selected</Tag>
           <Tag tone="pending">awaiting owner</Tag>
@@ -463,20 +469,15 @@ function Gallery() {
           <CritBadge>4</CritBadge>
         </Section>
 
-        <Section name="StatusGlyph · Criticality" note="v3 statuses: v4 stores none; StatusGlyph returns with PR state in Phase 3">
-          {(['candidate', 'building', 'shipped', 'deprecated', 'active', 'planned'] as const).map((s) => (
-            <StatusGlyph key={s} status={s} />
-          ))}
-          <span {...stylex.props(g.gap)} />
-          {(['critical', 'standard', 'experimental'] as const).map((l) => (
-            <Criticality key={l} level={l} />
-          ))}
+        <Section name="CriticalMark" note="a mark from control.yaml, not a level · ▲ carries the meaning; colour confirms it">
+          <CriticalMark />
+          <CriticalMark hideLabel />
         </Section>
 
-        <Section name="Owner · BusFactor · Coverage" note="v3, by GitHub login: use Person for v4 people">
-          <Owner login="atralice" />
-          <Owner login="maria-rossi" />
-          <Owner />
+        <Section name="OwnerList · BusFactor · Coverage" note="owners as people · no owner is a normal state, never crit">
+          <OwnerList people={ownersOf(['antonio'])} showRoles />
+          <OwnerList people={people} />
+          <OwnerList people={[]} />
           <BusFactor count={1} risk />
           <BusFactor count={2} />
           <BusFactor count={5} />
@@ -487,9 +488,9 @@ function Gallery() {
 
         <Section name="Readout · ReadoutStrip">
           <ReadoutStrip xstyle={g.full}>
-            <Readout label="Features" value={7} unit="across 4 surfaces" description="1 shipped · 3 building · 3 candidate" segments={[{ value: 1, tone: 'confirmed', label: '1 shipped' }, { value: 3, tone: 'pending', label: '3 building' }, { value: 3, label: '3 candidate' }]} />
-            <Readout label="Owned" value={15} unit="/ 15" description="Every subject has an owner" segments={[{ value: 1, tone: 'confirmed' }]} />
-            <Readout label="Bus factor" value={1} unit="min" tone="crit" description="15 of 15 have no backup" segments={[{ value: 1, tone: 'crit' }]} />
+            <Readout label="Features" value={features.length} unit={`across ${surfaces.length} surfaces`} description={`${criticalFeatures} marked critical`} segments={[{ value: criticalFeatures, tone: 'crit', label: `${criticalFeatures} critical` }, { value: features.length - criticalFeatures, label: `${features.length - criticalFeatures} other` }]} />
+            <Readout label="Owned" value={ownedParts} unit={`/ ${subjectCount}`} description={`${unownedZones} zones have no owner yet`} segments={[{ value: ownedParts, tone: 'confirmed' }, { value: subjectCount - ownedParts }]} />
+            <Readout label="Bus factor" value={busFactor ?? '—'} unit={busFactor === null ? undefined : 'min'} tone={busFactor !== null && busFactor <= 1 ? 'crit' : undefined} description={busFactor === null ? 'Nothing marked critical yet' : `${features.filter(atRisk).length} critical features have one owner or none`} segments={[{ value: 1, tone: busFactor !== null && busFactor <= 1 ? 'crit' : 'confirmed' }]} />
             <Readout label="Pack · median" value="2.1k" unit="tok" description="per feature · 8k budget" segments={[{ value: 21, tone: 'accent' }, { value: 79 }]} />
           </ReadoutStrip>
         </Section>
@@ -515,32 +516,32 @@ function Gallery() {
               columns={columns}
               rows={features}
               getRowKey={(f) => f.id}
-              getGroup={(f) => `surface:${f.surface} · ${f.surfaceStatus}`}
+              getGroup={(f) => `surface:${f.surface}`}
               selectedKey={selectedRow}
               onRowClick={(f) => setSelectedRow(f.id)}
-              isRowAtRisk={(f) => f.criticality === 'critical' && f.backups === 0}
+              isRowAtRisk={atRisk}
               xstyle={g.tableMin}
             />
             </div>
           </Panel>
         </Section>
 
-        <Section name="DecisionGate" note="v3 states (inferred · confirmed · superseded); v4 is open · proposed · answered">
+        <Section name="DecisionGate" note="v4 states: open · proposed · answered, and superseded for an older decision in a chain">
           <Panel xstyle={g.w440}>
             <PanelHeader title="Decision queue" actions={<Tag tone="pending">2 waiting</Tag>} />
             <DecisionList>
               <DecisionGate
                 title="Store explained-coverage in Postgres"
-                status="inferred"
+                status="proposed"
                 blocking
                 flags={['data', 'irreversible']}
                 byline="proposed by codex · PR #14"
                 rejected="keep coverage in .map/ YAML"
-                why="Owner must confirm before #14 merges."
+                why="A person must answer before #14 merges."
                 actions={<><Button size="sm" variant="primary">Confirm</Button><Button size="sm">Reject</Button></>}
               />
-              <DecisionGate title="Estimate tickets in predicted tokens, not points" status="inferred" flags={['money']} subject="workspace" byline="proposed by claude-code · 2d" />
-              <DecisionGate title="“Zone” as the term for technical components" status="confirmed" subject="decision:zone-not-region" byline="Sep 21" />
+              <DecisionGate title="Estimate tickets in predicted tokens, not points" status="open" flags={['money']} subject="global" byline="asked by claude-code · 2d" />
+              <DecisionGate title="“Zone” as the term for technical components" status="answered" subject="decision:zone-not-region" byline="answered by Antonio · Sep 21" />
               <DecisionGate title="Flow as the primary product object" status="superseded" subject="decision:schema-v1-flow" byline="Sep 18" />
             </DecisionList>
           </Panel>
@@ -553,31 +554,31 @@ function Gallery() {
             <PanelBody>
               <KeyValue
                 items={[
-                  { term: 'surface', value: <SubjectId subject="surface:cli" /> },
-                  { term: 'zones', value: <><Tag>cli</Tag><Tag>map-files</Tag></> },
-                  { term: 'owners', value: <Owner login="atralice" /> },
-                  { term: 'backup', value: <Owner missingLabel="none" /> },
-                  { term: 'depends_on', value: <Text variant="data" tone="faint">[]</Text> },
+                  { term: 'surface', value: <SubjectId subject={`surface:${mapPack.surface}`} /> },
+                  { term: 'reach', value: mapPack.reach },
+                  { term: 'zones', value: <>{mapPack.zones.map((z) => <Tag key={z}>{z}</Tag>)}</> },
+                  { term: 'owners', value: <OwnerList people={ownersOf(mapPack.owners)} /> },
+                  { term: 'zone:core owners', value: <OwnerList people={ownersOf(zones.find((z) => z.id === 'core')!.owners)} /> },
                 ]}
               />
             </PanelBody>
           </Panel>
-          <CodeBlock prompt={null}>{'id: map-pack\nsurface: cli\nstatus: building'}</CodeBlock>
+          <CodeBlock prompt={null}>{'id: map-pack\nsurface: cli\ntitle: Map Pack\nreach: Run `map pack`, or `map pack <id>`.\nentry: [packages/core/src/packer.ts]\nzones: [cli, core]\nowners: [antonio]'}</CodeBlock>
         </Section>
 
         <Section name="List · Callout · Disclosure · TextLink" note="sidebar rows · warnings and errors · optional detail">
           <Panel xstyle={g.w380}>
-            <PanelHeader title="Surfaces" meta={2} />
+            <PanelHeader title="Surfaces" meta={surfaces.length} />
             <PanelBody>
               <List>
-                {(['cli', 'web'] as const).map((id) => (
+                {surfaces.map((s) => (
                   <ListItem
-                    key={id}
-                    title={id === 'cli' ? 'Command line' : 'Mission Control web'}
-                    sub={<SubjectId subject={`surface:${id}`} />}
-                    meta={<StatusGlyph status={id === 'cli' ? 'active' : 'planned'} />}
-                    selected={listPick === id}
-                    onClick={() => setListPick(id)}
+                    key={s.id}
+                    title={s.title}
+                    sub={<SubjectId subject={`surface:${s.id}`} />}
+                    meta={features.some((f) => f.surface === s.id && f.critical) ? <CriticalMark hideLabel /> : undefined}
+                    selected={listPick === s.id}
+                    onClick={() => setListPick(s.id)}
                   />
                 ))}
                 <ListItem title="atralice/appmap" href="#" meta={<Text variant="small" tone="faint">no .map/</Text>} />
@@ -640,17 +641,17 @@ function Gallery() {
           <Modal open={modal === 'inspect'} onClose={() => setModal(null)} size="lg">
             <ModalHeader>
               <ModalTitle>Map Pack</ModalTitle>
-              <ModalDescription>CLI command to pack context for a feature, surface, or zone into a token-budgeted slice.</ModalDescription>
+              <ModalDescription>Prints a short slice of one part or zone for an agent. With no target, it lists all parts and zones.</ModalDescription>
             </ModalHeader>
             <ModalBody>
               <div {...stylex.props(g.twoCol)}>
                 <KeyValue
                   items={[
                     { term: 'subject', value: <SubjectId subject="feature:map-pack" /> },
-                    { term: 'status', value: <StatusGlyph status="building" /> },
-                    { term: 'criticality', value: <Criticality level="critical" /> },
-                    { term: 'owners', value: <Owner login="atralice" /> },
-                    { term: 'backup', value: <Owner missingLabel="none" /> },
+                    { term: 'reach', value: mapPack.reach },
+                    { term: 'control', value: <CriticalMark /> },
+                    { term: 'owners', value: <OwnerList people={[antonio]} showRoles /> },
+                    { term: 'zones', value: <>{mapPack.zones.map((z) => <Tag key={z}>{z}</Tag>)}</> },
                   ]}
                 />
                 <PackBudget command="map pack feature:map-pack" budget={8000} segments={packSegments} />
@@ -675,8 +676,8 @@ function Gallery() {
           <Tooltip content="Only one person can own this critical feature" placement="bottom">
             <span tabIndex={0} {...stylex.props(g.focusable, shared.focusRing)}><BusFactor count={1} risk /></span>
           </Tooltip>
-          <Tooltip content="Building: in progress, not shipped" placement="right">
-            <span tabIndex={0} {...stylex.props(g.focusable, shared.focusRing)}><StatusGlyph status="building" hideLabel /></span>
+          <Tooltip content="Marked critical in control.yaml" placement="right">
+            <span tabIndex={0} {...stylex.props(g.focusable, shared.focusRing)}><CriticalMark hideLabel /></span>
           </Tooltip>
           <Tooltip content="Confirming records the decision and unblocks the merge. Rejecting records it too.">
             <Button variant="primary" size="sm">Confirm</Button>

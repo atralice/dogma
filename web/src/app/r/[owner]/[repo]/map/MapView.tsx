@@ -2,12 +2,11 @@
 
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { MapCanvas, MapEdges, MapLane, MapNode, Panel, PanelBody, PanelHeader, Text, KeyValue, type KeyValueItem, Criticality, InlineCode, Button, ModeSwitch, TextLink } from '@appmap/ui';
+import { MapCanvas, MapEdges, MapLane, MapNode, Panel, PanelBody, PanelHeader, Text, KeyValue, type KeyValueItem, CriticalMark, InlineCode, Button, ModeSwitch, TextLink, OwnerList } from '@appmap/ui';
 import { MAP_VIEWS, relatedKeys, type GraphNode, type MapGraph, type MapGraphs, type MapViewKind } from '@/lib/map-graph';
 import type { DecisionView } from '@/lib/glance';
 import { buildEditPrompt, type EditActor, type MapEdit } from '@/lib/map-edits';
 import { usePendingEdits } from '../usePendingEdits';
-import { Owners } from '../Owners';
 import { InlineText } from '../InlineText';
 import { DecisionItem } from '../DecisionItem';
 import { AddAlwaysAsk, EditForm, PendingChanges } from './MapEdits';
@@ -58,7 +57,7 @@ function NodePanel({ node, basePath, onClear, onEdit }: { node: GraphNode; baseP
     term: 'Control',
     value: (
       <span style={{ display: 'inline-flex', gap: '8px', alignItems: 'baseline' }}>
-        {d.control.critical && <Criticality level="critical" hideLabel />}
+        {d.control.critical && <CriticalMark hideLabel />}
         <Text>{d.control.line}</Text>
       </span>
     ),
@@ -77,7 +76,7 @@ function NodePanel({ node, basePath, onClear, onEdit }: { node: GraphNode; baseP
       ),
     });
   }
-  if (!node.group) items.push({ term: 'Owners', value: <Owners names={d.owners} /> });
+  if (!node.group) items.push({ term: 'Owners', value: <OwnerList people={d.owners} showRoles /> });
 
   return (
     <Panel>
@@ -134,7 +133,7 @@ function SummaryPanel({ graph, onSelect, onAdd }: { graph: MapGraph; onSelect: (
                     onClick={() => onSelect(c.key)}
                     style={{ display: 'flex', gap: '8px', alignItems: 'center', background: 'none', border: 0, padding: 0, cursor: 'pointer', textAlign: 'left' }}
                   >
-                    <Criticality level="critical" hideLabel />
+                    <CriticalMark hideLabel />
                     <Text>{c.title}</Text>
                     <Text variant="small" tone="muted">{c.decides}</Text>
                   </button>
@@ -242,7 +241,7 @@ export default function MapView({ owner, repo, graphs: { views: graphs, details 
                 }
                 subject={n.subject}
                 meta={n.meta}
-                criticality={n.critical && !n.viaZones ? 'critical' : undefined}
+                critical={n.critical && !n.viaZones}
                 selected={selected === n.key}
                 dimmed={related ? !related.has(n.key) : false}
                 x={n.x}
