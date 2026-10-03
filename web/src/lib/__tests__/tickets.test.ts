@@ -1,0 +1,74 @@
+import { test } from 'node:test';
+import { strict as assert } from 'node:assert';
+import { existsSync, readFileSync, readdirSync } from 'fs';
+import { join } from 'path';
+import { loadMap, type VirtualFS } from '@appmap/core';
+import { ticketContext, ticketParts } from '../ticket-context';
+import { buildTicketPrompt, featureBranchFor, type PickedTicket, type Ticket } from '../ticket-prompt';
+
+const disk: VirtualFS = {
+  readFile: async (p) => (existsSync(p) ? readFileSync(p, 'utf-8') : null),
+  exists: async (p) => existsSync(p),
+  readDir: async (p) => (existsSync(p) ? readdirSync(p) : []),
+};
+const loadOwnMap = () => loadMap(disk, join(__dirname, '..', '..', '..', '..', '.map'));
+
+const ticket = (number: number, title: string, body = ''): Ticket => ({ number, title, body, url: `https://github.com/atralice/appmap/issues/${number}`, labels: [] });
+const pick = (t: Ticket, important = false): PickedTicket => ({ ticket: t, context: { parts: [], decisions: {} }, important });
+
+test('tickets - parts come from ids, titles, kind:id and file paths, not from common zone words', async () => {
+  const map = await loadOwnMap();
+  assert.deepEqual(ticketParts(map, ticket(1, 'Sign In fails on Safari')), ['feature:sign-in']);
+  assert.deepEqual(ticketParts(map, ticket(2, 'Fix map-check output', 'See feature:agent-pack too.')), ['feature:agent-pack', 'feature:map-check']);
+  // "core" and "web" alone are words, not zones; a path in the zone counts.
+  assert.deepEqual(ticketParts(map, ticket(3, 'Speed up the core of the web app')), []);
+  assert.deepEqual(ticketParts(map, ticket(4, 'Bug', 'It breaks in `packages/core/src/loader.ts`.')), ['zone:core']);
+});
+
+test('tickets - the context has the control line and the decisions of each part', async () => {
+  const map = await loadOwnMap();
+  const ctx = ticketContext(map, ticket(5, 'Agent Pack: copy as JSON'));
+  assert.equal(ctx.parts[0].subject, 'feature:agent-pack');
+  assert.equal(ctx.parts[0].critical, true);
+  assert.match(ctx.parts[0].control, /^Critical\./);
+  assert.ok(Object.values(ctx.decisions).some((d) => d.startsWith('D-14 ')));
+
+  // A surface brings its own and the global decisions, not those of each of its features.
+  const surface = ticketContext(map, ticket(6, 'Mission Control is slow'));
+  assert.deepEqual(surface.parts.map((p) => p.subject), ['surface:mission-control']);
+  assert.ok(!Object.values(surface.decisions).some((d) => d.startsWith('D-19 ')));
+});
+
+test('tickets - one ticket gets one branch and "Closes #n"; no involved block unless important', () => {
+  const prompt = buildTicketPrompt('atralice/appmap', [pick(ticket(43, 'Ticket prompt', 'Done when: it works.'))]);
+  assert.ok(prompt.startsWith('Complete ticket #43 in atralice/appmap.'));
+  assert.ok(prompt.includes('Done when: it works.'));
+  assert.ok(prompt.includes('Open one pull request that says "Closes #43".'));
+  assert.ok(prompt.includes('No part matched the ticket text.'));
+  assert.ok(prompt.includes('ASK: do not wait.'));
+  assert.ok(!prompt.includes('wants to be involved'));
+
+  const involved = buildTicketPrompt('atralice/appmap', [pick(ticket(43, 'Ticket prompt'), true)]);
+  assert.ok(involved.includes('The developer wants to be involved in all the tickets.'));
+  assert.ok(!involved.includes('For the other tickets'));
+});
+
+test('tickets - several tickets stack in the given order, with a feature branch; involved names only important ones', () => {
+  const picked = [pick(ticket(7, 'Read Linear tickets')), pick(ticket(3, 'Read Jira tickets'), true)];
+  const prompt = buildTicketPrompt('atralice/appmap', picked, featureBranchFor(picked));
+  assert.ok(prompt.startsWith('Complete these 2 tickets in atralice/appmap as one piece of work.'));
+  assert.ok(prompt.indexOf('1. #7: Read Linear tickets') < prompt.indexOf('2. #3: Read Jira tickets'));
+  assert.ok(prompt.includes('Make the branch feature/tickets-7-3 that merges all the ticket branches'));
+  assert.ok(prompt.includes('The developer wants to be involved in these tickets only: #3.'));
+  assert.ok(prompt.includes('For the other tickets, follow the rules above and do not wait.'));
+  assert.ok(prompt.includes('merges the ticket pull requests in order.'));
+});
+
+test('tickets - shared parts and decisions appear once, critical parts first; long bodies are cut', () => {
+  const a = { ...pick(ticket(1, 'A', 'x'.repeat(5000))), context: { parts: [{ subject: 'feature:a', title: 'A', control: 'Not critical.', critical: false }], decisions: { u1: 'D-1 One: Yes' } } };
+  const b = { ...pick(ticket(2, 'B')), context: { parts: [{ subject: 'zone:core', title: 'Core', control: 'Critical.', critical: true }], decisions: { u1: 'D-1 One: Yes' } } };
+  const prompt = buildTicketPrompt('o/r', [a, b]);
+  assert.equal(prompt.split('D-1 One: Yes').length, 2);
+  assert.ok(prompt.indexOf('- zone:core') < prompt.indexOf('- feature:a'));
+  assert.ok(prompt.includes('[Cut. Read the full ticket: https://github.com/atralice/appmap/issues/1]'));
+});

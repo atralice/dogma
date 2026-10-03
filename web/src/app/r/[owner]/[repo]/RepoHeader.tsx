@@ -14,6 +14,7 @@ export function RepoHeader({ owner, repo, config, branch }: { owner: string; rep
     { id: 'map', label: 'Map', href: `${basePath}/map` },
     { id: 'implementation', label: 'Implementation', href: `${basePath}/implementation` },
     { id: 'decisions', label: 'Decisions', href: `${basePath}/decisions` },
+    { id: 'tickets', label: 'Tickets', href: `${basePath}/tickets` },
     { id: 'control', label: 'Control', href: `${basePath}/control` },
   ];
   const current =

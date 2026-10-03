@@ -24,7 +24,7 @@ async function main() {
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 1280, height: 1024 }, colorScheme: 'dark' });
   mkdirSync(outDir, { recursive: true });
-  for (const name of ['product', 'map', 'decisions', 'control']) {
+  for (const name of ['product', 'map', 'decisions', 'tickets', 'control']) {
     await page.goto(`${base}/r/${owner}/${repo}/${name === 'product' ? '' : `${name}/`}`, { waitUntil: 'networkidle' });
     await page.screenshot({ path: join(outDir, `${repo}-${name}.png`), fullPage: true });
     console.log(`${repo}-${name}.png`);

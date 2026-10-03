@@ -9,6 +9,8 @@ import GlanceView from '@/app/r/[owner]/[repo]/GlanceView';
 import MapView from '@/app/r/[owner]/[repo]/map/MapView';
 import DecisionsView from '@/app/r/[owner]/[repo]/decisions/DecisionsView';
 import ControlView from '@/app/r/[owner]/[repo]/control/ControlView';
+import TicketsView from '@/app/r/[owner]/[repo]/tickets/TicketsView';
+import type { Ticket, TicketContext } from '@/lib/ticket-prompt';
 import { setPath } from '../screenshots/stubs/navigation';
 
 // Browser entry for the local preview: the same components the app renders, fed from window data.
@@ -21,6 +23,8 @@ type Data = {
   graphs: MapGraphs;
   decisions: DecisionsViewModel;
   control: ControlViewModel;
+  tickets: Ticket[] | null;
+  ticketContexts: Record<number, TicketContext>;
 };
 const data = (window as unknown as { __APPMAP_PREVIEW__: Data }).__APPMAP_PREVIEW__;
 const base = `/r/${data.owner}/${data.repo}`;
@@ -32,6 +36,7 @@ const props = { owner: data.owner, repo: data.repo };
 const body =
   page === '/map' ? <MapView {...props} graphs={data.graphs} actor={data.actor} today={today} />
   : page === '/decisions' ? <DecisionsView {...props} decisions={data.decisions} actor={data.actor} today={today} />
+  : page === '/tickets' ? <TicketsView {...props} tickets={data.tickets} contexts={data.ticketContexts} />
   : page === '/control' ? <ControlView {...props} control={data.control} actor={data.actor} today={today} />
   : <GlanceView {...props} glance={data.glance} />;
 
