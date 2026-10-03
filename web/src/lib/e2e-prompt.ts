@@ -1,0 +1,72 @@
+import type { AppMap, Feature } from '@appmap/core';
+import { controlFor, controlLine, coverageFor } from '@appmap/core';
+
+// The "Add e2e tests" call to action. The web app never writes to git: it hands an agent a prompt,
+// and the agent writes the tests, lists them in the map, and opens a pull request with proof.
+
+const present = (map: AppMap) => map.features.filter(f => !f.data.deprecated);
+
+/** Every test file the map lists, so the agent follows the runner the repo already uses. */
+function knownTests(map: AppMap): string[] {
+  return [...new Set(present(map).flatMap(f => f.data.tests ?? []))].sort();
+}
+
+function featureLines(f: Feature, file: string): string[] {
+  return [
+    `- ${f.title} (feature:${f.id}): ${f.what.trim()}`,
+    `  Reach: ${f.reach ?? 'not recorded'}`,
+    `  Entry: ${(f.entry ?? []).join(', ') || 'not recorded'}`,
+    `  Map file: .map/${file}`,
+    ...(f.tests?.length ? [`  E2E tests it lists now: ${f.tests.join(', ')}`] : []),
+  ];
+}
+
+/**
+ * A prompt that asks an agent to add e2e tests for `feature:x`, or for the features of `surface:x` or `zone:x`
+ * that list none. Null for an unknown subject.
+ */
+export function buildE2EPrompt(map: AppMap, subject: string): string | null {
+  const [kind, id] = subject.split(':', 2);
+  const items = kind === 'feature' ? map.features : kind === 'surface' ? map.surfaces : kind === 'zone' ? map.zones : [];
+  const item = items.find(i => i.data.id === id)?.data;
+  if (!item) return null;
+
+  const repo = map.config.github ?? map.config.name;
+  const control = controlFor(map, subject);
+  const targets =
+    kind === 'feature' ? present(map).filter(f => f.data.id === id)
+    : present(map).filter(f => (kind === 'surface' ? f.data.surface === id : f.data.zones?.includes(id)) && !f.data.tests?.length);
+  const known = knownTests(map);
+
+  const lines = [
+    `Add e2e tests for ${subject} (${item.title}) in ${repo}.`,
+    '',
+    `Before you start, run \`map pack ${subject}\`. Before you change files, run \`map check <file>...\` and do what it says (REFUSE, ASK or GO).`,
+    `Control: ${controlLine(map, control)}`,
+    '',
+  ];
+  if (targets.length === 0) {
+    // A surface or zone whose features all have tests, or a zone no feature uses yet.
+    lines.push(
+      kind === 'feature' || coverageFor(map, subject).features > 0
+        ? 'Every feature here already lists e2e tests. Add tests only where a user path is not checked yet.'
+        : `No feature in the map uses ${subject}, so the map cannot link e2e tests to it. Add the feature that uses this code to the map first (map validate must pass), then add its e2e tests.`,
+      ''
+    );
+  } else {
+    lines.push('What to test:', ...targets.flatMap(f => featureLines(f.data, f.file)), '');
+  }
+  lines.push(
+    'How:',
+    known.length
+      ? `1. Use the e2e runner that the repo already has. The map lists these e2e tests: ${known.join(', ')}. Follow their runner and style.`
+      : '1. Use the e2e runner that the repo already has. If the repo has no e2e runner, stop and ask the developer: adding one is their call.',
+    '2. Test what a user does, from the reach above, and check the result that the user sees. One test file can check more than one feature.',
+    '3. Add each test file to `tests` in the map file of each feature it checks. Then run `map validate`.',
+    '4. Run the new tests. They must pass.',
+    `5. Open a pull request with the proof bundle from \`map proof ${kind === 'feature' ? subject : targets.map(f => `feature:${f.data.id}`).join(' ') || subject}\`. Attach the screenshots of the test run, if the runner makes them.`,
+    '',
+    'Do not change the behavior of the app to make a test pass. If a test shows a bug, stop and tell the developer.'
+  );
+  return lines.join('\n');
+}

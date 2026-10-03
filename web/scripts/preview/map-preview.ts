@@ -1,6 +1,6 @@
 // Local, interactive preview of the Map page for a repo on disk, with no GitHub sign-in.
 // Usage: npm run preview:map --workspace=@appmap/web [-- /path/to/repo]   (default: this repo)
-// Writes web/.preview/r/<owner>/<repo>/{,map,decisions,tickets,control,control/e2e}/index.html at the app's own paths, so the
+// Writes web/.preview/r/<owner>/<repo>/{,map,decisions,tickets,control,control/e2e,f/<id>/e2e}/index.html at the app's own paths, so the
 // header links work. Serve web/.preview (launch config map-preview) and open http://localhost:5180.
 import { build } from 'esbuild';
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'fs';
@@ -10,7 +10,7 @@ import { execFileSync } from 'child_process';
 import { buildMapGraphs } from '@/lib/map-graph';
 import { buildControlView, buildDecisionsView, buildGlance } from '@/lib/glance';
 import { ticketContext } from '@/lib/ticket-context';
-import { buildE2EDashboard } from '@/lib/e2e-dashboard';
+import { buildE2EDashboard, buildFeatureE2EView, type FeatureE2EView } from '@/lib/e2e-dashboard';
 import type { Ticket } from '@/lib/ticket-prompt';
 import { validate } from '@appmap/core';
 
@@ -73,6 +73,10 @@ async function main() {
     );
     tickets = issues.map((i: any) => ({ number: i.number, title: i.title, url: i.url, body: i.body ?? '', labels: i.labels.map((l: { name: string }) => l.name) }));
   } catch {}
+  // Each present feature's E2E tests tab. The feature overview needs a server action, so the preview has only this tab.
+  const featureE2E = Object.fromEntries(
+    map.features.map((f) => [f.data.id, buildFeatureE2EView(map, f.data.id)]).filter((e): e is [string, FeatureE2EView] => e[1] !== null)
+  );
   const warnings = (({ errors, warnings }) => [...errors, ...warnings])(validate(map));
   const data = JSON.stringify({
     owner,
@@ -84,6 +88,7 @@ async function main() {
     decisions: buildDecisionsView(map),
     control: buildControlView(map),
     e2e: buildE2EDashboard(map),
+    featureE2E,
     tickets,
     ticketContexts: Object.fromEntries((tickets ?? []).map((t) => [t.number, ticketContext(map, t)])),
   }).replace(/</g, '\\u003c');
@@ -106,7 +111,9 @@ async function main() {
 </body>
 </html>`;
   const base = join(outDir, 'r', owner, repo);
-  for (const [dir, title] of [['', 'Product'], ['map', 'Map'], ['decisions', 'Decisions'], ['tickets', 'Tickets'], ['control', 'Control'], ['control/e2e', 'E2E tests']]) {
+  const pages = [['', 'Product'], ['map', 'Map'], ['decisions', 'Decisions'], ['tickets', 'Tickets'], ['control', 'Control'], ['control/e2e', 'E2E tests']];
+  for (const f of Object.values(featureE2E)) pages.push([`f/${f.id}/e2e`, `${f.title} · E2E tests`]);
+  for (const [dir, title] of pages) {
     mkdirSync(join(base, dir), { recursive: true });
     writeFileSync(join(base, dir, 'index.html'), html(title));
   }

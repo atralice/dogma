@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import Link from 'next/link';
 import {
   Panel,
@@ -15,10 +16,12 @@ import {
   Readout,
   ReadoutStrip,
   TextLink,
+  Button,
   type Column,
 } from '@appmap/ui';
 import type { E2ECoverageRow, E2EDashboard, E2EFeatureRow } from '@/lib/e2e-dashboard';
 import { ControlTabs } from '../ControlTabs';
+import { PromptActions } from '../../PromptActions';
 
 interface Props {
   owner: string;
@@ -38,11 +41,37 @@ function Count({ row }: { row: E2ECoverageRow }) {
   );
 }
 
+/** A critical part or zone with no e2e tests, and the call to action that hands it to an agent. */
+function GapRow({ repo, gap, href, prompt }: { repo: string; gap: { subject: string; title: string }; href?: string; prompt?: string }) {
+  const [open, setOpen] = useState(false);
+  const kind = gap.subject.split(':', 1)[0];
+  return (
+    <li style={{ display: 'flex', flexDirection: 'column', gap: '12px', paddingBlock: '12px', borderTop: '1px solid color-mix(in srgb, currentColor 12%, transparent)' }}>
+      <div style={{ display: 'flex', gap: '12px', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap' }}>
+        <span style={{ display: 'inline-flex', flexDirection: 'column', gap: '2px' }}>
+          {href ? <TextLink as={Link} href={href}>{gap.title}</TextLink> : <Text>{gap.title}</Text>}
+          <Text variant="small" tone="muted">{kind} · critical, with no e2e tests</Text>
+        </span>
+        <span style={{ display: 'inline-flex', gap: '8px', alignItems: 'center' }}>
+          <Tag tone="crit">no e2e tests</Tag>
+          {prompt && (
+            <Button size="sm" variant={open ? 'ghost' : 'primary'} aria-expanded={open} onClick={() => setOpen(!open)}>
+              {open ? 'Hide' : 'Add e2e tests'}
+            </Button>
+          )}
+        </span>
+      </div>
+      {open && prompt && <PromptActions repo={repo} prompt={prompt} />}
+    </li>
+  );
+}
+
 export default function E2EDashboardView({ owner, repo, e2e }: Props) {
   const basePath = `/r/${owner}/${repo}`;
   const href = (subject: string) => {
     const [kind, id] = subject.split(':', 2);
-    return ROUTES[kind] ? `${basePath}/${ROUTES[kind]}/${id}` : undefined;
+    // A feature opens on its own E2E tests tab.
+    return ROUTES[kind] ? `${basePath}/${ROUTES[kind]}/${id}${kind === 'feature' ? '/e2e' : ''}` : undefined;
   };
 
   const coverageColumns = (kind: 'surface' | 'zone'): Column<E2ECoverageRow>[] => [
@@ -60,7 +89,7 @@ export default function E2EDashboardView({ owner, repo, e2e }: Props) {
   ];
 
   const featureColumns: Column<E2EFeatureRow>[] = [
-    { key: 'title', header: 'Feature', render: (f) => <TextLink as={Link} href={`${basePath}/f/${f.id}`}>{f.title}</TextLink> },
+    { key: 'title', header: 'Feature', render: (f) => <TextLink as={Link} href={`${basePath}/f/${f.id}/e2e`}>{f.title}</TextLink> },
     { key: 'surface', header: 'Surface', render: (f) => <Text tone="muted">{f.surfaceTitle}</Text> },
     {
       key: 'critical',
@@ -121,18 +150,11 @@ export default function E2EDashboardView({ owner, repo, e2e }: Props) {
             {e2e.gaps.length === 0 ? (
               <Text tone="muted">Every critical part and zone has e2e tests.</Text>
             ) : (
-              <List aria-label="Critical, with no e2e tests">
+              <ul aria-label="Critical, with no e2e tests" style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column' }}>
                 {e2e.gaps.map((gap) => (
-                  <ListItem
-                    key={gap.subject}
-                    title={gap.title}
-                    sub={`${gap.subject.split(':', 1)[0]} · critical, with no e2e tests`}
-                    meta={<Tag tone="crit">no e2e tests</Tag>}
-                    href={href(gap.subject)}
-                    linkAs={Link}
-                  />
+                  <GapRow key={gap.subject} repo={`${owner}/${repo}`} gap={gap} href={href(gap.subject)} prompt={e2e.gapPrompts[gap.subject]} />
                 ))}
-              </List>
+              </ul>
             )}
           </PanelBody>
         </Panel>

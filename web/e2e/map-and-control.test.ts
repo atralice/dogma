@@ -5,7 +5,7 @@ import { join, resolve } from 'path';
 import { chromium, type Browser, type Page } from 'playwright';
 import { servePreview } from '../scripts/preview/serve';
 
-// E2E: the Map page, the Control page and its E2E tests tab, in the local preview, rendered from this repo's .map/.
+// E2E: the Map page, the Control page, its E2E tests tab and the feature E2E tests tab, in the local preview, rendered from this repo's .map/.
 // Run `npm run test:e2e --workspace=@appmap/web`. Step screenshots go to web/.e2e (E2E_OUTPUT to change it).
 const outDir = process.env.E2E_OUTPUT || join(resolve(__dirname, '..'), '.e2e');
 let preview: Awaited<ReturnType<typeof servePreview>>;
@@ -60,3 +60,31 @@ test('Control: the overview links to the E2E tests tab, which lists critical par
   assert.equal(await page.getByRole('table', { name: 'E2E coverage by zone' }).getByRole('row').count() > 1, true);
   await shot('control-2-e2e');
 });
+
+test('Add e2e tests: a critical gap hands a prompt to an agent, and each feature has an E2E tests tab', async () => {
+  await open('control/e2e/');
+  const gaps = page.getByRole('list', { name: 'Critical, with no e2e tests' });
+  const signIn = gaps.getByRole('listitem').filter({ hasText: 'Sign In' }).filter({ hasNotText: 'Preview' });
+  await signIn.getByRole('button', { name: 'Add e2e tests' }).click();
+  await signIn.getByRole('button', { name: 'Copy prompt' }).waitFor();
+  await signIn.getByText('Show the prompt').click();
+  assert.match(await signIn.locator('pre').innerText(), /^Add e2e tests for feature:sign-in \(Sign In\)/);
+  await shot('e2e-1-gap-prompt');
+
+  await signIn.getByRole('link', { name: 'Sign In' }).click();
+  await page.waitForURL(/\/f\/sign-in\/e2e\/?$/);
+  const tabs = page.getByRole('navigation', { name: 'Feature' });
+  assert.equal(await tabs.getByRole('link', { name: /E2E tests/ }).getAttribute('aria-current'), 'page');
+  const main = await page.locator('main').innerText();
+  assert.ok(main.includes('Critical, with no e2e tests'));
+  assert.ok(main.includes('Add e2e tests'));
+  await shot('e2e-2-feature-gap');
+
+  await open('f/map-page/e2e/');
+  const files = await page.getByRole('list', { name: 'Test files' }).innerText();
+  assert.ok(files.includes('web/e2e/map-and-control.test.ts'));
+  assert.match(files, /Also checks .*Control Page/);
+  assert.ok((await page.locator('main').innerText()).includes('Add more e2e tests'));
+  await shot('e2e-3-feature-covered');
+});
+
