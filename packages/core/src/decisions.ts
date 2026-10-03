@@ -84,3 +84,68 @@ export function nextDecisionId(decisions: readonly Decision[]): string {
   const max = Math.max(0, ...decisions.map(d => Number(/^D-(\d+)$/.exec(d.id)?.[1] ?? 0)));
   return `D-${max + 1}`;
 }
+
+/** What a decision session needs to know about one open question. The web app's decision view has this shape. */
+export interface DecisionBrief {
+  uid: string;
+  id: string;
+  title: string;
+  question: string;
+  options: Array<{ value: AnswerValue; label: string }>;
+  proposed?: { label: string; by: string; why?: string };
+  scope: string;
+  scopeTitle: string;
+}
+
+export function decisionBrief(d: Decision, personName: (id?: string) => string): DecisionBrief {
+  return {
+    uid: d.uid,
+    id: d.id,
+    title: d.title,
+    question: d.question.instructions,
+    options: answerOptions(d),
+    proposed: d.proposed && { label: answerLabel(d, d.proposed.value), by: personName(d.proposed.by), why: d.proposed.why },
+    scope: d.scope,
+    scopeTitle: d.scope === 'global' ? 'Whole app' : d.scope,
+  };
+}
+
+/**
+ * A prompt that opens a decision session in any agent harness: the agent explains each open question with
+ * context from the code, recommends an answer, and records only what the person decides.
+ */
+export function decisionSessionPrompt(
+  repo: string,
+  questions: readonly DecisionBrief[],
+  person: { id?: string; name: string },
+  date: string,
+  cli = 'map'
+): string {
+  const by = person.id ? `by: ${person.id}` : `by: the person id of ${person.name} in .map/appmap.yaml (ask me if there is none; do not guess)`;
+  const lines = [
+    `Help me decide open AppMap decisions in ${repo}. I am ${person.name}. Take them one at a time, in this order:`,
+    '',
+  ];
+  questions.forEach((q, i) => {
+    const value = (v: AnswerValue) => (typeof v === 'number' ? String(v) : `"${v}"`);
+    lines.push(`${i + 1}. ${q.id} ${q.title} (scope ${q.scope}; file .map/decisions/${q.uid}.yaml)`);
+    lines.push(`   Question: ${q.question}`);
+    lines.push(`   Options: ${q.options.map(o => `${value(o.value)} = ${o.label}`).join(' | ')}`);
+    if (q.proposed) {
+      const label = /[.!?]$/.test(q.proposed.label) ? q.proposed.label : `${q.proposed.label}.`;
+      lines.push(`   Suggested by ${q.proposed.by}: ${label}${q.proposed.why ? ` Their reason: ${q.proposed.why}` : ''}`);
+    }
+  });
+  lines.push(
+    '',
+    'For each question:',
+    `- Read the code it is about first (run \`${cli} pack <scope>\`, then open the entry files). Do not change any code.`,
+    '- Explain in a few plain sentences what the question is about and what each option would mean in this code, with the tradeoffs. Give your recommendation and why, and say what you could not check.',
+    '- Then ask me. I can answer, ask for more context or other options, or skip. Wait for my answer before the next question.',
+    `- Record only the answers that I give. In the decision file, add answer: { value, ${by}, at: ${date} }. Add why only with the reason that I said, in my words. Never answer for me; a skipped question stays open.`,
+    '- If I want an option that is not in the list, say so: the question needs a new option first, so change the question in the file, then record the answer.',
+    '',
+    `After the last question, run \`${cli} validate\` and fix every error. Then open a pull request with the answers and a proof bundle (\`${cli} proof zone:map-files\`).`
+  );
+  return lines.join('\n');
+}

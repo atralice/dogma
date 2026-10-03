@@ -1,10 +1,11 @@
 'use client';
 
 import { useState } from 'react';
-import { ModeSwitch, Panel, PanelBody, PanelHeader, Text } from '@appmap/ui';
+import { Button, LinkButton, ModeSwitch, Panel, PanelBody, PanelHeader, Text } from '@appmap/ui';
+import { decisionSessionPrompt } from '@appmap/core';
 import type { DecisionsView as DecisionsViewModel } from '@/lib/glance';
 import { MAP_VIEWS, type MapViewKind } from '@/lib/map-graph';
-import { buildEditPrompt, type EditActor } from '@/lib/map-edits';
+import { buildEditPrompt, claudeCliLink, claudeDesktopLink, CLI_PROMPT_LIMIT, DESKTOP_PROMPT_LIMIT, type EditActor } from '@/lib/map-edits';
 import { usePendingEdits } from '../usePendingEdits';
 import { PendingChanges } from '../map/MapEdits';
 import { DecisionItem, type AnswerHandler } from '../DecisionItem';
@@ -24,6 +25,31 @@ const VIEW_HINT: Record<MapViewKind, string> = {
   audience: 'Grouped by the kind of user each decision affects.',
 };
 
+/** Hands the chosen open questions to an agent that explains each one, recommends, and records only your answers. */
+function DecideWithAgent({ repo, prompt, count }: { repo: string; prompt: string; count: number }) {
+  const [copied, setCopied] = useState(false);
+  if (count === 0) return null;
+  return (
+    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center', paddingTop: '12px', borderTop: '1px solid color-mix(in srgb, currentColor 12%, transparent)' }}>
+      <Text variant="small" tone="muted" style={{ marginRight: '4px' }}>
+        Decide {count} with an agent: it explains each one from the code, suggests an answer, and records only yours.
+      </Text>
+      {prompt.length <= CLI_PROMPT_LIMIT && <LinkButton href={claudeCliLink(repo, prompt)} size="sm" variant="primary">Open in Claude Code</LinkButton>}
+      {prompt.length <= DESKTOP_PROMPT_LIMIT && <LinkButton href={claudeDesktopLink(prompt)} size="sm">Open in Claude desktop</LinkButton>}
+      <Button
+        size="sm"
+        onClick={async () => {
+          await navigator.clipboard.writeText(prompt);
+          setCopied(true);
+          setTimeout(() => setCopied(false), 1500);
+        }}
+      >
+        {copied ? 'Copied' : 'Copy prompt'}
+      </Button>
+    </div>
+  );
+}
+
 export default function DecisionsView({ owner, repo, decisions, actor, today }: Props) {
   const [view, setView] = useState<MapViewKind>('product');
   const byUid = new Map(decisions.all.map((d) => [d.uid, d]));
@@ -40,6 +66,17 @@ export default function DecisionsView({ owner, repo, decisions, actor, today }: 
   const waiting = decisions.all.filter((d) => d.state !== 'answered');
   const mine = waiting.filter((d) => actor?.personId && d.assignee?.id === actor.personId);
   const others = waiting.filter((d) => !mine.includes(d));
+  // Questions to take to an agent: all of yours, until you untick some.
+  const [skipped, setSkipped] = useState<Set<string>>(new Set());
+  const chosen = mine.filter((d) => !skipped.has(d.uid));
+  const toggle = (uid: string) =>
+    setSkipped((s) => {
+      const next = new Set(s);
+      if (next.has(uid)) next.delete(uid);
+      else next.add(uid);
+      return next;
+    });
+  const sessionPrompt = decisionSessionPrompt(`${owner}/${repo}`, chosen, { id: actor?.personId, name: actor?.name ?? 'the developer' }, today);
   const answered = decisions.all.length - waiting.length;
 
   return (
@@ -56,11 +93,23 @@ export default function DecisionsView({ owner, repo, decisions, actor, today }: 
               <PanelHeader title="Waiting for you" meta={mine.length} />
               <PanelBody>
                 <Text variant="small" tone="muted" as="p" style={{ marginBottom: '4px' }}>
-                  Open a question to answer it. A suggested answer is only a suggestion until you choose.
+                  Answer the ones you can here. For the ones that need context or suggestions, keep them ticked and decide them with an agent.
                 </Text>
                 {mine.map((d) => (
-                  <DecisionItem key={d.uid} d={d} history={d.history} onAnswer={answer(d.uid)} queued={queued.has(d.uid)} mine />
+                  <div key={d.uid} style={{ display: 'flex', gap: '10px', alignItems: 'flex-start' }}>
+                    <input
+                      type="checkbox"
+                      checked={!skipped.has(d.uid)}
+                      onChange={() => toggle(d.uid)}
+                      aria-label={`Take ${d.id} to an agent`}
+                      style={{ marginTop: '14px' }}
+                    />
+                    <div style={{ flex: 1, minWidth: 0 }}>
+                      <DecisionItem d={d} history={d.history} onAnswer={answer(d.uid)} queued={queued.has(d.uid)} mine />
+                    </div>
+                  </div>
                 ))}
+                <DecideWithAgent repo={`${owner}/${repo}`} prompt={sessionPrompt} count={chosen.length} />
               </PanelBody>
             </Panel>
           )}

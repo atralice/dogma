@@ -15,6 +15,10 @@ import {
   reduceMapDecisions,
   decisionChain,
   findDecision,
+  decisionBrief,
+  decisionSessionPrompt,
+  assigneeFor,
+  personName,
   toolReadiness
 } from '@appmap/core';
 import type { AppMap, CheckResult, Decision, MapIndex, Pack, ToolReadiness, ValidationResult } from '@appmap/core';
@@ -176,4 +180,16 @@ function commandExists(name: string): boolean {
 export async function doctor(cwd: string): Promise<ToolReadiness[]> {
   const { map } = await load(cwd);
   return toolReadiness(map, name => Boolean(process.env[name]), commandExists);
+}
+
+/** A decision-session prompt for the open questions, optionally only those waiting for one person. */
+export async function decisionPrompt(cwd: string, forPerson?: string): Promise<string> {
+  const { map } = await load(cwd);
+  const open = reduceMapDecisions(map).current.filter(d => !d.answer && (!forPerson || assigneeFor(map, d) === forPerson));
+  if (open.length === 0) return forPerson ? `No open questions wait for ${forPerson}.` : 'No open questions.';
+  const name = (id?: string) => personName(map, id);
+  const num = (id: string) => Number(id.slice(2));
+  const briefs = open.sort((a, b) => num(a.id) - num(b.id)).map(d => decisionBrief(d, name));
+  const person = forPerson ? { id: forPerson, name: name(forPerson) } : { name: 'the developer' };
+  return decisionSessionPrompt(map.config.github ?? map.config.name, briefs, person, new Date().toISOString().slice(0, 10));
 }

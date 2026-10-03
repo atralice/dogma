@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 import { agentsBlock, formatCheck, formatDecisions, formatDoctor, formatIndex, formatPack, summarizeByDir, DEFAULT_CLI, SCHEMA_VERSION } from '@appmap/core';
-import { validate, pack, check, proof, writeAgentsBlock, hookDecision, decisions, doctor } from './cli-adapter.js';
+import { validate, pack, check, proof, writeAgentsBlock, hookDecision, decisions, doctor, decisionPrompt } from './cli-adapter.js';
 import { VERSION } from './version.js';
 
 function printHelp() {
@@ -16,6 +16,8 @@ Usage:
   map check <file>... [--json]       Before a change: GO, ASK (stop and ask the developer) or REFUSE
   map doctor [--json]                Which catalog tools are ready on this machine (never prints values)
   map decisions [D-n] [--json]       Open questions and current answers (the head of each chain), or one decision's history
+  map decisions --prompt [--for <person id>]
+                                     A prompt for any agent: decide the open questions with you, one at a time
   map proof [target]... [--commit <sha>]
                                      A proof bundle template for a change to these parts (none: a map-only change)
   map agents [--write] [--file <path>] [--cli <command>]
@@ -96,6 +98,8 @@ async function main() {
     } else if (command === 'doctor') {
       const rows = await doctor(cwd);
       console.log(json ? JSON.stringify(rows.map(r => ({ id: r.tool.id, ready: r.ready, missingEnv: r.missingEnv, missingCommands: r.missingCommands })), null, 2) : formatDoctor(rows));
+    } else if (command === 'decisions' && takeFlag(rest, '--prompt')) {
+      console.log(await decisionPrompt(cwd, takeOption(rest, '--for')));
     } else if (command === 'decisions') {
       const { map, current, chain } = await decisions(cwd, rest[0] ?? null);
       console.log(json ? JSON.stringify(chain ?? current, null, 2) : formatDecisions(map, current, chain));

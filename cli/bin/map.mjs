@@ -5200,6 +5200,37 @@ function assigneeFor(map2, d) {
     return stakeholder ?? developer;
   return controlFor(map2, d.scope).decides === "stakeholder" ? stakeholder ?? developer : developer;
 }
+function decisionBrief(d, personName2) {
+  return {
+    uid: d.uid,
+    id: d.id,
+    title: d.title,
+    question: d.question.instructions,
+    options: answerOptions(d),
+    proposed: d.proposed && { label: answerLabel(d, d.proposed.value), by: personName2(d.proposed.by), why: d.proposed.why },
+    scope: d.scope,
+    scopeTitle: d.scope === "global" ? "Whole app" : d.scope
+  };
+}
+function decisionSessionPrompt(repo, questions, person2, date, cli = "map") {
+  const by = person2.id ? `by: ${person2.id}` : `by: the person id of ${person2.name} in .map/appmap.yaml (ask me if there is none; do not guess)`;
+  const lines = [
+    `Help me decide open AppMap decisions in ${repo}. I am ${person2.name}. Take them one at a time, in this order:`,
+    ""
+  ];
+  questions.forEach((q, i) => {
+    const value = (v) => typeof v === "number" ? String(v) : `"${v}"`;
+    lines.push(`${i + 1}. ${q.id} ${q.title} (scope ${q.scope}; file .map/decisions/${q.uid}.yaml)`);
+    lines.push(`   Question: ${q.question}`);
+    lines.push(`   Options: ${q.options.map((o) => `${value(o.value)} = ${o.label}`).join(" | ")}`);
+    if (q.proposed) {
+      const label = /[.!?]$/.test(q.proposed.label) ? q.proposed.label : `${q.proposed.label}.`;
+      lines.push(`   Suggested by ${q.proposed.by}: ${label}${q.proposed.why ? ` Their reason: ${q.proposed.why}` : ""}`);
+    }
+  });
+  lines.push("", "For each question:", `- Read the code it is about first (run \`${cli} pack <scope>\`, then open the entry files). Do not change any code.`, "- Explain in a few plain sentences what the question is about and what each option would mean in this code, with the tradeoffs. Give your recommendation and why, and say what you could not check.", "- Then ask me. I can answer, ask for more context or other options, or skip. Wait for my answer before the next question.", `- Record only the answers that I give. In the decision file, add answer: { value, ${by}, at: ${date} }. Add why only with the reason that I said, in my words. Never answer for me; a skipped question stays open.`, "- If I want an option that is not in the list, say so: the question needs a new option first, so change the question in the file, then record the answer.", "", `After the last question, run \`${cli} validate\` and fix every error. Then open a pull request with the answers and a proof bundle (\`${cli} proof zone:map-files\`).`);
+  return lines.join("\n");
+}
 
 // ../packages/core/dist/doctor.js
 function toolReadiness(map2, envIsSet, commandExists2) {
@@ -6117,6 +6148,16 @@ async function doctor(cwd) {
   const { map: map2 } = await load2(cwd);
   return toolReadiness(map2, (name) => Boolean(process.env[name]), commandExists);
 }
+async function decisionPrompt(cwd, forPerson) {
+  const { map: map2 } = await load2(cwd);
+  const open = reduceMapDecisions(map2).current.filter((d) => !d.answer && (!forPerson || assigneeFor(map2, d) === forPerson));
+  if (open.length === 0) return forPerson ? `No open questions wait for ${forPerson}.` : "No open questions.";
+  const name = (id) => personName(map2, id);
+  const num = (id) => Number(id.slice(2));
+  const briefs = open.sort((a, b) => num(a.id) - num(b.id)).map((d) => decisionBrief(d, name));
+  const person2 = forPerson ? { id: forPerson, name: name(forPerson) } : { name: "the developer" };
+  return decisionSessionPrompt(map2.config.github ?? map2.config.name, briefs, person2, (/* @__PURE__ */ new Date()).toISOString().slice(0, 10));
+}
 
 // src/version.ts
 var VERSION = "0.2.0";
@@ -6134,6 +6175,8 @@ Usage:
   map check <file>... [--json]       Before a change: GO, ASK (stop and ask the developer) or REFUSE
   map doctor [--json]                Which catalog tools are ready on this machine (never prints values)
   map decisions [D-n] [--json]       Open questions and current answers (the head of each chain), or one decision's history
+  map decisions --prompt [--for <person id>]
+                                     A prompt for any agent: decide the open questions with you, one at a time
   map proof [target]... [--commit <sha>]
                                      A proof bundle template for a change to these parts (none: a map-only change)
   map agents [--write] [--file <path>] [--cli <command>]
@@ -6206,6 +6249,8 @@ async function main() {
     } else if (command === "doctor") {
       const rows = await doctor(cwd);
       console.log(json2 ? JSON.stringify(rows.map((r) => ({ id: r.tool.id, ready: r.ready, missingEnv: r.missingEnv, missingCommands: r.missingCommands })), null, 2) : formatDoctor(rows));
+    } else if (command === "decisions" && takeFlag(rest, "--prompt")) {
+      console.log(await decisionPrompt(cwd, takeOption(rest, "--for")));
     } else if (command === "decisions") {
       const { map: map2, current, chain } = await decisions(cwd, rest[0] ?? null);
       console.log(json2 ? JSON.stringify(chain ?? current, null, 2) : formatDecisions(map2, current, chain));

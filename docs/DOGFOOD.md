@@ -51,6 +51,8 @@ Each finding names what went wrong, how it showed up, and the fix.
 
 28. **The decision list was too much text and hard to follow.** Antonio's first look: no ids, and no structure. Fix: a decision is now a question with an answer, in the TypeSafe Jev shape (yes/no, choice or score). It has a D-number for people and a uid for links. It is assigned to the person who decides its area. The page groups decisions like the Map (by surface, app or audience, plus whole app and code areas) and shows one line each; the full question, options, reasons and history open on click. "Waiting for you" lists the signed-in person's open questions. Reject is gone: you answer the question, and an agent's suggestion is only pre-selected. Jev-ready: `answer.by: jev` with probabilities is valid, but nothing calls Jev yet.
 
+29. **Answering in the web app is not how decisions get made.** Some answers need context or a suggestion first. Antonio's call (D-19): take the open questions to an agent. The Decisions page has "Decide with an agent" (tick the questions; Claude Code, Claude desktop or Copy prompt), and `map decisions --prompt [--for <person>]` prints the same prompt in any harness. The agent explains each question from the code, recommends, waits, and records only the person's answers. The quick Answer stays for the easy ones.
+
 ## Open items
 
 - Antonio to answer D-12 to D-15 (Claude's suggestions) on the Decisions page.

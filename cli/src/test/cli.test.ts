@@ -7,7 +7,7 @@ import { fileURLToPath } from 'url';
 import { spawnSync } from 'child_process';
 import { agentsBlock, formatCheck, formatPack, upsertAgentsBlock, AGENTS_END, AGENTS_START, PROOF_END, PROOF_START } from '@appmap/core';
 import type { FeaturePack } from '@appmap/core';
-import { validate, pack, check, proof, writeAgentsBlock, hookDecision, decisions, doctor } from '../cli-adapter.js';
+import { validate, pack, check, proof, writeAgentsBlock, hookDecision, decisions, doctor, decisionPrompt } from '../cli-adapter.js';
 import { VERSION } from '../version.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -348,6 +348,24 @@ test('decisions - ids are D-numbers and unique; uids are UUIDs', async () => {
   assert.ok(has(result.errors, '[id]: duplicate id "D-1"'));
   assert.ok(has(result.errors, 'not-a-uuid.yaml [uid]: missing, or not a UUID'));
   assert.ok(has(result.errors, 'not-a-uuid.yaml [id]: missing, or not like D-12'));
+});
+
+test('decisions - a session prompt for open questions, filtered by assignee', async () => {
+  const root = variant({
+    ...dec(4, { proposed: '{ value: "yes", by: claude, at: 2026-10-06, why: It is faster. }', scope: 'feature:roster' }),
+    ...dec(5, { scope: 'zone:billing' }),
+  });
+  const all = await decisionPrompt(root);
+  assert.ok(all.startsWith('Help me decide open AppMap decisions in atralice/gb.'));
+  assert.ok(all.includes(`1. D-4 Rule 4 (scope feature:roster; file .map/decisions/${uid(4)}.yaml)`));
+  assert.ok(all.includes('Options: "yes" = Yes | "no" = No'));
+  assert.ok(all.includes('Suggested by Claude: Yes. Their reason: It is faster.'));
+  assert.ok(all.includes('Never answer for me; a skipped question stays open.'));
+  // zone:billing is kept by the stakeholder (agos); feature:roster is the developer's (antonio).
+  const agos = await decisionPrompt(root, 'agos');
+  assert.ok(agos.includes('D-5') && !agos.includes('D-4'));
+  assert.ok(agos.includes('I am Agos.') && agos.includes('by: agos'));
+  assert.equal(await decisionPrompt(repo(VALID), 'agos'), 'No open questions wait for agos.');
 });
 
 test('doctor - checks env names and commands, never values', async () => {
