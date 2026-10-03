@@ -15,14 +15,14 @@ const glance: GlanceViewModel = {
 
 describe('GlanceView layout', () => {
   test('the numbers come after the surfaces, not at the top', () => {
-    const html = renderToStaticMarkup(createElement(GlanceView, { owner: 'o', repo: 'r', glance, history: Promise.resolve(null) }));
+    const html = renderToStaticMarkup(createElement(GlanceView, { owner: 'o', repo: 'r', glance, history: Promise.resolve(null), activity: Promise.resolve(null) }));
     const description = html.indexOf('A test app');
     const surfaces = html.indexOf('id="surfaces-title"');
-    const numbers = html.indexOf('id="numbers-title"');
+    const numbers = html.indexOf('id="pulse-title"');
     const firstNumber = html.indexOf('>Surfaces<', numbers);
     assert.ok(description >= 0 && surfaces > description, 'surfaces follow the description');
-    assert.ok(numbers > surfaces, 'the numbers section follows the surfaces');
-    assert.ok(firstNumber > numbers, 'the totals are inside the numbers section');
+    assert.ok(numbers > surfaces, 'the Pulse section follows the surfaces');
+    assert.ok(firstNumber > numbers, 'the totals are inside the Pulse section');
     // Every number is still shown.
     for (const label of ['Surfaces', 'Features', 'Zones', 'Critical', 'Decisions']) assert.ok(html.slice(numbers).includes(`>${label}<`), label);
   });

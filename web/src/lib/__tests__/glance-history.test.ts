@@ -1,7 +1,7 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert';
 import { loadMap } from '@appmap/core';
-import { buildGlanceHistory, HISTORY_POINTS, treeFS, type MapSnapshot } from '../glance-history';
+import { activityDays, buildGlanceHistory, fromCommitActivity, HISTORY_POINTS, treeFS, withTimeout, type MapSnapshot } from '../glance-history';
 
 const commit = (files: Record<string, string>) => treeFS(Object.keys(files), async path => files[path] ?? null);
 
@@ -61,10 +61,10 @@ describe('buildGlanceHistory', () => {
     assert.deepStrictEqual(history.points.map(p => p.sha), ['head']);
   });
 
-  test('skips snapshots with another schema version', async () => {
-    const v3: MapSnapshot = { sha: 'v3', at: '2026-09-01T00:00:00Z', map: await loadMap(commit({ '.map/appmap.yaml': 'schema_version: 3\nname: T\n' }), '.map') };
-    const history = buildGlanceHistory([v3], await snap('head', '2026-10-03T00:00:00Z', ['a']));
-    assert.deepStrictEqual(history.points.map(p => p.sha), ['head']);
+  test('keeps maps of older schema versions: the trend shows the whole life of the map', async () => {
+    const v3: MapSnapshot = { sha: 'v3', at: '2026-09-01T00:00:00Z', map: await loadMap(commit({ ...mapFiles(['a']), '.map/appmap.yaml': 'schema_version: 3\nname: T\n' }), '.map') };
+    const history = buildGlanceHistory([v3], await snap('head', '2026-10-03T00:00:00Z', ['a', 'b']));
+    assert.deepStrictEqual(history.points.map(p => [p.sha, p.totals.features]), [['v3', 1], ['head', 2]]);
   });
 
   test(`keeps at most ${HISTORY_POINTS} points`, async () => {
@@ -75,5 +75,40 @@ describe('buildGlanceHistory', () => {
     assert.strictEqual(history.points.length, HISTORY_POINTS);
     assert.strictEqual(history.points[0].sha, 'c6');
     assert.strictEqual(history.points.at(-1)!.sha, 'head');
+  });
+});
+
+describe('activityDays', () => {
+  test('counts commits per UTC day for whole weeks ending on the given day', () => {
+    const days = activityDays(['2026-10-03T09:00:00Z', '2026-10-03T23:59:00Z', '2026-10-01T00:00:00Z', '2025-01-01T00:00:00Z'], new Date('2026-10-03T12:00:00Z'), 2);
+    assert.strictEqual(days.length, 14);
+    assert.deepStrictEqual(days.at(-1), { date: '2026-10-03', count: 2 });
+    assert.deepStrictEqual(days.at(-3), { date: '2026-10-01', count: 1 });
+    assert.strictEqual(days[0].date, '2026-09-20');
+    assert.strictEqual(days.reduce((n, d) => n + d.count, 0), 3);
+  });
+});
+
+describe('fromCommitActivity', () => {
+  test('turns GitHub weeks into days and drops days after today', () => {
+    // 2026-09-27 is a Sunday.
+    const week = Date.UTC(2026, 8, 27) / 1000;
+    const days = fromCommitActivity([{ week, days: [0, 1, 2, 3, 4, 5, 6] }], new Date('2026-09-30T08:00:00Z'));
+    assert.deepStrictEqual(days, [
+      { date: '2026-09-27', count: 0 },
+      { date: '2026-09-28', count: 1 },
+      { date: '2026-09-29', count: 2 },
+      { date: '2026-09-30', count: 3 },
+    ]);
+  });
+});
+
+describe('withTimeout', () => {
+  test('gives the value when it comes in time', async () => {
+    assert.strictEqual(await withTimeout(Promise.resolve(1), 50, 0), 1);
+  });
+
+  test('gives the fallback when the promise is too slow', async () => {
+    assert.strictEqual(await withTimeout(new Promise<number>(() => {}), 10, 0), 0);
   });
 });

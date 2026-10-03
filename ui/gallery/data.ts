@@ -117,3 +117,18 @@ export const d6 = {
 export const editPrompt = `Apply these map changes to atralice/appmap, run map validate, and open a pull request:
 - feature:map-pack: Reach → map pack <subject> from any shell
 - Always ask: before a change that touches sign-in`;
+
+/** Map counts at each map change (illustrative). */
+const changes = ['2026-09-18', '2026-09-21', '2026-09-21', '2026-10-02', '2026-10-02', '2026-10-03', '2026-10-03', '2026-10-03'];
+export const trends = [
+  { label: 'Features', values: [0, 6, 9, 13, 18, 20, 20, 21] },
+  { label: 'Decisions', values: [0, 0, 2, 3, 8, 20, 20, 21] },
+].map((t) => ({ label: t.label, points: changes.map((at, i) => ({ at, value: t.values[i] })) }));
+
+/** Commits per day for a year (illustrative, deterministic). */
+export const activity = Array.from({ length: 364 }, (_, i) => {
+  const date = new Date(Date.UTC(2025, 9, 5) + i * 86400000).toISOString().slice(0, 10);
+  const weekday = (i + 0) % 7;
+  const busy = i > 340 ? 6 : i > 300 ? 2 : 0;
+  return { date, count: weekday === 0 || weekday === 6 ? 0 : Math.max(0, ((i * 37) % 11) - 7 + busy) };
+});
