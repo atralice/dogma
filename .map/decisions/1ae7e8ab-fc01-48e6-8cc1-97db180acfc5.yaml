@@ -13,3 +13,8 @@ proposed:
   by: claude
   at: "2026-10-03"
   why: Zones are shared by many features. If feature marks covered whole zones, almost every edit would stop and ask.
+answer:
+  value: entry
+  by: antonio
+  at: "2026-10-03"
+  why: We don't want to be bothering the devs with every single file. We should be smart about it. If we see gaps, we can add another mechanism to cope with that later.
