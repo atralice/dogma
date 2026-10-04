@@ -19,7 +19,8 @@ import {
   decisionSessionPrompt,
   assigneeFor,
   personName,
-  toolReadiness
+  toolReadiness,
+  SCHEMA_VERSION
 } from '@appmap/core';
 import type { AppMap, CheckResult, Decision, MapIndex, Pack, ToolReadiness, ValidationResult } from '@appmap/core';
 import { NodeFSAdapter } from './fs-adapter.js';
@@ -81,6 +82,8 @@ export async function validate(cwd: string): Promise<ValidationResult> {
   if (!findMapDir(cwd)) return { errors: [NOT_FOUND], warnings: [], unmapped: [] };
   const { map, root } = await load(cwd);
   const result = coreValidate(map, { files: listFiles(root) });
+  // A map that does not load has no features, so every flow step would read as unknown: fix the map first.
+  if (map.errors.some(e => e.fatal) || map.config.schema_version !== SCHEMA_VERSION) return result;
   const flows = await validateFlows(new NodeFSAdapter(), join(root, '.map'), map);
   return { ...result, errors: [...result.errors, ...flows.errors], warnings: [...result.warnings, ...flows.warnings] };
 }

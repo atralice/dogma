@@ -3,7 +3,7 @@ import { findCredentials, steWarnings } from '@appmap/core';
 import type { AppMap, ValidationResult, VirtualFS } from '@appmap/core';
 
 // Checks for `.map/flows/<id>.yaml`: an ordered path a user follows to a goal, across surfaces (#42).
-// The core schema does not know flows yet (D-30 asks the stakeholder), so `loadMap` skips them and the CLI checks them here.
+// The core schema does not know flows yet. D-30 answers that it will (#63); until then `loadMap` skips them and the CLI checks them here.
 // The web app reads them in web/src/lib/flows.ts.
 
 const FIELDS = ['id', 'title', 'what', 'reach', 'steps', 'owners', 'deprecated'];

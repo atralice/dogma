@@ -53,6 +53,12 @@ test('flows - a flow page lists its present features in step order, the surfaces
   assert.deepEqual(flowsOf(map).map((f) => f.id), ['onboarding']);
 });
 
+test('flows - a feature listed twice in a flow is one step, at its first place', () => {
+  const twice = { ...map, flows: [{ id: 'loop', title: 'Loop', what: 'x', steps: [{ feature: 'invite' }, { feature: 'signup' }, { feature: 'invite', optional: true }] }] };
+  assert.deepEqual(buildFlowView(twice, 'loop')!.steps.map((s) => [s.step, s.id, s.optional]), [[1, 'invite', false], [2, 'signup', false]]);
+  assert.deepEqual(buildFeatureView(twice, 'invite')!.groupings.flows, [{ id: 'loop', title: 'Loop', step: 1, steps: 2, optional: false }]);
+});
+
 test('flows - a role page lists the features its users see, and the flows they are in', () => {
   const v = buildRoleView(map, 'member')!;
   assert.deepEqual(v.features.map((f) => f.id), ['pay', 'invite', 'signup']);
