@@ -290,7 +290,7 @@ The stakeholder web app (Phase 2). Upfront business-rule questions. Controlling 
 - **Step-ins.** How often he must step in before the agent finishes: answer a question, approve a permission, fix a direction, restart. Per ticket.
 - **Rework.** PRs sent back after review, refused decisions, reverts after merge, and CI failing after "done".
 - **First-pass rate.** The share of PRs approved with no changes requested.
-- **Usage breakdown.** Tokens and agent time per ticket, and cost per merged change. Break usage down by model (Claude, GPT, Grok, others) and by harness (Claude Code, Codex, Cursor, Grok, others). Track time spent including the developer's own time: step-ins, review, and work outside agent sessions. Track what kind of work each tool is used for: ticket type, or a simple category (feature, bug, refactor), including use outside AppMap tickets. The plugin is Claude Code only to start (5i), so other harnesses' usage comes from the per-PR usage summary until the plugin reaches them.
+- **Usage breakdown.** Tokens and agent time per ticket, and cost per merged change. Token counts are collected by default (counts only, never prompts or code). Break usage down by model (Claude, GPT, Grok, others) and by harness. The by-harness breakdown starts with Claude Code (5i). Codex, Cursor and Grok are added later, with their plugin. Track time spent including the developer's own time: step-ins, review, and work outside agent sessions. Track what kind of work each tool is used for: ticket type, or a simple category (feature, bug, refactor), including use outside AppMap tickets. Until other harnesses have the plugin, their usage comes from the per-PR usage summary only.
 
 **Where the data comes from.**
 - **GitHub webhooks** (5g): PRs, commits, reviews, checks, reverts, comments.
@@ -754,6 +754,8 @@ Resolved on 2026-10-04:
 - **Language** (2026-10-04): English only for now, including the Phase 2 exit test. Translation comes later (4b)
 - **A2, questions:** no in the web app. A person who wants to ask about the app needs their own agent (section 7)
 - **Linear agent:** parked, not needed now (section 9)
+- **Token counts on by default** (2026-10-04): token counts and cost tracking are on by default. Counts only, never prompts or code (5f)
+- **Usage tracking rollout** (2026-10-04): usage tracking starts with Claude Code only. Codex, Cursor and Grok are added later, with their plugin, not earlier (5f)
 
 Resolved on 2026-10-05:
 - **Dogfood:** AppMap on itself. Every exit test runs on AppMap. Bloc is tested later, when the product is stable enough (section 4)
