@@ -8,6 +8,14 @@ import { packFeature } from '@/lib/actions';
 import { DecisionItem } from '../../DecisionItem';
 import { E2ETests } from '../../E2ETests';
 import { E2ETabs } from '../../E2ETabs';
+import { FeatureActions } from './FeatureActions';
+
+const LEVELS = [
+  { level: 'feature', title: 'This feature' },
+  { level: 'zone', title: 'Its code zones' },
+  { level: 'surface', title: 'Its surface' },
+  { level: 'global', title: 'Whole app' },
+] as const;
 
 interface Props {
   owner: string;
@@ -118,6 +126,8 @@ export default function FeatureView({ owner, repo, feature, appName }: Props) {
         </Callout>
       )}
 
+      <FeatureActions feature={feature} repo={`${owner}/${repo}`} name={appName} />
+
       {/* Details */}
       <Panel style={{ marginBottom: '24px' }}>
         <PanelHeader title="Details" />
@@ -146,17 +156,30 @@ export default function FeatureView({ owner, repo, feature, appName }: Props) {
         </Panel>
       )}
 
-      {/* Decisions */}
-      {feature.decisions.length > 0 && (
-        <Panel>
-          <PanelHeader title="Decisions" meta={feature.decisions.length} />
-          <PanelBody>
-            {feature.decisions.map((d) => (
-              <DecisionItem key={d.uid} d={d} />
-            ))}
-          </PanelBody>
-        </Panel>
-      )}
+      {/* Every decision that applies, narrowest first. Each shows who answered it, or who it waits for. */}
+      <Panel>
+        <PanelHeader title="Related decisions" meta={feature.decisions.length} />
+        <PanelBody>
+          {feature.decisions.length === 0 ? (
+            <Text tone="muted">No decision applies to this feature yet.</Text>
+          ) : (
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+              {LEVELS.map(({ level, title }) => {
+                const list = feature.decisions.filter((d) => d.level === level);
+                if (list.length === 0) return null;
+                return (
+                  <section key={level} aria-label={`Decisions: ${title}`}>
+                    <Text variant="label" as="p" style={{ marginBottom: '4px' }}>{title} · {list.length}</Text>
+                    {list.map((d) => (
+                      <DecisionItem key={d.uid} d={d} showScope={level !== 'global'} />
+                    ))}
+                  </section>
+                );
+              })}
+            </div>
+          )}
+        </PanelBody>
+      </Panel>
     </main>
   );
 }
