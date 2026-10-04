@@ -1,9 +1,9 @@
 'use client';
 
-import { useState } from 'react';
-import { Button, Callout, CheckboxGroup, CodeBlock, CopyButton, Field, LinkButton, Panel, PanelBody, PanelHeader, Text, TextArea } from '@appmap/ui';
+import { useEffect, useState } from 'react';
+import { Button, Callout, CheckboxGroup, CodeBlock, CopyButton, Field, LinkButton, Panel, PanelBody, PanelHeader, Select, Text, TextArea } from '@appmap/ui';
 import type { FeatureView } from '@/lib/glance';
-import { agentPrompt, askPrompt, changeRequest, type RepoRef } from '@/lib/feature-actions';
+import { agentPrompt, ANSWER_LANGUAGES, askPrompt, changeRequest, type AnswerLanguage, type RepoRef } from '@/lib/feature-actions';
 import { claudeCliLink, claudeDesktopLink, CLI_PROMPT_LIMIT, DESKTOP_PROMPT_LIMIT } from '@/lib/map-edits';
 
 // The next step on a feature page (#38). AppMap runs no model: each action hands text to the person's agent or tracker.
@@ -41,15 +41,39 @@ function ShowText({ label, text }: { label: string; text: string }) {
   );
 }
 
+/** This browser's answer language, like the theme: a per-viewer setting, not shared. */
+const LANG_KEY = 'appmap-answer-language';
+
+function useAnswerLanguage(): [AnswerLanguage, (lang: AnswerLanguage) => void] {
+  const [lang, setLang] = useState<AnswerLanguage>('auto');
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem(LANG_KEY);
+      if (ANSWER_LANGUAGES.some((l) => l.value === saved)) setLang(saved as AnswerLanguage);
+    } catch {}
+  }, []);
+  const choose = (next: AnswerLanguage) => {
+    setLang(next);
+    try {
+      localStorage.setItem(LANG_KEY, next);
+    } catch {}
+  };
+  return [lang, choose];
+}
+
 function Ask({ feature, repoRef: ref }: { feature: FeatureView; repoRef: RepoRef }) {
   const [question, setQuestion] = useState('');
-  const prompt = askPrompt(feature, ref, question || '<your question>');
+  const [lang, setLang] = useAnswerLanguage();
+  const prompt = askPrompt(feature, ref, question || '<your question>', lang);
   return (
     <>
       <Field label="Your question" hint="In your own words, in any language. For example: Why does it work this way? Who decides this? ¿Por qué funciona así?">
         {(p) => <TextArea {...p} rows={3} value={question} onChange={(e) => setQuestion(e.target.value)} />}
       </Field>
-      <Text variant="small" tone="muted">Your agent answers in the repo, from this feature's map entry, its decisions and its code, in the language of your question. AppMap does not run a model.</Text>
+      <Field label="Answer in" hint="This browser remembers your choice.">
+        {(p) => <Select {...p} value={lang} onChange={(e) => setLang(e.target.value as AnswerLanguage)} options={ANSWER_LANGUAGES} />}
+      </Field>
+      <Text variant="small" tone="muted">Your agent answers in the repo, from this feature's map entry, its decisions and its code. AppMap does not run a model.</Text>
       <OpenInAgent repo={ref.repo} prompt={prompt} disabled={!question.trim()} />
       <ShowText label="Show the prompt" text={prompt} />
     </>

@@ -54,9 +54,18 @@ test('Ask about this feature: a prompt in the language of the question, for the 
   assert.equal(await page.getByRole('button', { name: 'Copy prompt' }).isDisabled(), false);
   const href = await page.getByRole('link', { name: 'Open in Claude Code' }).getAttribute('href');
   assert.ok(href?.startsWith('claude-cli://open?repo=atralice%2Fappmap&q='));
-  const text = await showText();
+  let text = await showText();
   assert.match(text, /Question: ¿Por qué el mapa tiene vistas por rol\?/);
   assert.match(text, /Answer in the language of the question/);
+
+  // The language is a setting of this browser: it wins over the question, and a reload keeps it.
+  await page.getByLabel('Answer in').selectOption('es');
+  assert.match(await prompt().locator('pre').innerText(), /Answer in Spanish/);
+  await page.reload({ waitUntil: 'networkidle' });
+  assert.equal(await page.getByLabel('Answer in').inputValue(), 'es');
+  await page.getByLabel('Your question').fill('Why?');
+  text = await showText();
+  assert.match(text, /Answer in Spanish/);
   assert.match(text, /D-10 /);
   await shot('actions-2-ask');
 });

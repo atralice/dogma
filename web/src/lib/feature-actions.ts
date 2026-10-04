@@ -38,11 +38,21 @@ function entryLines(f: FeatureView, ref: RepoRef): string[] {
   ];
 }
 
-/** A prompt that answers one question about the feature, in plain words and in the language of the question. */
-export function askPrompt(f: FeatureView, ref: RepoRef, question: string): string {
+/** Languages a person can pick for answers. `auto` answers in the language of the question. */
+export const ANSWER_LANGUAGES = [
+  { value: 'auto', label: 'Language of the question' },
+  { value: 'en', label: 'English' },
+  { value: 'es', label: 'Español' },
+] as const;
+export type AnswerLanguage = (typeof ANSWER_LANGUAGES)[number]['value'];
+const LANGUAGE_NAME: Record<Exclude<AnswerLanguage, 'auto'>, string> = { en: 'English', es: 'Spanish' };
+
+/** A prompt that answers one question about the feature, in plain words, in the chosen language. */
+export function askPrompt(f: FeatureView, ref: RepoRef, question: string, lang: AnswerLanguage = 'auto'): string {
+  const language = lang === 'auto' ? 'in the language of the question' : `in ${LANGUAGE_NAME[lang]}`;
   return [
     `Answer a question about one feature of this app. The person who asks may not read code.`,
-    `Answer in the language of the question, in plain words, in a few short sentences. Do not change any file.`,
+    `Answer ${language}, in plain words, in a few short sentences. Do not change any file.`,
     `Use the AppMap map entry and the decisions below, and read the code at the entry files to check them. For more, run \`${DEFAULT_CLI} pack feature:${f.id}\`.`,
     `If the answer comes from a decision, name it (for example D-12) and who answered it. If nothing here answers the question, say so. Do not guess.`,
     '',

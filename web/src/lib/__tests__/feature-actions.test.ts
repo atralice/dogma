@@ -41,6 +41,8 @@ test('feature actions - ask: the question, the map entry and every related decis
   assert.match(p, /- D-2 Rule 2 \(its code zone\)/);
   assert.match(p, /- D-3 Rule 3 \(the whole app\)/);
   assert.match(p, /- D-4 Rule 4 \(this feature\): open question, not a rule yet/);
+  assert.match(askPrompt(feature, ref, 'Why?', 'es'), /Answer in Spanish, in plain words/, 'a chosen language wins over the question');
+  assert.match(askPrompt(feature, ref, 'Why?', 'en'), /Answer in English, in plain words/);
 });
 
 test('feature actions - suggest a change: a prefilled GitHub issue with the feature context', () => {
