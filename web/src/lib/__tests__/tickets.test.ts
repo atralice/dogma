@@ -54,6 +54,8 @@ test('tickets - one ticket gets one branch and "Closes #n"; no involved block un
   assert.ok(prompt.includes('Do not use plan mode, do not end your turn with a question or an offer'));
   assert.ok(prompt.includes('these rules replace "stop and ask" in AGENTS.md, `map pack` and `map check`'));
   assert.ok(prompt.includes('that prompt is the approval: do not also ask in chat.'));
+  // With no hook (another agent tool), nothing gates the edit, so the agent leaves the file.
+  assert.ok(prompt.includes('or no permission prompt comes (your tool has no AppMap hook), do not change that file'));
   assert.ok(!/stop and ask the developer/i.test(prompt));
   assert.ok(!prompt.includes('wants to be involved'));
   // A contradicted decision fails CI on purpose (D-34): the agent keeps the question and does not chase a green CI.
@@ -61,7 +63,7 @@ test('tickets - one ticket gets one branch and "Closes #n"; no involved block un
   assert.ok(prompt.includes('makes `map validate` and CI fail on purpose. Then all other checks pass, and the pull request waits for the person who decides. Do not remove the question to make CI pass.'));
 
   const involved = buildTicketPrompt('atralice/appmap', [pick(ticket(43, 'Ticket prompt'), true)]);
-  assert.ok(involved.includes('The developer wants to be involved in #43. For these tickets, rule 1 changes:'));
+  assert.ok(involved.includes('The developer wants to be involved in #43. For these tickets, rules 1 and 4 change:'));
   assert.ok(involved.includes('ask the developer one question with AskUserQuestion, not plan mode'));
   assert.ok(!involved.includes('For the other tickets'));
 });
@@ -77,7 +79,7 @@ test('tickets - several tickets stack in the given order, each pull request on t
   assert.ok(prompt.includes('Do not make a branch or pull request that combines the tickets'));
   assert.ok(!prompt.includes('feature/tickets-'));
   assert.ok(prompt.includes('`git rebase --onto origin/<default branch> <branch before> <this branch>`'));
-  assert.ok(prompt.includes('The developer wants to be involved in #3. For these tickets, rule 1 changes:'));
+  assert.ok(prompt.includes('The developer wants to be involved in #3. For these tickets, rules 1 and 4 change:'));
   assert.ok(prompt.includes('For the other tickets, do not wait.'));
 });
 
