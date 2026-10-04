@@ -455,17 +455,17 @@ The agent's recommendation is marked, with its reason. A made-up Bloc example, "
 
 ### Exit test (Bloc): Agos, web app only
 
-Agos uses only the web app, with no agent and no help from Antonio during the test. Everything she sees is in Spanish, once translation ships (4b, open question in section 13). Antonio and Agos judge each step together. Any time she has to ask what something means is a defect in the app.
+Agos uses only the web app, with no agent and no help from Antonio during the test. Everything she sees is in English for now (4b). Translation comes after this test. Antonio and Agos judge each step together. Any time she has to ask what something means is a defect in the app.
 
 1. **Oversee.** From the app alone, she can say which zones and parts Bloc has, which are critical, and who controls each one (her or Antonio).
 2. **Her decisions.** She finds a decision she made earlier (for example, one from onboarding) and can say when she made it and what it covers (its scope).
 3. **Take back and hand off.** She takes back a zone Antonio controls. The next agent change there can't merge until she approves its decision. She then hands a zone she kept to Antonio, and the next change there goes to him. Both changes show in the app with her name and the time.
 4. **Always-ask.** She adds an always-ask item. The next agent change that hits it can't merge until she approves its decision.
 5. **See what changed.** She can say what changed since her last visit and who approved each change.
-6. **Approve or reject, two-approval merge.** Antonio's agents open a real PR that touches a zone she kept and also includes a technical change. Antonio approves the code. The PR does not merge. In AppMap, in Spanish, Agos sees only the decision part, reads the proof and plain summary (in her language), and approves or rejects it in a couple of minutes without asking what anything means. If she approves, Antonio merges it, and GitHub shows both approvals with who and when. Agos never opens GitHub.
+6. **Approve or reject, two-approval merge.** Antonio's agents open a real PR that touches a zone she kept and also includes a technical change. Antonio approves the code. The PR does not merge. In AppMap, Agos sees only the decision part, reads the proof and plain summary, and approves or rejects it in a couple of minutes without asking what anything means. If she approves, Antonio merges it, and GitHub shows both approvals with who and when. Agos never opens GitHub.
 7. **Rejection.** On a second PR, she rejects with a reason in her own words. The reason reaches Antonio's agents, and the PR doesn't merge.
 8. **Developer-only PR.** A PR outside her zones and always-ask items merges with Antonio's review alone and shows under "what changed."
-9. **See and decide.** An agent proposes a decision in a zone she kept. It shows at the top of her dashboard in Spanish. She opens the decision card, picks an option from the tradeoffs without asking what anything means, and her answer ends up in git with her name.
+9. **See and decide.** An agent proposes a decision in a zone she kept. It shows at the top of her dashboard. She opens the decision card, picks an option from the tradeoffs without asking what anything means, and her answer ends up in git with her name.
 10. **[Assumption, to confirm] Ask.** She asks a plain question about Bloc ("does a client's program restart when they miss a week?"). She gets an answer grounded in the code and the map, or a plain "no recorded decision" with an offer to decide it. She doesn't wait for Antonio.
 
 Steps 1 to 9 must pass. Step 10 counts only if Antonio confirms that assumption.
@@ -718,13 +718,12 @@ Resolved on 2026-10-04:
 - Slack: no, anywhere (section 12)
 - Decision cards: each option shows gain, cost, when to pick it, an example and cost to reverse (6c)
 - **Summaries for people with no agent** (2026-10-04, to try): when the PR is ready, the developer's agent writes the plain summary into the PR description, in English for now. The web app reads it from GitHub when it shows the page and stores nothing. No server-side agent is needed for summaries.
-- **Language** (2026-10-04): English only for now. Translation comes later (4b)
+- **Language** (2026-10-04): English only for now, including Agos's Phase 2 exit test. Translation comes later (4b)
 
 **Remaining:**
 
 1. **A2: questions.** Can the stakeholder ask plain-language questions about the app and get answers without the developer?
 2. **Linear agent.** Park it (section 9), or plan it after Phase 2?
-3. **Translation and the Phase 2 exit test.** AppMap is English only for now (4b). Does translation ship before Agos's exit test, or does her test run in English?
 
 ## 14. Open questions for architect
 
