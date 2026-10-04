@@ -126,8 +126,7 @@ const COLUMNS = {
 
 const byTitle = <T extends { title: string }>(a: T, b: T) => a.title.localeCompare(b.title);
 const ROUTES: Record<NodeKind, string> = { surface: 's', feature: 'f', zone: 'z' };
-const LANE_LABEL: Record<MapViewKind, string> = { surfaces: 'Surfaces', flows: 'Flows', roles: 'Roles', apps: 'Apps' };
-const GROUP_OF: Record<Exclude<MapViewKind, 'surfaces'>, GroupKind> = { flows: 'flow', roles: 'role', apps: 'app' };
+const GROUP_OF: Partial<Record<MapViewKind, GroupKind>> = { flows: 'flow', roles: 'role', apps: 'app' };
 /** Group pages, under `/r/<owner>/<repo>`. Apps have none. */
 const GROUP_ROUTE: Partial<Record<GroupKind, string>> = { flow: 'fl', role: 'ro' };
 
@@ -189,7 +188,7 @@ function groupsFor(map: AppMap, view: MapViewKind, surfaces: Surface[], features
   if (view === 'surfaces') {
     return surfaces.map(s => ({ key: `surface:${s.id}`, id: s.id, title: s.title, surface: s, members: features.filter(f => f.surface === s.id) }));
   }
-  const kind = GROUP_OF[view];
+  const kind = GROUP_OF[view]!;
   let groups: Group[];
   if (view === 'flows') {
     // Members in step order, not by title: a flow is a path.
@@ -277,7 +276,7 @@ export function buildMapGraph(map: AppMap, view: MapViewKind = 'surfaces'): MapG
         detail: detail(map, 'surface', g.surface, new Set([g.key, ...own])),
       };
     }
-    const kind = GROUP_OF[view as Exclude<MapViewKind, 'surfaces'>];
+    const kind = GROUP_OF[view]!;
     const d = groupDetail(map, g, kind);
     const meta = `${g.members.length} ${g.members.length === 1 ? 'feature' : 'features'}.`;
     return { ...base, key: g.key, group: kind, meta, critical: false, detail: d };
@@ -319,7 +318,7 @@ export function buildMapGraph(map: AppMap, view: MapViewKind = 'surfaces'): MapG
     height: bottom + PAD,
     lanes: [
       // "Not set" and "In no flow" hold the rest; they are not a group of their own.
-      { x: COLUMNS.surface.x, label: `${LANE_LABEL[view]} · ${groupNodes.filter(n => n.id !== NOT_SET).length}` },
+      { x: COLUMNS.surface.x, label: `${MAP_VIEWS.find(v => v.id === view)!.label} · ${groupNodes.filter(n => n.id !== NOT_SET).length}` },
       { x: COLUMNS.feature.x, label: `Features · ${featureNodes.length}` },
       { x: COLUMNS.zone.x, label: `Zones · ${zoneNodes.length}` },
     ],
