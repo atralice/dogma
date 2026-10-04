@@ -16,7 +16,7 @@ export async function followUpStates(urls: readonly string[], owner: string, rep
       const ref = githubIssueRef(url);
       if (!ref || ref.owner.toLowerCase() !== owner.toLowerCase() || ref.repo.toLowerCase() !== repo.toLowerCase()) return;
       try {
-        const res = await github(`${repoPath(ref.owner, ref.repo)}/issues/${ref.number}`, token, { next: { revalidate: 60 } } as RequestInit);
+        const res = await github(`${repoPath(ref.owner, ref.repo)}/issues/${ref.number}`, token, { cache: 'no-store' });
         if (res.ok) states[url] = (await res.json()).state === 'closed' ? 'closed' : 'open';
       } catch {}
     })

@@ -3,11 +3,6 @@ import { requireRepoToken } from './auth';
 import { github, githubAll, json, repoPath } from './github';
 import { createAppInstallationToken, isAppMode } from './github-app';
 import { pullsByIssue, type PullNode, type Ticket, type TicketPull } from './ticket-prompt';
-import { MINUTE, ttlCache } from './ttl-cache';
-
-// Issues and pull requests, kept 1 min, keyed by token: a reload costs no calls, and a change shows within a minute.
-const tickets = ttlCache<Ticket[] | null>(200);
-const pullsCache = ttlCache<Record<number, TicketPull> | null>(200);
 
 /**
  * True when the token cannot read the issues: no access (403, but not a rate limit), no repo (404), or issues
@@ -23,11 +18,7 @@ const noIssueAccess = (res: Response) =>
  * `null` when the token cannot read issues: the GitHub App then needs the Issues (read) permission. Other
  * errors throw.
  */
-export function openTickets(owner: string, repo: string, token: string): Promise<Ticket[] | null> {
-  return tickets(`${token}:${owner.toLowerCase()}/${repo.toLowerCase()}`, MINUTE, () => readOpenTickets(owner, repo, token));
-}
-
-async function readOpenTickets(owner: string, repo: string, token: string): Promise<Ticket[] | null> {
+export async function openTickets(owner: string, repo: string, token: string): Promise<Ticket[] | null> {
   const probe = await github(`${repoPath(owner, repo)}/issues?state=open&per_page=1`, token, { cache: 'no-store' });
   if (noIssueAccess(probe)) return null;
   await json(probe, 'Failed to read issues');
@@ -71,11 +62,7 @@ const PULLS_QUERY = `query($owner: String!, $repo: String!, $after: String) {
  * The open pull requests of a repo, keyed by the issue each one closes (D-22). `null` when the token cannot
  * read pull requests: the GitHub App then needs the Pull requests (read) permission. Other errors throw.
  */
-export function openPullsByIssue(owner: string, repo: string, token: string): Promise<Record<number, TicketPull> | null> {
-  return pullsCache(`${token}:${owner.toLowerCase()}/${repo.toLowerCase()}`, MINUTE, () => readOpenPullsByIssue(owner, repo, token));
-}
-
-async function readOpenPullsByIssue(owner: string, repo: string, token: string): Promise<Record<number, TicketPull> | null> {
+export async function openPullsByIssue(owner: string, repo: string, token: string): Promise<Record<number, TicketPull> | null> {
   const pulls: PullNode[] = [];
   let after: string | null = null;
   do {
