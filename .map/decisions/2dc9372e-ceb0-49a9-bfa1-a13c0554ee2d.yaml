@@ -14,3 +14,8 @@ proposed:
   by: claude
   at: "2026-10-03"
   why: The field is optional. Maps without it stay valid, so no map must migrate.
+answer:
+  value: in-v4
+  by: antonio
+  at: "2026-10-04"
+  recorded_by: claude
