@@ -32,7 +32,7 @@ async function pageView() {
   return { sha, ...(await loadMapAt('acme', 'app', 't', branch, sha)) };
 }
 
-test('map service - a page view with nothing changed costs one conditional call', async () => {
+test('map service - a page view with nothing changed costs one call', async () => {
   const cold = fakeRepo('c1');
   const first = await pageView();
   assert.equal(first.map.config.name, 'app');

@@ -1,6 +1,6 @@
 import { describe, test, afterEach } from 'node:test';
 import assert from 'node:assert';
-import { github, githubConditional, GitHubUnavailableError, json } from '../github';
+import { github, GitHubUnavailableError, json } from '../github';
 
 const realFetch = globalThis.fetch;
 afterEach(() => { globalThis.fetch = realFetch; });
@@ -59,21 +59,3 @@ describe('json error text', () => {
   });
 });
 
-describe('githubConditional', () => {
-  test('sends the last ETag and reuses the body on 304; a 404 is null', async () => {
-    const seen: Array<string | null> = [];
-    globalThis.fetch = (async (url: string, init?: RequestInit) => {
-      const etag = new Headers(init?.headers).get('if-none-match');
-      seen.push(etag);
-      if (url.endsWith('/gone')) return new Response('{}', { status: 404 });
-      if (etag === '"v1"') return new Response(null, { status: 304 });
-      return new Response(JSON.stringify({ n: 1 }), { status: 200, headers: { etag: '"v1"' } });
-    }) as typeof fetch;
-    assert.deepStrictEqual(await githubConditional('/thing', 'a', 'Thing'), { n: 1 });
-    assert.deepStrictEqual(await githubConditional('/thing', 'a', 'Thing'), { n: 1 });
-    // Another token never gets the first token's answer.
-    assert.deepStrictEqual(await githubConditional('/thing', 'b', 'Thing'), { n: 1 });
-    assert.deepStrictEqual(seen, [null, '"v1"', null]);
-    assert.strictEqual(await githubConditional('/gone', 'a', 'Thing'), null);
-  });
-});

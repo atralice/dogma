@@ -8,8 +8,6 @@ export interface GitHubFSOptions {
   /** A commit SHA, so every read comes from the same snapshot. */
   ref: string;
   token: string;
-  /** The one top-level folder this FS can read. Paths outside it read as missing. */
-  root?: string;
 }
 
 // File contents by blob SHA. A blob SHA names one content forever, so a new commit fetches only the files it changed.
@@ -30,7 +28,8 @@ export class GitHubFS implements VirtualFS {
   /** Path (`root/...`) → blob SHA, for every file under `root`. */
   private files(): Promise<Map<string, string>> {
     this.index ??= (async () => {
-      const { owner, repo, ref, token, root = '.map' } = this.options;
+      const { owner, repo, ref, token } = this.options;
+      const root = '.map'; // the only folder this FS reads; paths outside it read as missing
       const base = `${repoPath(owner, repo)}/git/trees`;
       const files = new Map<string, string>();
 

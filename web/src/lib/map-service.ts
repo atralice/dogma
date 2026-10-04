@@ -5,9 +5,8 @@ import { github, json, repoPath } from './github';
 import { GitHubFS } from './github-fs';
 import { BRANCH_COOKIE, resolveBranch } from './branch-view';
 import { branchSha } from './branches';
-import { ttlCache } from './ttl-cache';
+import { MINUTE, ttlCache } from './ttl-cache';
 
-const MINUTE = 60 * 1000;
 // Keyed by commit sha, so entries never go stale; the TTL and size cap only bound memory.
 // It holds the promise, so two loads of one sha in the same moment (a branch view and its base) share one read.
 const maps = ttlCache<{ map: AppMap; warnings: string[] }>(100);

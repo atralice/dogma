@@ -39,7 +39,6 @@ All GitHub calls run on the server; no token reaches the browser. Answers are ca
 | Installation token | 50 min | GitHub gives it 60 min |
 | Login can read repo | 5 min (1 min for a no) | See Access above |
 | Default branch | 10 min | |
-| Branch → commit | ETag | An unchanged branch answers 304, which costs no rate limit |
 | Map at a commit | 5 min | Keyed by commit SHA |
 | Map files | by blob SHA | The `.map/` tree is 2 calls; a new commit fetches only the files it changed |
 | Open issues (Tickets) | 1 min | |
@@ -47,7 +46,7 @@ All GitHub calls run on the server; no token reaches the browser. Answers are ca
 | Glance history | by commit SHA | Snapshots read through the same blob cache |
 | "Has a map" on the repo list | 5 min | |
 
-A page view with nothing changed costs one conditional call. Keys that hold data from a token include the token.
+A page view with nothing changed costs one call (the branch's head commit). Keys that hold data from a token include the token.
 
 ## Information Architecture
 

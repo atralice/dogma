@@ -2,39 +2,33 @@ import 'server-only';
 import { SignJWT } from 'jose';
 import { createPrivateKey, type KeyObject } from 'crypto';
 import { github, githubAll, json, repoPath } from './github';
-import { ttlCache } from './ttl-cache';
+import { MINUTE, ttlCache } from './ttl-cache';
 
 const AUTH_MODE = process.env.GITHUB_AUTH_MODE || 'app';
 const APP_ID = process.env.GITHUB_APP_ID;
 const APP_PRIVATE_KEY = process.env.GITHUB_APP_PRIVATE_KEY;
 const APP_INSTALLATION_ID = process.env.GITHUB_APP_INSTALLATION_ID;
 
-const MINUTE = 60 * 1000;
 
 export function isAppMode(): boolean {
   return AUTH_MODE === 'app' && !!APP_ID && !!APP_PRIVATE_KEY;
 }
 
 let privateKey: KeyObject | undefined;
-let appJwt: { jwt: string; expiresAt: number } | undefined;
 
-/** The App's own JWT. It lives 9 min (GitHub allows 10); reused until 1 min before it expires. */
 async function createJWT(): Promise<string> {
   if (!APP_ID || !APP_PRIVATE_KEY) {
     throw new Error('GitHub App credentials not configured');
   }
-  if (appJwt && Date.now() < appJwt.expiresAt) return appJwt.jwt;
   // Env vars often carry escaped newlines; createPrivateKey takes PKCS#1 or PKCS#8. Parsed once.
   privateKey ??= createPrivateKey(APP_PRIVATE_KEY.replace(/\\n/g, '\n'));
   const now = Math.floor(Date.now() / 1000);
-  const jwt = await new SignJWT({})
+  return new SignJWT({})
     .setProtectedHeader({ alg: 'RS256' })
     .setIssuedAt(now - 60) // clock skew
     .setExpirationTime(now + 540)
     .setIssuer(APP_ID)
     .sign(privateKey);
-  appJwt = { jwt, expiresAt: (now + 480) * 1000 };
-  return jwt;
 }
 
 const READ_CODE: Record<string, 'read'> = { contents: 'read', metadata: 'read' };

@@ -3,10 +3,9 @@ import { requireRepoToken } from './auth';
 import { github, githubAll, json, repoPath } from './github';
 import { createAppInstallationToken, isAppMode } from './github-app';
 import { pullsByIssue, type PullNode, type Ticket, type TicketPull } from './ticket-prompt';
-import { ttlCache } from './ttl-cache';
+import { MINUTE, ttlCache } from './ttl-cache';
 
 // Issues and pull requests, kept 1 min, keyed by token: a reload costs no calls, and a change shows within a minute.
-const MINUTE = 60 * 1000;
 const tickets = ttlCache<Ticket[] | null>(200);
 const pullsCache = ttlCache<Record<number, TicketPull> | null>(200);
 

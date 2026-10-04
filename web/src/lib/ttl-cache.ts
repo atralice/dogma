@@ -1,3 +1,5 @@
+export const MINUTE = 60 * 1000;
+
 /**
  * An in-memory cache whose entries expire, one per server process. It keeps the promise, so callers that ask
  * for one key at the same time share one call. A failed call is not kept. Past `max` entries, the oldest goes.

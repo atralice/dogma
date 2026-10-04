@@ -1,10 +1,9 @@
 import 'server-only';
-import { githubAll, githubConditional, GitHubUnavailableError, repoPath } from './github';
+import { github, githubAll, repoPath } from './github';
 import { createAppInstallationToken, isAppMode } from './github-app';
-import { ttlCache } from './ttl-cache';
+import { MINUTE, ttlCache } from './ttl-cache';
 
 // Branches, open pull requests, checks and reviews, kept 1 min per token: a page view in that minute costs no calls.
-const MINUTE = 60 * 1000;
 const lists = ttlCache<any[]>(500);
 const listAll = <T>(path: string, token: string, what: string, key?: string): Promise<T[]> =>
   lists(`${token}:${path}`, MINUTE, () => githubAll<T>(path, token, what, key)) as Promise<T[]>;
@@ -82,16 +81,8 @@ export async function branchOptions(owner: string, repo: string, list: BranchLis
   return { branches, pull, pullUnavailable };
 }
 
-/**
- * The head sha of `branch`, or null when the repo has no such branch (or it cannot be read). Conditional: an
- * unchanged branch answers 304, which costs no rate limit. GitHub being down still throws.
- */
+/** The head sha of `branch`, or null when the repo has no such branch (or it cannot be read). */
 export async function branchSha(owner: string, repo: string, branch: string, token: string): Promise<string | null> {
-  const path = `${repoPath(owner, repo)}/git/ref/heads/${branch.split('/').map(encodeURIComponent).join('/')}`;
-  try {
-    return (await githubConditional<{ object?: { sha?: string } }>(path, token, 'Failed to read branch'))?.object?.sha ?? null;
-  } catch (error) {
-    if (error instanceof GitHubUnavailableError) throw error;
-    return null;
-  }
+  const res = await github(`${repoPath(owner, repo)}/git/ref/heads/${branch.split('/').map(encodeURIComponent).join('/')}`, token);
+  return res.ok ? ((await res.json())?.object?.sha ?? null) : null;
 }
