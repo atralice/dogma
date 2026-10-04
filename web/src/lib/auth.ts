@@ -51,8 +51,10 @@ export const requireUser = cache(async (returnPath?: string) => {
 export const requireRepoToken = cache(async (owner: string, repo: string): Promise<string> => {
   const { token } = await requireUser();
   if (isAppMode()) {
+    // A 404 like a repo the login cannot read, so a visitor cannot tell which private repos have the App.
     if (!(await isRepoInInstallation(owner, repo))) {
-      throw new Error(`Repository ${owner}/${repo} is not in the GitHub App installation`);
+      console.warn(`Repository ${owner}/${repo} is not in the GitHub App installation`);
+      notFound();
     }
     const repoToken = await createAppInstallationToken(owner, repo);
     if (!token?.login || !(await canUserRead(owner, repo, token.login, repoToken))) notFound();
