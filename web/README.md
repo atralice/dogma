@@ -29,6 +29,24 @@ Classic OAuth with `repo` scope:
 - **Env:** `GITHUB_AUTH_MODE=oauth_repo`
 - **Caveat:** GitHub has no read-only OAuth scope for private repos, so `repo` grants **write** access to every repo the user can reach. The app only reads, but the token could write if leaked. Prefer `app` mode (read-only, per-repo tokens); use `oauth_repo` only for local development. PR previews require `app` mode.
 
+## GitHub API use
+
+All GitHub calls run on the server; no token reaches the browser. Answers are cached in memory, one cache per server process (`src/lib/ttl-cache.ts`):
+
+| What | Kept | Notes |
+|---|---|---|
+| App installation of a repo | 10 min (1 min if none) | One call (`/repos/{o}/{r}/installation`) instead of listing every installation |
+| Installation token | 50 min | GitHub gives it 60 min |
+| Login can read repo | 5 min (1 min for a no) | See Access above |
+| Default branch | 10 min | |
+| Branch → commit | ETag | An unchanged branch answers 304, which costs no rate limit |
+| Map at a commit | 5 min | Keyed by commit SHA |
+| Map files | by blob SHA | The `.map/` tree is 2 calls; a new commit fetches only the files it changed |
+| Open issues (Tickets) | 1 min | |
+| "Has a map" on the repo list | 5 min | |
+
+A page view with nothing changed costs one conditional call. Keys that hold data from a token include the token.
+
 ## Information Architecture
 
 - `/` — Pick repo (GitHub App installations OR repos with `.map/appmap.yaml`)

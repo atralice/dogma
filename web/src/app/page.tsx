@@ -1,10 +1,14 @@
 import { redirect } from 'next/navigation';
 import { requireUser } from '@/lib/auth';
-import { github, githubAll, GitHubUnavailableError } from '@/lib/github';
+import { github, githubAll, GitHubUnavailableError, repoPath } from '@/lib/github';
+import { ttlCache } from '@/lib/ttl-cache';
 import { canUserRead, installationToken, isAppMode, listAppInstallations, listInstallationRepos } from '@/lib/github-app';
 import { RepoListClient } from './RepoListClient';
 
 type Repo = { owner: string; repo: string; fullName: string; hasMap: boolean };
+
+// Whether a repo has a map, kept 5 min. Keyed by token too: in OAuth mode the call is the user's own access.
+const hasMapCache = ttlCache<boolean>(1000);
 
 async function withMapFlag(repos: Array<{ owner: string; repo: string }>, token: string): Promise<Repo[]> {
   return Promise.all(
@@ -12,7 +16,8 @@ async function withMapFlag(repos: Array<{ owner: string; repo: string }>, token:
       owner,
       repo,
       fullName: `${owner}/${repo}`,
-      hasMap: (await github(`/repos/${owner}/${repo}/contents/.map/appmap.yaml`, token).catch(() => null))?.ok ?? false,
+      hasMap: await hasMapCache(`${token}:${owner.toLowerCase()}/${repo.toLowerCase()}`, 5 * 60 * 1000, async () =>
+        (await github(`${repoPath(owner, repo)}/contents/.map/appmap.yaml`, token).catch(() => null))?.ok ?? false),
     })),
   );
 }

@@ -1,5 +1,10 @@
+import 'server-only';
+
 /** How long one GitHub API call may take. A GitHub outage then fails the page instead of hanging it. */
 export const GITHUB_TIMEOUT_MS = 15_000;
+
+/** `/repos/{owner}/{repo}`, encoded: the names come from the URL, so they must not change the API path. */
+export const repoPath = (owner: string, repo: string) => `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
 
 /** GitHub is down or slow (a timeout, a network failure or a 5xx), so our config is not the cause. */
 export class GitHubUnavailableError extends Error {}
@@ -19,6 +24,7 @@ export async function github(path: string, token: string, init?: RequestInit, ti
         Accept: 'application/vnd.github+json',
         'User-Agent': 'AppMap/1.0',
         ...(init?.body ? { 'Content-Type': 'application/json' } : {}),
+        ...(init?.headers as Record<string, string> | undefined),
       },
     });
   } catch (error) {
@@ -34,14 +40,41 @@ export async function github(path: string, token: string, init?: RequestInit, ti
   }
 }
 
-/** Parses the response body, or throws with GitHub's error text. */
+/** Parses the response body, or throws with GitHub's error message (pages can show it, so it is kept short). */
 export async function json<T = any>(response: Response, what: string): Promise<T> {
   if (!response.ok) {
     const text = await response.text().catch(() => response.statusText);
+    let detail = text;
+    try {
+      detail = JSON.parse(text).message ?? text;
+    } catch {}
     const ErrorType = response.status >= 500 ? GitHubUnavailableError : Error;
-    throw new ErrorType(`${what} (${response.status}): ${text}`);
+    throw new ErrorType(`${what} (${response.status}): ${String(detail).slice(0, 200)}`);
   }
   return response.json();
+}
+
+// Last body and ETag of each conditional GET, keyed by token and path, so one token never gets another's answer.
+const etags = new Map<string, { etag: string; body: unknown }>();
+
+/**
+ * A GET that sends the last ETag. GitHub answers 304 when nothing changed, and a 304 does not count against the
+ * rate limit. `null` on 404.
+ */
+export async function githubConditional<T>(path: string, token: string, what: string): Promise<T | null> {
+  const key = `${token}:${path}`;
+  const last = etags.get(key);
+  const res = await github(path, token, { cache: 'no-store', ...(last && { headers: { 'If-None-Match': last.etag } }) });
+  if (res.status === 304 && last) return last.body as T;
+  if (res.status === 404) return null;
+  const body = await json<T>(res, what);
+  const etag = res.headers.get('etag');
+  if (etag) {
+    etags.delete(key);
+    etags.set(key, { etag, body });
+    if (etags.size > 1000) etags.delete(etags.keys().next().value!);
+  }
+  return body;
 }
 
 /**

@@ -1,9 +1,6 @@
 import { afterEach, test } from 'node:test';
 import { strict as assert } from 'node:assert';
-
-// `server-only` throws outside a React server build; the module under test is server code, so stub it.
-require.cache[require.resolve('server-only')] = { exports: {} } as NodeModule;
-const { canUserRead } = require('../github-app') as typeof import('../github-app');
+import { canUserRead } from '../github-app';
 
 const realFetch = globalThis.fetch;
 afterEach(() => {

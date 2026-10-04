@@ -1,11 +1,14 @@
 import 'server-only';
 import { loadMap, validate, type AppMap } from '@appmap/core';
-import { github, json } from './github';
+import { github, githubConditional, json, repoPath } from './github';
 import { GitHubFS } from './github-fs';
+import { ttlCache } from './ttl-cache';
 
+const MINUTE = 60 * 1000;
 // Keyed by commit sha, so entries never go stale; the TTL and size cap only bound memory.
-const cache = new Map<string, { loaded: LoadedMap; timestamp: number }>();
-const CACHE_TTL = 5 * 60 * 1000;
+const maps = ttlCache<LoadedMap>(100);
+// A repo's default branch rarely changes. Keyed by token too: in OAuth mode the repo call is the access check.
+const defaultBranches = ttlCache<string>(1000);
 
 export interface LoadedMap {
   map: AppMap;
@@ -29,30 +32,26 @@ function flattenValidationResult(result: { errors: string[]; warnings: string[] 
  */
 const preferredBranch = () => process.env.APPMAP_MAP_BRANCH || process.env.RAILWAY_GIT_BRANCH || undefined;
 
+/** The commit sha at the tip of `branch`, or null when there is no such branch. Conditional: an unchanged branch costs no rate limit. */
+async function branchSha(owner: string, repo: string, branch: string, token: string): Promise<string | null> {
+  const path = `${repoPath(owner, repo)}/git/ref/heads/${branch.split('/').map(encodeURIComponent).join('/')}`;
+  return (await githubConditional<{ object: { sha: string } }>(path, token, 'Failed to read branch'))?.object.sha ?? null;
+}
+
 export async function loadMapFromGitHub(owner: string, repo: string, token: string): Promise<LoadedMap> {
-  const { default_branch: defaultBranch } = await json(await github(`/repos/${owner}/${repo}`, token), 'Failed to get repo info');
+  const defaultBranch = await defaultBranches(`${token}:${owner.toLowerCase()}/${repo.toLowerCase()}`, 10 * MINUTE, async () =>
+    (await json(await github(repoPath(owner, repo), token), 'Failed to get repo info')).default_branch);
   // Use the preferred branch only when this repo has it; every other repo reads its default branch.
   const preferred = preferredBranch();
-  const preferredRef = preferred && preferred !== defaultBranch
-    ? await github(`/repos/${owner}/${repo}/git/ref/heads/${preferred.split('/').map(encodeURIComponent).join('/')}`, token)
-    : null;
-  const branch = preferredRef?.ok ? preferred! : defaultBranch;
-  const ref = preferredRef?.ok ? preferredRef : await github(`/repos/${owner}/${repo}/git/ref/heads/${branch}`, token);
+  const preferredSha = preferred && preferred !== defaultBranch ? await branchSha(owner, repo, preferred, token) : null;
+  const branch = preferredSha ? preferred! : defaultBranch;
   // Without a sha there's no stable snapshot: read the branch and don't cache.
-  const sha: string | null = ref.ok ? (await ref.json()).object.sha : null;
-  const key = `${owner}/${repo}@${sha}`;
+  const sha = preferredSha ?? (await branchSha(owner, repo, branch, token));
 
-  const cached = sha ? cache.get(key) : undefined;
-  if (cached && Date.now() - cached.timestamp < CACHE_TTL) return cached.loaded;
-
-  const fs = new GitHubFS({ owner, repo, ref: sha ?? branch, token });
-  const map = await loadMap(fs, '.map');
-  const validationResult = validate(map);
-  const loaded = { map, warnings: flattenValidationResult(validationResult), sha: sha ?? branch, repo: `${owner}/${repo}`, branch, otherBranch: branch !== defaultBranch ? branch : undefined };
-
-  if (sha) {
-    cache.set(key, { loaded, timestamp: Date.now() });
-    if (cache.size > 100) cache.delete(cache.keys().next().value!); // Map keeps insertion order: oldest first
-  }
-  return loaded;
+  const load = async (): Promise<LoadedMap> => {
+    const map = await loadMap(new GitHubFS({ owner, repo, ref: sha ?? branch, token }), '.map');
+    const validationResult = validate(map);
+    return { map, warnings: flattenValidationResult(validationResult), sha: sha ?? branch, repo: `${owner}/${repo}`, branch, otherBranch: branch !== defaultBranch ? branch : undefined };
+  };
+  return sha ? maps(`${owner}/${repo}@${sha}`.toLowerCase(), 5 * MINUTE, load) : load();
 }
