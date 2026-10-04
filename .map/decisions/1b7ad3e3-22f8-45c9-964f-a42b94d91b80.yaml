@@ -14,3 +14,9 @@ proposed:
   by: claude
   at: "2026-10-03"
   why: Each map change gives one point, so a young repository also shows a trend. Weeks show the pace better, but this repository is two weeks old, so a week trend has only two or three points. A commit that changed .map/ is the merge when pull requests merge with squash.
+answer:
+  value: change
+  by: antonio
+  at: "2026-10-04"
+  why: It works for now.
+  recorded_by: claude
