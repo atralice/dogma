@@ -82,23 +82,16 @@ const ACTIVITY_TTL = 60 * 60 * 1000;
 
 /**
  * Commits per day on the default branch for the last 52 weeks, from GitHub's commit activity
- * statistics (one call). GitHub answers 202 while it counts; then this asks again a few times.
- * Null when there are no numbers yet: the page shows no calendar.
+ * statistics (one call). Null while GitHub still counts (202) or on an error: the page then shows
+ * no calendar, and the next visit asks again.
  */
 export function loadActivity(owner: string, repo: string, token: string): Promise<ActivityDay[] | null> {
   const key = `${owner}/${repo}`;
   const cached = activities.get(key);
   if (cached && Date.now() - cached.at < ACTIVITY_TTL) return cached.days;
   const days = (async () => {
-    for (let attempt = 0; attempt < 4; attempt++) {
-      const res = await github(`/repos/${owner}/${repo}/stats/commit_activity`, token);
-      if (res.status === 202) {
-        await new Promise(done => setTimeout(done, 1500));
-        continue;
-      }
-      return fromCommitActivity(await json(res, 'Failed to read commit activity'), new Date());
-    }
-    return null;
+    const res = await github(`/repos/${owner}/${repo}/stats/commit_activity`, token);
+    return res.status === 202 ? null : fromCommitActivity(await json(res, 'Failed to read commit activity'), new Date());
   })().catch(error => {
     console.error(`Commit activity for ${key}:`, error);
     return null;

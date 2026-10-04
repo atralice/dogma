@@ -15,13 +15,12 @@ export interface TrendChartProps extends Omit<HTMLAttributes<HTMLDivElement>, 'c
   points: readonly TrendPoint[];
   /** What the value is, for the accessible name and the readout: `Features`. */
   label: string;
-  /** Plot height in px. The width fills the container. */
-  height?: number;
 }
 
 const W = 300;
 const PAD = 3;
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+/** Plot height; the width fills the container. */
+const H = 48;
 
 const s = stylex.create({
   root: {
@@ -33,11 +32,11 @@ const s = stylex.create({
   svg: {
     display: 'block',
     width: '100%',
+    height: H,
     overflow: 'visible',
     touchAction: 'none',
     borderRadius: 2,
   },
-  height: (h: number) => ({ height: h }),
   area: { fill: colors.accentWash },
   line: {
     fill: 'none',
@@ -74,17 +73,15 @@ const s = stylex.create({
   value: { color: colors.ink },
 });
 
-/** `2026-10-02T…` → `Oct 2`. Read in UTC, so the label does not move with the viewer's time zone. */
-function shortDate(at: string): string {
-  const d = new Date(at);
-  return Number.isNaN(d.getTime()) ? at : `${MONTHS[d.getUTCMonth()]} ${d.getUTCDate()}`;
-}
+// UTC, so a date does not move with the viewer's time zone.
+const dateLabel = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+const shortDate = (at: string) => dateLabel.format(new Date(at));
 
 /**
  * Step-area chart of one count over time, for a small multiple. The line is neutral; the current
  * point is the one accent. Hover, touch or arrow keys move a crosshair and the readout under it.
  */
-export function TrendChart({ points, label, height = 48, xstyle, className, style, ...rest }: TrendChartProps) {
+export function TrendChart({ points, label, xstyle, className, style, ...rest }: TrendChartProps) {
   const [active, setActive] = useState<number | null>(null);
   const titleId = useId();
   if (points.length === 0) return null;
@@ -96,13 +93,13 @@ export function TrendChart({ points, label, height = 48, xstyle, className, styl
   const x = (i: number) => PAD + (W - 2 * PAD) * (points.length === 1 ? 1 : span > 0 ? (times[i] - t0) / span : i / (points.length - 1));
   const values = points.map((p) => p.value);
   const max = Math.max(1, ...values);
-  const y = (v: number) => height - PAD - (height - 2 * PAD) * (v / max);
+  const y = (v: number) => H - PAD - (H - 2 * PAD) * (v / max);
 
   // Step after: hold each value until the next point.
   let line = `M${x(0)},${y(values[0])}`;
   for (let i = 1; i < points.length; i++) line += `H${x(i)}V${y(values[i])}`;
   if (points.length === 1) line = `M${PAD},${y(values[0])}H${x(0)}`;
-  const area = `${line}V${height - PAD}H${points.length === 1 ? PAD : x(0)}Z`;
+  const area = `${line}V${H - PAD}H${points.length === 1 ? PAD : x(0)}Z`;
 
   const last = points.length - 1;
   const shown = active ?? last;
@@ -131,7 +128,7 @@ export function TrendChart({ points, label, height = 48, xstyle, className, styl
     <div {...rest} {...sx([s.root, xstyle], className, style)}>
       <div {...stylex.props(s.plot)}>
         <svg
-          viewBox={`0 0 ${W} ${height}`}
+          viewBox={`0 0 ${W} ${H}`}
           preserveAspectRatio="none"
           role="img"
           tabIndex={0}
@@ -142,17 +139,17 @@ export function TrendChart({ points, label, height = 48, xstyle, className, styl
           onBlur={() => setActive(null)}
           onKeyDown={onKeyDown}
           data-points={points.length}
-          {...stylex.props(s.svg, s.height(height), shared.focusRingInset)}
+          {...stylex.props(s.svg, shared.focusRingInset)}
         >
           <title id={titleId}>{`${label}: ${values.join(', ')}, from ${shortDate(first.at)} to ${shortDate(points[last].at)}`}</title>
           <path d={area} {...stylex.props(s.area)} />
-          <line x1={0} x2={W} y1={height - PAD} y2={height - PAD} vectorEffect="non-scaling-stroke" {...stylex.props(s.base)} />
+          <line x1={0} x2={W} y1={H - PAD} y2={H - PAD} vectorEffect="non-scaling-stroke" {...stylex.props(s.base)} />
           <path d={line} vectorEffect="non-scaling-stroke" {...stylex.props(s.line)} />
           {active !== null && (
-            <line x1={x(active)} x2={x(active)} y1={0} y2={height} vectorEffect="non-scaling-stroke" data-crosshair {...stylex.props(s.cross)} />
+            <line x1={x(active)} x2={x(active)} y1={0} y2={H} vectorEffect="non-scaling-stroke" data-crosshair {...stylex.props(s.cross)} />
           )}
         </svg>
-        <span aria-hidden data-dot={shown} {...stylex.props(s.dot, s.pos((x(shown) / W) * 100, (y(values[shown]) / height) * 100))} />
+        <span aria-hidden data-dot={shown} {...stylex.props(s.dot, s.pos((x(shown) / W) * 100, (y(values[shown]) / H) * 100))} />
       </div>
       <div {...stylex.props(text.data, s.readout)} aria-live="polite">
         <span>{active === null ? `since ${shortDate(first.at)}` : shortDate(points[shown].at)}</span>
