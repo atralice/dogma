@@ -1,4 +1,4 @@
-import { controlFor, controlLine, decisionLine, pack, zoneHas, type AppMap } from '@appmap/core';
+import { controlFor, controlLine, deciderLabel, decisionLine, pack, zoneHas, type AppMap, type EffectiveControl } from '@appmap/core';
 import type { Ticket, TicketContext, TicketPart } from './ticket-prompt';
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -28,6 +28,13 @@ export function ticketParts(map: AppMap, ticket: Pick<Ticket, 'title' | 'body'>)
   ];
 }
 
+/**
+ * The control of a part, for the ticket prompt. The core line says "stop and ask" for a part the stakeholder
+ * decides; the prompt replaces that with its own rule (edit it last, the permission prompt is the approval).
+ */
+const partControl = (map: AppMap, control: EffectiveControl) =>
+  control.decides === 'stakeholder' ? `Critical. ${deciderLabel(map, 'stakeholder')} decides. Follow rule 2 for ASK.` : controlLine(map, control);
+
 export function ticketContext(map: AppMap, ticket: Pick<Ticket, 'title' | 'body'>): TicketContext {
   const parts: TicketPart[] = [];
   const decisions: Record<string, string> = {};
@@ -35,7 +42,7 @@ export function ticketContext(map: AppMap, ticket: Pick<Ticket, 'title' | 'body'
     const p = pack(map, subject);
     const title = p.type === 'feature' ? p.feature.title : p.type === 'surface' ? p.surface.title : p.type === 'zone' ? p.zone.title : p.flow.title;
     const control = controlFor(map, subject);
-    parts.push({ subject, title, control: controlLine(map, control), critical: control.critical });
+    parts.push({ subject, title, control: partControl(map, control), critical: control.critical });
     // A surface pack holds the decisions of all its features: keep only its own and the global ones.
     for (const d of p.decisions) if (p.type !== 'surface' || d.scope === subject || d.scope === 'global') decisions[d.uid] = decisionLine(map, d);
   }

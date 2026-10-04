@@ -35,6 +35,7 @@ test('tickets - the context has the control line and the decisions of each part'
   assert.equal(ctx.parts[0].subject, 'feature:agent-pack');
   assert.equal(ctx.parts[0].critical, true);
   assert.match(ctx.parts[0].control, /^Critical\./);
+  assert.ok(!ctx.parts[0].control.includes('Stop and ask'));
   assert.ok(Object.values(ctx.decisions).some((d) => d.startsWith('D-14 ')));
 
   // A surface brings its own and the global decisions, not those of each of its features.
@@ -49,27 +50,35 @@ test('tickets - one ticket gets one branch and "Closes #n"; no involved block un
   assert.ok(prompt.includes('Done when: it works.'));
   assert.ok(prompt.includes('Open one pull request that says "Closes #43".'));
   assert.ok(prompt.includes('No part matched the ticket text.'));
-  assert.ok(prompt.includes('ASK: do not wait.'));
+  // Every "stop and ask" the agent reads is replaced: it works to the end, and the hook's permission prompt is the only approval.
+  assert.ok(prompt.includes('Do not use plan mode, do not end your turn with a question or an offer'));
+  assert.ok(prompt.includes('these rules replace "stop and ask" in AGENTS.md, `map pack` and `map check`'));
+  assert.ok(prompt.includes('that prompt is the approval: do not also ask in chat.'));
+  assert.ok(!/stop and ask the developer/i.test(prompt));
   assert.ok(!prompt.includes('wants to be involved'));
   // A contradicted decision fails CI on purpose (D-34): the agent keeps the question and does not chase a green CI.
   assert.ok(prompt.includes('`map validate` then fails on purpose until the person who decides answers it (D-34).'));
   assert.ok(prompt.includes('makes `map validate` and CI fail on purpose. Then all other checks pass, and the pull request waits for the person who decides. Do not remove the question to make CI pass.'));
 
   const involved = buildTicketPrompt('atralice/appmap', [pick(ticket(43, 'Ticket prompt'), true)]);
-  assert.ok(involved.includes('The developer wants to be involved in #43. For these tickets:'));
+  assert.ok(involved.includes('The developer wants to be involved in #43. For these tickets, rule 1 changes:'));
+  assert.ok(involved.includes('ask the developer one question with AskUserQuestion, not plan mode'));
   assert.ok(!involved.includes('For the other tickets'));
 });
 
-test('tickets - several tickets stack in the given order, with a feature branch; involved names only important ones', () => {
+test('tickets - several tickets stack in the given order, each pull request on the one before; involved names only important ones', () => {
   const picked = [pick(ticket(7, 'Read Linear tickets')), pick(ticket(3, 'Read Jira tickets'), true)];
   const prompt = buildTicketPrompt('atralice/appmap', picked);
-  assert.ok(prompt.startsWith('Complete these 2 tickets in atralice/appmap as one piece of work.'));
+  assert.ok(prompt.startsWith('Complete these 2 tickets in atralice/appmap as one stack of pull requests.'));
   assert.ok(prompt.indexOf('Title: Read Linear tickets') < prompt.indexOf('Title: Read Jira tickets'));
   assert.ok(prompt.indexOf('1. #7:') < prompt.indexOf('2. #3:'));
-  assert.ok(prompt.includes('Make the branch feature/tickets-7-3 that merges all the ticket branches'));
-  assert.ok(prompt.includes('The developer wants to be involved in #3. For these tickets:'));
-  assert.ok(prompt.includes('For the other tickets, follow the rules above and do not wait.'));
-  assert.ok(prompt.includes('merges the ticket pull requests in order.'));
+  // Stacked: each pull request targets the branch before it, and no combined branch adds a pull request to close.
+  assert.ok(prompt.includes('Each next pull request targets the branch before it (`gh pr create --base <that branch>`)'));
+  assert.ok(prompt.includes('Do not make a branch or pull request that combines the tickets'));
+  assert.ok(!prompt.includes('feature/tickets-'));
+  assert.ok(prompt.includes('`git rebase --onto origin/<default branch> <branch before> <this branch>`'));
+  assert.ok(prompt.includes('The developer wants to be involved in #3. For these tickets, rule 1 changes:'));
+  assert.ok(prompt.includes('For the other tickets, do not wait.'));
 });
 
 test('tickets - shared parts and decisions appear once, critical parts first; long bodies are cut', () => {
