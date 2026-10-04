@@ -1,7 +1,7 @@
 // Local, interactive preview of the Map page for a repo on disk, with no GitHub sign-in.
 // Usage: npm run preview:map --workspace=@appmap/web [-- [/path/to/repo] [--branch=<name>]]   (default: this repo, files on disk)
 // With --branch, the pages show that git branch's map, its difference from the default branch, and its pull request (through `gh`).
-// Writes web/.preview/r/<owner>/<repo>/{,map,decisions,tickets,control,control/e2e,f/<id>,fl/<id>,ro/<id>,{f,s,z}/<id>/e2e}/index.html at the app's own paths, so the
+// Writes web/.preview/r/<owner>/<repo>/{,map,decisions,tickets,control,control/e2e,f/<id>,fl/<id>,ro/<id>,{f,s,z,fl}/<id>/e2e}/index.html at the app's own paths, so the
 // header links work. Serve web/.preview (launch config map-preview) and open http://localhost:5180.
 import { build } from 'esbuild';
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'fs';
@@ -169,11 +169,11 @@ async function main() {
     );
     pulls = pullsByIssue(prs.map((p: any) => ({ ...p, closingIssuesReferences: { nodes: p.closingIssuesReferences } })));
   } catch {}
-  // The E2E tests tab of each present feature, surface and zone, by path (`f/<id>/e2e`). Their overview pages need the
+  // The E2E tests tab of each present feature, surface, zone and flow, by path (`f/<id>/e2e`). Their overview pages need the
   // GitHub API or a server action, so the preview has only this tab.
-  const ROUTE = { feature: 'f', surface: 's', zone: 'z' } as const;
+  const ROUTE = { feature: 'f', surface: 's', zone: 'z', flow: 'fl' } as const;
   const e2eTabs: Record<string, E2ETabView> = {};
-  for (const [kind, items] of [['feature', map.features], ['surface', map.surfaces], ['zone', map.zones]] as const) {
+  for (const [kind, items] of [['feature', map.features], ['surface', map.surfaces], ['zone', map.zones], ['flow', map.flows]] as const) {
     for (const { data } of items) {
       const view = buildE2ETabView(map, `${kind}:${data.id}`);
       if (view) e2eTabs[`${ROUTE[kind]}/${view.id}/e2e`] = view;

@@ -1,16 +1,20 @@
 import type { AppMap, Feature } from './types.js';
-import { scopeFeatures } from './flows.js';
+import { flowFeatures, flowsOf, scopeFeatures } from './flows.js';
 
-// E2E coverage: a feature lists its e2e test files in `tests`. A surface or a zone is covered when at least
-// one of its present features is. AppMap reads no test results: it only shows where the map points.
+// E2E coverage: a feature lists its e2e test files in `tests`, and a flow lists the tests that walk it. A flow's
+// tests check each feature in the flow (D-25). A feature is covered when it, or a flow it is a step of, lists tests.
+// A surface, zone or flow is covered when at least one of its present features is.
+// AppMap reads no test results: it only shows where the map points.
 
 export interface Coverage {
-  /** E2E test files: the feature's own, or for a surface or zone, those of its present features. */
+  /** E2E test files: the feature's own and its flows', or for a group, those of its present features. */
   tests: string[];
-  /** Present features counted: 1 for a feature, or the features of the surface or zone. */
+  /** Present features counted: 1 for a feature, or the features of the surface, zone or flow. */
   features: number;
-  /** How many of those features list e2e tests. */
+  /** How many of those features have e2e tests, their own or a flow's. */
   covered: number;
+  /** Present flows whose own tests count here, with those tests. */
+  flows: Array<{ id: string; tests: string[] }>;
 }
 
 const presentSurfaces = (map: AppMap) => new Set(map.surfaces.filter(s => !s.data.deprecated).map(s => s.data.id));
@@ -28,7 +32,24 @@ export function isPresent(map: AppMap, subject: string): boolean {
   if (kind === 'surface') return presentSurfaces(map).has(id);
   return kind === 'zone' && map.zones.some(z => z.data.id === id);
 }
-const testsOf = (f: Feature) => (Array.isArray(f.tests) ? f.tests.filter(t => typeof t === 'string') : []);
+const testsOf = (x: { tests?: unknown }) => (Array.isArray(x.tests) ? x.tests.filter((t): t is string => typeof t === 'string') : []);
+
+type TestedFlow = { id: string; tests: string[]; steps: Set<string> };
+
+// A loaded map does not change, and the views ask for the coverage of every feature. Keep the tested flows per map object.
+const testedCache = new WeakMap<AppMap, TestedFlow[]>();
+
+/** Present flows that list e2e tests, with the ids of their present steps. */
+function testedFlows(map: AppMap): TestedFlow[] {
+  let tested = testedCache.get(map);
+  if (!tested) {
+    tested = flowsOf(map)
+      .map(flow => ({ id: flow.id, tests: testsOf(flow), steps: new Set(flowFeatures(map, flow).map(s => s.feature.id)) }))
+      .filter(f => f.tests.length > 0);
+    testedCache.set(map, tested);
+  }
+  return tested;
+}
 
 /** Coverage of `feature:x`, `surface:x`, `zone:x` or `flow:x` (its present steps). An unknown subject has no features. */
 export function coverageFor(map: AppMap, subject: string): Coverage {
@@ -39,17 +60,30 @@ export function coverageFor(map: AppMap, subject: string): Coverage {
     : kind === 'zone' ? presentFeatures(map).filter(f => f.zones?.includes(id))
     : kind === 'flow' ? scopeFeatures(map, subject)
     : [];
-  const tests = [...new Set(features.flatMap(testsOf))];
-  return { tests, features: features.length, covered: features.filter(f => testsOf(f).length > 0).length };
+  const tested = testedFlows(map);
+  const inFlow = (f: Feature) => tested.some(t => t.steps.has(f.id));
+  const flows = tested.filter(t => (kind === 'flow' && t.id === id) || features.some(f => t.steps.has(f.id)));
+  const tests = [...new Set([...features.flatMap(testsOf), ...flows.flatMap(t => t.tests)])];
+  return {
+    tests,
+    features: features.length,
+    covered: features.filter(f => testsOf(f).length > 0 || inFlow(f)).length,
+    flows: flows.map(t => ({ id: t.id, tests: t.tests })),
+  };
 }
 
 export const isCovered = (c: Coverage) => c.covered > 0;
 
-/** "e2e/sign-in.spec.ts", "2 of 5 features", or "none". */
+/** "e2e/sign-in.spec.ts (flow onboarding)", "2 of 5 features", or "none". */
 export function coverageLine(c: Coverage, kind: 'feature' | 'surface' | 'zone' | 'flow'): string {
-  if (kind === 'feature') return c.tests.length ? c.tests.join(', ') : 'none';
-  if (c.features === 0) return 'none (no features)';
-  return c.covered ? `${c.covered} of ${c.features} features` : `none (0 of ${c.features} features)`;
+  const fromFlows = (t: string) => c.flows.filter(f => f.tests.includes(t)).map(f => f.id);
+  if (kind === 'feature') {
+    if (!c.tests.length) return 'none';
+    return c.tests.map(t => (fromFlows(t).length ? `${t} (flow ${fromFlows(t).join(', ')})` : t)).join(', ');
+  }
+  const flowTests = c.flows.length ? `; flow tests: ${c.flows.map(f => `${f.tests.join(', ')} (${f.id})`).join('; ')}` : '';
+  if (c.features === 0) return `none (no features)${flowTests}`;
+  return (c.covered ? `${c.covered} of ${c.features} features` : `none (0 of ${c.features} features)`) + flowTests;
 }
 
 /**

@@ -14,7 +14,7 @@ interface Props {
   appName?: string;
 }
 
-const NOUN = { feature: 'feature', surface: 'surface', zone: 'zone' } as const;
+const NOUN = { feature: 'feature', surface: 'surface', zone: 'zone', flow: 'flow' } as const;
 
 /** Feature, Critical and E2E tests columns. On a zone's own tab, "uses critical zone <this zone>" says nothing new: pass it as `zone`. */
 export function featureColumns(basePath: string, zone?: string): Column<E2EFeatureRow>[] {
@@ -52,6 +52,7 @@ export default function E2ETab({ owner, repo, view, appName }: Props) {
   const own = { label: view.title, href: `${basePath}/${ROUTES[view.kind]}/${view.id}` };
   const crumbs =
     view.kind === 'zone' ? [repoCrumb, { label: 'Implementation', href: `${basePath}/implementation` }, own]
+    : view.kind === 'flow' ? [repoCrumb, { label: 'Flows', href: `${basePath}/map` }, own]
     : view.kind === 'surface' ? [repoCrumb, { label: 'Surfaces', href: `${basePath}#surfaces` }, own]
     : [repoCrumb, { label: 'Surfaces', href: `${basePath}#surfaces` }, { label: view.surface!.title, href: `${basePath}/s/${view.surface!.id}` }, own];
   const anyTests = view.tests.length > 0;
@@ -88,11 +89,12 @@ export default function E2ETab({ owner, repo, view, appName }: Props) {
                   <ListItem
                     key={t.file}
                     title={<InlineCode>{t.file}</InlineCode>}
-                    sub={
+                    sub={[
                       view.kind === 'feature'
                         ? t.checks.length ? `Also checks ${t.checks.map((f) => f.title).join(', ')}` : 'Checks only this feature'
-                        : `Checks ${t.checks.map((f) => f.title).join(', ')}`
-                    }
+                        : `Checks ${t.checks.map((f) => f.title).join(', ')}`,
+                      t.flows.length ? `Listed by flow ${t.flows.map((f) => f.title).join(', ')}` : '',
+                    ].filter(Boolean).join('. ')}
                   />
                 ))}
               </List>
@@ -100,8 +102,12 @@ export default function E2ETab({ owner, repo, view, appName }: Props) {
             <Text as="p" variant="small" tone="muted" style={{ marginTop: '16px' }}>
               {view.kind === 'feature'
                 ? "The map lists these files in the feature's "
-                : `A ${NOUN[view.kind]} has e2e tests when its features list them in `}
-              <InlineCode>tests</InlineCode>. AppMap does not run them.
+                : view.kind === 'flow'
+                  ? 'A flow lists the tests that walk it in its '
+                  : `A ${NOUN[view.kind]} has e2e tests when its features list them in `}
+              <InlineCode>tests</InlineCode>
+              {view.kind === 'flow' ? ': they check each step. A step can also list its own. ' : view.kind === 'feature' ? ', or a flow it is a step of lists them. ' : ', or a flow they are steps of does. '}
+              AppMap does not run them.
             </Text>
           </PanelBody>
         </Panel>

@@ -43,7 +43,7 @@ export interface ControlSummary {
 export interface E2EView {
   /** Test files: the feature's own, or those of a surface's or zone's features. */
   tests: string[];
-  /** "1 of 4 features list e2e tests", or "No e2e tests". */
+  /** "1 of 4 features have e2e tests" (their own or a flow's), or "No e2e tests". */
   line: string;
   covered: boolean;
   /** Critical, with no e2e tests. */
@@ -216,8 +216,8 @@ export function e2eView(map: AppMap, subject: string): E2EView {
   const line = subject.startsWith('feature:')
     ? covered ? `${c.tests.length} e2e test ${c.tests.length === 1 ? 'file' : 'files'}` : 'No e2e tests'
     : c.features === 0 ? 'No e2e tests: no features use it'
-    : covered ? `${c.covered} of ${c.features} ${c.features === 1 ? 'feature lists' : 'features list'} e2e tests`
-    : `No e2e tests: none of ${c.features} ${c.features === 1 ? 'feature lists' : 'features list'} them`;
+    : covered ? `${c.covered} of ${c.features} ${c.features === 1 ? 'feature has' : 'features have'} e2e tests`
+    : `No e2e tests: none of ${c.features} ${c.features === 1 ? 'feature has' : 'features have'} them`;
   return { tests: c.tests, line, covered, gap: isGap(map, subject) };
 }
 
@@ -296,7 +296,7 @@ export function buildSurfaceView(map: AppMap, surfaceId: string): SurfaceView | 
       reach: f.reach,
       critical: controlFor(map, `feature:${f.id}`).critical,
       owners: ownerViews(map, f.owners),
-      e2e: (f.tests?.length ?? 0) > 0,
+      e2e: isCovered(coverageFor(map, `feature:${f.id}`)),
     }))
     .sort(byTitle);
 

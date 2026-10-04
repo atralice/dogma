@@ -177,7 +177,7 @@ const has = (list: string[], text: string) => list.some(e => e.includes(text));
 test('validate - valid map passes and lists code that is not mapped yet', async () => {
   const result = await validate(repo(VALID));
   assert.deepEqual(result.errors, []);
-  assert.deepEqual(result.warnings, ['control.yaml [critical[1]]: "zone:admin" is critical but has no e2e tests (list them in a feature\'s tests)']);
+  assert.deepEqual(result.warnings, ['control.yaml [critical[1]]: "zone:admin" is critical but has no e2e tests (list them in the tests of a feature, or of a flow it is a step of)']);
   assert.deepEqual(result.unmapped, ['src/lib/other/helper.ts']);
 });
 
@@ -343,7 +343,7 @@ test('validate - flows: a valid flow passes; steps must name present features in
   assert.ok(has(bad.errors, 'flows/empty.yaml [steps]: missing'));
   assert.ok(has(bad.warnings, 'flows/first-week.yaml [steps[3].feature]: feature "old-export" is deprecated'));
   assert.ok(has(bad.warnings, 'flows/first-week.yaml [steps[4].feature]: feature "roster" is already a step'));
-  assert.ok(has(bad.warnings, 'flows/first-week.yaml [tests]: unknown field'));
+  assert.ok(has(bad.errors, 'flows/first-week.yaml [tests]: "e2e/x.spec.ts" does not exist (drift'));
   // A map that does not load reports its own error, not one "unknown feature" per step.
   const broken = await validate(repo({ '.map/appmap.yaml': 'schema_version: 3\nname: old\n', '.map/flows/f.yaml': 'id: f\ntitle: F\nwhat: x\nsteps: [{ feature: a }]\n' }));
   assert.equal(broken.errors.length, 1);
@@ -372,7 +372,7 @@ test('pack - flows: a feature lists its flows; flow:<id> packs its steps; the in
     if (result.type !== 'flow') return assert.fail('expected a flow pack');
     assert.deepEqual(result.steps.map(s => [s.feature.id, s.optional, s.critical]), [['roster', false, false], ['payments', true, true]]);
     assert.equal(result.control.decides, 'stakeholder', 'a flow inherits the marks of its steps');
-    assert.deepEqual(result.coverage, { tests: ['e2e/payments.spec.ts'], features: 2, covered: 1 });
+    assert.deepEqual(result.coverage, { tests: ['e2e/payments.spec.ts'], features: 2, covered: 1, flows: [] });
     const text = formatPack(map, result);
     assert.ok(text.startsWith('# First week (flow:first-week)'));
     assert.ok(text.includes('1. roster: Roster. Reach: Trainer app, then Roster.'));
@@ -387,6 +387,51 @@ test('pack - flows: a feature lists its flows; flow:<id> packs its steps; the in
   assert.deepEqual(result.flows.map(f => [f.flow.id, f.critical, f.steps]), [['first-week', true, ['roster', 'payments']]]);
   assert.ok(formatIndex(map, result).includes('- first-week: First week [critical]. Steps: roster, payments'));
   assert.ok((await proof(root, ['flow:first-week'])).includes('**Parts:** First week (flow:first-week)'));
+});
+
+test('flows - e2e tests: a flow lists tests that must exist; each feature in the flow counts as covered (D-25)', async () => {
+  // roster has no tests of its own. The flow's test walks roster and payments.
+  const flow = 'id: first-week\ntitle: First week\nwhat: A trainer adds an athlete and gets paid.\nreach: Sign in as a trainer.\nsteps:\n  - feature: roster\n  - { feature: payments, optional: true }\ntests: [e2e/first-week.spec.ts]\n';
+  const missing = await validate(variant({ '.map/flows/first-week.yaml': flow }));
+  assert.ok(has(missing.errors, 'flows/first-week.yaml [tests]: "e2e/first-week.spec.ts" does not exist (drift'));
+  const glob = await validate(variant({ '.map/flows/first-week.yaml': flow.replace('e2e/first-week.spec.ts', 'e2e/*.spec.ts') }));
+  assert.ok(has(glob.errors, 'flows/first-week.yaml [tests]: "e2e/*.spec.ts" must be a plain file or directory path'));
+
+  const root = variant({ '.map/flows/first-week.yaml': flow, 'e2e/first-week.spec.ts': 'test("first week", () => {});\n' });
+  const ok = await validate(root);
+  assert.deepEqual(ok.errors, []);
+  assert.ok(!has(ok.warnings, 'first-week.yaml [tests]'));
+
+  const roster = await pack(root, 'roster');
+  assert.deepEqual((roster.result as FeaturePack).coverage, { tests: ['e2e/first-week.spec.ts'], features: 1, covered: 1, flows: [{ id: 'first-week', tests: ['e2e/first-week.spec.ts'] }] });
+  assert.ok(formatPack(roster.map, roster.result as FeaturePack).includes('E2E tests: e2e/first-week.spec.ts (flow first-week)'));
+  const payments = await pack(root, 'payments');
+  assert.deepEqual((payments.result as FeaturePack).coverage.tests, ['e2e/payments.spec.ts', 'e2e/first-week.spec.ts'], 'its own tests and the flow tests');
+
+  const fl = await pack(root, 'flow:first-week');
+  if (fl.result.type !== 'flow') return assert.fail('expected a flow pack');
+  assert.deepEqual(fl.result.coverage, { tests: ['e2e/payments.spec.ts', 'e2e/first-week.spec.ts'], features: 2, covered: 2, flows: [{ id: 'first-week', tests: ['e2e/first-week.spec.ts'] }] });
+  assert.ok(formatPack(fl.map, fl.result).includes('E2E tests: 2 of 2 features; flow tests: e2e/first-week.spec.ts (first-week)'));
+
+  const { map, result } = await pack(root, null);
+  if (result.type !== 'index') return assert.fail('expected the index');
+  assert.deepEqual(result.coverage, { features: 2, covered: 2, gaps: ['zone:admin'] });
+  const text = formatIndex(map, result);
+  assert.ok(text.includes('- first-week: First week [critical]. Steps: roster, payments. E2E tests: e2e/first-week.spec.ts'));
+  assert.ok(text.includes("E2E tests: 2 of 2 features have e2e tests (their own, or a flow's)."));
+
+  // A flow test covers a critical zone through its features: zone:billing loses its own tests here, the flow keeps it covered.
+  const viaFlow = variant({
+    '.map/flows/first-week.yaml': flow,
+    'e2e/first-week.spec.ts': 'test("first week", () => {});\n',
+    '.map/features/payments.yaml': VALID['.map/features/payments.yaml'].replace('tests: [e2e/payments.spec.ts]\n', ''),
+  });
+  const gaps = await validate(viaFlow);
+  assert.ok(!has(gaps.warnings, '"zone:billing" is critical but has no e2e tests'));
+
+  // A deprecated flow covers nothing.
+  const old = variant({ '.map/flows/first-week.yaml': `${flow}deprecated: true\n`, 'e2e/first-week.spec.ts': 'x\n' });
+  assert.deepEqual(((await pack(old, 'roster')).result as FeaturePack).coverage, { tests: [], features: 1, covered: 0, flows: [] });
 });
 
 test('check - lists the flows of each file; flows add no marks', async () => {
@@ -599,7 +644,7 @@ test('e2e coverage - hidden parts do not count; a mark on a hidden part is not a
   if (idx.type !== 'index') return assert.fail('expected the index');
   assert.deepEqual(idx.coverage, { features: 2, covered: 0, gaps: ['zone:billing', 'zone:admin'] });
   const zone = await pack(root, 'zone:billing');
-  assert.deepEqual((zone.result as FeaturePack).coverage, { tests: [], features: 1, covered: 0 });
+  assert.deepEqual((zone.result as FeaturePack).coverage, { tests: [], features: 1, covered: 0, flows: [] });
 });
 
 test('pack - e2e coverage: a feature lists its files; a surface or zone counts its features; the index lists critical gaps', async () => {
@@ -609,7 +654,7 @@ test('pack - e2e coverage: a feature lists its files; a surface or zone counts i
   const roster = await pack(root, 'roster');
   assert.ok(formatPack(roster.map, roster.result as FeaturePack).includes('E2E tests: none'));
   const surface = await pack(root, 'surface:trainer');
-  assert.deepEqual((surface.result as FeaturePack).coverage, { tests: ['e2e/payments.spec.ts'], features: 2, covered: 1 });
+  assert.deepEqual((surface.result as FeaturePack).coverage, { tests: ['e2e/payments.spec.ts'], features: 2, covered: 1, flows: [] });
   assert.ok(formatPack(surface.map, surface.result as FeaturePack).includes('E2E tests: 1 of 2 features'));
   const zone = await pack(root, 'zone:admin');
   assert.ok(formatPack(zone.map, zone.result as FeaturePack).includes('E2E tests: none (no features)'));
@@ -618,7 +663,7 @@ test('pack - e2e coverage: a feature lists its files; a surface or zone counts i
   if (result.type !== 'index') return assert.fail('expected the index');
   assert.deepEqual(result.coverage, { features: 2, covered: 1, gaps: ['zone:admin'] });
   const text = formatIndex(map, result);
-  assert.ok(text.includes('E2E tests: 1 of 2 features list e2e tests.'));
+  assert.ok(text.includes("E2E tests: 1 of 2 features have e2e tests (their own, or a flow's)."));
   assert.ok(text.includes('Critical, with no e2e tests: zone:admin'));
 });
 

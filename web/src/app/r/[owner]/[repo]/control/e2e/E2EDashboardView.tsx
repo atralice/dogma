@@ -75,10 +75,10 @@ export default function E2EDashboardView({ owner, repo, e2e }: Props) {
     return ROUTES[kind] ? `${basePath}/${ROUTES[kind]}/${id}/e2e` : undefined;
   };
 
-  const coverageColumns = (kind: 'surface' | 'zone'): Column<E2ECoverageRow>[] => [
+  const coverageColumns = (kind: 'surface' | 'zone' | 'flow'): Column<E2ECoverageRow>[] => [
     {
       key: 'title',
-      header: kind === 'surface' ? 'Surface' : 'Zone',
+      header: kind === 'surface' ? 'Surface' : kind === 'zone' ? 'Zone' : 'Flow',
       render: (r) => (
         <span style={{ display: 'inline-flex', gap: '8px', alignItems: 'center' }}>
           <TextLink as={Link} href={`${basePath}/${ROUTES[kind]}/${r.id}/e2e`}>{r.title}</TextLink>
@@ -101,7 +101,7 @@ export default function E2EDashboardView({ owner, repo, e2e }: Props) {
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
         <Text as="p" tone="muted">
-          Which parts of the app e2e tests check, from the <InlineCode>tests</InlineCode> files that features list in the map. AppMap does not run the tests. A critical part or zone with no e2e tests is a reason to keep it.
+          Which parts of the app e2e tests check, from the <InlineCode>tests</InlineCode> files that features and flows list in the map. A flow's tests check each feature in the flow. AppMap does not run the tests. A critical part or zone with no e2e tests is a reason to keep it.
         </Text>
 
         <ReadoutStrip aria-label="E2E coverage">
@@ -155,15 +155,45 @@ export default function E2EDashboardView({ owner, repo, e2e }: Props) {
           </Panel>
         </div>
 
+        {e2e.flows.length > 0 && (
+          <Panel style={{ overflowX: 'auto' }}>
+            <PanelHeader title="By flow" meta={e2e.flows.length} />
+            <DataTable
+              aria-label="E2E coverage by flow"
+              columns={[
+                ...coverageColumns('flow'),
+                {
+                  key: 'flowTests',
+                  header: 'Flow tests',
+                  render: (r) =>
+                    r.flowTests?.length ? (
+                      <span style={{ display: 'inline-flex', flexDirection: 'column', gap: '4px', alignItems: 'flex-start' }}>
+                        {r.flowTests.map((t) => <InlineCode key={t}>{t}</InlineCode>)}
+                      </span>
+                    ) : (
+                      <Text variant="small" tone="faint">None</Text>
+                    ),
+                },
+              ]}
+              rows={e2e.flows}
+              getRowKey={(r) => r.id}
+            />
+          </Panel>
+        )}
+
         <Panel>
           <PanelHeader title="Test files" meta={e2e.tests.length} />
           <PanelBody>
             {e2e.tests.length === 0 ? (
-              <Text tone="muted">No feature lists e2e tests yet. Add the test files to a feature's tests in the map.</Text>
+              <Text tone="muted">No feature or flow lists e2e tests yet. Add the test files to the tests of a feature or a flow in the map.</Text>
             ) : (
               <List aria-label="Test files">
                 {e2e.tests.map((t) => (
-                  <ListItem key={t.file} title={<InlineCode>{t.file}</InlineCode>} sub={`Checks ${t.features.map((f) => f.title).join(', ')}`} />
+                  <ListItem
+                    key={t.file}
+                    title={<InlineCode>{t.file}</InlineCode>}
+                    sub={`Checks ${t.features.map((f) => f.title).join(', ')}${t.flows.length ? `. Listed by flow ${t.flows.map((f) => f.title).join(', ')}` : ''}`}
+                  />
                 ))}
               </List>
             )}
