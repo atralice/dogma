@@ -111,10 +111,10 @@ Phase 1 work that isn't done yet continues in parallel. The manual environment r
 - **Single-tenant.** One database per deployment.
 - **Where it runs.** The database runs in our Railway account, also for client projects. We don't run Postgres in the client's environment, because it's too complex. **Nothing derived from the client's code is stored with us** (Antonio's decision, 2026-10-04, later the same day; it replaces "derived data is stored with us"):
   - The database keeps IDs, counts, times and sign-in only.
-  - Plain-language summaries are made locally, by the developer's agent, and written to the PR or the repo.
+  - Plain-language summaries are made locally, by the developer's agent, and written to the PR (in English and in the stakeholder's language) or the repo.
   - The web app reads text (questions, summaries, proof) from GitHub when it shows a page. It doesn't store that text.
   - Everything critical lives in the repo.
-  - How people with no agent get summaries is open (section 13).
+  - How people with no agent get summaries: the developer's agent writes the plain summary into the PR description in English and in the stakeholder's language (Spanish for Agos on Bloc). The web app reads it from GitHub when it shows the page and stores nothing (2026-10-04, to try).
 
 ---
 
@@ -321,7 +321,7 @@ The stakeholder web app (Phase 2). Upfront business-rule questions. Controlling 
 ### 5h. Notifications and the product-person loop
 
 - **In the app dashboard only, for now** (Antonio's decision, 2026-10-04). No email, no Slack. Other channels are parked (section 9).
-- **Needs you.** When a decision or an approval waits on a person, it appears at the top of their dashboard, with a count, as a decision card.
+- **Needs you.** When a decision or an approval waits on a person, it appears at the top of their dashboard, with a count, as a decision card. When a stakeholder answers a decision in AppMap, the answer appears in the developer's dashboard inbox as an item like "Agos answered D-43-1, send to your agent", with a one-click hand-off of the after-review prompt.
 - **What changed.** A plain summary per feature of what changed since their last visit, in their language. Changes with no proof are marked.
 - Dogfood first on Antonio, as the product person. Agos gets the same in Phase 2.
 
@@ -381,7 +381,7 @@ The stakeholder web app and sign-in for people not on GitHub (Phase 2). The risk
 
 ## 6. Phase 2: Stakeholder web app, approvals, decision capture
 
-**Goal.** The stakeholder oversees the app directly, in a web app, with no agent. She sees her decisions, every zone and part, who controls each one and which are critical, her always-ask items, and what changed. She takes zones back or hands them off herself. She approves or rejects the decision in PRs that touch the zones she kept or her always-ask items, from their proof, and those PRs merge only once both she and the developer have approved. **[Assumption, to confirm]** She can also ask plain-language questions. Questions that come up mid-task become recorded decisions.
+**Goal.** The stakeholder oversees the app directly, in a web app, with no agent. She sees her decisions, every zone and part, who controls each one and which are critical, her always-ask items, and what changed. She takes zones back or hands them off herself. She approves or rejects the decision in PRs that touch the zones she kept or her always-ask items, from their proof, and the developer merges those PRs once both she and the developer have approved. **[Assumption, to confirm]** She can also ask plain-language questions. Questions that come up mid-task become recorded decisions.
 
 The full product requirement for the stakeholder is in section 7. This section covers how the rest of Phase 2 fits around it.
 
@@ -391,7 +391,7 @@ The full product requirement for the stakeholder is in section 7. This section c
 
 Part of the stakeholder's overseer view (section 7). It has two parts:
 
-- **Needs you:** PRs in zones she kept, and always-ask cases, waiting for her decision approval, each with its proof and plain summary. Decision questions only she can answer, from every open branch (5g), each shown as a decision card (6c). **[Assumption, to confirm]** Replies to questions she asked.
+- **Needs you:** PRs in zones she kept, and always-ask cases, waiting for her decision approval, each with its proof and plain summary (in her language). Decision questions only she can answer, from every open branch (5g), each shown as a decision card (6c). **[Assumption, to confirm]** Replies to questions she asked.
 - **What changed:** changes finished since her last visit, each with its plain summary, the part it touched, and who approved it (her, or the developer).
 
 Only items she kept or added reach "needs you." Everything the developer approved shows under "what changed," so she's informed but never blocking. With GitHub sync (5g), "what changed" covers every change. Changes made outside the proof loop are marked "no proof attached."
@@ -405,8 +405,8 @@ The full model is in section 7. In short:
 **Approval and merge model (Antonio's decision, 2026-10-02).**
 - **Two approvals** are needed for a PR that touches a zone the stakeholder kept, or that hits one of her always-ask items:
   - **The developer approves the code:** tests pass, proof is attached, and nothing is broken.
-  - **The stakeholder approves the decision** in AppMap, in her language, based on the proof and a plain summary.
-- **The PR merges only once both approvals are in.**
+  - **The stakeholder approves the decision** in AppMap, in her language, based on the proof and a plain summary (in her language).
+- **The developer merges the PR once both approvals are in.**
 - **All other PRs** need only the developer's review and merge. Their proposals, if any, are answered by the developer. No PR auto-merges (5b).
 - **Mixed PRs.** If a PR mixes technical and decision changes, it still goes to her. The developer has already approved the technical part, so she sees only the decision.
 - **No GitHub for her.** The stakeholder never uses GitHub and needs no GitHub account. GitHub is the record of who approved what and when.
@@ -421,7 +421,7 @@ Every approval and rejection records who made it and when.
 
 When an agent hits a question mid-task that the code can't answer ("should archived clients still show in search?"), it doesn't stop, unless the ticket is `important` (5b). It makes its best call, keeps going, and records the call as a proposal, never as a decision. Before merge, the proposal goes to whoever decides that area: the developer, or the stakeholder in her inbox. On an `important` ticket, the agent asks in the session instead.
 
-**How an answer reaches the branch** (Antonio's decision, 2026-10-04). The person answers in AppMap. AppMap posts the answer on the PR as a review comment under its own identity, so GitHub holds the record at once. The agent then writes the answer into the decision file on its branch. Only the agent writes to its branch, and the web app never writes to the repo. The CI check (5b) stays red until the file has the answer. A refusal goes back the same way and tells the agent what to change.
+**How an answer reaches the branch** (Antonio's decision, 2026-10-04). The person answers in AppMap. AppMap posts the answer on the PR as a review comment under its own identity, so GitHub holds the record at once. The agent only writes the answer into the decision file once the developer sends it the "after review" prompt (#43) and presses Enter, because AppMap doesn't start agents on its own (section 12). Until then the CI check stays red. The answer shows in the developer's dashboard inbox as an item like "Agos answered D-43-1, send to your agent", with a one-click hand-off of the after-review prompt. Only the agent writes to its branch, and the web app never writes to the repo. A refusal goes back the same way and tells the agent what to change.
 
 **Decision ids** (Antonio's decision, 2026-10-04). A decision raised during a ticket is named `D-{ticket}-{n}`, for example `D-43-1` for a GitHub issue or `D-ENG-123-1` for a tracker key. Two branches can't make the same id. The entry also has `raised_in`: the URL of the ticket that raised it. A decision with no ticket (onboarding, or recorded by hand) keeps the plain `D-n`. Existing ids don't change. `uid` stays the identity that `supersedes` points to. `follow_up` stays as it is: the ticket for the code change that comes after an answer. The answer becomes a decision entry with what, why (or "confirmed by"), who, when, and scope (global, part, or zone). v1's rules carry over: agents never invent a reason, "intentional" without a reason is recorded as a confirmation, and only the global owner (the stakeholder on Bloc and on client projects) confirms app-wide decisions. Later agents read the decision before touching that area.
 
@@ -444,7 +444,7 @@ The agent's recommendation is marked, with its reason. A made-up Bloc example, "
 
 ### Acceptance criteria (in addition to section 7's)
 
-1. A PR that touches a zone the stakeholder kept, or hits one of her always-ask items, merges only once it has both the developer's code approval and her decision approval. Off-limits changes are refused with a reason.
+1. A PR that touches a zone the stakeholder kept, or hits one of her always-ask items, is merged by the developer only once it has both the developer's code approval and her decision approval. Off-limits changes are refused with a reason.
 2. Every other PR merges with the developer's review alone. It never waits on the stakeholder, and it appears under "what changed" with the developer's name.
 3. GitHub shows who approved each PR and when, including the stakeholder's approval, and she needs no GitHub account.
 4. A mid-task question the code can't answer becomes a proposal, not a decision, and reaches the right person before merge. Their answer becomes a decision entry that later sessions use without asking again.
@@ -461,7 +461,7 @@ Agos uses only the web app, with no agent and no help from Antonio during the te
 3. **Take back and hand off.** She takes back a zone Antonio controls. The next agent change there can't merge until she approves its decision. She then hands a zone she kept to Antonio, and the next change there goes to him. Both changes show in the app with her name and the time.
 4. **Always-ask.** She adds an always-ask item. The next agent change that hits it can't merge until she approves its decision.
 5. **See what changed.** She can say what changed since her last visit and who approved each change.
-6. **Approve or reject, two-approval merge.** Antonio's agents open a real PR that touches a zone she kept and also includes a technical change. Antonio approves the code. The PR does not merge. In AppMap, in Spanish, Agos sees only the decision part, reads the proof and plain summary, and approves or rejects it in a couple of minutes without asking what anything means. If she approves, the PR merges, and GitHub shows both approvals with who and when. Agos never opens GitHub.
+6. **Approve or reject, two-approval merge.** Antonio's agents open a real PR that touches a zone she kept and also includes a technical change. Antonio approves the code. The PR does not merge. In AppMap, in Spanish, Agos sees only the decision part, reads the proof and plain summary (in her language), and approves or rejects it in a couple of minutes without asking what anything means. If she approves, Antonio merges it, and GitHub shows both approvals with who and when. Agos never opens GitHub.
 7. **Rejection.** On a second PR, she rejects with a reason in her own words. The reason reaches Antonio's agents, and the PR doesn't merge.
 8. **Developer-only PR.** A PR outside her zones and always-ask items merges with Antonio's review alone and shows under "what changed."
 9. **See and decide.** An agent proposes a decision in a zone she kept. It shows at the top of her dashboard in Spanish. She opens the decision card, picks an option from the tradeoffs without asking what anything means, and her answer ends up in git with her name.
@@ -500,8 +500,8 @@ Trust ramp (Phase 3). The risk list (Phase 3). Full map dashboard (Phase 3). Ema
 **Approval and merge model (Antonio's decision, 2026-10-02).**
 - **Two approvals** are needed for a PR that touches a zone the stakeholder kept, or that hits one of her always-ask items:
   - **The developer approves the code:** tests pass, proof is attached, and nothing is broken.
-  - **The stakeholder approves the decision** in AppMap, in her language, based on the proof and a plain summary.
-- **The PR merges only once both approvals are in.**
+  - **The stakeholder approves the decision** in AppMap, in her language, based on the proof and a plain summary (in her language).
+- **The developer merges the PR once both approvals are in.**
 - **All other PRs** need only the developer's review and merge. Their proposals, if any, are answered by the developer. No PR auto-merges (5b).
 - **Mixed PRs.** If a PR mixes technical and decision changes, it still goes to her. The developer has already approved the technical part, so she sees only the decision.
 - **No GitHub for her.** The stakeholder never uses GitHub and needs no GitHub account. GitHub is the record of who approved what and when.
@@ -523,7 +523,7 @@ Trust ramp (Phase 3). The risk list (Phase 3). Full map dashboard (Phase 3). Ema
 
 ### What she gets for jobs 6 and 7 (job 7 if confirmed)
 
-- **Approvals:** the decision part of the PR, with its proof and a plain summary in her language, as a decision card when there are options (6c). Approve, or reject with a reason in her own words. The technical part is already approved by the developer and isn't shown to her. A "needs you" list holds only these and any decision questions that are hers (section 6a).
+- **Approvals:** the decision part of the PR, with its proof and a plain summary in her language (the developer's agent writes the summary in English and in her language into the PR description; the web app reads it from GitHub), as a decision card when there are options (6c). Approve, or reject with a reason in her own words. The technical part is already approved by the developer and isn't shown to her. A "needs you" list holds only these and any decision questions that are hers (section 6a).
 - **[Assumption, to confirm] Questions:** the answer uses part names and plain language, never file paths or code. It says where the answer comes from (what the code does, a recorded decision with who and when, or both). It says plainly when no recorded decision explains a behavior, and offers her the choice to decide it (if it's hers) or send it to the developer. It never invents a reason and never changes anything.
 
 ### Acceptance criteria
@@ -586,7 +586,7 @@ Built on the GitHub sync from Phase 1b (5g). A list of reasons, not a score: cha
 
 - Every zone starts with a human reviewing every PR and every critical decision before merge: the stakeholder for areas she kept, the developer otherwise.
 - A zone earns autonomy from its track record: changes approved without rework, no reverts, no rejections. When a zone qualifies, AppMap proposes the step up and the person who decides that zone confirms it. It's never automatic, and the confirmation records who made it.
-- At each step, fewer of the zone's changes need a human before shipping. The proof is still attached, and the changes still appear in "what changed."
+- At each step, fewer of the zone's changes need a human to check before the developer merges. For example, at the start, every proposal in the zone is answered and the developer reviews the code. When the zone steps up, the developer only checks the proof and merges. The proof is still attached, and the changes still appear in "what changed." A human merges every PR. Auto-merge is not planned for now.
 - Any bad outcome (a revert, a rejected change, an incident traced to the zone) steps the zone back down.
 - Always-ask items, the defaults and the stakeholder's own, never become autonomous.
 - How much track record earns a step is open. The track record comes from the metrics in 5f (rework, reverts, first-pass rate per zone) and from Phase 2's approvals.
@@ -715,12 +715,12 @@ Resolved on 2026-10-04:
 - AppMap may put a prompt into the developer's agent when a person clicks. The developer presses Enter to run it. No scheduling or automatic triggers (5j, section 12)
 - Slack: no, anywhere (section 12)
 - Decision cards: each option shows gain, cost, when to pick it, an example and cost to reverse (6c)
+- **Summaries for people with no agent** (2026-10-04, to try): when the PR is ready, the developer's agent writes the plain summary into the PR description in English and in the stakeholder's language (Spanish for Agos on Bloc). The web app reads it from GitHub when it shows the page and stores nothing. No server-side agent is needed for summaries.
 
 **Remaining:**
 
 1. **A2: questions.** Can the stakeholder ask plain-language questions about the app and get answers without the developer?
 2. **Linear agent.** Park it (section 9), or plan it after Phase 2?
-3. **Summaries for people with no agent.** Summaries are made locally by the developer's agent (4d). How does a stakeholder with no agent get one, without storing client-derived text with us?
 
 ## 14. Open questions for architect
 
