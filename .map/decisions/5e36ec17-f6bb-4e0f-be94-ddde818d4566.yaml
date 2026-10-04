@@ -21,3 +21,13 @@ proposed:
   why: >-
     Tickets stay in the client's tracker, and Bloc and AppMap use GitHub issues. A link needs no new permission and
     the person sees the text before it goes out. Other trackers can come when a client needs them.
+answer:
+  value: github-link
+  by: antonio
+  at: "2026-10-04"
+  said:
+    lang: en
+    text: >-
+      The stakeholders can suggest changes. We'll build that part of the app later I guess. We'll add different
+      integrations. atm only github issues.
+  recorded_by: claude

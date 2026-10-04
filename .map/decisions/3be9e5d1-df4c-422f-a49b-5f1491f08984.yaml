@@ -22,3 +22,8 @@ proposed:
     It keeps the non-goal, needs no secret and no new cost, and the agent can read all the code, not only the files
     that the GitHub App reads. A stakeholder with no agent cannot use it yet. A hosted chat costs money for each
     question and puts code in a new place, so a person must decide it.
+answer:
+  value: handoff
+  by: antonio
+  at: "2026-10-04"
+  recorded_by: claude
