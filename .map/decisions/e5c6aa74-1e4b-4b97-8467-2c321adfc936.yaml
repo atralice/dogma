@@ -19,3 +19,8 @@ proposed:
   why: >-
     The skill already guesses apps and audiences from the code and asks only about structure. A flow that the code
     shows costs no question. A flow that only a person knows comes up in the guessed list. The skill now says this.
+answer:
+  value: detect
+  by: antonio
+  at: "2026-10-04"
+  recorded_by: claude

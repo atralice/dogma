@@ -25,3 +25,8 @@ proposed:
     web/src/lib/flows.ts and the CLI checks them in cli/src/flows.ts, with a small copy of the loader. An agent pack and
     decisions cannot name a flow until core knows flows. Audiences already are the roles of the ticket, and a rename
     makes every map migrate for a word, so the field can stay. D-26 is a model for an optional addition with no migration.
+answer:
+  value: core-flows
+  by: antonio
+  at: "2026-10-04"
+  recorded_by: claude
