@@ -23,6 +23,7 @@ export interface ActivityCalendarProps extends Omit<HTMLAttributes<HTMLDivElemen
 const GAP = 3;
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const WEEKDAYS = ['', 'Mon', '', 'Wed', '', 'Fri', ''];
+const WEEKDAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
 const s = stylex.create({
   root: {
@@ -31,7 +32,8 @@ const s = stylex.create({
     gap: space.s2,
     minWidth: 0,
   },
-  scroll: { overflowX: 'auto', minWidth: 0, paddingBottom: space.s1 },
+  // As wide as the panel, so a month label past the last week does not make it scroll.
+  scroll: { overflowX: 'auto', flexGrow: 1, minWidth: 0, paddingBottom: space.s1 },
   grid: {
     display: 'grid',
     gap: GAP,
@@ -48,6 +50,8 @@ const s = stylex.create({
     gridColumn: `${column}`,
   }),
   month: { whiteSpace: 'nowrap' },
+  // Rows carry the ARIA structure; the cells place themselves on the grid.
+  row: { display: 'contents' },
   weekday: { paddingRight: space.s2, lineHeight: 1, alignSelf: 'center' },
   labelRows: (cell: number) => ({ gridTemplateRows: `14px repeat(7, ${cell}px)` }),
   weekdays: { display: 'grid', gap: GAP },
@@ -83,7 +87,9 @@ const weekday = (date: string) => new Date(`${date}T00:00:00Z`).getUTCDay();
  * by the change-pulse ramp. Hover or focus a day to read its count under the grid.
  */
 export function ActivityCalendar({ days, unit = 'commit', cellSize = 11, xstyle, className, style, ...rest }: ActivityCalendarProps) {
-  const [active, setActive] = useState<number | null>(null);
+  // The day under the pointer, and the day with keyboard focus. The readout shows the hovered day first.
+  const [hovered, setHovered] = useState<number | null>(null);
+  const [focused, setFocused] = useState<number | null>(null);
   const lead = days.length ? weekday(days[0].date) : 0;
   const total = days.reduce((sum, d) => sum + d.count, 0);
   const weeks = Math.ceil((lead + days.length) / 7);
@@ -108,18 +114,22 @@ export function ActivityCalendar({ days, unit = 'commit', cellSize = 11, xstyle,
   useEffect(() => {
     if (scroller.current) scroller.current.scrollLeft = scroller.current.scrollWidth;
   }, [days.length]);
+  // Roving tab stop: the last day focused, else today. Arrow keys move from it, not from the hovered day.
   const [focusable, setFocusable] = useState(days.length - 1);
   const onKeyDown = (e: KeyboardEvent<HTMLDivElement>) => {
     const step = { ArrowLeft: -7, ArrowRight: 7, ArrowUp: -1, ArrowDown: 1 }[e.key];
-    const from = active ?? focusable;
     if (step === undefined) return;
     e.preventDefault();
-    const to = Math.min(days.length - 1, Math.max(0, from + step));
+    const to = Math.min(days.length - 1, Math.max(0, Math.min(focusable, days.length - 1) + step));
     setFocusable(to);
     grid.current?.querySelector<HTMLElement>(`[data-index="${to}"]`)?.focus();
   };
 
-  const shown = active === null ? null : days[active];
+  const index = hovered ?? focused;
+  const shown = index === null ? null : days[index];
+
+  // ARIA grid: one row per weekday (Sunday first), each with its days oldest first.
+  const rows = Array.from({ length: 7 }, (_, r) => days.map((d, i) => ({ d, i })).filter(({ i }) => (lead + i) % 7 === r));
 
   return (
     <div {...rest} {...sx([s.root, xstyle], className, style)}>
@@ -145,25 +155,32 @@ export function ActivityCalendar({ days, unit = 'commit', cellSize = 11, xstyle,
                 {monthAt.get(w) ?? ''}
               </span>
             ))}
-            {days.map((d, i) => {
-              const level = pulseLevel(d.count);
-              return (
-                <i
-                  key={d.date}
-                  role="gridcell"
-                  tabIndex={i === focusable ? 0 : -1}
-                  data-index={i}
-                  data-date={d.date}
-                  data-level={level}
-                  aria-label={`${plural(d.count, unit)} on ${formatDay(d.date)}`}
-                  onPointerEnter={() => setActive(i)}
-                  onPointerLeave={() => setActive(null)}
-                  onFocus={() => setActive(i)}
-                  onBlur={() => setActive(null)}
-                  {...stylex.props(s.cell, pulseFill[level], shared.focusRing, s.at(((lead + i) % 7) + 2, Math.floor((lead + i) / 7) + 1))}
-                />
-              );
-            })}
+            {rows.map((row, r) => (
+              <div key={r} role="row" aria-label={WEEKDAY_NAMES[r]} {...stylex.props(s.row)}>
+                {row.map(({ d, i }) => {
+                  const level = pulseLevel(d.count);
+                  return (
+                    <i
+                      key={d.date}
+                      role="gridcell"
+                      tabIndex={i === focusable ? 0 : -1}
+                      data-index={i}
+                      data-date={d.date}
+                      data-level={level}
+                      aria-label={`${plural(d.count, unit)} on ${formatDay(d.date)}`}
+                      onPointerEnter={() => setHovered(i)}
+                      onPointerLeave={() => setHovered(null)}
+                      onFocus={() => {
+                        setFocused(i);
+                        setFocusable(i);
+                      }}
+                      onBlur={() => setFocused(null)}
+                      {...stylex.props(s.cell, pulseFill[level], shared.focusRing, s.at(r + 2, Math.floor((lead + i) / 7) + 1))}
+                    />
+                  );
+                })}
+              </div>
+            ))}
           </div>
         </div>
       </div>
