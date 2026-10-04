@@ -15,7 +15,7 @@ const glance: GlanceViewModel = {
 
 describe('GlanceView layout', () => {
   test('the numbers come after the surfaces, not at the top', () => {
-    const html = renderToStaticMarkup(createElement(GlanceView, { owner: 'o', repo: 'r', glance, history: Promise.resolve(null) }));
+    const html = renderToStaticMarkup(createElement(GlanceView, { owner: 'o', repo: 'r', glance, history: Promise.resolve(null), activity: Promise.resolve(null) }));
     const description = html.indexOf('A test app');
     const surfaces = html.indexOf('id="surfaces-title"');
     const numbers = html.indexOf('id="pulse-title"');

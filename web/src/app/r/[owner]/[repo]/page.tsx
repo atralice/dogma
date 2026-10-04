@@ -4,7 +4,8 @@ import { MapStatusScreen } from './MapStatusScreen';
 import { RepoHeader } from './RepoHeader';
 import GlanceView from './GlanceView';
 import { buildGlance } from '@/lib/glance';
-import { loadGlanceHistory } from '@/lib/map-history';
+import { loadActivity, loadGlanceHistory } from '@/lib/map-history';
+import { withTimeout } from '@/lib/glance-history';
 
 export default async function RepoPage({ params }: { params: Promise<{ owner: string; repo: string }> }) {
   const { owner, repo } = await params;
@@ -15,13 +16,15 @@ export default async function RepoPage({ params }: { params: Promise<{ owner: st
   if (status.kind !== 'ok') return <MapStatusScreen owner={owner} repo={repo} status={status} config={map.config} branch={branchView} />;
 
   const glance = buildGlance(map, warnings);
-  // Not awaited: the numbers show at once, and their trends stream in when GitHub answers.
-  const history = loadGlanceHistory(owner, repo, token, loaded);
+  // Not awaited: the numbers show at once, and the charts stream in when GitHub answers.
+  // After 8 s the page shows no chart, so a slow GitHub cannot hold the page open.
+  const history = withTimeout(loadGlanceHistory(owner, repo, token, loaded), 8000, null);
+  const activity = withTimeout(loadActivity(owner, repo, token), 8000, null);
 
   return (
     <div>
       <RepoHeader owner={owner} repo={repo} config={map.config} branch={branchView} />
-      <GlanceView owner={owner} repo={repo} glance={glance} history={history} />
+      <GlanceView owner={owner} repo={repo} glance={glance} history={history} activity={activity} />
     </div>
   );
 }
