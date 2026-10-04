@@ -33,7 +33,7 @@ test('e2e dashboard - totals, gaps, coverage by surface and zone, files and feat
   const d = buildE2EDashboard(map);
   assert.equal(d.features, 4, 'a deprecated feature does not count');
   assert.equal(d.covered, 2);
-  assert.equal(d.testFiles, 2);
+  assert.equal(d.tests.length, 2);
   assert.deepStrictEqual(d.gaps, [
     { subject: 'feature:invoices', title: 'Invoices' },
     { subject: 'zone:admin', title: 'Admin' },

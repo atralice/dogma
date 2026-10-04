@@ -34,8 +34,6 @@ export interface E2EFeatureRow {
 }
 
 export interface E2EDashboard extends E2ESummary {
-  /** Distinct test files the map points to. */
-  testFiles: number;
   surfaces: E2ECoverageRow[];
   zones: E2ECoverageRow[];
   /** Each test file and the features that list it. */
@@ -105,7 +103,6 @@ export function buildE2EDashboard(map: AppMap): E2EDashboard {
   return {
     ...summary,
     gapPrompts: Object.fromEntries(summary.gaps.map(g => [g.subject, buildE2EPrompt(map, g.subject)!])),
-    testFiles: files.length,
     surfaces: idx.surfaces.map(s => row('surface', s.surface.id, s.surface.title)),
     zones: idx.zones.map(z => row('zone', z.zone.id, z.zone.title)),
     tests: files,

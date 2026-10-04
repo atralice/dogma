@@ -104,8 +104,8 @@ test('map graph - critical marks, inherited control and decisions per node', () 
   assert.equal(node('zone:db').detail.href, '/z/db');
   assert.deepEqual(graph.summary.critical, [{ key: 'zone:billing', title: 'Billing', decides: 'Agos (stakeholder)' }]);
   assert.deepEqual(graph.summary.globalDecisions.map((d) => d.id), ['D-3']);
-  assert.equal(payments.e2e.line, 'No e2e tests');
-  assert.equal(node('zone:billing').detail.e2e.gap, true, 'critical, with no e2e tests');
+  assert.equal(payments.e2e!.line, 'No e2e tests');
+  assert.equal(node('zone:billing').detail.e2e!.gap, true, 'critical, with no e2e tests');
   assert.deepEqual(graph.summary.e2e.gaps, [{ subject: 'zone:billing', title: 'Billing' }]);
 });
 

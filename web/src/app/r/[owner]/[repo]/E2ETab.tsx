@@ -5,7 +5,7 @@ import { Breadcrumb, Callout, CriticalMark, DataTable, InlineCode, KeyValue, Lis
 import type { E2EFeatureRow, E2ETabView } from '@/lib/e2e-dashboard';
 import { E2ETests } from './E2ETests';
 import { PromptActions } from './PromptActions';
-import { E2ETabs } from './E2ETabs';
+import { E2ETabs, ROUTES } from './E2ETabs';
 
 interface Props {
   owner: string;
@@ -14,28 +14,17 @@ interface Props {
   appName?: string;
 }
 
-const ROUTES = { feature: 'f', surface: 's', zone: 'z' } as const;
 const NOUN = { feature: 'feature', surface: 'surface', zone: 'zone' } as const;
 
-/** The E2E tests tab of a feature, a surface or a zone. */
-export default function E2ETab({ owner, repo, view, appName }: Props) {
-  const basePath = `/r/${owner}/${repo}`;
-  const repoCrumb = { label: appName || `${owner}/${repo}`, href: basePath };
-  const own = { label: view.title, href: `${basePath}/${ROUTES[view.kind]}/${view.id}` };
-  const crumbs =
-    view.kind === 'zone' ? [repoCrumb, { label: 'Implementation', href: `${basePath}/implementation` }, own]
-    : view.kind === 'surface' ? [repoCrumb, { label: 'Surfaces', href: `${basePath}#surfaces` }, own]
-    : [repoCrumb, { label: 'Surfaces', href: `${basePath}#surfaces` }, { label: view.surface!.title, href: `${basePath}/s/${view.surface!.id}` }, own];
-  const anyTests = view.tests.length > 0;
-
-  const columns: Column<E2EFeatureRow>[] = [
+/** Feature, Critical and E2E tests columns. On a zone's own tab, "uses critical zone <this zone>" says nothing new: pass it as `zone`. */
+export function featureColumns(basePath: string, zone?: string): Column<E2EFeatureRow>[] {
+  return [
     { key: 'title', header: 'Feature', render: (f) => <TextLink as={Link} href={`${basePath}/f/${f.id}/e2e`}>{f.title}</TextLink> },
     {
       key: 'critical',
       header: 'Critical',
       render: (f) => {
-        // On a zone's own tab, "uses critical zone <this zone>" says nothing new.
-        const via = f.viaZones.filter((z) => view.kind !== 'zone' || z !== view.id);
+        const via = f.viaZones.filter((z) => z !== zone);
         return f.critical ? <CriticalMark />
           : via.length ? <Text variant="small" tone="muted">Uses critical zone {via.join(', ')}</Text>
           : <Text variant="small" tone="faint">—</Text>;
@@ -54,6 +43,18 @@ export default function E2ETab({ owner, repo, view, appName }: Props) {
         ),
     },
   ];
+}
+
+/** The E2E tests tab of a feature, a surface or a zone. */
+export default function E2ETab({ owner, repo, view, appName }: Props) {
+  const basePath = `/r/${owner}/${repo}`;
+  const repoCrumb = { label: appName || `${owner}/${repo}`, href: basePath };
+  const own = { label: view.title, href: `${basePath}/${ROUTES[view.kind]}/${view.id}` };
+  const crumbs =
+    view.kind === 'zone' ? [repoCrumb, { label: 'Implementation', href: `${basePath}/implementation` }, own]
+    : view.kind === 'surface' ? [repoCrumb, { label: 'Surfaces', href: `${basePath}#surfaces` }, own]
+    : [repoCrumb, { label: 'Surfaces', href: `${basePath}#surfaces` }, { label: view.surface!.title, href: `${basePath}/s/${view.surface!.id}` }, own];
+  const anyTests = view.tests.length > 0;
 
   return (
     <main style={{ maxWidth: '1200px', margin: '0 auto', padding: '32px 24px' }}>
@@ -115,7 +116,7 @@ export default function E2ETab({ owner, repo, view, appName }: Props) {
             ) : (
               <DataTable
                 aria-label={`E2E tests by feature in this ${NOUN[view.kind]}`}
-                columns={columns}
+                columns={featureColumns(basePath, view.kind === 'zone' ? view.id : undefined)}
                 rows={view.features}
                 getRowKey={(f) => f.id}
                 isRowAtRisk={(f) => f.gap}

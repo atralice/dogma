@@ -151,6 +151,8 @@ export function pack(map: AppMap, target: string): Pack {
 export function index(map: AppMap): MapIndex {
   const critical = (subject: string) => controlFor(map, subject).critical;
   const features = map.features.map(f => f.data).filter(f => !f.deprecated);
+  // Coverage counts only what the views show: not features on a deprecated surface.
+  const shown = presentFeatures(map);
   return {
     type: 'index',
     schema_version: map.config.schema_version,
@@ -173,10 +175,6 @@ export function index(map: AppMap): MapIndex {
     alwaysAsk: alwaysAsk(map),
     missingTools: (map.tools.tools ?? []).filter(t => t.status !== 'granted'),
     decisionCount: reduceMapDecisions(map).current.length,
-    coverage: (() => {
-      // Features on a deprecated surface are hidden, so they do not count.
-      const shown = presentFeatures(map);
-      return { features: shown.length, covered: shown.filter(f => coverageFor(map, `feature:${f.id}`).covered).length, gaps: coverageGaps(map) };
-    })(),
+    coverage: { features: shown.length, covered: shown.filter(f => coverageFor(map, `feature:${f.id}`).covered).length, gaps: coverageGaps(map) },
   };
 }

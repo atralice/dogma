@@ -1,14 +1,11 @@
 import type { AppMap, Feature } from '@appmap/core';
-import { controlFor, controlLine, coverageFor, presentFeatures } from '@appmap/core';
+import { controlFor, controlLine, coverageFor, isPresent } from '@appmap/core';
 
 // The "Add e2e tests" call to action. The web app never writes to git: it hands an agent a prompt,
 // and the agent writes the tests, lists them in the map, and opens a pull request with proof.
 
-// Features the views show (not deprecated, on a surface that is not deprecated), with their map file.
-const present = (map: AppMap) => {
-  const shown = new Set(presentFeatures(map).map(f => f.id));
-  return map.features.filter(f => shown.has(f.data.id));
-};
+/** Features the views show, with their map file. */
+const present = (map: AppMap) => map.features.filter(f => isPresent(map, `feature:${f.data.id}`));
 
 /** Every test file the map lists, so the agent follows the runner the repo already uses. */
 function knownTests(map: AppMap): string[] {

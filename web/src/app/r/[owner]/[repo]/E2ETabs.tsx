@@ -3,11 +3,12 @@
 import Link from 'next/link';
 import { NavTabs } from '@appmap/ui';
 
-const ROUTES = { feature: 'f', surface: 's', zone: 'z' } as const;
+/** Route segment of each kind of map item: `/f/<id>`, `/s/<id>`, `/z/<id>`. */
+export const ROUTES: Record<string, string> = { feature: 'f', surface: 's', zone: 'z' };
 const LABELS = { feature: 'Feature', surface: 'Surface', zone: 'Zone' } as const;
 
 /** Overview and E2E tests tabs of a feature, a surface or a zone. `gap` marks a critical one with no e2e tests. */
-export function E2ETabs({ basePath, kind, id, current, gap }: { basePath: string; kind: keyof typeof ROUTES; id: string; current: 'overview' | 'e2e'; gap?: boolean }) {
+export function E2ETabs({ basePath, kind, id, current, gap }: { basePath: string; kind: 'feature' | 'surface' | 'zone'; id: string; current: 'overview' | 'e2e'; gap?: boolean }) {
   const href = `${basePath}/${ROUTES[kind]}/${id}`;
   return (
     <NavTabs

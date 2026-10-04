@@ -39,8 +39,8 @@ export interface NodeDetail {
     marks: Array<{ subject: string; title: string; decides: string; attribution: string }>;
   };
   decisions: DecisionView[];
-  /** The e2e tests the map points to. */
-  e2e: E2EView;
+  /** The e2e tests the map points to. App and audience groups have none. */
+  e2e?: E2EView;
   /** Path under `/r/<owner>/<repo>` of the node's own page. */
   href: string;
   /** The node's own critical mark, not an inherited one. Null when it has none. */
@@ -188,7 +188,6 @@ function groupsFor(map: AppMap, view: MapViewKind, surfaces: Surface[], features
 
 function groupDetail(map: AppMap, group: Group): NodeDetail {
   const critical = group.members.filter(f => controlFor(map, `feature:${f.id}`).critical).length;
-  const tested = group.members.filter(f => f.tests?.length);
   return {
     what: `${group.members.length} ${group.members.length === 1 ? 'feature' : 'features'}.`,
     entry: [],
@@ -200,12 +199,6 @@ function groupDetail(map: AppMap, group: Group): NodeDetail {
       marks: [],
     },
     decisions: [],
-    e2e: {
-      tests: [...new Set(tested.flatMap(f => f.tests!))],
-      line: tested.length ? `${tested.length} of ${group.members.length} features list e2e tests` : 'No feature here lists e2e tests',
-      covered: tested.length > 0,
-      gap: false,
-    },
     href: '',
     ownMark: null,
   };

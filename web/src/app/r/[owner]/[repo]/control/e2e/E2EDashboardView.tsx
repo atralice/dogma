@@ -22,6 +22,8 @@ import {
 import type { E2ECoverageRow, E2EDashboard, E2EFeatureRow } from '@/lib/e2e-dashboard';
 import { ControlTabs } from '../ControlTabs';
 import { PromptActions } from '../../PromptActions';
+import { ROUTES } from '../../E2ETabs';
+import { featureColumns } from '../../E2ETab';
 
 interface Props {
   owner: string;
@@ -29,7 +31,6 @@ interface Props {
   e2e: E2EDashboard;
 }
 
-const ROUTES: Record<string, string> = { surface: 's', feature: 'f', zone: 'z' };
 
 /** "2 of 11", with a crit tone for a critical row that has none. */
 function Count({ row }: { row: E2ECoverageRow }) {
@@ -88,30 +89,8 @@ export default function E2EDashboardView({ owner, repo, e2e }: Props) {
     { key: 'covered', header: 'Features with e2e tests', align: 'end', render: (r) => <Count row={r} /> },
   ];
 
-  const featureColumns: Column<E2EFeatureRow>[] = [
-    { key: 'title', header: 'Feature', render: (f) => <TextLink as={Link} href={`${basePath}/f/${f.id}/e2e`}>{f.title}</TextLink> },
-    { key: 'surface', header: 'Surface', render: (f) => <Text tone="muted">{f.surfaceTitle}</Text> },
-    {
-      key: 'critical',
-      header: 'Critical',
-      render: (f) =>
-        f.critical ? <CriticalMark />
-        : f.viaZones.length ? <Text variant="small" tone="muted">Uses critical zone {f.viaZones.join(', ')}</Text>
-        : <Text variant="small" tone="faint">—</Text>,
-    },
-    {
-      key: 'tests',
-      header: 'E2E tests',
-      render: (f) =>
-        f.tests.length ? (
-          <span style={{ display: 'inline-flex', flexDirection: 'column', gap: '4px', alignItems: 'flex-start' }}>
-            {f.tests.map((t) => <InlineCode key={t}>{t}</InlineCode>)}
-          </span>
-        ) : (
-          <Text variant="small" tone={f.gap ? 'crit' : 'faint'}>None</Text>
-        ),
-    },
-  ];
+  const [title, ...rest] = featureColumns(basePath);
+  const columns: Column<E2EFeatureRow>[] = [title, { key: 'surface', header: 'Surface', render: (f) => <Text tone="muted">{f.surfaceTitle}</Text> }, ...rest];
 
   return (
     <main style={{ maxWidth: '1200px', margin: '0 auto', padding: '32px 24px' }}>
@@ -136,7 +115,7 @@ export default function E2EDashboardView({ owner, repo, e2e }: Props) {
             ]}
           />
           <Readout label="Critical, with no e2e tests" value={e2e.gaps.length} tone={e2e.gaps.length ? 'crit' : 'default'} />
-          <Readout label="Test files" value={e2e.testFiles} />
+          <Readout label="Test files" value={e2e.tests.length} />
           <Readout
             label="Zones with e2e tests"
             value={e2e.zones.filter((z) => z.covered > 0).length}
@@ -195,7 +174,7 @@ export default function E2EDashboardView({ owner, repo, e2e }: Props) {
           <PanelHeader title="Features" meta={e2e.featureRows.length} />
           <DataTable
             aria-label="E2E tests by feature"
-            columns={featureColumns}
+            columns={columns}
             rows={e2e.featureRows}
             getRowKey={(f) => f.id}
             isRowAtRisk={(f) => f.gap}

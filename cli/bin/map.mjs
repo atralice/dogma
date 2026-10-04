@@ -5807,6 +5807,7 @@ function pack(map2, target) {
 function index(map2) {
   const critical = (subject) => controlFor(map2, subject).critical;
   const features = map2.features.map((f) => f.data).filter((f) => !f.deprecated);
+  const shown = presentFeatures(map2);
   return {
     type: "index",
     schema_version: map2.config.schema_version,
@@ -5825,10 +5826,7 @@ function index(map2) {
     alwaysAsk: alwaysAsk(map2),
     missingTools: (map2.tools.tools ?? []).filter((t) => t.status !== "granted"),
     decisionCount: reduceMapDecisions(map2).current.length,
-    coverage: (() => {
-      const shown = presentFeatures(map2);
-      return { features: shown.length, covered: shown.filter((f) => coverageFor(map2, `feature:${f.id}`).covered).length, gaps: coverageGaps(map2) };
-    })()
+    coverage: { features: shown.length, covered: shown.filter((f) => coverageFor(map2, `feature:${f.id}`).covered).length, gaps: coverageGaps(map2) }
   };
 }
 

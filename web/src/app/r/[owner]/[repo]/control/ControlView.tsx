@@ -22,6 +22,7 @@ import { usePendingEdits } from '../usePendingEdits';
 import { PendingChanges } from '../map/MapEdits';
 import { InlineText } from '../InlineText';
 import { ControlTabs } from './ControlTabs';
+import { ROUTES } from '../E2ETabs';
 
 interface Props {
   owner: string;
@@ -30,8 +31,6 @@ interface Props {
   actor: EditActor | null;
   today: string;
 }
-
-const ROUTES: Record<string, string> = { surface: 's', feature: 'f', zone: 'z' };
 
 function PersonValue({ person, missing }: { person?: { name: string; role?: string }; missing: string }) {
   if (!person) return <Text tone="muted">{missing}</Text>;

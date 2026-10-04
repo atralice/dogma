@@ -77,7 +77,7 @@ function NodePanel({ node, basePath, onClear, onEdit }: { node: GraphNode; baseP
       ),
     });
   }
-  items.push({ term: 'E2E tests', value: <E2ETests e2e={d.e2e} /> });
+  if (d.e2e) items.push({ term: 'E2E tests', value: <E2ETests e2e={d.e2e} /> });
   if (!node.group) items.push({ term: 'Owners', value: <OwnerList people={d.owners} showRoles /> });
 
   return (
@@ -114,7 +114,7 @@ function NodePanel({ node, basePath, onClear, onEdit }: { node: GraphNode; baseP
   );
 }
 
-function SummaryPanel({ graph, onSelect, onAdd }: { graph: MapGraph; onSelect: (key: string) => void; onAdd: (edit: MapEdit) => void }) {
+function SummaryPanel({ graph, basePath, onSelect, onAdd }: { graph: MapGraph; basePath: string; onSelect: (key: string) => void; onAdd: (edit: MapEdit) => void }) {
   const s = graph.summary;
   return (
     <Panel>
@@ -145,25 +145,12 @@ function SummaryPanel({ graph, onSelect, onAdd }: { graph: MapGraph; onSelect: (
           </div>
           <div>
             <Text variant="label" as="p" style={{ marginBottom: '8px' }}>E2E tests</Text>
-            <Text as="p" tone="muted" style={{ marginBottom: s.e2e.gaps.length ? '8px' : 0 }}>
+            <Text as="p" tone="muted" style={{ marginBottom: '8px' }}>
               {s.e2e.covered} of {s.e2e.features} features list e2e tests.
             </Text>
-            {s.e2e.gaps.length > 0 && (
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '6px' }} aria-label="Critical, with no e2e tests">
-                {s.e2e.gaps.map((g) => (
-                  <button
-                    key={g.subject}
-                    type="button"
-                    onClick={() => onSelect(g.subject)}
-                    style={{ display: 'flex', gap: '8px', alignItems: 'center', background: 'none', border: 0, padding: 0, cursor: 'pointer', textAlign: 'left' }}
-                  >
-                    <CriticalMark hideLabel />
-                    <Text>{g.title}</Text>
-                    <Text variant="small" tone="crit">no e2e tests</Text>
-                  </button>
-                ))}
-              </div>
-            )}
+            <TextLink as={Link} href={`${basePath}/control/e2e`}>
+              {s.e2e.gaps.length ? `${s.e2e.gaps.length} critical with no e2e tests →` : 'E2E tests →'}
+            </TextLink>
           </div>
           <div>
             <Text variant="label" as="p" style={{ marginBottom: '8px' }}>App-wide decisions</Text>
@@ -299,7 +286,7 @@ export default function MapView({ owner, repo, graphs: { views: graphs, details 
           ) : node ? (
             <NodePanel node={node} basePath={basePath} onClear={() => setSelected(null)} onEdit={() => setEditing(true)} />
           ) : (
-            <SummaryPanel graph={graph} onSelect={setSelected} onAdd={(e) => add(e)} />
+            <SummaryPanel graph={graph} basePath={basePath} onSelect={setSelected} onAdd={(e) => add(e)} />
           )}
           {edits.length > 0 && (
             <PendingChanges
