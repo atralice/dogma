@@ -23,3 +23,8 @@ proposed:
     An agent that changes a feature must follow the rules of the flows and roles the feature is in, and the pack is the
     place where an agent reads rules. A role decision can be in many packs. That is correct when the rule applies to
     every feature the role sees.
+answer:
+  value: flows-and-roles
+  by: antonio
+  at: "2026-10-04"
+  recorded_by: claude
