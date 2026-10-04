@@ -34,7 +34,7 @@ const isFlow = (d: unknown): d is Flow =>
 
 /** The flows in `<mapDir>/flows/`, in file order. Steps that are not `{feature}` mappings are dropped. */
 export async function loadFlows(fs: VirtualFS, mapDir: string): Promise<Flow[]> {
-  const dir = mapDir ? `${mapDir}/flows` : 'flows';
+  const dir = `${mapDir}/flows`;
   const files = (await fs.readDir(dir)).filter(f => /\.ya?ml$/.test(f)).sort();
   const flows = await Promise.all(
     files.map(async f => {
@@ -62,11 +62,8 @@ export function flowsOf(map: AppMap): Flow[] {
 }
 
 // A loaded map does not change, and the Map page asks for every feature's flows in every view.
-// Results are kept per map object, so they go away with the map.
+// The present features are kept per map object, so they go away with the map.
 const presentCache = new WeakMap<AppMap, Map<string, Feature>>();
-const stepsCache = new WeakMap<AppMap, Map<Flow, FlowFeature[]>>();
-
-type FlowFeature = { feature: Feature; optional: boolean };
 
 /** Present features by id: not deprecated, on a present surface. */
 function presentFeatures(map: AppMap): Map<string, Feature> {
@@ -80,16 +77,9 @@ function presentFeatures(map: AppMap): Map<string, Feature> {
 }
 
 /** A flow's present features, in step order. A feature that is not present is not a step. */
-export function flowFeatures(map: AppMap, flow: Flow): FlowFeature[] {
-  let byFlow = stepsCache.get(map);
-  if (!byFlow) stepsCache.set(map, (byFlow = new Map()));
-  let steps = byFlow.get(flow);
-  if (!steps) {
-    const present = presentFeatures(map);
-    steps = flow.steps.flatMap(s => (present.has(s.feature) ? [{ feature: present.get(s.feature)!, optional: s.optional === true }] : []));
-    byFlow.set(flow, steps);
-  }
-  return steps;
+export function flowFeatures(map: AppMap, flow: Flow): Array<{ feature: Feature; optional: boolean }> {
+  const present = presentFeatures(map);
+  return flow.steps.flatMap(s => (present.has(s.feature) ? [{ feature: present.get(s.feature)!, optional: s.optional === true }] : []));
 }
 
 /** Where a feature sits in each grouping: its flows (with the step), roles and apps. */

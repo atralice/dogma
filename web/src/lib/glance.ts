@@ -129,7 +129,14 @@ export interface FeatureView {
 
 /** How wide a decision is, from the feature's side. */
 export type DecisionLevel = 'feature' | 'zone' | 'surface' | 'global';
-const LEVELS: readonly DecisionLevel[] = ['feature', 'zone', 'surface', 'global'];
+/** Levels, narrowest first, with the heading the feature page shows. */
+export const DECISION_LEVELS: ReadonlyArray<{ level: DecisionLevel; title: string }> = [
+  { level: 'feature', title: 'This feature' },
+  { level: 'zone', title: 'Its code zones' },
+  { level: 'surface', title: 'Its surface' },
+  { level: 'global', title: 'Whole app' },
+];
+const levelRank = (level: DecisionLevel) => DECISION_LEVELS.findIndex(l => l.level === level);
 
 export interface ZoneView {
   id: string;
@@ -421,7 +428,7 @@ export function buildFeatureView(map: AppMap, featureId: string): FeatureView | 
   const decisions = reduceMapDecisions(map).current
     .filter(d => scopes.has(d.scope))
     .map(d => ({ ...decisionView(map, d), level: levelOf(d.scope) }))
-    .sort((a, b) => LEVELS.indexOf(a.level) - LEVELS.indexOf(b.level) || byNumber(a, b));
+    .sort((a, b) => levelRank(a.level) - levelRank(b.level) || byNumber(a, b));
   const control = controlFor(map, `feature:${feature.id}`);
 
   return {
