@@ -69,6 +69,7 @@ Assumption: roles come from planning notes, not interviews.
 ## 4b. Language
 
 - **AppMap is multilingual, with English as the default.**
+- **For now, English only** (Antonio's decision, 2026-10-04). Summaries, decision cards and the UI are in English. Translation into the stakeholder's language comes later. The rules below describe the target.
 - **Stakeholders see AppMap in their own language:** the UI, answers to their questions, change summaries and proof summaries. For Agos that's Spanish.
 - **Agents work in English.**
 - **Requirement: when agents write documentation, they use ASD-STE100 Simplified Technical English.** This covers map content (parts, zones, `reach`), decision entries, and summaries kept in the map. STE's controlled vocabulary and short sentences make the source easier for agents to read, for humans to check, and for translation to stay accurate. Validation or review should be able to flag text that isn't STE (how is architect's call).
@@ -111,10 +112,10 @@ Phase 1 work that isn't done yet continues in parallel. The manual environment r
 - **Single-tenant.** One database per deployment.
 - **Where it runs.** The database runs in our Railway account, also for client projects. We don't run Postgres in the client's environment, because it's too complex. **Nothing derived from the client's code is stored with us** (Antonio's decision, 2026-10-04, later the same day; it replaces "derived data is stored with us"):
   - The database keeps IDs, counts, times and sign-in only.
-  - Plain-language summaries are made locally, by the developer's agent, and written to the PR (in English and in the stakeholder's language) or the repo.
+  - Plain-language summaries are made locally, by the developer's agent, and written to the PR or the repo. English only for now (4b).
   - The web app reads text (questions, summaries, proof) from GitHub when it shows a page. It doesn't store that text.
   - Everything critical lives in the repo.
-  - How people with no agent get summaries: the developer's agent writes the plain summary into the PR description in English and in the stakeholder's language (Spanish for Agos on Bloc). The web app reads it from GitHub when it shows the page and stores nothing (2026-10-04, to try).
+  - How people with no agent get summaries: the developer's agent writes the plain summary into the PR description, in English for now (4b). The web app reads it from GitHub when it shows the page and stores nothing (2026-10-04, to try).
 
 ---
 
@@ -454,7 +455,7 @@ The agent's recommendation is marked, with its reason. A made-up Bloc example, "
 
 ### Exit test (Bloc): Agos, web app only
 
-Agos uses only the web app, with no agent and no help from Antonio during the test. Everything she sees is in Spanish. Antonio and Agos judge each step together. Any time she has to ask what something means is a defect in the app.
+Agos uses only the web app, with no agent and no help from Antonio during the test. Everything she sees is in Spanish, once translation ships (4b, open question in section 13). Antonio and Agos judge each step together. Any time she has to ask what something means is a defect in the app.
 
 1. **Oversee.** From the app alone, she can say which zones and parts Bloc has, which are critical, and who controls each one (her or Antonio).
 2. **Her decisions.** She finds a decision she made earlier (for example, one from onboarding) and can say when she made it and what it covers (its scope).
@@ -523,7 +524,7 @@ Trust ramp (Phase 3). The risk list (Phase 3). Full map dashboard (Phase 3). Ema
 
 ### What she gets for jobs 6 and 7 (job 7 if confirmed)
 
-- **Approvals:** the decision part of the PR, with its proof and a plain summary in her language (the developer's agent writes the summary in English and in her language into the PR description; the web app reads it from GitHub), as a decision card when there are options (6c). Approve, or reject with a reason in her own words. The technical part is already approved by the developer and isn't shown to her. A "needs you" list holds only these and any decision questions that are hers (section 6a).
+- **Approvals:** the decision part of the PR, with its proof and a plain summary in her language (the developer's agent writes the summary into the PR description, in English for now, 4b; the web app reads it from GitHub), as a decision card when there are options (6c). Approve, or reject with a reason in her own words. The technical part is already approved by the developer and isn't shown to her. A "needs you" list holds only these and any decision questions that are hers (section 6a).
 - **[Assumption, to confirm] Questions:** the answer uses part names and plain language, never file paths or code. It says where the answer comes from (what the code does, a recorded decision with who and when, or both). It says plainly when no recorded decision explains a behavior, and offers her the choice to decide it (if it's hers) or send it to the developer. It never invents a reason and never changes anything.
 
 ### Acceptance criteria
@@ -586,7 +587,8 @@ Built on the GitHub sync from Phase 1b (5g). A list of reasons, not a score: cha
 
 - Every zone starts with a human reviewing every PR and every critical decision before merge: the stakeholder for areas she kept, the developer otherwise.
 - A zone earns autonomy from its track record: changes approved without rework, no reverts, no rejections. When a zone qualifies, AppMap proposes the step up and the person who decides that zone confirms it. It's never automatic, and the confirmation records who made it.
-- At each step, fewer of the zone's changes need a human to check before the developer merges. For example, at the start, every proposal in the zone is answered and the developer reviews the code. When the zone steps up, the developer only checks the proof and merges. The proof is still attached, and the changes still appear in "what changed." A human merges every PR. Auto-merge is not planned for now.
+- At each step, fewer of the zone's changes need a human to check before the developer merges. For example, at the start, the developer reviews the code. When the zone steps up, the developer only checks the proof and merges.
+- **Proposals are always answered.** No step removes this: a decision with no answer can't reach main (5b). The proof is still attached, and the changes still appear in "what changed." A human merges every PR. Auto-merge is not planned for now.
 - Any bad outcome (a revert, a rejected change, an incident traced to the zone) steps the zone back down.
 - Always-ask items, the defaults and the stakeholder's own, never become autonomous.
 - How much track record earns a step is open. The track record comes from the metrics in 5f (rework, reverts, first-pass rate per zone) and from Phase 2's approvals.
@@ -715,12 +717,14 @@ Resolved on 2026-10-04:
 - AppMap may put a prompt into the developer's agent when a person clicks. The developer presses Enter to run it. No scheduling or automatic triggers (5j, section 12)
 - Slack: no, anywhere (section 12)
 - Decision cards: each option shows gain, cost, when to pick it, an example and cost to reverse (6c)
-- **Summaries for people with no agent** (2026-10-04, to try): when the PR is ready, the developer's agent writes the plain summary into the PR description in English and in the stakeholder's language (Spanish for Agos on Bloc). The web app reads it from GitHub when it shows the page and stores nothing. No server-side agent is needed for summaries.
+- **Summaries for people with no agent** (2026-10-04, to try): when the PR is ready, the developer's agent writes the plain summary into the PR description, in English for now. The web app reads it from GitHub when it shows the page and stores nothing. No server-side agent is needed for summaries.
+- **Language** (2026-10-04): English only for now. Translation comes later (4b)
 
 **Remaining:**
 
 1. **A2: questions.** Can the stakeholder ask plain-language questions about the app and get answers without the developer?
 2. **Linear agent.** Park it (section 9), or plan it after Phase 2?
+3. **Translation and the Phase 2 exit test.** AppMap is English only for now (4b). Does translation ship before Agos's exit test, or does her test run in English?
 
 ## 14. Open questions for architect
 
