@@ -1,4 +1,6 @@
 import type { AppMap, Decision, Feature, Person, Surface, Zone } from '@appmap/core';
+import { featureGroupings, flowFeatures, flowsOf, type FeatureGroupings } from './flows';
+import type { MapViewKind } from './map-graph';
 import { alwaysAsk, answerLabel, followUpLabel, answerOptions, assigneeFor, attribution, controlFor, controlLine, coverageFor, coverageGaps, isCovered, isGap, decisionChain, decisionState, deciderLabel, index, labelsFor, person, personName, reduceMapDecisions } from '@appmap/core';
 
 // View models for the repo pages. The map is a code index: parts are present unless `deprecated`,
@@ -117,6 +119,8 @@ export interface FeatureView {
   control: ControlSummary;
   e2e: E2EView;
   zones: Array<{ id: string; title: string }>;
+  /** Its flows (with the step), roles and apps. */
+  groupings: FeatureGroupings;
   /** Decisions scoped to the feature, its surface or its zones. */
   decisions: DecisionView[];
 }
@@ -322,8 +326,8 @@ export function decisionView(map: AppMap, d: Decision, followUpStates: Record<st
 export interface DecisionGroup {
   key: string;
   title: string;
-  /** What the group is: the whole app, a surface, an app, an audience, or a code zone. */
-  kind: 'whole' | 'surface' | 'app' | 'audience' | 'zone';
+  /** What the group is: the whole app, a surface, a flow, a role (an audience), an app, or a code zone. */
+  kind: 'whole' | 'surface' | 'flow' | 'role' | 'app' | 'zone';
   /** Decision uids, in order. The decisions themselves are sent once, in `all`. */
   uids: string[];
 }
@@ -331,8 +335,8 @@ export interface DecisionGroup {
 export interface DecisionsView {
   /** Every current decision: the head of each chain. Open and proposed ones are questions, not rules. */
   all: Array<DecisionView & { history: DecisionView[] }>;
-  /** The same decisions grouped the way the Map groups features. A decision can sit in more than one app or audience. */
-  groups: Record<'product' | 'app' | 'audience', DecisionGroup[]>;
+  /** The same decisions grouped the way the Map groups features. A decision can sit in more than one flow, role or app. */
+  groups: Record<MapViewKind, DecisionGroup[]>;
 }
 
 const byNumber = (a: { id: string }, b: { id: string }) => Number(a.id.slice(2)) - Number(b.id.slice(2));
@@ -362,25 +366,26 @@ export function buildDecisionsView(map: AppMap, followUpStates: Record<string, '
         groups.get(g.key)!.uids.push(d.uid);
       }
     }
-    const rank: Record<DecisionGroup['kind'], number> = { whole: 0, surface: 1, app: 1, audience: 1, zone: 2 };
+    const rank: Record<DecisionGroup['kind'], number> = { whole: 0, surface: 1, flow: 1, role: 1, app: 1, zone: 2 };
     return [...groups.values()].sort((a, b) => rank[a.kind] - rank[b.kind] || a.title.localeCompare(b.title));
   };
   const whole = { key: 'global', title: 'Whole app', kind: 'whole' as const };
   const zone = (scope: string) => ({ key: scope, title: `Code: ${subjectTitle(map, scope)}`, kind: 'zone' as const });
 
-  const byLabel = (key: 'appears_in' | 'audiences', kind: 'app' | 'audience') => (d: DecisionView) => {
+  /** Groups by the flows, roles or apps of the features a decision covers. `notSet` holds decisions on features in none. */
+  const byGroups = (kind: 'flow' | 'role' | 'app', of: (f: Feature) => Array<{ id: string; title: string }>, notSet: string) => (d: DecisionView) => {
     if (d.scope === 'global') return [whole];
     if (d.scope.startsWith('zone:')) return [zone(d.scope)];
-    const fs = featuresOf(d.scope);
-    const labels = new Map(fs.flatMap(f => labelsFor(map, f, key)).map(l => [l.id, l.title]));
-    if (labels.size === 0) return [{ key: `${kind}:not-set`, title: 'Not set', kind }];
+    const labels = new Map(featuresOf(d.scope).flatMap(of).map(l => [l.id, l.title]));
+    if (labels.size === 0) return [{ key: `${kind}:not-set`, title: notSet, kind }];
     return [...labels].map(([id, title]) => ({ key: `${kind}:${id}`, title, kind }));
   };
+  const flows = flowsOf(map).map(flow => ({ id: flow.id, title: flow.title, features: new Set(flowFeatures(map, flow).map(s => s.feature.id)) }));
 
   return {
     all,
     groups: {
-      product: group(d => {
+      surfaces: group(d => {
         if (d.scope === 'global') return [whole];
         if (d.scope.startsWith('zone:')) return [zone(d.scope)];
         const [kind, id] = d.scope.split(':', 2);
@@ -388,8 +393,9 @@ export function buildDecisionsView(map: AppMap, followUpStates: Record<string, '
         const surface = surfaceId ? surfaces.get(surfaceId) : undefined;
         return [{ key: `surface:${surfaceId}`, title: surface?.title ?? surfaceId ?? d.scopeTitle, kind: 'surface' }];
       }),
-      app: group(byLabel('appears_in', 'app')),
-      audience: group(byLabel('audiences', 'audience')),
+      flows: group(byGroups('flow', f => flows.filter(x => x.features.has(f.id)), 'In no flow')),
+      roles: group(byGroups('role', f => labelsFor(map, f, 'audiences'), 'Not set')),
+      apps: group(byGroups('app', f => labelsFor(map, f, 'appears_in'), 'Not set')),
     },
   };
 }
@@ -419,6 +425,7 @@ export function buildFeatureView(map: AppMap, featureId: string): FeatureView | 
     control: controlSummary(map, `feature:${feature.id}`),
     e2e: e2eView(map, `feature:${feature.id}`),
     zones,
+    groupings: featureGroupings(map, feature),
     decisions,
   };
 }

@@ -1,0 +1,11 @@
+id: role-page
+surface: mission-control
+title: Role Page
+what: Shows a role, a kind of user of the app. It shows the features and flows of the role, and how many of those features are critical.
+reach: Select a repository, select Map, then roles. Select a role, then Open role page. Or open a feature and select one of its roles.
+entry:
+  - 'web/src/app/r/[owner]/[repo]/ro'
+  - 'web/src/app/r/[owner]/[repo]/GroupView.tsx'
+zones: [web]
+tests: [web/e2e/flows-and-roles.test.ts]
+owners: [antonio]

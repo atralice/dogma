@@ -23,6 +23,7 @@ import {
 } from '@appmap/core';
 import type { AppMap, CheckResult, Decision, MapIndex, Pack, ToolReadiness, ValidationResult } from '@appmap/core';
 import { NodeFSAdapter } from './fs-adapter.js';
+import { validateFlows } from './flows.js';
 
 const NOT_FOUND = '.map/ directory not found (searched up from current directory)';
 
@@ -79,7 +80,9 @@ export function listFiles(root: string): string[] {
 export async function validate(cwd: string): Promise<ValidationResult> {
   if (!findMapDir(cwd)) return { errors: [NOT_FOUND], warnings: [], unmapped: [] };
   const { map, root } = await load(cwd);
-  return coreValidate(map, { files: listFiles(root) });
+  const result = coreValidate(map, { files: listFiles(root) });
+  const flows = await validateFlows(new NodeFSAdapter(), join(root, '.map'), map);
+  return { ...result, errors: [...result.errors, ...flows.errors], warnings: [...result.warnings, ...flows.warnings] };
 }
 
 export async function pack(cwd: string, target: string | null): Promise<{ map: AppMap; result: Pack | MapIndex }> {

@@ -23,6 +23,7 @@ export function RepoHeader({ owner, repo, config, branch }: { owner: string; rep
   const current =
     pathname === basePath ? 'home'
     : pathname.startsWith(`${basePath}/z/`) ? 'implementation'
+    : pathname.startsWith(`${basePath}/fl/`) || pathname.startsWith(`${basePath}/ro/`) ? 'map'
     : tabs.find((t) => t.id !== 'home' && pathname.startsWith(t.href))?.id;
 
   const appName = config?.name || `${owner}/${repo}`;

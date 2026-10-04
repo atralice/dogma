@@ -9,7 +9,8 @@
 
 The map is a code index, not documentation and not a work tracker. It lives in `.map/` in the product repo. It holds:
 
-- **Parts:** surfaces and features, the things a user sees. Each has a plain `reach` and code pointers (`entry`).
+- **Parts:** surfaces and features, the things a user sees. Each has a plain `reach` and code pointers (`entry`). A feature is the building block. Surfaces, flows, zones and roles group features.
+- **Flows:** paths a user follows to complete a goal, as ordered features that can cross surfaces.
 - **Zones:** areas of the code, as globs, with dependencies.
 - **Control:** what is critical, who decides it, and the always-ask list. Every call records who made it and when.
 - **Tool catalog:** what agents and the developer can connect to, by name only, and how a change produces proof.
@@ -23,12 +24,13 @@ The map stores no work status. A feature is present in the code, or it is deprec
   surfaces/<id>.yaml
   features/<id>.yaml
   zones/<id>.yaml
+  flows/<id>.yaml      # read by the web app and the CLI; not in core yet (D-30)
   decisions/<id>.yaml
   control.yaml         # developer, stakeholder, critical marks, always-ask items
   tools.yaml           # tool catalog and proof config
 ```
 
-Every file under `surfaces/`, `features/`, `zones/` and `decisions/` has an `id` equal to its file name. Missing directories and files read as empty.
+Every file under `surfaces/`, `features/`, `zones/`, `flows/` and `decisions/` has an `id` equal to its file name. Missing directories and files read as empty.
 
 ## appmap.yaml
 
@@ -39,7 +41,7 @@ Every file under `surfaces/`, `features/`, `zones/` and `decisions/` has an `id`
 | `github` | no | `owner/repo` |
 | `description` | no | One sentence, 160 characters at most (longer is a warning) |
 | `apps` | no | `[{id, title}]`: the apps or clients the product has (web, admin, mobile, cli). Parts reference them in `appears_in`. |
-| `audiences` | no | `[{id, title}]`: the kinds of users who see the product (trainer, athlete, admin). Not the people who decide. Parts reference them in `audiences`. |
+| `audiences` | no | `[{id, title}]`: the roles, the kinds of users of the product (gym member, coach, gym admin). Not the people who decide. Parts reference them in `audiences`. The web app shows them as roles. |
 | `people` | no | `[{id, name, role?, github?, agent?}]`. `github` is the person's GitHub login, so the web app can tell who is signed in. `agent: true` marks a coding agent: it can propose decisions, never make them. Owners and every `by`, `who`, `recorded_by` and `granted_by` field reference these ids. |
 
 Owners are people, not GitHub handles, and never come from CODEOWNERS.
@@ -69,6 +71,34 @@ Owners are people, not GitHub handles, and never come from CODEOWNERS.
 | `audiences` | no | Audience ids. Without it, the feature uses its surface's. |
 | `owners` | no | Person ids. |
 | `deprecated` | no | `true` for a feature that is being removed. |
+
+## Flow
+
+A path a user follows to complete a goal, for example onboarding. A flow is an ordered list of features, and it can cross surfaces. Files are `.map/flows/<id>.yaml`.
+
+| Field | Required | Notes |
+|---|---|---|
+| `id`, `title`, `what` | yes | |
+| `reach` | no | How a user starts the flow. |
+| `steps` | yes | `[{feature, optional?}]`, in the order a user meets them. Each `feature` must exist. `optional: true` marks a step a user can skip. A deprecated feature is a warning; the views skip it. |
+| `owners` | no | Person ids. |
+| `deprecated` | no | `true` hides it from views. |
+
+```yaml
+id: onboarding
+title: Onboarding
+what: A new member joins from an invite and does the first workout.
+reach: Open the invite link in the email.
+steps:
+  - feature: invite-onboarding
+  - feature: session-auth
+  - { feature: program-follow, optional: true }
+  - feature: workout-day
+```
+
+The core library does not load flows yet: D-30 asks the stakeholder to add them to the core schema. Until then, `map validate` checks them in the CLI and the web app reads them, but `map pack`, `map check` and decision scopes do not know them. A decision cannot have `scope: flow:<id>` or `scope: role:<id>` yet.
+
+**Roles** are the `audiences` in `appmap.yaml`. The web app shows each grouping as a view of the Map (surfaces, flows, roles, apps; zones are the right lane in every view and the Implementation page), and each flow and role has its own page.
 
 ## Zone
 

@@ -20,9 +20,10 @@ interface Props {
 
 const VIEW_IDS = MAP_VIEWS.map((v) => v.id);
 const VIEW_HINT: Record<MapViewKind, string> = {
-  product: 'Grouped by surface, like the Map. Code areas and whole-app decisions have their own groups.',
-  app: 'Grouped by the app each decision applies to.',
-  audience: 'Grouped by the kind of user each decision affects.',
+  surfaces: 'Grouped by surface, like the Map. Code areas and whole-app decisions have their own groups.',
+  flows: 'Grouped by the flows of the features each decision applies to.',
+  roles: 'Grouped by the role (kind of user) each decision affects.',
+  apps: 'Grouped by the app each decision applies to.',
 };
 
 /** Hands the chosen open questions to an agent that explains each one, recommends, and records only your answers. */
@@ -41,7 +42,7 @@ function DecideWithAgent({ repo, prompt, count }: { repo: string; prompt: string
 }
 
 export default function DecisionsView({ owner, repo, decisions, actor, today }: Props) {
-  const [view, setView] = useState<MapViewKind>('product');
+  const [view, setView] = useState<MapViewKind>('surfaces');
   const byUid = new Map(decisions.all.map((d) => [d.uid, d]));
   // An answer leaves the draft when the map shows it: the question is answered, or the old answer was replaced.
   const { edits, add, remove, clear } = usePendingEdits(owner, repo, (e) =>

@@ -17,6 +17,10 @@ import type { E2EDashboard, E2ETabView } from '@/lib/e2e-dashboard';
 import E2ETab from '@/app/r/[owner]/[repo]/E2ETab';
 import type { Ticket, TicketContext, TicketPull } from '@/lib/ticket-prompt';
 import type { BranchView } from '@/lib/branch-view';
+import type { FeatureView as FeatureViewModel } from '@/lib/glance';
+import type { FlowView as FlowViewModel, RoleView as RoleViewModel } from '@/lib/flows';
+import FeatureView from '@/app/r/[owner]/[repo]/f/[feature]/FeatureView';
+import { FlowView, RoleView } from '@/app/r/[owner]/[repo]/GroupView';
 import { setPath } from '../screenshots/stubs/navigation';
 
 // Browser entry for the local preview: the same components the app renders, fed from window data.
@@ -35,6 +39,11 @@ type Data = {
   control: ControlViewModel;
   e2e: E2EDashboard;
   e2eTabs: Record<string, E2ETabView>;
+  /** Pages by path: `fl/<id>`, `ro/<id>`, `f/<id>`. */
+  flows: Record<string, FlowViewModel>;
+  roles: Record<string, RoleViewModel>;
+  features: Record<string, FeatureViewModel>;
+  packs: Record<string, { json: unknown; markdown: string }>;
   tickets: Ticket[] | null | 'failed';
   ticketContexts: Record<number, TicketContext>;
   pulls: Record<number, TicketPull> | null;
@@ -50,9 +59,15 @@ const history = Promise.resolve(data.history);
 const activity = Promise.resolve(data.activity);
 
 const e2eTab = data.e2eTabs[page.slice(1)];
+const flow = data.flows[page.slice(1)];
+const role = data.roles[page.slice(1)];
+const feature = data.features[page.slice(1)];
 
 const body =
   e2eTab ? <E2ETab {...props} view={e2eTab} appName={data.config.name} />
+  : flow ? <FlowView {...props} flow={flow} appName={data.config.name} />
+  : role ? <RoleView {...props} role={role} appName={data.config.name} />
+  : feature ? <FeatureView {...props} feature={feature} appName={data.config.name} />
   : page === '/map' ? <MapView {...props} graphs={data.graphs} actor={data.actor} today={today} />
   : page === '/decisions' ? <DecisionsView {...props} decisions={data.decisions} actor={data.actor} today={today} />
   : page === '/tickets' ? <TicketsView {...props} tickets={data.tickets} contexts={data.ticketContexts} pulls={data.pulls} />

@@ -1,7 +1,8 @@
 import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
 import type { AppMap, Decision } from '@appmap/core';
-import { buildMapGraph, relatedKeys, NODE_HEIGHT } from '../map-graph';
+import { buildMapGraph, buildMapGraphs, relatedKeys, NODE_HEIGHT } from '../map-graph';
+import type { MapWithFlows } from '../flows';
 
 const file = <T,>(data: T) => ({ file: 'x.yaml', data });
 const uid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -117,7 +118,7 @@ test('map graph - the selected node and its path', () => {
 });
 
 test('map graph - the app view groups features by where they appear; a feature can sit in two apps', () => {
-  const g = buildMapGraph(map, 'app');
+  const g = buildMapGraph(map, 'apps');
   assert.deepEqual(g.lanes[0].label, 'Apps · 2');
   const groups = g.nodes.filter((n) => n.group === 'app').map((n) => [n.key, n.title, n.meta]);
   assert.deepEqual(groups, [['app:web', 'Web app', '2 features.'], ['app:mobile', 'Mobile app', '2 features.']]);
@@ -127,11 +128,54 @@ test('map graph - the app view groups features by where they appear; a feature c
   assert.deepEqual([...relatedKeys(g, 'app:mobile')].sort(), ['app:mobile', 'feature:day', 'feature:roster', 'zone:db', 'zone:workouts']);
 });
 
-test('map graph - the audience view puts features with no audience under "Not set"', () => {
-  const g = buildMapGraph(map, 'audience');
-  const groups = g.nodes.filter((n) => n.group === 'audience');
-  assert.deepEqual(groups.map((n) => n.key), ['audience:trainer', 'audience:athlete', 'audience:not-set']);
-  assert.deepEqual(g.edges.filter((e) => e.from === 'audience:not-set').map((e) => e.to), ['feature:day']);
+test('map graph - the roles view (audiences) puts features with no audience under "Not set"', () => {
+  const g = buildMapGraph(map, 'roles');
+  const groups = g.nodes.filter((n) => n.group === 'role');
+  assert.deepEqual(groups.map((n) => n.key), ['role:trainer', 'role:athlete', 'role:not-set']);
+  assert.deepEqual(g.edges.filter((e) => e.from === 'role:not-set').map((e) => e.to), ['feature:day']);
   assert.equal(groups[0].detail.control.line, '1 of 2 features are critical.');
   assert.deepEqual(g.summary.critical.map((c) => c.key), ['zone:billing']);
+});
+
+/** The same map with a flow that crosses both surfaces, in an order that is not by title. */
+const withFlows: MapWithFlows = {
+  ...map,
+  flows: [
+    { id: 'first-week', title: 'First week', what: 'A new athlete trains.', steps: [{ feature: 'roster' }, { feature: 'day' }, { feature: 'old' }, { feature: 'payments', optional: true }] },
+    { id: 'gone', title: 'Gone', what: 'Removed.', steps: [{ feature: 'day' }], deprecated: true },
+  ],
+};
+
+test('map graph - the flows view groups features in step order, and links each flow to its page', () => {
+  const g = buildMapGraph(withFlows, 'flows');
+  assert.equal(g.lanes[0].label, 'Flows · 1');
+  const flow = g.nodes.find((n) => n.key === 'flow:first-week')!;
+  assert.equal(flow.group, 'flow');
+  assert.equal(flow.detail.href, '/fl/first-week');
+  assert.match(flow.detail.what!, /^A new athlete trains\. 3 features\.$/);
+  // Step order (roster, day, payments), not by title; the deprecated feature is not a step.
+  assert.deepEqual(g.edges.filter((e) => e.from === 'flow:first-week').map((e) => e.to), ['feature:roster', 'feature:day', 'feature:payments']);
+  assert.equal(g.summary.flows, 1);
+});
+
+test('map graph - the flows view puts features in no flow under "In no flow"; a map with no flows has only that group', () => {
+  const only = { ...withFlows, flows: [{ id: 'f', title: 'F', what: 'x', steps: [{ feature: 'day' }] }] };
+  const g = buildMapGraph(only, 'flows');
+  const rest = g.nodes.find((n) => n.key === 'flow:not-set')!;
+  assert.equal(rest.title, 'In no flow');
+  assert.equal(rest.detail.href, '', 'the rest group has no page');
+  assert.deepEqual(buildMapGraph(map, 'flows').nodes.filter((n) => n.group).map((n) => n.key), ['flow:not-set']);
+});
+
+test('map graph - a feature knows its flows (with the step), roles and apps; roles link to a page', () => {
+  const { views, details } = buildMapGraphs(withFlows);
+  assert.deepEqual(Object.keys(views), ['surfaces', 'flows', 'roles', 'apps']);
+  assert.deepEqual(details['feature:day'].groupings, {
+    flows: [{ id: 'first-week', title: 'First week', step: 2, steps: 3, optional: false }],
+    roles: [],
+    apps: [{ id: 'mobile', title: 'Mobile app' }],
+  });
+  assert.deepEqual(details['feature:payments'].groupings!.flows[0], { id: 'first-week', title: 'First week', step: 3, steps: 3, optional: true });
+  assert.equal(views.roles.nodes.find((n) => n.key === 'role:trainer')!.detail.href, '/ro/trainer');
+  assert.equal(views.apps.nodes.find((n) => n.key === 'app:web')!.detail.href, '', 'apps have no page');
 });
