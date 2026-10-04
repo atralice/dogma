@@ -35,7 +35,8 @@ export class GitHubFS implements VirtualFS {
       const files = new Map<string, string>();
 
       const top = await github(`${base}/${encodeURIComponent(ref)}`, token);
-      if (top.status === 404) return files;
+      // 404: no such commit. 409: the repo is empty (no commits yet). Both read as no map.
+      if (top.status === 404 || top.status === 409) return files;
       const dir = (await json<{ tree: TreeEntry[] }>(top, `GitHub tree of ${ref}`)).tree.find((e) => e.path === root && e.type === 'tree');
       if (!dir) return files;
 

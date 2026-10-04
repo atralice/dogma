@@ -46,6 +46,11 @@ describe('GitHubFS', () => {
     assert.strictEqual(next.filter((p) => p.includes('/blobs/')).length, 1);
   });
 
+  it('an empty repo (409 from GitHub) reads as empty', async () => {
+    globalThis.fetch = (async () => new Response(JSON.stringify({ message: 'Git Repository is empty.' }), { status: 409 })) as typeof fetch;
+    assert.strictEqual(await fsAt('five', 'main').readFile('.map/appmap.yaml'), null);
+  });
+
   it('auth errors throw instead of reading as an empty map', async () => {
     globalThis.fetch = (async () => new Response(JSON.stringify({ message: 'Bad credentials' }), { status: 401 })) as typeof fetch;
     await assert.rejects(fsAt('four', 'c1').readFile('.map/appmap.yaml'), /401\): Bad credentials/);

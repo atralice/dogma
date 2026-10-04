@@ -30,7 +30,11 @@ async function listRepos(accessToken: string, login: string | undefined): Promis
         const token = await installationToken(installationId);
         // Only the repos this login can read on GitHub (D-29).
         const repos = await listInstallationRepos(installationId);
-        const readable = await Promise.all(repos.map((r) => canUserRead(r.owner, r.repo, login, token, r.private)));
+        // One failed check (rate limit, outage) hides that repo only, not the whole list.
+        const readable = await Promise.all(repos.map((r) => canUserRead(r.owner, r.repo, login, token, r.private).catch((err) => {
+          console.warn(`Access check for ${r.owner}/${r.repo}: ${(err as Error).message}`);
+          return false;
+        })));
         return withMapFlag(repos.filter((_, i) => readable[i]), token);
       }),
     );
