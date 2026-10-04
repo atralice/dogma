@@ -121,9 +121,22 @@ export interface FeatureView {
   zones: Array<{ id: string; title: string }>;
   /** Its flows (with the step), roles and apps. */
   groupings: FeatureGroupings;
-  /** Decisions scoped to the feature, its surface or its zones. */
-  decisions: DecisionView[];
+  /** The critical marks that apply, strictest first: its own, its surface's and its zones'. */
+  marks: Array<{ subject: string; title: string; decides: string }>;
+  /** Every decision that applies: the feature's, its zones', its surface's and the whole app's, in that order. */
+  decisions: Array<DecisionView & { level: DecisionLevel }>;
 }
+
+/** How wide a decision is, from the feature's side. */
+export type DecisionLevel = 'feature' | 'zone' | 'surface' | 'global';
+/** Levels, narrowest first, with the heading the feature page shows. */
+export const DECISION_LEVELS: ReadonlyArray<{ level: DecisionLevel; title: string }> = [
+  { level: 'feature', title: 'This feature' },
+  { level: 'zone', title: 'Its code zones' },
+  { level: 'surface', title: 'Its surface' },
+  { level: 'global', title: 'Whole app' },
+];
+const levelRank = (level: DecisionLevel) => DECISION_LEVELS.findIndex(l => l.level === level);
 
 export interface ZoneView {
   id: string;
@@ -410,8 +423,13 @@ export function buildFeatureView(map: AppMap, featureId: string): FeatureView | 
     .filter((z): z is Zone => z !== undefined)
     .map(z => ({ id: z.id, title: z.title }));
 
-  const scopes = new Set([`feature:${feature.id}`, `surface:${feature.surface}`, ...zones.map(z => `zone:${z.id}`)]);
-  const decisions = reduceMapDecisions(map).current.filter(d => scopes.has(d.scope)).map(d => decisionView(map, d));
+  const scopes = new Set([`feature:${feature.id}`, `surface:${feature.surface}`, ...zones.map(z => `zone:${z.id}`), 'global']);
+  const levelOf = (scope: string) => (scope === 'global' ? 'global' : scope.split(':', 1)[0]) as DecisionLevel;
+  const decisions = reduceMapDecisions(map).current
+    .filter(d => scopes.has(d.scope))
+    .map(d => ({ ...decisionView(map, d), level: levelOf(d.scope) }))
+    .sort((a, b) => levelRank(a.level) - levelRank(b.level) || byNumber(a, b));
+  const control = controlFor(map, `feature:${feature.id}`);
 
   return {
     id: feature.id,
@@ -426,6 +444,7 @@ export function buildFeatureView(map: AppMap, featureId: string): FeatureView | 
     e2e: e2eView(map, `feature:${feature.id}`),
     zones,
     groupings: featureGroupings(map, feature),
+    marks: control.marks.map(m => ({ subject: m.subject, title: subjectTitle(map, m.subject), decides: deciderLabel(map, m.decides) })),
     decisions,
   };
 }
