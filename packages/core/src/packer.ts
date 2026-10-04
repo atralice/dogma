@@ -1,7 +1,7 @@
 import type { AlwaysAskItem, AppMap, Decision, Feature, Flow, Person, Surface, Tool, Zone } from './types.js';
 import { SCHEMA_VERSION } from './types.js';
-import { alwaysAsk, controlFor, labelsFor, person, type EffectiveControl } from './control.js';
-import { featureFlows, flowFeatures, flowsOf } from './flows.js';
+import { alwaysAsk, controlFor, person, type EffectiveControl } from './control.js';
+import { featureFlows, featureScopes, flowFeatures, flowsOf } from './flows.js';
 import { reduceMapDecisions } from './decisions.js';
 import { coverageFor, coverageGaps, presentFeatures, type Coverage } from './coverage.js';
 
@@ -139,17 +139,9 @@ export function pack(map: AppMap, target: string): Pack {
   if (kind === 'feature') {
     const feature = map.features.find(f => f.data.id === id)!.data;
     const flows = featureFlows(map, id);
-    // Decisions on its flows and on the roles who see it apply to the feature too.
-    const related = new Set([
-      subject,
-      `surface:${feature.surface}`,
-      ...(feature.zones ?? []).map(z => `zone:${z}`),
-      ...flows.map(f => `flow:${f.id}`),
-      ...labelsFor(map, feature, 'audiences').map(l => `role:${l.id}`),
-    ]);
     return {
       type: 'feature',
-      ...base(map, subject, related),
+      ...base(map, subject, featureScopes(map, feature)),
       feature,
       surface: map.surfaces.find(s => s.data.id === feature.surface)?.data,
       zones: map.zones.map(z => z.data).filter(z => feature.zones?.includes(z.id)),

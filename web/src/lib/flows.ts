@@ -17,17 +17,6 @@ export function featureGroupings(map: AppMap, feature: Feature): FeatureGrouping
   return { flows: featureFlows(map, feature.id), roles: labelsFor(map, feature, 'audiences'), apps: labelsFor(map, feature, 'appears_in') };
 }
 
-/** The decision scopes that apply to a feature: its own, its surface's, its zones', its flows' and its roles'. */
-export function featureScopes(map: AppMap, feature: Feature): Set<string> {
-  return new Set([
-    `feature:${feature.id}`,
-    `surface:${feature.surface}`,
-    ...(feature.zones ?? []).map(z => `zone:${z}`),
-    ...featureFlows(map, feature.id).map(f => `flow:${f.id}`),
-    ...labelsFor(map, feature, 'audiences').map(l => `role:${l.id}`),
-  ]);
-}
-
 /** A feature as a row on a flow or role page. */
 export interface GroupFeature {
   id: string;

@@ -1,7 +1,7 @@
 import type { AppMap, Decider, Feature, Surface, Zone } from '@appmap/core';
-import { attribution, controlFor, controlLine, deciderLabel, flowFeatures, flowsOf, labelsFor, reduceMapDecisions, subjectTitle } from '@appmap/core';
+import { attribution, controlFor, controlLine, deciderLabel, featureScopes, flowFeatures, flowsOf, labelsFor, reduceMapDecisions, subjectTitle } from '@appmap/core';
 import { decisionView, e2eSummary, e2eView, ownerViews, type DecisionView, type E2ESummary, type E2EView, type OwnerView } from './glance';
-import { featureGroupings, featureScopes, type FeatureGroupings } from './flows';
+import { featureGroupings, type FeatureGroupings } from './flows';
 
 // View model for the Map page: three lanes (groups → features → zones) laid out on a canvas,
 // with what the side panel shows for each node. Deprecated parts are hidden, as everywhere else.

@@ -5147,13 +5147,6 @@ function roleFeatures(map2, roleId) {
 }
 function scopeFeatures(map2, scope) {
   const [kind, id] = scope.split(":", 2);
-  const present = [...presentById(map2).values()];
-  if (kind === "feature")
-    return present.filter((f) => f.id === id);
-  if (kind === "surface")
-    return present.filter((f) => f.surface === id);
-  if (kind === "zone")
-    return present.filter((f) => f.zones?.includes(id));
   if (kind === "flow") {
     const flow = map2.flows.find((f) => f.data.id === id)?.data;
     return flow ? flowFeatures(map2, flow).map((s) => s.feature) : [];
@@ -5161,6 +5154,15 @@ function scopeFeatures(map2, scope) {
   if (kind === "role")
     return roleFeatures(map2, id);
   return [];
+}
+function featureScopes(map2, feature) {
+  return /* @__PURE__ */ new Set([
+    `feature:${feature.id}`,
+    `surface:${feature.surface}`,
+    ...(feature.zones ?? []).map((z) => `zone:${z}`),
+    ...featureFlows(map2, feature.id).map((f) => `flow:${f.id}`),
+    ...labelsFor(map2, feature, "audiences").map((l) => `role:${l.id}`)
+  ]);
 }
 function subjectTitle(map2, subject) {
   if (subject === "global")
@@ -5933,16 +5935,9 @@ function pack(map2, target) {
   if (kind === "feature") {
     const feature = map2.features.find((f) => f.data.id === id).data;
     const flows = featureFlows(map2, id);
-    const related2 = /* @__PURE__ */ new Set([
-      subject,
-      `surface:${feature.surface}`,
-      ...(feature.zones ?? []).map((z) => `zone:${z}`),
-      ...flows.map((f) => `flow:${f.id}`),
-      ...labelsFor(map2, feature, "audiences").map((l) => `role:${l.id}`)
-    ]);
     return {
       type: "feature",
-      ...base(map2, subject, related2),
+      ...base(map2, subject, featureScopes(map2, feature)),
       feature,
       surface: map2.surfaces.find((s) => s.data.id === feature.surface)?.data,
       zones: map2.zones.map((z) => z.data).filter((z) => feature.zones?.includes(z.id)),

@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
-import { flowsOf, loadMap, validate, type AppMap, type VirtualFS } from '@appmap/core';
-import { buildFlowView, buildRoleView, featureScopes } from '../flows';
+import { featureScopes, flowsOf, loadMap, validate, type AppMap, type VirtualFS } from '@appmap/core';
+import { buildFlowView, buildRoleView } from '../flows';
 import { buildFeatureView } from '../glance';
 
 const file = <T,>(data: T) => ({ file: 'x.yaml', data });

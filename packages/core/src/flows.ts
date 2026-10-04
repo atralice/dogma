@@ -55,22 +55,26 @@ export function roleFeatures(map: AppMap, roleId: string): Feature[] {
     .sort((a, b) => a.title.localeCompare(b.title));
 }
 
-/**
- * The features a decision scope covers: a feature, the features of a surface or zone, the steps of a flow,
- * or the features a role sees. `global` and unknown scopes cover none.
- */
+/** The features a `flow:x` scope (its present steps) or a `role:x` scope (the features the role sees) covers. Other scopes cover none. */
 export function scopeFeatures(map: AppMap, scope: string): Feature[] {
   const [kind, id] = scope.split(':', 2);
-  const present = [...presentById(map).values()];
-  if (kind === 'feature') return present.filter(f => f.id === id);
-  if (kind === 'surface') return present.filter(f => f.surface === id);
-  if (kind === 'zone') return present.filter(f => f.zones?.includes(id));
   if (kind === 'flow') {
     const flow = map.flows.find(f => f.data.id === id)?.data;
     return flow ? flowFeatures(map, flow).map(s => s.feature) : [];
   }
   if (kind === 'role') return roleFeatures(map, id);
   return [];
+}
+
+/** The decision scopes that apply to a feature: its own, its surface's, its zones', its flows' and its roles' (D-38). */
+export function featureScopes(map: AppMap, feature: Feature): Set<string> {
+  return new Set([
+    `feature:${feature.id}`,
+    `surface:${feature.surface}`,
+    ...(feature.zones ?? []).map(z => `zone:${z}`),
+    ...featureFlows(map, feature.id).map(f => `flow:${f.id}`),
+    ...labelsFor(map, feature, 'audiences').map(l => `role:${l.id}`),
+  ]);
 }
 
 /** The title of `surface:x`, `feature:x`, `zone:x`, `flow:x` or `role:x`; the id when it is unknown. */
