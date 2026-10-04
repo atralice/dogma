@@ -108,9 +108,9 @@ function contextLines(picked: readonly PickedTicket[]): string[] {
 // Shared by both templates, so one ticket and many tickets follow the same rules.
 const COMMON_RULES = [
   'Before you change code, run `map pack <id>` for each part above and for each other part you find. Before you change files, run `map check <file>...`. REFUSE: do not change those files. ASK: do not wait. Do not change those files. Record the question (rule 3) and continue with the other work.',
-  'Do not contradict an answered decision. If the ticket needs that, do not do that part. Record a new question with `supersedes: <old uid>` (rule 3).',
+  'Do not contradict an answered decision. If the ticket needs that, do not do that part. Record a new question with `supersedes: <old uid>` (rule 3). `map validate` then fails on purpose until the person who decides answers it (D-34). Open the pull request anyway.',
   'When you must make a call that a person owns, do not wait. Make your best call, continue, and record it: add a file in .map/decisions/ with the question, the options (also the ones you did not choose), and no answer. Set `proposed` to your call, with `by` your agent id from people in .map/appmap.yaml and `why`. A person owns the call when it contradicts a decision, touches money, deletes user data or shows it to new people, is in a critical part, or is on the always-ask list (`map pack`). Do not record small calls.',
-  'Done means: the "Done when" of the ticket is true, new behavior has a test, all tests pass, CI is green, the app runs, and the map shows each feature that you added, changed or deprecated (`map validate` passes).',
+  'Done means: the "Done when" of the ticket is true, new behavior has a test, all tests pass, CI is green, the app runs, and the map shows each feature that you added, changed or deprecated (`map validate` passes, except for a question from rule 2).',
   'In the pull request description, write what changed, how to test it, the proof bundle from `map proof <part>...` (attach screenshots with `gh pr create --attach`), and the decisions that you recorded, with the critical ones first. If proof is missing, say so and say why.',
   'Do not merge. The developer reviews each recorded decision, answers it (your call or another one, with a reason), and merges.',
 ];

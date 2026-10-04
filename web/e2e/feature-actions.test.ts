@@ -70,7 +70,7 @@ test('Ask about this feature: a prompt in the language of the question, for the 
   await shot('actions-2-ask');
 });
 
-test('Suggest a change: a GitHub issue with the context, and a warning when it goes against a decision', async () => {
+test('Suggest a change: a GitHub issue with the context; a decision it goes against is answered now or postponed', async () => {
   await open('f/map-page/');
   await page.getByRole('button', { name: 'Suggest a change' }).click();
   await page.getByLabel('The change, in plain words').fill('Remove the roles view.');
@@ -79,7 +79,20 @@ test('Suggest a change: a GitHub issue with the context, and a warning when it g
   assert.equal(await page.getByRole('alert').count(), 0);
   await page.getByLabel(/^D-10 /).check();
   assert.match(await page.getByRole('alert').innerText(), /contradicts a recorded decision/);
-  assert.match(await showText(), /This change goes against D-10/);
+  // Each marked decision: answer now or postpone (D-34). Postpone is the default; the open question goes in the issue.
+  const step = page.getByRole('radiogroup', { name: 'What to do about D-10' });
+  assert.equal(await step.getByRole('radio', { name: /Postpone/ }).getAttribute('aria-checked'), 'true');
+  let text = await showText();
+  assert.match(text, /This change goes against D-10/);
+  assert.match(text, /\*\*D-10 .*:\*\* postponed\. The open question waits for /);
+  assert.match(text, /\nsupersedes: [0-9a-f-]{36}\n```/);
+  await step.getByRole('radio', { name: /Answer now/ }).click();
+  const answer = page.getByRole('radiogroup', { name: 'New answer to D-10' });
+  assert.ok((await answer.getByRole('radio').count()) >= 1, 'the other answers to D-10');
+  await page.getByLabel('Why (D-10)').fill('Roles confuse new users.');
+  text = await prompt().locator('pre').innerText();
+  assert.doesNotMatch(text, /D-10 .*postponed/);
+  assert.match(text, /why: "Roles confuse new users\."|suggests /, 'an answer by the decider, or a suggestion that waits for them');
   await shot('actions-3-suggest');
 });
 

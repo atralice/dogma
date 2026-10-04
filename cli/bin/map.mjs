@@ -6160,6 +6160,29 @@ async function validateFlows(fs, mapDir, map2) {
   return { errors, warnings };
 }
 
+// src/contradictions.ts
+function contradictions(map2) {
+  const log = reduceMapDecisions(map2);
+  const files = new Map(map2.decisions.map((d) => [d.data.uid, d.file]));
+  return log.current.flatMap((open) => {
+    if (open.answer) return [];
+    const chain = decisionChain(log, open.uid);
+    const answered = chain.at(-1) === open ? chain.filter((d) => d.answer).pop() : void 0;
+    if (!answered) return [];
+    return [{ open, answered, file: files.get(open.uid) ?? `decisions/${open.uid}.yaml`, decider: personName(map2, assigneeFor(map2, open)) }];
+  });
+}
+function contradictionErrors(map2) {
+  return contradictions(map2).map(
+    (c) => `${c.file} [supersedes]: ${c.open.id} is an open question that replaces ${c.answered.id}, an answered decision (the change contradicts it). To accept the change, ${c.decider} answers ${c.open.id}. Otherwise the change is rejected: remove ${c.open.id} and the code that goes against ${c.answered.id}.`
+  );
+}
+function contradictionLine(map2) {
+  const list = contradictions(map2);
+  if (list.length === 0) return "**Contradicted decisions:** none";
+  return `**Contradicted decisions:** ${list.map((c) => `${c.open.id} replaces ${c.answered.id} (${c.answered.title}) and is open. ${c.decider} accepts it (answers ${c.open.id}) or rejects the change.`).join(" ")} \`map validate\` fails until then.`;
+}
+
 // src/cli-adapter.ts
 var NOT_FOUND = ".map/ directory not found (searched up from current directory)";
 function findMapDir(start) {
@@ -6202,7 +6225,7 @@ async function validate2(cwd) {
   const result = validate(map2, { files: listFiles(root) });
   if (map2.errors.some((e) => e.fatal) || map2.config.schema_version !== SCHEMA_VERSION) return result;
   const flows = await validateFlows(new NodeFSAdapter(), join(root, ".map"), map2);
-  return { ...result, errors: [...result.errors, ...flows.errors], warnings: [...result.warnings, ...flows.warnings] };
+  return { ...result, errors: [...result.errors, ...flows.errors, ...contradictionErrors(map2)], warnings: [...result.warnings, ...flows.warnings] };
 }
 async function pack2(cwd, target) {
   const { map: map2 } = await load2(cwd);
@@ -6250,7 +6273,8 @@ function headCommit(root) {
 }
 async function proof(cwd, targets, commit) {
   const { map: map2, root } = await load2(cwd);
-  return proofTemplate(map2, targets, commit ?? headCommit(root));
+  return proofTemplate(map2, targets, commit ?? headCommit(root)).replace("**Not verified:**", `${contradictionLine(map2)}
+**Not verified:**`);
 }
 function agentsFile(root, file) {
   if (file) return resolve(root, file);
