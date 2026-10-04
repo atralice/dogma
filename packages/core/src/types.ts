@@ -63,6 +63,8 @@ export interface Feature {
   /** Repo-relative files or directories where the feature starts in code. Required unless deprecated. */
   entry?: string[];
   zones?: string[];
+  /** Repo-relative e2e test files that check this feature. Each must exist. */
+  tests?: string[];
   /** App ids. Defaults to the surface's. */
   appears_in?: string[];
   /** Audience ids. Defaults to the surface's. */

@@ -5145,6 +5145,43 @@ function checkFiles(map2, files) {
   return { verdict, files: checks, unmapped, alwaysAsk: alwaysAsk(map2) };
 }
 
+// ../packages/core/dist/coverage.js
+var presentSurfaces = (map2) => new Set(map2.surfaces.filter((s) => !s.data.deprecated).map((s) => s.data.id));
+function presentFeatures(map2) {
+  const surfaces = presentSurfaces(map2);
+  return map2.features.map((f) => f.data).filter((f) => !f.deprecated && surfaces.has(f.surface));
+}
+function isPresent(map2, subject) {
+  const [kind, id] = subject.split(":", 2);
+  if (kind === "feature")
+    return presentFeatures(map2).some((f) => f.id === id);
+  if (kind === "surface")
+    return presentSurfaces(map2).has(id);
+  return kind === "zone" && map2.zones.some((z) => z.data.id === id);
+}
+var testsOf = (f) => Array.isArray(f.tests) ? f.tests.filter((t) => typeof t === "string") : [];
+function coverageFor(map2, subject) {
+  const [kind, id] = subject.split(":", 2);
+  const features = kind === "feature" ? presentFeatures(map2).filter((f) => f.id === id) : kind === "surface" ? presentFeatures(map2).filter((f) => f.surface === id) : kind === "zone" ? presentFeatures(map2).filter((f) => f.zones?.includes(id)) : [];
+  const tests = [...new Set(features.flatMap(testsOf))];
+  return { tests, features: features.length, covered: features.filter((f) => testsOf(f).length > 0).length };
+}
+var isCovered = (c) => c.covered > 0;
+function coverageLine(c, kind) {
+  if (kind === "feature")
+    return c.tests.length ? c.tests.join(", ") : "none";
+  if (c.features === 0)
+    return "none (no features)";
+  return c.covered ? `${c.covered} of ${c.features} features` : `none (0 of ${c.features} features)`;
+}
+function isGap(map2, subject) {
+  return (map2.control.critical ?? []).some((m) => m?.subject === subject) && isPresent(map2, subject) && !isCovered(coverageFor(map2, subject));
+}
+function coverageGaps(map2) {
+  const subjects = [...new Set((map2.control.critical ?? []).map((m) => m?.subject).filter((s) => typeof s === "string"))];
+  return subjects.filter((s) => isGap(map2, s));
+}
+
 // ../packages/core/dist/decisions.js
 function reduceDecisions(decisions2) {
   const byUid = new Map(decisions2.map((d) => [d.uid, d]));
@@ -5261,7 +5298,7 @@ function formatDoctor(rows) {
 // ../packages/core/dist/validator.js
 var FIELDS = {
   surfaces: ["id", "title", "what", "reach", "entry", "appears_in", "audiences", "owners", "deprecated"],
-  features: ["id", "surface", "title", "what", "reach", "entry", "zones", "appears_in", "audiences", "owners", "deprecated"],
+  features: ["id", "surface", "title", "what", "reach", "entry", "zones", "tests", "appears_in", "audiences", "owners", "deprecated"],
   zones: ["id", "title", "paths", "deps", "owners"],
   decisions: ["uid", "id", "title", "question", "scope", "assignee", "answer", "proposed", "supersedes", "follow_up"]
 };
@@ -5366,19 +5403,19 @@ function validate(map2, options = {}) {
       for (const w of steWarnings(text))
         warn(file, field, w);
   };
-  const checkEntry = (file, entry, required) => {
-    if (entry === void 0 || Array.isArray(entry) && entry.length === 0) {
+  const checkPaths = (file, field, value, required) => {
+    if (value === void 0 || Array.isArray(value) && value.length === 0) {
       if (required)
-        err(file, "entry", "missing: point to where it starts in the code");
+        err(file, field, "missing: point to where it starts in the code");
       return;
     }
-    if (!Array.isArray(entry))
-      return err(file, "entry", "expected a list of paths");
-    for (const p of entry) {
+    if (!Array.isArray(value))
+      return err(file, field, "expected a list of paths");
+    for (const p of value) {
       if (typeof p !== "string" || /[*?{}]/.test(p))
-        err(file, "entry", `"${String(p)}" must be a plain file or directory path`);
+        err(file, field, `"${String(p)}" must be a plain file or directory path`);
       else if (files && !pathExists(files, p))
-        err(file, "entry", `"${p}" does not exist (drift: update or remove the pointer)`);
+        err(file, field, `"${p}" does not exist (drift: update or remove the pointer)`);
     }
   };
   const collectIds = (items) => {
@@ -5411,7 +5448,7 @@ function validate(map2, options = {}) {
       err(file, "what", "missing required field");
     if (!s.deprecated && !isText(s.reach))
       warn(file, "reach", "missing: say how a user gets there");
-    checkEntry(file, s.entry, false);
+    checkPaths(file, "entry", s.entry, false);
     checkLabels(file, "appears_in", s.appears_in);
     checkLabels(file, "audiences", s.audiences);
     checkOwners(file, s.owners);
@@ -5432,7 +5469,8 @@ function validate(map2, options = {}) {
       err(file, "deprecated", "must be true or false");
     if (!f.deprecated && !isText(f.reach))
       err(file, "reach", "missing: say how a user gets there");
-    checkEntry(file, f.entry, !f.deprecated);
+    checkPaths(file, "entry", f.entry, !f.deprecated);
+    checkPaths(file, "tests", f.tests, false);
     if (f.zones !== void 0) {
       if (!Array.isArray(f.zones))
         err(file, "zones", "expected a list of zone ids");
@@ -5604,6 +5642,8 @@ function validate(map2, options = {}) {
       const owners2 = ownersOf(m.subject);
       if (!Array.isArray(owners2) || owners2.length === 0)
         warn("control.yaml", field, `"${m.subject}" is critical but has no owner yet`);
+      if (isGap(map2, m.subject))
+        warn("control.yaml", field, `"${m.subject}" is critical but has no e2e tests (list them in a feature's tests)`);
     }
     if (!DECIDERS.includes(m?.decides))
       err("control.yaml", `${field}.decides`, `expected one of: ${DECIDERS.join(", ")}`);
@@ -5718,7 +5758,8 @@ function base(map2, subject, related) {
     alwaysAsk: alwaysAsk(map2),
     tools: map2.tools.tools ?? [],
     proof: proofPlan(map2),
-    decisions: decisionsFor(map2, related)
+    decisions: decisionsFor(map2, related),
+    coverage: coverageFor(map2, subject)
   };
 }
 function resolveSubject(map2, input) {
@@ -5766,6 +5807,7 @@ function pack(map2, target) {
 function index(map2) {
   const critical = (subject) => controlFor(map2, subject).critical;
   const features = map2.features.map((f) => f.data).filter((f) => !f.deprecated);
+  const shown = presentFeatures(map2);
   return {
     type: "index",
     schema_version: map2.config.schema_version,
@@ -5783,7 +5825,8 @@ function index(map2) {
     zones: map2.zones.map((z) => ({ zone: z.data, critical: critical(`zone:${z.data.id}`) })),
     alwaysAsk: alwaysAsk(map2),
     missingTools: (map2.tools.tools ?? []).filter((t) => t.status !== "granted"),
-    decisionCount: reduceMapDecisions(map2).current.length
+    decisionCount: reduceMapDecisions(map2).current.length,
+    coverage: { features: shown.length, covered: shown.filter((f) => coverageFor(map2, `feature:${f.id}`).covered).length, gaps: coverageGaps(map2) }
   };
 }
 
@@ -5860,6 +5903,7 @@ function formatPack(map2, pack3) {
     lines.push(`Features: ${pack3.features.map((f) => f.id).join(", ") || "none"}`);
   }
   lines.push(`Owners: ${owners(pack3.owners)}`);
+  lines.push(`E2E tests: ${coverageLine(pack3.coverage, pack3.type)}`);
   lines.push("", ...controlSection(map2, pack3.control));
   lines.push("", ...alwaysAskSection(map2, pack3.alwaysAsk));
   lines.push("", "## Tools", "Use only granted tools that agents may use. Never print secret values.");
@@ -5881,8 +5925,8 @@ function formatIndex(map2, idx) {
   lines.push("", "## Parts", "Run `map pack <id>` for one part: its code, control, tools and proof.");
   for (const { surface, critical, features } of idx.surfaces) {
     lines.push(`- ${surface.id}: ${surface.title}${mark(critical)}. Reach: ${surface.reach ?? "not recorded"}`);
-    for (const { feature, critical: c, viaZones } of features) {
-      const label = viaZones.length ? ` [uses critical zone: ${viaZones.join(", ")}]` : mark(c);
+    for (const { feature, critical: c2, viaZones } of features) {
+      const label = viaZones.length ? ` [uses critical zone: ${viaZones.join(", ")}]` : mark(c2);
       lines.push(`  - ${feature.id}: ${feature.title}${label}. Reach: ${feature.reach ?? "not recorded"}`);
     }
   }
@@ -5893,6 +5937,10 @@ function formatIndex(map2, idx) {
   if (idx.missingTools.length)
     lines.push("", `Missing tools: ${idx.missingTools.map((t) => t.name).join(", ")}`);
   lines.push("", `Decisions recorded: ${idx.decisionCount}`);
+  const c = idx.coverage;
+  lines.push(`E2E tests: ${c.covered} of ${c.features} features list e2e tests.`);
+  if (c.gaps.length)
+    lines.push(`Critical, with no e2e tests: ${c.gaps.join(", ")}`);
   return lines.join("\n");
 }
 var VERDICT_TEXT = {

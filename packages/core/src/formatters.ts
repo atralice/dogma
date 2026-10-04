@@ -2,6 +2,7 @@ import type { AlwaysAskItem, AppMap, Decision, Person, Tool } from './types.js';
 import type { MapIndex, Pack, ProofStep } from './packer.js';
 import { attribution, deciderLabel, labelsFor, personName, type CheckResult, type EffectiveControl } from './control.js';
 import { answerLabel, assigneeFor } from './decisions.js';
+import { coverageLine } from './coverage.js';
 
 // Compact text for agents and people. It reads as plain text in a terminal and as Markdown in the web app.
 
@@ -84,6 +85,7 @@ export function formatPack(map: AppMap, pack: Pack): string {
     lines.push(`Features: ${pack.features.map(f => f.id).join(', ') || 'none'}`);
   }
   lines.push(`Owners: ${owners(pack.owners)}`);
+  lines.push(`E2E tests: ${coverageLine(pack.coverage, pack.type)}`);
   lines.push('', ...controlSection(map, pack.control));
   lines.push('', ...alwaysAskSection(map, pack.alwaysAsk));
   lines.push('', '## Tools', 'Use only granted tools that agents may use. Never print secret values.');
@@ -114,6 +116,9 @@ export function formatIndex(map: AppMap, idx: MapIndex): string {
   lines.push('', ...alwaysAskSection(map, idx.alwaysAsk));
   if (idx.missingTools.length) lines.push('', `Missing tools: ${idx.missingTools.map(t => t.name).join(', ')}`);
   lines.push('', `Decisions recorded: ${idx.decisionCount}`);
+  const c = idx.coverage;
+  lines.push(`E2E tests: ${c.covered} of ${c.features} features list e2e tests.`);
+  if (c.gaps.length) lines.push(`Critical, with no e2e tests: ${c.gaps.join(', ')}`);
   return lines.join('\n');
 }
 

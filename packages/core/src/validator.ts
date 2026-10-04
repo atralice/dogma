@@ -1,6 +1,7 @@
 import type { AppMap, Decision } from './types.js';
 import { DECIDERS, QUESTION_TYPES, SCHEMA_VERSION, TOOL_KINDS, TOOL_MODES, TOOL_STATUSES, TOOL_USERS } from './types.js';
 import { DEFAULT_ALWAYS_ASK } from './control.js';
+import { isGap } from './coverage.js';
 import { answerOptions } from './decisions.js';
 import { globMatcher, pathExists, unmappedFiles } from './paths.js';
 import { ENV_NAME, findCredentials } from './secrets.js';
@@ -21,7 +22,7 @@ export interface ValidateOptions {
 // Fields each kind accepts. Anything else is a warning, with a hint for fields that v3 had.
 const FIELDS: Record<string, readonly string[]> = {
   surfaces: ['id', 'title', 'what', 'reach', 'entry', 'appears_in', 'audiences', 'owners', 'deprecated'],
-  features: ['id', 'surface', 'title', 'what', 'reach', 'entry', 'zones', 'appears_in', 'audiences', 'owners', 'deprecated'],
+  features: ['id', 'surface', 'title', 'what', 'reach', 'entry', 'zones', 'tests', 'appears_in', 'audiences', 'owners', 'deprecated'],
   zones: ['id', 'title', 'paths', 'deps', 'owners'],
   decisions: ['uid', 'id', 'title', 'question', 'scope', 'assignee', 'answer', 'proposed', 'supersedes', 'follow_up'],
 };
@@ -111,15 +112,16 @@ export function validate(map: AppMap, options: ValidateOptions = {}): Validation
   const checkSte = (file: string, field: string, text: unknown) => {
     if (typeof text === 'string') for (const w of steWarnings(text)) warn(file, field, w);
   };
-  const checkEntry = (file: string, entry: unknown, required: boolean) => {
-    if (entry === undefined || (Array.isArray(entry) && entry.length === 0)) {
-      if (required) err(file, 'entry', 'missing: point to where it starts in the code');
+  /** `entry` and `tests`: plain repo-relative paths that must exist. */
+  const checkPaths = (file: string, field: 'entry' | 'tests', value: unknown, required: boolean) => {
+    if (value === undefined || (Array.isArray(value) && value.length === 0)) {
+      if (required) err(file, field, 'missing: point to where it starts in the code');
       return;
     }
-    if (!Array.isArray(entry)) return err(file, 'entry', 'expected a list of paths');
-    for (const p of entry) {
-      if (typeof p !== 'string' || /[*?{}]/.test(p)) err(file, 'entry', `"${String(p)}" must be a plain file or directory path`);
-      else if (files && !pathExists(files, p)) err(file, 'entry', `"${p}" does not exist (drift: update or remove the pointer)`);
+    if (!Array.isArray(value)) return err(file, field, 'expected a list of paths');
+    for (const p of value) {
+      if (typeof p !== 'string' || /[*?{}]/.test(p)) err(file, field, `"${String(p)}" must be a plain file or directory path`);
+      else if (files && !pathExists(files, p)) err(file, field, `"${p}" does not exist (drift: update or remove the pointer)`);
     }
   };
 
@@ -150,7 +152,7 @@ export function validate(map: AppMap, options: ValidateOptions = {}): Validation
     if (!isText(s.title)) err(file, 'title', 'missing required field');
     if (!isText(s.what)) err(file, 'what', 'missing required field');
     if (!s.deprecated && !isText(s.reach)) warn(file, 'reach', 'missing: say how a user gets there');
-    checkEntry(file, s.entry, false);
+    checkPaths(file, 'entry', s.entry, false);
     checkLabels(file, 'appears_in', s.appears_in);
     checkLabels(file, 'audiences', s.audiences);
     checkOwners(file, s.owners);
@@ -166,7 +168,8 @@ export function validate(map: AppMap, options: ValidateOptions = {}): Validation
     if (!isText(f.what)) err(file, 'what', 'missing required field');
     if (f.deprecated !== undefined && typeof f.deprecated !== 'boolean') err(file, 'deprecated', 'must be true or false');
     if (!f.deprecated && !isText(f.reach)) err(file, 'reach', 'missing: say how a user gets there');
-    checkEntry(file, f.entry, !f.deprecated);
+    checkPaths(file, 'entry', f.entry, !f.deprecated);
+    checkPaths(file, 'tests', f.tests, false);
     if (f.zones !== undefined) {
       if (!Array.isArray(f.zones)) err(file, 'zones', 'expected a list of zone ids');
       else for (const z of f.zones) if (!zoneIds.has(z)) err(file, 'zones', `unknown zone "${z}"`);
@@ -305,6 +308,7 @@ export function validate(map: AppMap, options: ValidateOptions = {}): Validation
       // No owner is normal, except in a critical area: the spec lists it as a risk.
       const owners = ownersOf(m.subject);
       if (!Array.isArray(owners) || owners.length === 0) warn('control.yaml', field, `"${m.subject}" is critical but has no owner yet`);
+      if (isGap(map, m.subject)) warn('control.yaml', field, `"${m.subject}" is critical but has no e2e tests (list them in a feature's tests)`);
     }
     if (!DECIDERS.includes(m?.decides)) err('control.yaml', `${field}.decides`, `expected one of: ${DECIDERS.join(', ')}`);
     if (m?.decides === 'stakeholder' && !control.stakeholder) err('control.yaml', `${field}.decides`, 'no stakeholder recorded in control.yaml');

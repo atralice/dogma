@@ -9,6 +9,7 @@ import { buildEditPrompt, type EditActor, type MapEdit } from '@/lib/map-edits';
 import { usePendingEdits } from '../usePendingEdits';
 import { InlineText } from '../InlineText';
 import { DecisionItem } from '../DecisionItem';
+import { E2ETests } from '../E2ETests';
 import { AddAlwaysAsk, EditForm, PendingChanges } from './MapEdits';
 
 interface Props {
@@ -76,6 +77,7 @@ function NodePanel({ node, basePath, onClear, onEdit }: { node: GraphNode; baseP
       ),
     });
   }
+  if (d.e2e) items.push({ term: 'E2E tests', value: <E2ETests e2e={d.e2e} /> });
   if (!node.group) items.push({ term: 'Owners', value: <OwnerList people={d.owners} showRoles /> });
 
   return (
@@ -112,7 +114,7 @@ function NodePanel({ node, basePath, onClear, onEdit }: { node: GraphNode; baseP
   );
 }
 
-function SummaryPanel({ graph, onSelect, onAdd }: { graph: MapGraph; onSelect: (key: string) => void; onAdd: (edit: MapEdit) => void }) {
+function SummaryPanel({ graph, basePath, onSelect, onAdd }: { graph: MapGraph; basePath: string; onSelect: (key: string) => void; onAdd: (edit: MapEdit) => void }) {
   const s = graph.summary;
   return (
     <Panel>
@@ -140,6 +142,15 @@ function SummaryPanel({ graph, onSelect, onAdd }: { graph: MapGraph; onSelect: (
                 ))}
               </div>
             )}
+          </div>
+          <div>
+            <Text variant="label" as="p" style={{ marginBottom: '8px' }}>E2E tests</Text>
+            <Text as="p" tone="muted" style={{ marginBottom: '8px' }}>
+              {s.e2e.covered} of {s.e2e.features} features list e2e tests.
+            </Text>
+            <TextLink as={Link} href={`${basePath}/control/e2e`}>
+              {s.e2e.gaps.length ? `${s.e2e.gaps.length} critical with no e2e tests →` : 'E2E tests →'}
+            </TextLink>
           </div>
           <div>
             <Text variant="label" as="p" style={{ marginBottom: '8px' }}>App-wide decisions</Text>
@@ -275,7 +286,7 @@ export default function MapView({ owner, repo, graphs: { views: graphs, details 
           ) : node ? (
             <NodePanel node={node} basePath={basePath} onClear={() => setSelected(null)} onEdit={() => setEditing(true)} />
           ) : (
-            <SummaryPanel graph={graph} onSelect={setSelected} onAdd={(e) => add(e)} />
+            <SummaryPanel graph={graph} basePath={basePath} onSelect={setSelected} onAdd={(e) => add(e)} />
           )}
           {edits.length > 0 && (
             <PendingChanges
