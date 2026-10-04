@@ -6,10 +6,10 @@
 import { build } from 'esbuild';
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'fs';
 import { join, resolve } from 'path';
-import { loadMap, personByGithub, type VirtualFS } from '@appmap/core';
+import { flowsOf, loadMap, personByGithub, type VirtualFS } from '@appmap/core';
 import { execFileSync } from 'child_process';
 import { buildMapGraphs } from '@/lib/map-graph';
-import { buildFlowView, buildRoleView, flowsOf, loadMapWithFlows, type FlowView, type RoleView } from '@/lib/flows';
+import { buildFlowView, buildRoleView, type FlowView, type RoleView } from '@/lib/flows';
 import { buildControlView, buildDecisionsView, buildFeatureView, buildGlance, type FeatureView } from '@/lib/glance';
 import { activityDays, ACTIVITY_WEEKS, buildGlanceHistory, HISTORY_POINTS, treeFS, type ActivityDay, type GlanceHistory, type MapSnapshot } from '@/lib/glance-history';
 import { ticketContext } from '@/lib/ticket-context';
@@ -111,7 +111,7 @@ async function branchView(branch: string, map: Awaited<ReturnType<typeof loadMap
 }
 
 async function main() {
-  const map = branchArg ? await loadMapWithFlows(gitFS(branchArg), '.map') : await loadMapWithFlows(diskFS, join(target, '.map'));
+  const map = branchArg ? await loadMap(gitFS(branchArg), '.map') : await loadMap(diskFS, join(target, '.map'));
   const fatal = map.errors.filter((e) => e.fatal);
   if (fatal.length) throw new Error(`Can't load ${target}/.map: ${fatal.map((e) => `${e.file}: ${e.error}`).join('; ')}`);
   const [owner, repo] = (map.config.github ?? `local/${map.config.name}`).split('/');

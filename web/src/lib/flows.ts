@@ -1,92 +1,10 @@
-import yaml from 'js-yaml';
-import type { AppMap, Feature, Person, VirtualFS } from '@appmap/core';
-import { controlFor, labelsFor, loadMap, person } from '@appmap/core';
+import type { AppMap, Feature, Person } from '@appmap/core';
+import { controlFor, featureFlows, flowFeatures, flowsOf, labelsFor, person, roleFeatures } from '@appmap/core';
 
-// Flows and roles: two ways to group features, beside surfaces and zones (#42).
+// Flow and role pages, and where a feature sits in each grouping (#42).
 // A flow is an ordered path a user follows to a goal, across surfaces: `.map/flows/<id>.yaml`.
 // A role is a kind of user of the mapped app: the `audiences` in appmap.yaml.
-// The core schema does not know flows yet. D-30 answers that it will (#63); until then the web app reads them here,
-// and `map validate` checks them in the CLI. Files that do not parse are skipped; the CLI reports them.
-
-export interface FlowStep {
-  feature: string;
-  /** A user can skip this step and still reach the goal. */
-  optional?: boolean;
-}
-
-export interface Flow {
-  id: string;
-  title: string;
-  what: string;
-  /** How a user starts the flow, in plain words. */
-  reach?: string;
-  /** Features in the order a user meets them. */
-  steps: FlowStep[];
-  owners?: string[];
-  deprecated?: boolean;
-}
-
-/** A map with its flows. `loadMap` from core returns none. */
-export type MapWithFlows = AppMap & { flows: Flow[] };
-
-const isFlow = (d: unknown): d is Flow =>
-  !!d && typeof d === 'object' && typeof (d as Flow).id === 'string' && typeof (d as Flow).title === 'string' && Array.isArray((d as Flow).steps);
-
-/** The flows in `<mapDir>/flows/`, in file order. Steps that are not `{feature}` mappings are dropped. */
-export async function loadFlows(fs: VirtualFS, mapDir: string): Promise<Flow[]> {
-  const dir = `${mapDir}/flows`;
-  const files = (await fs.readDir(dir)).filter(f => /\.ya?ml$/.test(f)).sort();
-  const flows = await Promise.all(
-    files.map(async f => {
-      try {
-        const data = yaml.load((await fs.readFile(`${dir}/${f}`)) ?? '', { schema: yaml.JSON_SCHEMA });
-        if (!isFlow(data)) return null;
-        return { ...data, steps: data.steps.filter(s => s && typeof s.feature === 'string') };
-      } catch {
-        return null;
-      }
-    })
-  );
-  return flows.filter((f): f is Flow => f !== null);
-}
-
-/** `loadMap` plus the flows. */
-export async function loadMapWithFlows(fs: VirtualFS, mapDir: string): Promise<MapWithFlows> {
-  const [map, flows] = await Promise.all([loadMap(fs, mapDir), loadFlows(fs, mapDir)]);
-  return { ...map, flows };
-}
-
-/** Present flows of a map, by title. A map loaded without flows has none. */
-export function flowsOf(map: AppMap): Flow[] {
-  return ((map as Partial<MapWithFlows>).flows ?? []).filter(f => !f.deprecated).sort((a, b) => a.title.localeCompare(b.title));
-}
-
-// A loaded map does not change, and the Map page asks for every feature's flows in every view.
-// The present features are kept per map object, so they go away with the map.
-const presentCache = new WeakMap<AppMap, Map<string, Feature>>();
-
-/** Present features by id: not deprecated, on a present surface. */
-function presentFeatures(map: AppMap): Map<string, Feature> {
-  let present = presentCache.get(map);
-  if (!present) {
-    const surfaces = new Set(map.surfaces.filter(s => !s.data.deprecated).map(s => s.data.id));
-    present = new Map(map.features.map(f => f.data).filter(f => !f.deprecated && surfaces.has(f.surface)).map(f => [f.id, f]));
-    presentCache.set(map, present);
-  }
-  return present;
-}
-
-/**
- * A flow's present features, in step order. A feature that is not present is not a step, and a feature listed twice
- * is a step once, at its first place (`map validate` warns about the second).
- */
-export function flowFeatures(map: AppMap, flow: Flow): Array<{ feature: Feature; optional: boolean }> {
-  const present = presentFeatures(map);
-  const seen = new Set<string>();
-  return flow.steps.flatMap(s =>
-    present.has(s.feature) && !seen.has(s.feature) && seen.add(s.feature) ? [{ feature: present.get(s.feature)!, optional: s.optional === true }] : []
-  );
-}
+// Core loads and checks flows (D-30); this file only builds the views.
 
 /** Where a feature sits in each grouping: its flows (with the step), roles and apps. */
 export interface FeatureGroupings {
@@ -96,12 +14,18 @@ export interface FeatureGroupings {
 }
 
 export function featureGroupings(map: AppMap, feature: Feature): FeatureGroupings {
-  const flows = flowsOf(map).flatMap(flow => {
-    const steps = flowFeatures(map, flow);
-    const i = steps.findIndex(s => s.feature.id === feature.id);
-    return i === -1 ? [] : [{ id: flow.id, title: flow.title, step: i + 1, steps: steps.length, optional: steps[i].optional }];
-  });
-  return { flows, roles: labelsFor(map, feature, 'audiences'), apps: labelsFor(map, feature, 'appears_in') };
+  return { flows: featureFlows(map, feature.id), roles: labelsFor(map, feature, 'audiences'), apps: labelsFor(map, feature, 'appears_in') };
+}
+
+/** The decision scopes that apply to a feature: its own, its surface's, its zones', its flows' and its roles'. */
+export function featureScopes(map: AppMap, feature: Feature): Set<string> {
+  return new Set([
+    `feature:${feature.id}`,
+    `surface:${feature.surface}`,
+    ...(feature.zones ?? []).map(z => `zone:${z}`),
+    ...featureFlows(map, feature.id).map(f => `flow:${f.id}`),
+    ...labelsFor(map, feature, 'audiences').map(l => `role:${l.id}`),
+  ]);
 }
 
 /** A feature as a row on a flow or role page. */
@@ -184,9 +108,7 @@ export interface RoleView {
 export function buildRoleView(map: AppMap, roleId: string): RoleView | null {
   const role = (map.config.audiences ?? []).find(a => a.id === roleId);
   if (!role) return null;
-  const members = [...presentFeatures(map).values()]
-    .filter(f => labelsFor(map, f, 'audiences').some(l => l.id === roleId))
-    .sort((a, b) => a.title.localeCompare(b.title));
+  const members = roleFeatures(map, roleId);
   const ids = new Set(members.map(f => f.id));
   const titles = zoneTitles(map);
   const features = members.map(f => groupFeature(map, f, titles));

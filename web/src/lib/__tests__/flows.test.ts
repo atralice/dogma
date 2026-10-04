@@ -1,13 +1,13 @@
 import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
-import type { AppMap, VirtualFS } from '@appmap/core';
-import { buildFlowView, buildRoleView, flowsOf, loadFlows, loadMapWithFlows, type MapWithFlows } from '../flows';
+import { flowsOf, loadMap, validate, type AppMap, type VirtualFS } from '@appmap/core';
+import { buildFlowView, buildRoleView, featureScopes } from '../flows';
 import { buildFeatureView } from '../glance';
 
 const file = <T,>(data: T) => ({ file: 'x.yaml', data });
 
 /** Two surfaces, a critical zone, a role on one feature, and a flow that crosses both surfaces. */
-const map: MapWithFlows = {
+const map: AppMap = {
   config: {
     schema_version: 4,
     name: 'bloc',
@@ -35,9 +35,9 @@ const map: MapWithFlows = {
   raw: [],
   errors: [],
   flows: [
-    { id: 'onboarding', title: 'Onboarding', what: 'A new member joins.', reach: 'Open the invite email.', owners: ['antonio'],
-      steps: [{ feature: 'invite' }, { feature: 'gone' }, { feature: 'signup' }, { feature: 'pay', optional: true }] },
-    { id: 'old', title: 'Old', what: 'x', steps: [{ feature: 'signup' }], deprecated: true },
+    file({ id: 'onboarding', title: 'Onboarding', what: 'A new member joins.', reach: 'Open the invite email.', owners: ['antonio'],
+      steps: [{ feature: 'invite' }, { feature: 'gone' }, { feature: 'signup' }, { feature: 'pay', optional: true }] }),
+    file({ id: 'old', title: 'Old', what: 'x', steps: [{ feature: 'signup' }], deprecated: true }),
   ],
 };
 
@@ -54,7 +54,7 @@ test('flows - a flow page lists its present features in step order, the surfaces
 });
 
 test('flows - a feature listed twice in a flow is one step, at its first place', () => {
-  const twice = { ...map, flows: [{ id: 'loop', title: 'Loop', what: 'x', steps: [{ feature: 'invite' }, { feature: 'signup' }, { feature: 'invite', optional: true }] }] };
+  const twice = { ...map, flows: [file({ id: 'loop', title: 'Loop', what: 'x', steps: [{ feature: 'invite' }, { feature: 'signup' }, { feature: 'invite', optional: true }] })] };
   assert.deepEqual(buildFlowView(twice, 'loop')!.steps.map((s) => [s.step, s.id, s.optional]), [[1, 'invite', false], [2, 'signup', false]]);
   assert.deepEqual(buildFeatureView(twice, 'invite')!.groupings.flows, [{ id: 'loop', title: 'Loop', step: 1, steps: 2, optional: false }]);
 });
@@ -72,16 +72,16 @@ test('flows - a feature page links to its flows (with the step) and roles', () =
   const v = buildFeatureView(map, 'signup')!;
   assert.deepEqual(v.groupings.flows, [{ id: 'onboarding', title: 'Onboarding', step: 2, steps: 3, optional: false }]);
   assert.deepEqual(v.groupings.roles, [{ id: 'member', title: 'Gym members' }]);
-  const plain: AppMap = { ...map };
-  delete (plain as Partial<MapWithFlows>).flows;
-  assert.deepEqual(buildFeatureView(plain, 'signup')!.groupings.flows, [], 'a map loaded without flows has none');
+  assert.deepEqual(buildFeatureView({ ...map, flows: [] }, 'signup')!.groupings.flows, [], 'a map with no flows');
+  assert.deepEqual([...featureScopes(map, map.features[1].data)], ['feature:signup', 'surface:web', 'zone:auth', 'zone:db', 'flow:onboarding', 'role:member']);
 });
 
-test('flows - load reads .map/flows/*.yaml and skips files that do not parse', async () => {
+test('flows - core loads .map/flows/*.yaml with the map; a flow file that does not parse is a load error', async () => {
   const files: Record<string, string> = {
+    '.map/appmap.yaml': 'schema_version: 4\nname: bloc\n',
+    '.map/surfaces/web.yaml': 'id: web\ntitle: Web\nwhat: Web.\nreach: Open it.\n',
+    '.map/features/signup.yaml': 'id: signup\nsurface: web\ntitle: Sign up\nwhat: Make an account.\nreach: Open it.\nentry: [src]\n',
     '.map/flows/a.yaml': 'id: a\ntitle: A\nwhat: x\nsteps:\n  - feature: signup\n  - nope\n',
-    '.map/flows/broken.yaml': 'id: [',
-    '.map/flows/no-steps.yaml': 'id: n\ntitle: N\n',
     '.map/flows/notes.txt': 'not yaml',
   };
   const fs: VirtualFS = {
@@ -89,7 +89,12 @@ test('flows - load reads .map/flows/*.yaml and skips files that do not parse', a
     exists: async (p) => p in files,
     readDir: async (d) => Object.keys(files).filter((p) => p.startsWith(`${d}/`)).map((p) => p.slice(d.length + 1)),
   };
-  assert.deepEqual(await loadFlows(fs, '.map'), [{ id: 'a', title: 'A', what: 'x', steps: [{ feature: 'signup' }] }]);
-  const loaded = await loadMapWithFlows(fs, '.map');
-  assert.equal(loaded.flows.length, 1);
+  const loaded = await loadMap(fs, '.map');
+  assert.deepEqual(loaded.flows.map((f) => f.file), ['flows/a.yaml']);
+  assert.deepEqual(buildFlowView(loaded, 'a')!.steps.map((s) => s.id), ['signup'], 'a malformed step is skipped in the views');
+  assert.ok(validate(loaded).errors.some((e) => e.includes('flows/a.yaml [steps[1]]: expected { feature: <id> }')));
+
+  files['.map/flows/broken.yaml'] = 'id: [';
+  const broken = await loadMap(fs, '.map');
+  assert.ok(broken.errors.some((e) => e.file === 'flows/broken.yaml' && e.fatal));
 });

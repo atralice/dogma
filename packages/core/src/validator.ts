@@ -24,6 +24,7 @@ const FIELDS: Record<string, readonly string[]> = {
   surfaces: ['id', 'title', 'what', 'reach', 'entry', 'appears_in', 'audiences', 'owners', 'deprecated'],
   features: ['id', 'surface', 'title', 'what', 'reach', 'entry', 'zones', 'tests', 'appears_in', 'audiences', 'owners', 'deprecated'],
   zones: ['id', 'title', 'paths', 'deps', 'owners'],
+  flows: ['id', 'title', 'what', 'reach', 'steps', 'owners', 'deprecated'],
   decisions: ['uid', 'id', 'title', 'question', 'scope', 'assignee', 'answer', 'proposed', 'supersedes', 'follow_up'],
 };
 const V3_HINTS: Record<string, string> = {
@@ -138,6 +139,7 @@ export function validate(map: AppMap, options: ValidateOptions = {}): Validation
   const surfaceIds = collectIds(map.surfaces);
   const featureIds = collectIds(map.features);
   const zoneIds = collectIds(map.zones);
+  const flowIds = collectIds(map.flows);
 
   /** `surface:x`, `feature:x` or `zone:x` that exists; returns an error message or null. */
   const subjectError = (subject: unknown): string | null => {
@@ -145,6 +147,16 @@ export function validate(map: AppMap, options: ValidateOptions = {}): Validation
     if (!m) return `invalid subject "${String(subject)}", expected surface:<id>, feature:<id> or zone:<id>`;
     const ids = m[1] === 'surface' ? surfaceIds : m[1] === 'feature' ? featureIds : zoneIds;
     return ids.has(m[2]) ? null : `unknown ${m[1]} "${m[2]}"`;
+  };
+  /** A decision scope: a subject, `flow:x` for a flow, or `role:x` for an audience id. Control marks take subjects only. */
+  const scopeError = (scope: unknown): string | null => {
+    const m = typeof scope === 'string' ? scope.match(/^(flow|role):(.+)$/) : null;
+    if (!m) {
+      const e = subjectError(scope);
+      return e?.startsWith('invalid subject') ? `invalid scope "${String(scope)}", expected surface:<id>, feature:<id>, zone:<id>, flow:<id> or role:<id>` : e;
+    }
+    if (m[1] === 'flow') return flowIds.has(m[2]) ? null : `unknown flow "${m[2]}"`;
+    return audienceIds.has(m[2]) ? null : `unknown role "${m[2]}" (a role is an audience id from audiences in appmap.yaml)`;
   };
 
   for (const { file, data: s } of map.surfaces) {
@@ -197,6 +209,36 @@ export function validate(map: AppMap, options: ValidateOptions = {}): Validation
     checkOwners(file, z.owners);
   }
 
+  const featuresById = new Map(map.features.map(f => [f.data.id, f.data]));
+  for (const { file, data: flow } of map.flows) {
+    checkFields('flows', file, flow);
+    if (!isText(flow.title)) err(file, 'title', 'missing required field');
+    if (!isText(flow.what)) err(file, 'what', 'missing required field');
+    if (flow.deprecated !== undefined && typeof flow.deprecated !== 'boolean') err(file, 'deprecated', 'expected true or false');
+    if (!Array.isArray(flow.steps) || flow.steps.length === 0) {
+      err(file, 'steps', 'missing: list the features of the flow, in order');
+    } else {
+      const seen = new Set<string>();
+      flow.steps.forEach((step: unknown, i: number) => {
+        const field = `steps[${i}]`;
+        if (!step || typeof step !== 'object' || Array.isArray(step)) return err(file, field, 'expected { feature: <id> }');
+        const s = step as Record<string, unknown>;
+        for (const key of Object.keys(s)) if (key !== 'feature' && key !== 'optional') warn(file, `${field}.${key}`, 'unknown field');
+        if (s.optional !== undefined && typeof s.optional !== 'boolean') err(file, `${field}.optional`, 'expected true or false');
+        if (!isText(s.feature)) return err(file, `${field}.feature`, 'missing required field');
+        const id = s.feature as string;
+        const feature = featuresById.get(id);
+        if (!feature) err(file, `${field}.feature`, `unknown feature "${id}"`);
+        else if (feature.deprecated && flow.deprecated !== true) warn(file, `${field}.feature`, `feature "${id}" is deprecated: remove the step`);
+        if (seen.has(id)) warn(file, `${field}.feature`, `feature "${id}" is already a step of this flow`);
+        seen.add(id);
+      });
+    }
+    checkOwners(file, flow.owners);
+    checkSte(file, 'what', flow.what);
+    checkSte(file, 'reach', flow.reach);
+  }
+
   const control = map.control;
   // Only the global owner confirms app-wide decisions: the stakeholder, or the developer when there is none.
   const globalOwner = control.stakeholder ?? control.developer;
@@ -236,7 +278,7 @@ export function validate(map: AppMap, options: ValidateOptions = {}): Validation
     if (d.scope === 'global') {
       if (globalOwner && d.answer && d.answer.by !== globalOwner && d.answer.by !== 'jev') err(file, 'answer.by', `only the global owner (${globalOwner}) answers global decisions`);
     } else {
-      const e = d.scope === undefined ? 'missing required field' : subjectError(d.scope);
+      const e = d.scope === undefined ? 'missing required field' : scopeError(d.scope);
       if (e) err(file, 'scope', e === 'missing required field' ? e : `${e} (or use "global")`);
     }
     checkPerson(file, 'assignee', d.assignee, false);

@@ -1,0 +1,25 @@
+uid: e93dbba2-2c86-4266-968e-efa6a03ec96c
+id: D-36
+title: Flow and role decisions in a feature pack
+question:
+  type: choice
+  instructions: >-
+    A decision can now have the scope flow:<id> or role:<id>. Which of these decisions does `map pack <feature>` give
+    to an agent? The feature page and the Map page use the same rule.
+  criteria:
+    flows-and-roles: >-
+      The decisions on each flow that has the feature as a step, and on each role that sees the feature.
+    flows-only: >-
+      Only the decisions on the flows of the feature. Role decisions show only on the Decisions page and the role page.
+    none: >-
+      Neither. A flow or role decision shows only in `map pack flow:<id>`, on the Decisions page, and on the flow or
+      role page.
+scope: zone:core
+proposed:
+  value: flows-and-roles
+  by: claude
+  at: "2026-10-04"
+  why: >-
+    An agent that changes a feature must follow the rules of the flows and roles the feature is in, and the pack is the
+    place where an agent reads rules. A role decision can be in many packs. That is correct when the rule applies to
+    every feature the role sees.

@@ -22,6 +22,7 @@ const map: AppMap = {
     { id: 'billing', title: 'Billing', paths: ['src/billing/**'] },
     { id: 'admin', title: 'Admin', paths: ['src/admin/**'] },
   ]),
+  flows: [],
   decisions: [],
   control: { stakeholder: 'agos', critical: [mark('feature:invoices'), mark('zone:billing'), mark('zone:admin')] },
   tools: {},

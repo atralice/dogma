@@ -4,6 +4,7 @@ import type {
   Surface,
   Feature,
   Zone,
+  Flow,
   Decision,
   Control,
   ToolCatalog,
@@ -35,23 +36,24 @@ export async function loadMap(fs: VirtualFS, basePath: string = ''): Promise<App
     errors.push({ file: 'appmap.yaml', error: message(error), fatal: true });
   }
 
-  const empty = { surfaces: [], features: [], zones: [], decisions: [], control: {}, tools: {} };
+  const empty = { surfaces: [], features: [], zones: [], flows: [], decisions: [], control: {}, tools: {} };
   if (!config || typeof config !== 'object') {
     if (config !== null) errors.push({ file: 'appmap.yaml', error: 'expected a mapping', fatal: true });
     return { config: { schema_version: 0, name: '' }, ...empty, raw, errors };
   }
 
   // Missing directories and files read as empty. Everything loads in parallel; errors keep file order.
-  const [surfaces, features, zones, decisions, control, tools] = await Promise.all([
+  const [surfaces, features, zones, flows, decisions, control, tools] = await Promise.all([
     loadYamlDir<Surface>(fs, at('surfaces'), 'surfaces'),
     loadYamlDir<Feature>(fs, at('features'), 'features'),
     loadYamlDir<Zone>(fs, at('zones'), 'zones'),
+    loadYamlDir<Flow>(fs, at('flows'), 'flows'),
     // Decision files are named by uid, so a decision can be renumbered without renaming its file.
     loadYamlDir<Decision>(fs, at('decisions'), 'decisions', 'uid'),
     loadObjectFile<Control>(fs, at('control.yaml'), 'control.yaml'),
     loadObjectFile<ToolCatalog>(fs, at('tools.yaml'), 'tools.yaml'),
   ]);
-  for (const r of [surfaces, features, zones, decisions]) {
+  for (const r of [surfaces, features, zones, flows, decisions]) {
     errors.push(...r.errors);
     raw.push(...r.items);
   }
@@ -65,6 +67,7 @@ export async function loadMap(fs: VirtualFS, basePath: string = ''): Promise<App
     surfaces: surfaces.items,
     features: features.items,
     zones: zones.items,
+    flows: flows.items,
     decisions: decisions.items,
     control: control.value,
     tools: tools.value,

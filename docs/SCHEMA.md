@@ -24,7 +24,7 @@ The map stores no work status. A feature is present in the code, or it is deprec
   surfaces/<id>.yaml
   features/<id>.yaml
   zones/<id>.yaml
-  flows/<id>.yaml      # read by the web app and the CLI; core follows in #63 (D-30)
+  flows/<id>.yaml
   decisions/<id>.yaml
   control.yaml         # developer, stakeholder, critical marks, always-ask items
   tools.yaml           # tool catalog and proof config
@@ -96,7 +96,13 @@ steps:
   - feature: workout-day
 ```
 
-The core library does not load flows yet. D-30 answers that flows go into the core schema, with `flow:` and `role:` decision scopes; the code change is #63. Until it closes, `map validate` checks them in the CLI and the web app reads them, but `map pack`, `map check` and decision scopes do not know them. A decision cannot have `scope: flow:<id>` or `scope: role:<id>` yet. A feature listed twice in one flow is a warning; the views show it once, at its first step.
+Flows are part of the core schema (D-30). `loadMap` loads them like the other kinds, and `map validate` checks them: the required fields, the id and the file name, each step names a feature, the owners, credentials, and STE. A feature listed twice in one flow is a warning; the views show it once, at its first step. A step on a deprecated feature is a warning, and the views skip it.
+
+- `map pack flow:<id>` (or a bare id that is not a feature, surface or zone) prints the flow: its steps in order, the owners, control, e2e tests and decisions. A feature pack lists the flows of the feature, with its step.
+- `map pack` with no target lists the present flows and their steps.
+- `map check` names the flows of each file: the flows that have one of the file's features as a step. Flows give context only; they add no marks.
+- A flow has no critical marks of its own. Its control is the strictest mark of its present steps, so a flow that crosses a critical feature is critical. Control marks in `control.yaml` take surfaces, features and zones only.
+- A decision can have `scope: flow:<id>` or `scope: role:<id>`. A feature pack includes the decisions on its flows and on its roles.
 
 **Roles** are the `audiences` in `appmap.yaml`. The web app shows each grouping as a view of the Map (surfaces, flows, roles, apps; zones are the right lane in every view and the Implementation page), and each flow and role has its own page.
 
@@ -125,7 +131,7 @@ question:
   criteria:                                 # choice: option id → text; score: levels, lowest first; noul: optional text
     pr-branch: Committed on the pull request branch.
     gh-attach: In the pull request description, with screenshots attached by gh --attach.
-scope: global                               # global | surface:<id> | feature:<id> | zone:<id>
+scope: global                               # global | surface:<id> | feature:<id> | zone:<id> | flow:<id> | role:<id>
 assignee: antonio                           # optional; default: whoever decides the scope in control.yaml
 answer:                                     # absent while the question is open
   value: gh-attach                          # "yes"/"no", an option id, or a level (1-based)
@@ -144,7 +150,8 @@ follow_up: https://github.com/atralice/appmap/issues/27   # the ticket for the c
 - **Log:** a changed answer never edits the old decision. It is a new decision (next free D-number, same question and scope) with `supersedes` set to the old uid. Chains cannot fork or loop, and a successor's answer is not dated before its predecessor's. `reduceDecisions` folds the log to the head of each chain; `map decisions` lists open questions and answers; `map decisions D-6` shows a chain.
 - **People:** `answer.by` must be a person who is not an agent (or `jev`). An agent (`people[].agent: true`) may only set `proposed`. Only the global owner (the stakeholder, or the developer when there is none) answers `global` decisions.
 - **Follow-up:** when an answer needs a code change, the change is tracked work: a ticket (a GitHub issue, or the client's tracker) holds the decision id, the answer, what must change and how to check it. The decision stores only the ticket's URL in `follow_up`. Whether the code follows the answer comes from the ticket being open or closed, never from a stored status. Packs tell agents about the ticket, and the Decisions page shows its state when the GitHub App can read issues (Issues: read).
-- **Assignment:** an open question waits for `assignee`, or by default for whoever decides its scope: the stakeholder for areas they kept, the developer otherwise.
+- **Scope:** `global`, a surface, feature or zone, a flow (`flow:<id>`), or a role (`role:<id>`, an audience id from `appmap.yaml`). `map validate` reports a scope that names nothing.
+- **Assignment:** an open question waits for `assignee`, or by default for whoever decides its scope: the stakeholder for areas they kept, the developer otherwise. A flow's scope is decided like its steps. A role's scope is the developer's.
 
 ## control.yaml
 
@@ -168,7 +175,7 @@ always_ask:                   # the stakeholder's own items
 - A feature inherits the marks of its surface and its zones. The strictest call wins: `off-limits`, then `stakeholder`, then `developer`. Anything not marked is the developer's.
 - `decides: stakeholder` needs a `stakeholder`.
 - Three always-ask items are built in and can't be removed or redefined: `contradicts-decision`, `money`, `user-data`.
-- `map check <file>...` applies zone marks to files in the zone, and feature and surface marks to files under their `entry`. It answers `GO` (exit 0), `ASK` (exit 2) or `REFUSE` (exit 3). `map hook` gives the same answer to Claude Code as a permission decision (`ask` or `deny`).
+- `map check <file>...` applies zone marks to files in the zone, and feature and surface marks to files under their `entry`. It answers `GO` (exit 0), `ASK` (exit 2) or `REFUSE` (exit 3), and names the zones, features, surfaces and flows of each file. `map hook` gives the same answer to Claude Code as a permission decision (`ask` or `deny`).
 
 ## tools.yaml
 
@@ -198,7 +205,7 @@ proof:
 
 `map validate` reports errors (exit 1) and warnings (exit 0):
 
-- **Errors:** missing required fields, wrong enum values, unknown references (surface, zone, person, scope, subject, tool), duplicate ids, an id that does not match its file name, malformed YAML, drift (an `entry` that does not exist, or a zone glob that matches no file), invalid control records, and **any value in any map file that looks like a credential** (known token prefixes, private keys, JWTs, URLs with passwords, `password: …` assignments, long random-looking strings).
+- **Errors:** missing required fields, wrong enum values, unknown references (surface, zone, flow step, person, scope, subject, tool), duplicate ids, an id that does not match its file name, malformed YAML, drift (an `entry` that does not exist, or a zone glob that matches no file), invalid control records, and **any value in any map file that looks like a credential** (known token prefixes, private keys, JWTs, URLs with passwords, `password: …` assignments, long random-looking strings).
 - **Warnings:** unknown fields (with a hint for v3 fields such as `status` and `kind`), a surface with no `reach`, a description longer than 160 characters, no control recorded yet, a critical area with no owner, a critical area with no e2e tests, and STE sentence length (more than 25 words).
 
 Pointer and drift checks need the repo's file list. The CLI reads it with `git ls-files`, or walks the disk outside git. The web app has no file list and skips these checks.

@@ -29,7 +29,7 @@ Usage:
   map --version                      Show version
 
 Targets:
-  feature:<id>, surface:<id>, zone:<id>, or a bare id (feature, then surface, then zone)
+  feature:<id>, surface:<id>, zone:<id>, flow:<id>, or a bare id (feature, then surface, then zone, then flow)
 
 Run without installing:
   ${DEFAULT_CLI} <command>

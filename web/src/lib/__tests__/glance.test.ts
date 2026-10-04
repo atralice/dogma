@@ -28,6 +28,7 @@ const makeMap = (partial: Partial<AppMap> = {}): AppMap => ({
   surfaces: [],
   features: [],
   zones: [],
+  flows: [],
   decisions: [],
   control: {},
   tools: {},
@@ -326,8 +327,25 @@ describe('buildDecisionsView', () => {
     assert.deepStrictEqual(view.groups.apps.map(g => g.title), ['Whole app', 'Web app', 'Code: API Service']);
     assert.deepStrictEqual(view.groups.roles.map(g => g.title), ['Whole app', 'Trainers', 'Code: API Service']);
     assert.deepStrictEqual(view.groups.flows.map(g => g.title), ['Whole app', 'In no flow', 'Code: API Service']);
-    const inFlow = buildDecisionsView({ ...map, flows: [{ id: 'pay', title: 'Pay', what: 'x', steps: [{ feature: '1' }] }] } as typeof map);
+    const inFlow = buildDecisionsView({ ...map, flows: files('flows', [{ id: 'pay', title: 'Pay', what: 'x', steps: [{ feature: '1' }] }]) });
     assert.deepStrictEqual(inFlow.groups.flows.map(g => [g.key, g.title]), [['global', 'Whole app'], ['flow:pay', 'Pay'], ['zone:api', 'Code: API Service']]);
+
+    // Decisions about a flow or a role (D-30).
+    const scoped = { ...map, flows: files('flows', [{ id: 'pay', title: 'Pay', what: 'x', steps: [{ feature: '1' }] }]), decisions: files('decisions', [dq(4, 'flow:pay'), dq(5, 'role:trainer')]) };
+    const sv = buildDecisionsView(scoped);
+    assert.deepStrictEqual(sv.all.map(d => d.scopeTitle), ['Flow: Pay', 'Role: Trainers']);
+    const sids = (uids: string[]) => uids.map(uid => sv.all.find(d => d.uid === uid)!.id);
+    const of = (view: keyof typeof sv.groups) => sv.groups[view].map(g => [g.key, g.title, g.kind, sids(g.uids)]);
+    assert.deepStrictEqual(of('surfaces'), [['flow:pay', 'Flow: Pay', 'flow', ['D-4']], ['role:trainer', 'Role: Trainers', 'role', ['D-5']]]);
+    assert.deepStrictEqual(of('flows'), [['flow:pay', 'Pay', 'flow', ['D-4', 'D-5']]], 'trainers see feature 1, a step of Pay');
+    assert.deepStrictEqual(of('roles'), [['role:trainer', 'Trainers', 'role', ['D-4', 'D-5']]]);
+    assert.deepStrictEqual(of('apps'), [['app:web', 'Web app', 'app', ['D-4', 'D-5']]]);
+    // A flow decision waits for the stakeholder when a step is critical (feature 1 is); a role decision waits for the developer.
+    assert.deepStrictEqual(sv.all.map(d => d.assignee?.name), ['Agos', 'Toni']);
+
+    // The feature page lists them under "Its flows" and "Its roles".
+    const fv = buildFeatureView(scoped, '1')!;
+    assert.deepStrictEqual(fv.decisions.map(d => [d.id, d.level]), [['D-4', 'flow'], ['D-5', 'role']]);
   });
 
   test('a follow-up ticket shows as a link, and its state comes from GitHub', () => {

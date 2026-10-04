@@ -1,5 +1,6 @@
-import type { AlwaysAskItem, AppMap, CriticalMark, Decider, Feature, Label, Person, Surface, Zone } from './types.js';
+import type { AlwaysAskItem, AppMap, CriticalMark, Decider, Feature, Flow, Label, Person, Surface, Zone } from './types.js';
 import { entryHas, zoneHas } from './paths.js';
+import { flowFeatures, flowsOf } from './flows.js';
 
 /** Always on. The stakeholder can add items but can't remove these. */
 export const DEFAULT_ALWAYS_ASK: readonly AlwaysAskItem[] = [
@@ -69,19 +70,26 @@ export function strictest(marks: readonly CriticalMark[]): EffectiveControl {
 const marksFor = (map: AppMap, subjects: ReadonlySet<string>) =>
   (map.control.critical ?? []).filter(m => subjects.has(m.subject));
 
+/** The feature, its surface and its zones: the subjects whose marks apply to a feature. */
+function featureSubjects(feature: Feature): string[] {
+  return [`feature:${feature.id}`, `surface:${feature.surface}`, ...(feature.zones ?? []).map(z => `zone:${z}`)];
+}
+
 /**
- * Control for a part or zone. A feature inherits marks from its surface and its zones.
- * Unknown subjects read as not critical.
+ * Control for a part, zone or flow. A feature inherits marks from its surface and its zones.
+ * A flow has no marks of its own: it inherits the marks of its present steps, so a flow that crosses a critical
+ * feature is critical. Roles and unknown subjects read as not critical.
  */
 export function controlFor(map: AppMap, subject: string): EffectiveControl {
   const subjects = new Set([subject]);
   const [kind, id] = subject.split(':', 2);
   if (kind === 'feature') {
     const feature = map.features.find(f => f.data.id === id)?.data;
-    if (feature) {
-      subjects.add(`surface:${feature.surface}`);
-      for (const z of feature.zones ?? []) subjects.add(`zone:${z}`);
-    }
+    if (feature) for (const s of featureSubjects(feature)) subjects.add(s);
+  }
+  if (kind === 'flow') {
+    const flow = map.flows.find(f => f.data.id === id)?.data;
+    if (flow) for (const { feature } of flowFeatures(map, flow)) for (const s of featureSubjects(feature)) subjects.add(s);
   }
   return strictest(marksFor(map, subjects));
 }
@@ -93,6 +101,8 @@ export interface FileCheck {
   zones: Zone[];
   features: Feature[];
   surfaces: Surface[];
+  /** Present flows that have one of `features` as a step. They give context; they add no marks. */
+  flows: Flow[];
   control: EffectiveControl;
 }
 
@@ -113,6 +123,7 @@ export function checkFiles(map: AppMap, files: readonly string[]): CheckResult {
   const zones = map.zones.map(z => z.data);
   const features = map.features.map(f => f.data);
   const surfaces = map.surfaces.map(s => s.data);
+  const flows = flowsOf(map);
 
   const checks = files.map((file): FileCheck => {
     const inZones = zones.filter(z => zoneHas(z, file));
@@ -124,7 +135,9 @@ export function checkFiles(map: AppMap, files: readonly string[]): CheckResult {
       ...inFeatures.map(f => `feature:${f.id}`),
       ...inSurfaces.map(s => `surface:${s.id}`),
     ]);
-    return { file, zones: inZones, features: inFeatures, surfaces: inSurfaces, control: strictest(marksFor(map, subjects)) };
+    const featureIds = new Set(inFeatures.map(f => f.id));
+    const inFlows = flows.filter(flow => flowFeatures(map, flow).some(s => featureIds.has(s.feature.id)));
+    return { file, zones: inZones, features: inFeatures, surfaces: inSurfaces, flows: inFlows, control: strictest(marksFor(map, subjects)) };
   });
 
   const worst = strictest(checks.flatMap(c => c.control.marks)).decides;

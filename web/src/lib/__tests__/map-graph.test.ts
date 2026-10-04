@@ -2,7 +2,6 @@ import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
 import type { AppMap, Decision } from '@appmap/core';
 import { buildMapGraph, buildMapGraphs, relatedKeys, NODE_HEIGHT } from '../map-graph';
-import type { MapWithFlows } from '../flows';
 
 const file = <T,>(data: T) => ({ file: 'x.yaml', data });
 const uid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -39,6 +38,7 @@ const map: AppMap = {
     file({ id: 'billing', title: 'Billing', paths: ['src/lib/billing/**'] }),
     file({ id: 'workouts', title: 'Workouts', paths: ['src/lib/workouts/**'] }),
   ],
+  flows: [],
   decisions: [
     file(dq(2, 'zone:billing', { supersedes: uid(1), answer: { value: 'yes', by: 'agos', at: '2026-10-05' } })),
     file(dq(3, 'global', { answer: { value: 'yes', by: 'agos', at: '2026-10-05' } })),
@@ -138,11 +138,11 @@ test('map graph - the roles view (audiences) puts features with no audience unde
 });
 
 /** The same map with a flow that crosses both surfaces, in an order that is not by title. */
-const withFlows: MapWithFlows = {
+const withFlows: AppMap = {
   ...map,
   flows: [
-    { id: 'first-week', title: 'First week', what: 'A new athlete trains.', steps: [{ feature: 'roster' }, { feature: 'day' }, { feature: 'old' }, { feature: 'payments', optional: true }] },
-    { id: 'gone', title: 'Gone', what: 'Removed.', steps: [{ feature: 'day' }], deprecated: true },
+    file({ id: 'first-week', title: 'First week', what: 'A new athlete trains.', steps: [{ feature: 'roster' }, { feature: 'day' }, { feature: 'old' }, { feature: 'payments', optional: true }] }),
+    file({ id: 'gone', title: 'Gone', what: 'Removed.', steps: [{ feature: 'day' }], deprecated: true }),
   ],
 };
 
@@ -159,7 +159,7 @@ test('map graph - the flows view groups features in step order, and links each f
 });
 
 test('map graph - the flows view puts features in no flow under "In no flow"; a map with no flows has only that group', () => {
-  const only = { ...withFlows, flows: [{ id: 'f', title: 'F', what: 'x', steps: [{ feature: 'day' }] }] };
+  const only = { ...withFlows, flows: [file({ id: 'f', title: 'F', what: 'x', steps: [{ feature: 'day' }] })] };
   const g = buildMapGraph(only, 'flows');
   const rest = g.nodes.find((n) => n.key === 'flow:not-set')!;
   assert.equal(rest.title, 'In no flow');

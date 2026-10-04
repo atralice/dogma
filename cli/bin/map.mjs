@@ -4902,22 +4902,23 @@ async function loadMap(fs, basePath = "") {
   } catch (error) {
     errors.push({ file: "appmap.yaml", error: message(error), fatal: true });
   }
-  const empty = { surfaces: [], features: [], zones: [], decisions: [], control: {}, tools: {} };
+  const empty = { surfaces: [], features: [], zones: [], flows: [], decisions: [], control: {}, tools: {} };
   if (!config || typeof config !== "object") {
     if (config !== null)
       errors.push({ file: "appmap.yaml", error: "expected a mapping", fatal: true });
     return { config: { schema_version: 0, name: "" }, ...empty, raw, errors };
   }
-  const [surfaces, features, zones, decisions2, control, tools] = await Promise.all([
+  const [surfaces, features, zones, flows, decisions2, control, tools] = await Promise.all([
     loadYamlDir(fs, at("surfaces"), "surfaces"),
     loadYamlDir(fs, at("features"), "features"),
     loadYamlDir(fs, at("zones"), "zones"),
+    loadYamlDir(fs, at("flows"), "flows"),
     // Decision files are named by uid, so a decision can be renumbered without renaming its file.
     loadYamlDir(fs, at("decisions"), "decisions", "uid"),
     loadObjectFile(fs, at("control.yaml"), "control.yaml"),
     loadObjectFile(fs, at("tools.yaml"), "tools.yaml")
   ]);
-  for (const r of [surfaces, features, zones, decisions2]) {
+  for (const r of [surfaces, features, zones, flows, decisions2]) {
     errors.push(...r.errors);
     raw.push(...r.items);
   }
@@ -4931,6 +4932,7 @@ async function loadMap(fs, basePath = "") {
     surfaces: surfaces.items,
     features: features.items,
     zones: zones.items,
+    flows: flows.items,
     decisions: decisions2.items,
     control: control.value,
     tools: tools.value,
@@ -5071,6 +5073,105 @@ function steWarnings(text) {
   return sentences(text).map((s) => ({ s, words: s.split(/\s+/).filter((w) => /\w/.test(w)).length })).filter(({ words }) => words > STE_MAX_WORDS).map(({ s, words }) => `sentence has ${words} words (STE limit is ${STE_MAX_WORDS}): "${s.slice(0, 50)}\u2026"`);
 }
 
+// ../packages/core/dist/coverage.js
+var presentSurfaces = (map2) => new Set(map2.surfaces.filter((s) => !s.data.deprecated).map((s) => s.data.id));
+function presentFeatures(map2) {
+  const surfaces = presentSurfaces(map2);
+  return map2.features.map((f) => f.data).filter((f) => !f.deprecated && surfaces.has(f.surface));
+}
+function isPresent(map2, subject) {
+  const [kind, id] = subject.split(":", 2);
+  if (kind === "feature")
+    return presentFeatures(map2).some((f) => f.id === id);
+  if (kind === "surface")
+    return presentSurfaces(map2).has(id);
+  return kind === "zone" && map2.zones.some((z) => z.data.id === id);
+}
+var testsOf = (f) => Array.isArray(f.tests) ? f.tests.filter((t) => typeof t === "string") : [];
+function coverageFor(map2, subject) {
+  const [kind, id] = subject.split(":", 2);
+  const features = kind === "feature" ? presentFeatures(map2).filter((f) => f.id === id) : kind === "surface" ? presentFeatures(map2).filter((f) => f.surface === id) : kind === "zone" ? presentFeatures(map2).filter((f) => f.zones?.includes(id)) : kind === "flow" ? scopeFeatures(map2, subject) : [];
+  const tests = [...new Set(features.flatMap(testsOf))];
+  return { tests, features: features.length, covered: features.filter((f) => testsOf(f).length > 0).length };
+}
+var isCovered = (c) => c.covered > 0;
+function coverageLine(c, kind) {
+  if (kind === "feature")
+    return c.tests.length ? c.tests.join(", ") : "none";
+  if (c.features === 0)
+    return "none (no features)";
+  return c.covered ? `${c.covered} of ${c.features} features` : `none (0 of ${c.features} features)`;
+}
+function isGap(map2, subject) {
+  return (map2.control.critical ?? []).some((m) => m?.subject === subject) && isPresent(map2, subject) && !isCovered(coverageFor(map2, subject));
+}
+function coverageGaps(map2) {
+  const subjects = [...new Set((map2.control.critical ?? []).map((m) => m?.subject).filter((s) => typeof s === "string"))];
+  return subjects.filter((s) => isGap(map2, s));
+}
+
+// ../packages/core/dist/flows.js
+function flowsOf(map2) {
+  return map2.flows.map((f) => f.data).filter((f) => !f.deprecated && typeof f.title === "string").sort((a, b) => a.title.localeCompare(b.title));
+}
+var presentCache = /* @__PURE__ */ new WeakMap();
+function presentById(map2) {
+  let present = presentCache.get(map2);
+  if (!present) {
+    present = new Map(presentFeatures(map2).map((f) => [f.id, f]));
+    presentCache.set(map2, present);
+  }
+  return present;
+}
+function flowFeatures(map2, flow) {
+  const present = presentById(map2);
+  const seen = /* @__PURE__ */ new Set();
+  const steps = Array.isArray(flow.steps) ? flow.steps : [];
+  return steps.flatMap((s) => {
+    const id = s && typeof s === "object" ? s.feature : void 0;
+    if (typeof id !== "string" || !present.has(id) || seen.has(id))
+      return [];
+    seen.add(id);
+    return [{ feature: present.get(id), optional: s.optional === true }];
+  });
+}
+function featureFlows(map2, featureId) {
+  return flowsOf(map2).flatMap((flow) => {
+    const steps = flowFeatures(map2, flow);
+    const i = steps.findIndex((s) => s.feature.id === featureId);
+    return i === -1 ? [] : [{ id: flow.id, title: flow.title, step: i + 1, steps: steps.length, optional: steps[i].optional }];
+  });
+}
+function roleFeatures(map2, roleId) {
+  return [...presentById(map2).values()].filter((f) => labelsFor(map2, f, "audiences").some((l) => l.id === roleId)).sort((a, b) => a.title.localeCompare(b.title));
+}
+function scopeFeatures(map2, scope) {
+  const [kind, id] = scope.split(":", 2);
+  const present = [...presentById(map2).values()];
+  if (kind === "feature")
+    return present.filter((f) => f.id === id);
+  if (kind === "surface")
+    return present.filter((f) => f.surface === id);
+  if (kind === "zone")
+    return present.filter((f) => f.zones?.includes(id));
+  if (kind === "flow") {
+    const flow = map2.flows.find((f) => f.data.id === id)?.data;
+    return flow ? flowFeatures(map2, flow).map((s) => s.feature) : [];
+  }
+  if (kind === "role")
+    return roleFeatures(map2, id);
+  return [];
+}
+function subjectTitle(map2, subject) {
+  if (subject === "global")
+    return "Whole app";
+  const [kind, id] = subject.split(":", 2);
+  if (kind === "role")
+    return map2.config.audiences?.find((a) => a.id === id)?.title ?? id;
+  const items = kind === "feature" ? map2.features : kind === "surface" ? map2.surfaces : kind === "zone" ? map2.zones : kind === "flow" ? map2.flows : [];
+  return items.find((i) => i.data.id === id)?.data.title ?? id ?? subject;
+}
+
 // ../packages/core/dist/control.js
 var DEFAULT_ALWAYS_ASK = [
   { id: "contradicts-decision", text: "The change contradicts a recorded decision.", default: true },
@@ -5110,16 +5211,24 @@ function strictest(marks) {
   return { critical: sorted.length > 0, decides: sorted[0]?.decides ?? "developer", marks: sorted };
 }
 var marksFor = (map2, subjects) => (map2.control.critical ?? []).filter((m) => subjects.has(m.subject));
+function featureSubjects(feature) {
+  return [`feature:${feature.id}`, `surface:${feature.surface}`, ...(feature.zones ?? []).map((z) => `zone:${z}`)];
+}
 function controlFor(map2, subject) {
   const subjects = /* @__PURE__ */ new Set([subject]);
   const [kind, id] = subject.split(":", 2);
   if (kind === "feature") {
     const feature = map2.features.find((f) => f.data.id === id)?.data;
-    if (feature) {
-      subjects.add(`surface:${feature.surface}`);
-      for (const z of feature.zones ?? [])
-        subjects.add(`zone:${z}`);
-    }
+    if (feature)
+      for (const s of featureSubjects(feature))
+        subjects.add(s);
+  }
+  if (kind === "flow") {
+    const flow = map2.flows.find((f) => f.data.id === id)?.data;
+    if (flow)
+      for (const { feature } of flowFeatures(map2, flow))
+        for (const s of featureSubjects(feature))
+          subjects.add(s);
   }
   return strictest(marksFor(map2, subjects));
 }
@@ -5127,6 +5236,7 @@ function checkFiles(map2, files) {
   const zones = map2.zones.map((z) => z.data);
   const features = map2.features.map((f) => f.data);
   const surfaces = map2.surfaces.map((s) => s.data);
+  const flows = flowsOf(map2);
   const checks = files.map((file) => {
     const inZones = zones.filter((z) => zoneHas(z, file));
     const inFeatures = features.filter((f) => entryHas(f, file));
@@ -5137,49 +5247,14 @@ function checkFiles(map2, files) {
       ...inFeatures.map((f) => `feature:${f.id}`),
       ...inSurfaces.map((s) => `surface:${s.id}`)
     ]);
-    return { file, zones: inZones, features: inFeatures, surfaces: inSurfaces, control: strictest(marksFor(map2, subjects)) };
+    const featureIds = new Set(inFeatures.map((f) => f.id));
+    const inFlows = flows.filter((flow) => flowFeatures(map2, flow).some((s) => featureIds.has(s.feature.id)));
+    return { file, zones: inZones, features: inFeatures, surfaces: inSurfaces, flows: inFlows, control: strictest(marksFor(map2, subjects)) };
   });
   const worst = strictest(checks.flatMap((c) => c.control.marks)).decides;
   const verdict = worst === "off-limits" ? "refuse" : worst === "stakeholder" ? "ask" : "go";
   const unmapped = checks.filter((c) => c.zones.length === 0 && c.features.length === 0 && c.surfaces.length === 0).map((c) => c.file);
   return { verdict, files: checks, unmapped, alwaysAsk: alwaysAsk(map2) };
-}
-
-// ../packages/core/dist/coverage.js
-var presentSurfaces = (map2) => new Set(map2.surfaces.filter((s) => !s.data.deprecated).map((s) => s.data.id));
-function presentFeatures(map2) {
-  const surfaces = presentSurfaces(map2);
-  return map2.features.map((f) => f.data).filter((f) => !f.deprecated && surfaces.has(f.surface));
-}
-function isPresent(map2, subject) {
-  const [kind, id] = subject.split(":", 2);
-  if (kind === "feature")
-    return presentFeatures(map2).some((f) => f.id === id);
-  if (kind === "surface")
-    return presentSurfaces(map2).has(id);
-  return kind === "zone" && map2.zones.some((z) => z.data.id === id);
-}
-var testsOf = (f) => Array.isArray(f.tests) ? f.tests.filter((t) => typeof t === "string") : [];
-function coverageFor(map2, subject) {
-  const [kind, id] = subject.split(":", 2);
-  const features = kind === "feature" ? presentFeatures(map2).filter((f) => f.id === id) : kind === "surface" ? presentFeatures(map2).filter((f) => f.surface === id) : kind === "zone" ? presentFeatures(map2).filter((f) => f.zones?.includes(id)) : [];
-  const tests = [...new Set(features.flatMap(testsOf))];
-  return { tests, features: features.length, covered: features.filter((f) => testsOf(f).length > 0).length };
-}
-var isCovered = (c) => c.covered > 0;
-function coverageLine(c, kind) {
-  if (kind === "feature")
-    return c.tests.length ? c.tests.join(", ") : "none";
-  if (c.features === 0)
-    return "none (no features)";
-  return c.covered ? `${c.covered} of ${c.features} features` : `none (0 of ${c.features} features)`;
-}
-function isGap(map2, subject) {
-  return (map2.control.critical ?? []).some((m) => m?.subject === subject) && isPresent(map2, subject) && !isCovered(coverageFor(map2, subject));
-}
-function coverageGaps(map2) {
-  const subjects = [...new Set((map2.control.critical ?? []).map((m) => m?.subject).filter((s) => typeof s === "string"))];
-  return subjects.filter((s) => isGap(map2, s));
 }
 
 // ../packages/core/dist/decisions.js
@@ -5300,6 +5375,7 @@ var FIELDS = {
   surfaces: ["id", "title", "what", "reach", "entry", "appears_in", "audiences", "owners", "deprecated"],
   features: ["id", "surface", "title", "what", "reach", "entry", "zones", "tests", "appears_in", "audiences", "owners", "deprecated"],
   zones: ["id", "title", "paths", "deps", "owners"],
+  flows: ["id", "title", "what", "reach", "steps", "owners", "deprecated"],
   decisions: ["uid", "id", "title", "question", "scope", "assignee", "answer", "proposed", "supersedes", "follow_up"]
 };
 var V3_HINTS = {
@@ -5433,12 +5509,23 @@ function validate(map2, options = {}) {
   const surfaceIds = collectIds(map2.surfaces);
   const featureIds = collectIds(map2.features);
   const zoneIds = collectIds(map2.zones);
+  const flowIds = collectIds(map2.flows);
   const subjectError = (subject) => {
     const m = typeof subject === "string" ? subject.match(/^(surface|feature|zone):(.+)$/) : null;
     if (!m)
       return `invalid subject "${String(subject)}", expected surface:<id>, feature:<id> or zone:<id>`;
     const ids = m[1] === "surface" ? surfaceIds : m[1] === "feature" ? featureIds : zoneIds;
     return ids.has(m[2]) ? null : `unknown ${m[1]} "${m[2]}"`;
+  };
+  const scopeError = (scope) => {
+    const m = typeof scope === "string" ? scope.match(/^(flow|role):(.+)$/) : null;
+    if (!m) {
+      const e = subjectError(scope);
+      return e?.startsWith("invalid subject") ? `invalid scope "${String(scope)}", expected surface:<id>, feature:<id>, zone:<id>, flow:<id> or role:<id>` : e;
+    }
+    if (m[1] === "flow")
+      return flowIds.has(m[2]) ? null : `unknown flow "${m[2]}"`;
+    return audienceIds.has(m[2]) ? null : `unknown role "${m[2]}" (a role is an audience id from audiences in appmap.yaml)`;
   };
   for (const { file, data: s } of map2.surfaces) {
     checkFields("surfaces", file, s);
@@ -5507,6 +5594,46 @@ function validate(map2, options = {}) {
     }
     checkOwners(file, z.owners);
   }
+  const featuresById = new Map(map2.features.map((f) => [f.data.id, f.data]));
+  for (const { file, data: flow } of map2.flows) {
+    checkFields("flows", file, flow);
+    if (!isText(flow.title))
+      err(file, "title", "missing required field");
+    if (!isText(flow.what))
+      err(file, "what", "missing required field");
+    if (flow.deprecated !== void 0 && typeof flow.deprecated !== "boolean")
+      err(file, "deprecated", "expected true or false");
+    if (!Array.isArray(flow.steps) || flow.steps.length === 0) {
+      err(file, "steps", "missing: list the features of the flow, in order");
+    } else {
+      const seen = /* @__PURE__ */ new Set();
+      flow.steps.forEach((step2, i) => {
+        const field = `steps[${i}]`;
+        if (!step2 || typeof step2 !== "object" || Array.isArray(step2))
+          return err(file, field, "expected { feature: <id> }");
+        const s = step2;
+        for (const key of Object.keys(s))
+          if (key !== "feature" && key !== "optional")
+            warn(file, `${field}.${key}`, "unknown field");
+        if (s.optional !== void 0 && typeof s.optional !== "boolean")
+          err(file, `${field}.optional`, "expected true or false");
+        if (!isText(s.feature))
+          return err(file, `${field}.feature`, "missing required field");
+        const id = s.feature;
+        const feature = featuresById.get(id);
+        if (!feature)
+          err(file, `${field}.feature`, `unknown feature "${id}"`);
+        else if (feature.deprecated && flow.deprecated !== true)
+          warn(file, `${field}.feature`, `feature "${id}" is deprecated: remove the step`);
+        if (seen.has(id))
+          warn(file, `${field}.feature`, `feature "${id}" is already a step of this flow`);
+        seen.add(id);
+      });
+    }
+    checkOwners(file, flow.owners);
+    checkSte(file, "what", flow.what);
+    checkSte(file, "reach", flow.reach);
+  }
   const control = map2.control;
   const globalOwner = control.stakeholder ?? control.developer;
   const decisionsByUid = /* @__PURE__ */ new Map();
@@ -5558,7 +5685,7 @@ function validate(map2, options = {}) {
       if (globalOwner && d.answer && d.answer.by !== globalOwner && d.answer.by !== "jev")
         err(file, "answer.by", `only the global owner (${globalOwner}) answers global decisions`);
     } else {
-      const e = d.scope === void 0 ? "missing required field" : subjectError(d.scope);
+      const e = d.scope === void 0 ? "missing required field" : scopeError(d.scope);
       if (e)
         err(file, "scope", e === "missing required field" ? e : `${e} (or use "global")`);
     }
@@ -5763,11 +5890,11 @@ function base(map2, subject, related) {
   };
 }
 function resolveSubject(map2, input) {
-  const has = (kind2, id) => (kind2 === "feature" ? map2.features : kind2 === "surface" ? map2.surfaces : kind2 === "zone" ? map2.zones : []).some((i2) => i2.data.id === id);
+  const has = (kind2, id) => (kind2 === "feature" ? map2.features : kind2 === "surface" ? map2.surfaces : kind2 === "zone" ? map2.zones : kind2 === "flow" ? map2.flows : []).some((i2) => i2.data.id === id);
   const i = input.indexOf(":");
   if (i !== -1)
     return has(input.slice(0, i), input.slice(i + 1)) ? input : null;
-  const kind = ["feature", "surface", "zone"].find((k) => has(k, input));
+  const kind = ["feature", "surface", "zone", "flow"].find((k) => has(k, input));
   return kind ? `${kind}:${input}` : null;
 }
 function pack(map2, target) {
@@ -5783,15 +5910,29 @@ function pack(map2, target) {
   const [kind, id] = subject.split(":", 2);
   if (kind === "feature") {
     const feature = map2.features.find((f) => f.data.id === id).data;
-    const related2 = /* @__PURE__ */ new Set([subject, `surface:${feature.surface}`, ...(feature.zones ?? []).map((z) => `zone:${z}`)]);
+    const flows = featureFlows(map2, id);
+    const related2 = /* @__PURE__ */ new Set([
+      subject,
+      `surface:${feature.surface}`,
+      ...(feature.zones ?? []).map((z) => `zone:${z}`),
+      ...flows.map((f) => `flow:${f.id}`),
+      ...labelsFor(map2, feature, "audiences").map((l) => `role:${l.id}`)
+    ]);
     return {
       type: "feature",
       ...base(map2, subject, related2),
       feature,
       surface: map2.surfaces.find((s) => s.data.id === feature.surface)?.data,
       zones: map2.zones.map((z) => z.data).filter((z) => feature.zones?.includes(z.id)),
+      flows,
       owners: people(map2, feature.owners)
     };
+  }
+  if (kind === "flow") {
+    const flow = map2.flows.find((f) => f.data.id === id).data;
+    const steps = flowFeatures(map2, flow).map((s) => ({ ...s, critical: controlFor(map2, `feature:${s.feature.id}`).critical }));
+    const related2 = /* @__PURE__ */ new Set([subject, ...steps.map((s) => `feature:${s.feature.id}`)]);
+    return { type: "flow", ...base(map2, subject, related2), flow, steps, owners: people(map2, flow.owners) };
   }
   if (kind === "surface") {
     const surface = map2.surfaces.find((s) => s.data.id === id).data;
@@ -5823,6 +5964,7 @@ function index(map2) {
       })
     })),
     zones: map2.zones.map((z) => ({ zone: z.data, critical: critical(`zone:${z.data.id}`) })),
+    flows: flowsOf(map2).map((flow) => ({ flow, critical: critical(`flow:${flow.id}`), steps: flowFeatures(map2, flow).map((s) => s.feature.id) })),
     alwaysAsk: alwaysAsk(map2),
     missingTools: (map2.tools.tools ?? []).filter((t) => t.status !== "granted"),
     decisionCount: reduceMapDecisions(map2).current.length,
@@ -5885,6 +6027,21 @@ function formatPack(map2, pack3) {
       lines.push(`Appears in: ${apps.map((l) => l.title).join(", ")}`);
     if (audiences.length)
       lines.push(`Seen by: ${audiences.map((l) => l.title).join(", ")}`);
+    if (pack3.flows.length) {
+      lines.push(`Flows: ${pack3.flows.map((x) => `${x.title} (flow:${x.id}, step ${x.step} of ${x.steps}${x.optional ? ", optional" : ""})`).join("; ")}`);
+    }
+  } else if (pack3.type === "flow") {
+    const f = pack3.flow;
+    lines.push(`# ${f.title} (flow:${f.id})${f.deprecated ? " [deprecated]" : ""}`);
+    lines.push(f.what.trim());
+    lines.push(`Reach: ${f.reach ?? "not recorded"}`);
+    lines.push("Steps, in order:");
+    pack3.steps.forEach((s, i) => {
+      const tags = [s.optional && "optional", s.critical && "critical"].filter(Boolean).map((t) => ` [${t}]`).join("");
+      lines.push(`${i + 1}. ${s.feature.id}: ${s.feature.title}${tags}. Reach: ${s.feature.reach ?? "not recorded"}`);
+    });
+    if (pack3.steps.length === 0)
+      lines.push("none: no step is a present feature");
   } else if (pack3.type === "surface") {
     const s = pack3.surface;
     lines.push(`# ${s.title} (surface:${s.id})${s.deprecated ? " [deprecated]" : ""}`);
@@ -5933,6 +6090,11 @@ function formatIndex(map2, idx) {
   lines.push("", "## Zones");
   for (const { zone, critical } of idx.zones)
     lines.push(`- ${zone.id}: ${zone.title}${mark(critical)} (${zone.paths.join(", ")})`);
+  if (idx.flows.length) {
+    lines.push("", "## Flows", "Paths a user follows to a goal. Run `map pack flow:<id>` for one flow.");
+    for (const { flow, critical, steps } of idx.flows)
+      lines.push(`- ${flow.id}: ${flow.title}${mark(critical)}. Steps: ${steps.join(", ") || "none"}`);
+  }
   lines.push("", ...alwaysAskSection(map2, idx.alwaysAsk));
   if (idx.missingTools.length)
     lines.push("", `Missing tools: ${idx.missingTools.map((t) => t.name).join(", ")}`);
@@ -5954,7 +6116,8 @@ function formatCheck(map2, result) {
     const where = [
       ...c.zones.map((z) => `zone ${z.id}`),
       ...c.features.map((f) => `feature ${f.id}`),
-      ...c.surfaces.map((s) => `surface ${s.id}`)
+      ...c.surfaces.map((s) => `surface ${s.id}`),
+      ...c.flows.map((f) => `flow ${f.id}`)
     ];
     const status = c.control.critical ? `critical, ${deciderLabel(map2, c.control.decides)}` : "not critical";
     lines.push(`- ${c.file}: ${where.length ? `${where.join(", ")}. ${status}` : "not mapped yet"}`);
@@ -6032,11 +6195,7 @@ function proofTemplate(map2, targets, commit) {
       throw new Error(`Not found: ${t}. Run \`map pack\` with no target to list parts and zones.`);
     return s;
   });
-  const title = (subject) => {
-    const [kind, id] = subject.split(":", 2);
-    const items = kind === "feature" ? map2.features : kind === "surface" ? map2.surfaces : map2.zones;
-    return `${items.find((i) => i.data.id === id)?.data.title ?? id} (${subject})`;
-  };
+  const title = (subject) => `${subjectTitle(map2, subject)} (${subject})`;
   const zones = /* @__PURE__ */ new Set();
   for (const s of subjects) {
     const [kind, id] = s.split(":", 2);
@@ -6045,6 +6204,10 @@ function proofTemplate(map2, targets, commit) {
     if (kind === "feature")
       for (const z of map2.features.find((f) => f.data.id === id)?.data.zones ?? [])
         zones.add(z);
+    if (kind === "flow")
+      for (const f of scopeFeatures(map2, s))
+        for (const z of f.zones ?? [])
+          zones.add(z);
   }
   const control = strictest(subjects.flatMap((s) => controlFor(map2, s).marks));
   const critical = control.decides === "stakeholder" ? `yes. ${deciderLabel(map2, "stakeholder")} decides. The developer gets the stakeholder's call before approval.` : control.decides === "off-limits" ? "yes, off limits. Agents must not make this change." : `${control.critical ? "yes" : "no"}. ${deciderLabel(map2, "developer")} approves from this proof.`;
@@ -6098,68 +6261,6 @@ var NodeFSAdapter = class {
   }
 };
 
-// src/flows.ts
-var FIELDS2 = ["id", "title", "what", "reach", "steps", "owners", "deprecated"];
-var STEP_FIELDS = ["feature", "optional"];
-var isText2 = (v) => typeof v === "string" && v.trim() !== "";
-async function validateFlows(fs, mapDir, map2) {
-  const errors = [];
-  const warnings = [];
-  const err = (file, field, msg) => errors.push(`${file} [${field}]: ${msg}`);
-  const warn = (file, field, msg) => warnings.push(`${file} [${field}]: ${msg}`);
-  const features = new Map(map2.features.map((f) => [f.data.id, f.data]));
-  const people2 = new Set((map2.config.people ?? []).map((p) => p.id));
-  const dir = `${mapDir}/flows`;
-  for (const name of (await fs.readDir(dir)).filter((f) => /\.ya?ml$/.test(f)).sort()) {
-    const file = `flows/${name}`;
-    let data;
-    try {
-      data = yaml.load(await fs.readFile(`${dir}/${name}`) ?? "", { schema: yaml.JSON_SCHEMA });
-    } catch (error) {
-      errors.push(`${file}: ${error instanceof Error ? error.message : String(error)}`);
-      continue;
-    }
-    if (!data || typeof data !== "object" || Array.isArray(data)) {
-      errors.push(`${file}: empty or invalid YAML`);
-      continue;
-    }
-    const flow = data;
-    for (const c of findCredentials(flow)) err(file, c.path || "value", `looks like a credential (${c.kind}). Remove it: the map holds names only`);
-    for (const key of Object.keys(flow)) if (!FIELDS2.includes(key)) warn(file, key, "unknown field");
-    for (const key of ["id", "title", "what"]) if (!isText2(flow[key])) err(file, key, "missing required field");
-    const expected = name.replace(/\.ya?ml$/, "");
-    if (isText2(flow.id) && flow.id !== expected) err(file, "id", `id "${String(flow.id)}" does not match filename "${expected}"`);
-    if (typeof flow.what === "string") for (const w of steWarnings(flow.what)) warn(file, "what", w);
-    if (flow.deprecated !== void 0 && typeof flow.deprecated !== "boolean") err(file, "deprecated", "expected true or false");
-    if (!Array.isArray(flow.steps) || flow.steps.length === 0) {
-      err(file, "steps", "missing: list the features of the flow, in order");
-    } else {
-      const seen = /* @__PURE__ */ new Set();
-      flow.steps.forEach((step2, i) => {
-        const field = `steps[${i}]`;
-        if (!step2 || typeof step2 !== "object" || Array.isArray(step2)) return err(file, field, "expected { feature: <id> }");
-        const s = step2;
-        for (const key of Object.keys(s)) if (!STEP_FIELDS.includes(key)) warn(file, `${field}.${key}`, "unknown field");
-        if (s.optional !== void 0 && typeof s.optional !== "boolean") err(file, `${field}.optional`, "expected true or false");
-        if (!isText2(s.feature)) return err(file, `${field}.feature`, "missing required field");
-        const id = s.feature;
-        const feature = features.get(id);
-        if (!feature) err(file, `${field}.feature`, `unknown feature "${id}"`);
-        else if (feature.deprecated && flow.deprecated !== true) warn(file, `${field}.feature`, `feature "${id}" is deprecated: remove the step`);
-        if (seen.has(id)) warn(file, `${field}.feature`, `feature "${id}" is already a step of this flow`);
-        seen.add(id);
-      });
-    }
-    if (flow.owners !== void 0) {
-      if (!Array.isArray(flow.owners)) err(file, "owners", "expected a list of person ids");
-      else flow.owners.forEach((o, i) => {
-        if (typeof o !== "string" || !people2.has(o)) err(file, `owners[${i}]`, `unknown person "${String(o)}" (add them to people in appmap.yaml)`);
-      });
-    }
-  }
-  return { errors, warnings };
-}
-
 // src/cli-adapter.ts
 var NOT_FOUND = ".map/ directory not found (searched up from current directory)";
 function findMapDir(start) {
@@ -6199,10 +6300,7 @@ function listFiles(root) {
 async function validate2(cwd) {
   if (!findMapDir(cwd)) return { errors: [NOT_FOUND], warnings: [], unmapped: [] };
   const { map: map2, root } = await load2(cwd);
-  const result = validate(map2, { files: listFiles(root) });
-  if (map2.errors.some((e) => e.fatal) || map2.config.schema_version !== SCHEMA_VERSION) return result;
-  const flows = await validateFlows(new NodeFSAdapter(), join(root, ".map"), map2);
-  return { ...result, errors: [...result.errors, ...flows.errors], warnings: [...result.warnings, ...flows.warnings] };
+  return validate(map2, { files: listFiles(root) });
 }
 async function pack2(cwd, target) {
   const { map: map2 } = await load2(cwd);
@@ -6324,7 +6422,7 @@ Usage:
   map --version                      Show version
 
 Targets:
-  feature:<id>, surface:<id>, zone:<id>, or a bare id (feature, then surface, then zone)
+  feature:<id>, surface:<id>, zone:<id>, flow:<id>, or a bare id (feature, then surface, then zone, then flow)
 
 Run without installing:
   ${DEFAULT_CLI} <command>

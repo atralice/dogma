@@ -8,6 +8,7 @@ const base: AppMap = {
   surfaces: [{ file: 'surfaces/cli.yaml', data: { id: 'cli', title: 'CLI', what: '' } }],
   features: [],
   zones: [],
+  flows: [],
   decisions: [],
   control: {},
   tools: {},

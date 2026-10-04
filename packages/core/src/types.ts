@@ -84,7 +84,30 @@ export interface Zone {
   owners?: string[];
 }
 
-/** `global`, or `surface:<id>`, `feature:<id>`, `zone:<id>`. */
+export interface FlowStep {
+  feature: string;
+  /** A user can skip this step and still reach the goal. */
+  optional?: boolean;
+}
+
+/** An ordered path a user follows to a goal. It groups features and can cross surfaces. */
+export interface Flow {
+  id: string;
+  title: string;
+  what: string;
+  /** How a user starts the flow, in plain words. */
+  reach?: string;
+  /** Features in the order a user meets them. */
+  steps: FlowStep[];
+  owners?: string[];
+  /** Being phased out. Hidden from views, kept for agents. */
+  deprecated?: boolean;
+}
+
+/**
+ * `global`, or `surface:<id>`, `feature:<id>`, `zone:<id>`, `flow:<id>`, or `role:<id>`.
+ * A role is an audience id from `audiences` in appmap.yaml.
+ */
 export type DecisionScope = string;
 
 /**
@@ -252,6 +275,7 @@ export interface AppMap {
   surfaces: LoadedFile<Surface>[];
   features: LoadedFile<Feature>[];
   zones: LoadedFile<Zone>[];
+  flows: LoadedFile<Flow>[];
   decisions: LoadedFile<Decision>[];
   control: Control;
   tools: ToolCatalog;

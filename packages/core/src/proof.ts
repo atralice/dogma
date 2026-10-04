@@ -1,6 +1,7 @@
 import type { AppMap } from './types.js';
 import { controlFor, deciderLabel, strictest } from './control.js';
 import { proofPlan, resolveSubject } from './packer.js';
+import { scopeFeatures, subjectTitle } from './flows.js';
 
 // The proof bundle goes in the pull request description, between these markers, so the web app can find it later.
 export const PROOF_START = '<!-- appmap:proof v1 -->';
@@ -13,16 +14,13 @@ export function proofTemplate(map: AppMap, targets: readonly string[], commit?: 
     if (!s) throw new Error(`Not found: ${t}. Run \`map pack\` with no target to list parts and zones.`);
     return s;
   });
-  const title = (subject: string) => {
-    const [kind, id] = subject.split(':', 2);
-    const items = kind === 'feature' ? map.features : kind === 'surface' ? map.surfaces : map.zones;
-    return `${items.find(i => i.data.id === id)?.data.title ?? id} (${subject})`;
-  };
+  const title = (subject: string) => `${subjectTitle(map, subject)} (${subject})`;
   const zones = new Set<string>();
   for (const s of subjects) {
     const [kind, id] = s.split(':', 2);
     if (kind === 'zone') zones.add(id);
     if (kind === 'feature') for (const z of map.features.find(f => f.data.id === id)?.data.zones ?? []) zones.add(z);
+    if (kind === 'flow') for (const f of scopeFeatures(map, s)) for (const z of f.zones ?? []) zones.add(z);
   }
 
   const control = strictest(subjects.flatMap(s => controlFor(map, s).marks));

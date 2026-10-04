@@ -3,6 +3,6 @@ surface: cli
 title: Map Validate
 what: Checks the map files. It checks fields, references, code pointers, drift, control, tools, flows and credentials.
 reach: Run `map validate`.
-entry: [packages/core/src/validator.ts, cli/src/flows.ts]
+entry: [packages/core/src/validator.ts]
 zones: [cli, core]
 owners: [antonio]

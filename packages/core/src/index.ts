@@ -5,6 +5,7 @@ export * from './secrets.js';
 export * from './ste.js';
 export * from './control.js';
 export * from './coverage.js';
+export * from './flows.js';
 export * from './decisions.js';
 export * from './doctor.js';
 export * from './validator.js';
