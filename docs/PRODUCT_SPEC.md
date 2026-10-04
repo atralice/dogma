@@ -1,6 +1,6 @@
 # AppMap Product Specification
 
-**Status:** Draft update of October 4, 2026, for Antonio's review. Not committed. Last approved version: October 2, 2026.  
+**Status:** Approved by Antonio on October 4, 2026  
 **Author:** Product  
 
 Examples are from Bloc or made up. None come from a client.
