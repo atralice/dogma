@@ -1,7 +1,7 @@
 id: decisions-page
 surface: mission-control
 title: Decisions Page
-what: Shows decisions as questions and answers, grouped like the map, by surface, flow, role or app. You answer open questions, change an answer, and see the history.
+what: Shows decisions as questions and answers, grouped like the map, by surface, flow, role or app. A decision can be about a flow or a role. You answer open questions, change an answer, and see the history.
 reach: Select a repository, then select Decisions.
 entry:
   - 'web/src/app/r/[owner]/[repo]/decisions'

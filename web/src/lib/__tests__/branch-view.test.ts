@@ -20,6 +20,7 @@ const makeMap = (partial: Partial<AppMap> = {}): AppMap => ({
   surfaces: [],
   features: [],
   zones: [],
+  flows: [],
   decisions: [],
   control: {},
   tools: {},

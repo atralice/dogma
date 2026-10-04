@@ -69,6 +69,20 @@ export function formatPack(map: AppMap, pack: Pack): string {
     const audiences = labelsFor(map, f, 'audiences');
     if (apps.length) lines.push(`Appears in: ${apps.map(l => l.title).join(', ')}`);
     if (audiences.length) lines.push(`Seen by: ${audiences.map(l => l.title).join(', ')}`);
+    if (pack.flows.length) {
+      lines.push(`Flows: ${pack.flows.map(x => `${x.title} (flow:${x.id}, step ${x.step} of ${x.steps}${x.optional ? ', optional' : ''})`).join('; ')}`);
+    }
+  } else if (pack.type === 'flow') {
+    const f = pack.flow;
+    lines.push(`# ${f.title} (flow:${f.id})${f.deprecated ? ' [deprecated]' : ''}`);
+    lines.push(f.what.trim());
+    lines.push(`Reach: ${f.reach ?? 'not recorded'}`);
+    lines.push('Steps, in order:');
+    pack.steps.forEach((s, i) => {
+      const tags = [s.optional && 'optional', s.critical && 'critical'].filter(Boolean).map(t => ` [${t}]`).join('');
+      lines.push(`${i + 1}. ${s.feature.id}: ${s.feature.title}${tags}. Reach: ${s.feature.reach ?? 'not recorded'}`);
+    });
+    if (pack.steps.length === 0) lines.push('none: no step is a present feature');
   } else if (pack.type === 'surface') {
     const s = pack.surface;
     lines.push(`# ${s.title} (surface:${s.id})${s.deprecated ? ' [deprecated]' : ''}`);
@@ -113,6 +127,10 @@ export function formatIndex(map: AppMap, idx: MapIndex): string {
   }
   lines.push('', '## Zones');
   for (const { zone, critical } of idx.zones) lines.push(`- ${zone.id}: ${zone.title}${mark(critical)} (${zone.paths.join(', ')})`);
+  if (idx.flows.length) {
+    lines.push('', '## Flows', 'Paths a user follows to a goal. Run `map pack flow:<id>` for one flow.');
+    for (const { flow, critical, steps } of idx.flows) lines.push(`- ${flow.id}: ${flow.title}${mark(critical)}. Steps: ${steps.join(', ') || 'none'}`);
+  }
   lines.push('', ...alwaysAskSection(map, idx.alwaysAsk));
   if (idx.missingTools.length) lines.push('', `Missing tools: ${idx.missingTools.map(t => t.name).join(', ')}`);
   lines.push('', `Decisions recorded: ${idx.decisionCount}`);
@@ -135,6 +153,7 @@ export function formatCheck(map: AppMap, result: CheckResult): string {
       ...c.zones.map(z => `zone ${z.id}`),
       ...c.features.map(f => `feature ${f.id}`),
       ...c.surfaces.map(s => `surface ${s.id}`),
+      ...c.flows.map(f => `flow ${f.id}`),
     ];
     const status = c.control.critical ? `critical, ${deciderLabel(map, c.control.decides)}` : 'not critical';
     lines.push(`- ${c.file}: ${where.length ? `${where.join(', ')}. ${status}` : 'not mapped yet'}`);

@@ -33,7 +33,7 @@ export function ticketContext(map: AppMap, ticket: Pick<Ticket, 'title' | 'body'
   const decisions: Record<string, string> = {};
   for (const subject of ticketParts(map, ticket)) {
     const p = pack(map, subject);
-    const title = p.type === 'feature' ? p.feature.title : p.type === 'surface' ? p.surface.title : p.zone.title;
+    const title = p.type === 'feature' ? p.feature.title : p.type === 'surface' ? p.surface.title : p.type === 'zone' ? p.zone.title : p.flow.title;
     const control = controlFor(map, subject);
     parts.push({ subject, title, control: controlLine(map, control), critical: control.critical });
     // A surface pack holds the decisions of all its features: keep only its own and the global ones.

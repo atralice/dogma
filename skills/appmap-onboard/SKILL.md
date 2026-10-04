@@ -129,7 +129,7 @@ question:
   type: choice                       # noul (yes/no) | choice | score
   instructions: How long does a membership stay active after its fee is due?
   criteria: { five-days: Five days., none: No grace period. }   # choice: option → text; score: levels, lowest first
-scope: zone:payments                 # global | surface:<id> | feature:<id> | zone:<id>
+scope: zone:payments                 # global | surface:<id> | feature:<id> | zone:<id> | flow:<id> | role:<id>
 answer: { value: five-days, by: agos, at: 2026-10-05, why: "…only what the person said…" }
 ```
 

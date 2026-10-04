@@ -1,7 +1,7 @@
 import type { AppMap, Decider, Feature, Surface, Zone } from '@appmap/core';
-import { attribution, controlFor, controlLine, deciderLabel, labelsFor, reduceMapDecisions } from '@appmap/core';
+import { attribution, controlFor, controlLine, deciderLabel, featureScopes, flowFeatures, flowsOf, labelsFor, reduceMapDecisions, subjectTitle } from '@appmap/core';
 import { decisionView, e2eSummary, e2eView, ownerViews, type DecisionView, type E2ESummary, type E2EView, type OwnerView } from './glance';
-import { featureGroupings, flowFeatures, flowsOf, type FeatureGroupings } from './flows';
+import { featureGroupings, type FeatureGroupings } from './flows';
 
 // View model for the Map page: three lanes (groups → features → zones) laid out on a canvas,
 // with what the side panel shows for each node. Deprecated parts are hidden, as everywhere else.
@@ -130,12 +130,6 @@ const GROUP_OF: Partial<Record<MapViewKind, GroupKind>> = { flows: 'flow', roles
 /** Group pages, under `/r/<owner>/<repo>`. Apps have none. */
 const GROUP_ROUTE: Partial<Record<GroupKind, string>> = { flow: 'fl', role: 'ro' };
 
-function subjectTitle(map: AppMap, subject: string): string {
-  const [kind, id] = subject.split(':', 2);
-  const items = kind === 'feature' ? map.features : kind === 'surface' ? map.surfaces : kind === 'zone' ? map.zones : [];
-  return items.find(i => i.data.id === id)?.data.title ?? id;
-}
-
 function detail(map: AppMap, kind: NodeKind, item: Surface | Feature | Zone, decisionScopes: Set<string>): NodeDetail {
   const key = `${kind}:${item.id}`;
   const control = controlFor(map, key);
@@ -255,7 +249,7 @@ export function buildMapGraph(map: AppMap, view: MapViewKind = 'surfaces'): MapG
     })(),
     ...COLUMNS.feature,
     y: TOP + i * PITCH,
-    detail: detail(map, 'feature', f, new Set([`feature:${f.id}`, `surface:${f.surface}`, ...(f.zones ?? []).map(z => `zone:${z}`)])),
+    detail: detail(map, 'feature', f, featureScopes(map, f)),
   }));
   const featureY = new Map(featureNodes.map(n => [n.id, n.y]));
 

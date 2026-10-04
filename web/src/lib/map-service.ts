@@ -1,6 +1,5 @@
 import 'server-only';
-import { validate, type AppMap } from '@appmap/core';
-import { loadMapWithFlows } from './flows';
+import { loadMap, validate, type AppMap } from '@appmap/core';
 import { cookies } from 'next/headers';
 import { github, json, repoPath } from './github';
 import { GitHubFS } from './github-fs';
@@ -43,7 +42,7 @@ async function pickedBranch(): Promise<string | undefined> {
 
 /** The map at one ref. Without a sha there's no stable snapshot: read the branch and don't cache. */
 export function loadMapAt(owner: string, repo: string, token: string, branch: string, sha: string | null): Promise<{ map: AppMap; warnings: string[] }> {
-  const load = () => loadMapWithFlows(new GitHubFS({ owner, repo, ref: sha ?? branch, token }), '.map').then(map => ({ map, warnings: flattenValidationResult(validate(map)) }));
+  const load = () => loadMap(new GitHubFS({ owner, repo, ref: sha ?? branch, token }), '.map').then(map => ({ map, warnings: flattenValidationResult(validate(map)) }));
   return sha ? maps(`${owner}/${repo}@${sha}`.toLowerCase(), 5 * MINUTE, load) : load();
 }
 

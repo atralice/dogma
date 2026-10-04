@@ -1,4 +1,5 @@
 import type { AppMap, Feature } from './types.js';
+import { scopeFeatures } from './flows.js';
 
 // E2E coverage: a feature lists its e2e test files in `tests`. A surface or a zone is covered when at least
 // one of its present features is. AppMap reads no test results: it only shows where the map points.
@@ -29,13 +30,14 @@ export function isPresent(map: AppMap, subject: string): boolean {
 }
 const testsOf = (f: Feature) => (Array.isArray(f.tests) ? f.tests.filter(t => typeof t === 'string') : []);
 
-/** Coverage of `feature:x`, `surface:x` or `zone:x`. An unknown subject has no features. */
+/** Coverage of `feature:x`, `surface:x`, `zone:x` or `flow:x` (its present steps). An unknown subject has no features. */
 export function coverageFor(map: AppMap, subject: string): Coverage {
   const [kind, id] = subject.split(':', 2);
   const features =
     kind === 'feature' ? presentFeatures(map).filter(f => f.id === id)
     : kind === 'surface' ? presentFeatures(map).filter(f => f.surface === id)
     : kind === 'zone' ? presentFeatures(map).filter(f => f.zones?.includes(id))
+    : kind === 'flow' ? scopeFeatures(map, subject)
     : [];
   const tests = [...new Set(features.flatMap(testsOf))];
   return { tests, features: features.length, covered: features.filter(f => testsOf(f).length > 0).length };
@@ -44,7 +46,7 @@ export function coverageFor(map: AppMap, subject: string): Coverage {
 export const isCovered = (c: Coverage) => c.covered > 0;
 
 /** "e2e/sign-in.spec.ts", "2 of 5 features", or "none". */
-export function coverageLine(c: Coverage, kind: 'feature' | 'surface' | 'zone'): string {
+export function coverageLine(c: Coverage, kind: 'feature' | 'surface' | 'zone' | 'flow'): string {
   if (kind === 'feature') return c.tests.length ? c.tests.join(', ') : 'none';
   if (c.features === 0) return 'none (no features)';
   return c.covered ? `${c.covered} of ${c.features} features` : `none (0 of ${c.features} features)`;

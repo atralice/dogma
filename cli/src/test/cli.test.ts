@@ -5,8 +5,8 @@ import { tmpdir } from 'os';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import { execFileSync, spawnSync } from 'child_process';
-import { agentsBlock, formatCheck, formatIndex, formatPack, upsertAgentsBlock, AGENTS_END, AGENTS_START, PROOF_END, PROOF_START } from '@appmap/core';
-import type { FeaturePack } from '@appmap/core';
+import { agentsBlock, decisionLine as formatDecisionLine, formatCheck, formatIndex, formatPack, upsertAgentsBlock, AGENTS_END, AGENTS_START, PROOF_END, PROOF_START } from '@appmap/core';
+import type { FeaturePack, Pack } from '@appmap/core';
 import { validate, pack, check, proof, writeAgentsBlock, hookDecision, decisions, doctor, decisionPrompt } from '../cli-adapter.js';
 import { VERSION } from '../version.js';
 
@@ -334,7 +334,7 @@ test('validate - flows: a valid flow passes; steps must name present features in
       '.map/flows/empty.yaml': 'id: empty\ntitle: Empty\nwhat: Nothing yet.\nsteps: []\n',
     })
   );
-  assert.ok(has(bad.errors, 'flows/first-week.yaml [id]: id "week-one" does not match filename "first-week"'));
+  assert.ok(has(bad.errors, 'flows/first-week.yaml: id "week-one" does not match filename "first-week"'));
   assert.ok(has(bad.errors, 'flows/first-week.yaml [what]: missing required field'));
   assert.ok(has(bad.errors, 'flows/first-week.yaml [steps[1].feature]: unknown feature "nope"'));
   assert.ok(has(bad.errors, 'flows/first-week.yaml [steps[2]]: expected { feature: <id> }'));
@@ -349,7 +349,79 @@ test('validate - flows: a valid flow passes; steps must name present features in
   assert.equal(broken.errors.length, 1);
   assert.ok(has(broken.errors, 'schema v3 map'));
   const secret = await validate(variant({ '.map/flows/s.yaml': 'id: s\ntitle: S\nwhat: x\nreach: ghp_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\nsteps: [{ feature: roster }]\n' }));
-  assert.ok(has(secret.errors, 'flows/s.yaml [reach]: looks like a credential'));
+  assert.ok(has(secret.errors, 'flows/s.yaml [reach]: looks like'));
+  // Core loads flows like the other kinds: a flow file that does not parse is a load error.
+  const unparsable = await validate(variant({ '.map/flows/x.yaml': 'id: [' }));
+  assert.ok(has(unparsable.errors, 'flows/x.yaml:'));
+  const dup = await validate(variant({ '.map/flows/a.yaml': 'id: a\ntitle: A\nwhat: x\nsteps: [{ feature: roster }]\n', '.map/flows/b.yaml': 'id: a\ntitle: B\nwhat: x\nsteps: [{ feature: roster }]\n' }));
+  assert.ok(has(dup.errors, 'flows/b.yaml [id]: duplicate id "a"'));
+});
+
+const FIRST_WEEK = { '.map/flows/first-week.yaml': 'id: first-week\ntitle: First week\nwhat: A trainer adds an athlete and gets paid.\nreach: Sign in as a trainer.\nsteps:\n  - feature: roster\n  - { feature: payments, optional: true }\n  - feature: old-export\nowners: [antonio]\n' };
+
+test('pack - flows: a feature lists its flows; flow:<id> packs its steps; the index lists flows', async () => {
+  const root = variant(FIRST_WEEK);
+  const roster = await pack(root, 'roster');
+  const rp = roster.result as FeaturePack;
+  assert.deepEqual(rp.flows, [{ id: 'first-week', title: 'First week', step: 1, steps: 2, optional: false }], 'a deprecated feature is not a step');
+  assert.ok(formatPack(roster.map, rp).includes('Flows: First week (flow:first-week, step 1 of 2)'));
+  assert.ok(formatPack(roster.map, (await pack(root, 'payments')).result as FeaturePack).includes('First week (flow:first-week, step 2 of 2, optional)'));
+
+  for (const target of ['flow:first-week', 'first-week']) {
+    const { map, result } = await pack(root, target);
+    if (result.type !== 'flow') return assert.fail('expected a flow pack');
+    assert.deepEqual(result.steps.map(s => [s.feature.id, s.optional, s.critical]), [['roster', false, false], ['payments', true, true]]);
+    assert.equal(result.control.decides, 'stakeholder', 'a flow inherits the marks of its steps');
+    assert.deepEqual(result.coverage, { tests: ['e2e/payments.spec.ts'], features: 2, covered: 1 });
+    const text = formatPack(map, result);
+    assert.ok(text.startsWith('# First week (flow:first-week)'));
+    assert.ok(text.includes('1. roster: Roster. Reach: Trainer app, then Roster.'));
+    assert.ok(text.includes('2. payments: Membership payments [optional] [critical]. Reach: Trainer app, then Payments.'));
+    assert.ok(text.includes('Owners: Antonio, Developer'));
+    assert.ok(text.includes('E2E tests: 1 of 2 features'));
+  }
+  await assert.rejects(() => pack(root, 'flow:nope'), /Not found: flow:nope/);
+
+  const { map, result } = await pack(root, null);
+  if (result.type !== 'index') return assert.fail('expected the index');
+  assert.deepEqual(result.flows.map(f => [f.flow.id, f.critical, f.steps]), [['first-week', true, ['roster', 'payments']]]);
+  assert.ok(formatIndex(map, result).includes('- first-week: First week [critical]. Steps: roster, payments'));
+  assert.ok((await proof(root, ['flow:first-week'])).includes('**Parts:** First week (flow:first-week)'));
+});
+
+test('check - lists the flows of each file; flows add no marks', async () => {
+  const root = variant(FIRST_WEEK);
+  const { map, result } = await check(root, ['src/app/trainer/roster/page.tsx', 'src/lib/other/helper.ts']);
+  assert.equal(result.verdict, 'go', 'roster is in a critical flow, but a flow gives context only');
+  assert.deepEqual(result.files.map(f => f.flows.map(x => x.id)), [['first-week'], []]);
+  assert.ok(formatCheck(map, result).includes('- src/app/trainer/roster/page.tsx: feature roster, surface trainer, flow first-week. not critical'));
+});
+
+test('decisions - scope flow:<id> and role:<id>: validate checks them, and the packs of their features carry them', async () => {
+  const root = variant({
+    ...FIRST_WEEK,
+    ...dec(3, { scope: 'flow:first-week' }),
+    ...dec(4, { scope: 'role:athlete' }),
+  });
+  assert.deepEqual((await validate(root)).errors, []);
+  const roster = (await pack(root, 'roster')).result as Pack;
+  assert.deepEqual(roster.decisions.map(d => d.id).sort(), ['D-2', 'D-3', 'D-4'], 'roster is in the flow and athletes see it');
+  const payments = (await pack(root, 'payments')).result as Pack;
+  assert.deepEqual(payments.decisions.map(d => d.id).sort(), ['D-1', 'D-2', 'D-3'], 'only trainers see payments');
+  const flow = (await pack(root, 'flow:first-week')).result as Pack;
+  assert.deepEqual(flow.decisions.map(d => d.id).sort(), ['D-2', 'D-3'], 'like a surface pack: its own decisions and those on its features');
+  // A flow decision waits for the stakeholder when a step is critical; a role decision waits for the developer.
+  const open = await decisions(root, null);
+  assert.ok(has(open.current.filter(d => d.id === 'D-3').map(d => formatDecisionLine(open.map, d)), 'waiting for Agos'));
+  assert.ok(has(open.current.filter(d => d.id === 'D-4').map(d => formatDecisionLine(open.map, d)), 'waiting for Antonio'));
+
+  const bad = await validate(variant({ ...dec(3, { scope: 'flow:nope' }), ...dec(4, { scope: 'role:Trainer' }), ...dec(5, { scope: 'team:x' }) }));
+  assert.ok(has(bad.errors, `${uid(3)}.yaml [scope]: unknown flow "nope"`));
+  assert.ok(has(bad.errors, `${uid(4)}.yaml [scope]: unknown role "Trainer" (a role is an audience id`));
+  assert.ok(has(bad.errors, `${uid(5)}.yaml [scope]: invalid scope "team:x", expected surface:<id>, feature:<id>, zone:<id>, flow:<id> or role:<id>`));
+  // Control marks still take surfaces, features and zones only.
+  const mark = await validate(variant({ ...FIRST_WEEK, '.map/control.yaml': VALID['.map/control.yaml'].replace('subject: zone:admin', 'subject: flow:first-week') }));
+  assert.ok(has(mark.errors, 'control.yaml [critical[1]]: invalid subject "flow:first-week"'));
 });
 
 test('decisions - a chain keeps history; only its head counts; open questions wait for their assignee', async () => {

@@ -1,7 +1,7 @@
 import type { AppMap, Decision, Feature, Person, Surface, Zone } from '@appmap/core';
-import { featureGroupings, flowFeatures, flowsOf, type FeatureGroupings } from './flows';
+import { featureGroupings, type FeatureGroupings } from './flows';
 import type { MapViewKind } from './map-graph';
-import { alwaysAsk, answerLabel, followUpLabel, answerOptions, assigneeFor, attribution, controlFor, controlLine, coverageFor, coverageGaps, isCovered, isGap, decisionChain, decisionState, deciderLabel, index, labelsFor, person, personName, reduceMapDecisions } from '@appmap/core';
+import { alwaysAsk, featureScopes, flowFeatures, flowsOf, scopeFeatures, subjectTitle, answerLabel, followUpLabel, answerOptions, assigneeFor, attribution, controlFor, controlLine, coverageFor, coverageGaps, isCovered, isGap, decisionChain, decisionState, deciderLabel, index, labelsFor, person, personName, reduceMapDecisions } from '@appmap/core';
 
 // View models for the repo pages. The map is a code index: parts are present unless `deprecated`,
 // and deprecated parts are hidden. There is no work status to show.
@@ -101,7 +101,7 @@ export interface DecisionView {
   /** Who must answer. */
   assignee?: { id: string; name: string };
   scope: string;
-  /** "Whole app", or the title of the surface, feature or zone. */
+  /** "Whole app", the title of the surface, feature or zone, or "Flow: …" and "Role: …". */
   scopeTitle: string;
   /** The ticket for the code change this answer needs. `state` is filled from GitHub when it can be read. */
   followUp?: { url: string; label: string; state?: 'open' | 'closed' };
@@ -123,17 +123,19 @@ export interface FeatureView {
   groupings: FeatureGroupings;
   /** The critical marks that apply, strictest first: its own, its surface's and its zones'. */
   marks: Array<{ subject: string; title: string; decides: string }>;
-  /** Every decision that applies: the feature's, its zones', its surface's and the whole app's, in that order. */
+  /** Every decision that applies: the feature's, its zones', its surface's, its flows', its roles' and the whole app's, in that order. */
   decisions: Array<DecisionView & { level: DecisionLevel }>;
 }
 
 /** How wide a decision is, from the feature's side. */
-export type DecisionLevel = 'feature' | 'zone' | 'surface' | 'global';
+export type DecisionLevel = 'feature' | 'zone' | 'surface' | 'flow' | 'role' | 'global';
 /** Levels, narrowest first, with the heading the feature page shows. */
 export const DECISION_LEVELS: ReadonlyArray<{ level: DecisionLevel; title: string }> = [
   { level: 'feature', title: 'This feature' },
   { level: 'zone', title: 'Its code zones' },
   { level: 'surface', title: 'Its surface' },
+  { level: 'flow', title: 'Its flows' },
+  { level: 'role', title: 'Its roles' },
   { level: 'global', title: 'Whole app' },
 ];
 const levelRank = (level: DecisionLevel) => DECISION_LEVELS.findIndex(l => l.level === level);
@@ -331,9 +333,16 @@ export function decisionView(map: AppMap, d: Decision, followUpStates: Record<st
     proposed: d.proposed && { value: d.proposed.value, label: answerLabel(d, d.proposed.value), by: name(d.proposed.by), why: d.proposed.why },
     assignee: assignee ? { id: assignee, name: name(assignee) } : undefined,
     scope: d.scope,
-    scopeTitle: d.scope === 'global' ? 'Whole app' : subjectTitle(map, d.scope),
+    scopeTitle: scopeTitle(map, d.scope),
     followUp: d.follow_up ? { url: d.follow_up, label: followUpLabel(d.follow_up), state: followUpStates[d.follow_up] } : undefined,
   };
+}
+
+/** Flows and roles cross the parts, so their scope says what it is: "Flow: Onboarding", "Role: Trainers". */
+function scopeTitle(map: AppMap, scope: string): string {
+  if (scope.startsWith('flow:')) return `Flow: ${subjectTitle(map, scope)}`;
+  if (scope.startsWith('role:')) return `Role: ${subjectTitle(map, scope)}`;
+  return subjectTitle(map, scope);
 }
 
 export interface DecisionGroup {
@@ -363,12 +372,12 @@ export function buildDecisionsView(map: AppMap, followUpStates: Record<string, '
 
   const features = new Map(map.features.map(f => [f.data.id, f.data]));
   const surfaces = new Map(map.surfaces.map(s => [s.data.id, s.data]));
-  /** The features a decision's scope covers: the feature itself, or every feature of a surface. */
+  /** The features a decision's scope covers: the feature itself, every feature of a surface, the steps of a flow, or the features a role sees. */
   const featuresOf = (scope: string): Feature[] => {
     const [kind, id] = scope.split(':', 2);
     if (kind === 'feature') return features.has(id) ? [features.get(id)!] : [];
     if (kind === 'surface') return [...features.values()].filter(f => f.surface === id);
-    return [];
+    return kind === 'flow' || kind === 'role' ? scopeFeatures(map, scope) : [];
   };
 
   const group = (keyOf: (d: DecisionView) => Array<{ key: string; title: string; kind: DecisionGroup['kind'] }>) => {
@@ -384,11 +393,15 @@ export function buildDecisionsView(map: AppMap, followUpStates: Record<string, '
   };
   const whole = { key: 'global', title: 'Whole app', kind: 'whole' as const };
   const zone = (scope: string) => ({ key: scope, title: `Code: ${subjectTitle(map, scope)}`, kind: 'zone' as const });
+  /** A decision about a flow or a role, in the surfaces view: its own group, like a zone. */
+  const crossing = (scope: string) => ({ key: scope, title: scopeTitle(map, scope), kind: scope.startsWith('flow:') ? ('flow' as const) : ('role' as const) });
 
   /** Groups by the flows, roles or apps of the features a decision covers. `notSet` holds decisions on features in none. */
   const byGroups = (kind: 'flow' | 'role' | 'app', of: (f: Feature) => Array<{ id: string; title: string }>, notSet: string) => (d: DecisionView) => {
     if (d.scope === 'global') return [whole];
     if (d.scope.startsWith('zone:')) return [zone(d.scope)];
+    // A decision about a group of this view sits in that group, even when the group has no present features.
+    if (d.scope.startsWith(`${kind}:`)) return [{ key: d.scope, title: subjectTitle(map, d.scope), kind }];
     const labels = new Map(featuresOf(d.scope).flatMap(of).map(l => [l.id, l.title]));
     if (labels.size === 0) return [{ key: `${kind}:not-set`, title: notSet, kind }];
     return [...labels].map(([id, title]) => ({ key: `${kind}:${id}`, title, kind }));
@@ -401,6 +414,7 @@ export function buildDecisionsView(map: AppMap, followUpStates: Record<string, '
       surfaces: group(d => {
         if (d.scope === 'global') return [whole];
         if (d.scope.startsWith('zone:')) return [zone(d.scope)];
+        if (d.scope.startsWith('flow:') || d.scope.startsWith('role:')) return [crossing(d.scope)];
         const [kind, id] = d.scope.split(':', 2);
         const surfaceId = kind === 'surface' ? id : features.get(id)?.surface;
         const surface = surfaceId ? surfaces.get(surfaceId) : undefined;
@@ -423,7 +437,7 @@ export function buildFeatureView(map: AppMap, featureId: string): FeatureView | 
     .filter((z): z is Zone => z !== undefined)
     .map(z => ({ id: z.id, title: z.title }));
 
-  const scopes = new Set([`feature:${feature.id}`, `surface:${feature.surface}`, ...zones.map(z => `zone:${z.id}`), 'global']);
+  const scopes = new Set([...featureScopes(map, feature), 'global']);
   const levelOf = (scope: string) => (scope === 'global' ? 'global' : scope.split(':', 1)[0]) as DecisionLevel;
   const decisions = reduceMapDecisions(map).current
     .filter(d => scopes.has(d.scope))
@@ -474,12 +488,6 @@ export function buildZoneView(map: AppMap, zoneId: string): ZoneView | null {
     e2e: e2eView(map, `zone:${zone.id}`),
     usedByFeatures,
   };
-}
-
-function subjectTitle(map: AppMap, subject: string): string {
-  const [kind, id] = subject.split(':', 2);
-  const items = kind === 'feature' ? map.features : kind === 'surface' ? map.surfaces : kind === 'zone' ? map.zones : [];
-  return items.find(i => i.data.id === id)?.data.title ?? id ?? subject;
 }
 
 function personView(map: AppMap, id: string | undefined) {

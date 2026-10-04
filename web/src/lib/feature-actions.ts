@@ -12,7 +12,7 @@ export interface RepoRef {
   name?: string;
 }
 
-const LEVEL_LABEL = { feature: 'this feature', zone: 'its code zone', surface: 'its surface', global: 'the whole app' } as const;
+const LEVEL_LABEL = { feature: 'this feature', zone: 'its code zone', surface: 'its surface', flow: 'its flow', role: 'its role', global: 'the whole app' } as const;
 
 /** One line per decision: rules first (answered), then open questions, which are not rules. */
 function decisionLines(f: FeatureView): string[] {

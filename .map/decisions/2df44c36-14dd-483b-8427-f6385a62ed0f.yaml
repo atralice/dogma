@@ -1,0 +1,33 @@
+uid: 2df44c36-14dd-483b-8427-f6385a62ed0f
+id: D-37
+title: Control of a flow
+question:
+  type: choice
+  instructions: >-
+    D-30 adds flows to core with the decision scope flow:<id>. It does not say who decides a flow. Who decides a flow,
+    and who answers a decision about a flow or a role? This sets the control line of `map pack flow:<id>` and the default
+    assignee of flow and role decisions. `map check` names the flows of a file in all options.
+  criteria:
+    inherit-steps: >-
+      A flow has no marks of its own. Its control is the strictest mark of its present steps. A flow decision goes to
+      the stakeholder when a step is critical. A role decision goes to the developer. Control marks take surfaces,
+      features and zones only.
+    flow-marks: >-
+      control.yaml can mark a flow critical, like a surface. A flow with no mark is the developer's, also when a step is
+      critical. `map check` then also applies flow marks to the files of its steps.
+    developer: >-
+      Flows and roles have no control. Their decisions go to the developer, unless the decision has an assignee.
+scope: zone:core
+proposed:
+  value: inherit-steps
+  by: claude
+  at: "2026-10-04"
+  why: >-
+    A flow that crosses a critical feature is not safe to change without the stakeholder, so the flow pack must not say
+    "not critical". Inherited marks need no new records in control.yaml. A role covers most features, so marks from a
+    role make almost every role decision critical. A flow-marks option can come later without a migration.
+answer:
+  value: inherit-steps
+  by: antonio
+  at: "2026-10-04"
+  recorded_by: claude

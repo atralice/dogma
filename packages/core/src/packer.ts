@@ -1,6 +1,7 @@
-import type { AlwaysAskItem, AppMap, Decision, Feature, Person, Surface, Tool, Zone } from './types.js';
+import type { AlwaysAskItem, AppMap, Decision, Feature, Flow, Person, Surface, Tool, Zone } from './types.js';
 import { SCHEMA_VERSION } from './types.js';
 import { alwaysAsk, controlFor, person, type EffectiveControl } from './control.js';
+import { featureFlows, featureScopes, flowFeatures, flowsOf } from './flows.js';
 import { reduceMapDecisions } from './decisions.js';
 import { coverageFor, coverageGaps, presentFeatures, type Coverage } from './coverage.js';
 
@@ -29,6 +30,16 @@ export interface FeaturePack extends PackBase {
   feature: Feature;
   surface: Surface | undefined;
   zones: Zone[];
+  /** The present flows the feature is a step of, with its place. */
+  flows: Array<{ id: string; title: string; step: number; steps: number; optional: boolean }>;
+  owners: Person[];
+}
+
+export interface FlowPack extends PackBase {
+  type: 'flow';
+  flow: Flow;
+  /** Present features in step order. A flow is critical when one of its steps is. */
+  steps: Array<{ feature: Feature; optional: boolean; critical: boolean }>;
   owners: Person[];
 }
 
@@ -46,7 +57,7 @@ export interface ZonePack extends PackBase {
   owners: Person[];
 }
 
-export type Pack = FeaturePack | SurfacePack | ZonePack;
+export type Pack = FeaturePack | SurfacePack | ZonePack | FlowPack;
 
 export interface MapIndex {
   type: 'index';
@@ -55,6 +66,8 @@ export interface MapIndex {
   description?: string;
   surfaces: Array<{ surface: Surface; critical: boolean; features: Array<{ feature: Feature; critical: boolean; viaZones: string[] }> }>;
   zones: Array<{ zone: Zone; critical: boolean }>;
+  /** Present flows, by title, with their present steps. */
+  flows: Array<{ flow: Flow; critical: boolean; steps: string[] }>;
   alwaysAsk: AlwaysAskItem[];
   missingTools: Tool[];
   decisionCount: number;
@@ -100,15 +113,15 @@ function base(map: AppMap, subject: string, related: ReadonlySet<string>): PackB
   };
 }
 
-/** `feature:x`, `surface:x`, `zone:x`, or a bare id resolved as feature, then surface, then zone. */
+/** `feature:x`, `surface:x`, `zone:x`, `flow:x`, or a bare id resolved as feature, then surface, then zone, then flow. */
 export function resolveSubject(map: AppMap, input: string): string | null {
   const has = (kind: string, id: string) =>
-    (kind === 'feature' ? map.features : kind === 'surface' ? map.surfaces : kind === 'zone' ? map.zones : []).some(
+    (kind === 'feature' ? map.features : kind === 'surface' ? map.surfaces : kind === 'zone' ? map.zones : kind === 'flow' ? map.flows : []).some(
       i => i.data.id === id
     );
   const i = input.indexOf(':');
   if (i !== -1) return has(input.slice(0, i), input.slice(i + 1)) ? input : null;
-  const kind = ['feature', 'surface', 'zone'].find(k => has(k, input));
+  const kind = ['feature', 'surface', 'zone', 'flow'].find(k => has(k, input));
   return kind ? `${kind}:${input}` : null;
 }
 
@@ -125,15 +138,22 @@ export function pack(map: AppMap, target: string): Pack {
 
   if (kind === 'feature') {
     const feature = map.features.find(f => f.data.id === id)!.data;
-    const related = new Set([subject, `surface:${feature.surface}`, ...(feature.zones ?? []).map(z => `zone:${z}`)]);
+    const flows = featureFlows(map, id);
     return {
       type: 'feature',
-      ...base(map, subject, related),
+      ...base(map, subject, featureScopes(map, feature)),
       feature,
       surface: map.surfaces.find(s => s.data.id === feature.surface)?.data,
       zones: map.zones.map(z => z.data).filter(z => feature.zones?.includes(z.id)),
+      flows,
       owners: people(map, feature.owners),
     };
+  }
+  if (kind === 'flow') {
+    const flow = map.flows.find(f => f.data.id === id)!.data;
+    const steps = flowFeatures(map, flow).map(s => ({ ...s, critical: controlFor(map, `feature:${s.feature.id}`).critical }));
+    const related = new Set([subject, ...steps.map(s => `feature:${s.feature.id}`)]);
+    return { type: 'flow', ...base(map, subject, related), flow, steps, owners: people(map, flow.owners) };
   }
   if (kind === 'surface') {
     const surface = map.surfaces.find(s => s.data.id === id)!.data;
@@ -172,6 +192,7 @@ export function index(map: AppMap): MapIndex {
         }),
       })),
     zones: map.zones.map(z => ({ zone: z.data, critical: critical(`zone:${z.data.id}`) })),
+    flows: flowsOf(map).map(flow => ({ flow, critical: critical(`flow:${flow.id}`), steps: flowFeatures(map, flow).map(s => s.feature.id) })),
     alwaysAsk: alwaysAsk(map),
     missingTools: (map.tools.tools ?? []).filter(t => t.status !== 'granted'),
     decisionCount: reduceMapDecisions(map).current.length,

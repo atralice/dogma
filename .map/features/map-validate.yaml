@@ -5,6 +5,6 @@ what: >-
   Checks the map files. It checks fields, references, code pointers, drift, control, tools, flows and credentials.
   It fails when an open question supersedes an answered decision (D-34).
 reach: Run `map validate`.
-entry: [packages/core/src/validator.ts, cli/src/flows.ts]
+entry: [packages/core/src/validator.ts]
 zones: [cli, core]
 owners: [antonio]

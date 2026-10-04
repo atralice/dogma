@@ -16,6 +16,7 @@ const map: AppMap = {
   surfaces: [file({ id: 'trainer', title: 'Trainer app', what: 'For coaches.', audiences: ['coach'] })],
   features: [file({ id: 'payments', surface: 'trainer', title: 'Membership payments', what: 'Coaches see who paid.', reach: 'Trainer app, then Payments.', entry: ['src/app/trainer/payments'], zones: ['billing'] })],
   zones: [file({ id: 'billing', title: 'Billing', paths: ['src/lib/billing/**'] })],
+  flows: [],
   decisions: [
     file(dq(1, 'feature:payments', { title: 'Grace period', answer: { value: 'yes', by: 'agos', at: '2026-10-05', why: 'Members pay late.' } })),
     file(dq(2, 'zone:billing', { answer: { value: 'no', by: 'agos', at: '2026-10-05' } })),
