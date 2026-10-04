@@ -6,6 +6,8 @@ import { Callout, Panel, PanelBody, PanelHeader, Text, KeyValue, type KeyValueIt
 import type { FeatureView as FeatureViewType } from '@/lib/glance';
 import { packFeature } from '@/lib/actions';
 import { DecisionItem } from '../../DecisionItem';
+import { E2ETests } from '../../E2ETests';
+import { E2ETabs } from '../../E2ETabs';
 
 interface Props {
   owner: string;
@@ -63,6 +65,7 @@ export default function FeatureView({ owner, repo, feature, appName }: Props) {
         </>
       ),
     },
+    { term: 'E2E tests', value: <E2ETests e2e={feature.e2e} /> },
     { term: 'Owners', value: <OwnerList people={feature.owners} showRoles /> },
   ];
 
@@ -75,7 +78,7 @@ export default function FeatureView({ owner, repo, feature, appName }: Props) {
       />
 
       {/* Feature header */}
-      <div style={{ marginBottom: '32px', display: 'flex', justifyContent: 'space-between', alignItems: 'start' }}>
+      <div style={{ marginBottom: '16px', display: 'flex', justifyContent: 'space-between', alignItems: 'start' }}>
         <div>
           <Text as="h1" variant="title" style={{ marginBottom: '8px' }}>
             {feature.title}
@@ -85,6 +88,8 @@ export default function FeatureView({ owner, repo, feature, appName }: Props) {
           {loading ? 'Loading...' : 'Copy agent pack'}
         </Button>
       </div>
+
+      <E2ETabs basePath={basePath} kind="feature" id={feature.id} current="overview" gap={feature.e2e.gap} />
 
       {packError && (
         <Callout tone="crit" title="Couldn't build the agent pack" role="alert" style={{ marginBottom: '24px' }}>

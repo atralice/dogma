@@ -6,4 +6,5 @@ reach: Select a repository, then select Control.
 entry:
   - 'web/src/app/r/[owner]/[repo]/control'
 zones: [web, core]
+tests: [web/e2e/map-and-control.test.ts]
 owners: [antonio]

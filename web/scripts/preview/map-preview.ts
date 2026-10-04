@@ -1,7 +1,7 @@
 // Local, interactive preview of the Map page for a repo on disk, with no GitHub sign-in.
 // Usage: npm run preview:map --workspace=@appmap/web [-- [/path/to/repo] [--branch=<name>]]   (default: this repo, files on disk)
 // With --branch, the pages show that git branch's map, its difference from the default branch, and its pull request (through `gh`).
-// Writes web/.preview/r/<owner>/<repo>/{,map,decisions,tickets,control}/index.html at the app's own paths, so the
+// Writes web/.preview/r/<owner>/<repo>/{,map,decisions,tickets,control,control/e2e,{f,s,z}/<id>/e2e}/index.html at the app's own paths, so the
 // header links work. Serve web/.preview (launch config map-preview) and open http://localhost:5180.
 import { build } from 'esbuild';
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'fs';
@@ -12,6 +12,7 @@ import { buildMapGraphs } from '@/lib/map-graph';
 import { buildControlView, buildDecisionsView, buildGlance } from '@/lib/glance';
 import { buildGlanceHistory, HISTORY_POINTS, treeFS, type GlanceHistory, type MapSnapshot } from '@/lib/glance-history';
 import { ticketContext } from '@/lib/ticket-context';
+import { buildE2EDashboard, buildE2ETabView, type E2ETabView } from '@/lib/e2e-dashboard';
 import { pullsByIssue, type Ticket, type TicketPull } from '@/lib/ticket-prompt';
 import { validate } from '@appmap/core';
 import { diffMaps } from '@/lib/map-diff';
@@ -155,6 +156,16 @@ async function main() {
     );
     pulls = pullsByIssue(prs.map((p: any) => ({ ...p, closingIssuesReferences: { nodes: p.closingIssuesReferences } })));
   } catch {}
+  // The E2E tests tab of each present feature, surface and zone, by path (`f/<id>/e2e`). Their overview pages need the
+  // GitHub API or a server action, so the preview has only this tab.
+  const ROUTE = { feature: 'f', surface: 's', zone: 'z' } as const;
+  const e2eTabs: Record<string, E2ETabView> = {};
+  for (const [kind, items] of [['feature', map.features], ['surface', map.surfaces], ['zone', map.zones]] as const) {
+    for (const { data } of items) {
+      const view = buildE2ETabView(map, `${kind}:${data.id}`);
+      if (view) e2eTabs[`${ROUTE[kind]}/${view.id}/e2e`] = view;
+    }
+  }
   const warnings = (({ errors, warnings }) => [...errors, ...warnings])(validate(map));
   const branch = branchArg ? await branchView(branchArg, map, `${owner}/${repo}`) : undefined;
   const data = JSON.stringify({
@@ -168,6 +179,8 @@ async function main() {
     graphs: buildMapGraphs(map),
     decisions: buildDecisionsView(map),
     control: buildControlView(map),
+    e2e: buildE2EDashboard(map),
+    e2eTabs,
     tickets,
     pulls,
     ticketContexts: Object.fromEntries((tickets ?? []).map((t) => [t.number, ticketContext(map, t)])),
@@ -191,7 +204,9 @@ async function main() {
 </body>
 </html>`;
   const base = join(outDir, 'r', owner, repo);
-  for (const [dir, title] of [['', 'Product'], ['map', 'Map'], ['decisions', 'Decisions'], ['tickets', 'Tickets'], ['control', 'Control']]) {
+  const pages = [['', 'Product'], ['map', 'Map'], ['decisions', 'Decisions'], ['tickets', 'Tickets'], ['control', 'Control'], ['control/e2e', 'E2E tests']];
+  for (const [path, view] of Object.entries(e2eTabs)) pages.push([path, `${view.title} · E2E tests`]);
+  for (const [dir, title] of pages) {
     mkdirSync(join(base, dir), { recursive: true });
     writeFileSync(join(base, dir, 'index.html'), html(title));
   }

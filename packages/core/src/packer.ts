@@ -2,6 +2,7 @@ import type { AlwaysAskItem, AppMap, Decision, Feature, Person, Surface, Tool, Z
 import { SCHEMA_VERSION } from './types.js';
 import { alwaysAsk, controlFor, person, type EffectiveControl } from './control.js';
 import { reduceMapDecisions } from './decisions.js';
+import { coverageFor, coverageGaps, presentFeatures, type Coverage } from './coverage.js';
 
 /** One proof step: what to run or use, or why it can't be produced. */
 export type ProofStep = { how: string } | { missing: string };
@@ -19,6 +20,8 @@ interface PackBase {
   tools: Tool[];
   proof: ProofPlan;
   decisions: Decision[];
+  /** E2E tests the map points to for this part or zone. */
+  coverage: Coverage;
 }
 
 export interface FeaturePack extends PackBase {
@@ -55,6 +58,8 @@ export interface MapIndex {
   alwaysAsk: AlwaysAskItem[];
   missingTools: Tool[];
   decisionCount: number;
+  /** Present features, how many list e2e tests, and critical subjects with no e2e tests. */
+  coverage: { features: number; covered: number; gaps: string[] };
 }
 
 export function proofPlan(map: AppMap): ProofPlan {
@@ -91,6 +96,7 @@ function base(map: AppMap, subject: string, related: ReadonlySet<string>): PackB
     tools: map.tools.tools ?? [],
     proof: proofPlan(map),
     decisions: decisionsFor(map, related),
+    coverage: coverageFor(map, subject),
   };
 }
 
@@ -145,6 +151,8 @@ export function pack(map: AppMap, target: string): Pack {
 export function index(map: AppMap): MapIndex {
   const critical = (subject: string) => controlFor(map, subject).critical;
   const features = map.features.map(f => f.data).filter(f => !f.deprecated);
+  // Coverage counts only what the views show: not features on a deprecated surface.
+  const shown = presentFeatures(map);
   return {
     type: 'index',
     schema_version: map.config.schema_version,
@@ -167,5 +175,6 @@ export function index(map: AppMap): MapIndex {
     alwaysAsk: alwaysAsk(map),
     missingTools: (map.tools.tools ?? []).filter(t => t.status !== 'granted'),
     decisionCount: reduceMapDecisions(map).current.length,
+    coverage: { features: shown.length, covered: shown.filter(f => coverageFor(map, `feature:${f.id}`).covered).length, gaps: coverageGaps(map) },
   };
 }

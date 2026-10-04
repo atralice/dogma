@@ -5,7 +5,7 @@ import { tmpdir } from 'os';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import { execFileSync, spawnSync } from 'child_process';
-import { agentsBlock, formatCheck, formatPack, upsertAgentsBlock, AGENTS_END, AGENTS_START, PROOF_END, PROOF_START } from '@appmap/core';
+import { agentsBlock, formatCheck, formatIndex, formatPack, upsertAgentsBlock, AGENTS_END, AGENTS_START, PROOF_END, PROOF_START } from '@appmap/core';
 import type { FeaturePack } from '@appmap/core';
 import { validate, pack, check, proof, writeAgentsBlock, hookDecision, decisions, doctor, decisionPrompt } from '../cli-adapter.js';
 import { VERSION } from '../version.js';
@@ -74,6 +74,7 @@ what: Trainers see who paid the gym fee.
 reach: Trainer app, then Payments.
 entry: [src/app/trainer/payments]
 zones: [billing]
+tests: [e2e/payments.spec.ts]
 owners: [antonio]
 `,
   '.map/features/roster.yaml': `id: roster
@@ -158,6 +159,7 @@ proof:
   'src/lib/billing/cycle.ts': 'export const x = 1;\n',
   'src/admin/tools.ts': 'export const y = 1;\n',
   'src/lib/other/helper.ts': 'export const z = 1;\n',
+  'e2e/payments.spec.ts': 'test("payments", () => {});\n',
 };
 
 /** VALID with some files replaced (a `null` value removes the file). */
@@ -175,7 +177,7 @@ const has = (list: string[], text: string) => list.some(e => e.includes(text));
 test('validate - valid map passes and lists code that is not mapped yet', async () => {
   const result = await validate(repo(VALID));
   assert.deepEqual(result.errors, []);
-  assert.deepEqual(result.warnings, []);
+  assert.deepEqual(result.warnings, ['control.yaml [critical[1]]: "zone:admin" is critical but has no e2e tests (list them in a feature\'s tests)']);
   assert.deepEqual(result.unmapped, ['src/lib/other/helper.ts']);
 });
 
@@ -269,7 +271,20 @@ always_ask:
 test('validate - a critical area with no owner is a warning; elsewhere no owner is normal', async () => {
   const result = await validate(variant({ '.map/zones/billing.yaml': 'id: billing\ntitle: Billing library\npaths: [src/lib/billing/**]\n' }));
   assert.deepEqual(result.errors, []);
-  assert.deepEqual(result.warnings, ['control.yaml [critical[0]]: "zone:billing" is critical but has no owner yet']);
+  assert.deepEqual(result.warnings.filter(w => w.includes('critical[0]')), ['control.yaml [critical[0]]: "zone:billing" is critical but has no owner yet']);
+});
+
+test('validate - e2e tests: listed files must exist; a critical area with no e2e tests is a warning', async () => {
+  const drift = await validate(variant({ 'e2e/payments.spec.ts': null }));
+  assert.ok(has(drift.errors, 'payments.yaml [tests]: "e2e/payments.spec.ts" does not exist (drift'));
+
+  const glob = await validate(variant({ '.map/features/payments.yaml': VALID['.map/features/payments.yaml'].replace('e2e/payments.spec.ts', 'e2e/*.spec.ts') }));
+  assert.ok(has(glob.errors, 'payments.yaml [tests]: "e2e/*.spec.ts" must be a plain file or directory path'));
+
+  const none = await validate(variant({ '.map/features/payments.yaml': VALID['.map/features/payments.yaml'].replace('tests: [e2e/payments.spec.ts]\n', '') }));
+  assert.deepEqual(none.errors, []);
+  assert.ok(has(none.warnings, '"zone:billing" is critical but has no e2e tests'));
+  assert.ok(has(none.warnings, '"zone:admin" is critical but has no e2e tests'));
 });
 
 test('validate - only the global owner answers global decisions', async () => {
@@ -462,6 +477,50 @@ test('pack - a feature with no marks is the developer\'s; no owner is a normal s
   assert.ok(text.includes('Not critical. Antonio (developer) approves from the proof.'));
   assert.ok(text.includes('Owners: no owner yet'));
   assert.ok(text.includes('Seen by: Trainers, Athletes'), 'a feature list overrides the surface list');
+});
+
+test('e2e coverage - hidden parts do not count; a mark on a hidden part is not a gap', async () => {
+  // Payments loses its tests; a feature on a deprecated surface lists tests in zone billing.
+  const changes = {
+    '.map/features/payments.yaml': VALID['.map/features/payments.yaml'].replace('tests: [e2e/payments.spec.ts]\n', ''),
+    '.map/surfaces/legacy.yaml': 'id: legacy\ntitle: Legacy\nwhat: The old app.\ndeprecated: true\n',
+    '.map/features/old-pay.yaml': 'id: old-pay\nsurface: legacy\ntitle: Old pay\nwhat: The old payments page.\nreach: Legacy app, then Pay.\nentry: [src/app/trainer/payments]\nzones: [billing]\ntests: [e2e/payments.spec.ts]\n',
+    // The deprecated feature old-export is marked critical too.
+    '.map/control.yaml': VALID['.map/control.yaml'].replace(
+      '  - { subject: zone:admin,',
+      '  - { subject: feature:old-export, decides: stakeholder, by: agos, recorded_by: antonio, at: 2026-10-05 }\n  - { subject: zone:admin,'
+    ),
+  };
+  const root = variant(changes);
+  const result = await validate(root);
+  assert.ok(has(result.warnings, '"zone:billing" is critical but has no e2e tests'), 'a feature on a deprecated surface does not cover the zone');
+  assert.ok(!has(result.warnings, '"feature:old-export" is critical but has no e2e tests'), 'a deprecated part is not a gap');
+
+  const { result: idx } = await pack(root, null);
+  if (idx.type !== 'index') return assert.fail('expected the index');
+  assert.deepEqual(idx.coverage, { features: 2, covered: 0, gaps: ['zone:billing', 'zone:admin'] });
+  const zone = await pack(root, 'zone:billing');
+  assert.deepEqual((zone.result as FeaturePack).coverage, { tests: [], features: 1, covered: 0 });
+});
+
+test('pack - e2e coverage: a feature lists its files; a surface or zone counts its features; the index lists critical gaps', async () => {
+  const root = repo(VALID);
+  const feature = await pack(root, 'payments');
+  assert.ok(formatPack(feature.map, feature.result as FeaturePack).includes('E2E tests: e2e/payments.spec.ts'));
+  const roster = await pack(root, 'roster');
+  assert.ok(formatPack(roster.map, roster.result as FeaturePack).includes('E2E tests: none'));
+  const surface = await pack(root, 'surface:trainer');
+  assert.deepEqual((surface.result as FeaturePack).coverage, { tests: ['e2e/payments.spec.ts'], features: 2, covered: 1 });
+  assert.ok(formatPack(surface.map, surface.result as FeaturePack).includes('E2E tests: 1 of 2 features'));
+  const zone = await pack(root, 'zone:admin');
+  assert.ok(formatPack(zone.map, zone.result as FeaturePack).includes('E2E tests: none (no features)'));
+
+  const { map, result } = await pack(root, null);
+  if (result.type !== 'index') return assert.fail('expected the index');
+  assert.deepEqual(result.coverage, { features: 2, covered: 1, gaps: ['zone:admin'] });
+  const text = formatIndex(map, result);
+  assert.ok(text.includes('E2E tests: 1 of 2 features list e2e tests.'));
+  assert.ok(text.includes('Critical, with no e2e tests: zone:admin'));
 });
 
 test('pack - no target lists present parts and zones; unknown target throws', async () => {

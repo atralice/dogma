@@ -7,4 +7,5 @@ entry:
   - 'web/src/app/r/[owner]/[repo]/map/MapView.tsx'
   - 'web/src/lib/map-graph.ts'
 zones: [web, core]
+tests: [web/e2e/map-and-control.test.ts]
 owners: [antonio]

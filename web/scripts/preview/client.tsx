@@ -12,6 +12,9 @@ import MapView from '@/app/r/[owner]/[repo]/map/MapView';
 import DecisionsView from '@/app/r/[owner]/[repo]/decisions/DecisionsView';
 import ControlView from '@/app/r/[owner]/[repo]/control/ControlView';
 import TicketsView from '@/app/r/[owner]/[repo]/tickets/TicketsView';
+import E2EDashboardView from '@/app/r/[owner]/[repo]/control/e2e/E2EDashboardView';
+import type { E2EDashboard, E2ETabView } from '@/lib/e2e-dashboard';
+import E2ETab from '@/app/r/[owner]/[repo]/E2ETab';
 import type { Ticket, TicketContext, TicketPull } from '@/lib/ticket-prompt';
 import type { BranchView } from '@/lib/branch-view';
 import { setPath } from '../screenshots/stubs/navigation';
@@ -29,6 +32,8 @@ type Data = {
   graphs: MapGraphs;
   decisions: DecisionsViewModel;
   control: ControlViewModel;
+  e2e: E2EDashboard;
+  e2eTabs: Record<string, E2ETabView>;
   tickets: Ticket[] | null | 'failed';
   ticketContexts: Record<number, TicketContext>;
   pulls: Record<number, TicketPull> | null;
@@ -42,10 +47,14 @@ const props = { owner: data.owner, repo: data.repo };
 // One promise for every render: `use()` reads it.
 const history = Promise.resolve(data.history);
 
+const e2eTab = data.e2eTabs[page.slice(1)];
+
 const body =
-  page === '/map' ? <MapView {...props} graphs={data.graphs} actor={data.actor} today={today} />
+  e2eTab ? <E2ETab {...props} view={e2eTab} appName={data.config.name} />
+  : page === '/map' ? <MapView {...props} graphs={data.graphs} actor={data.actor} today={today} />
   : page === '/decisions' ? <DecisionsView {...props} decisions={data.decisions} actor={data.actor} today={today} />
   : page === '/tickets' ? <TicketsView {...props} tickets={data.tickets} contexts={data.ticketContexts} pulls={data.pulls} />
+  : page === '/control/e2e' ? <E2EDashboardView {...props} e2e={data.e2e} />
   : page === '/control' ? <ControlView {...props} control={data.control} actor={data.actor} today={today} />
   : <GlanceView {...props} glance={data.glance} history={history} />;
 
