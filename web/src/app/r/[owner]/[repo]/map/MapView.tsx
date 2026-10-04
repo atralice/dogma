@@ -10,6 +10,7 @@ import { usePendingEdits } from '../usePendingEdits';
 import { InlineText } from '../InlineText';
 import { DecisionItem } from '../DecisionItem';
 import { E2ETests } from '../E2ETests';
+import { flowSteps, Tags } from '../GroupView';
 import { AddAlwaysAsk, EditForm, PendingChanges } from './MapEdits';
 
 interface Props {
@@ -79,19 +80,8 @@ function NodePanel({ node, basePath, onClear, onEdit }: { node: GraphNode; baseP
     });
   }
   if (d.groupings) {
-    const g = d.groupings;
-    const links = (route: string, list: Array<{ id: string; title: string }>, none: string) =>
-      list.length ? (
-        <span style={{ display: 'inline-flex', flexWrap: 'wrap', gap: '8px' }}>
-          {list.map((x) => <TextLink key={x.id} as={Link} href={`${basePath}/${route}/${x.id}`}>{x.title}</TextLink>)}
-        </span>
-      ) : <Text tone="muted">{none}</Text>;
-    items.push({ term: 'Flows', value: g.flows.length ? (
-      <span style={{ display: 'inline-flex', flexWrap: 'wrap', gap: '8px' }}>
-        {g.flows.map((f) => <TextLink key={f.id} as={Link} href={`${basePath}/fl/${f.id}`}>{f.title} (step {f.step} of {f.steps})</TextLink>)}
-      </span>
-    ) : <Text tone="muted">In no flow</Text> });
-    items.push({ term: 'Roles', value: links('ro', g.roles, 'No role recorded') });
+    items.push({ term: 'Flows', value: <Tags basePath={basePath} route="fl" items={flowSteps(d.groupings.flows)} none="In no flow" /> });
+    items.push({ term: 'Roles', value: <Tags basePath={basePath} route="ro" items={d.groupings.roles} none="No role recorded" /> });
   }
   if (d.e2e) items.push({ term: 'E2E tests', value: <E2ETests e2e={d.e2e} /> });
   if (!node.group) items.push({ term: 'Owners', value: <OwnerList people={d.owners} showRoles /> });

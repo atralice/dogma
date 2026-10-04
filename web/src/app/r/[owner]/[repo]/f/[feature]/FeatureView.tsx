@@ -3,19 +3,13 @@
 import { useState } from 'react';
 import Link from 'next/link';
 import { Callout, Panel, PanelBody, PanelHeader, Text, KeyValue, type KeyValueItem, CriticalMark, InlineCode, Button, Modal, CodeBlock, Tag, SubjectId, Breadcrumb, TextLink, OwnerList } from '@appmap/ui';
-import type { FeatureView as FeatureViewType } from '@/lib/glance';
+import { DECISION_LEVELS, type FeatureView as FeatureViewType } from '@/lib/glance';
 import { packFeature } from '@/lib/actions';
 import { DecisionItem } from '../../DecisionItem';
 import { E2ETests } from '../../E2ETests';
 import { E2ETabs } from '../../E2ETabs';
+import { flowSteps, Tags } from '../../GroupView';
 import { FeatureActions } from './FeatureActions';
-
-const LEVELS = [
-  { level: 'feature', title: 'This feature' },
-  { level: 'zone', title: 'Its code zones' },
-  { level: 'surface', title: 'Its surface' },
-  { level: 'global', title: 'Whole app' },
-] as const;
 
 interface Props {
   owner: string;
@@ -73,26 +67,8 @@ export default function FeatureView({ owner, repo, feature, appName }: Props) {
         </>
       ),
     },
-    {
-      term: 'Flows',
-      value: feature.groupings.flows.length > 0
-        ? feature.groupings.flows.map((f) => (
-            <TextLink key={f.id} as={Link} href={`${basePath}/fl/${f.id}`} style={{ marginRight: '12px' }}>
-              {f.title} (step {f.step} of {f.steps}{f.optional ? ', optional' : ''})
-            </TextLink>
-          ))
-        : <Text tone="muted">In no flow</Text>,
-    },
-    {
-      term: 'Roles',
-      value: feature.groupings.roles.length > 0
-        ? feature.groupings.roles.map((r) => (
-            <TextLink key={r.id} as={Link} href={`${basePath}/ro/${r.id}`} style={{ marginRight: '12px' }}>
-              {r.title}
-            </TextLink>
-          ))
-        : <Text tone="muted">No role recorded</Text>,
-    },
+    { term: 'Flows', value: <Tags basePath={basePath} route="fl" items={flowSteps(feature.groupings.flows)} none="In no flow" /> },
+    { term: 'Roles', value: <Tags basePath={basePath} route="ro" items={feature.groupings.roles} none="No role recorded" /> },
     { term: 'Apps', value: feature.groupings.apps.length > 0 ? feature.groupings.apps.map((a) => a.title).join(', ') : <Text tone="muted">No app recorded</Text> },
     { term: 'E2E tests', value: <E2ETests e2e={feature.e2e} /> },
     { term: 'Owners', value: <OwnerList people={feature.owners} showRoles /> },
@@ -164,7 +140,7 @@ export default function FeatureView({ owner, repo, feature, appName }: Props) {
             <Text tone="muted">No decision applies to this feature yet.</Text>
           ) : (
             <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-              {LEVELS.map(({ level, title }) => {
+              {DECISION_LEVELS.map(({ level, title }) => {
                 const list = feature.decisions.filter((d) => d.level === level);
                 if (list.length === 0) return null;
                 return (

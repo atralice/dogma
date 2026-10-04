@@ -2,13 +2,17 @@
 
 import Link from 'next/link';
 import { Panel, PanelBody, PanelHeader, Text, CriticalMark, DataTable, KeyValue, OwnerList, TextLink, Tag, type Column, type KeyValueItem, Breadcrumb } from '@appmap/ui';
-import type { FlowView as FlowViewModel, GroupFeature, RoleView as RoleViewModel } from '@/lib/flows';
+import type { FeatureGroupings, FlowView as FlowViewModel, GroupFeature, RoleView as RoleViewModel } from '@/lib/flows';
 
 // Flow and role pages: a grouping of features, with links to each feature and to the other groupings.
 
 type Row = GroupFeature & { step?: number; optional?: boolean };
 
-function Tags({ basePath, route, items, none }: { basePath: string; route: string; items: Array<{ id: string; title: string }>; none: string }) {
+/** A feature's flows as tag items: "Onboarding (step 2 of 6)". */
+export const flowSteps = (flows: FeatureGroupings['flows']) =>
+  flows.map((f) => ({ id: f.id, title: `${f.title} (step ${f.step} of ${f.steps}${f.optional ? ', optional' : ''})` }));
+
+export function Tags({ basePath, route, items, none }: { basePath: string; route: string; items: Array<{ id: string; title: string }>; none: string }) {
   if (items.length === 0) return <Text tone="muted">{none}</Text>;
   return (
     <span style={{ display: 'inline-flex', flexWrap: 'wrap', gap: '8px' }}>

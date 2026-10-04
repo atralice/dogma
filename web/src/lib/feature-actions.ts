@@ -71,7 +71,7 @@ export interface ChangeRequest {
  * A change request in plain words, with the feature's context, for the developer. `contradicts` holds the uids of the
  * answered decisions the person marked: the request then carries the always-ask warning (contradicts-decision).
  */
-export function changeRequest(f: FeatureView, ref: RepoRef, description: string, contradicts: readonly string[], by?: string): ChangeRequest {
+export function changeRequest(f: FeatureView, ref: RepoRef, description: string, contradicts: readonly string[]): ChangeRequest {
   const text = description.trim();
   const against = f.decisions.filter(d => d.answer && contradicts.includes(d.uid)).map(d => ({ id: d.id, title: d.title }));
   const first = text.split('\n')[0];
@@ -80,7 +80,6 @@ export function changeRequest(f: FeatureView, ref: RepoRef, description: string,
     `## Requested change`,
     text,
     '',
-    ...(by ? [`Requested by ${by}, from the AppMap feature page.`, ''] : []),
     ...(against.length
       ? [
           `> [!WARNING]`,
