@@ -70,13 +70,6 @@ export default function GlanceView({ owner, repo, glance, history }: Props) {
         )}
       </div>
 
-      {/* Totals */}
-      <div style={{ display: 'flex', gap: '16px', marginBottom: '24px', flexWrap: 'wrap' }}>
-        {TOTALS.map(([field, label]) => (
-          <Total key={field} label={label} value={glance.totals[field]} field={field} history={history} />
-        ))}
-      </div>
-
       {/* Deprecated note */}
       {glance.totals.deprecatedHidden > 0 && (
         <div style={{ marginBottom: '16px' }}>
@@ -170,6 +163,18 @@ export default function GlanceView({ owner, repo, glance, history }: Props) {
             ))}
           </div>
         )}
+      </section>
+
+      {/* Pulse: the numbers, below the main content, since they mean little on their own. */}
+      <section id="pulse" aria-labelledby="pulse-title" style={{ marginTop: '40px' }}>
+        <Text as="h2" id="pulse-title" variant="heading" style={{ marginBottom: '16px' }}>
+          Pulse
+        </Text>
+        <div style={{ display: 'flex', gap: '16px', flexWrap: 'wrap' }}>
+          {TOTALS.map(([field, label]) => (
+            <Total key={field} label={label} value={glance.totals[field]} field={field} history={history} />
+          ))}
+        </div>
       </section>
     </main>
   );
