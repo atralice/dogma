@@ -14,14 +14,11 @@ export interface ActivityDay {
 export interface ActivityCalendarProps extends Omit<HTMLAttributes<HTMLDivElement>, 'className' | 'style'>, StyleProps {
   /** One entry per day, oldest first, with no gaps. Usually the last 52 weeks. */
   days: readonly ActivityDay[];
-  /** What a count is, singular. Defaults to `commit`. */
-  unit?: string;
   /** Cell side in px. */
   cellSize?: number;
 }
 
 const GAP = 3;
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 const WEEKDAYS = ['', 'Mon', '', 'Wed', '', 'Fri', ''];
 const WEEKDAY_NAMES = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
 
@@ -72,13 +69,12 @@ const s = stylex.create({
   wrap: { display: 'flex', alignItems: 'flex-start', minWidth: 0 },
 });
 
-const plural = (n: number, unit: string) => `${n} ${unit}${n === 1 ? '' : 's'}`;
+const plural = (n: number, unit = 'commit') => `${n} ${unit}${n === 1 ? '' : 's'}`;
 
-/** `2026-10-02` → `Oct 2, 2026`. UTC, so the label does not move with the viewer's time zone. */
-function formatDay(date: string): string {
-  const [y, m, d] = date.split('-').map(Number);
-  return `${MONTHS[m - 1]} ${d}, ${y}`;
-}
+// UTC, so a date does not move with the viewer's time zone.
+const dayLabel = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', year: 'numeric', timeZone: 'UTC' });
+const monthLabel = new Intl.DateTimeFormat('en-US', { month: 'short', timeZone: 'UTC' });
+const formatDay = (date: string) => dayLabel.format(new Date(`${date}T00:00:00Z`));
 
 const weekday = (date: string) => new Date(`${date}T00:00:00Z`).getUTCDay();
 
@@ -86,7 +82,7 @@ const weekday = (date: string) => new Date(`${date}T00:00:00Z`).getUTCDay();
  * GitHub-style activity calendar: one column per week (Sunday on top), one cell per day, filled
  * by the change-pulse ramp. Hover or focus a day to read its count under the grid.
  */
-export function ActivityCalendar({ days, unit = 'commit', cellSize = 11, xstyle, className, style, ...rest }: ActivityCalendarProps) {
+export function ActivityCalendar({ days, cellSize = 11, xstyle, className, style, ...rest }: ActivityCalendarProps) {
   // The day under the pointer, and the day with keyboard focus. The readout shows the hovered day first.
   const [hovered, setHovered] = useState<number | null>(null);
   const [focused, setFocused] = useState<number | null>(null);
@@ -98,11 +94,10 @@ export function ActivityCalendar({ days, unit = 'commit', cellSize = 11, xstyle,
   const monthAt = new Map<number, string>();
   let lastLabel = -3;
   for (let w = 0; w < weeks; w++) {
-    const first = days[Math.max(0, w * 7 - lead)];
-    const month = Number(first.date.slice(5, 7)) - 1;
-    const prev = w === 0 ? -1 : Number(days[Math.max(0, (w - 1) * 7 - lead)].date.slice(5, 7)) - 1;
-    if (month !== prev && w - lastLabel >= 3) {
-      monthAt.set(w, MONTHS[month]);
+    const first = days[Math.max(0, w * 7 - lead)].date;
+    const prev = w === 0 ? '' : days[Math.max(0, (w - 1) * 7 - lead)].date;
+    if (first.slice(5, 7) !== prev.slice(5, 7) && w - lastLabel >= 3) {
+      monthAt.set(w, monthLabel.format(new Date(`${first}T00:00:00Z`)));
       lastLabel = w;
     }
   }
@@ -147,7 +142,7 @@ export function ActivityCalendar({ days, unit = 'commit', cellSize = 11, xstyle,
             ref={grid}
             role="grid"
             onKeyDown={onKeyDown}
-            aria-label={`${plural(total, unit)} in the last ${plural(weeks, 'week')}`}
+            aria-label={`${plural(total)} in the last ${plural(weeks, 'week')}`}
             {...stylex.props(s.grid, s.rows(cellSize))}
           >
             {Array.from({ length: weeks }, (_, w) => (
@@ -167,7 +162,7 @@ export function ActivityCalendar({ days, unit = 'commit', cellSize = 11, xstyle,
                       data-index={i}
                       data-date={d.date}
                       data-level={level}
-                      aria-label={`${plural(d.count, unit)} on ${formatDay(d.date)}`}
+                      aria-label={`${plural(d.count)} on ${formatDay(d.date)}`}
                       onPointerEnter={() => setHovered(i)}
                       onPointerLeave={() => setHovered(null)}
                       onFocus={() => {
@@ -186,7 +181,7 @@ export function ActivityCalendar({ days, unit = 'commit', cellSize = 11, xstyle,
       </div>
       <div {...stylex.props(s.footer)}>
         <span aria-live="polite" {...stylex.props(text.data, s.readout)}>
-          {shown ? `${plural(shown.count, unit)} on ${formatDay(shown.date)}` : `${plural(total, unit)} in the last ${plural(weeks, 'week')}`}
+          {shown ? `${plural(shown.count)} on ${formatDay(shown.date)}` : `${plural(total)} in the last ${plural(weeks, 'week')}`}
         </span>
         <PulseLegend />
       </div>

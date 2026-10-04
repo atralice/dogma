@@ -67,8 +67,8 @@ describe('ActivityCalendar', () => {
     expect(screen.getByText('5 commits on Oct 2, 2026')).toBeInTheDocument();
   });
 
-  it('uses the given unit', () => {
-    render(<ActivityCalendar days={daysUntil('2026-10-03', 1, () => 1)} unit="change" />);
-    expect(screen.getByText('1 change in the last 1 week')).toBeInTheDocument();
+  it('says one commit and one week in the singular', () => {
+    render(<ActivityCalendar days={daysUntil('2026-10-03', 1, () => 1)} />);
+    expect(screen.getByText('1 commit in the last 1 week')).toBeInTheDocument();
   });
 });
