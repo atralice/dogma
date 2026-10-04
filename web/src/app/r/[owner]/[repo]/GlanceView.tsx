@@ -1,27 +1,59 @@
 'use client';
 
 import Link from 'next/link';
-import { CriticalMark, Disclosure, Panel, PanelBody, PanelHeader, Text } from '@appmap/ui';
+import { Suspense, use } from 'react';
+import { CriticalMark, Disclosure, Panel, PanelBody, PanelHeader, Sparkline, Text } from '@appmap/ui';
 import type { GlanceView as GlanceViewType } from '@/lib/glance';
+import type { GlanceHistory, GlanceTotals } from '@/lib/glance-history';
 
 interface Props {
   owner: string;
   repo: string;
   glance: GlanceViewType;
+  /** The numbers at the last map changes. Null or rejected: no trends. */
+  history: Promise<GlanceHistory | null>;
 }
 
-function Total({ label, value }: { label: string; value: number }) {
+/** How one number changed over the last map changes: a sparkline and the change since the first one. */
+function Trend({ history, label, field }: { history: Promise<GlanceHistory | null>; label: string; field: keyof GlanceTotals }) {
+  const points = use(history)?.points ?? [];
+  if (points.length < 2) return null;
+  const values = points.map(p => p.totals[field]);
+  const delta = values[values.length - 1] - values[0];
+  const since = points[0].at.slice(0, 10);
+  return (
+    <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginTop: '8px' }}>
+      <Sparkline values={values} recent={1} label={`${label}: ${values.join(', ')} over the last ${values.length} map changes, since ${since}`} />
+      <Text variant="small" tone="faint" title={`Change since ${since}`}>
+        {delta > 0 ? `+${delta}` : delta === 0 ? '±0' : `${delta}`}
+      </Text>
+    </div>
+  );
+}
+
+function Total({ label, value, field, history }: { label: string; value: number; field: keyof GlanceTotals; history: Promise<GlanceHistory | null> }) {
   return (
     <Panel style={{ padding: '16px', minWidth: '140px' }}>
       <Text as="div" variant="small" tone="muted">{label}</Text>
       <Text as="div" variant="heading" style={{ fontSize: '24px', marginTop: '4px' }}>
         {value}
       </Text>
+      <Suspense fallback={null}>
+        <Trend history={history} label={label} field={field} />
+      </Suspense>
     </Panel>
   );
 }
 
-export default function GlanceView({ owner, repo, glance }: Props) {
+const TOTALS: Array<[keyof GlanceTotals, string]> = [
+  ['surfaces', 'Surfaces'],
+  ['features', 'Features'],
+  ['zones', 'Zones'],
+  ['critical', 'Critical'],
+  ['decisions', 'Decisions'],
+];
+
+export default function GlanceView({ owner, repo, glance, history }: Props) {
   const basePath = `/r/${owner}/${repo}`;
 
   return (
@@ -40,11 +72,9 @@ export default function GlanceView({ owner, repo, glance }: Props) {
 
       {/* Totals */}
       <div style={{ display: 'flex', gap: '16px', marginBottom: '24px', flexWrap: 'wrap' }}>
-        <Total label="Surfaces" value={glance.totals.surfaces} />
-        <Total label="Features" value={glance.totals.features} />
-        <Total label="Zones" value={glance.totals.zones} />
-        <Total label="Critical" value={glance.totals.critical} />
-        <Total label="Decisions" value={glance.totals.decisions} />
+        {TOTALS.map(([field, label]) => (
+          <Total key={field} label={label} value={glance.totals[field]} field={field} history={history} />
+        ))}
       </div>
 
       {/* Deprecated note */}

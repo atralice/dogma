@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { ThemeToggle } from './ThemeToggle';
 import { AppBar, AppBarSpacer, Callout, LinkButton, List, ListItem, Panel, PanelBody, PanelHeader, Text, Wordmark } from '@appmap/ui';
 
 interface Repo {
@@ -25,6 +26,7 @@ export function RepoListClient({ userName, repos, error, githubUnavailable, isAp
       <AppBar>
         <Wordmark />
         <AppBarSpacer />
+        <ThemeToggle />
         <Text variant="small" tone="muted">{userName}</Text>
         <LinkButton href="/api/auth/signout" size="sm">Sign out</LinkButton>
       </AppBar>

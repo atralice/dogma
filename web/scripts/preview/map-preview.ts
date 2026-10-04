@@ -1,5 +1,6 @@
 // Local, interactive preview of the Map page for a repo on disk, with no GitHub sign-in.
-// Usage: npm run preview:map --workspace=@appmap/web [-- /path/to/repo]   (default: this repo)
+// Usage: npm run preview:map --workspace=@appmap/web [-- [/path/to/repo] [--branch=<name>]]   (default: this repo, files on disk)
+// With --branch, the pages show that git branch's map, its difference from the default branch, and its pull request (through `gh`).
 // Writes web/.preview/r/<owner>/<repo>/{,map,decisions,tickets,control}/index.html at the app's own paths, so the
 // header links work. Serve web/.preview (launch config map-preview) and open http://localhost:5180.
 import { build } from 'esbuild';
@@ -9,13 +10,18 @@ import { loadMap, personByGithub, type VirtualFS } from '@appmap/core';
 import { execFileSync } from 'child_process';
 import { buildMapGraphs } from '@/lib/map-graph';
 import { buildControlView, buildDecisionsView, buildGlance } from '@/lib/glance';
+import { buildGlanceHistory, HISTORY_POINTS, treeFS, type GlanceHistory, type MapSnapshot } from '@/lib/glance-history';
 import { ticketContext } from '@/lib/ticket-context';
-import type { Ticket } from '@/lib/ticket-prompt';
+import { pullsByIssue, type Ticket, type TicketPull } from '@/lib/ticket-prompt';
 import { validate } from '@appmap/core';
+import { diffMaps } from '@/lib/map-diff';
+import { orderBranches, summarizeChecks, summarizeReviews, type BranchView } from '@/lib/branch-view';
 
 const webDir = resolve(__dirname, '..', '..');
 const projectRoot = resolve(webDir, '..');
-const target = resolve(process.argv[2] ?? projectRoot);
+const args = process.argv.slice(2);
+const target = resolve(args.find((a) => !a.startsWith('--')) ?? projectRoot);
+const branchArg = args.find((a) => a.startsWith('--branch='))?.slice('--branch='.length);
 const outDir = join(webDir, '.preview');
 
 const diskFS: VirtualFS = {
@@ -30,8 +36,70 @@ const diskFS: VirtualFS = {
   },
 };
 
+/** The Repo Glance trend from the local git history of `.map/` on `ref`, as the app reads it from GitHub. Null outside git. */
+async function localHistory(map: Awaited<ReturnType<typeof loadMap>>, ref: string): Promise<GlanceHistory | null> {
+  const gitBig = (...args: string[]) => execFileSync('git', ['-C', target, ...args], { encoding: 'utf-8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 << 20 });
+  try {
+    const commits = gitBig('log', `-n${HISTORY_POINTS}`, '--format=%H%x09%cI', ref, '--', '.map').trim().split('\n').filter(Boolean);
+    const snapshots: MapSnapshot[] = [];
+    for (const line of commits) {
+      const [sha, at] = line.split('\t');
+      const paths = gitBig('ls-tree', '-r', '--name-only', sha, '--', '.map').trim().split('\n').filter(Boolean);
+      snapshots.push({ sha, at, map: await loadMap(treeFS(paths, async path => gitBig('show', `${sha}:${path}`)), '.map') });
+    }
+    // The shown map is the current point: the map on disk (with uncommitted changes), or the branch's map.
+    return buildGlanceHistory(snapshots, { sha: ref === 'HEAD' ? 'working-tree' : ref, at: new Date().toISOString(), map });
+  } catch {
+    return null;
+  }
+}
+
+const git = (...a: string[]) => execFileSync('git', ['-C', target, ...a], { encoding: 'utf-8', stdio: ['ignore', 'pipe', 'ignore'] });
+const gh = (...a: string[]) => JSON.parse(execFileSync('gh', a, { encoding: 'utf-8', stdio: ['ignore', 'pipe', 'ignore'] }));
+
+/** The files of one git ref, as GitHubFS reads one commit. */
+const gitFS = (ref: string): VirtualFS => ({
+  async readFile(path) {
+    try { return git('show', `${ref}:${path}`); } catch { return null; }
+  },
+  async exists(path) {
+    try { git('cat-file', '-e', `${ref}:${path}`); return true; } catch { return false; }
+  },
+  async readDir(path) {
+    try { return git('ls-tree', '--name-only', `${ref}:${path}`).split('\n').filter(Boolean); } catch { return []; }
+  },
+});
+
+/** The branch picker and branch bar data, from git and `gh`, as the app reads them from the GitHub API. */
+async function branchView(branch: string, map: Awaited<ReturnType<typeof loadMap>>, repoSlug: string): Promise<BranchView> {
+  let defaultBranch = 'main';
+  try { defaultBranch = git('symbolic-ref', '--short', 'refs/remotes/origin/HEAD').trim().replace(/^origin\//, ''); } catch {}
+  const names = git('branch', '--format=%(refname:short)').split('\n').filter(Boolean);
+  let pulls: Array<{ number: number; title: string; url: string; head: string }> = [];
+  try {
+    pulls = gh('pr', 'list', '--repo', repoSlug, '--state', 'open', '--json', 'number,title,url,headRefName').map((p: any) => ({ number: p.number, title: p.title, url: p.url, head: p.headRefName }));
+  } catch {}
+  const view: BranchView = { current: branch, defaultBranch, branches: orderBranches([defaultBranch, branch, ...names], pulls, defaultBranch) };
+  if (branch === defaultBranch) return view;
+  const baseRef = (() => { try { git('rev-parse', '--verify', `origin/${defaultBranch}`); return `origin/${defaultBranch}`; } catch { return defaultBranch; } })();
+  view.diff = diffMaps(await loadMap(gitFS(baseRef), '.map'), map);
+  const open = pulls.find((p) => p.head === branch);
+  if (open) {
+    try {
+      const pr = gh('pr', 'view', String(open.number), '--repo', repoSlug, '--json', 'isDraft,statusCheckRollup,latestReviews');
+      view.pull = {
+        number: open.number, title: open.title, url: open.url, draft: pr.isDraft,
+        // Commit statuses have a state, not a status: a pending one is not completed.
+        checks: summarizeChecks(pr.statusCheckRollup.map((c: any) => c.state ? { status: c.state === 'PENDING' ? 'queued' : 'completed', conclusion: c.state === 'SUCCESS' ? 'success' : 'failure' } : { status: String(c.status).toLowerCase(), conclusion: c.conclusion ? String(c.conclusion).toLowerCase() : null })),
+        reviews: summarizeReviews(pr.latestReviews.map((r: any) => ({ user: r.author, state: r.state }))),
+      };
+    } catch {}
+  }
+  return view;
+}
+
 async function main() {
-  const map = await loadMap(diskFS, join(target, '.map'));
+  const map = branchArg ? await loadMap(gitFS(branchArg), '.map') : await loadMap(diskFS, join(target, '.map'));
   const fatal = map.errors.filter((e) => e.fatal);
   if (fatal.length) throw new Error(`Can't load ${target}/.map: ${fatal.map((e) => `${e.file}: ${e.error}`).join('; ')}`);
   const [owner, repo] = (map.config.github ?? `local/${map.config.name}`).split('/');
@@ -65,24 +133,43 @@ async function main() {
   let tickets: Ticket[] | null = null;
   try {
     const issues = JSON.parse(
-      execFileSync('gh', ['issue', 'list', '--repo', `${owner}/${repo}`, '--state', 'open', '--limit', '100', '--json', 'number,title,url,body,labels'], {
+      execFileSync('gh', ['issue', 'list', '--repo', `${owner}/${repo}`, '--state', 'open', '--limit', '100', '--json', 'number,title,url,body,labels,author,assignees,milestone'], {
         encoding: 'utf-8',
         stdio: ['ignore', 'pipe', 'ignore'],
       })
     );
-    tickets = issues.map((i: any) => ({ number: i.number, title: i.title, url: i.url, body: i.body ?? '', labels: i.labels.map((l: { name: string }) => l.name) }));
+    tickets = issues.map((i: any) => ({ number: i.number, title: i.title, url: i.url, body: i.body ?? '', labels: i.labels.map((l: { name: string }) => l.name),
+      author: i.author?.login ?? '',
+      assignees: i.assignees.map((a: { login: string }) => a.login),
+      milestone: i.milestone?.title ?? null,
+    }));
+  } catch {}
+  // Open pull requests through `gh`, keyed by the issue each one closes. `null` without `gh`.
+  let pulls: Record<number, TicketPull> | null = null;
+  try {
+    const prs = JSON.parse(
+      execFileSync('gh', ['pr', 'list', '--repo', `${owner}/${repo}`, '--state', 'open', '--limit', '100', '--json', 'number,url,isDraft,closingIssuesReferences'], {
+        encoding: 'utf-8',
+        stdio: ['ignore', 'pipe', 'ignore'],
+      })
+    );
+    pulls = pullsByIssue(prs.map((p: any) => ({ ...p, closingIssuesReferences: { nodes: p.closingIssuesReferences } })));
   } catch {}
   const warnings = (({ errors, warnings }) => [...errors, ...warnings])(validate(map));
+  const branch = branchArg ? await branchView(branchArg, map, `${owner}/${repo}`) : undefined;
   const data = JSON.stringify({
     owner,
     repo,
     config: map.config,
+    branch,
     actor,
     glance: buildGlance(map, warnings),
+    history: await localHistory(map, branchArg ?? 'HEAD'),
     graphs: buildMapGraphs(map),
     decisions: buildDecisionsView(map),
     control: buildControlView(map),
     tickets,
+    pulls,
     ticketContexts: Object.fromEntries((tickets ?? []).map((t) => [t.number, ticketContext(map, t)])),
   }).replace(/</g, '\\u003c');
   const css = readFileSync(join(projectRoot, 'ui/dist/styles.css'), 'utf-8');

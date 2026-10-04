@@ -7,7 +7,7 @@ import { notFound, redirect } from 'next/navigation';
 import { cache } from 'react';
 import { canUserRead, createAppInstallationToken, isAppMode, isRepoInInstallation } from './github-app';
 
-// Any GitHub account can sign in. Each repo is open only to the logins that can read it on GitHub (D-21).
+// Any GitHub account can sign in. Each repo is open only to the logins that can read it on GitHub (D-29).
 export const authOptions: NextAuthOptions = {
   providers: [
     GitHubProvider({

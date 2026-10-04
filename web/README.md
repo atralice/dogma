@@ -43,6 +43,8 @@ All GitHub calls run on the server; no token reaches the browser. Answers are ca
 | Map at a commit | 5 min | Keyed by commit SHA |
 | Map files | by blob SHA | The `.map/` tree is 2 calls; a new commit fetches only the files it changed |
 | Open issues (Tickets) | 1 min | |
+| Open pull requests (Tickets), branches, PR checks and reviews (branch bar) | 1 min | |
+| Glance history | by commit SHA | Snapshots read through the same blob cache |
 | "Has a map" on the repo list | 5 min | |
 
 A page view with nothing changed costs one conditional call. Keys that hold data from a token include the token.

@@ -28,7 +28,7 @@ async function listRepos(accessToken: string, login: string | undefined): Promis
     const perInstallation = await Promise.all(
       (await listAppInstallations()).map(async ({ installationId }) => {
         const token = await installationToken(installationId);
-        // Only the repos this login can read on GitHub (D-21).
+        // Only the repos this login can read on GitHub (D-29).
         const repos = await listInstallationRepos(installationId);
         const readable = await Promise.all(repos.map((r) => canUserRead(r.owner, r.repo, login, token, r.private)));
         return withMapFlag(repos.filter((_, i) => readable[i]), token);
