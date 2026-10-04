@@ -6200,6 +6200,7 @@ async function validate2(cwd) {
   if (!findMapDir(cwd)) return { errors: [NOT_FOUND], warnings: [], unmapped: [] };
   const { map: map2, root } = await load2(cwd);
   const result = validate(map2, { files: listFiles(root) });
+  if (map2.errors.some((e) => e.fatal) || map2.config.schema_version !== SCHEMA_VERSION) return result;
   const flows = await validateFlows(new NodeFSAdapter(), join(root, ".map"), map2);
   return { ...result, errors: [...result.errors, ...flows.errors], warnings: [...result.warnings, ...flows.warnings] };
 }

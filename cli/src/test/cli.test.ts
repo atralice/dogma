@@ -344,6 +344,10 @@ test('validate - flows: a valid flow passes; steps must name present features in
   assert.ok(has(bad.warnings, 'flows/first-week.yaml [steps[3].feature]: feature "old-export" is deprecated'));
   assert.ok(has(bad.warnings, 'flows/first-week.yaml [steps[4].feature]: feature "roster" is already a step'));
   assert.ok(has(bad.warnings, 'flows/first-week.yaml [tests]: unknown field'));
+  // A map that does not load reports its own error, not one "unknown feature" per step.
+  const broken = await validate(repo({ '.map/appmap.yaml': 'schema_version: 3\nname: old\n', '.map/flows/f.yaml': 'id: f\ntitle: F\nwhat: x\nsteps: [{ feature: a }]\n' }));
+  assert.equal(broken.errors.length, 1);
+  assert.ok(has(broken.errors, 'schema v3 map'));
   const secret = await validate(variant({ '.map/flows/s.yaml': 'id: s\ntitle: S\nwhat: x\nreach: ghp_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\nsteps: [{ feature: roster }]\n' }));
   assert.ok(has(secret.errors, 'flows/s.yaml [reach]: looks like a credential'));
 });

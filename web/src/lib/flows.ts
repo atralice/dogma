@@ -5,7 +5,7 @@ import { controlFor, labelsFor, loadMap, person } from '@appmap/core';
 // Flows and roles: two ways to group features, beside surfaces and zones (#42).
 // A flow is an ordered path a user follows to a goal, across surfaces: `.map/flows/<id>.yaml`.
 // A role is a kind of user of the mapped app: the `audiences` in appmap.yaml.
-// The core schema does not know flows yet (D-30 asks the stakeholder), so the web app reads them here,
+// The core schema does not know flows yet. D-30 answers that it will (#63); until then the web app reads them here,
 // and `map validate` checks them in the CLI. Files that do not parse are skipped; the CLI reports them.
 
 export interface FlowStep {
@@ -76,10 +76,16 @@ function presentFeatures(map: AppMap): Map<string, Feature> {
   return present;
 }
 
-/** A flow's present features, in step order. A feature that is not present is not a step. */
+/**
+ * A flow's present features, in step order. A feature that is not present is not a step, and a feature listed twice
+ * is a step once, at its first place (`map validate` warns about the second).
+ */
 export function flowFeatures(map: AppMap, flow: Flow): Array<{ feature: Feature; optional: boolean }> {
   const present = presentFeatures(map);
-  return flow.steps.flatMap(s => (present.has(s.feature) ? [{ feature: present.get(s.feature)!, optional: s.optional === true }] : []));
+  const seen = new Set<string>();
+  return flow.steps.flatMap(s =>
+    present.has(s.feature) && !seen.has(s.feature) && seen.add(s.feature) ? [{ feature: present.get(s.feature)!, optional: s.optional === true }] : []
+  );
 }
 
 /** Where a feature sits in each grouping: its flows (with the step), roles and apps. */
