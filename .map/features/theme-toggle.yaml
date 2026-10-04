@@ -1,0 +1,13 @@
+id: theme-toggle
+surface: mission-control
+title: Theme Toggle
+what: Changes the web app between the dark theme and the light theme. The app keeps your choice in a cookie for one year. Dark is the default.
+reach: Select the sun or moon button at the right of the top bar.
+entry:
+  - 'web/src/app/ThemeToggle.tsx'
+  - 'web/src/app/ThemeProvider.tsx'
+  - 'web/src/lib/theme.ts'
+zones: [web]
+appears_in: [web]
+audiences: [developer]
+owners: [antonio]
