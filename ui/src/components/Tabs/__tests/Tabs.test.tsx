@@ -1,7 +1,7 @@
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
-import { Tabs } from '../Tabs.js';
+import { NavTabs, Tabs } from '../Tabs.js';
 
 const items = [
   { id: 'surface', label: 'by surface' },
@@ -27,5 +27,26 @@ describe('Tabs', () => {
     expect(screen.getByRole('tab', { selected: true })).toHaveTextContent('by surface');
     await userEvent.keyboard('{ArrowRight}');
     expect(screen.getByRole('tab', { selected: true })).toHaveTextContent('by zone');
+  });
+});
+
+describe('NavTabs', () => {
+  // The row scrolls sideways on narrow screens (jsdom has no layout; Playwright checks the width).
+  // Every tab must stay a link in the Tab order, so the hidden ones are still reachable.
+  it('keeps every tab reachable with the Tab key, in order, and scrolls each into view', async () => {
+    // jsdom has no scrollIntoView: record the calls instead.
+    const scrolled: (string | null)[] = [];
+    Element.prototype.scrollIntoView = function (this: Element) {
+      scrolled.push(this.textContent);
+    };
+    try {
+      const labels = ['Product', 'Map', 'Implementation', 'Decisions', 'Tickets', 'Control'];
+      render(<NavTabs aria-label="Repo" current="control" items={labels.map((l) => ({ id: l.toLowerCase(), label: l, href: `/${l}` }))} />);
+      for (const _ of labels) await userEvent.tab();
+      expect(scrolled).toEqual(labels);
+      expect(document.activeElement).toHaveAttribute('aria-current', 'page');
+    } finally {
+      delete (Element.prototype as Partial<Element>).scrollIntoView;
+    }
   });
 });
