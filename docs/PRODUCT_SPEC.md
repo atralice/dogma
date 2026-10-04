@@ -329,7 +329,7 @@ The stakeholder web app (Phase 2). Upfront business-rule questions. Controlling 
 Product requirements only. Architect is designing it (section 14).
 
 **What it's for.**
-- **Hand to an agent.** Today the web app hands work to an agent with a deep link or a copied prompt, and the page never sees the result. With the companion, a person clicks (for example "Hand to an agent") and AppMap starts a session in the developer's own agent tool, with the work attached: a ticket prompt, open questions to decide, map edits, a tool to grant, an environment item to set up. The page shows the result (Antonio's decision, 2026-10-04).
+- **Hand to an agent.** Today the web app hands work to an agent with a deep link or a copied prompt, and the page never sees the result. With the companion, a person clicks (for example "Hand to an agent") and AppMap puts the prompt into the developer's own agent tool, with the work attached: a ticket prompt, open questions to decide, map edits, a tool to grant, an environment item to set up. The developer presses Enter to run it. The page shows the result (Antonio's decision, 2026-10-04).
 - **Local checks for the environment requirements** (5e): env names present, CLIs installed at the right version, databases reachable. It reports present, missing or wrong version, never values.
 - **Usage events.** It passes the plugin's usage events to AppMap (5f).
 
@@ -337,7 +337,7 @@ Product requirements only. Architect is designing it (section 14).
 - Optional. Without it, the page falls back to deep links and Copy prompt.
 - One command in the repo starts it. The developer pairs it once and confirms in the terminal. It accepts only AppMap.
 - The web app still never writes to the repo. The local agent does, under the developer's control and the control hook.
-- It starts a session only when a person clicks. No automatic triggers, no schedule, no queue of its own (section 12).
+- It puts the prompt into the agent only when a person clicks. The developer presses Enter to run it. No automatic triggers, no schedule, no queue of its own (section 12).
 
 ### Acceptance criteria (Phase 1b)
 
@@ -348,7 +348,7 @@ Product requirements only. Architect is designing it (section 14).
 5. Every decision shown to a person is a decision card (6c).
 6. The plugin installs in Claude Code, Codex and Cursor. An agent without it still passes the Phase 1 tests.
 7. Mission Control shows agents in parallel, throughput, ticket to merge (split), waiting on you, step-ins, rework, first-pass rate and usage, from real Bloc and appmap data, with usage from at least one agent tool.
-8. With the companion, a click on "Hand to an agent" starts a session in the developer's agent tool, and Check all runs locally and shows its result on the Control page with no values.
+8. With the companion, a click on "Hand to an agent" puts the prompt into the developer's agent tool (the developer presses Enter to run it), and Check all runs locally and shows its result on the Control page with no values.
 9. Names import from GitHub Actions, Vercel and Railway, with drift shown.
 10. No secret value appears in the database, events or logs.
 
@@ -474,4 +474,252 @@ Trust ramp (Phase 3). The risk list (Phase 3). Full map dashboard (Phase 3). Ema
 - **Zones and parts:** all of them, by plain name.
 - **Control:** for each zone, who controls it (her or the developer) and whether it's critical.
 - **Her always-ask items:** next to the three defaults, which she can see but not remove.
-- **What changed:** plain summaries, t
+- **What changed:** plain summaries, the part touched, who approved it, and when.
+- **Needs you:** what waits on her, at the top of her dashboard, in her language (5h).
+
+### Approval and merge model
+
+**Approval and merge model (Antonio's decision, 2026-10-02).**
+- **Two approvals** are needed for a PR that touches a zone the stakeholder kept, or that hits one of her always-ask items:
+  - **The developer approves the code:** tests pass, proof is attached, and nothing is broken.
+  - **The stakeholder approves the decision** in AppMap, in her language, based on the proof and a plain summary.
+- **The PR merges only once both approvals are in.**
+- **All other PRs** with a critical decision need only the developer's review. **PRs with no critical decision** may merge without human review (auto-merge, 5b).
+- **Mixed PRs.** If a PR mixes technical and decision changes, it still goes to her. The developer has already approved the technical part, so she sees only the decision.
+- **No GitHub for her.** The stakeholder never uses GitHub and needs no GitHub account. GitHub is the record of who approved what and when.
+- **Rejections.** A rejection carries a plain-language reason in her words. It goes back to the developer's agents, and the PR doesn't merge.
+
+> **TBD (architect; technical decision): how her approval gets recorded on the PR and how the merge is triggered without her having a GitHub account.** One possible approach is for AppMap to post "approved by Agos in AppMap" on the PR under its own identity. This is architect's call, not product's. Product's requirements: GitHub shows who approved and when, she never touches GitHub, and the PR can't merge before both approvals are in.
+
+**Taking back and handing off.** She can take a zone back, so she decides it, or hand a zone off to the developer. She can also mark a zone critical, un-mark it, and add always-ask items. Every one of these changes is recorded with her name and the time.
+
+### Jobs to be done
+
+1. **Oversee the app.** When I open the app, I want to see all its zones and parts, which are critical, and who controls each one, so I know where my app stands without reading code.
+2. **Review my decisions.** When I wonder what I've decided, I want to see every decision I made, when, and what it covers, so I stay consistent and can change my mind on purpose.
+3. **Take back or hand off control.** When I want to decide a zone myself, I want to take it back. When I don't need to anymore, I want to hand it to the developer. Either way, I want the change recorded, so it's always clear who decides what.
+4. **Say what always needs me.** When I care about a kind of change, I want to add it to my always-ask list, so those changes can't merge without my yes.
+5. **See what changed.** When I check in, I want a plain list of what changed and who approved it.
+6. **Approve or reject from proof.** When a PR touches a zone I kept or one of my always-ask items, I want to judge only the decision in it, from screenshots, a preview and a plain summary in my language, and approve or reject it in plain words, without GitHub.
+7. **[Assumption, to confirm] Ask about the app.** When I wonder "does X work like Y?", I want a plain answer grounded in the code and the map, without waiting for the developer.
+
+### What she gets for jobs 6 and 7 (job 7 if confirmed)
+
+- **Approvals:** the decision part of the PR, with its proof and a plain summary in her language, as a decision card when there are options (6c). Approve, or reject with a reason in her own words. The technical part is already approved by the developer and isn't shown to her. A "needs you" list holds only these and any decision questions that are hers (section 6a).
+- **[Assumption, to confirm] Questions:** the answer uses part names and plain language, never file paths or code. It says where the answer comes from (what the code does, a recorded decision with who and when, or both). It says plainly when no recorded decision explains a behavior, and offers her the choice to decide it (if it's hers) or send it to the developer. It never invents a reason and never changes anything.
+
+### Acceptance criteria
+
+1. Jobs 1 to 6 work in the web app, in her own language, for a person with no agent and no repo access.
+2. Nothing she sees shows code, diffs or file paths, and nothing asks her to read them.
+3. Her decisions list shows every decision she made, each with when and its scope, and nothing she didn't decide.
+4. Every zone and part appears, each showing who controls it (her or the developer) and whether it's critical.
+5. Her always-ask items appear with the three defaults. She can add items but can't remove the defaults.
+6. Taking back, handing off, marking or un-marking critical, and adding an always-ask item take effect on the next agent change. Each is recorded with her name and the time and shows in the app.
+7. "What changed" lists every change through the proof loop with its plain summary, part, approver and time.
+8. A PR that touches a zone she kept, or one of her always-ask items, merges only after both the developer's code approval and her decision approval. Every other PR never waits on her.
+9. She approves in AppMap, in her language, from the proof and a plain summary. For a mixed PR she sees only the decision part.
+10. She never uses GitHub and needs no account. GitHub still records her approval or rejection, with who and when.
+11. A rejection blocks the merge and sends her plain-language reason to the developer's agents.
+12. **[Assumption, to confirm]** An answer to her question cites its source in plain words, says "no recorded decision" when that's true, contains no invented reason, comes without the developer being involved (unless it needs a decision that isn't hers), and changes nothing.
+
+### Out of scope for the stakeholder
+
+- Editing code, reading diffs, or opening the repo.
+- Running agents directly, choosing models, or managing tools (the developer controls tooling).
+- Approving changes outside the areas she kept and the always-ask list. The developer handles those, and she sees them in "what changed."
+- Removing the three default always-ask items.
+- Merging or deploying. Her approval enables the merge; she never runs it.
+- Using GitHub, or having a GitHub account.
+- Approving the technical part of a PR. That's the developer's.
+- Requesting changes, filing issues, or managing a roadmap, tickets or epics. Those stay in the client's own tracker.
+- Email or Slack. For now she hears from AppMap in the app only.
+
+### Open questions for architect (stakeholder section)
+
+1. **[If A2 is confirmed] What answers her questions when she has no agent?** Options include an agent that runs on the server, or her questions queued for the developer's agent. Architect's call. Product's stance: she shouldn't wait for the developer to get an answer. For now the server and database run in our Railway account (4d).
+2. [If A2] How answers stay grounded (cite the code's behavior and decisions in plain words) without exposing code, and how "no recorded decision" is detected reliably.
+3. [If A2] How asking is kept strictly read-only, including any data access an answer needs (client data scope is still parked).
+4. **TBD (technical decision):** how her approval is recorded on the PR and how the merge is triggered without her GitHub account (see the approval and merge model above). One option is AppMap posting "approved by Agos in AppMap" under its own identity. Architect's call. Also how a mixed PR is split so she sees only the decision part.
+5. Sign-in and access for a non-technical person, beyond the people who can read the repo on GitHub, while staying single-tenant. Users and sign-in are stored in the database (4d).
+6. How take-backs, hand-offs, marks, un-marks and always-ask items reach agents in time for the next change, and how each is recorded with her name and the time.
+7. How her decisions list is built: every decision she made, with when and scope.
+8. How her view is given in her language from the English STE source (see section 14).
+
+---
+
+## 8. Phase 3: Dashboard, risk list, trust ramp
+
+**Goal.** Everyone sees the full state of the app and where the risk is, and review shrinks where it's been earned. GitHub sync moved to Phase 1b (5g).
+
+**What exists today.** A Mission Control home (counts, a surface grid) in merged appmap PR [#18](https://github.com/atralice/appmap/pull/18), approved ahead of the Bloc test on 2026-09-26. GitHub sync and the in-flight list come in Phase 1b (5g).
+
+### 8a. Dashboard
+
+The full map view in the same web app: parts, zones, owners or "no owner yet," critical marks, delegation, the always-ask list, and recorded decisions ("no decision recorded" shown plainly), with the inbox first. Developers manage the tooling catalog here (grant, revoke, see what's missing), which completes the tooling pillar's "controlled from the app." PR [#18](https://github.com/atralice/appmap/pull/18) is the starting point.
+
+**In-flight derived status.** A feature is in flight when an open PR touches its zones. This display depends on the GitHub change sync (5g). Until the sync ships, the in-flight list is empty.
+
+### 8b. Where the risk is
+
+Built on the GitHub sync from Phase 1b (5g). A list of reasons, not a score: changes in critical areas, changes without proof, changes without the approval they needed, open contradictions, critical areas with no owner.
+
+### 8c. Trust ramp
+
+- Every zone starts with a human reviewing every critical decision before merge: the stakeholder for areas she kept, the developer otherwise. PRs with no critical decision may already merge without review (5b).
+- A zone earns autonomy from its track record: changes approved without rework, no reverts, no rejections. When a zone qualifies, AppMap proposes the step up and the person who decides that zone confirms it. It's never automatic, and the confirmation records who made it.
+- At each step, fewer of the zone's changes need a human before shipping. The proof is still attached, and the changes still appear in "what changed."
+- Any bad outcome (a revert, a rejected change, an incident traced to the zone) steps the zone back down.
+- Always-ask items, the defaults and the stakeholder's own, never become autonomous.
+- How much track record earns a step is open. The track record comes from the metrics in 5f (rework, reverts, first-pass rate per zone) and from Phase 2's approvals.
+
+### Acceptance criteria
+
+1. The dashboard shows parts, zones, owners, critical marks, delegation, the always-ask list and decisions, with the inbox first.
+2. The developer can grant, revoke and see missing tools from the app, with names only and never secret values.
+3. Every change without proof, or without the approval it needed, appears in the risk list.
+4. The risk list shows only the defined reasons, each linked to its part and zone.
+5. Each zone shows its trust level and the record behind it. Step-ups need the decider's confirmation, a bad outcome steps the zone down, and always-ask items always ask.
+6. A feature is shown as in flight only when an open PR touches its zones. Features are marked either present or deprecated. No stored work status words appear anywhere.
+
+### Exit test (Bloc)
+
+1. A change Antonio pushes outside the proof loop appears in Agos's "what changed," marked "no proof attached," and in the risk list.
+2. A Bloc zone with a clean record gets a proposed step up, the decider confirms it, and the next routine change there ships without waiting. A deliberately reverted change steps it back down.
+3. An always-ask case in a stepped-up zone still can't merge without a human.
+4. From the dashboard alone, Agos can say what changed this week and where the risk is.
+
+---
+
+## 9. Later and parked
+
+- Multi-tenant (single-tenant today).
+- Tracker and deploy integrations as product features. Today our developers connect these by hand.
+- A tested install for Grok and other agent tools beyond the three plugin targets (5i). Those still work from plain files.
+- Cross-repo map dependencies.
+- Schema v4 in full. Each phase takes only the changes it needs.
+- Jev and other scoring plugins.
+- Client data: scope, anonymization, sign-off, and the stable mapping needed to answer about a specific real user.
+- Client self-serve install.
+- Importing from Notion or Confluence.
+- Email and other notification channels. Later, not decided. Slack stays out (section 12).
+- A native desktop app (Mac or tray). Not now. Reconsider only if the companion (5j) shows people want one. If so, wrap the existing web UI.
+- A Linear agent (answers "what does this touch?" inside Linear). Raised in the direction brief, not decided. Tickets stay in the tracker either way.
+
+## 10. Site versus what's built
+
+| Site claim | Built today | Covered by |
+|---|---|---|
+| Agents ship on your codebase within days | No map generation (4-file seed only) | Phase 1. Reword (section 11). |
+| A map so agents know features, decisions, critical paths | Format, validate, whoowns. No generation. Decisions lack who and when. No critical marks. | Phase 1 (map, critical marks), Phase 2 (decision capture) |
+| Compact `map pack checkout` | Raw JSON only | Phase 1 |
+| Owner shown as `@payments-lead` | Owners are meant to be people by name and role | Reword (section 11) |
+| We plug into your stack (repo, CI, tracker, deploys) | Done by our developers by hand. No tooling catalog read by agents. | Phase 1 (catalog), Phase 3 (manage from the app). Product integrations parked. |
+| Decide which zones agents may touch | Nothing enforced | Phase 1 (first round of control) |
+| Decide which tools agents run (`db:write` owner only) | `caps.yaml` exists, nothing reads it | Phase 1 (catalog with who may use each entry) |
+| Critical decisions block until a human signs off | No approvals | Phase 1 (via the developer), Phase 2 (stakeholder in the web app) |
+| "1 decision waiting" | No inbox | Phase 1b (inbox across branches, for Antonio), Phase 2 (stakeholder) |
+| Stakeholders see features and owners | Read-only view, engineers only. New home in merged [#18](https://github.com/atralice/appmap/pull/18). | Phase 2 (web app for non-engineers), Phase 3 (dashboard) |
+| What changed this week, where the risk is | No GitHub sync | Phase 1b (sync, all changes), Phase 3 (risk) |
+| "No owner yet" as a normal state | Matches the rule. Not shown yet. | Phase 1 (map), Phase 3 (dashboard) |
+| Claude Code, Codex, Cursor, Grok "out of the box" | No tested install for any | Phase 1b (plugin for Claude Code, Codex, Cursor). Grok parked. Reword (section 11). |
+| "Improved every week on real projects" | Used on AppMap and Bloc only | Reword (section 11) |
+
+## 11. Site wording changes (for Antonio to apply)
+
+Each item gives the current text and a proposed replacement that's true today. Phases are internal and never appear on the site. The name in item 2 is made up.
+
+| # | Where | Current | Proposed |
+|---|---|---|---|
+| 1 | Home, How it works, step 2 | "Agents understand your code: We create a map so agents know your app's features, decisions and critical paths." | "Agents find their way: We add a light map to your repo so agents know your app's features and critical areas, and we record the decisions your team confirms." |
+| 2 | Home, pack example | "owner @payments-lead" | "owner Dana Ruiz, Head of Payments" |
+| 3 | Home, How it works, step 3 | "Developers stay in control: Your team decides what agents may touch, which tools they can use, and which critical decisions should go through a human." | "You stay in control: Your team marks what's critical and decides it or delegates it. Your developer controls which tools agents use. Critical changes wait for a human." |
+| 4 | Home, For stakeholders block | "Features, owners, what changed this week and where the risk is. No code, no standups to decode." | "Features, owners and what needs you, in plain language. No code, no standups to decode." |
+| 5 | Home, harness strip | "Bring your own harness" | "Works with your agents" |
+| 6 | Home, control plane footer | "Built in-house. Improved every week on real projects." | "Built in-house. Improved every week on our own projects." |
+| 7 | FAQ, Do I keep control | "Yes. The map lives in your repo. Your developers decide what agents can touch, and important decisions go through a human." | "Yes. The map lives in your repo. Your team marks what's critical and decides who signs off, and critical changes go through a human." |
+| 8 | About, The control plane | "For developers: decide what agents may touch, which tools they run, and which decisions need a human." / "For stakeholders: features, owners, what changed this week and where the risk is." | "For developers: control which tools agents run." / "For stakeholders: mark what's critical, decide or delegate, and see what needs you." |
+
+## 12. What not to build, and why
+
+- **Docs about how the code works.** The code is the documentation. The map only helps agents search it.
+- **A tracker.** Roadmap, tickets and epics stay in the client's own tracker. AppMap holds no tasks (v1's rule stands).
+- **Upfront business-rule interviews or decision backfill.** Decisions are captured when real questions come up.
+- **Agents writing reasons or decisions on their own.** One invented reason poisons the layer humans trust.
+- **Secrets anywhere.** Names only, ever: in the map, the database, events and logs.
+- **Approvals without proof, or a diff view for stakeholders.** Asking a non-technical person to approve a diff is approving blind.
+- **Making the stakeholder a bottleneck.** Agents never stop for her. She only approves what she kept, before merge. The developer handles the rest.
+- **Agents that stop and wait during work.** Agents keep going and record critical decisions for review before merge. Only `important` tickets stop.
+- **A review-everything gate forever.** The trust ramp exists so review shrinks where it's earned.
+- **Automatic autonomy.** Step-ups are proposed, and a human confirms them.
+- **A risk score shown to stakeholders.** Scores aren't reproducible. Show reasons.
+- **Benchmarks or numeric targets.** Success is the phase exit tests. Measurement (5f) helps the developer choose how to work. It sets no targets.
+- **CODEOWNERS import, or owners as handles.** It answers who reviews files, not who decides the business.
+- **GitHub as the source of decisions, or GitHub for stakeholders.** Git is evidence and the record of who approved what. Decisions live in AppMap, and stakeholders never need GitHub.
+- **The database as a source of truth.** It holds derived and operational state only, and we can rebuild it from git and GitHub. A decision or an approval never lives only in the database.
+- **A required plugin, MCP server or CLI for developers.** Agents must work from plain files. The plugin and MCP layer (5i) is optional, on top of the files.
+- **Our own scheduler.** Any cron or routine can run the skills.
+- **Agent orchestration, triggers, or run infrastructure.** For example, factory runners, cloud agent execution, or eval pipelines. AppMap is the map, decisions and control layer. Any agent tool or software factory must be able to read it. AppMap may put a prompt into the developer's own agent tool when a person clicks (5j). It doesn't schedule agents, trigger them automatically, or build run infrastructure.
+- **"Send to my agent" is a handoff, not orchestration.** AppMap puts the prompt into the developer's own agent (Claude Code first). Nothing runs until the developer presses Enter.
+- **Slack.** Antonio's decision (2026-10-04). The app reaches every person we serve. A Slack app is one more integration to build, secure and keep in sync, and one more place to decide outside the record.
+- **Multi-tenant or integrations before one client works end to end.**
+
+## 13. Open questions for Antonio
+
+Resolved on 2026-10-02:
+- The always-ask floor: kept, extendable
+- Who approves non-critical changes: the developer
+- Slimmer onboarding: yes, with the first round of control inside it
+- Site wording: Antonio updates it (see section 11)
+- The benchmark: dropped
+- The Bloc stakeholder: Agos
+- Language: multilingual, English default, agents write in STE
+- Un-marking: the stakeholder's call, recorded
+- Requests: AppMap is not a tracker
+- The stakeholder is the app's overseer (section 7)
+- She approves from proof, with the two-approval merge model (section 7)
+- Map purpose and status (2026-10-02, afternoon): the map is a code index, not a work tracker; stored work statuses removed; features are present or deprecated; in-flight derived from open PRs
+
+Resolved on 2026-10-04:
+- Database: yes, Postgres on Railway for derived and operational state. The repo stays the source of truth, and the database is rebuildable from git and GitHub (4d)
+- Measurement: yes, to find the sweet spot, including usage data from the agent tools (5f). It sets no targets
+- Ticket clock: starts when Antonio picks the ticket. The first commit marks when the agent starts (5f)
+- Plugin and MCP layer for Claude Code, Codex and Cursor: yes, optional on top of plain files (5i)
+- Local companion `map connect`: yes, architect designs it (5j)
+- Notifications: in the app dashboard only, for now. No email (5h); other channels parked (section 9)
+- Rebuild limits: a rebuild resets sessions, notification state and local check results. Login identities live only in the database, and people are invited again after a full rebuild (4d)
+- Where the database runs: in our Railway account for now, also for client projects (4d)
+- Agents never stop during work. Critical decisions are reviewed before merge. PRs with no critical decision may auto-merge. `important` tickets stop and ask. Stakeholder-kept areas and always-ask cases block the merge, not the work (5b)
+- AppMap may put a prompt into the developer's agent when a person clicks. The developer presses Enter to run it. No scheduling or automatic triggers (5j, section 12)
+- Slack: no, anywhere (section 12)
+- Decision cards: each option shows gain, cost, when to pick it, an example and cost to reverse (6c)
+
+**Remaining:**
+
+1. **A2: questions.** Can the stakeholder ask plain-language questions about the app and get answers without the developer?
+2. **Linear agent.** Park it (section 9), or plan it after Phase 2?
+
+## 14. Open questions for architect
+
+**Stakeholder (section 7):**
+1. **What answers her questions when she has no agent?** A server-side agent, or her questions queued for the developer's agent. Architect's call. Product's stance: she shouldn't wait for the developer to get an answer. For now the server runs in our Railway account (4d).
+2. Grounded, read-only answers in plain words that cite code behavior and decisions without exposing code.
+3. **Translation:** how what the stakeholder sees in her language (UI, answers, change summaries) relates to the English STE source. Is it translated on the fly or stored? How does her original-language input sit next to its STE record? How is drift between the two avoided? And how are STE rules checked on agent-written text?
+4. Sign-in for non-technical stakeholders beyond the people who can read the repo on GitHub, still single-tenant. Users live in the database (4d).
+
+**Rest of the product:**
+5. **Map as heuristics:** the smallest shape for parts and zones that helps an agent find code, and what can be dropped from schema v3 and v4.
+6. **Control records:** how critical marks, delegation and the always-ask list (defaults plus stakeholder items) are stored, attributed and read by agents before acting, and whether this replaces `caps.yaml` along with the tooling catalog (rev 3 proposes `access/`).
+7. **Tooling catalog:** its shape, how names-only is enforced, and how agents in each harness discover and use entries.
+8. **Proof loop:** where the bundle lives, how previews and screenshots are produced for Bloc and for a typical client, and what happens when a tool is missing.
+9. **Approvals and merge (TBD, technical decision):** how the stakeholder's decision approval is recorded on the PR and triggers the merge without her having a GitHub account (options: AppMap posting "approved by Agos in AppMap" under its own identity, or a check run that branch protection requires; architect's call). Also how an answer from someone not on GitHub gets written to git (for example a bot commit or PR, reviewed like any change), so the database never holds the only copy. Also how approvals tie to a specific proof, how a mixed PR shows her only the decision part, and how this works for repos not on GitHub.
+10. **Decision capture:** how a proposal reaches the right person before merge (inbox, or the session on `important` tickets), how a refusal goes back to the agent to change the code, and the entry shape across Phases 1 and 2, including the decision card fields (6c) and refused options.
+11. **Trust ramp:** which track-record signals from 5f can be measured reliably and how step-ups and step-downs are recorded. Product sets thresholds once there's data.
+12. **GitHub sync:** webhook intake, mapping PRs and commits to parts and zones, collecting proposed decisions from every open branch, and which v4 changes each phase needs.
+13. **Migration note (product decision of 2026-10-02, addressing issue #18).** Existing maps currently use `building` and `candidate` as stored status words (appmap's own map and gb's). These stored work statuses are removed per the decision that the map is a code index with no work status. The migration covers: (a) existing map files that use these status words, (b) code paths in the formatters that write or read them, and (c) the dashboard display. This is an implementation follow-up, not part of this spec.
+14. **Database (4d):** the schema, the rebuild command, and what counts as operational state that resets.
+15. **Plugin (5i):** packaging one plugin for Claude Code, Codex and Cursor, porting the control hook to each tool's hook events, the MCP tools, and the usage event shape. Which agent tools give tokens and agent time, and how the per-PR usage summary is written.
+16. **Local companion (5j), in design:** putting a prompt into each agent tool on a click, pairing, the browser's private-network rules, accepting only AppMap, and how it reaches each agent tool (for example an MCP channel, an agent SDK or ACP).
+17. **Environment requirements (5e):** where they live in the map (inside the tooling catalog or a separate file), and how AppMap reads names from Vercel, Railway and GitHub with the least access.
+18. **Measurement (5f):** how agent start and stop and step-ins are detected, and how the sweet-spot hint is computed.
+19. **Auto-merge (5b):** how a PR with no critical proposal is detected and merged, and how a critical proposal blocks the merge until its decider commits it.
