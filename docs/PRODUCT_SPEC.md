@@ -323,7 +323,7 @@ The stakeholder web app (Phase 2). Upfront business-rule questions. Controlling 
 
 - **In the app dashboard only, for now** (Antonio's decision, 2026-10-04). No email, no Slack. Other channels are parked (section 9).
 - **Needs you.** When a decision or an approval waits on a person, it appears at the top of their dashboard, with a count, as a decision card. When a stakeholder answers a decision in AppMap, the answer appears in the developer's dashboard inbox as an item like "Agos answered D-43-1, send to your agent", with a one-click hand-off of the after-review prompt.
-- **What changed.** A plain summary per feature of what changed since their last visit, in their language. Changes with no proof are marked.
+- **What changed.** The PR summaries merged since their last visit, grouped by feature. Each PR carries its own summary, written by the agent that did the work and checked in review. Nothing is generated when the page opens, and there is no weekly summary. A change pushed outside the proof loop shows its commit messages, marked "no proof attached, no summary."
 - Dogfood first on Antonio, as the product person. Agos gets the same in Phase 2.
 
 ### 5i. Plugin and MCP layer (optional)
