@@ -61,16 +61,35 @@ export function flowsOf(map: AppMap): Flow[] {
   return ((map as Partial<MapWithFlows>).flows ?? []).filter(f => !f.deprecated).sort((a, b) => a.title.localeCompare(b.title));
 }
 
+// A loaded map does not change, and the Map page asks for every feature's flows in every view.
+// Results are kept per map object, so they go away with the map.
+const presentCache = new WeakMap<AppMap, Map<string, Feature>>();
+const stepsCache = new WeakMap<AppMap, Map<Flow, FlowFeature[]>>();
+
+type FlowFeature = { feature: Feature; optional: boolean };
+
 /** Present features by id: not deprecated, on a present surface. */
 function presentFeatures(map: AppMap): Map<string, Feature> {
-  const surfaces = new Set(map.surfaces.filter(s => !s.data.deprecated).map(s => s.data.id));
-  return new Map(map.features.map(f => f.data).filter(f => !f.deprecated && surfaces.has(f.surface)).map(f => [f.id, f]));
+  let present = presentCache.get(map);
+  if (!present) {
+    const surfaces = new Set(map.surfaces.filter(s => !s.data.deprecated).map(s => s.data.id));
+    present = new Map(map.features.map(f => f.data).filter(f => !f.deprecated && surfaces.has(f.surface)).map(f => [f.id, f]));
+    presentCache.set(map, present);
+  }
+  return present;
 }
 
 /** A flow's present features, in step order. A feature that is not present is not a step. */
-export function flowFeatures(map: AppMap, flow: Flow): Array<{ feature: Feature; optional: boolean }> {
-  const present = presentFeatures(map);
-  return flow.steps.flatMap(s => (present.has(s.feature) ? [{ feature: present.get(s.feature)!, optional: s.optional === true }] : []));
+export function flowFeatures(map: AppMap, flow: Flow): FlowFeature[] {
+  let byFlow = stepsCache.get(map);
+  if (!byFlow) stepsCache.set(map, (byFlow = new Map()));
+  let steps = byFlow.get(flow);
+  if (!steps) {
+    const present = presentFeatures(map);
+    steps = flow.steps.flatMap(s => (present.has(s.feature) ? [{ feature: present.get(s.feature)!, optional: s.optional === true }] : []));
+    byFlow.set(flow, steps);
+  }
+  return steps;
 }
 
 /** Where a feature sits in each grouping: its flows (with the step), roles and apps. */
@@ -100,8 +119,7 @@ export interface GroupFeature {
   zones: Array<{ id: string; title: string }>;
 }
 
-function groupFeature(map: AppMap, f: Feature): GroupFeature {
-  const zone = (id: string) => map.zones.find(z => z.data.id === id)?.data;
+function groupFeature(map: AppMap, f: Feature, zoneTitles: Map<string, string>): GroupFeature {
   return {
     id: f.id,
     title: f.title,
@@ -109,9 +127,11 @@ function groupFeature(map: AppMap, f: Feature): GroupFeature {
     critical: controlFor(map, `feature:${f.id}`).critical,
     surfaceId: f.surface,
     surfaceTitle: map.surfaces.find(s => s.data.id === f.surface)?.data.title ?? f.surface,
-    zones: (f.zones ?? []).flatMap(id => (zone(id) ? [{ id, title: zone(id)!.title }] : [])),
+    zones: (f.zones ?? []).flatMap(id => (zoneTitles.has(id) ? [{ id, title: zoneTitles.get(id)! }] : [])),
   };
 }
+
+const zoneTitles = (map: AppMap) => new Map(map.zones.map(z => [z.data.id, z.data.title]));
 
 const unique = <T extends { id: string }>(items: T[]): T[] => [...new Map(items.map(i => [i.id, i])).values()];
 
@@ -140,7 +160,8 @@ export interface FlowView {
 export function buildFlowView(map: AppMap, flowId: string): FlowView | null {
   const flow = flowsOf(map).find(f => f.id === flowId);
   if (!flow) return null;
-  const steps = flowFeatures(map, flow).map((s, i) => ({ ...groupFeature(map, s.feature), step: i + 1, optional: s.optional }));
+  const titles = zoneTitles(map);
+  const steps = flowFeatures(map, flow).map((s, i) => ({ ...groupFeature(map, s.feature, titles), step: i + 1, optional: s.optional }));
   return {
     id: flow.id,
     title: flow.title,
@@ -171,7 +192,8 @@ export function buildRoleView(map: AppMap, roleId: string): RoleView | null {
     .filter(f => labelsFor(map, f, 'audiences').some(l => l.id === roleId))
     .sort((a, b) => a.title.localeCompare(b.title));
   const ids = new Set(members.map(f => f.id));
-  const features = members.map(f => groupFeature(map, f));
+  const titles = zoneTitles(map);
+  const features = members.map(f => groupFeature(map, f, titles));
   return {
     id: role.id,
     title: role.title,
