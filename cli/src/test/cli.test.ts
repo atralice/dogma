@@ -628,6 +628,30 @@ test('proof - template has markers, control, and the reason for each missing pro
   assert.ok(text.includes('Proof for commit abc1234.'));
 });
 
+test('decisions - an open question that supersedes an answered decision fails validate until the decider answers it (D-34)', async () => {
+  // The agent proposes; Agos decides zone:billing, so D-3 waits for her and the pull request cannot pass.
+  const open = variant(dec(3, { supersedes: U1, proposed: '{ value: "yes", by: claude, at: 2026-10-06, why: The task needs it. }' }));
+  const result = await validate(open);
+  assert.ok(has(result.errors, `decisions/${uid(3)}.yaml [supersedes]: D-3 is an open question that replaces D-1, an answered decision`));
+  assert.ok(has(result.errors, 'To accept the change, Agos answers D-3. Otherwise the change is rejected'));
+  const text = await proof(open, ['payments'], 'abc1234');
+  assert.ok(text.includes('**Contradicted decisions:** D-3 replaces D-1 (Grace period) and is open. Agos accepts it (answers D-3) or rejects the change.'));
+  assert.ok(text.indexOf('**Contradicted decisions:**') < text.indexOf('**Not verified:**') && text.endsWith(PROOF_END));
+
+  // Accepted: the decider answers it.
+  assert.deepEqual((await validate(variant(dec(3, { supersedes: U1, answer: '{ value: "yes", by: agos, at: 2026-10-06 }' })))).errors, []);
+  // An open question that replaces an open one is not a contradiction: no rule changes.
+  assert.deepEqual((await validate(variant({ ...dec(3), ...dec(4, { supersedes: uid(3) }) }))).errors, []);
+  // The answer two links back still counts.
+  const deep = await validate(variant({ ...dec(3, { supersedes: U1 }), ...dec(4, { supersedes: uid(3) }) }));
+  assert.ok(has(deep.errors, 'D-4 is an open question that replaces D-1'));
+  assert.equal(deep.errors.length, 1, 'one error per chain, at its head');
+});
+
+test('proof - no contradicted decisions', async () => {
+  assert.ok((await proof(repo(VALID), [], 'abc1234')).includes('**Contradicted decisions:** none'));
+});
+
 test('proof - with no target, a template for a map-only change', async () => {
   const text = await proof(repo(VALID), [], 'abc1234');
   assert.ok(text.includes('**Parts:** none: a change to the map or the repo setup only'));

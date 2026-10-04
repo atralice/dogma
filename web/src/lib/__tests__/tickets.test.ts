@@ -51,6 +51,9 @@ test('tickets - one ticket gets one branch and "Closes #n"; no involved block un
   assert.ok(prompt.includes('No part matched the ticket text.'));
   assert.ok(prompt.includes('ASK: do not wait.'));
   assert.ok(!prompt.includes('wants to be involved'));
+  // A contradicted decision fails CI on purpose (D-34): the agent keeps the question and does not chase a green CI.
+  assert.ok(prompt.includes('`map validate` then fails on purpose until the person who decides answers it (D-34).'));
+  assert.ok(prompt.includes('makes `map validate` and CI fail on purpose. Then all other checks pass, and the pull request waits for the person who decides. Do not remove the question to make CI pass.'));
 
   const involved = buildTicketPrompt('atralice/appmap', [pick(ticket(43, 'Ticket prompt'), true)]);
   assert.ok(involved.includes('The developer wants to be involved in #43. For these tickets:'));
