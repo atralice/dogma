@@ -153,7 +153,7 @@ AppMap web deploys to Railway with monorepo support.
    - `GITHUB_AUTH_MODE=app`
    - `GITHUB_APP_ID`
    - `GITHUB_APP_PRIVATE_KEY` (paste full PEM)
-   - `GITHUB_APP_INSTALLATION_ID` (optional - hardcoded OK day-1 for solo install)
+   - `GITHUB_APP_INSTALLATION_ID` (optional - not needed: the server finds each repo's installation. When set, only repos of that installation open.)
    - `AUTH_BASE_URL` (production origin), `HANDOFF_SECRET`, `PREVIEW_RETURN_ALLOWLIST=web-appmap-pr-*.up.railway.app`: PR previews
 
 **PR previews:** the GitHub OAuth App allows one callback URL (production), so a preview's "Sign in with GitHub" goes to production's `/api/handoff`. Production signs you in and redirects back with a 60-second, single-use code addressed to that preview only; the preview's `/api/handoff/finish` redeems it and starts its own session. Previews need `GITHUB_AUTH_MODE=app` and `NEXTAUTH_URL=https://${{RAILWAY_PUBLIC_DOMAIN}}` (a reference, so each PR environment gets its own URL).
