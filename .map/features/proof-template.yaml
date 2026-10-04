@@ -1,7 +1,9 @@
 id: proof-template
 surface: cli
 title: Proof Template
-what: Prints a proof bundle template for a change. It fills in the reason when a proof tool is missing.
+what: >-
+  Prints a proof bundle template for a change. It fills in the reason when a proof tool is missing. It lists the
+  open questions that supersede an answered decision.
 reach: Run `map proof <part>...`.
 entry: [packages/core/src/proof.ts]
 zones: [cli, core]

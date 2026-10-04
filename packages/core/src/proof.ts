@@ -2,6 +2,7 @@ import type { AppMap } from './types.js';
 import { controlFor, deciderLabel, strictest } from './control.js';
 import { proofPlan, resolveSubject } from './packer.js';
 import { scopeFeatures, subjectTitle } from './flows.js';
+import { contradictionLine } from './decisions.js';
 
 // The proof bundle goes in the pull request description, between these markers, so the web app can find it later.
 export const PROOF_START = '<!-- appmap:proof v1 -->';
@@ -48,6 +49,7 @@ export function proofTemplate(map: AppMap, targets: readonly string[], commit?: 
     `**Tests:** ${fill(plan.tests, `<which tests ran, and passed or failed> (\`${'how' in plan.tests ? plan.tests.how : ''}\`)`)}`,
     `**Preview:** ${fill(plan.preview, '<link to the change running>')}`,
     `**Screenshots:** ${fill(plan.screenshots, '<before and after, attached below; or "none: no visible change">')}`,
+    contradictionLine(map),
     '**Not verified:** <anything you could not check, or "nothing">',
     '',
     `Proof for commit ${commit ?? '<sha>'}. Approve with \`gh pr review --approve --body "Approved from proof at <sha>"\`.`,

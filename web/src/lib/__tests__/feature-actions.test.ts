@@ -64,6 +64,32 @@ test('feature actions - suggest a change: a marked decision adds the always-ask 
   assert.equal(long.url, undefined, 'too long for a link: copy it');
 });
 
+test('feature actions - suggest a change: postpone puts the open question that supersedes the decision in the issue (D-34)', () => {
+  const r = changeRequest(feature, ref, 'No grace period.', [uid(1)], { today: '2026-10-06' });
+  assert.match(r.body, /> Do not change the code until the person who decides answers a new decision that supersedes it\./);
+  assert.match(r.body, /## Decisions this change goes against\n.*fails `map validate`/);
+  assert.match(r.body, /\*\*D-1 Grace period:\*\* postponed\. The open question waits for Agos\./);
+  assert.match(r.body, new RegExp(`scope: feature:payments\nsupersedes: ${uid(1)}\n\`\`\``), 'no answer and no proposal');
+});
+
+test('feature actions - suggest a change: the person who decides answers now; anyone else only suggests', () => {
+  const choices = { [uid(1)]: { kind: 'answer' as const, value: 'no', why: 'Members abuse it.' } };
+  const agos = changeRequest(feature, ref, 'No grace period.', [uid(1)], { choices, requester: { personId: 'agos', name: 'Agos' }, today: '2026-10-06' });
+  assert.match(agos.body, /Agos decides this area and answers now: No/);
+  assert.match(agos.body, new RegExp(`supersedes: ${uid(1)}\nanswer: \\{ value: "no", by: agos, at: 2026-10-06, why: "Members abuse it\\." \\}`));
+  assert.match(agos.body, /> The person who decides answered a new decision that supersedes it\./);
+
+  const antonio = changeRequest(feature, ref, 'No grace period.', [uid(1)], { choices, requester: { personId: 'antonio', name: 'Antonio' }, today: '2026-10-06' });
+  assert.match(antonio.body, /Antonio suggests "No"\. Only Agos answers it, so the new decision waits for them\./);
+  assert.match(antonio.body, /\nproposed: \{ value: "no", by: antonio, at: 2026-10-06/);
+  assert.doesNotMatch(antonio.body, /\nanswer:/);
+  assert.match(antonio.body, /> Do not change the code until/);
+
+  const guest = changeRequest(feature, ref, 'No grace period.', [uid(1)], { choices, requester: { name: 'octocat' } });
+  assert.match(guest.body, /octocat suggests "No"/);
+  assert.doesNotMatch(guest.body, /\n(answer|proposed):/, 'not in people: no id to record');
+});
+
 test('feature actions - hand to an agent: the task, files, critical zones, rules apart from open questions, and the map commands', () => {
   const p = agentPrompt(feature, ref, 'Add a CSV export.');
   assert.match(p, /^Work on feature:payments \(Membership payments\) in atralice\/gb\.\n\nTask: Add a CSV export\./);
@@ -72,6 +98,9 @@ test('feature actions - hand to an agent: the task, files, critical zones, rules
   const rules = p.slice(p.indexOf('Rules'), p.indexOf('Open questions'));
   assert.ok(rules.includes('D-1') && rules.includes('D-2') && rules.includes('D-3') && !rules.includes('D-4'));
   assert.match(p.slice(p.indexOf('Open questions')), /D-4/);
+  assert.match(p, /If the task needs that, do not do that part, and record an open question \(D-34\)/);
+  assert.match(p, /`supersedes: <old uid>`.*no answer, and `proposed` with your agent id/);
+  assert.match(p, /`map validate` fails on purpose until the person who decides answers it/);
   assert.match(p, /proof feature:payments/);
   assert.match(agentPrompt(feature, ref, ''), /Task: <describe the change>/);
 });

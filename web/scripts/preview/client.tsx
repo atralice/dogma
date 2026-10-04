@@ -67,7 +67,7 @@ const body =
   e2eTab ? <E2ETab {...props} view={e2eTab} appName={data.config.name} />
   : flow ? <FlowView {...props} flow={flow} appName={data.config.name} />
   : role ? <RoleView {...props} role={role} appName={data.config.name} />
-  : feature ? <FeatureView {...props} feature={feature} appName={data.config.name} />
+  : feature ? <FeatureView {...props} feature={feature} appName={data.config.name} actor={data.actor} today={today} />
   : page === '/map' ? <MapView {...props} graphs={data.graphs} actor={data.actor} today={today} />
   : page === '/decisions' ? <DecisionsView {...props} decisions={data.decisions} actor={data.actor} today={today} />
   : page === '/tickets' ? <TicketsView {...props} tickets={data.tickets} contexts={data.ticketContexts} pulls={data.pulls} />

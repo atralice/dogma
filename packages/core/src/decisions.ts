@@ -1,5 +1,5 @@
 import type { AnswerValue, AppMap, Decision } from './types.js';
-import { controlFor } from './control.js';
+import { controlFor, personName } from './control.js';
 
 // Decisions are an append-only log of questions and answers. Answering an open question fills its answer;
 // changing an answer adds a new decision that `supersedes` the old one (by uid). The links form chains,
@@ -155,4 +155,39 @@ export function followUpLabel(url: string): string {
 export function githubIssueRef(url: string): { owner: string; repo: string; number: number } | null {
   const m = /github\.com\/([^/]+)\/([^/]+)\/issues\/(\d+)/.exec(url);
   return m ? { owner: m[1], repo: m[2], number: Number(m[3]) } : null;
+}
+
+// A change that contradicts a recorded decision adds an open question that supersedes it (D-34).
+// In the pull request the change must be accepted (the person who decides answers the new decision) or rejected,
+// so `validate` fails while such a question is open, and the proof bundle lists it (D-35).
+
+/** Open questions that supersede an answered decision: one per chain, at its head. */
+function contradictions(map: AppMap) {
+  const log = reduceMapDecisions(map);
+  return map.decisions.flatMap(({ file, data: open }) => {
+    if (open.answer || log.supersededBy.has(open.uid)) return [];
+    // A fork or a loop is a validate error of its own: only a chain that reaches this head counts.
+    const chain = decisionChain(log, open.uid);
+    const answered = chain.at(-1) === open ? chain.filter(d => d.answer).pop() : undefined;
+    if (!answered) return [];
+    return [{ open, answered, file, decider: personName(map, assigneeFor(map, open)) }];
+  });
+}
+
+/** The `map validate` errors: a pull request with one of these cannot pass. */
+export function contradictionErrors(map: AppMap): string[] {
+  return contradictions(map).map(
+    c =>
+      `${c.file} [supersedes]: ${c.open.id} is an open question that replaces ${c.answered.id}, an answered decision (the change contradicts it). ` +
+      `To accept the change, ${c.decider} answers ${c.open.id}. Otherwise the change is rejected: remove ${c.open.id} and the code that goes against ${c.answered.id}.`
+  );
+}
+
+/** The proof bundle line: the contradicted decisions, and who must accept or reject each change. */
+export function contradictionLine(map: AppMap): string {
+  const list = contradictions(map);
+  if (list.length === 0) return '**Contradicted decisions:** none';
+  return `**Contradicted decisions:** ${list
+    .map(c => `${c.open.id} replaces ${c.answered.id} (${c.answered.title}) and is open. ${c.decider} accepts it (answers ${c.open.id}) or rejects the change.`)
+    .join(' ')} \`map validate\` fails until then.`;
 }

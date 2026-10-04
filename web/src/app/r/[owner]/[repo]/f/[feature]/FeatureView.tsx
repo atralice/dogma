@@ -10,15 +10,19 @@ import { E2ETests } from '../../E2ETests';
 import { E2ETabs } from '../../E2ETabs';
 import { flowSteps, Tags } from '../../GroupView';
 import { FeatureActions } from './FeatureActions';
+import type { EditActor as Requester } from '@/lib/map-edits';
 
 interface Props {
   owner: string;
   repo: string;
   feature: FeatureViewType;
   appName?: string;
+  /** Who is viewing: a person in the map answers the decisions they decide. */
+  actor?: Requester | null;
+  today: string;
 }
 
-export default function FeatureView({ owner, repo, feature, appName }: Props) {
+export default function FeatureView({ owner, repo, feature, appName, actor = null, today }: Props) {
   const basePath = `/r/${owner}/${repo}`;
   const [packOpen, setPackOpen] = useState(false);
   const [packData, setPackData] = useState<{ json: any; markdown: string } | null>(null);
@@ -102,7 +106,7 @@ export default function FeatureView({ owner, repo, feature, appName }: Props) {
         </Callout>
       )}
 
-      <FeatureActions feature={feature} repo={`${owner}/${repo}`} name={appName} />
+      <FeatureActions feature={feature} repo={`${owner}/${repo}`} name={appName} actor={actor} today={today} />
 
       {/* Details */}
       <Panel style={{ marginBottom: '24px' }}>

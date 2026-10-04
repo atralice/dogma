@@ -5343,6 +5343,27 @@ function decisionSessionPrompt(repo, questions, person2, date, cli = "map") {
   lines.push("", "For each question:", `- Read the code it is about first (run \`${cli} pack <scope>\`, then open the entry files). Do not change any code.`, "- Explain in a few plain sentences what the question is about and what each option would mean in this code, with the tradeoffs. Give your recommendation and why, and say what you could not check.", "- Then ask me. I can answer, ask for more context or other options, or skip. Wait for my answer before the next question.", `- Record only the answers that I give. In the decision file, add answer: { value, ${by}, at: ${date} }. Add why only with the reason that I said, in my words. Never answer for me; a skipped question stays open.`, "- If an answer needs a code change, do not change the code. Open a ticket for it (a GitHub issue with `gh issue create`, unless I say the project uses another tracker): put the decision id and the answer in the title, and in the body the answer, what must change, how to check it, and a link to the decision file. Then add follow_up: <ticket URL> to the decision. Tell me the ticket.", "- If I want an option that is not in the list, say so: the question needs a new option first, so change the question in the file, then record the answer.", "", `After the last question, run \`${cli} validate\` and fix every error. Then open a pull request with the answers, the follow-up tickets, and a proof bundle (\`${cli} proof zone:map-files\`).`);
   return lines.join("\n");
 }
+function contradictions(map2) {
+  const log = reduceMapDecisions(map2);
+  return map2.decisions.flatMap(({ file, data: open }) => {
+    if (open.answer || log.supersededBy.has(open.uid))
+      return [];
+    const chain = decisionChain(log, open.uid);
+    const answered = chain.at(-1) === open ? chain.filter((d) => d.answer).pop() : void 0;
+    if (!answered)
+      return [];
+    return [{ open, answered, file, decider: personName(map2, assigneeFor(map2, open)) }];
+  });
+}
+function contradictionErrors(map2) {
+  return contradictions(map2).map((c) => `${c.file} [supersedes]: ${c.open.id} is an open question that replaces ${c.answered.id}, an answered decision (the change contradicts it). To accept the change, ${c.decider} answers ${c.open.id}. Otherwise the change is rejected: remove ${c.open.id} and the code that goes against ${c.answered.id}.`);
+}
+function contradictionLine(map2) {
+  const list = contradictions(map2);
+  if (list.length === 0)
+    return "**Contradicted decisions:** none";
+  return `**Contradicted decisions:** ${list.map((c) => `${c.open.id} replaces ${c.answered.id} (${c.answered.title}) and is open. ${c.decider} accepts it (answers ${c.open.id}) or rejects the change.`).join(" ")} \`map validate\` fails until then.`;
+}
 
 // ../packages/core/dist/doctor.js
 function toolReadiness(map2, envIsSet, commandExists2) {
@@ -5745,6 +5766,7 @@ function validate(map2, options = {}) {
       seen.add(id);
     }
   }
+  errors.push(...contradictionErrors(map2));
   if (!control.developer && !control.critical?.length && !control.always_ask?.length) {
     warnings.push("control.yaml: no control recorded yet. Run the first round of control (onboarding step 4)");
   } else {
@@ -6227,6 +6249,7 @@ function proofTemplate(map2, targets, commit) {
     `**Tests:** ${fill(plan.tests, `<which tests ran, and passed or failed> (\`${"how" in plan.tests ? plan.tests.how : ""}\`)`)}`,
     `**Preview:** ${fill(plan.preview, "<link to the change running>")}`,
     `**Screenshots:** ${fill(plan.screenshots, '<before and after, attached below; or "none: no visible change">')}`,
+    contradictionLine(map2),
     '**Not verified:** <anything you could not check, or "nothing">',
     "",
     `Proof for commit ${commit ?? "<sha>"}. Approve with \`gh pr review --approve --body "Approved from proof at <sha>"\`.`,

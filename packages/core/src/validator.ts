@@ -2,7 +2,7 @@ import type { AppMap, Decision } from './types.js';
 import { DECIDERS, QUESTION_TYPES, SCHEMA_VERSION, TOOL_KINDS, TOOL_MODES, TOOL_STATUSES, TOOL_USERS } from './types.js';
 import { DEFAULT_ALWAYS_ASK } from './control.js';
 import { isGap } from './coverage.js';
-import { answerOptions } from './decisions.js';
+import { answerOptions, contradictionErrors } from './decisions.js';
 import { globMatcher, pathExists, unmappedFiles } from './paths.js';
 import { ENV_NAME, findCredentials } from './secrets.js';
 import { steWarnings } from './ste.js';
@@ -326,6 +326,7 @@ export function validate(map: AppMap, options: ValidateOptions = {}): Validation
       seen.add(id);
     }
   }
+  errors.push(...contradictionErrors(map));
 
   if (!control.developer && !control.critical?.length && !control.always_ask?.length) {
     warnings.push('control.yaml: no control recorded yet. Run the first round of control (onboarding step 4)');

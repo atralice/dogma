@@ -1,5 +1,5 @@
 uid: 2df44c36-14dd-483b-8427-f6385a62ed0f
-id: D-35
+id: D-37
 title: Control of a flow
 question:
   type: choice
@@ -26,3 +26,8 @@ proposed:
     A flow that crosses a critical feature is not safe to change without the stakeholder, so the flow pack must not say
     "not critical". Inherited marks need no new records in control.yaml. A role covers most features, so marks from a
     role make almost every role decision critical. A flow-marks option can come later without a migration.
+answer:
+  value: inherit-steps
+  by: antonio
+  at: "2026-10-04"
+  recorded_by: claude
