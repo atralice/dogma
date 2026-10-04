@@ -32,6 +32,8 @@ export * from './components/BusFactor/BusFactor.js';
 export * from './components/Coverage/Coverage.js';
 export * from './components/Readout/Readout.js';
 export * from './components/Sparkline/Sparkline.js';
+export * from './components/TrendChart/TrendChart.js';
+export * from './components/ActivityCalendar/ActivityCalendar.js';
 export * from './components/ChangePulse/ChangePulse.js';
 export * from './components/DataTable/DataTable.js';
 export * from './components/KeyValue/KeyValue.js';
