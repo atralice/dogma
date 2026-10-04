@@ -25,7 +25,6 @@ import {
 import type { AppMap, CheckResult, Decision, MapIndex, Pack, ToolReadiness, ValidationResult } from '@appmap/core';
 import { NodeFSAdapter } from './fs-adapter.js';
 import { validateFlows } from './flows.js';
-import { contradictionErrors, contradictionLine } from './contradictions.js';
 
 const NOT_FOUND = '.map/ directory not found (searched up from current directory)';
 
@@ -86,7 +85,7 @@ export async function validate(cwd: string): Promise<ValidationResult> {
   // A map that does not load has no features, so every flow step would read as unknown: fix the map first.
   if (map.errors.some(e => e.fatal) || map.config.schema_version !== SCHEMA_VERSION) return result;
   const flows = await validateFlows(new NodeFSAdapter(), join(root, '.map'), map);
-  return { ...result, errors: [...result.errors, ...flows.errors, ...contradictionErrors(map)], warnings: [...result.warnings, ...flows.warnings] };
+  return { ...result, errors: [...result.errors, ...flows.errors], warnings: [...result.warnings, ...flows.warnings] };
 }
 
 export async function pack(cwd: string, target: string | null): Promise<{ map: AppMap; result: Pack | MapIndex }> {
@@ -165,8 +164,7 @@ function headCommit(root: string): string | undefined {
 
 export async function proof(cwd: string, targets: string[], commit?: string): Promise<string> {
   const { map, root } = await load(cwd);
-  // The template comes from core; the contradicted decisions go in before "Not verified" (D-34).
-  return proofTemplate(map, targets, commit ?? headCommit(root)).replace('**Not verified:**', `${contradictionLine(map)}\n**Not verified:**`);
+  return proofTemplate(map, targets, commit ?? headCommit(root));
 }
 
 /** The file the block goes in: the given one, else AGENTS.md or CLAUDE.md when one exists, else AGENTS.md. */

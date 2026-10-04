@@ -26,3 +26,8 @@ proposed:
     The ticket must not wait for an answer about core, and the flow checks live in the CLI for the same reason. The
     default branch cannot hold such a question, because CI blocks it. So a check of the whole map gives the same result
     as a check of the branch, with no git history.
+answer:
+  value: core
+  by: antonio
+  at: "2026-10-04"
+  recorded_by: claude
