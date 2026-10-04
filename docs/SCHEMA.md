@@ -24,7 +24,7 @@ The map stores no work status. A feature is present in the code, or it is deprec
   surfaces/<id>.yaml
   features/<id>.yaml
   zones/<id>.yaml
-  flows/<id>.yaml      # read by the web app and the CLI; not in core yet (D-30)
+  flows/<id>.yaml      # read by the web app and the CLI; core follows in #63 (D-30)
   decisions/<id>.yaml
   control.yaml         # developer, stakeholder, critical marks, always-ask items
   tools.yaml           # tool catalog and proof config
@@ -96,7 +96,7 @@ steps:
   - feature: workout-day
 ```
 
-The core library does not load flows yet: D-30 asks the stakeholder to add them to the core schema. Until then, `map validate` checks them in the CLI and the web app reads them, but `map pack`, `map check` and decision scopes do not know them. A decision cannot have `scope: flow:<id>` or `scope: role:<id>` yet.
+The core library does not load flows yet. D-30 answers that flows go into the core schema, with `flow:` and `role:` decision scopes; the code change is #63. Until it closes, `map validate` checks them in the CLI and the web app reads them, but `map pack`, `map check` and decision scopes do not know them. A decision cannot have `scope: flow:<id>` or `scope: role:<id>` yet. A feature listed twice in one flow is a warning; the views show it once, at its first step.
 
 **Roles** are the `audiences` in `appmap.yaml`. The web app shows each grouping as a view of the Map (surfaces, flows, roles, apps; zones are the right lane in every view and the Implementation page), and each flow and role has its own page.
 
