@@ -1,7 +1,7 @@
 id: local-preview
 surface: mission-control
 title: Local Preview
-what: Shows the Product, Map, Decisions and Control pages for a map on disk, or for the map on a git branch, with no GitHub sign-in.
+what: Shows the Product, Map, Decisions and Control pages for a map on disk, or for the map on a git branch, with no GitHub sign-in. The trends on the Product page come from the local git history of .map/.
 reach: Run `npm run preview:map --workspace=@appmap/web`, then open http://localhost:5180.
 entry:
   - 'web/scripts/preview'

@@ -237,6 +237,8 @@ export default function MapView({ owner, repo, graphs: { views: graphs, details 
           <MapCanvas
             width={graph.width}
             height={graph.height}
+            // The ground fills the panel when the graph is narrower than it; wider graphs scroll.
+            style={{ minWidth: '100%' }}
             onClick={(e) => e.target === e.currentTarget && setSelected(null)}
             aria-label="Map of surfaces, features and zones"
           >

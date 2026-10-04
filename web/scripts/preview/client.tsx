@@ -1,9 +1,11 @@
 import { createRoot } from 'react-dom/client';
-import { ThemeRoot } from '@appmap/ui';
+import { ThemeProvider } from '@/app/ThemeProvider';
+import { parseTheme, THEME_COOKIE } from '@/lib/theme';
 import type { AppMapConfig } from '@appmap/core';
 import type { MapGraphs } from '@/lib/map-graph';
 import type { EditActor } from '@/lib/map-edits';
 import type { ControlView as ControlViewModel, DecisionsView as DecisionsViewModel, GlanceView as GlanceViewModel } from '@/lib/glance';
+import type { GlanceHistory } from '@/lib/glance-history';
 import { RepoHeader } from '@/app/r/[owner]/[repo]/RepoHeader';
 import GlanceView from '@/app/r/[owner]/[repo]/GlanceView';
 import MapView from '@/app/r/[owner]/[repo]/map/MapView';
@@ -26,6 +28,7 @@ type Data = {
   branch?: BranchView;
   actor: EditActor | null;
   glance: GlanceViewModel;
+  history: GlanceHistory | null;
   graphs: MapGraphs;
   decisions: DecisionsViewModel;
   control: ControlViewModel;
@@ -41,6 +44,8 @@ const page = location.pathname.replace(/\/(index\.html)?$/, '').slice(base.lengt
 setPath(`${base}${page === '/' ? '' : page}`);
 const today = new Date().toISOString().slice(0, 10);
 const props = { owner: data.owner, repo: data.repo };
+// One promise for every render: `use()` reads it.
+const history = Promise.resolve(data.history);
 
 const e2eTab = data.e2eTabs[page.slice(1)];
 
@@ -51,11 +56,15 @@ const body =
   : page === '/tickets' ? <TicketsView {...props} tickets={data.tickets} contexts={data.ticketContexts} pulls={data.pulls} />
   : page === '/control/e2e' ? <E2EDashboardView {...props} e2e={data.e2e} />
   : page === '/control' ? <ControlView {...props} control={data.control} actor={data.actor} today={today} />
-  : <GlanceView {...props} glance={data.glance} />;
+  : <GlanceView {...props} glance={data.glance} history={history} />;
+
+// The theme toggle keeps its cookie here too, as in the app.
+const theme = parseTheme(document.cookie.match(new RegExp(`(?:^|; )${THEME_COOKIE}=([^;]*)`))?.[1]);
+document.documentElement.style.colorScheme = theme;
 
 createRoot(document.getElementById('root')!).render(
-  <ThemeRoot theme="dark" style={{ display: 'flow-root', minHeight: '100vh' }}>
+  <ThemeProvider initial={theme}>
     <RepoHeader owner={data.owner} repo={data.repo} config={data.config} branch={data.branch} />
     {body}
-  </ThemeRoot>
+  </ThemeProvider>
 );

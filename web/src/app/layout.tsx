@@ -1,5 +1,7 @@
 import type { Metadata } from 'next';
-import { ThemeRoot } from '@appmap/ui';
+import { cookies } from 'next/headers';
+import { parseTheme, THEME_COOKIE } from '@/lib/theme';
+import { ThemeProvider } from './ThemeProvider';
 import '@appmap/ui/styles.css';
 import './reset.css';
 
@@ -8,13 +10,14 @@ export const metadata: Metadata = {
   description: 'Repo-centric software map for agent-speed teams',
 };
 
-export default function RootLayout({
+export default async function RootLayout({
   children,
 }: {
   children: React.ReactNode;
 }) {
+  const theme = parseTheme((await cookies()).get(THEME_COOKIE)?.value);
   return (
-    <html lang="en">
+    <html lang="en" style={{ colorScheme: theme }}>
       <head>
         {/* The @appmap/ui type tokens name Geist and Geist Mono; load them or the stacks fall back to system fonts. */}
         <link rel="preconnect" href="https://fonts.googleapis.com" />
@@ -25,9 +28,7 @@ export default function RootLayout({
         />
       </head>
       <body>
-        <ThemeRoot theme="dark" style={{ display: 'flow-root', minHeight: '100vh' }}>
-          {children}
-        </ThemeRoot>
+        <ThemeProvider initial={theme}>{children}</ThemeProvider>
       </body>
     </html>
   );
