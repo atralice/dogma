@@ -5270,15 +5270,14 @@ function decisionSessionPrompt(repo, questions, person2, date, cli = "map") {
 }
 function contradictions(map2) {
   const log = reduceMapDecisions(map2);
-  const files = new Map(map2.decisions.map((d) => [d.data.uid, d.file]));
-  return log.current.flatMap((open) => {
-    if (open.answer)
+  return map2.decisions.flatMap(({ file, data: open }) => {
+    if (open.answer || log.supersededBy.has(open.uid))
       return [];
     const chain = decisionChain(log, open.uid);
     const answered = chain.at(-1) === open ? chain.filter((d) => d.answer).pop() : void 0;
     if (!answered)
       return [];
-    return [{ open, answered, file: files.get(open.uid) ?? `decisions/${open.uid}.yaml`, decider: personName(map2, assigneeFor(map2, open)) }];
+    return [{ open, answered, file, decider: personName(map2, assigneeFor(map2, open)) }];
   });
 }
 function contradictionErrors(map2) {

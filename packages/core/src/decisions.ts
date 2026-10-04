@@ -161,28 +161,16 @@ export function githubIssueRef(url: string): { owner: string; repo: string; numb
 // In the pull request the change must be accepted (the person who decides answers the new decision) or rejected,
 // so `validate` fails while such a question is open, and the proof bundle lists it (D-35).
 
-export interface Contradiction {
-  /** The open question at the head of the chain. */
-  open: Decision;
-  /** The latest answered decision it replaces. */
-  answered: Decision;
-  /** Map-relative file of the open question. */
-  file: string;
-  /** Who must answer the open question. */
-  decider: string;
-}
-
 /** Open questions that supersede an answered decision: one per chain, at its head. */
-export function contradictions(map: AppMap): Contradiction[] {
+function contradictions(map: AppMap) {
   const log = reduceMapDecisions(map);
-  const files = new Map(map.decisions.map(d => [d.data.uid, d.file]));
-  return log.current.flatMap(open => {
-    if (open.answer) return [];
+  return map.decisions.flatMap(({ file, data: open }) => {
+    if (open.answer || log.supersededBy.has(open.uid)) return [];
     // A fork or a loop is a validate error of its own: only a chain that reaches this head counts.
     const chain = decisionChain(log, open.uid);
     const answered = chain.at(-1) === open ? chain.filter(d => d.answer).pop() : undefined;
     if (!answered) return [];
-    return [{ open, answered, file: files.get(open.uid) ?? `decisions/${open.uid}.yaml`, decider: personName(map, assigneeFor(map, open)) }];
+    return [{ open, answered, file, decider: personName(map, assigneeFor(map, open)) }];
   });
 }
 

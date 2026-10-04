@@ -1,5 +1,6 @@
 import { DEFAULT_CLI } from '@appmap/core';
 import type { FeatureView } from './glance';
+import type { EditActor as Requester } from './map-edits';
 
 // The next steps on a feature page (#38): ask about the feature, suggest a change, hand it to an agent.
 // AppMap runs no model and no agent (spec non-goal; D-32). Each action builds text from the feature's map entry,
@@ -84,12 +85,6 @@ export interface ChangeRequest {
  */
 export type ContradictionChoice = { kind: 'postpone' } | { kind: 'answer'; value: string | number; why?: string };
 
-/** Who suggests the change: a person in `.map/appmap.yaml`, or only a name. The web app's EditActor has this shape. */
-export interface Requester {
-  personId?: string;
-  name: string;
-}
-
 export interface ChangeRequestOptions {
   /** By decision uid. A marked decision with no choice is postponed. */
   choices?: Readonly<Record<string, ContradictionChoice>>;
@@ -101,8 +96,6 @@ export interface ChangeRequestOptions {
 /** Whether `requester` answers `d` (they decide its area) or only proposes. */
 export const answersFor = (d: FeatureView['decisions'][number], requester?: Requester | null) =>
   Boolean(requester?.personId && d.assignee?.id === requester.personId);
-
-const yamlValue = (v: string | number) => (typeof v === 'number' ? String(v) : JSON.stringify(v));
 
 /** The new decision file for one contradicted decision, and what happens to it. */
 function contradictionLines(d: FeatureView['decisions'][number], choice: ContradictionChoice, requester: Requester | null | undefined, today: string): string[] {
@@ -116,7 +109,7 @@ function contradictionLines(d: FeatureView['decisions'][number], choice: Contrad
       : answers
         ? `**${d.id} ${d.title}:** ${requester!.name} decides this area and answers now: ${option?.label ?? choice.value}`
         : `**${d.id} ${d.title}:** ${requester?.name ?? 'The person'} suggests ${JSON.stringify(option?.label ?? String(choice.value))}. Only ${decider} answers it, so the new decision waits for them.`;
-  const value = choice.kind === 'answer' ? `{ value: ${yamlValue(choice.value)}, by: ${requester?.personId}, at: ${today}${why} }` : '';
+  const value = choice.kind === 'answer' ? `{ value: ${JSON.stringify(choice.value)}, by: ${requester?.personId}, at: ${today}${why} }` : '';
   return [
     head,
     '',
@@ -145,10 +138,7 @@ export function changeRequest(f: FeatureView, ref: RepoRef, description: string,
   const against = marked.map(d => ({ id: d.id, title: d.title }));
   const today = options.today ?? new Date().toISOString().slice(0, 10);
   const choiceFor = (uid: string): ContradictionChoice => options.choices?.[uid] ?? { kind: 'postpone' };
-  const accepted = marked.every(d => {
-    const c = choiceFor(d.uid);
-    return c.kind === 'answer' && answersFor(d, options.requester);
-  });
+  const accepted = marked.every(d => choiceFor(d.uid).kind === 'answer' && answersFor(d, options.requester));
   const first = text.split('\n')[0];
   const title = `${f.title}: ${first.length > 70 ? `${first.slice(0, 69)}…` : first}`;
   const body = [

@@ -3,8 +3,8 @@
 import { useEffect, useState } from 'react';
 import { Button, Callout, CheckboxGroup, ChoiceGroup, CodeBlock, CopyButton, Field, LinkButton, Panel, PanelBody, PanelHeader, Select, Text, TextArea, TextInput } from '@appmap/ui';
 import type { FeatureView } from '@/lib/glance';
-import { agentPrompt, answersFor, ANSWER_LANGUAGES, askPrompt, changeRequest, type AnswerLanguage, type ContradictionChoice, type RepoRef, type Requester } from '@/lib/feature-actions';
-import { claudeCliLink, claudeDesktopLink, CLI_PROMPT_LIMIT, DESKTOP_PROMPT_LIMIT } from '@/lib/map-edits';
+import { agentPrompt, answersFor, ANSWER_LANGUAGES, askPrompt, changeRequest, type AnswerLanguage, type ContradictionChoice, type RepoRef } from '@/lib/feature-actions';
+import { claudeCliLink, claudeDesktopLink, CLI_PROMPT_LIMIT, DESKTOP_PROMPT_LIMIT, type EditActor as Requester } from '@/lib/map-edits';
 
 // The next step on a feature page (#38). AppMap runs no model: each action hands text to the person's agent or tracker.
 

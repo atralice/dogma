@@ -10,7 +10,7 @@ import { E2ETests } from '../../E2ETests';
 import { E2ETabs } from '../../E2ETabs';
 import { flowSteps, Tags } from '../../GroupView';
 import { FeatureActions } from './FeatureActions';
-import type { Requester } from '@/lib/feature-actions';
+import type { EditActor as Requester } from '@/lib/map-edits';
 
 interface Props {
   owner: string;
