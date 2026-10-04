@@ -5146,11 +5146,23 @@ function checkFiles(map2, files) {
 }
 
 // ../packages/core/dist/coverage.js
-var present = (map2) => map2.features.map((f) => f.data).filter((f) => !f.deprecated);
+var presentSurfaces = (map2) => new Set(map2.surfaces.filter((s) => !s.data.deprecated).map((s) => s.data.id));
+function presentFeatures(map2) {
+  const surfaces = presentSurfaces(map2);
+  return map2.features.map((f) => f.data).filter((f) => !f.deprecated && surfaces.has(f.surface));
+}
+function isPresent(map2, subject) {
+  const [kind, id] = subject.split(":", 2);
+  if (kind === "feature")
+    return presentFeatures(map2).some((f) => f.id === id);
+  if (kind === "surface")
+    return presentSurfaces(map2).has(id);
+  return kind === "zone" && map2.zones.some((z) => z.data.id === id);
+}
 var testsOf = (f) => Array.isArray(f.tests) ? f.tests.filter((t) => typeof t === "string") : [];
 function coverageFor(map2, subject) {
   const [kind, id] = subject.split(":", 2);
-  const features = kind === "feature" ? present(map2).filter((f) => f.id === id) : kind === "surface" ? present(map2).filter((f) => f.surface === id) : kind === "zone" ? present(map2).filter((f) => f.zones?.includes(id)) : [];
+  const features = kind === "feature" ? presentFeatures(map2).filter((f) => f.id === id) : kind === "surface" ? presentFeatures(map2).filter((f) => f.surface === id) : kind === "zone" ? presentFeatures(map2).filter((f) => f.zones?.includes(id)) : [];
   const tests = [...new Set(features.flatMap(testsOf))];
   return { tests, features: features.length, covered: features.filter((f) => testsOf(f).length > 0).length };
 }
@@ -5162,9 +5174,12 @@ function coverageLine(c, kind) {
     return "none (no features)";
   return c.covered ? `${c.covered} of ${c.features} features` : `none (0 of ${c.features} features)`;
 }
+function isGap(map2, subject) {
+  return (map2.control.critical ?? []).some((m) => m?.subject === subject) && isPresent(map2, subject) && !isCovered(coverageFor(map2, subject));
+}
 function coverageGaps(map2) {
   const subjects = [...new Set((map2.control.critical ?? []).map((m) => m?.subject).filter((s) => typeof s === "string"))];
-  return subjects.filter((s) => !isCovered(coverageFor(map2, s)));
+  return subjects.filter((s) => isGap(map2, s));
 }
 
 // ../packages/core/dist/decisions.js
@@ -5627,7 +5642,7 @@ function validate(map2, options = {}) {
       const owners2 = ownersOf(m.subject);
       if (!Array.isArray(owners2) || owners2.length === 0)
         warn("control.yaml", field, `"${m.subject}" is critical but has no owner yet`);
-      if (!isCovered(coverageFor(map2, m.subject)))
+      if (isGap(map2, m.subject))
         warn("control.yaml", field, `"${m.subject}" is critical but has no e2e tests (list them in a feature's tests)`);
     }
     if (!DECIDERS.includes(m?.decides))
@@ -5810,11 +5825,10 @@ function index(map2) {
     alwaysAsk: alwaysAsk(map2),
     missingTools: (map2.tools.tools ?? []).filter((t) => t.status !== "granted"),
     decisionCount: reduceMapDecisions(map2).current.length,
-    coverage: {
-      features: features.length,
-      covered: features.filter((f) => f.tests?.length).length,
-      gaps: coverageGaps(map2)
-    }
+    coverage: (() => {
+      const shown = presentFeatures(map2);
+      return { features: shown.length, covered: shown.filter((f) => coverageFor(map2, `feature:${f.id}`).covered).length, gaps: coverageGaps(map2) };
+    })()
   };
 }
 

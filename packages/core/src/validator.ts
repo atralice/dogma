@@ -1,7 +1,7 @@
 import type { AppMap, Decision } from './types.js';
 import { DECIDERS, QUESTION_TYPES, SCHEMA_VERSION, TOOL_KINDS, TOOL_MODES, TOOL_STATUSES, TOOL_USERS } from './types.js';
 import { DEFAULT_ALWAYS_ASK } from './control.js';
-import { coverageFor, isCovered } from './coverage.js';
+import { isGap } from './coverage.js';
 import { answerOptions } from './decisions.js';
 import { globMatcher, pathExists, unmappedFiles } from './paths.js';
 import { ENV_NAME, findCredentials } from './secrets.js';
@@ -308,7 +308,7 @@ export function validate(map: AppMap, options: ValidateOptions = {}): Validation
       // No owner is normal, except in a critical area: the spec lists it as a risk.
       const owners = ownersOf(m.subject);
       if (!Array.isArray(owners) || owners.length === 0) warn('control.yaml', field, `"${m.subject}" is critical but has no owner yet`);
-      if (!isCovered(coverageFor(map, m.subject))) warn('control.yaml', field, `"${m.subject}" is critical but has no e2e tests (list them in a feature's tests)`);
+      if (isGap(map, m.subject)) warn('control.yaml', field, `"${m.subject}" is critical but has no e2e tests (list them in a feature's tests)`);
     }
     if (!DECIDERS.includes(m?.decides)) err('control.yaml', `${field}.decides`, `expected one of: ${DECIDERS.join(', ')}`);
     if (m?.decides === 'stakeholder' && !control.stakeholder) err('control.yaml', `${field}.decides`, 'no stakeholder recorded in control.yaml');

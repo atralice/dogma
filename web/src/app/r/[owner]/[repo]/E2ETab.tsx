@@ -50,7 +50,7 @@ export default function E2ETab({ owner, repo, view, appName }: Props) {
             {f.tests.map((t) => <InlineCode key={t}>{t}</InlineCode>)}
           </span>
         ) : (
-          <Text variant="small" tone={f.critical ? 'crit' : 'faint'}>None</Text>
+          <Text variant="small" tone={f.gap ? 'crit' : 'faint'}>None</Text>
         ),
     },
   ];
@@ -118,7 +118,7 @@ export default function E2ETab({ owner, repo, view, appName }: Props) {
                 columns={columns}
                 rows={view.features}
                 getRowKey={(f) => f.id}
-                isRowAtRisk={(f) => f.critical && f.tests.length === 0}
+                isRowAtRisk={(f) => f.gap}
               />
             )}
           </Panel>

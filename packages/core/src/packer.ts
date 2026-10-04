@@ -2,7 +2,7 @@ import type { AlwaysAskItem, AppMap, Decision, Feature, Person, Surface, Tool, Z
 import { SCHEMA_VERSION } from './types.js';
 import { alwaysAsk, controlFor, person, type EffectiveControl } from './control.js';
 import { reduceMapDecisions } from './decisions.js';
-import { coverageFor, coverageGaps, type Coverage } from './coverage.js';
+import { coverageFor, coverageGaps, presentFeatures, type Coverage } from './coverage.js';
 
 /** One proof step: what to run or use, or why it can't be produced. */
 export type ProofStep = { how: string } | { missing: string };
@@ -173,10 +173,10 @@ export function index(map: AppMap): MapIndex {
     alwaysAsk: alwaysAsk(map),
     missingTools: (map.tools.tools ?? []).filter(t => t.status !== 'granted'),
     decisionCount: reduceMapDecisions(map).current.length,
-    coverage: {
-      features: features.length,
-      covered: features.filter(f => f.tests?.length).length,
-      gaps: coverageGaps(map),
-    },
+    coverage: (() => {
+      // Features on a deprecated surface are hidden, so they do not count.
+      const shown = presentFeatures(map);
+      return { features: shown.length, covered: shown.filter(f => coverageFor(map, `feature:${f.id}`).covered).length, gaps: coverageGaps(map) };
+    })(),
   };
 }

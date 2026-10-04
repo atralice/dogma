@@ -479,6 +479,30 @@ test('pack - a feature with no marks is the developer\'s; no owner is a normal s
   assert.ok(text.includes('Seen by: Trainers, Athletes'), 'a feature list overrides the surface list');
 });
 
+test('e2e coverage - hidden parts do not count; a mark on a hidden part is not a gap', async () => {
+  // Payments loses its tests; a feature on a deprecated surface lists tests in zone billing.
+  const changes = {
+    '.map/features/payments.yaml': VALID['.map/features/payments.yaml'].replace('tests: [e2e/payments.spec.ts]\n', ''),
+    '.map/surfaces/legacy.yaml': 'id: legacy\ntitle: Legacy\nwhat: The old app.\ndeprecated: true\n',
+    '.map/features/old-pay.yaml': 'id: old-pay\nsurface: legacy\ntitle: Old pay\nwhat: The old payments page.\nreach: Legacy app, then Pay.\nentry: [src/app/trainer/payments]\nzones: [billing]\ntests: [e2e/payments.spec.ts]\n',
+    // The deprecated feature old-export is marked critical too.
+    '.map/control.yaml': VALID['.map/control.yaml'].replace(
+      '  - { subject: zone:admin,',
+      '  - { subject: feature:old-export, decides: stakeholder, by: agos, recorded_by: antonio, at: 2026-10-05 }\n  - { subject: zone:admin,'
+    ),
+  };
+  const root = variant(changes);
+  const result = await validate(root);
+  assert.ok(has(result.warnings, '"zone:billing" is critical but has no e2e tests'), 'a feature on a deprecated surface does not cover the zone');
+  assert.ok(!has(result.warnings, '"feature:old-export" is critical but has no e2e tests'), 'a deprecated part is not a gap');
+
+  const { result: idx } = await pack(root, null);
+  if (idx.type !== 'index') return assert.fail('expected the index');
+  assert.deepEqual(idx.coverage, { features: 2, covered: 0, gaps: ['zone:billing', 'zone:admin'] });
+  const zone = await pack(root, 'zone:billing');
+  assert.deepEqual((zone.result as FeaturePack).coverage, { tests: [], features: 1, covered: 0 });
+});
+
 test('pack - e2e coverage: a feature lists its files; a surface or zone counts its features; the index lists critical gaps', async () => {
   const root = repo(VALID);
   const feature = await pack(root, 'payments');

@@ -1,5 +1,5 @@
 import type { AppMap, Decision, Feature, Person, Surface, Zone } from '@appmap/core';
-import { alwaysAsk, answerLabel, followUpLabel, answerOptions, assigneeFor, attribution, controlFor, controlLine, coverageFor, coverageGaps, isCovered, decisionChain, decisionState, deciderLabel, index, labelsFor, person, personName, reduceMapDecisions } from '@appmap/core';
+import { alwaysAsk, answerLabel, followUpLabel, answerOptions, assigneeFor, attribution, controlFor, controlLine, coverageFor, coverageGaps, isCovered, isGap, decisionChain, decisionState, deciderLabel, index, labelsFor, person, personName, reduceMapDecisions } from '@appmap/core';
 
 // View models for the repo pages. The map is a code index: parts are present unless `deprecated`,
 // and deprecated parts are hidden. There is no work status to show.
@@ -199,14 +199,14 @@ export function e2eView(map: AppMap, subject: string): E2EView {
     : c.features === 0 ? 'No e2e tests: no features use it'
     : covered ? `${c.covered} of ${c.features} ${c.features === 1 ? 'feature lists' : 'features list'} e2e tests`
     : `No e2e tests: none of ${c.features} ${c.features === 1 ? 'feature lists' : 'features list'} them`;
-  return { tests: c.tests, line, covered, gap: !covered && controlFor(map, subject).marks.some(m => m.subject === subject) };
+  return { tests: c.tests, line, covered, gap: isGap(map, subject) };
 }
 
 export function e2eSummary(map: AppMap): E2ESummary {
   const features = index(map).surfaces.flatMap(s => s.features);
   return {
     features: features.length,
-    covered: features.filter(f => f.feature.tests?.length).length,
+    covered: features.filter(f => isCovered(coverageFor(map, `feature:${f.feature.id}`))).length,
     gaps: coverageGaps(map).map(subject => ({ subject, title: subjectTitle(map, subject) })),
   };
 }

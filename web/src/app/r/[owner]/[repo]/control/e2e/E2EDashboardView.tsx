@@ -108,7 +108,7 @@ export default function E2EDashboardView({ owner, repo, e2e }: Props) {
             {f.tests.map((t) => <InlineCode key={t}>{t}</InlineCode>)}
           </span>
         ) : (
-          <Text variant="small" tone={f.critical ? 'crit' : 'faint'}>None</Text>
+          <Text variant="small" tone={f.gap ? 'crit' : 'faint'}>None</Text>
         ),
     },
   ];
@@ -198,7 +198,7 @@ export default function E2EDashboardView({ owner, repo, e2e }: Props) {
             columns={featureColumns}
             rows={e2e.featureRows}
             getRowKey={(f) => f.id}
-            isRowAtRisk={(f) => f.critical && f.tests.length === 0}
+            isRowAtRisk={(f) => f.gap}
           />
         </Panel>
       </div>

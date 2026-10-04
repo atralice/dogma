@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert';
 import type { AppMap, Feature } from '@appmap/core';
-import { buildE2EDashboard } from '../e2e-dashboard';
+import { buildE2EDashboard, buildE2ETabView } from '../e2e-dashboard';
 
 const feature = (id: string, extra: Partial<Feature> = {}): Feature => ({ id, surface: 'trainer', title: id[0].toUpperCase() + id.slice(1), what: `What is ${id}`, reach: 'Open it', entry: [`src/${id}`], ...extra });
 const files = <T extends { id: string }>(dir: string, items: T[]) => items.map(data => ({ file: `${dir}/${data.id}.yaml`, data }));
@@ -55,4 +55,16 @@ test('e2e dashboard - totals, gaps, coverage by surface and zone, files and feat
     ['payments', false, ['billing'], 1],
     ['roster', false, [], 2],
   ]);
+});
+
+test('e2e dashboard - a gap needs its own mark; a hidden part is never a gap', () => {
+  // The surface is critical (notes inherits it), and the deprecated feature old is marked too.
+  const marked: AppMap = { ...map, control: { stakeholder: 'agos', critical: [mark('surface:trainer'), mark('feature:old')] } };
+  const d = buildE2EDashboard(marked);
+  assert.deepStrictEqual(d.gaps, [], 'the surface has covered features, and old is deprecated');
+  const notes = d.featureRows.find(f => f.id === 'notes')!;
+  assert.equal(notes.critical, true, 'critical through its surface');
+  assert.equal(notes.gap, false, 'not a gap of its own: the table and its tab agree');
+  assert.equal(buildE2ETabView(marked, 'feature:notes')!.e2e.gap, false);
+  assert.equal(buildE2ETabView(marked, 'feature:old'), null);
 });

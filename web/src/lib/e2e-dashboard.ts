@@ -1,5 +1,5 @@
 import type { AppMap } from '@appmap/core';
-import { controlFor, controlLine, coverageFor, index } from '@appmap/core';
+import { controlFor, controlLine, coverageFor, index, isGap } from '@appmap/core';
 import { buildFeatureView, buildSurfaceView, buildZoneView, e2eSummary, e2eView, type ControlSummary, type E2ESummary, type E2EView } from './glance';
 import { buildE2EPrompt } from './e2e-prompt';
 
@@ -29,6 +29,8 @@ export interface E2EFeatureRow {
   /** Critical only through these shared zones. Not a gap of its own. */
   viaZones: string[];
   tests: string[];
+  /** Its own critical mark and no e2e tests: the same rule as `map validate` and the gap list. */
+  gap: boolean;
 }
 
 export interface E2EDashboard extends E2ESummary {
@@ -63,7 +65,7 @@ export interface E2ETabView {
 
 const marked = (map: AppMap, subject: string) => (map.control.critical ?? []).some(m => m.subject === subject);
 
-/** Present features: critical ones with no e2e tests first, then the rest with none, then covered ones; by title. */
+/** Present features: gaps first, then the rest with no e2e tests, then covered ones; by title. */
 function featureRows(map: AppMap): E2EFeatureRow[] {
   const rows: E2EFeatureRow[] = index(map).surfaces.flatMap(({ surface, features }) =>
     features.map(({ feature, critical, viaZones }) => ({
@@ -75,9 +77,10 @@ function featureRows(map: AppMap): E2EFeatureRow[] {
       critical: critical && viaZones.length === 0,
       viaZones,
       tests: coverageFor(map, `feature:${feature.id}`).tests,
+      gap: isGap(map, `feature:${feature.id}`),
     }))
   );
-  const rank = (f: E2EFeatureRow) => (f.tests.length ? 2 : f.critical ? 0 : 1);
+  const rank = (f: E2EFeatureRow) => (f.gap ? 0 : f.tests.length ? 2 : 1);
   return rows.sort((a, b) => rank(a) - rank(b) || a.title.localeCompare(b.title));
 }
 
