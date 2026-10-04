@@ -1,0 +1,13 @@
+id: onboarding
+title: Onboarding
+what: A developer adds AppMap to a repo. The agent drafts the map and the first round of control. Then the developer opens the map on the web.
+reach: Paste the onboarding prompt into a coding agent in the repo.
+steps:
+  - feature: onboard-skill
+  - feature: map-validate
+  - feature: agents-block
+  - feature: control-hook
+    optional: true
+  - feature: sign-in
+  - feature: repo-glance
+owners: [antonio]

@@ -316,13 +316,16 @@ describe('buildDecisionsView', () => {
     ]);
     assert.strictEqual(view.all[1].proposed?.label, 'Five days.');
     const ids = (uids: string[]) => uids.map(uid => view.all.find(d => d.uid === uid)!.id);
-    assert.deepStrictEqual(view.groups.product.map(g => [g.title, ids(g.uids)]), [
+    assert.deepStrictEqual(view.groups.surfaces.map(g => [g.title, ids(g.uids)]), [
       ['Whole app', ['D-1']],
       ['Trainer', ['D-2']],
       ['Code: API Service', ['D-3']],
     ]);
-    assert.deepStrictEqual(view.groups.app.map(g => g.title), ['Whole app', 'Web app', 'Code: API Service']);
-    assert.deepStrictEqual(view.groups.audience.map(g => g.title), ['Whole app', 'Trainers', 'Code: API Service']);
+    assert.deepStrictEqual(view.groups.apps.map(g => g.title), ['Whole app', 'Web app', 'Code: API Service']);
+    assert.deepStrictEqual(view.groups.roles.map(g => g.title), ['Whole app', 'Trainers', 'Code: API Service']);
+    assert.deepStrictEqual(view.groups.flows.map(g => g.title), ['Whole app', 'In no flow', 'Code: API Service']);
+    const inFlow = buildDecisionsView({ ...map, flows: [{ id: 'pay', title: 'Pay', what: 'x', steps: [{ feature: '1' }] }] } as typeof map);
+    assert.deepStrictEqual(inFlow.groups.flows.map(g => [g.key, g.title]), [['global', 'Whole app'], ['flow:pay', 'Pay'], ['zone:api', 'Code: API Service']]);
   });
 
   test('a follow-up ticket shows as a link, and its state comes from GitHub', () => {

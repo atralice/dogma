@@ -6098,6 +6098,68 @@ var NodeFSAdapter = class {
   }
 };
 
+// src/flows.ts
+var FIELDS2 = ["id", "title", "what", "reach", "steps", "owners", "deprecated"];
+var STEP_FIELDS = ["feature", "optional"];
+var isText2 = (v) => typeof v === "string" && v.trim() !== "";
+async function validateFlows(fs, mapDir, map2) {
+  const errors = [];
+  const warnings = [];
+  const err = (file, field, msg) => errors.push(`${file} [${field}]: ${msg}`);
+  const warn = (file, field, msg) => warnings.push(`${file} [${field}]: ${msg}`);
+  const features = new Map(map2.features.map((f) => [f.data.id, f.data]));
+  const people2 = new Set((map2.config.people ?? []).map((p) => p.id));
+  const dir = `${mapDir}/flows`;
+  for (const name of (await fs.readDir(dir)).filter((f) => /\.ya?ml$/.test(f)).sort()) {
+    const file = `flows/${name}`;
+    let data;
+    try {
+      data = yaml.load(await fs.readFile(`${dir}/${name}`) ?? "", { schema: yaml.JSON_SCHEMA });
+    } catch (error) {
+      errors.push(`${file}: ${error instanceof Error ? error.message : String(error)}`);
+      continue;
+    }
+    if (!data || typeof data !== "object" || Array.isArray(data)) {
+      errors.push(`${file}: empty or invalid YAML`);
+      continue;
+    }
+    const flow = data;
+    for (const c of findCredentials(flow)) err(file, c.path || "value", `looks like a credential (${c.kind}). Remove it: the map holds names only`);
+    for (const key of Object.keys(flow)) if (!FIELDS2.includes(key)) warn(file, key, "unknown field");
+    for (const key of ["id", "title", "what"]) if (!isText2(flow[key])) err(file, key, "missing required field");
+    const expected = name.replace(/\.ya?ml$/, "");
+    if (isText2(flow.id) && flow.id !== expected) err(file, "id", `id "${String(flow.id)}" does not match filename "${expected}"`);
+    if (typeof flow.what === "string") for (const w of steWarnings(flow.what)) warn(file, "what", w);
+    if (flow.deprecated !== void 0 && typeof flow.deprecated !== "boolean") err(file, "deprecated", "expected true or false");
+    if (!Array.isArray(flow.steps) || flow.steps.length === 0) {
+      err(file, "steps", "missing: list the features of the flow, in order");
+    } else {
+      const seen = /* @__PURE__ */ new Set();
+      flow.steps.forEach((step2, i) => {
+        const field = `steps[${i}]`;
+        if (!step2 || typeof step2 !== "object" || Array.isArray(step2)) return err(file, field, "expected { feature: <id> }");
+        const s = step2;
+        for (const key of Object.keys(s)) if (!STEP_FIELDS.includes(key)) warn(file, `${field}.${key}`, "unknown field");
+        if (s.optional !== void 0 && typeof s.optional !== "boolean") err(file, `${field}.optional`, "expected true or false");
+        if (!isText2(s.feature)) return err(file, `${field}.feature`, "missing required field");
+        const id = s.feature;
+        const feature = features.get(id);
+        if (!feature) err(file, `${field}.feature`, `unknown feature "${id}"`);
+        else if (feature.deprecated && flow.deprecated !== true) warn(file, `${field}.feature`, `feature "${id}" is deprecated: remove the step`);
+        if (seen.has(id)) warn(file, `${field}.feature`, `feature "${id}" is already a step of this flow`);
+        seen.add(id);
+      });
+    }
+    if (flow.owners !== void 0) {
+      if (!Array.isArray(flow.owners)) err(file, "owners", "expected a list of person ids");
+      else flow.owners.forEach((o, i) => {
+        if (typeof o !== "string" || !people2.has(o)) err(file, `owners[${i}]`, `unknown person "${String(o)}" (add them to people in appmap.yaml)`);
+      });
+    }
+  }
+  return { errors, warnings };
+}
+
 // src/cli-adapter.ts
 var NOT_FOUND = ".map/ directory not found (searched up from current directory)";
 function findMapDir(start) {
@@ -6137,7 +6199,10 @@ function listFiles(root) {
 async function validate2(cwd) {
   if (!findMapDir(cwd)) return { errors: [NOT_FOUND], warnings: [], unmapped: [] };
   const { map: map2, root } = await load2(cwd);
-  return validate(map2, { files: listFiles(root) });
+  const result = validate(map2, { files: listFiles(root) });
+  if (map2.errors.some((e) => e.fatal) || map2.config.schema_version !== SCHEMA_VERSION) return result;
+  const flows = await validateFlows(new NodeFSAdapter(), join(root, ".map"), map2);
+  return { ...result, errors: [...result.errors, ...flows.errors], warnings: [...result.warnings, ...flows.warnings] };
 }
 async function pack2(cwd, target) {
   const { map: map2 } = await load2(cwd);

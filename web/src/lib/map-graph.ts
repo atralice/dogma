@@ -1,22 +1,28 @@
 import type { AppMap, Decider, Feature, Surface, Zone } from '@appmap/core';
 import { attribution, controlFor, controlLine, deciderLabel, labelsFor, reduceMapDecisions } from '@appmap/core';
 import { decisionView, e2eSummary, e2eView, ownerViews, type DecisionView, type E2ESummary, type E2EView, type OwnerView } from './glance';
+import { featureGroupings, flowFeatures, flowsOf, type FeatureGroupings } from './flows';
 
-// View model for the Map page: three lanes (surfaces → features → zones) laid out on a canvas,
+// View model for the Map page: three lanes (groups → features → zones) laid out on a canvas,
 // with what the side panel shows for each node. Deprecated parts are hidden, as everywhere else.
+// Zones are the right lane in every view, and the Implementation page lists them.
 
 export type NodeKind = 'surface' | 'feature' | 'zone';
 
 /**
- * How the left lane groups features: by surface (the product's own areas), by the app they appear in,
- * or by the audience who sees them. Features and zones are the same in every view.
+ * How the left lane groups features: by surface, by flow (the path a user follows to a goal), by role
+ * (the kind of user, the `audiences` in appmap.yaml), or by the app they appear in. Features and zones are the same in every view.
  */
-export type MapViewKind = 'product' | 'app' | 'audience';
+export type MapViewKind = 'surfaces' | 'flows' | 'roles' | 'apps';
 export const MAP_VIEWS: ReadonlyArray<{ id: MapViewKind; label: string }> = [
-  { id: 'product', label: 'Product' },
-  { id: 'app', label: 'Where in the app' },
-  { id: 'audience', label: 'By audience' },
+  { id: 'surfaces', label: 'Surfaces' },
+  { id: 'flows', label: 'Flows' },
+  { id: 'roles', label: 'Roles' },
+  { id: 'apps', label: 'Apps' },
 ];
+
+/** The kind of a group node: a flow, a role or an app. */
+export type GroupKind = 'flow' | 'role' | 'app';
 
 export interface Point {
   x: number;
@@ -39,7 +45,7 @@ export interface NodeDetail {
     marks: Array<{ subject: string; title: string; decides: string; attribution: string }>;
   };
   decisions: DecisionView[];
-  /** The e2e tests the map points to. App and audience groups have none. */
+  /** The e2e tests the map points to. Groups have none. */
   e2e?: E2EView;
   /** Path under `/r/<owner>/<repo>` of the node's own page. */
   href: string;
@@ -50,15 +56,17 @@ export interface NodeDetail {
   /** Surfaces and features: their own `appears_in` and `audiences` (not inherited). */
   appearsIn?: string[];
   audiences?: string[];
+  /** Features: their flows (with the step), roles and apps, for moving between groupings. */
+  groupings?: FeatureGroupings;
 }
 
 export interface GraphNode {
-  /** `surface:<id>`, `feature:<id>`, `zone:<id>`, or for groups `app:<id>` and `audience:<id>`. */
+  /** `surface:<id>`, `feature:<id>`, `zone:<id>`, or for groups `flow:<id>`, `role:<id>` and `app:<id>`. */
   key: string;
-  /** Groups (apps, audiences) draw as surfaces. */
+  /** Groups (flows, roles, apps) draw as surfaces. */
   kind: NodeKind;
-  /** Set on app and audience groups. They are not map items: no page, no edits, no control of their own. */
-  group?: 'app' | 'audience';
+  /** Set on flow, role and app groups: no edits and no control of their own. Flows and roles have a page. */
+  group?: GroupKind;
   id: string;
   title: string;
   /** The subject shown under the title, for surfaces and features. */
@@ -95,6 +103,8 @@ export interface MapGraph {
   /** For the panel when nothing is selected. */
   summary: {
     surfaces: number;
+    flows: number;
+    roles: number;
     features: number;
     zones: number;
     critical: Array<{ key: string; title: string; decides: string }>;
@@ -116,7 +126,9 @@ const COLUMNS = {
 
 const byTitle = <T extends { title: string }>(a: T, b: T) => a.title.localeCompare(b.title);
 const ROUTES: Record<NodeKind, string> = { surface: 's', feature: 'f', zone: 'z' };
-const LANE_LABEL: Record<MapViewKind, string> = { product: 'Surfaces', app: 'Apps', audience: 'Audiences' };
+const GROUP_OF: Partial<Record<MapViewKind, GroupKind>> = { flows: 'flow', roles: 'role', apps: 'app' };
+/** Group pages, under `/r/<owner>/<repo>`. Apps have none. */
+const GROUP_ROUTE: Partial<Record<GroupKind, string>> = { flow: 'fl', role: 'ro' };
 
 function subjectTitle(map: AppMap, subject: string): string {
   const [kind, id] = subject.split(':', 2);
@@ -151,6 +163,7 @@ function detail(map: AppMap, kind: NodeKind, item: Surface | Feature | Zone, dec
     surfaceId: 'surface' in item ? item.surface : undefined,
     appearsIn: 'appears_in' in item ? item.appears_in : undefined,
     audiences: kind !== 'zone' ? (item as Surface | Feature).audiences : undefined,
+    groupings: kind === 'feature' ? featureGroupings(map, item as Feature) : undefined,
   };
 }
 
@@ -162,34 +175,47 @@ interface Group {
   id: string;
   title: string;
   members: Feature[];
-  /** Product view: the surface itself. */
+  /** Surfaces view: the surface itself. */
   surface?: Surface;
+  /** Flows: what the flow is for. */
+  what?: string;
 }
 
-const NOT_SET = { id: 'not-set', title: 'Not set' };
+export const NOT_SET = 'not-set';
 
 /** The left lane for a view, with the present features each group holds (a feature can sit in several). */
 function groupsFor(map: AppMap, view: MapViewKind, surfaces: Surface[], features: Feature[]): Group[] {
-  if (view === 'product') {
+  if (view === 'surfaces') {
     return surfaces.map(s => ({ key: `surface:${s.id}`, id: s.id, title: s.title, surface: s, members: features.filter(f => f.surface === s.id) }));
   }
-  const key = view === 'app' ? 'appears_in' : 'audiences';
-  const labels = (view === 'app' ? map.config.apps : map.config.audiences) ?? [];
-  const groups: Group[] = labels.map(l => ({
-    key: `${view}:${l.id}`,
-    id: l.id,
-    title: l.title,
-    members: features.filter(f => labelsFor(map, f, key).some(x => x.id === l.id)),
-  }));
-  const unset = features.filter(f => labelsFor(map, f, key).length === 0);
-  if (unset.length) groups.push({ key: `${view}:${NOT_SET.id}`, id: NOT_SET.id, title: NOT_SET.title, members: unset });
+  const kind = GROUP_OF[view]!;
+  let groups: Group[];
+  if (view === 'flows') {
+    // Members in step order, not by title: a flow is a path.
+    groups = flowsOf(map).map(flow => ({ key: `flow:${flow.id}`, id: flow.id, title: flow.title, what: flow.what, members: flowFeatures(map, flow).map(s => s.feature) }));
+  } else {
+    const key = view === 'apps' ? 'appears_in' : 'audiences';
+    const labels = (view === 'apps' ? map.config.apps : map.config.audiences) ?? [];
+    groups = labels.map(l => ({
+      key: `${kind}:${l.id}`,
+      id: l.id,
+      title: l.title,
+      members: features.filter(f => labelsFor(map, f, key).some(x => x.id === l.id)),
+    }));
+  }
+  const grouped = new Set(groups.flatMap(g => g.members.map(f => f.id)));
+  const rest = features.filter(f => !grouped.has(f.id));
+  const restTitle = view === 'flows' ? 'In no flow' : 'Not set';
+  if (rest.length) groups.push({ key: `${kind}:${NOT_SET}`, id: NOT_SET, title: restTitle, members: rest });
   return groups.filter(g => g.members.length > 0);
 }
 
-function groupDetail(map: AppMap, group: Group): NodeDetail {
+function groupDetail(map: AppMap, group: Group, kind: GroupKind): NodeDetail {
   const critical = group.members.filter(f => controlFor(map, `feature:${f.id}`).critical).length;
+  const route = group.id !== NOT_SET && GROUP_ROUTE[kind];
+  const count = `${group.members.length} ${group.members.length === 1 ? 'feature' : 'features'}.`;
   return {
-    what: `${group.members.length} ${group.members.length === 1 ? 'feature' : 'features'}.`,
+    what: group.what ? `${group.what} ${count}` : count,
     entry: [],
     paths: [],
     owners: [],
@@ -199,12 +225,12 @@ function groupDetail(map: AppMap, group: Group): NodeDetail {
       marks: [],
     },
     decisions: [],
-    href: '',
+    href: route ? `/${route}/${group.id}` : '',
     ownMark: null,
   };
 }
 
-export function buildMapGraph(map: AppMap, view: MapViewKind = 'product'): MapGraph {
+export function buildMapGraph(map: AppMap, view: MapViewKind = 'surfaces'): MapGraph {
   const surfaces = map.surfaces.map(s => s.data).filter(s => !s.deprecated).sort(byTitle);
   const surfaceIds = new Set(surfaces.map(s => s.id));
   const zones = map.zones.map(z => z.data);
@@ -250,8 +276,10 @@ export function buildMapGraph(map: AppMap, view: MapViewKind = 'product'): MapGr
         detail: detail(map, 'surface', g.surface, new Set([g.key, ...own])),
       };
     }
-    const d = groupDetail(map, g);
-    return { ...base, group: view as 'app' | 'audience', meta: d.what, critical: false, detail: d };
+    const kind = GROUP_OF[view]!;
+    const d = groupDetail(map, g, kind);
+    const meta = `${g.members.length} ${g.members.length === 1 ? 'feature' : 'features'}.`;
+    return { ...base, key: g.key, group: kind, meta, critical: false, detail: d };
   });
 
   // Zones ordered by the average row of the features that use them, which keeps edges from crossing much.
@@ -289,7 +317,8 @@ export function buildMapGraph(map: AppMap, view: MapViewKind = 'product'): MapGr
     width: COLUMNS.zone.x + COLUMNS.zone.width + PAD,
     height: bottom + PAD,
     lanes: [
-      { x: COLUMNS.surface.x, label: `${LANE_LABEL[view]} · ${groupNodes.length}` },
+      // "Not set" and "In no flow" hold the rest; they are not a group of their own.
+      { x: COLUMNS.surface.x, label: `${MAP_VIEWS.find(v => v.id === view)!.label} · ${groupNodes.filter(n => n.id !== NOT_SET).length}` },
       { x: COLUMNS.feature.x, label: `Features · ${featureNodes.length}` },
       { x: COLUMNS.zone.x, label: `Zones · ${zoneNodes.length}` },
     ],
@@ -299,6 +328,8 @@ export function buildMapGraph(map: AppMap, view: MapViewKind = 'product'): MapGr
     labelOptions: { apps: map.config.apps ?? [], audiences: map.config.audiences ?? [] },
     summary: {
       surfaces: surfaces.length,
+      flows: flowsOf(map).length,
+      roles: (map.config.audiences ?? []).length,
       features: featureNodes.length,
       zones: zoneNodes.length,
       critical: (map.control.critical ?? [])
@@ -328,7 +359,7 @@ export function buildMapGraphs(map: AppMap): MapGraphs {
       return rest as GraphNode;
     }),
   });
-  const views = { product: strip(buildMapGraph(map, 'product')), app: strip(buildMapGraph(map, 'app')), audience: strip(buildMapGraph(map, 'audience')) };
+  const views = Object.fromEntries(MAP_VIEWS.map(v => [v.id, strip(buildMapGraph(map, v.id))])) as Record<MapViewKind, MapGraph>;
   return { views, details };
 }
 
@@ -339,7 +370,7 @@ export function buildMapGraphs(map: AppMap): MapGraphs {
 export function relatedKeys(graph: MapGraph, key: string): Set<string> {
   const related = new Set([key]);
   const kind = key.split(':', 1)[0];
-  // Groups (surfaces, apps, audiences) lead to their features, like surfaces.
+  // Groups (surfaces, flows, roles, apps) lead to their features, like surfaces.
   const out = (k: string) => graph.edges.filter(e => e.from === k).map(e => e.to);
   const into = (k: string) => graph.edges.filter(e => e.to === k).map(e => e.from);
   if (kind !== 'feature' && kind !== 'zone') {

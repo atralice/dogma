@@ -1,0 +1,33 @@
+uid: ce1d5c3a-f37e-4c8e-880d-3fcfabbccb12
+id: D-30
+title: Flows and roles in the core schema
+question:
+  type: choice
+  instructions: >-
+    Ticket #42 adds flows and roles to the map model. The schema types, the loader, the validator and the pack are in
+    the core library, which is critical. How do flows and roles go into the core schema?
+  criteria:
+    core-flows: >-
+      Add flows to core as a new kind with ordered steps: types, loader, validator, pack, check and decision scopes
+      flow:<id> and role:<id>. Roles stay the audiences in appmap.yaml. Then remove the flow code in the web app and the CLI.
+    core-rename: >-
+      Like core-flows, and also rename audiences to roles in the schema. Maps must migrate the field.
+    outside-core: >-
+      Keep flows out of core. The web app and the CLI read and check .map/flows/ themselves, and pack, check and
+      decision scopes do not know flows.
+scope: zone:core
+proposed:
+  value: core-flows
+  by: claude
+  at: "2026-10-04"
+  why: >-
+    map check answers ASK for packages/core, so this change did not touch core. For now the web app reads flows in
+    web/src/lib/flows.ts and the CLI checks them in cli/src/flows.ts, with a small copy of the loader. An agent pack and
+    decisions cannot name a flow until core knows flows. Audiences already are the roles of the ticket, and a rename
+    makes every map migrate for a word, so the field can stay. D-26 is a model for an optional addition with no migration.
+answer:
+  value: core-flows
+  by: antonio
+  at: "2026-10-04"
+  recorded_by: claude
+follow_up: https://github.com/atralice/appmap/issues/63

@@ -8,6 +8,7 @@ import { packFeature } from '@/lib/actions';
 import { DecisionItem } from '../../DecisionItem';
 import { E2ETests } from '../../E2ETests';
 import { E2ETabs } from '../../E2ETabs';
+import { flowSteps, Tags } from '../../GroupView';
 
 interface Props {
   owner: string;
@@ -65,6 +66,9 @@ export default function FeatureView({ owner, repo, feature, appName }: Props) {
         </>
       ),
     },
+    { term: 'Flows', value: <Tags basePath={basePath} route="fl" items={flowSteps(feature.groupings.flows)} none="In no flow" /> },
+    { term: 'Roles', value: <Tags basePath={basePath} route="ro" items={feature.groupings.roles} none="No role recorded" /> },
+    { term: 'Apps', value: feature.groupings.apps.length > 0 ? feature.groupings.apps.map((a) => a.title).join(', ') : <Text tone="muted">No app recorded</Text> },
     { term: 'E2E tests', value: <E2ETests e2e={feature.e2e} /> },
     { term: 'Owners', value: <OwnerList people={feature.owners} showRoles /> },
   ];

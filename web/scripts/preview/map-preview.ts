@@ -1,7 +1,7 @@
 // Local, interactive preview of the Map page for a repo on disk, with no GitHub sign-in.
 // Usage: npm run preview:map --workspace=@appmap/web [-- [/path/to/repo] [--branch=<name>]]   (default: this repo, files on disk)
 // With --branch, the pages show that git branch's map, its difference from the default branch, and its pull request (through `gh`).
-// Writes web/.preview/r/<owner>/<repo>/{,map,decisions,tickets,control,control/e2e,{f,s,z}/<id>/e2e}/index.html at the app's own paths, so the
+// Writes web/.preview/r/<owner>/<repo>/{,map,decisions,tickets,control,control/e2e,f/<id>,fl/<id>,ro/<id>,{f,s,z}/<id>/e2e}/index.html at the app's own paths, so the
 // header links work. Serve web/.preview (launch config map-preview) and open http://localhost:5180.
 import { build } from 'esbuild';
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'fs';
@@ -9,12 +9,13 @@ import { join, resolve } from 'path';
 import { loadMap, personByGithub, type VirtualFS } from '@appmap/core';
 import { execFileSync } from 'child_process';
 import { buildMapGraphs } from '@/lib/map-graph';
-import { buildControlView, buildDecisionsView, buildGlance } from '@/lib/glance';
+import { buildFlowView, buildRoleView, flowsOf, loadMapWithFlows, type FlowView, type RoleView } from '@/lib/flows';
+import { buildControlView, buildDecisionsView, buildFeatureView, buildGlance, type FeatureView } from '@/lib/glance';
 import { activityDays, ACTIVITY_WEEKS, buildGlanceHistory, HISTORY_POINTS, treeFS, type ActivityDay, type GlanceHistory, type MapSnapshot } from '@/lib/glance-history';
 import { ticketContext } from '@/lib/ticket-context';
 import { buildE2EDashboard, buildE2ETabView, type E2ETabView } from '@/lib/e2e-dashboard';
 import { pullsByIssue, type Ticket, type TicketPull } from '@/lib/ticket-prompt';
-import { validate } from '@appmap/core';
+import { formatPack, pack, validate } from '@appmap/core';
 import { diffMaps } from '@/lib/map-diff';
 import { orderBranches, summarizeChecks, summarizeReviews, type BranchView } from '@/lib/branch-view';
 
@@ -110,7 +111,7 @@ async function branchView(branch: string, map: Awaited<ReturnType<typeof loadMap
 }
 
 async function main() {
-  const map = branchArg ? await loadMap(gitFS(branchArg), '.map') : await loadMap(diskFS, join(target, '.map'));
+  const map = branchArg ? await loadMapWithFlows(gitFS(branchArg), '.map') : await loadMapWithFlows(diskFS, join(target, '.map'));
   const fatal = map.errors.filter((e) => e.fatal);
   if (fatal.length) throw new Error(`Can't load ${target}/.map: ${fatal.map((e) => `${e.file}: ${e.error}`).join('; ')}`);
   const [owner, repo] = (map.config.github ?? `local/${map.config.name}`).split('/');
@@ -123,6 +124,8 @@ async function main() {
     platform: 'browser',
     format: 'iife',
     jsx: 'automatic',
+    // The server action reads the pack from the page data.
+    plugins: [{ name: 'preview-actions', setup: (b) => b.onResolve({ filter: /^@\/lib\/actions$/ }, () => ({ path: join(webDir, 'scripts/preview/actions.ts') })) }],
     alias: {
       'next/link': join(webDir, 'scripts/screenshots/stubs/link.tsx'),
       'next/navigation': join(webDir, 'scripts/screenshots/stubs/navigation.ts'),
@@ -176,6 +179,20 @@ async function main() {
       if (view) e2eTabs[`${ROUTE[kind]}/${view.id}/e2e`] = view;
     }
   }
+  // Flow and role pages, and feature pages with the agent pack the server action would build.
+  const flows: Record<string, FlowView> = {};
+  for (const f of flowsOf(map)) flows[`fl/${f.id}`] = buildFlowView(map, f.id)!;
+  const roles: Record<string, RoleView> = {};
+  for (const a of map.config.audiences ?? []) roles[`ro/${a.id}`] = buildRoleView(map, a.id)!;
+  const features: Record<string, FeatureView> = {};
+  const packs: Record<string, { json: unknown; markdown: string }> = {};
+  for (const { data } of map.features) {
+    const view = buildFeatureView(map, data.id);
+    if (!view) continue;
+    features[`f/${data.id}`] = view;
+    const result = pack(map, `feature:${data.id}`);
+    packs[`feature:${data.id}`] = { json: result, markdown: formatPack(map, result) };
+  }
   const warnings = (({ errors, warnings }) => [...errors, ...warnings])(validate(map));
   const branch = branchArg ? await branchView(branchArg, map, `${owner}/${repo}`) : undefined;
   const data = JSON.stringify({
@@ -192,6 +209,10 @@ async function main() {
     control: buildControlView(map),
     e2e: buildE2EDashboard(map),
     e2eTabs,
+    flows,
+    roles,
+    features,
+    packs,
     tickets,
     pulls,
     ticketContexts: Object.fromEntries((tickets ?? []).map((t) => [t.number, ticketContext(map, t)])),
@@ -217,6 +238,7 @@ async function main() {
   const base = join(outDir, 'r', owner, repo);
   const pages = [['', 'Product'], ['map', 'Map'], ['decisions', 'Decisions'], ['tickets', 'Tickets'], ['control', 'Control'], ['control/e2e', 'E2E tests']];
   for (const [path, view] of Object.entries(e2eTabs)) pages.push([path, `${view.title} · E2E tests`]);
+  for (const [path, view] of [...Object.entries(flows), ...Object.entries(roles), ...Object.entries(features)]) pages.push([path, view.title]);
   for (const [dir, title] of pages) {
     mkdirSync(join(base, dir), { recursive: true });
     writeFileSync(join(base, dir, 'index.html'), html(title));
