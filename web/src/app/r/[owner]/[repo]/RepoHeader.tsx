@@ -2,10 +2,11 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { AppBar, RepoCrumb, Wordmark, Text, NavTabs } from '@appmap/ui';
+import { AppBar, AppBarSpacer, RepoCrumb, Wordmark, Text, NavTabs } from '@appmap/ui';
 import type { AppMapConfig } from '@appmap/core';
 import type { BranchView } from '@/lib/branch-view';
 import { BranchBar, BranchPicker } from './BranchBar';
+import { ThemeToggle } from '@/app/ThemeToggle';
 
 export function RepoHeader({ owner, repo, config, branch }: { owner: string; repo: string; config?: AppMapConfig; branch?: BranchView }) {
   const pathname = usePathname();
@@ -36,6 +37,8 @@ export function RepoHeader({ owner, repo, config, branch }: { owner: string; rep
         </Link>
         <RepoCrumb repo={appName} branch={branch && <BranchPicker branch={branch} />} title={`${owner}/${repo}`} />
         {repoPath && <Text variant="small" tone="faint">{repoPath}</Text>}
+        <AppBarSpacer />
+        <ThemeToggle />
       </AppBar>
       {config && (
         <NavTabs aria-label="Repo" linkAs={Link} items={tabs} current={current} style={{ paddingInline: '24px' }} />
