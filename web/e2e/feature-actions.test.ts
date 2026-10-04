@@ -1,0 +1,89 @@
+import { after, before, test } from 'node:test';
+import assert from 'node:assert';
+import { mkdirSync } from 'fs';
+import { join, resolve } from 'path';
+import { chromium, type Browser, type Page } from 'playwright';
+import { servePreview } from '../scripts/preview/serve';
+
+// E2E: the feature page's related decisions and next steps (#38), in the local preview of this repo's .map/.
+// Run `npm run test:e2e --workspace=@appmap/web`. Step screenshots go to web/.e2e (E2E_OUTPUT to change it).
+const outDir = process.env.E2E_OUTPUT || join(resolve(__dirname, '..'), '.e2e');
+let preview: Awaited<ReturnType<typeof servePreview>>;
+let browser: Browser;
+let page: Page;
+
+before(async () => {
+  preview = await servePreview();
+  browser = await chromium.launch();
+  const context = await browser.newContext({ viewport: { width: 1280, height: 1024 }, colorScheme: 'dark' });
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  page = await context.newPage();
+  mkdirSync(outDir, { recursive: true });
+});
+
+after(async () => {
+  await browser?.close();
+  preview?.server.close();
+});
+
+const open = (path: string) => page.goto(`${preview.base}/r/${preview.owner}/${preview.repo}/${path}`, { waitUntil: 'networkidle' });
+const shot = (name: string) => page.screenshot({ path: join(outDir, `${name}.png`), fullPage: true });
+const prompt = () => page.locator('details').filter({ hasText: /Show the (prompt|request)/ });
+const showText = async () => {
+  await prompt().locator('summary').click();
+  return prompt().locator('pre').innerText();
+};
+
+test('Feature page: related decisions by level, each with who answered it', async () => {
+  await open('f/map-page/');
+  const feature = page.getByRole('region', { name: 'Decisions: This feature' });
+  const whole = page.getByRole('region', { name: 'Decisions: Whole app' });
+  assert.match(await feature.innerText(), /D-10/);
+  assert.match(await whole.innerText(), /D-2\nWhere the map lives/);
+  assert.match(await whole.innerText(), /Antonio Tralice on 2026-09-21/);
+  assert.equal(await page.getByRole('region', { name: 'Decisions: Its code zones' }).count(), 1, 'the core zone has decisions too, or the section is hidden');
+  await shot('actions-1-decisions');
+});
+
+test('Ask about this feature: a prompt in the language of the question, for the person’s own agent', async () => {
+  await open('f/map-page/');
+  const actions = page.getByRole('group', { name: 'Feature actions' });
+  assert.equal(await actions.getByRole('button', { name: 'Ask about this feature' }).getAttribute('aria-pressed'), 'true');
+  assert.equal(await page.getByRole('button', { name: 'Copy prompt' }).isDisabled(), true, 'no question yet');
+  await page.getByLabel('Your question').fill('¿Por qué el mapa tiene vistas por rol?');
+  assert.equal(await page.getByRole('button', { name: 'Copy prompt' }).isDisabled(), false);
+  const href = await page.getByRole('link', { name: 'Open in Claude Code' }).getAttribute('href');
+  assert.ok(href?.startsWith('claude-cli://open?repo=atralice%2Fappmap&q='));
+  const text = await showText();
+  assert.match(text, /Question: ¿Por qué el mapa tiene vistas por rol\?/);
+  assert.match(text, /Answer in the language of the question/);
+  assert.match(text, /D-10 /);
+  await shot('actions-2-ask');
+});
+
+test('Suggest a change: a GitHub issue with the context, and a warning when it goes against a decision', async () => {
+  await open('f/map-page/');
+  await page.getByRole('button', { name: 'Suggest a change' }).click();
+  await page.getByLabel('The change, in plain words').fill('Remove the roles view.');
+  const issue = page.getByRole('link', { name: 'Open as a GitHub issue' });
+  assert.ok((await issue.getAttribute('href'))?.startsWith('https://github.com/atralice/appmap/issues/new?title=Map%20Page%3A%20Remove%20the%20roles%20view.'));
+  assert.equal(await page.getByRole('alert').count(), 0);
+  await page.getByLabel(/^D-10 /).check();
+  assert.match(await page.getByRole('alert').innerText(), /contradicts a recorded decision/);
+  assert.match(await showText(), /This change goes against D-10/);
+  await shot('actions-3-suggest');
+});
+
+test('Hand to an agent: a ready prompt with the files, critical zones and rules', async () => {
+  await open('f/map-page/');
+  await page.getByRole('button', { name: 'Hand to an agent' }).click();
+  await page.getByLabel('Task (optional)').fill('Add a zones view.');
+  const text = await showText();
+  assert.match(text, /^Work on feature:map-page \(Map Page\) in atralice\/appmap\.\n\nTask: Add a zones view\./);
+  assert.match(text, /Code entry: .*web\/src\/lib\/map-graph\.ts/);
+  assert.match(text, /Critical marks: Core library/);
+  assert.match(text, /Rules \(answered decisions\)/);
+  await page.getByRole('button', { name: 'Copy prompt' }).click();
+  assert.equal(await page.evaluate(() => navigator.clipboard.readText()), text);
+  await shot('actions-4-agent');
+});

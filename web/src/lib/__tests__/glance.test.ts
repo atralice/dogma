@@ -190,12 +190,13 @@ describe('buildFeatureView', () => {
     assert.deepStrictEqual(view.owners, []);
   });
 
-  test('shows decisions scoped to the feature, its surface or its zones', () => {
+  test('shows every related decision with its level: the feature, its zones, its surface, the whole app', () => {
     const decisions: Decision[] = [
       dq(1, 'feature:1', { answer: { value: 'yes', by: 'agos', at: '2026-10-05', why: 'Fewer support tickets.' } }),
       dq(2, 'zone:api', { answer: { value: 'no', by: 'agos', at: '2026-10-06', recorded_by: 'toni' } }),
       dq(3, 'feature:2', { answer: { value: 'yes', by: 'agos', at: '2026-10-06' } }),
       dq(4, 'global', { answer: { value: 'yes', by: 'agos', at: '2026-10-06' } }),
+      dq(5, 'surface:a'),
     ];
     const map = makeMap({
       surfaces: files('surfaces', [createSurface('a')]),
@@ -204,7 +205,8 @@ describe('buildFeatureView', () => {
       decisions: files('decisions', decisions),
     });
     const view = buildFeatureView(map, '1')!;
-    assert.deepStrictEqual(view.decisions.map(d => d.id), ['D-1', 'D-2']);
+    // Narrowest first; another feature's decision does not apply; whole-app decisions apply to every feature.
+    assert.deepStrictEqual(view.decisions.map(d => [d.id, d.level]), [['D-1', 'feature'], ['D-2', 'zone'], ['D-5', 'surface'], ['D-4', 'global']]);
     assert.strictEqual(view.decisions[0].answer?.why, 'Fewer support tickets.');
     assert.strictEqual(view.decisions[0].answer?.label, 'Yes');
     assert.strictEqual(view.decisions[1].answer?.label, 'No');

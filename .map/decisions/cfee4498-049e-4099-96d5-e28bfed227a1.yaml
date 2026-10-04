@@ -1,0 +1,22 @@
+uid: cfee4498-049e-4099-96d5-e28bfed227a1
+id: D-34
+title: How a suggested change finds a contradiction
+question:
+  type: choice
+  instructions: >-
+    "Suggest a change" must warn when the change contradicts a recorded decision (the always-ask floor). How does
+    AppMap know that a change contradicts a decision?
+  criteria:
+    person-marks: >-
+      The page lists the answered decisions that apply, and the person marks each one that the change goes against.
+      A marked decision adds the warning to the request.
+    model: A model (for example Jev) reads the change and the decisions, and marks the likely contradictions.
+    words: AppMap matches the words of the change against the words of each decision.
+scope: feature:feature-actions
+proposed:
+  value: person-marks
+  by: claude
+  at: "2026-10-04"
+  why: >-
+    AppMap runs no model (D-32 asks about this) and nothing calls Jev yet (D-17). Word matching misses most
+    contradictions and gives false warnings. The developer and the agent still see every decision in the request.
