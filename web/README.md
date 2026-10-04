@@ -18,15 +18,33 @@ Install the AppMap GitHub App on target repos (`atralice/gb`, `atralice/appmap`)
 - **Permission:** Contents: Read (+ Metadata: Read)
 - **User sign-in:** Identity only (`read:user`) — session proves who is browsing
 - **Server loads:** Uses installation access token (not user repo scope)
+- **Access:** Any GitHub account can sign in. A person opens a repo only when they can read it on GitHub (any role, from the repo, a team or the org; anyone for a public repo). The server asks GitHub with the installation token and keeps the answer 5 minutes (1 minute for a no).
 - **Env:** `GITHUB_AUTH_MODE=app` (default when App creds present)
 
 ### OAuth Fallback (Temporary)
 
 Classic OAuth with `repo` scope:
 - **User sign-in:** OAuth with `repo` + `read:user`
-- **Server loads:** Uses user's access token
+- **Server loads:** Uses user's access token (GitHub checks access)
 - **Env:** `GITHUB_AUTH_MODE=oauth_repo`
 - **Caveat:** GitHub has no read-only OAuth scope for private repos, so `repo` grants **write** access to every repo the user can reach. The app only reads, but the token could write if leaked. Prefer `app` mode (read-only, per-repo tokens); use `oauth_repo` only for local development. PR previews require `app` mode.
+
+## GitHub API use
+
+All GitHub calls run on the server; no token reaches the browser. Answers are cached in memory, one cache per server process (`src/lib/ttl-cache.ts`):
+
+| What | Kept | Notes |
+|---|---|---|
+| App installation of a repo | 10 min (1 min if none) | One call (`/repos/{o}/{r}/installation`) instead of listing every installation |
+| Installation token | 50 min | GitHub gives it 60 min |
+| Login can read repo | 5 min (1 min for a no) | See Access above |
+| Default branch | 10 min | |
+| Map at a commit | 5 min | Keyed by commit SHA |
+| Map files | by blob SHA | The `.map/` tree is 2 calls; a new commit fetches only the files it changed |
+| Glance history | by commit SHA | Snapshots read through the same blob cache |
+| "Has a map" on the repo list | 5 min | |
+
+Loading an unchanged map costs one call (the branch's head commit). Issues, pull requests, branches, checks and reviews are never cached: they are read from GitHub on every view, so they are always up to date. Keys that hold data from a token include the token.
 
 ## Information Architecture
 
@@ -90,8 +108,6 @@ GITHUB_CLIENT_SECRET=your_oauth_client_secret
 NEXTAUTH_SECRET=$(openssl rand -base64 32)
 NEXTAUTH_URL=http://localhost:3000
 
-# Authorization (REQUIRED - fail closed if unset)
-ALLOWED_GITHUB_LOGINS=user1,user2,user3
 ```
 
 #### GitHub App (Preferred)
@@ -133,11 +149,10 @@ AppMap web deploys to Railway with monorepo support.
    - `GITHUB_CLIENT_SECRET`
    - `NEXTAUTH_SECRET` (generate: `openssl rand -base64 32`)
    - `NEXTAUTH_URL=https://${{RAILWAY_PUBLIC_DOMAIN}}` (set explicitly - Railway provides the variable)
-   - `ALLOWED_GITHUB_LOGINS=user1,user2` (REQUIRED - comma-separated list)
    - `GITHUB_AUTH_MODE=app`
    - `GITHUB_APP_ID`
    - `GITHUB_APP_PRIVATE_KEY` (paste full PEM)
-   - `GITHUB_APP_INSTALLATION_ID` (optional - hardcoded OK day-1 for solo install)
+   - `GITHUB_APP_INSTALLATION_ID` (optional - not needed: the server finds each repo's installation. When set, only repos of that installation open.)
    - `AUTH_BASE_URL` (production origin), `HANDOFF_SECRET`, `PREVIEW_RETURN_ALLOWLIST=web-appmap-pr-*.up.railway.app`: PR previews
 
 **PR previews:** the GitHub OAuth App allows one callback URL (production), so a preview's "Sign in with GitHub" goes to production's `/api/handoff`. Production signs you in and redirects back with a 60-second, single-use code addressed to that preview only; the preview's `/api/handoff/finish` redeems it and starts its own session. Previews need `GITHUB_AUTH_MODE=app` and `NEXTAUTH_URL=https://${{RAILWAY_PUBLIC_DOMAIN}}` (a reference, so each PR environment gets its own URL).

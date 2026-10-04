@@ -182,7 +182,7 @@ The stakeholder web app (Phase 2). Upfront business-rule questions. Controlling 
 
 The full product requirement for the stakeholder is in section 7. This section covers how the rest of Phase 2 fits around it.
 
-**What exists today.** A read-only web view for allowlisted engineers only. No approvals, no inbox, no question flow, no decision capture.
+**What exists today.** A read-only web view for people who can read the repo on GitHub. No approvals, no inbox, no question flow, no decision capture.
 
 ### 6a. Inbox
 
@@ -332,7 +332,7 @@ Trust ramp (Phase 3). GitHub sync for changes outside the proof loop (Phase 3). 
 2. [If A2] How answers stay grounded (cite the code's behavior and decisions in plain words) without exposing code, and how "no recorded decision" is detected reliably.
 3. [If A2] How asking is kept strictly read-only, including any data access an answer needs (client data scope is still parked).
 4. **TBD (technical decision):** how her approval is recorded on the PR and how the merge is triggered without her GitHub account (see the approval and merge model above). One option is AppMap posting "approved by Agos in AppMap" under its own identity. Architect's call. Also how a mixed PR is split so she sees only the decision part.
-5. Sign-in and access for a non-technical person, beyond today's engineer allowlist, while staying single-tenant.
+5. Sign-in and access for a non-technical person, beyond the people who can read the repo on GitHub, while staying single-tenant.
 6. How take-backs, hand-offs, marks, un-marks and always-ask items reach agents in time for the next change, and how each is recorded with her name and the time.
 7. How her decisions list is built: every decision she made, with when and scope.
 8. How her view is given in her language from the English STE source (see section 14).
@@ -481,7 +481,7 @@ Resolved on 2026-10-02:
 1. **What answers her questions when she has no agent?** A server-side agent, or her questions queued for the developer's agent. Architect's call. Product's stance: she shouldn't wait for the developer to get an answer. Square it with "nothing leaves the client's environment."
 2. Grounded, read-only answers in plain words that cite code behavior and decisions without exposing code.
 3. **Translation:** how what the stakeholder sees in her language (UI, answers, change summaries) relates to the English STE source. Is it translated on the fly or stored? How does her original-language input sit next to its STE record? How is drift between the two avoided? And how are STE rules checked on agent-written text?
-4. Sign-in for non-technical stakeholders beyond the engineer allowlist, still single-tenant.
+4. Sign-in for non-technical stakeholders beyond the people who can read the repo on GitHub, still single-tenant.
 
 **Rest of the product:**
 5. **Map as heuristics:** the smallest shape for parts and zones that helps an agent find code, and what can be dropped from schema v3 and v4.

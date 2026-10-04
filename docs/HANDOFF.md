@@ -19,7 +19,7 @@ AppMap turns one developer into a "one-man software factory". Agents move fast, 
 - **Control place:** tool kinds `plugin` and `setup`, `requires`, `map doctor`, `scripts/worktree-init.sh`. The control hook (`map hook` in `.claude/settings.json`) asks before an edit in a kept area.
 - **Web, beyond Phase 1:** a Map page (surfaces → features → zones, with product / app / audience views from `apps`, `audiences`, `appears_in`), a Decisions page (history; confirm or reject proposals), a Control page (people, critical marks, always-ask, tools grouped by kind with Grant/Revoke, proof setup). Every edit becomes a prompt (Open in Claude Code / Claude desktop / Copy); the web app never writes to git. PR previews read maps from their own branch. `npm run preview:map --workspace=@appmap/web` serves the pages from disk.
 - **Dogfood:** AppMap runs on itself. `docs/DOGFOOD.md` logs what that found and fixed.
-- **web:** Next.js 16 app that only reads, adapted to v4 (no status words; control, always-ask and tools on the control page; the empty state shows the onboarding prompt). Auth: GitHub App or OAuth, `ALLOWED_GITHUB_LOGINS` required, PR-preview sign-in handoff.
+- **web:** Next.js 16 app that only reads, adapted to v4 (no status words; control, always-ask and tools on the control page; the empty state shows the onboarding prompt). Auth: GitHub App or OAuth, access follows each person's GitHub read access to the repo (D-29), PR-preview sign-in handoff.
 - **ui:** StyleX components with tests and a gallery. **Railway:** web and ui-gallery services.
 
 ## 3. Not built yet
@@ -35,7 +35,7 @@ The approved product spec is now the single source of truth at `docs/PRODUCT_SPE
 
 **Current code vs the approved spec:**
 - Bloc's map (`atralice/gb`) is still v3. Onboarding migrates it.
-- Web is for allowlisted engineers only.
+- Web is for people who can read the repo on GitHub.
 - Open issues: [#20](https://github.com/atralice/appmap/issues/20) (Mission Control follow-ups, such as "No reach recorded" and accessibility) and [#12](https://github.com/atralice/appmap/issues/12) (tree API, `npm ci` on Railway).
 
 ## 5. Open TBDs for architect

@@ -1,15 +1,17 @@
 import 'server-only';
 import { loadMap, validate, type AppMap } from '@appmap/core';
 import { cookies } from 'next/headers';
-import { github, json } from './github';
+import { github, json, repoPath } from './github';
 import { GitHubFS } from './github-fs';
 import { BRANCH_COOKIE, resolveBranch } from './branch-view';
 import { branchSha } from './branches';
+import { MINUTE, ttlCache } from './ttl-cache';
 
 // Keyed by commit sha, so entries never go stale; the TTL and size cap only bound memory.
 // It holds the promise, so two loads of one sha in the same moment (a branch view and its base) share one read.
-const cache = new Map<string, { loaded: Promise<{ map: AppMap; warnings: string[] }>; timestamp: number }>();
-const CACHE_TTL = 5 * 60 * 1000;
+const maps = ttlCache<{ map: AppMap; warnings: string[] }>(100);
+// A repo's default branch rarely changes. Keyed by token too: in OAuth mode the repo call is the access check.
+const defaultBranches = ttlCache<string>(1000);
 
 export interface LoadedMap {
   map: AppMap;
@@ -40,21 +42,14 @@ async function pickedBranch(): Promise<string | undefined> {
 
 /** The map at one ref. Without a sha there's no stable snapshot: read the branch and don't cache. */
 export function loadMapAt(owner: string, repo: string, token: string, branch: string, sha: string | null): Promise<{ map: AppMap; warnings: string[] }> {
-  const key = `${owner}/${repo}@${sha}`;
-  const cached = sha ? cache.get(key) : undefined;
-  if (cached && Date.now() - cached.timestamp < CACHE_TTL) return cached.loaded;
-
-  const loaded = loadMap(new GitHubFS({ owner, repo, ref: sha ?? branch, token }), '.map').then(map => ({ map, warnings: flattenValidationResult(validate(map)) }));
-  if (sha) {
-    cache.set(key, { loaded, timestamp: Date.now() });
-    loaded.catch(() => cache.delete(key)); // a failed read is not kept
-    if (cache.size > 100) cache.delete(cache.keys().next().value!); // Map keeps insertion order: oldest first
-  }
-  return loaded;
+  const load = () => loadMap(new GitHubFS({ owner, repo, ref: sha ?? branch, token }), '.map').then(map => ({ map, warnings: flattenValidationResult(validate(map)) }));
+  return sha ? maps(`${owner}/${repo}@${sha}`.toLowerCase(), 5 * MINUTE, load) : load();
 }
 
-export async function defaultBranchOf(owner: string, repo: string, token: string): Promise<string> {
-  return (await json(await github(`/repos/${owner}/${repo}`, token), 'Failed to get repo info')).default_branch;
+/** The repo's default branch, kept 10 min. */
+export function defaultBranchOf(owner: string, repo: string, token: string): Promise<string> {
+  return defaultBranches(`${token}:${owner.toLowerCase()}/${repo.toLowerCase()}`, 10 * MINUTE, async () =>
+    (await json(await github(repoPath(owner, repo), token), 'Failed to get repo info')).default_branch);
 }
 
 /**

@@ -1,111 +1,58 @@
-import { describe, it, mock } from 'node:test';
+import { afterEach, describe, it } from 'node:test';
 import assert from 'node:assert';
 import { GitHubFS } from '../github-fs';
+import { fakeGitRepo } from './fake-git';
+
+const realFetch = globalThis.fetch;
+afterEach(() => { globalThis.fetch = realFetch; });
+
+const fsAt = (repo: string, ref: string) => new GitHubFS({ owner: 'test', repo, ref, token: 'test-token' });
 
 describe('GitHubFS', () => {
-  it('should detect directories as existing', async () => {
-    // Mock fetch to return directory listing (array response)
-    const originalFetch = global.fetch;
-    global.fetch = mock.fn(async (url: string) => {
-      if (url.includes('/contents/.map/surfaces')) {
-        return {
-          ok: true,
-          json: async () => [
-            { name: 'core.yaml', type: 'file' },
-            { name: 'api.yaml', type: 'file' },
-          ],
-        } as Response;
-      }
-      return { ok: false, status: 404 } as Response;
-    }) as typeof fetch;
-
-    try {
-      const fs = new GitHubFS({
-        owner: 'test',
-        repo: 'test',
-        ref: 'main',
-        token: 'test-token',
-      });
-
-      // Directory should exist (returns 200)
-      const dirExists = await fs.exists('.map/surfaces');
-      assert.ok(dirExists, 'Directory should exist');
-
-      // Should be able to read directory contents
-      const files = await fs.readDir('.map/surfaces');
-      assert.strictEqual(files.length, 2, 'Should return 2 yaml files');
-      assert.ok(files.includes('core.yaml'), 'Should include core.yaml');
-      assert.ok(files.includes('api.yaml'), 'Should include api.yaml');
-    } finally {
-      global.fetch = originalFetch;
-    }
+  it('lists the yaml files of a folder, and directories and files exist', async () => {
+    fakeGitRepo('test', 'one', 'c1', {
+      'appmap.yaml': 'schema_version: 4',
+      'surfaces/core.yaml': 'id: core',
+      'surfaces/api.yml': 'id: api',
+      'surfaces/README.md': 'notes',
+      'surfaces/old/x.yaml': 'id: x',
+    });
+    const fs = fsAt('one', 'c1');
+    assert.deepStrictEqual((await fs.readDir('.map/surfaces')).sort(), ['api.yml', 'core.yaml']);
+    assert.ok(await fs.exists('.map/surfaces'));
+    assert.ok(await fs.exists('.map/appmap.yaml'));
+    assert.strictEqual(await fs.exists('.map/nonexistent'), false);
+    assert.strictEqual(await fs.readFile('.map/appmap.yaml'), 'schema_version: 4');
+    assert.strictEqual(await fs.readFile('.map/missing.yaml'), null);
   });
 
-  it('should detect files as existing', async () => {
-    const originalFetch = global.fetch;
-    global.fetch = mock.fn(async (url: string) => {
-      if (url.includes('/contents/.map/appmap.yaml')) {
-        return {
-          ok: true,
-          json: async () => ({
-            type: 'file',
-            content: Buffer.from('schema_version: 3').toString('base64'),
-          }),
-        } as Response;
-      }
-      return { ok: false, status: 404 } as Response;
-    }) as typeof fetch;
-
-    try {
-      const fs = new GitHubFS({
-        owner: 'test',
-        repo: 'test',
-        ref: 'main',
-        token: 'test-token',
-      });
-
-      // File should exist
-      const fileExists = await fs.exists('.map/appmap.yaml');
-      assert.ok(fileExists, 'File should exist');
-
-      // Should be able to read file content
-      const content = await fs.readFile('.map/appmap.yaml');
-      assert.strictEqual(content, 'schema_version: 3', 'Should return file content');
-    } finally {
-      global.fetch = originalFetch;
-    }
+  it('a repo without .map/ reads as empty', async () => {
+    fakeGitRepo('test', 'two', 'c1', null);
+    const fs = fsAt('two', 'c1');
+    assert.strictEqual(await fs.readFile('.map/appmap.yaml'), null);
+    assert.deepStrictEqual(await fs.readDir('.map/surfaces'), []);
   });
 
-  it('should return false for non-existent paths', async () => {
-    const originalFetch = global.fetch;
-    global.fetch = mock.fn(async () => {
-      return { ok: false, status: 404 } as Response;
-    }) as typeof fetch;
+  it('lists once, and a new commit fetches only the blobs it changed', async () => {
+    const calls = fakeGitRepo('test', 'three', 'c1', { 'a.yaml': 'a: 1', 'b.yaml': 'b: 1' });
+    const first = fsAt('three', 'c1');
+    await Promise.all([first.readFile('.map/a.yaml'), first.readFile('.map/b.yaml'), first.readDir('.map')]);
+    assert.strictEqual(calls.length, 4); // top tree, .map tree, two blobs
 
-    try {
-      const fs = new GitHubFS({
-        owner: 'test',
-        repo: 'test',
-        ref: 'main',
-        token: 'test-token',
-      });
-
-      const exists = await fs.exists('.map/nonexistent');
-      assert.strictEqual(exists, false, 'Non-existent path should not exist');
-    } finally {
-      global.fetch = originalFetch;
-    }
+    const next = fakeGitRepo('test', 'three', 'c2', { 'a.yaml': 'a: 1', 'b.yaml': 'b: 2' });
+    const second = fsAt('three', 'c2');
+    assert.strictEqual(await second.readFile('.map/a.yaml'), 'a: 1');
+    assert.strictEqual(await second.readFile('.map/b.yaml'), 'b: 2');
+    assert.strictEqual(next.filter((p) => p.includes('/blobs/')).length, 1);
   });
 
-  it('throws on errors other than 404 instead of reading them as missing', async () => {
-    const originalFetch = global.fetch;
-    global.fetch = mock.fn(async () => ({ ok: false, status: 401, text: async () => 'Bad credentials' }) as Response) as typeof fetch;
-    try {
-      const fs = new GitHubFS({ owner: 'test', repo: 'test', ref: 'abc123', token: 'expired' });
-      await assert.rejects(fs.readFile('.map/appmap.yaml'), /GitHub 401 reading \.map\/appmap\.yaml/);
-      await assert.rejects(fs.readDir('.map/features'), /401/);
-    } finally {
-      global.fetch = originalFetch;
-    }
+  it('an empty repo (409 from GitHub) reads as empty', async () => {
+    globalThis.fetch = (async () => new Response(JSON.stringify({ message: 'Git Repository is empty.' }), { status: 409 })) as typeof fetch;
+    assert.strictEqual(await fsAt('five', 'main').readFile('.map/appmap.yaml'), null);
+  });
+
+  it('auth errors throw instead of reading as an empty map', async () => {
+    globalThis.fetch = (async () => new Response(JSON.stringify({ message: 'Bad credentials' }), { status: 401 })) as typeof fetch;
+    await assert.rejects(fsAt('four', 'c1').readFile('.map/appmap.yaml'), /401\): Bad credentials/);
   });
 });

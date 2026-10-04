@@ -1,5 +1,5 @@
 import 'server-only';
-import { github, githubAll } from './github';
+import { github, githubAll, repoPath } from './github';
 import { createAppInstallationToken, isAppMode } from './github-app';
 import { orderBranches, summarizeChecks, summarizeReviews, type BranchOption, type PullStatus } from './branch-view';
 
@@ -27,7 +27,7 @@ async function pullsToken(owner: string, repo: string, repoToken: string): Promi
 
 /** Open pull requests whose head branch is in this repo. Pull requests from forks have no branch here. */
 async function openPulls(owner: string, repo: string, token: string): Promise<OpenPull[]> {
-  const pulls = await githubAll<any>(`/repos/${owner}/${repo}/pulls?state=open&sort=created&direction=desc`, token, 'Failed to read pull requests');
+  const pulls = await githubAll<any>(`${repoPath(owner, repo)}/pulls?state=open&sort=created&direction=desc`, token, 'Failed to read pull requests');
   return pulls
     .filter(p => p.head?.repo?.full_name?.toLowerCase() === `${owner}/${repo}`.toLowerCase())
     .map(p => ({ number: p.number, title: p.title, url: p.html_url, head: p.head.ref, sha: p.head.sha, draft: !!p.draft }));
@@ -35,8 +35,8 @@ async function openPulls(owner: string, repo: string, token: string): Promise<Op
 
 async function pullStatus(owner: string, repo: string, pull: OpenPull, token: string): Promise<PullStatus> {
   const [runs, reviews] = await Promise.all([
-    githubAll<any>(`/repos/${owner}/${repo}/commits/${pull.sha}/check-runs`, token, 'Failed to read checks', 'check_runs').catch(() => null),
-    githubAll<any>(`/repos/${owner}/${repo}/pulls/${pull.number}/reviews`, token, 'Failed to read reviews').catch(() => null),
+    githubAll<any>(`${repoPath(owner, repo)}/commits/${pull.sha}/check-runs`, token, 'Failed to read checks', 'check_runs').catch(() => null),
+    githubAll<any>(`${repoPath(owner, repo)}/pulls/${pull.number}/reviews`, token, 'Failed to read reviews').catch(() => null),
   ]);
   const { head, sha, ...ref } = pull;
   return { ...ref, checks: runs && summarizeChecks(runs), reviews: reviews && summarizeReviews(reviews) };
@@ -54,7 +54,7 @@ export interface BranchList {
 export async function listBranches(owner: string, repo: string, repoToken: string, defaultBranch: string): Promise<BranchList> {
   const auth = await pullsToken(owner, repo, repoToken);
   const [names, pulls] = await Promise.all([
-    githubAll<{ name: string }>(`/repos/${owner}/${repo}/branches`, repoToken, 'Failed to read branches').then(bs => bs.map(b => b.name), () => []),
+    githubAll<{ name: string }>(`${repoPath(owner, repo)}/branches`, repoToken, 'Failed to read branches').then(bs => bs.map(b => b.name), () => []),
     'token' in auth ? openPulls(owner, repo, auth.token).catch(() => null) : Promise.resolve(null),
   ]);
   return { defaultBranch, names, pulls, auth };
@@ -77,6 +77,6 @@ export async function branchOptions(owner: string, repo: string, list: BranchLis
 
 /** The head sha of `branch`, or null when the repo has no such branch (or it cannot be read). */
 export async function branchSha(owner: string, repo: string, branch: string, token: string): Promise<string | null> {
-  const res = await github(`/repos/${owner}/${repo}/git/ref/heads/${branch.split('/').map(encodeURIComponent).join('/')}`, token);
+  const res = await github(`${repoPath(owner, repo)}/git/ref/heads/${branch.split('/').map(encodeURIComponent).join('/')}`, token);
   return res.ok ? ((await res.json())?.object?.sha ?? null) : null;
 }

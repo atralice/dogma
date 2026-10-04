@@ -50,3 +50,12 @@ describe('json', () => {
     await assert.rejects(json(new Response('bad', { status: 401 }), 'Repo info'), (err: Error) => !(err instanceof GitHubUnavailableError) && err.message === 'Repo info (401): bad');
   });
 });
+
+describe('json error text', () => {
+  test("shows GitHub's message, not the whole body, and keeps it short", async () => {
+    await assert.rejects(json(new Response(JSON.stringify({ message: 'Not Found', documentation_url: 'https://docs' }), { status: 404 }), 'Repo info'),
+      (err: Error) => err.message === 'Repo info (404): Not Found');
+    await assert.rejects(json(new Response('x'.repeat(5000), { status: 400 }), 'Repo info'), (err: Error) => err.message.length < 230);
+  });
+});
+

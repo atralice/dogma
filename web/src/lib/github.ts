@@ -1,5 +1,10 @@
+import 'server-only';
+
 /** How long one GitHub API call may take. A GitHub outage then fails the page instead of hanging it. */
 export const GITHUB_TIMEOUT_MS = 15_000;
+
+/** `/repos/{owner}/{repo}`, encoded: the names come from the URL, so they must not change the API path. */
+export const repoPath = (owner: string, repo: string) => `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
 
 /** GitHub is down or slow (a timeout, a network failure or a 5xx), so our config is not the cause. */
 export class GitHubUnavailableError extends Error {}
@@ -34,12 +39,16 @@ export async function github(path: string, token: string, init?: RequestInit, ti
   }
 }
 
-/** Parses the response body, or throws with GitHub's error text. */
+/** Parses the response body, or throws with GitHub's error message (pages can show it, so it is kept short). */
 export async function json<T = any>(response: Response, what: string): Promise<T> {
   if (!response.ok) {
     const text = await response.text().catch(() => response.statusText);
+    let detail = text;
+    try {
+      detail = JSON.parse(text).message ?? text;
+    } catch {}
     const ErrorType = response.status >= 500 ? GitHubUnavailableError : Error;
-    throw new ErrorType(`${what} (${response.status}): ${text}`);
+    throw new ErrorType(`${what} (${response.status}): ${String(detail).slice(0, 200)}`);
   }
   return response.json();
 }

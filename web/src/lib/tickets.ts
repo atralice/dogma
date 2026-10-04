@@ -1,6 +1,6 @@
 import 'server-only';
-import { requireRepoToken, requireUser } from './auth';
-import { github, githubAll, json } from './github';
+import { requireRepoToken } from './auth';
+import { github, githubAll, json, repoPath } from './github';
 import { createAppInstallationToken, isAppMode } from './github-app';
 import { pullsByIssue, type PullNode, type Ticket, type TicketPull } from './ticket-prompt';
 
@@ -19,11 +19,11 @@ const noIssueAccess = (res: Response) =>
  * errors throw.
  */
 export async function openTickets(owner: string, repo: string, token: string): Promise<Ticket[] | null> {
-  const probe = await github(`/repos/${owner}/${repo}/issues?state=open&per_page=1`, token, { cache: 'no-store' });
+  const probe = await github(`${repoPath(owner, repo)}/issues?state=open&per_page=1`, token, { cache: 'no-store' });
   if (noIssueAccess(probe)) return null;
   await json(probe, 'Failed to read issues');
-  // ponytail: one request for each 100 open issues and pull requests; cache them if big repos make the page slow.
-  const issues = await githubAll<any>(`/repos/${owner}/${repo}/issues?state=open&sort=updated`, token, 'Failed to read issues');
+  // One request for each 100 open issues and pull requests.
+  const issues = await githubAll<any>(`${repoPath(owner, repo)}/issues?state=open&sort=updated`, token, 'Failed to read issues');
   return issues
     .filter(i => !i.pull_request)
     .map(i => ({
@@ -43,9 +43,9 @@ export async function openTickets(owner: string, repo: string, token: string): P
  * has no Issues permission, only the Tickets page fails, not the map.
  */
 export async function requireIssuesToken(owner: string, repo: string): Promise<string> {
-  if (!isAppMode()) return requireRepoToken(owner, repo);
-  // GitHub refuses (422) a token narrowed to a repo outside the installation, so this needs no other repo check.
-  await requireUser();
+  // Also the access check: the signed-in login must be able to read the repo on GitHub.
+  const repoToken = await requireRepoToken(owner, repo);
+  if (!isAppMode()) return repoToken;
   return createAppInstallationToken(owner, repo, { issues: 'read', metadata: 'read' });
 }
 
@@ -81,7 +81,7 @@ export async function openPullsByIssue(owner: string, repo: string, token: strin
 
 /** A token that can read the pull requests of `owner/repo`. Apart from the issues token, so a missing permission hides only the PRs. */
 export async function requirePullsToken(owner: string, repo: string): Promise<string> {
-  if (!isAppMode()) return requireRepoToken(owner, repo);
-  await requireUser();
+  const repoToken = await requireRepoToken(owner, repo); // the access check
+  if (!isAppMode()) return repoToken;
   return createAppInstallationToken(owner, repo, { pull_requests: 'read', metadata: 'read' });
 }

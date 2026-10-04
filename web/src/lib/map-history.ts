@@ -1,6 +1,6 @@
 import 'server-only';
 import { loadMap } from '@appmap/core';
-import { github, json } from './github';
+import { github, json, repoPath } from './github';
 import { buildGlanceHistory, fromCommitActivity, HISTORY_POINTS, limiter, treeFS, type ActivityDay, type GlanceHistory, type MapSnapshot } from './glance-history';
 import type { LoadedMap } from './map-service';
 
@@ -15,7 +15,7 @@ const queue = limiter(16);
 function blob(owner: string, repo: string, sha: string, token: string): Promise<string> {
   let content = blobs.get(sha);
   if (!content) {
-    content = queue(() => github(`/repos/${owner}/${repo}/git/blobs/${sha}`, token).then(res => json(res, `Failed to read blob ${sha}`)))
+    content = queue(() => github(`${repoPath(owner, repo)}/git/blobs/${sha}`, token).then(res => json(res, `Failed to read blob ${sha}`)))
       .then(b => Buffer.from(b.content, 'base64').toString('utf-8'));
     // A failed read must not stay in the cache.
     content.catch(() => blobs.delete(sha));
@@ -26,7 +26,7 @@ function blob(owner: string, repo: string, sha: string, token: string): Promise<
 }
 
 async function snapshot(owner: string, repo: string, sha: string, at: string, token: string): Promise<MapSnapshot> {
-  const tree = await queue(async () => json(await github(`/repos/${owner}/${repo}/git/trees/${sha}:.map?recursive=1`, token), `Failed to read .map at ${sha}`));
+  const tree = await queue(async () => json(await github(`${repoPath(owner, repo)}/git/trees/${sha}:.map?recursive=1`, token), `Failed to read .map at ${sha}`));
   const shas = new Map<string, string>(
     (tree.tree as Array<{ path: string; type: string; sha: string }>).filter(e => e.type === 'blob').map(e => [`.map/${e.path}`, e.sha])
   );
@@ -54,7 +54,7 @@ export function loadGlanceHistory(owner: string, repo: string, token: string, lo
     history = (async () => {
       const branch = encodeURIComponent(loaded.branch);
       const commits: Array<{ sha: string; commit: { committer: { date: string } } }> = await json(
-        await github(`/repos/${owner}/${repo}/commits?sha=${branch}&path=.map&per_page=${HISTORY_POINTS}`, token),
+        await github(`${repoPath(owner, repo)}/commits?sha=${branch}&path=.map&per_page=${HISTORY_POINTS}`, token),
         'Failed to list map commits'
       );
       const snapshots = await Promise.all(
@@ -90,7 +90,7 @@ export function loadActivity(owner: string, repo: string, token: string): Promis
   const cached = activities.get(key);
   if (cached && Date.now() - cached.at < ACTIVITY_TTL) return cached.days;
   const days = (async () => {
-    const res = await github(`/repos/${owner}/${repo}/stats/commit_activity`, token);
+    const res = await github(`${repoPath(owner, repo)}/stats/commit_activity`, token);
     return res.status === 202 ? null : fromCommitActivity(await json(res, 'Failed to read commit activity'), new Date());
   })().catch(error => {
     console.error(`Commit activity for ${key}:`, error);

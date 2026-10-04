@@ -39,7 +39,7 @@ npm run bundle:cli   # from the root: rebuild cli/bin/map.mjs, then commit it
 **Web app (Next.js 16, React 19):**
 ```bash
 cp web/.env.example web/.env.local
-# Edit web/.env.local: set ALLOWED_GITHUB_LOGINS, GitHub OAuth/App credentials, and NEXTAUTH_SECRET
+# Edit web/.env.local: set GitHub OAuth/App credentials, and NEXTAUTH_SECRET
 npm run dev --workspace=@appmap/web
 # Open http://localhost:3000
 ```

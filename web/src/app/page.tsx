@@ -1,10 +1,14 @@
 import { redirect } from 'next/navigation';
 import { requireUser } from '@/lib/auth';
-import { github, githubAll, GitHubUnavailableError } from '@/lib/github';
-import { installationToken, isAppMode, listAppInstallations, listInstallationRepos } from '@/lib/github-app';
+import { github, githubAll, GitHubUnavailableError, repoPath } from '@/lib/github';
+import { ttlCache } from '@/lib/ttl-cache';
+import { canUserRead, installationToken, isAppMode, listAppInstallations, listInstallationRepos } from '@/lib/github-app';
 import { RepoListClient } from './RepoListClient';
 
 type Repo = { owner: string; repo: string; fullName: string; hasMap: boolean };
+
+// Whether a repo has a map, kept 5 min. Keyed by token too: in OAuth mode the call is the user's own access.
+const hasMapCache = ttlCache<boolean>(1000);
 
 async function withMapFlag(repos: Array<{ owner: string; repo: string }>, token: string): Promise<Repo[]> {
   return Promise.all(
@@ -12,17 +16,27 @@ async function withMapFlag(repos: Array<{ owner: string; repo: string }>, token:
       owner,
       repo,
       fullName: `${owner}/${repo}`,
-      hasMap: (await github(`/repos/${owner}/${repo}/contents/.map/appmap.yaml`, token).catch(() => null))?.ok ?? false,
+      hasMap: await hasMapCache(`${token}:${owner.toLowerCase()}/${repo.toLowerCase()}`, 5 * 60 * 1000, async () =>
+        (await github(`${repoPath(owner, repo)}/contents/.map/appmap.yaml`, token).catch(() => null))?.ok ?? false),
     })),
   );
 }
 
-async function listRepos(accessToken: string): Promise<Repo[]> {
+async function listRepos(accessToken: string, login: string | undefined): Promise<Repo[]> {
   if (isAppMode()) {
+    if (!login) return [];
     const perInstallation = await Promise.all(
-      (await listAppInstallations()).map(async ({ installationId }) =>
-        withMapFlag(await listInstallationRepos(installationId), await installationToken(installationId)),
-      ),
+      (await listAppInstallations()).map(async ({ installationId }) => {
+        const token = await installationToken(installationId);
+        // Only the repos this login can read on GitHub (D-29).
+        const repos = await listInstallationRepos(installationId);
+        // One failed check (rate limit, outage) hides that repo only, not the whole list.
+        const readable = await Promise.all(repos.map((r) => canUserRead(r.owner, r.repo, login, token, r.private).catch((err) => {
+          console.warn(`Access check for ${r.owner}/${r.repo}: ${(err as Error).message}`);
+          return false;
+        })));
+        return withMapFlag(repos.filter((_, i) => readable[i]), token);
+      }),
     );
     return perInstallation.flat();
   }
@@ -40,7 +54,7 @@ export default async function Home() {
   let error: string | null = null;
   let githubUnavailable = false;
   try {
-    repos = await listRepos(token?.accessToken ?? '');
+    repos = await listRepos(token?.accessToken ?? '', token?.login);
   } catch (err) {
     error = err instanceof Error ? err.message : 'Failed to load repositories';
     githubUnavailable = err instanceof GitHubUnavailableError;

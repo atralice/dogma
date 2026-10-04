@@ -1,81 +1,27 @@
-import { describe, it, mock } from 'node:test';
+import { describe, it } from 'node:test';
 import assert from 'node:assert';
 import { readFileSync, readdirSync, statSync } from 'fs';
 import { join } from 'path';
 import { GitHubFS } from '../github-fs';
+import { fakeGitRepo } from './fake-git';
 import { loadMap, SCHEMA_VERSION } from '@appmap/core';
 
-// Generate mock from REAL .map/ directory on disk
-function generateMockFromRealMap(mapDir: string) {
-  const responses = new Map<string, any>();
-
-  function scanDirectory(dir: string, urlPath: string) {
-    try {
-      const entries = readdirSync(dir);
-      const files: Array<{ name: string; type: string }> = [];
-
-      for (const entry of entries) {
-        const fullPath = join(dir, entry);
-        const stat = statSync(fullPath);
-
-        if (stat.isFile() && (entry.endsWith('.yaml') || entry.endsWith('.yml'))) {
-          files.push({ name: entry, type: 'file' });
-
-          // Read file content and store base64
-          const content = readFileSync(fullPath, 'utf-8');
-          const base64 = Buffer.from(content).toString('base64');
-          responses.set(`${urlPath}/${entry}`, {
-            ok: true,
-            json: async () => ({ type: 'file', content: base64 }),
-          });
-        } else if (stat.isDirectory()) {
-          scanDirectory(fullPath, `${urlPath}/${entry}`);
-        }
-      }
-
-      // Store directory listing
-      if (files.length > 0 || entries.some(e => statSync(join(dir, e)).isDirectory())) {
-        responses.set(urlPath, {
-          ok: true,
-          json: async () => files,
-        });
-      }
-    } catch (err) {
-      // Directory doesn't exist
-      responses.set(urlPath, { ok: false, status: 404 });
-    }
+/** Every file under the real .map/ on disk, as paths relative to it. */
+function filesOnDisk(dir: string, prefix = ''): Record<string, string> {
+  const files: Record<string, string> = {};
+  for (const entry of readdirSync(dir)) {
+    const full = join(dir, entry);
+    if (statSync(full).isDirectory()) Object.assign(files, filesOnDisk(full, `${prefix}${entry}/`));
+    else files[`${prefix}${entry}`] = readFileSync(full, 'utf-8');
   }
-
-  scanDirectory(mapDir, '/.map');
-  return responses;
+  return files;
 }
 
 describe('Load real appmap repo', () => {
   it('should load atralice/appmap .map/ directory through GitHubFS', async () => {
     const mapDir = join(process.cwd(), '../.map');
-    const mockResponses = generateMockFromRealMap(mapDir);
-
     const originalFetch = global.fetch;
-    let requestLog: string[] = [];
-    
-    global.fetch = mock.fn(async (url: string) => {
-      requestLog.push(url);
-      
-      // Extract the path from the URL
-      const match = url.match(/\/contents(\/\.map[^?]*)/);
-      if (!match) {
-        return { ok: false, status: 404 } as Response;
-      }
-
-      const path = match[1];
-      const response = mockResponses.get(path);
-      
-      if (response) {
-        return response as Response;
-      }
-
-      return { ok: false, status: 404 } as Response;
-    }) as typeof fetch;
+    fakeGitRepo('atralice', 'appmap', 'main', filesOnDisk(mapDir));
 
     try {
       const fs = new GitHubFS({
