@@ -111,3 +111,22 @@ export function withTimeout<T>(promise: Promise<T>, ms: number, fallback: T): Pr
   });
   return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
 }
+
+/**
+ * Runs at most `n` of the given tasks at a time, in the order they are asked for. GitHub allows
+ * about 100 requests at once per token, and a cold history load asks for hundreds of files.
+ */
+export function limiter(n: number) {
+  let running = 0;
+  const waiting: Array<() => void> = [];
+  return async <T>(task: () => Promise<T>): Promise<T> => {
+    if (running >= n) await new Promise<void>(start => waiting.push(start));
+    running++;
+    try {
+      return await task();
+    } finally {
+      running--;
+      waiting.shift()?.();
+    }
+  };
+}

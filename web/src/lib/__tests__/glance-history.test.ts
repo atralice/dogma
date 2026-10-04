@@ -1,7 +1,7 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert';
 import { loadMap } from '@appmap/core';
-import { activityDays, buildGlanceHistory, fromCommitActivity, HISTORY_POINTS, treeFS, withTimeout, type MapSnapshot } from '../glance-history';
+import { activityDays, buildGlanceHistory, fromCommitActivity, HISTORY_POINTS, limiter, treeFS, withTimeout, type MapSnapshot } from '../glance-history';
 
 const commit = (files: Record<string, string>) => treeFS(Object.keys(files), async path => files[path] ?? null);
 
@@ -110,5 +110,28 @@ describe('withTimeout', () => {
 
   test('gives the fallback when the promise is too slow', async () => {
     assert.strictEqual(await withTimeout(new Promise<number>(() => {}), 10, 0), 0);
+  });
+});
+
+describe('limiter', () => {
+  test('runs at most n tasks at a time, and all of them', async () => {
+    const queue = limiter(2);
+    let running = 0;
+    let most = 0;
+    const task = (v: number) => queue(async () => {
+      running++;
+      most = Math.max(most, running);
+      await new Promise(done => setTimeout(done, 5));
+      running--;
+      return v;
+    });
+    assert.deepStrictEqual(await Promise.all([1, 2, 3, 4, 5].map(task)), [1, 2, 3, 4, 5]);
+    assert.strictEqual(most, 2);
+  });
+
+  test('a failed task frees its place', async () => {
+    const queue = limiter(1);
+    await assert.rejects(queue(async () => { throw new Error('boom'); }));
+    assert.strictEqual(await queue(async () => 'next'), 'next');
   });
 });

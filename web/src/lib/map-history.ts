@@ -1,7 +1,7 @@
 import 'server-only';
 import { loadMap } from '@appmap/core';
 import { github, json } from './github';
-import { buildGlanceHistory, fromCommitActivity, HISTORY_POINTS, treeFS, type ActivityDay, type GlanceHistory, type MapSnapshot } from './glance-history';
+import { buildGlanceHistory, fromCommitActivity, HISTORY_POINTS, limiter, treeFS, type ActivityDay, type GlanceHistory, type MapSnapshot } from './glance-history';
 import type { LoadedMap } from './map-service';
 
 // Git objects never change, so both caches only bound memory.
@@ -9,12 +9,13 @@ const blobs = new Map<string, Promise<string>>();
 const histories = new Map<string, Promise<GlanceHistory | null>>();
 const MAX_BLOBS = 5000;
 const MAX_HISTORIES = 100;
+// History reads share one queue per server, so a cold load stays well under GitHub's limit of about 100 requests at once.
+const queue = limiter(16);
 
 function blob(owner: string, repo: string, sha: string, token: string): Promise<string> {
   let content = blobs.get(sha);
   if (!content) {
-    content = github(`/repos/${owner}/${repo}/git/blobs/${sha}`, token)
-      .then(res => json(res, `Failed to read blob ${sha}`))
+    content = queue(() => github(`/repos/${owner}/${repo}/git/blobs/${sha}`, token).then(res => json(res, `Failed to read blob ${sha}`)))
       .then(b => Buffer.from(b.content, 'base64').toString('utf-8'));
     // A failed read must not stay in the cache.
     content.catch(() => blobs.delete(sha));
@@ -25,12 +26,21 @@ function blob(owner: string, repo: string, sha: string, token: string): Promise<
 }
 
 async function snapshot(owner: string, repo: string, sha: string, at: string, token: string): Promise<MapSnapshot> {
-  const tree = await json(await github(`/repos/${owner}/${repo}/git/trees/${sha}:.map?recursive=1`, token), `Failed to read .map at ${sha}`);
+  const tree = await queue(async () => json(await github(`/repos/${owner}/${repo}/git/trees/${sha}:.map?recursive=1`, token), `Failed to read .map at ${sha}`));
   const shas = new Map<string, string>(
     (tree.tree as Array<{ path: string; type: string; sha: string }>).filter(e => e.type === 'blob').map(e => [`.map/${e.path}`, e.sha])
   );
-  const fs = treeFS([...shas.keys()], path => blob(owner, repo, shas.get(path)!, token));
-  return { sha, at, map: await loadMap(fs, '.map') };
+  // loadMap turns a failed read into a load error; remember it, so a GitHub failure is not taken for a broken map.
+  let readFailed: unknown;
+  const fs = treeFS([...shas.keys()], path =>
+    blob(owner, repo, shas.get(path)!, token).catch(error => {
+      readFailed ??= error;
+      throw error;
+    })
+  );
+  const map = await loadMap(fs, '.map');
+  if (readFailed) throw readFailed;
+  return { sha, at, map };
 }
 
 /**
@@ -50,8 +60,12 @@ export function loadGlanceHistory(owner: string, repo: string, token: string, lo
       const snapshots = await Promise.all(
         commits.map(c => snapshot(owner, repo, c.sha, c.commit.committer.date, token).catch(() => null))
       );
+      const loadedAll = snapshots.filter((s): s is MapSnapshot => s !== null);
+      // Show what loaded, but do not keep an incomplete history: the next visit asks again for the rest.
+      // (A commit whose map is broken loads fine here; buildGlanceHistory skips it for good.)
+      if (loadedAll.length < snapshots.length) histories.delete(key);
       const current = { sha: loaded.sha, at: new Date().toISOString(), map: loaded.map };
-      return buildGlanceHistory(snapshots.filter((s): s is MapSnapshot => s !== null), current);
+      return buildGlanceHistory(loadedAll, current);
     })().catch(error => {
       console.error(`Glance history for ${owner}/${repo}:`, error);
       histories.delete(key);
