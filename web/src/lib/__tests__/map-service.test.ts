@@ -6,17 +6,15 @@ import { defaultBranchOf, loadMapAt } from '../map-service';
 const realFetch = globalThis.fetch;
 afterEach(() => { globalThis.fetch = realFetch; });
 
-/** A repo whose main branch is at `sha`, with a one-file map. The ref answers 304 to its own ETag. */
+/** A repo whose main branch is at `sha`, with a one-file map. */
 function fakeRepo(sha: string) {
   const calls: string[] = [];
-  globalThis.fetch = (async (url: string, init?: RequestInit) => {
+  globalThis.fetch = (async (url: string) => {
     const path = url.replace('https://api.github.com', '');
     calls.push(path);
-    const reply = (body: unknown, headers?: Record<string, string>) => new Response(JSON.stringify(body), { status: 200, headers });
+    const reply = (body: unknown) => new Response(JSON.stringify(body), { status: 200 });
     if (path === '/repos/acme/app') return reply({ default_branch: 'main' });
-    if (path === '/repos/acme/app/git/ref/heads/main') {
-      return new Headers(init?.headers).get('if-none-match') === `"${sha}"` ? new Response(null, { status: 304 }) : reply({ object: { sha } }, { etag: `"${sha}"` });
-    }
+    if (path === '/repos/acme/app/git/ref/heads/main') return reply({ object: { sha } });
     if (path === `/repos/acme/app/git/trees/${sha}`) return reply({ tree: [{ path: '.map', type: 'tree', sha: 'm' }] });
     if (path === '/repos/acme/app/git/trees/m?recursive=1') return reply({ truncated: false, tree: [{ path: 'appmap.yaml', type: 'blob', sha: 'b1' }] });
     if (path === '/repos/acme/app/git/blobs/b1') return reply({ content: Buffer.from('schema_version: 4\nname: app\n').toString('base64') });
