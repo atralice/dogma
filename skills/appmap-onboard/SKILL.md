@@ -42,7 +42,9 @@ Then write these files.
 
 **Zones** are areas of the code. Each zone has `paths` (globs) and `deps` (the zones it depends on). Make zones that match how the code is organized, for example one per app section, one per domain library, and one for the database schema.
 
-**Apps and audiences** let people see the map by where things appear and by who sees them. In `appmap.yaml`, declare `apps` (the apps or clients, for example web, admin, mobile, cli) and `audiences` (the kinds of users, for example trainer, athlete, admin). Find them in the route tree, the separate apps of a monorepo, and the roles in the auth code. On each surface, set `appears_in` and `audiences`. Set them on a feature only when it differs from its surface. These are guesses: put them in the checked-versus-guessed list (step 3).
+**Apps and audiences (roles)** let people see the map by where things appear and by who sees them. In `appmap.yaml`, declare `apps` (the apps or clients, for example web, admin, mobile, cli) and `audiences` (the roles: the kinds of users of the app, for example gym member, coach, gym admin; not the people who decide). Find them in the route tree, the separate apps of a monorepo, and the roles in the auth code. On each surface, set `appears_in` and `audiences`. Set them on a feature only when it differs from its surface. These are guesses: put them in the checked-versus-guessed list (step 3).
+
+**Flows** are paths that a user follows to complete a goal, for example onboarding or a first payment. A flow is not a surface: it can cross surfaces (an invite email, then the web app). Put each flow in `.map/flows/<id>.yaml`, with its features in the order that a user meets them. Mark a step that a user can skip with `optional: true`. Find flows in the code: redirects after sign-up or sign-in, wizards and multi-step forms, invite links, and emails that link back into the app. Draft only the flows that you can follow in the code. Each flow is a guess: put it in the checked-versus-guessed list (step 3). If an item looks like a surface but is a path across surfaces, make it a flow.
 
 **People** go in `appmap.yaml`. Owners and every `by` field use a person id, never a GitHub handle. Do not take owners from CODEOWNERS. When you do not know the owner, leave `owners` out: "no owner yet" is a normal state.
 
@@ -92,6 +94,21 @@ entry: [src/app/trainer/payments, src/lib/payments/cycle.ts]
 zones: [trainer-app, payments, db]
 owners: [antonio]                 # optional
 # deprecated: true                # only for a feature that is being removed; it is hidden from views
+```
+
+```yaml
+# .map/flows/onboarding.yaml
+id: onboarding
+title: Onboarding
+what: A new athlete joins from an invite and does the first workout.
+reach: Open the invite link in the email.
+steps:                            # features, in the order that a user meets them
+  - feature: invite-onboarding
+  - feature: session-auth
+  - feature: program-follow
+    optional: true                # a user can skip this step
+  - feature: workout-day
+owners: [antonio]                 # optional
 ```
 
 ```yaml

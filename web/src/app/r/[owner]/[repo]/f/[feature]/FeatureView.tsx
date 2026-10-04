@@ -65,6 +65,27 @@ export default function FeatureView({ owner, repo, feature, appName }: Props) {
         </>
       ),
     },
+    {
+      term: 'Flows',
+      value: feature.groupings.flows.length > 0
+        ? feature.groupings.flows.map((f) => (
+            <TextLink key={f.id} as={Link} href={`${basePath}/fl/${f.id}`} style={{ marginRight: '12px' }}>
+              {f.title} (step {f.step} of {f.steps}{f.optional ? ', optional' : ''})
+            </TextLink>
+          ))
+        : <Text tone="muted">In no flow</Text>,
+    },
+    {
+      term: 'Roles',
+      value: feature.groupings.roles.length > 0
+        ? feature.groupings.roles.map((r) => (
+            <TextLink key={r.id} as={Link} href={`${basePath}/ro/${r.id}`} style={{ marginRight: '12px' }}>
+              {r.title}
+            </TextLink>
+          ))
+        : <Text tone="muted">No role recorded</Text>,
+    },
+    { term: 'Apps', value: feature.groupings.apps.length > 0 ? feature.groupings.apps.map((a) => a.title).join(', ') : <Text tone="muted">No app recorded</Text> },
     { term: 'E2E tests', value: <E2ETests e2e={feature.e2e} /> },
     { term: 'Owners', value: <OwnerList people={feature.owners} showRoles /> },
   ];

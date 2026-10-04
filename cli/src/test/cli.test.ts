@@ -325,6 +325,29 @@ test('validate - apps and audiences must be declared in appmap.yaml', async () =
   assert.ok(has(result.errors, 'trainer.yaml [audiences]: unknown audience "Trainer"'));
 });
 
+test('validate - flows: a valid flow passes; steps must name present features in order', async () => {
+  const ok = await validate(variant({ '.map/flows/first-week.yaml': 'id: first-week\ntitle: First week\nwhat: A trainer adds an athlete and gets paid.\nsteps:\n  - feature: roster\n  - { feature: payments, optional: true }\nowners: [antonio]\n' }));
+  assert.deepEqual(ok.errors, []);
+  const bad = await validate(
+    variant({
+      '.map/flows/first-week.yaml': 'id: week-one\ntitle: First week\nsteps:\n  - feature: roster\n  - feature: nope\n  - roster\n  - { feature: old-export, optional: maybe }\n  - feature: roster\nowners: [ghost]\ntests: [e2e/x.spec.ts]\n',
+      '.map/flows/empty.yaml': 'id: empty\ntitle: Empty\nwhat: Nothing yet.\nsteps: []\n',
+    })
+  );
+  assert.ok(has(bad.errors, 'flows/first-week.yaml [id]: id "week-one" does not match filename "first-week"'));
+  assert.ok(has(bad.errors, 'flows/first-week.yaml [what]: missing required field'));
+  assert.ok(has(bad.errors, 'flows/first-week.yaml [steps[1].feature]: unknown feature "nope"'));
+  assert.ok(has(bad.errors, 'flows/first-week.yaml [steps[2]]: expected { feature: <id> }'));
+  assert.ok(has(bad.errors, 'flows/first-week.yaml [steps[3].optional]: expected true or false'));
+  assert.ok(has(bad.errors, 'flows/first-week.yaml [owners[0]]: unknown person "ghost"'));
+  assert.ok(has(bad.errors, 'flows/empty.yaml [steps]: missing'));
+  assert.ok(has(bad.warnings, 'flows/first-week.yaml [steps[3].feature]: feature "old-export" is deprecated'));
+  assert.ok(has(bad.warnings, 'flows/first-week.yaml [steps[4].feature]: feature "roster" is already a step'));
+  assert.ok(has(bad.warnings, 'flows/first-week.yaml [tests]: unknown field'));
+  const secret = await validate(variant({ '.map/flows/s.yaml': 'id: s\ntitle: S\nwhat: x\nreach: ghp_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\nsteps: [{ feature: roster }]\n' }));
+  assert.ok(has(secret.errors, 'flows/s.yaml [reach]: looks like a credential'));
+});
+
 test('decisions - a chain keeps history; only its head counts; open questions wait for their assignee', async () => {
   const root = variant({
     ...dec(3, {

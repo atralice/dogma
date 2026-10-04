@@ -3,7 +3,7 @@
 import { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { MapCanvas, MapEdges, MapLane, MapNode, Panel, PanelBody, PanelHeader, Text, KeyValue, type KeyValueItem, CriticalMark, InlineCode, Button, ModeSwitch, TextLink, OwnerList } from '@appmap/ui';
-import { MAP_VIEWS, relatedKeys, type GraphNode, type MapGraph, type MapGraphs, type MapViewKind } from '@/lib/map-graph';
+import { MAP_VIEWS, NOT_SET, relatedKeys, type GraphNode, type MapGraph, type MapGraphs, type MapViewKind } from '@/lib/map-graph';
 import type { DecisionView } from '@/lib/glance';
 import { buildEditPrompt, type EditActor, type MapEdit } from '@/lib/map-edits';
 import { usePendingEdits } from '../usePendingEdits';
@@ -27,12 +27,13 @@ interface Props {
 }
 
 const KIND_LABEL = { surface: 'Surface', feature: 'Feature', zone: 'Zone' } as const;
-const GROUP_LABEL = { app: 'App', audience: 'Audience' } as const;
+const GROUP_LABEL = { flow: 'Flow', role: 'Role', app: 'App' } as const;
 const nodeLabel = (n: GraphNode) => (n.group ? GROUP_LABEL[n.group] : KIND_LABEL[n.kind]);
 const VIEW_HINT: Record<MapViewKind, string> = {
-  product: 'Grouped by surface: the areas of the product.',
-  app: 'Grouped by the app each feature appears in.',
-  audience: 'Grouped by the kind of user who sees each feature.',
+  surfaces: 'Grouped by surface: where a user meets the product.',
+  flows: 'Grouped by flow: the path a user follows to a goal, in step order.',
+  roles: 'Grouped by role: the kind of user who uses each feature.',
+  apps: 'Grouped by the app each feature appears in.',
 };
 const VIEW_IDS = MAP_VIEWS.map((v) => v.id);
 
@@ -77,6 +78,21 @@ function NodePanel({ node, basePath, onClear, onEdit }: { node: GraphNode; baseP
       ),
     });
   }
+  if (d.groupings) {
+    const g = d.groupings;
+    const links = (route: string, list: Array<{ id: string; title: string }>, none: string) =>
+      list.length ? (
+        <span style={{ display: 'inline-flex', flexWrap: 'wrap', gap: '8px' }}>
+          {list.map((x) => <TextLink key={x.id} as={Link} href={`${basePath}/${route}/${x.id}`}>{x.title}</TextLink>)}
+        </span>
+      ) : <Text tone="muted">{none}</Text>;
+    items.push({ term: 'Flows', value: g.flows.length ? (
+      <span style={{ display: 'inline-flex', flexWrap: 'wrap', gap: '8px' }}>
+        {g.flows.map((f) => <TextLink key={f.id} as={Link} href={`${basePath}/fl/${f.id}`}>{f.title} (step {f.step} of {f.steps})</TextLink>)}
+      </span>
+    ) : <Text tone="muted">In no flow</Text> });
+    items.push({ term: 'Roles', value: links('ro', g.roles, 'No role recorded') });
+  }
   if (d.e2e) items.push({ term: 'E2E tests', value: <E2ETests e2e={d.e2e} /> });
   if (!node.group) items.push({ term: 'Owners', value: <OwnerList people={d.owners} showRoles /> });
 
@@ -96,7 +112,14 @@ function NodePanel({ node, basePath, onClear, onEdit }: { node: GraphNode; baseP
         <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
           <KeyValue items={items} />
           {node.group ? (
-            <Text variant="small" tone="muted">Select a feature to see its control and decisions.</Text>
+            <>
+              <Text variant="small" tone="muted">Select a feature to see its control and decisions.</Text>
+              {d.href && (
+                <TextLink as={Link} href={`${basePath}${d.href}`}>
+                  Open {GROUP_LABEL[node.group].toLowerCase()} page →
+                </TextLink>
+              )}
+            </>
           ) : (
             <>
               <div>
@@ -118,7 +141,7 @@ function SummaryPanel({ graph, basePath, onSelect, onAdd }: { graph: MapGraph; b
   const s = graph.summary;
   return (
     <Panel>
-      <PanelHeader title="The map" meta={`${s.surfaces} surfaces · ${s.features} features · ${s.zones} zones`} />
+      <PanelHeader title="The map" meta={`${s.surfaces} surfaces · ${s.flows} flows · ${s.roles} roles · ${s.features} features · ${s.zones} zones`} />
       <PanelBody>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
           <Text tone="muted">Select a part or a zone to see its path, who decides it, and its decisions.</Text>
@@ -163,7 +186,7 @@ function SummaryPanel({ graph, basePath, onSelect, onAdd }: { graph: MapGraph; b
   );
 }
 
-export default function MapView({ owner, repo, graphs: { views: graphs, details }, initialView = 'product', initialSelected, actor, today }: Props) {
+export default function MapView({ owner, repo, graphs: { views: graphs, details }, initialView = 'surfaces', initialSelected, actor, today }: Props) {
   /** A node with its details: group nodes carry their own, every other node's are shared across views. */
   const withDetail = (n: GraphNode): GraphNode => (n.detail ? n : { ...n, detail: details[n.key] });
   const basePath = `/r/${owner}/${repo}`;
@@ -176,14 +199,14 @@ export default function MapView({ owner, repo, graphs: { views: graphs, details 
 
   const [view, setView] = useState<MapViewKind>(initialView);
   const graph = graphs[view];
-  // Only the app and audience groups change between views; a selected feature or zone stays selected.
+  // Only the groups change between views; a selected feature or zone stays selected.
   const changeView = (next: MapViewKind) => {
     setView(next);
     if (selected && !graphs[next].nodes.some((n) => n.key === selected)) setSelected(null);
   };
-  const onlyUnset = view !== 'product' && graph.nodes.filter((n) => n.group).every((n) => n.id === 'not-set');
+  const onlyUnset = view !== 'surfaces' && graph.nodes.filter((n) => n.group).every((n) => n.id === NOT_SET);
   const { edits, add, remove, clear } = usePendingEdits(owner, repo, (e) => {
-    const found = graphs.product.nodes.find((x) => 'key' in e && x.key === e.key);
+    const found = graphs.surfaces.nodes.find((x) => 'key' in e && x.key === e.key);
     const n = found && withDetail(found);
     if (!n) return false;
     if (e.type === 'mark') return n.detail.ownMark === e.decides;
@@ -212,7 +235,9 @@ export default function MapView({ owner, repo, graphs: { views: graphs, details 
       </div>
       {onlyUnset && (
         <Text variant="small" tone="muted" as="p" style={{ marginBottom: '16px' }}>
-          No {view === 'app' ? 'apps' : 'audiences'} are recorded yet. Declare them in appmap.yaml, or select a surface and use Edit to set them.
+          {view === 'flows'
+            ? 'No flows are recorded yet. Add a file in .map/flows/ with the features of the flow, in order.'
+            : `No ${view} are recorded yet. Declare them in appmap.yaml (roles are its audiences), or select a surface and use Edit to set them.`}
         </Text>
       )}
 
@@ -227,7 +252,7 @@ export default function MapView({ owner, repo, graphs: { views: graphs, details 
             // The ground fills the panel when the graph is narrower than it; wider graphs scroll.
             style={{ minWidth: '100%' }}
             onClick={(e) => e.target === e.currentTarget && setSelected(null)}
-            aria-label="Map of surfaces, features and zones"
+            aria-label="Map of groups, features and zones"
           >
             {graph.lanes.map((lane) => (
               <MapLane key={lane.label} x={lane.x} y={12}>
