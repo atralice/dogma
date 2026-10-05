@@ -211,8 +211,8 @@ export default function ControlView({ owner, repo, control, actor, today }: Prop
                               <InlineCode>{r.name}</InlineCode>
                               <Tag tone={r.required ? 'accent' : 'neutral'}>{r.required ? 'required' : 'optional'}</Tag>
                               {r.secret && <Tag tone="pending">secret</Tag>}
-                              {r.environments && <Text variant="small" tone="muted">{r.environments}</Text>}
-                              {r.version && <Text variant="small" tone="muted">{r.version}</Text>}
+                              {r.environments && <Text variant="small" tone="muted">{r.environments.join(', ')}</Text>}
+                              {(r.engine || r.version) && <Text variant="small" tone="muted">{r.engine ? `${r.engine} ${r.version ?? ''}`.trim() : `Version ${r.version} or later`}</Text>}
                             </span>
                             <Text variant="small">{r.description}</Text>
                             <Text variant="small" tone="muted">Get it: <InlineText text={r.get} /></Text>
