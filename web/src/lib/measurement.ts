@@ -49,14 +49,14 @@ export interface MergedTicket {
 
 /**
  * Ticket to merge (spec 5f). The clock starts at the pick. Waiting to start: pick to the first commit. Agent working:
- * the first commit to the pull request. Waiting for review: the pull request to its first review by someone other
- * than its author. Reviewing: the first review to the merge. PR open to merge is shown too.
+ * the first commit to the pull request. Waiting for review: the pull request to its first review by a person (a
+ * bot's review, such as AppMap posting an answer, does not count). The author counts: agents often open pull requests
+ * with the developer's own GitHub login, and the developer then reviews them. Reviewing: the first review to the merge. PR open to merge is shown too.
  */
 export function mergedTickets(data: MeasureData): MergedTicket[] {
   const firstReview = new Map<number, string>();
-  const authors = new Map(data.pulls.map((p) => [p.number, p.author]));
   for (const r of data.reviews) {
-    if (r.actor && r.actor === authors.get(r.pr)) continue;
+    if (!r.actor || r.actor.endsWith('[bot]')) continue;
     const prev = firstReview.get(r.pr);
     if (!prev || r.at < prev) firstReview.set(r.pr, r.at);
   }

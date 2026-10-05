@@ -19,7 +19,8 @@ const data = (over: Partial<MeasureData> = {}): MeasureData => ({
   ],
   reviews: [
     { pr: 10, state: 'approved', actor: 'atralice', at: '2026-10-27T14:00:00Z' },
-    { pr: 11, state: 'commented', actor: 'claude-bot', at: '2026-10-28T12:30:00Z' },
+    // AppMap's own review comment (an answer posted from the app) is not a review by a person.
+    { pr: 11, state: 'commented', actor: 'appmap-dev[bot]', at: '2026-10-28T12:30:00Z' },
     { pr: 11, state: 'changes_requested', actor: 'atralice', at: '2026-10-28T20:00:00Z' },
   ],
   picks: [
@@ -47,10 +48,13 @@ test('measure - weeks start on Monday; the median of an even list is the mean of
   assert.equal(median([]), null);
 });
 
-test('measure - ticket to merge is split from the pick to the merge; reviews by the author do not count', () => {
+test('measure - ticket to merge is split from the pick to the merge; bot reviews do not count', () => {
   const tickets = mergedTickets(data());
   assert.deepEqual(tickets.map((t) => [t.ticket, t.pr, t.firstReviewAt]), [[1, 10, '2026-10-27T14:00:00Z'], [2, 11, '2026-10-28T20:00:00Z'], [3, 11, '2026-10-28T20:00:00Z']]);
   assert.deepEqual(split(tickets.slice(0, 1)), { waitingToStart: 1, agentWorking: 2, waitingForReview: 2, reviewing: 1, total: 6, prOpenToMerge: 3 });
+  // The agent opened the PR with the developer's login, and the developer reviewed it: that review counts.
+  const own = mergedTickets(data({ pulls: [{ ...data().pulls[0], author: 'atralice' }] }));
+  assert.equal(own[0].firstReviewAt, '2026-10-27T14:00:00Z');
 });
 
 test('measure - the weekly view: throughput, step-ins per ticket, rework, first-pass rate, tokens per merged change', () => {
