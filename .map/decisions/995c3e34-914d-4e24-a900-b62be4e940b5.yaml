@@ -9,6 +9,11 @@ question:
     rich-criteria: In question.criteria. Each option becomes an object with a label and the card fields.
 scope: feature:map-validate
 raised_in: https://github.com/atralice/appmap/issues/74
+answer:
+  value: options-map
+  by: antonio
+  at: "2026-10-05"
+  recorded_by: claude
 proposed:
   value: options-map
   by: claude
