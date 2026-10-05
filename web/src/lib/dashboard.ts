@@ -97,7 +97,9 @@ export interface NeedsYou {
 export function buildNeedsYou(personId: string | undefined, inbox: readonly BranchDecisions[] | null, main: readonly DecisionView[], reviews: readonly WaitingItem[]): NeedsYou {
   const mine = (d: DecisionView) => !!personId && d.assignee?.id === personId;
   const branches = (inbox ?? []).map((g) => ({ ...g, decisions: g.decisions.filter(mine) })).filter((g) => g.decisions.length > 0);
-  const onMain = main.filter((d) => d.state !== 'answered' && mine(d));
+  // On a branch view, `main` is that branch's map: its pending decisions are already in the inbox.
+  const inInbox = new Set((inbox ?? []).flatMap((g) => g.decisions.map((d) => d.uid)));
+  const onMain = main.filter((d) => d.state !== 'answered' && mine(d) && !inInbox.has(d.uid));
   const prs = reviews.filter((r) => r.kind === 'review');
   return { count: branches.reduce((n, g) => n + g.decisions.length, 0) + onMain.length + prs.length, branches, main: onMain, reviews: prs };
 }

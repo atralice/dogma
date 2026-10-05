@@ -69,6 +69,9 @@ test('dashboard - Needs you counts the decisions and approvals that wait on this
   assert.deepEqual(needs.main.map((d) => d.id), ['D-30']);
   assert.deepEqual(needs.reviews.map((r) => r.ref), ['#9']);
   assert.equal(buildNeedsYou(undefined, null, [view('D-30', 'antonio', 'open')], []).count, 0);
+  // On a branch view the branch's map has D-9-1 too: it shows once, from the inbox.
+  const onBranch = buildNeedsYou('antonio', [{ pr: 9, branch: 'b', url: 'u', decisions: [{ ...view('D-9-1', 'antonio'), since: 's' }] }], [view('D-9-1', 'antonio')], []);
+  assert.deepEqual([onBranch.count, onBranch.main.length], [1, 0]);
 });
 
 test('dashboard - the last visit: a reload is the same visit; a later visit starts from the one before', async () => {
