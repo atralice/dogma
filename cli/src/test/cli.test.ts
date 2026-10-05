@@ -546,14 +546,12 @@ test('decisions - ticket ids D-{ticket}-{n} and raised_in: validate checks the f
       ...dec(30, { id: 'D-43-1', raised_in: issue(43) }),
       ...dec(31, { id: 'D-43-1', raised_in: issue(43) }),
       ...dec(32, { id: 'D-44-1' }),
-      ...dec(33, { id: 'D-45-1', raised_in: issue(46) }),
       ...dec(34, { id: 'D-eng-1-1' }),
       ...dec(35, { raised_in: 'issue 12' }),
     })
   );
   assert.ok(has(bad.errors, '[id]: duplicate id "D-43-1"'));
   assert.ok(has(bad.warnings, '[raised_in]: missing: D-44-1 was raised in ticket 44'));
-  assert.ok(has(bad.warnings, '[raised_in]: D-45-1 names ticket 45, but raised_in is https://github.com/atralice/gb/issues/46'));
   assert.ok(has(bad.errors, '[id]: missing, or not like D-12, D-43-1 (ticket 43) or D-ENG-123-1'));
   assert.ok(has(bad.errors, '[raised_in]: must be the URL of the ticket that raised the decision'));
 

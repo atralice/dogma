@@ -89,8 +89,6 @@ export interface DecisionView {
   question: string;
   /** Each option, with its decision card when the decision has one, and the refusal when a person refused it. */
   options: Array<{ value: string | number; label: string; card?: OptionCard; refused?: { why: string; by: string; at: string } }>;
-  /** True when at least one option has a card: the page shows the options side by side. */
-  hasCard: boolean;
   state: 'answered' | 'proposed' | 'open';
   answer?: {
     value: string | number;
@@ -329,7 +327,6 @@ export function decisionView(map: AppMap, d: Decision, followUpStates: Record<st
       const r = d.refused?.find(x => String(x.value) === String(o.value));
       return { ...o, ...(card && { card }), ...(r && { refused: { why: r.why, by: name(r.by), at: r.at } }) };
     }),
-    hasCard: Object.keys(d.options ?? {}).length > 0,
     state: decisionState(d),
     answer: a && {
       value: a.value,
