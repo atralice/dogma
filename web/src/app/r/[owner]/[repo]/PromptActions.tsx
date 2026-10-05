@@ -2,6 +2,7 @@
 
 import { CopyButton, LinkButton, Text } from '@appmap/ui';
 import { claudeCliLink, claudeDesktopLink, CLI_PROMPT_LIMIT, DESKTOP_PROMPT_LIMIT } from '@/lib/map-edits';
+import { HandToAgent } from './HandToAgent';
 
 /** Hands a prompt to an agent: open it in Claude Code or the desktop app, or copy it. The prompt can be read first. */
 export function PromptActions({ repo, prompt, primary = true }: { repo: string; prompt: string; primary?: boolean }) {
@@ -13,6 +14,7 @@ export function PromptActions({ repo, prompt, primary = true }: { repo: string; 
         )}
         {prompt.length <= DESKTOP_PROMPT_LIMIT && <LinkButton href={claudeDesktopLink(prompt)} size="sm">Open in Claude desktop</LinkButton>}
         <CopyButton text={prompt} label="Copy prompt" size="sm" />
+        <HandToAgent prompt={prompt} />
       </div>
       <details>
         <summary style={{ cursor: 'pointer' }}><Text variant="small" tone="muted">Show the prompt</Text></summary>

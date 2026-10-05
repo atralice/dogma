@@ -29,6 +29,16 @@ The AppMap plugin carries the onboarding and work skills (`skills/`), the contro
 
 The marketplace is this private repo (`.claude-plugin/`), so it needs read access to `atralice/appmap`. Check the manifests with `claude plugin validate .`.
 
+## Local companion (optional)
+
+`map connect` runs on your machine, in the repo. With it, AppMap can hand a prompt to Claude Code with one click (you press Enter there), and check this machine's setup (present, missing or wrong version, never values). Design: [`docs/design/MAP_CONNECT.md`](./docs/design/MAP_CONNECT.md).
+
+```bash
+npx -y github:atralice/appmap connect --origin https://<your AppMap address>
+```
+
+Then open the Control page and select **Connect this machine**, type the code, and confirm in the terminal.
+
 ## Running locally
 
 **Prerequisites:** Node 22

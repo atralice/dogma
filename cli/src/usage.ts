@@ -133,13 +133,18 @@ export function repoName(root: string): string | undefined {
   return git(root, 'remote', 'get-url', 'origin')?.match(/github\.com[:/]([\w.-]+\/[\w.-]+?)(?:\.git)?$/)?.[1];
 }
 
-/** `map usage`: one hook payload in, one event out to AppMap. */
-export async function runUsageHook(p: HookPayload, kindOverride?: UsageKind): Promise<void> {
-  const target = usageTarget();
+/**
+ * `map usage`: one hook payload in, one event out to AppMap. When `map connect` runs for the repo, the event goes
+ * through it (spec 5j), and the companion sends it on.
+ */
+export async function runUsageHook(p: HookPayload, kindOverride?: UsageKind, companion: (root: string) => { port: number } | null = () => null): Promise<void> {
   const kind = kindOverride ?? usageKind(p);
-  if (!target || !kind) return;
+  if (!kind) return;
   const cwd = p.cwd ?? process.cwd();
   const root = git(cwd, 'rev-parse', '--show-toplevel') ?? cwd;
+  const local = companion(root);
+  const target = local ? { url: `http://127.0.0.1:${local.port}/usage`, token: '' } : usageTarget();
+  if (!target) return;
   const repo = repoName(root);
   if (!repo) return;
   let transcript: string | null = null;
