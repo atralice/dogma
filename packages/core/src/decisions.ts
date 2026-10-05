@@ -55,11 +55,6 @@ export function compareDecisionIds(a: string, b: string): number {
   return pa.n - pb.n;
 }
 
-/** Whether `url` is the ticket of a `D-{ticket}-{n}` id: issue or pull request 43 for `43`, a URL with the key for `ENG-123`. */
-export function ticketMatchesUrl(ticket: string, url: string): boolean {
-  if (/^\d+$/.test(ticket)) return new RegExp(`/(issues|pull)/${ticket}(?:[/?#]|$)`).test(url);
-  return url.toUpperCase().includes(ticket);
-}
 
 /** A decision by uid or by its `D-` id. */
 export function findDecision(log: DecisionLog, ref: string): Decision | undefined {

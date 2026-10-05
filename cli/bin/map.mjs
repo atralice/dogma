@@ -5315,11 +5315,6 @@ function compareDecisionIds(a, b) {
   }
   return pa.n - pb.n;
 }
-function ticketMatchesUrl(ticket, url) {
-  if (/^\d+$/.test(ticket))
-    return new RegExp(`/(issues|pull)/${ticket}(?:[/?#]|$)`).test(url);
-  return url.toUpperCase().includes(ticket);
-}
 function findDecision(log, ref) {
   return log.byUid.get(ref) ?? [...log.byUid.values()].find((d) => d.id.toLowerCase() === ref.toLowerCase());
 }
@@ -5803,8 +5798,6 @@ function validate(map2, options = {}) {
     if (d.raised_in !== void 0) {
       if (!isText(d.raised_in) || !/^https?:\/\/\S+$/.test(d.raised_in))
         err(file, "raised_in", "must be the URL of the ticket that raised the decision");
-      else if (ticket && !ticketMatchesUrl(ticket, d.raised_in))
-        warn(file, "raised_in", `${d.id} names ticket ${ticket}, but raised_in is ${d.raised_in}`);
     } else if (ticket)
       warn(file, "raised_in", `missing: ${d.id} was raised in ticket ${ticket}; add the URL of the ticket`);
     if (d.supersedes !== void 0) {

@@ -2,7 +2,7 @@ import type { AppMap, Decision } from './types.js';
 import { DECIDERS, QUESTION_TYPES, SCHEMA_VERSION, TOOL_KINDS, TOOL_MODES, TOOL_STATUSES, TOOL_USERS } from './types.js';
 import { DEFAULT_ALWAYS_ASK } from './control.js';
 import { isGap } from './coverage.js';
-import { answerOptions, contradictionErrors, parseDecisionId, ticketMatchesUrl } from './decisions.js';
+import { answerOptions, contradictionErrors, parseDecisionId } from './decisions.js';
 import { globMatcher, pathExists, unmappedFiles } from './paths.js';
 import { ENV_NAME, findCredentials } from './secrets.js';
 import { steWarnings } from './ste.js';
@@ -308,7 +308,6 @@ export function validate(map: AppMap, options: ValidateOptions = {}): Validation
     const ticket = parseDecisionId(d.id)?.ticket;
     if (d.raised_in !== undefined) {
       if (!isText(d.raised_in) || !/^https?:\/\/\S+$/.test(d.raised_in)) err(file, 'raised_in', 'must be the URL of the ticket that raised the decision');
-      else if (ticket && !ticketMatchesUrl(ticket, d.raised_in)) warn(file, 'raised_in', `${d.id} names ticket ${ticket}, but raised_in is ${d.raised_in}`);
     } else if (ticket) warn(file, 'raised_in', `missing: ${d.id} was raised in ticket ${ticket}; add the URL of the ticket`);
     if (d.supersedes !== undefined) {
       const prev = decisionsByUid.get(d.supersedes);
