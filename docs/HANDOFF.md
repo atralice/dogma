@@ -4,8 +4,8 @@
 AppMap turns one developer into a "one-man software factory". Agents move fast, and the app's owners stay in control without reading code. Source: `docs/PRODUCT_SPEC.md` (approved by Antonio on October 2, 2026).
 - **Three pillars:** onboarding (the code is the docs, and the map adds parts and zones as search hints), tooling, and control (stakeholders mark critical areas and delegate).
 - **Four pieces:** proof loop, stakeholder inbox, decision capture, trust ramp.
-- **Phase 1 (MVP):** onboarding with the first round of control, a names-only tooling catalog, and the proof loop. Exit test on Bloc: control is recorded and enforced; a fresh agent makes a small change with proof and no paths given; the why test; Antonio would start calling agents.
-- **Phase 2:** stakeholder web app (Spanish, no GitHub) and two-approval merge. Exit test: Agos passes steps 1–8 using only the web app.
+- **Phase 1 (MVP):** onboarding with the first round of control, a names-only tooling catalog, and the proof loop. Exit test on AppMap itself (Bloc later, when the product is stable): control is recorded and enforced; a fresh agent makes a small change with proof and no paths given; the why test; Antonio would start calling agents.
+- **Phase 2:** stakeholder web app (Spanish, no GitHub) and two-approval merge. Exit test: a stakeholder with no agent passes steps 1–9 on AppMap using only the web app.
 - **Phase 3:** dashboard, GitHub sync, trust ramp.
 
 ## 2. What's built
@@ -24,7 +24,7 @@ AppMap turns one developer into a "one-man software factory". Agents move fast, 
 
 ## 3. Not built yet
 - **Open calls for Antonio:** confirm or reject the 4 proposed decisions; grant or leave the 2 plugins; give the GitHub App install link for skill step 7; the `engines` warning (see DOGFOOD.md).
-- **Phase 1 exit test on Bloc:** run the onboarding prompt in `atralice/gb` (its map is still v3 and the CLI asks for migration), record Agos's first round of control through Antonio, then run exit tests A to D.
+- **Phase 1 exit test on AppMap:** run exit tests A to E and the unknown-repo onboarding (runbook in `docs/DOGFOOD.md`).
 - **Phase 2:** stakeholder sign-in, inbox, approvals, decision capture, translation.
 - **Phase 3:** derived in-flight, GitHub sync, risk list, tooling managed from the app, trust ramp.
 
@@ -34,7 +34,7 @@ The approved product spec is now the single source of truth at `docs/PRODUCT_SPE
 **Note on existing code:** Antonio is comfortable with the new team starting development from scratch. The existing code in this repo is reference only. The team should use `docs/PRODUCT_SPEC.md` and `docs/HANDOFF.md` as their starting point, not the assumption that the current implementation must be preserved.
 
 **Current code vs the approved spec:**
-- Bloc's map (`atralice/gb`) is still v3. Onboarding migrates it.
+- Bloc's map (`atralice/gb`) is still v3. Onboarding migrates it when Bloc is tested (later).
 - Web is for people who can read the repo on GitHub.
 - Open issues: [#20](https://github.com/atralice/appmap/issues/20) (Mission Control follow-ups, such as "No reach recorded" and accessibility) and [#12](https://github.com/atralice/appmap/issues/12) (tree API, `npm ci` on Railway).
 
