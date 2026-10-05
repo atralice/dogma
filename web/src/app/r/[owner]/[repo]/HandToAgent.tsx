@@ -9,7 +9,7 @@ import { handoff, handoffStatus, hello, type HandoffStatus } from '@/lib/compani
  * The developer presses Enter there. Without the companion this shows nothing, and the page keeps its deep links and
  * Copy prompt.
  */
-export function HandToAgent({ prompt, ticket, size = 'sm' }: { prompt: string; ticket?: number; size?: 'sm' | 'md' }) {
+export function HandToAgent({ prompt, ticket }: { prompt: string; ticket?: number }) {
   const [ready, setReady] = useState(false);
   const [state, setState] = useState<{ busy?: boolean; error?: string; status?: HandoffStatus }>({});
   const timer = useRef<ReturnType<typeof setInterval>>(undefined);
@@ -26,7 +26,7 @@ export function HandToAgent({ prompt, ticket, size = 'sm' }: { prompt: string; t
   return (
     <span style={{ display: 'inline-flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
       <Button
-        size={size}
+        size="sm"
         variant="secondary"
         disabled={state.busy}
         onClick={async () => {
