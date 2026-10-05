@@ -896,7 +896,11 @@ test('gate - fails while a decision has a proposal and no answer; passes once it
   const run = (root: string) => spawnSync('node', [cliPath, 'gate'], { cwd: root, encoding: 'utf8' });
   const failed = run(open);
   assert.equal(failed.status, 1);
-  assert.ok(failed.stderr.includes('1 open proposal. The pull request cannot merge until each one has an answer.'));
+  assert.ok(failed.stderr.includes('1 problem. The pull request cannot merge until each proposal has an answer and every decision file loads.'));
+  // A decision file that does not load hides its proposal from the gate, so it fails the gate.
+  const broken = variant({ [`.map/decisions/${uid(9)}.yaml`]: 'uid: x\nproposed: [unclosed\n' });
+  assert.equal(run(broken).status, 1);
+  assert.ok(run(broken).stderr.includes(`decisions/${uid(9)}.yaml: does not load`));
 
   // Answered with another option: the gate passes. So does an open question with no proposal (validate handles those).
   const answered = variant(dec(7, { proposed, answer: '{ value: "no", by: agos, at: 2026-10-06 }' }));
