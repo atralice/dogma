@@ -38,6 +38,8 @@ export interface WaitingStripView {
   oldest?: string;
   /** Why some items could not be read, e.g. a missing GitHub App permission. */
   notes: string[];
+  /** Agent sessions running now, from the plugin's usage events. Absent without them. */
+  agentsRunning?: number;
 }
 
 /**
@@ -51,6 +53,7 @@ export function buildWaitingStrip(input: {
   viewer: { personId?: string; login?: string };
   developer: { personId?: string; login?: string };
   notes?: string[];
+  agentsRunning?: number | null;
 }): WaitingStripView {
   const { fullName, viewer, developer } = input;
   const isDeveloper =
@@ -71,7 +74,7 @@ export function buildWaitingStrip(input: {
     items.push({ kind: 'decision', ref: d.decisionId, label: `on #${d.pr}`, url: `https://github.com/${fullName}/pull/${d.pr}`, since: d.since });
   }
   items.sort((a, b) => a.since.localeCompare(b.since));
-  return { items, oldest: items[0]?.since, notes: input.notes ?? [] };
+  return { items, oldest: items[0]?.since, notes: input.notes ?? [], ...(input.agentsRunning != null && { agentsRunning: input.agentsRunning }) };
 }
 
 /** "3 h", "2 d": how long since `iso`. */

@@ -1,5 +1,5 @@
 {
-  "description": "AppMap control hook: before an edit, ASK tells the agent to record proposals, REFUSE blocks an off-limits file.",
+  "description": "AppMap: the control hook before an edit (ASK: record proposals, REFUSE: blocked), and usage events (sessions, permission asks, tokens, agent time) when APPMAP_URL and APPMAP_USAGE_TOKEN are set. Counts and times only.",
   "hooks": {
     "PreToolUse": [
       {
@@ -9,6 +9,61 @@
             "type": "command",
             "command": "node \"${CLAUDE_PLUGIN_ROOT}/cli/bin/map.mjs\" hook",
             "timeout": 15
+          }
+        ]
+      }
+    ],
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/cli/bin/map.mjs\" usage",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "SessionEnd": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/cli/bin/map.mjs\" usage",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/cli/bin/map.mjs\" usage",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "Notification": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/cli/bin/map.mjs\" usage",
+            "timeout": 5
+          }
+        ]
+      }
+    ],
+    "PermissionRequest": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/cli/bin/map.mjs\" usage",
+            "timeout": 5
           }
         ]
       }

@@ -4,6 +4,7 @@ import { agentsBlock, gateLines, formatCheck, formatDecisions, formatDoctor, for
 import { validate, pack, check, proof, writeAgentsBlock, hookDecision, decisions, doctor, decisionPrompt, load } from './cli-adapter.js';
 import { VERSION } from './version.js';
 import { serve } from './mcp.js';
+import { runUsageHook } from './usage.js';
 
 function printHelp() {
   console.log(`
@@ -27,6 +28,8 @@ Usage:
                                      The AppMap block for AGENTS.md or CLAUDE.md
   map mcp                            The AppMap MCP server for agent plugins, on stdio: pack, waiting
                                      decisions, propose a decision, check files, control, proof template
+  map usage                          Claude Code hook: sends one usage event (session, permission ask,
+                                     tokens, agent time) to APPMAP_URL. Counts and times only
   map hook                           Claude Code PreToolUse hook: reads the hook JSON on stdin,
                                      tells the agent to record proposals (ASK) or blocks the edit
                                      (REFUSE); warns when the map does not load
@@ -128,11 +131,23 @@ async function main() {
       else console.log(agentsBlock(cli));
     } else if (command === 'mcp') {
       await serve(cwd);
+    } else if (command === 'usage') {
+      // Never fails the agent's hook: no output, exit 0.
+      try {
+        let stdin = '';
+        for await (const chunk of process.stdin) stdin += chunk;
+        await runUsageHook(JSON.parse(stdin || '{}'));
+      } catch {}
+      process.exit(0);
     } else if (command === 'hook') {
       let stdin = '';
       for await (const chunk of process.stdin) stdin += chunk;
-      const decision = await hookDecision(JSON.parse(stdin || '{}'));
+      const input = JSON.parse(stdin || '{}');
+      const decision = await hookDecision(input);
       if (decision) console.log(JSON.stringify(decision));
+      // A control-hook ask or refusal is a usage event too (spec 5f).
+      const verdict = decision?.hookSpecificOutput.permissionDecision === 'deny' ? 'control-refuse' : decision?.hookSpecificOutput.additionalContext?.startsWith('AppMap ASK') ? 'control-ask' : null;
+      if (verdict) await runUsageHook({ ...input, hook_event_name: 'PreToolUse' }, verdict).catch(() => {});
     } else {
       console.error(`Unknown command: ${command}`);
       printHelp();

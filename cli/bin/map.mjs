@@ -6507,13 +6507,13 @@ async function load2(cwd) {
 var SKIP_DIRS = /* @__PURE__ */ new Set([".git", "node_modules", "dist", ".next", "build", "coverage"]);
 function listFiles(root) {
   try {
-    const git = (...args) => execFileSync("git", ["-C", root, "ls-files", ...args, "-z"], {
+    const git2 = (...args) => execFileSync("git", ["-C", root, "ls-files", ...args, "-z"], {
       encoding: "utf-8",
       stdio: ["ignore", "pipe", "ignore"],
       maxBuffer: 64 * 1024 * 1024
     }).split("\0").filter(Boolean);
-    const deleted = new Set(git("-d"));
-    return git("-co", "--exclude-standard").filter((f) => !deleted.has(f));
+    const deleted = new Set(git2("-d"));
+    return git2("-co", "--exclude-standard").filter((f) => !deleted.has(f));
   } catch {
     const files = [];
     const walk = (dir) => {
@@ -6820,6 +6820,107 @@ async function serve(cwd) {
   }
 }
 
+// src/usage.ts
+import { createHash } from "crypto";
+import { execFileSync as execFileSync2 } from "child_process";
+import { existsSync as existsSync3, readFileSync as readFileSync3 } from "fs";
+import { join as join3 } from "path";
+function transcriptUsage(jsonl) {
+  const byMessage = /* @__PURE__ */ new Map();
+  let first = Infinity;
+  let last = -Infinity;
+  for (const line of jsonl.split("\n")) {
+    if (!line.trim()) continue;
+    let entry;
+    try {
+      entry = JSON.parse(line);
+    } catch {
+      continue;
+    }
+    const t = Date.parse(entry.timestamp);
+    if (!Number.isNaN(t)) {
+      first = Math.min(first, t);
+      last = Math.max(last, t);
+    }
+    const u = entry.message?.usage;
+    if (entry.type === "assistant" && u) {
+      const n = ["input_tokens", "output_tokens", "cache_creation_input_tokens", "cache_read_input_tokens"].reduce((s, k) => s + (Number(u[k]) || 0), 0);
+      byMessage.set(entry.message.id ?? entry.uuid ?? String(byMessage.size), n);
+    }
+  }
+  return { tokens: [...byMessage.values()].reduce((a, b) => a + b, 0), ms: last > first ? last - first : 0 };
+}
+var KIND = { SessionStart: "session-start", SessionEnd: "session-end", Stop: "stop", PermissionRequest: "permission-ask" };
+function usageKind(p) {
+  const name = p.hook_event_name ?? "";
+  if (name === "Notification") return p.notification_type === "permission_prompt" || /permission/i.test(p.message ?? "") ? "permission-ask" : null;
+  return KIND[name] ?? null;
+}
+var sessionHash = (id) => createHash("sha256").update(`appmap:${id}`).digest("hex").slice(0, 32);
+function branchTicket(branch) {
+  const m = branch?.match(/(?:^|\/)(\d+)-/);
+  return m ? Number(m[1]) : void 0;
+}
+function buildUsageEvent(kind, repo, p, branch, transcript, now = /* @__PURE__ */ new Date()) {
+  const usage = transcript !== null && kind !== "session-start" && kind !== "permission-ask" ? transcriptUsage(transcript) : null;
+  const ticket = branchTicket(branch);
+  return {
+    kind,
+    repo: repo.toLowerCase(),
+    session: sessionHash(p.session_id ?? "unknown"),
+    at: now.toISOString(),
+    ...ticket !== void 0 && { ticket },
+    ...usage && { tokens: usage.tokens, ms: usage.ms },
+    harness: "claude-code"
+  };
+}
+function usageTarget(env = process.env) {
+  const base2 = env.APPMAP_URL?.replace(/\/+$/, "");
+  const token = env.APPMAP_USAGE_TOKEN;
+  return base2 && token ? { url: `${base2}/api/usage`, token } : null;
+}
+async function sendUsage(event, target) {
+  try {
+    const res = await fetch(target.url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${target.token}` },
+      body: JSON.stringify(event),
+      signal: AbortSignal.timeout(2e3)
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+var git = (cwd, ...args) => {
+  try {
+    return execFileSync2("git", ["-C", cwd, ...args], { encoding: "utf-8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+  } catch {
+    return void 0;
+  }
+};
+function repoName(root) {
+  const config = join3(root, ".map", "appmap.yaml");
+  const fromMap = existsSync3(config) ? readFileSync3(config, "utf-8").match(/^github:\s*['"]?([\w.-]+\/[\w.-]+)/m)?.[1] : void 0;
+  if (fromMap) return fromMap;
+  return git(root, "remote", "get-url", "origin")?.match(/github\.com[:/]([\w.-]+\/[\w.-]+?)(?:\.git)?$/)?.[1];
+}
+async function runUsageHook(p, kindOverride) {
+  const target = usageTarget();
+  const kind = kindOverride ?? usageKind(p);
+  if (!target || !kind) return;
+  const cwd = p.cwd ?? process.cwd();
+  const root = git(cwd, "rev-parse", "--show-toplevel") ?? cwd;
+  const repo = repoName(root);
+  if (!repo) return;
+  let transcript = null;
+  try {
+    if (p.transcript_path && existsSync3(p.transcript_path)) transcript = readFileSync3(p.transcript_path, "utf-8");
+  } catch {
+  }
+  await sendUsage(buildUsageEvent(kind, repo, p, git(root, "branch", "--show-current"), transcript), target);
+}
+
 // src/index.ts
 function printHelp() {
   console.log(`
@@ -6843,6 +6944,8 @@ Usage:
                                      The AppMap block for AGENTS.md or CLAUDE.md
   map mcp                            The AppMap MCP server for agent plugins, on stdio: pack, waiting
                                      decisions, propose a decision, check files, control, proof template
+  map usage                          Claude Code hook: sends one usage event (session, permission ask,
+                                     tokens, agent time) to APPMAP_URL. Counts and times only
   map hook                           Claude Code PreToolUse hook: reads the hook JSON on stdin,
                                      tells the agent to record proposals (ASK) or blocks the edit
                                      (REFUSE); warns when the map does not load
@@ -6936,11 +7039,23 @@ async function main() {
       else console.log(agentsBlock(cli));
     } else if (command === "mcp") {
       await serve(cwd);
+    } else if (command === "usage") {
+      try {
+        let stdin = "";
+        for await (const chunk of process.stdin) stdin += chunk;
+        await runUsageHook(JSON.parse(stdin || "{}"));
+      } catch {
+      }
+      process.exit(0);
     } else if (command === "hook") {
       let stdin = "";
       for await (const chunk of process.stdin) stdin += chunk;
-      const decision = await hookDecision(JSON.parse(stdin || "{}"));
+      const input = JSON.parse(stdin || "{}");
+      const decision = await hookDecision(input);
       if (decision) console.log(JSON.stringify(decision));
+      const verdict = decision?.hookSpecificOutput.permissionDecision === "deny" ? "control-refuse" : decision?.hookSpecificOutput.additionalContext?.startsWith("AppMap ASK") ? "control-ask" : null;
+      if (verdict) await runUsageHook({ ...input, hook_event_name: "PreToolUse" }, verdict).catch(() => {
+      });
     } else {
       console.error(`Unknown command: ${command}`);
       printHelp();

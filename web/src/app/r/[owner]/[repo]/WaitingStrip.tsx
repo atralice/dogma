@@ -32,6 +32,9 @@ export function WaitingStrip({ waiting }: { waiting: Promise<WaitingStripView | 
         </a>
       ))}
       {items.length > 8 && <Text variant="small" tone="faint">+{items.length - 8} more</Text>}
+      {view.agentsRunning !== undefined && (
+        <Text variant="small" tone="muted" style={{ marginLeft: 'auto' }}>{view.agentsRunning} {view.agentsRunning === 1 ? 'agent' : 'agents'} running now</Text>
+      )}
       {notes.map((n) => (
         <Text key={n} variant="small" tone="faint" style={{ flexBasis: '100%' }}>{n}</Text>
       ))}
