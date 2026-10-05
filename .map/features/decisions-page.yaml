@@ -1,9 +1,11 @@
 id: decisions-page
 surface: mission-control
 title: Decisions Page
-what: Shows decisions as questions and answers, grouped like the map, by surface, flow, role or app. A decision can be about a flow or a role. You answer open questions, change an answer, and see the history.
+what: Shows decisions as questions and answers, grouped like the map, by surface, flow, role or app. A decision can be about a flow or a role. A proposal shows as a card. It shows the options side by side, with the tradeoffs, and marks the recommendation. You answer open questions, change an answer, and see the history.
 reach: Select a repository, then select Decisions.
 entry:
   - 'web/src/app/r/[owner]/[repo]/decisions'
 zones: [web, core]
 owners: [antonio]
+tests:
+  - web/e2e/decision-cards.test.ts

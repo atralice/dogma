@@ -1,4 +1,4 @@
-import type { AppMap, Decision, Feature, Person, Surface, Zone } from '@appmap/core';
+import type { AppMap, Decision, Feature, OptionCard, Person, Surface, Zone } from '@appmap/core';
 import { featureGroupings, type FeatureGroupings } from './flows';
 import type { MapViewKind } from './map-graph';
 import { alwaysAsk, featureScopes, flowFeatures, flowsOf, scopeFeatures, subjectTitle, answerLabel, followUpLabel, answerOptions, assigneeFor, attribution, controlFor, controlLine, coverageFor, coverageGaps, isCovered, isGap, decisionChain, decisionState, deciderLabel, compareDecisionIds, index, labelsFor, person, personName, reduceMapDecisions } from '@appmap/core';
@@ -87,7 +87,10 @@ export interface DecisionView {
   title: string;
   /** The question, in full. */
   question: string;
-  options: Array<{ value: string | number; label: string }>;
+  /** Each option, with its decision card when the decision has one, and the refusal when a person refused it. */
+  options: Array<{ value: string | number; label: string; card?: OptionCard; refused?: { why: string; by: string; at: string } }>;
+  /** True when at least one option has a card: the page shows the options side by side. */
+  hasCard: boolean;
   state: 'answered' | 'proposed' | 'open';
   answer?: {
     value: string | number;
@@ -321,7 +324,12 @@ export function decisionView(map: AppMap, d: Decision, followUpStates: Record<st
     id: d.id,
     title: d.title,
     question: d.question.instructions,
-    options: answerOptions(d),
+    options: answerOptions(d).map(o => {
+      const card = d.options?.[String(o.value)];
+      const r = d.refused?.find(x => String(x.value) === String(o.value));
+      return { ...o, ...(card && { card }), ...(r && { refused: { why: r.why, by: name(r.by), at: r.at } }) };
+    }),
+    hasCard: Object.keys(d.options ?? {}).length > 0,
     state: decisionState(d),
     answer: a && {
       value: a.value,

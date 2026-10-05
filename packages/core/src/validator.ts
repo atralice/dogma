@@ -1,5 +1,5 @@
 import type { AppMap, Decision } from './types.js';
-import { DECIDERS, QUESTION_TYPES, SCHEMA_VERSION, TOOL_KINDS, TOOL_MODES, TOOL_STATUSES, TOOL_USERS } from './types.js';
+import { DECIDERS, QUESTION_TYPES, REVERSE_COSTS, SCHEMA_VERSION, TOOL_KINDS, TOOL_MODES, TOOL_STATUSES, TOOL_USERS } from './types.js';
 import { DEFAULT_ALWAYS_ASK } from './control.js';
 import { isGap } from './coverage.js';
 import { answerOptions, contradictionErrors, parseDecisionId, ticketMatchesUrl } from './decisions.js';
@@ -25,7 +25,7 @@ const FIELDS: Record<string, readonly string[]> = {
   features: ['id', 'surface', 'title', 'what', 'reach', 'entry', 'zones', 'tests', 'appears_in', 'audiences', 'owners', 'deprecated'],
   zones: ['id', 'title', 'paths', 'deps', 'owners'],
   flows: ['id', 'title', 'what', 'reach', 'steps', 'tests', 'owners', 'deprecated'],
-  decisions: ['uid', 'id', 'title', 'question', 'scope', 'assignee', 'answer', 'proposed', 'supersedes', 'follow_up', 'raised_in'],
+  decisions: ['uid', 'id', 'title', 'question', 'scope', 'assignee', 'answer', 'proposed', 'supersedes', 'follow_up', 'raised_in', 'options', 'refused'],
 };
 const V3_HINTS: Record<string, string> = {
   status: 'v4 stores no work status: remove it, or set `deprecated: true`',
@@ -304,6 +304,43 @@ export function validate(map: AppMap, options: ValidateOptions = {}): Validation
     if (d.follow_up !== undefined) {
       if (!isText(d.follow_up) || !/^https?:\/\/\S+$/.test(d.follow_up)) err(file, 'follow_up', 'must be the URL of the ticket for the code change');
       else if (!d.answer) warn(file, 'follow_up', 'an open question has no code change to follow up yet');
+    }
+    // Decision card (spec 6c): each option with gain, cost, when to pick it, an example and the cost to reverse.
+    if (d.options !== undefined) {
+      if (!d.options || typeof d.options !== 'object' || Array.isArray(d.options)) err(file, 'options', 'expected option value → { gain, cost, when, example, reverse }');
+      else {
+        const values = answerOptions(d).map(o => String(o.value));
+        for (const [value, card] of Object.entries(d.options)) {
+          const field = `options.${value}`;
+          if (values.length && !values.includes(value)) err(file, field, `"${value}" is not an option of this question (expected one of: ${values.join(', ')})`);
+          if (!card || typeof card !== 'object') { err(file, field, 'expected { gain, cost, when, example, reverse }'); continue; }
+          for (const key of ['gain', 'cost', 'when', 'example'] as const) {
+            if (!isText(card[key])) err(file, `${field}.${key}`, 'missing required field');
+            else checkSte(file, `${field}.${key}`, card[key]);
+          }
+          // A comma in a YAML flow mapping ({ why: a, b }) splits the text into a new key: report it.
+          for (const key of Object.keys(card)) if (!['gain', 'cost', 'when', 'example', 'reverse'].includes(key)) warn(file, `${field}.${key}`, 'unknown field (quote text that has a comma)');
+          for (const key of Object.keys(card.reverse ?? {})) if (key !== 'cost' && key !== 'why') warn(file, `${field}.reverse.${key}`, 'unknown field (quote text that has a comma)');
+          if (!REVERSE_COSTS.includes(card.reverse?.cost)) err(file, `${field}.reverse.cost`, `expected one of: ${REVERSE_COSTS.join(', ')}`);
+          if (!isText(card.reverse?.why)) err(file, `${field}.reverse.why`, 'missing: one line on why');
+        }
+        for (const v of values) if (!(v in d.options)) warn(file, 'options', `no card for option "${v}": give every option, also the ones not proposed`);
+      }
+    } else if (d.proposed && isAgent(d.proposed.by) && !d.answer) {
+      warn(file, 'options', 'an agent proposal has no decision card: add options with gain, cost, when, example and reverse for each option');
+    }
+    if (d.refused !== undefined) {
+      if (!Array.isArray(d.refused)) err(file, 'refused', 'expected a list of { value, why, by, at }');
+      else d.refused.forEach((r, i) => {
+        const field = `refused[${i}]`;
+        checkValue(file, `${field}.value`, d, r?.value);
+        if (d.answer && String(d.answer.value) === String(r?.value)) err(file, `${field}.value`, 'the answer cannot be a refused option');
+        if (!isText(r?.why)) err(file, `${field}.why`, 'missing: the reason the person gave');
+        if (isAgent(r?.by)) err(file, `${field}.by`, `${r.by} is an agent: only a person refuses an option`);
+        else checkPerson(file, `${field}.by`, r?.by);
+        checkPerson(file, `${field}.recorded_by`, r?.recorded_by, false);
+        if (!isDate(r?.at)) err(file, `${field}.at`, 'missing or not a YYYY-MM-DD date');
+      });
     }
     const ticket = parseDecisionId(d.id)?.ticket;
     if (d.raised_in !== undefined) {

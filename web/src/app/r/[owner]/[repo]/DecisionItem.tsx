@@ -53,6 +53,50 @@ export function AnswerForm({ d, onAnswer, change, onDone }: { d: DecisionView; o
   );
 }
 
+const REVERSE: Record<string, string> = { easy: 'easy', 'some-work': 'some work', hard: 'hard' };
+
+/** The decision card (spec 6c): the options side by side, each with its tradeoffs. The recommendation is marked. */
+export function DecisionCard({ d }: { d: DecisionView }) {
+  return (
+    <div role="list" aria-label={`Options for ${d.id}`} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px' }}>
+      {d.options.map((o) => {
+        const recommended = !!d.proposed && String(d.proposed.value) === String(o.value);
+        const chosen = !!d.answer && String(d.answer.value) === String(o.value);
+        const border = chosen || recommended ? 'currentColor' : 'color-mix(in srgb, currentColor 16%, transparent)';
+        const row = (term: string, value?: string) =>
+          value && (
+            <div>
+              <Text variant="small" tone="faint">{term}: </Text>
+              <Text variant="small">{value}</Text>
+            </div>
+          );
+        return (
+          <div key={String(o.value)} role="listitem" aria-label={o.label} style={{ border: `1px solid ${border}`, borderRadius: '8px', padding: '12px', display: 'flex', flexDirection: 'column', gap: '6px', opacity: o.refused ? 0.7 : 1 }}>
+            <Text style={{ fontWeight: 600 }}>{o.label}</Text>
+            <span style={{ display: 'inline-flex', gap: '6px', flexWrap: 'wrap' }}>
+              {chosen && <Tag tone="confirmed">answer</Tag>}
+              {recommended && <Tag tone="accent">recommended by {d.proposed!.by}</Tag>}
+              {o.refused && <Tag tone="crit">refused</Tag>}
+            </span>
+            {o.card ? (
+              <>
+                {row('Gain', o.card.gain)}
+                {row('Cost', o.card.cost)}
+                {row('Pick it when', o.card.when)}
+                {row('Example', o.card.example)}
+                {row('Cost to reverse', `${REVERSE[o.card.reverse.cost] ?? o.card.reverse.cost}. ${o.card.reverse.why}`)}
+              </>
+            ) : (
+              <Text variant="small" tone="faint">No tradeoffs recorded.</Text>
+            )}
+            {o.refused && <Text variant="small" tone="muted">Refused by {o.refused.by} on {o.refused.at}: {o.refused.why}</Text>}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 /** "#27", with whether the code change is still in progress (open ticket) or done (closed). */
 function FollowUp({ f }: { f: NonNullable<DecisionView['followUp']> }) {
   const state = f.state === 'closed' ? 'done' : f.state === 'open' ? 'in progress' : undefined;
@@ -116,6 +160,7 @@ export function DecisionItem({
       {open && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginTop: '10px', paddingLeft: '52px' }}>
           <Text variant="small" tone="muted">{d.question}</Text>
+          {d.hasCard && <DecisionCard d={d} />}
           {!d.answer && onAnswer ? (
             <AnswerForm d={d} onAnswer={onAnswer} change={false} />
           ) : (

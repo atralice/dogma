@@ -224,11 +224,14 @@ export function contradictionLine(map: AppMap): string {
 // The merge gate (spec 5b): no open proposal reaches the default branch. A CI check runs `map gate` on every pull
 // request. It reads the decision files, so it does not depend on the agent marking its own work.
 
-/** Proposals with no answer: the head of a chain that has `proposed` and no `answer`. */
+/** Whether a person refused this option of the decision. */
+export const refused = (d: Decision, value: AnswerValue) => (d.refused ?? []).some(r => String(r.value) === String(value));
+
+/** Proposals with no answer and not refused: the head of a chain that has `proposed` and no `answer`. */
 export function openProposals(map: AppMap): Array<{ file: string; decision: Decision; decider: string }> {
   const log = reduceMapDecisions(map);
   return map.decisions
-    .filter(({ data: d }) => d.proposed && !d.answer && !log.supersededBy.has(d.uid))
+    .filter(({ data: d }) => d.proposed && !d.answer && !refused(d, d.proposed.value) && !log.supersededBy.has(d.uid))
     .map(({ file, data: d }) => ({ file, decision: d, decider: personName(map, assigneeFor(map, d)) }));
 }
 
@@ -237,6 +240,7 @@ export function gateLines(map: AppMap): string[] {
   return openProposals(map).map(
     ({ file, decision: d, decider }) =>
       `${file}: ${d.id} ${d.title} is a proposal by ${personName(map, d.proposed!.by)} with no answer. ` +
-      `${decider} answers it (the proposed option or another one). To refuse the change, remove ${d.id} and the code that follows it.`
+      `${decider} answers it (the proposed option or another one), or refuses the proposed option (refused, with the reason). ` +
+      `After a refusal, the agent changes the code to match the answer.`
   );
 }

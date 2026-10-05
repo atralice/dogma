@@ -42,17 +42,18 @@ const step = (s: ProofStep) => ('how' in s ? s.how : `none. Say so in the proof:
 /** "D-12 Hook when the map is broken: Allow the edit. (Antonio, 2026-10-03)" */
 export function decisionLine(map: AppMap, d: Decision): string {
   const head = `${d.id} ${d.title}`;
+  const refusals = (d.refused ?? []).map(r => ` Refused: ${answerLabel(d, r.value)} (${personName(map, r.by)}: ${r.why}). Do not propose it again.`).join('');
   if (!d.answer) {
     const who = personName(map, assigneeFor(map, d));
     const label = d.proposed ? answerLabel(d, d.proposed.value) : '';
     const proposal = d.proposed ? ` Proposed by ${personName(map, d.proposed.by)}: ${label}${/[.!?]$/.test(label) ? '' : '.'}` : '';
-    return `${head}: OPEN, waiting for ${who}. ${d.question.instructions}${proposal} Not a rule yet: ask the developer before you rely on it.`;
+    return `${head}: OPEN, waiting for ${who}. ${d.question.instructions}${proposal} Not a rule yet: ask the developer before you rely on it.${refusals}`;
   }
   const a = d.answer;
   const why = a.why ? ` Why: ${a.why}` : '';
   // The map cannot know if the ticket is closed: tell agents how to find out, so a known gap is not a surprise.
   const followUp = d.follow_up ? ` Code change: ${d.follow_up}. While that ticket is open, the code may not follow this answer yet.` : '';
-  return `${head}: ${answerLabel(d, a.value)}${why} (${a.by === 'jev' ? 'Jev' : personName(map, a.by)}, ${a.at})${followUp}`;
+  return `${head}: ${answerLabel(d, a.value)}${why} (${a.by === 'jev' ? 'Jev' : personName(map, a.by)}, ${a.at})${followUp}${refusals}`;
 }
 
 export function formatPack(map: AppMap, pack: Pack): string {
