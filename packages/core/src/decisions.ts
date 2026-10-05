@@ -234,7 +234,7 @@ export function openProposals(map: AppMap): Array<{ file: string; decision: Deci
 export function gateLines(map: AppMap): string[] {
   const broken = map.errors
     .filter(e => e.fatal)
-    .map(e => `${e.file}: does not load (${e.error.split('\n')[0]}). The gate cannot read the decisions in it. Fix it, then run \`map validate\`.`);
+    .map(e => `${e.file}: does not load (${e.error.split('\n')[0]}). The gate cannot check a map that does not load. Fix it, then run \`map validate\`.`);
   return [...broken, ...openProposals(map).map(
     ({ file, decision: d, decider }) =>
       `${file}: ${d.id} ${d.title} is a proposal by ${personName(map, d.proposed!.by)} with no answer. ` +
