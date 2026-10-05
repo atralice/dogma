@@ -8,6 +8,7 @@ import { RepoHeader } from '../RepoHeader';
 import { MapStatusScreen } from '../MapStatusScreen';
 import DecisionsView from './DecisionsView';
 import { loadBranchInbox } from '@/lib/inbox-service';
+import { answerOnBranch } from '@/lib/answer-actions';
 
 export default async function DecisionsPage({ params }: { params: Promise<{ owner: string; repo: string }> }) {
   const { owner, repo } = await params;
@@ -32,7 +33,7 @@ export default async function DecisionsPage({ params }: { params: Promise<{ owne
   return (
     <div>
       <RepoHeader owner={owner} repo={repo} config={map.config} branch={branchView} />
-      <DecisionsView owner={owner} repo={repo} decisions={decisions} actor={actor} today={new Date().toISOString().slice(0, 10)} inbox={inbox} />
+      <DecisionsView owner={owner} repo={repo} decisions={decisions} actor={actor} today={new Date().toISOString().slice(0, 10)} inbox={inbox} answerOnBranch={answerOnBranch} />
     </div>
   );
 }

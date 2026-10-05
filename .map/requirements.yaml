@@ -55,7 +55,7 @@ requirements:
   - id: github-app
     kind: service
     name: AppMap GitHub App
-    description: The web app reads each repo's map through this GitHub App. It needs read access to contents, metadata, issues, pull requests and checks. For the GitHub sync, its webhook goes to /api/github/webhook with the events Pull request, Push, Check run, Check suite, Pull request review and Issues.
+    description: The web app reads each repo's map through this GitHub App. It needs read access to contents, metadata, issues and checks, and write access to pull requests. AppMap posts each answer from the app on the pull request as a review comment. For the GitHub sync, its webhook goes to /api/github/webhook with the events Pull request, Push, Check run, Check suite, Pull request review and Issues.
     required: true
     get: Ask Antonio for the install link, and install it on the account that owns the repo.
     owner: antonio

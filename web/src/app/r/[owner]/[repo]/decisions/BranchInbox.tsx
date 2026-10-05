@@ -3,6 +3,7 @@
 import { Panel, PanelBody, PanelHeader, Tag, Text } from '@appmap/ui';
 import type { BranchDecisions } from '@/lib/branch-inbox';
 import { DecisionItem } from '../DecisionItem';
+import { BranchAnswerForm, PostedLine, SendToAgent, type AnswerAction } from '../BranchAnswer';
 
 const link = { color: 'inherit' } as const;
 
@@ -10,7 +11,7 @@ const link = { color: 'inherit' } as const;
  * The decisions inbox (spec 5g): the proposals and open questions of every open branch, each with its branch and pull
  * request, so nobody opens a branch to find them. `null`: no database, so no inbox.
  */
-export function BranchInbox({ owner, repo, inbox, personId }: { owner: string; repo: string; inbox: BranchDecisions[] | null; personId?: string }) {
+export function BranchInbox({ owner, repo, inbox, personId, answer }: { owner: string; repo: string; inbox: BranchDecisions[] | null; personId?: string; answer?: AnswerAction }) {
   const count = inbox?.reduce((n, g) => n + g.decisions.length, 0) ?? 0;
   return (
     <Panel>
@@ -31,12 +32,24 @@ export function BranchInbox({ owner, repo, inbox, personId }: { owner: string; r
                     <Tag>{g.branch}</Tag>
                   </a>
                 </div>
-                {g.decisions.map((d) => (
-                  <div key={d.uid}>
-                    <DecisionItem d={d} mine={!!personId && d.assignee?.id === personId} />
-                    <Text variant="small" tone="faint" style={{ paddingLeft: '52px' }}>Waiting since {d.since.slice(0, 10)}</Text>
+                {g.decisions.map((d) => {
+                  const mine = !!personId && d.assignee?.id === personId;
+                  return (
+                    <div key={d.uid}>
+                      <DecisionItem d={d} mine={mine} />
+                      <div style={{ paddingLeft: '52px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
+                        <Text variant="small" tone="faint">Waiting since {d.since.slice(0, 10)}</Text>
+                        {d.posted ? <PostedLine d={d} /> : mine && answer && <BranchAnswerForm owner={owner} repo={repo} pr={g.pr} d={d} answer={answer} />}
+                      </div>
+                    </div>
+                  );
+                })}
+                {g.afterReview && (
+                  <div style={{ paddingLeft: '52px', marginTop: '8px' }}>
+                    <Text variant="small" tone="muted" as="p" style={{ marginBottom: '6px' }}>Answers wait for the agent. Send the after-review prompt to your agent: it writes them into the decision files on the branch.</Text>
+                    <SendToAgent repo={`${owner}/${repo}`} prompt={g.afterReview} />
                   </div>
-                ))}
+                )}
               </section>
             ))}
           </div>

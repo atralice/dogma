@@ -6,6 +6,10 @@ import { tryDb } from './db/client';
 import { repoId } from './db/db';
 import { inboxItems } from './db/inbox';
 import { loadMapAt } from './map-service';
+import { githubAll, repoPath } from './github';
+import { appBotLogin, isAppMode } from './github-app';
+import { requirePullsToken } from './tickets';
+import { parseAnswers, type AppAnswer } from './answers';
 
 /**
  * The decisions inbox across open branches, with each decision read from GitHub at its branch head when the page shows
@@ -23,9 +27,26 @@ export async function loadBranchInbox(owner: string, repo: string, token: string
       }),
     );
     const titles = Object.fromEntries((branchView?.branches ?? []).flatMap((b) => (b.pr ? [[b.pr.number, b.pr.title]] : [])));
-    return buildBranchInbox(`${owner}/${repo}`, items, (sha) => maps.get(sha), titles);
+    const answers = await postedAnswers(owner, repo, [...new Set(items.map((i) => i.pr))]);
+    return buildBranchInbox(`${owner}/${repo}`, items, (sha) => maps.get(sha), titles, answers);
   } catch (error) {
     console.warn(`Decisions inbox of ${owner}/${repo}: ${(error as Error).message}`);
     return null;
+  }
+}
+
+/**
+ * The answers AppMap posted on each pull request, read from its reviews on GitHub (the record of each answer). Only
+ * the App's own reviews count. None when the reviews cannot be read.
+ */
+async function postedAnswers(owner: string, repo: string, prs: readonly number[]): Promise<Record<number, AppAnswer[]>> {
+  if (!prs.length || !isAppMode()) return {};
+  try {
+    const [token, bot] = await Promise.all([requirePullsToken(owner, repo), appBotLogin()]);
+    const lists = await Promise.all(prs.map((n) => githubAll<any>(`${repoPath(owner, repo)}/pulls/${n}/reviews`, token, 'Failed to read reviews')));
+    return Object.fromEntries(prs.map((n, i) => [n, parseAnswers(lists[i], bot)]));
+  } catch (error) {
+    console.warn(`Answers on the pull requests of ${owner}/${repo}: ${(error as Error).message}`);
+    return {};
   }
 }

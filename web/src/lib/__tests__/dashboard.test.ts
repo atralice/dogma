@@ -72,6 +72,16 @@ test('dashboard - Needs you counts the decisions and approvals that wait on this
   // On a branch view the branch's map has D-9-1 too: it shows once, from the inbox.
   const onBranch = buildNeedsYou('antonio', [{ pr: 9, branch: 'b', url: 'u', decisions: [{ ...view('D-9-1', 'antonio'), since: 's' }] }], [view('D-9-1', 'antonio')], []);
   assert.deepEqual([onBranch.count, onBranch.main.length], [1, 0]);
+  assert.deepEqual(needs.handoffs, []);
+});
+
+test('dashboard - an answer posted in AppMap leaves the list of the person and goes to the developer: send to your agent', () => {
+  const posted = { ...view('D-9-1', 'agos'), since: 's', posted: { name: 'Agos', at: '2026-10-05', label: 'Show them' } };
+  const inbox = [{ pr: 9, branch: 'b', url: 'u', decisions: [posted], afterReview: 'PROMPT' }];
+  assert.equal(buildNeedsYou('agos', inbox, [], [], 'antonio').count, 0);
+  const dev = buildNeedsYou('antonio', inbox, [], [], 'antonio');
+  assert.deepEqual(dev.handoffs, [{ pr: 9, url: 'u', branch: 'b', prompt: 'PROMPT', lines: ['Agos answered D-9-1'] }]);
+  assert.equal(dev.count, 1);
 });
 
 test('dashboard - the last visit: a reload is the same visit; a later visit starts from the one before', async () => {

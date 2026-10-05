@@ -8,6 +8,7 @@ import type { ActivityDay, GlanceHistory, GlanceTotals } from '@/lib/glance-hist
 import type { WaitingStripView } from '@/lib/waiting';
 import { WaitingStrip } from './WaitingStrip';
 import { Dashboard } from './Dashboard';
+import type { AnswerAction } from './BranchAnswer';
 import type { DashboardView } from '@/lib/dashboard-service';
 
 interface Props {
@@ -22,6 +23,8 @@ interface Props {
   waiting?: Promise<WaitingStripView | null>;
   /** Needs you and What changed. Left out: none. */
   dashboard?: Promise<DashboardView | null>;
+  /** Posts an answer on a branch (a server action). */
+  answer?: AnswerAction;
 }
 
 /** How one number changed over the map changes: a chart, and the change since the first one. */
@@ -78,7 +81,7 @@ const TOTALS: Array<[keyof GlanceTotals, string]> = [
   ['decisions', 'Decisions'],
 ];
 
-export default function GlanceView({ owner, repo, glance, history, activity, waiting, dashboard }: Props) {
+export default function GlanceView({ owner, repo, glance, history, activity, waiting, dashboard, answer }: Props) {
   const basePath = `/r/${owner}/${repo}`;
 
   return (
@@ -90,7 +93,7 @@ export default function GlanceView({ owner, repo, glance, history, activity, wai
       )}
       {dashboard && (
         <Suspense fallback={<Text as="p" variant="small" tone="faint" style={{ marginBottom: '24px' }}>Loading what needs you…</Text>}>
-          <Dashboard owner={owner} repo={repo} dashboard={dashboard} />
+          <Dashboard owner={owner} repo={repo} dashboard={dashboard} answer={answer} />
         </Suspense>
       )}
 
