@@ -1,5 +1,5 @@
 # The merge gate (spec 5b): no open proposal reaches main. It fails while a decision has `proposed` and no `answer`.
-# It runs once, before the merge: when a person approves a pull request to the default branch (D-40). A push with an
+# It runs once, before the merge: when a person approves a pull request to the default branch (D-72-2). A push with an
 # open proposal is normal work in progress, so pushes do not run it. A stacked pull request runs it after it targets
 # the default branch. To run it again (for example after an answer lands), approve again or use "Run workflow".
 name: Decisions gate
