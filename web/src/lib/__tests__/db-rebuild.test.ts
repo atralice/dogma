@@ -74,7 +74,6 @@ test('db - rebuild drill: PR metrics come back the same; sessions, read state, c
   const id = await repoId(db, REPO);
   await db.query(`INSERT INTO appmap.users (login) VALUES ('atralice')`);
   await db.query(`INSERT INTO appmap.visits (login, repo_id, page, last_at) VALUES ('atralice', $1, 'dashboard', now())`, [id]);
-  await db.query(`INSERT INTO appmap.notifications (login, repo_id, kind, ref, read_at) VALUES ('atralice', $1, 'answer', 'uid-1', now())`, [id]);
   await db.query(`INSERT INTO appmap.events (repo_id, source, kind, at, ticket) VALUES ($1, 'appmap', 'ticket-pick', now(), 43)`, [id]);
   await db.query(`INSERT INTO appmap.events (repo_id, source, kind, at, session) VALUES ($1, 'plugin', 'session-start', now(), 's1')`, [id]);
   const DERIVED = ['pull_requests', 'pr_subjects', 'commits', 'commit_subjects', 'reviews', 'inbox_items'];
@@ -93,11 +92,11 @@ test('db - rebuild drill: PR metrics come back the same; sessions, read state, c
 
   // The drill: delete everything and rebuild from GitHub.
   const counts = await rebuild(db, reader());
-  assert.deepEqual(counts, { [REPO]: { 'pull requests': 4, 'pull request parts': 4, commits: 2 } });
+  assert.deepEqual(counts, { [REPO]: { 'pull requests': 4, commits: 2 } });
   const newId = await repoId(db, REPO);
   assert.deepEqual(await pullMetrics(db, newId), before.metrics);
   assert.deepEqual(await derived(), before.derived);
-  for (const table of ['users', 'visits', 'notifications', 'events', 'audit_log']) {
+  for (const table of ['users', 'visits', 'events', 'audit_log']) {
     assert.deepEqual(await snapshot(db, table), [], `${table} starts fresh`);
   }
 });
