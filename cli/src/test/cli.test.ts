@@ -646,14 +646,14 @@ test('requirements - names only: kinds, fields, credentials and partial values f
   assert.deepEqual(ok.errors, []);
   const { map } = await load(variant(reqs(good)));
   const stripe = map.requirements!.find(r => r.id === 'stripe-key')!;
-  assert.equal(checkPrompt(stripe), 'Check if `STRIPE_SECRET_KEY` is set up on this machine. Use `test -n "$STRIPE_SECRET_KEY" (or find STRIPE_SECRET_KEY in .env.local) and report only present or missing`. Report present, missing, or wrong version. Never print a secret value.');
+  assert.equal(checkPrompt(stripe), 'Check if `STRIPE_SECRET_KEY` is set up on this machine. Use `test -n "$STRIPE_SECRET_KEY"`. If it is not set in the shell, look for STRIPE_SECRET_KEY in .env.local, and report only present or missing. Report present, missing, or wrong version. Never print a secret value.');
   assert.equal(setupPrompt(stripe), 'Set up `STRIPE_SECRET_KEY` on this machine. Follow `Stripe dashboard test keys`. For a secret, ask me to paste the value into `.env.local` myself. Do not read it back, print it, or commit it.');
   const all = checkAllPrompt('atralice/gb', map.requirements!);
-  assert.ok(all.includes('3. node (cli, required, version 22 or later): `node --version`'));
+  assert.ok(all.includes('3. node (cli, required, version 22): Use `node --version`. It needs version 22.'));
   assert.ok(all.includes('No values.'));
   // With no check command, a check only looks: it never follows the setup steps.
   const docker = map.requirements!.find(r => r.id === 'docker')!;
-  assert.ok(checkPrompt(docker).includes('no check command is recorded: look for Docker without installing or changing anything'));
+  assert.ok(checkPrompt(docker).includes('No check command is recorded: look for Docker without installing or changing anything.'));
   assert.ok(!checkPrompt(docker).includes(docker.get));
   assert.deepEqual(requirementGroups(map).map(g => [g.kind, g.items.map(r => r.id)]), [['env', ['stripe-key', 'sentry']], ['database', ['db']], ['cli', ['node']], ['service', ['docker']]]);
 
@@ -678,6 +678,11 @@ test('requirements - names only: kinds, fields, credentials and partial values f
   assert.ok(has(bad.errors, '[requirements[3].engine]: missing: the engine'));
   assert.ok(has(bad.errors, '[requirements[3].tool]: unknown tool "nope"'));
   assert.ok(has(bad.errors, 'looks like a secret value'));
+});
+
+test('requirements - a requirements value that is not a list is an error', async () => {
+  const result = await validate(variant({ '.map/requirements.yaml': 'requirements: { id: node }\n' }));
+  assert.ok(has(result.errors, 'requirements.yaml: requirements must be a list of items'));
 });
 
 test('doctor - checks env names and commands, never values', async () => {

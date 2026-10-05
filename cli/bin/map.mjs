@@ -4926,6 +4926,9 @@ async function loadMap(fs, basePath = "") {
     errors.push(...r.errors);
     raw.push(...r.items);
   }
+  if (requirements.value.requirements !== void 0 && !Array.isArray(requirements.value.requirements)) {
+    errors.push({ file: "requirements.yaml", error: "requirements must be a list of items", fatal: false });
+  }
   for (const r of [control, tools, requirements]) {
     errors.push(...r.errors);
     if (r.file)

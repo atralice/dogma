@@ -43,12 +43,12 @@ test('Control: Setup lists requirements by type, required first, with Check, Set
   await page.getByRole('button', { name: 'Check GITHUB_APP_PRIVATE_KEY' }).click();
   assert.equal(
     await clipboard(),
-    'Check if `GITHUB_APP_PRIVATE_KEY` is set up on this machine. Use `test -n "$GITHUB_APP_PRIVATE_KEY" (or find GITHUB_APP_PRIVATE_KEY in .env.local) and report only present or missing`. Report present, missing, or wrong version. Never print a secret value.'
+    'Check if `GITHUB_APP_PRIVATE_KEY` is set up on this machine. Use `test -n "$GITHUB_APP_PRIVATE_KEY"`. If it is not set in the shell, look for GITHUB_APP_PRIVATE_KEY in .env.local, and report only present or missing. Report present, missing, or wrong version. Never print a secret value.'
   );
   await page.getByRole('button', { name: 'Set up node' }).click();
   assert.ok((await clipboard()).startsWith('Set up `node` on this machine. Follow `Install Node 22 from nodejs.org'));
   await page.getByRole('button', { name: 'Check all' }).click();
   const all = await clipboard();
-  assert.ok(all.includes('Never print a secret value') && all.includes('GITHUB_CLIENT_SECRET') && all.includes('`node --version`'));
+  assert.ok(all.includes('Never print a secret value') && all.includes('GITHUB_CLIENT_SECRET') && all.includes('Use `node --version`. It needs version 22.x.'));
   await page.locator('section[aria-label="Environment variables"]').locator('xpath=..').locator('xpath=..').screenshot({ path: join(outDir, 'control-setup.png') });
 });
