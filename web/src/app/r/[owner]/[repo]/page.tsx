@@ -10,6 +10,7 @@ import { requireUser } from '@/lib/auth';
 import { loadWaitingStrip } from '@/lib/waiting-service';
 import { loadBranchInbox } from '@/lib/inbox-service';
 import { loadDashboard } from '@/lib/dashboard-service';
+import { answerOnBranch } from '@/lib/answer-actions';
 
 export default async function RepoPage({ params }: { params: Promise<{ owner: string; repo: string }> }) {
   const { owner, repo } = await params;
@@ -32,7 +33,7 @@ export default async function RepoPage({ params }: { params: Promise<{ owner: st
   return (
     <div>
       <RepoHeader owner={owner} repo={repo} config={map.config} branch={branchView} />
-      <GlanceView owner={owner} repo={repo} glance={glance} history={history} activity={activity} waiting={waiting} dashboard={dashboard} />
+      <GlanceView owner={owner} repo={repo} glance={glance} history={history} activity={activity} waiting={waiting} dashboard={dashboard} answer={answerOnBranch} />
     </div>
   );
 }

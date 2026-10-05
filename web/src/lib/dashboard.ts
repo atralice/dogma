@@ -92,14 +92,46 @@ export interface NeedsYou {
   main: DecisionView[];
   /** Pull requests that wait for this person's review (the developer only). */
   reviews: WaitingItem[];
+  /** For the developer: answers given in AppMap that wait to go to the agent ("Agos answered D-43-1, send to your agent"). */
+  handoffs: Handoff[];
 }
 
-export function buildNeedsYou(personId: string | undefined, inbox: readonly BranchDecisions[] | null, main: readonly DecisionView[], reviews: readonly WaitingItem[]): NeedsYou {
+export interface Handoff {
+  pr: number;
+  url: string;
+  branch: string;
+  /** "Antonio Tralice answered D-80-1" */
+  lines: string[];
+  prompt: string;
+}
+
+export function buildNeedsYou(
+  personId: string | undefined,
+  inbox: readonly BranchDecisions[] | null,
+  main: readonly DecisionView[],
+  reviews: readonly WaitingItem[],
+  developerId?: string,
+): NeedsYou {
   const mine = (d: DecisionView) => !!personId && d.assignee?.id === personId;
-  const branches = (inbox ?? []).map((g) => ({ ...g, decisions: g.decisions.filter(mine) })).filter((g) => g.decisions.length > 0);
+  // An answer that AppMap posted no longer waits on the person: it waits on the agent.
+  const branches = (inbox ?? []).map((g) => ({ ...g, decisions: g.decisions.filter((d) => mine(d) && !d.posted) })).filter((g) => g.decisions.length > 0);
   const onMain = main.filter((d) => d.state !== 'answered' && mine(d));
   const prs = reviews.filter((r) => r.kind === 'review');
-  return { count: branches.reduce((n, g) => n + g.decisions.length, 0) + onMain.length + prs.length, branches, main: onMain, reviews: prs };
+  const handoffs: Handoff[] =
+    personId && personId === developerId
+      ? (inbox ?? []).flatMap((g) =>
+          g.afterReview
+            ? [{ pr: g.pr, url: g.url, branch: g.branch, prompt: g.afterReview, lines: g.decisions.flatMap((d) => (d.posted ? [`${d.posted.name} answered ${d.id}`] : [])) }]
+            : [],
+        )
+      : [];
+  return {
+    count: branches.reduce((n, g) => n + g.decisions.length, 0) + onMain.length + prs.length + handoffs.length,
+    branches,
+    main: onMain,
+    reviews: prs,
+    handoffs,
+  };
 }
 
 /** One GraphQL query for the text of each change: titles and descriptions of pull requests, messages of commits. */

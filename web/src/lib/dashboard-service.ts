@@ -68,5 +68,5 @@ export async function loadDashboard(
       return null;
     }),
   ]);
-  return { needsYou: buildNeedsYou(personId, branches, buildDecisionsView(map).all, strip?.items ?? []), whatChanged: changed };
+  return { needsYou: buildNeedsYou(personId, branches, buildDecisionsView(map).all, strip?.items ?? [], map.control.developer), whatChanged: changed };
 }
