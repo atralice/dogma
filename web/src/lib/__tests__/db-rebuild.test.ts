@@ -69,6 +69,8 @@ test('db - a pull request row keeps flags and numbers, not its description', () 
   assert.equal(row.hasProof, true);
   assert.equal(row.hasSummary, true);
   assert.ok(!JSON.stringify(row).includes('plain words'));
+  // A description that only names the markers in its text has no proof.
+  assert.equal(pullRow(pull(7, { body: `It adds \`${PROOF_START}\` blocks.` }), REPO).hasProof, false);
   assert.deepEqual(closingIssues('Fixes https://github.com/atralice/appmap/issues/7, closes other/repo#9 and Resolves: #12', REPO), [7, 12]);
 });
 

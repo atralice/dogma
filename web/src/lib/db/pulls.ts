@@ -41,6 +41,9 @@ export function closingIssues(body: string, fullName: string): number[] {
   return [...found];
 }
 
+/** True when `marker` is on a line of its own: a description can name the markers in its text. */
+const hasBlock = (body: string, marker: string) => body.split(/\r?\n/).some((l) => l.trim() === marker);
+
 export function pullRow(p: GitHubPull, fullName: string): PullRow {
   const body = p.body ?? '';
   return {
@@ -55,8 +58,8 @@ export function pullRow(p: GitHubPull, fullName: string): PullRow {
     closedAt: p.closed_at,
     mergedAt: p.merged_at,
     closes: closingIssues(body, fullName),
-    hasProof: body.includes(PROOF_START),
-    hasSummary: body.includes(SUMMARY_START),
+    hasProof: hasBlock(body, PROOF_START),
+    hasSummary: hasBlock(body, SUMMARY_START),
   };
 }
 
