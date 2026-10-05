@@ -45,8 +45,8 @@ test('e2e dashboard - totals, gaps, coverage by surface and zone, files and feat
     { id: 'admin', title: 'Admin', features: 0, covered: 0, critical: true },
   ]);
   assert.deepStrictEqual(d.tests, [
-    { file: 'e2e/roster.spec.ts', features: [{ id: 'roster', title: 'Roster' }] },
-    { file: 'e2e/trainer.spec.ts', features: [{ id: 'payments', title: 'Payments' }, { id: 'roster', title: 'Roster' }] },
+    { file: 'e2e/roster.spec.ts', features: [{ id: 'roster', title: 'Roster' }], flows: [] },
+    { file: 'e2e/trainer.spec.ts', features: [{ id: 'payments', title: 'Payments' }, { id: 'roster', title: 'Roster' }], flows: [] },
   ]);
   // Critical with none first, then the rest with none, then the covered ones; by title in each group.
   // Payments is critical only through zone billing: not its own gap.
@@ -68,4 +68,27 @@ test('e2e dashboard - a gap needs its own mark; a hidden part is never a gap', (
   assert.equal(notes.gap, false, 'not a gap of its own: the table and its tab agree');
   assert.equal(buildE2ETabView(marked, 'feature:notes')!.e2e.gap, false);
   assert.equal(buildE2ETabView(marked, 'feature:old'), null);
+});
+
+test('e2e dashboard - flows: coverage by flow; a flow test covers each step and is listed with its flow (D-25)', () => {
+  const withFlow: AppMap = {
+    ...map,
+    flows: files('flows', [
+      { id: 'month-end', title: 'Month end', what: 'Bill and take notes.', steps: [{ feature: 'invoices' }, { feature: 'notes' }, { feature: 'old' }], tests: ['e2e/month-end.spec.ts'] },
+      { id: 'quiet', title: 'Quiet', what: 'No tests.', steps: [{ feature: 'notes' }] },
+    ]),
+  };
+  const d = buildE2EDashboard(withFlow);
+  assert.equal(d.covered, 4, 'invoices and notes are covered through the flow');
+  assert.deepStrictEqual(d.flows, [
+    { id: 'month-end', title: 'Month end', features: 2, covered: 2, critical: false, flowTests: ['e2e/month-end.spec.ts'] },
+    { id: 'quiet', title: 'Quiet', features: 1, covered: 1, critical: false, flowTests: [] },
+  ]);
+  assert.deepStrictEqual(d.tests.find(t => t.file === 'e2e/month-end.spec.ts'), {
+    file: 'e2e/month-end.spec.ts',
+    features: [{ id: 'invoices', title: 'Invoices' }, { id: 'notes', title: 'Notes' }],
+    flows: [{ id: 'month-end', title: 'Month end' }],
+  });
+  assert.deepStrictEqual(d.gaps.map(g => g.subject), ['zone:admin'], 'invoices is no longer a gap');
+  assert.deepStrictEqual(d.zones.find(z => z.id === 'billing'), { id: 'billing', title: 'Billing', features: 2, covered: 2, critical: true });
 });

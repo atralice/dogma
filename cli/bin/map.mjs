@@ -5087,20 +5087,42 @@ function isPresent(map2, subject) {
     return presentSurfaces(map2).has(id);
   return kind === "zone" && map2.zones.some((z) => z.data.id === id);
 }
-var testsOf = (f) => Array.isArray(f.tests) ? f.tests.filter((t) => typeof t === "string") : [];
+var testsOf = (x) => Array.isArray(x.tests) ? x.tests.filter((t) => typeof t === "string") : [];
+var testedCache = /* @__PURE__ */ new WeakMap();
+function testedFlows(map2) {
+  let tested = testedCache.get(map2);
+  if (!tested) {
+    tested = flowsOf(map2).map((flow) => ({ id: flow.id, tests: testsOf(flow), steps: new Set(flowFeatures(map2, flow).map((s) => s.feature.id)) })).filter((f) => f.tests.length > 0);
+    testedCache.set(map2, tested);
+  }
+  return tested;
+}
 function coverageFor(map2, subject) {
   const [kind, id] = subject.split(":", 2);
   const features = kind === "feature" ? presentFeatures(map2).filter((f) => f.id === id) : kind === "surface" ? presentFeatures(map2).filter((f) => f.surface === id) : kind === "zone" ? presentFeatures(map2).filter((f) => f.zones?.includes(id)) : kind === "flow" ? scopeFeatures(map2, subject) : [];
-  const tests = [...new Set(features.flatMap(testsOf))];
-  return { tests, features: features.length, covered: features.filter((f) => testsOf(f).length > 0).length };
+  const tested = testedFlows(map2);
+  const inFlow = (f) => tested.some((t) => t.steps.has(f.id));
+  const flows = tested.filter((t) => kind === "flow" && t.id === id || features.some((f) => t.steps.has(f.id)));
+  const tests = [.../* @__PURE__ */ new Set([...features.flatMap(testsOf), ...flows.flatMap((t) => t.tests)])];
+  return {
+    tests,
+    features: features.length,
+    covered: features.filter((f) => testsOf(f).length > 0 || inFlow(f)).length,
+    flows: flows.map((t) => ({ id: t.id, tests: t.tests }))
+  };
 }
 var isCovered = (c) => c.covered > 0;
 function coverageLine(c, kind) {
-  if (kind === "feature")
-    return c.tests.length ? c.tests.join(", ") : "none";
+  const fromFlows = (t) => c.flows.filter((f) => f.tests.includes(t)).map((f) => f.id);
+  if (kind === "feature") {
+    if (!c.tests.length)
+      return "none";
+    return c.tests.map((t) => fromFlows(t).length ? `${t} (flow ${fromFlows(t).join(", ")})` : t).join(", ");
+  }
+  const flowTests = c.flows.length ? `; flow tests: ${c.flows.map((f) => `${f.tests.join(", ")} (${f.id})`).join("; ")}` : "";
   if (c.features === 0)
-    return "none (no features)";
-  return c.covered ? `${c.covered} of ${c.features} features` : `none (0 of ${c.features} features)`;
+    return `none (no features)${flowTests}`;
+  return (c.covered ? `${c.covered} of ${c.features} features` : `none (0 of ${c.features} features)`) + flowTests;
 }
 function isGap(map2, subject) {
   return (map2.control.critical ?? []).some((m) => m?.subject === subject) && isPresent(map2, subject) && !isCovered(coverageFor(map2, subject));
@@ -5398,7 +5420,7 @@ var FIELDS = {
   surfaces: ["id", "title", "what", "reach", "entry", "appears_in", "audiences", "owners", "deprecated"],
   features: ["id", "surface", "title", "what", "reach", "entry", "zones", "tests", "appears_in", "audiences", "owners", "deprecated"],
   zones: ["id", "title", "paths", "deps", "owners"],
-  flows: ["id", "title", "what", "reach", "steps", "owners", "deprecated"],
+  flows: ["id", "title", "what", "reach", "steps", "tests", "owners", "deprecated"],
   decisions: ["uid", "id", "title", "question", "scope", "assignee", "answer", "proposed", "supersedes", "follow_up"]
 };
 var V3_HINTS = {
@@ -5653,6 +5675,7 @@ function validate(map2, options = {}) {
         seen.add(id);
       });
     }
+    checkPaths(file, "tests", flow.tests, false);
     checkOwners(file, flow.owners);
     checkSte(file, "what", flow.what);
     checkSte(file, "reach", flow.reach);
@@ -5794,7 +5817,7 @@ function validate(map2, options = {}) {
       if (!Array.isArray(owners2) || owners2.length === 0)
         warn("control.yaml", field, `"${m.subject}" is critical but has no owner yet`);
       if (isGap(map2, m.subject))
-        warn("control.yaml", field, `"${m.subject}" is critical but has no e2e tests (list them in a feature's tests)`);
+        warn("control.yaml", field, `"${m.subject}" is critical but has no e2e tests (list them in the tests of a feature, or of a flow it is a step of)`);
     }
     if (!DECIDERS.includes(m?.decides))
       err("control.yaml", `${field}.decides`, `expected one of: ${DECIDERS.join(", ")}`);
@@ -6109,15 +6132,17 @@ function formatIndex(map2, idx) {
     lines.push(`- ${zone.id}: ${zone.title}${mark(critical)} (${zone.paths.join(", ")})`);
   if (idx.flows.length) {
     lines.push("", "## Flows", "Paths a user follows to a goal. Run `map pack flow:<id>` for one flow.");
-    for (const { flow, critical, steps } of idx.flows)
-      lines.push(`- ${flow.id}: ${flow.title}${mark(critical)}. Steps: ${steps.join(", ") || "none"}`);
+    for (const { flow, critical, steps } of idx.flows) {
+      const tests = Array.isArray(flow.tests) && flow.tests.length ? `. E2E tests: ${flow.tests.join(", ")}` : "";
+      lines.push(`- ${flow.id}: ${flow.title}${mark(critical)}. Steps: ${steps.join(", ") || "none"}${tests}`);
+    }
   }
   lines.push("", ...alwaysAskSection(map2, idx.alwaysAsk));
   if (idx.missingTools.length)
     lines.push("", `Missing tools: ${idx.missingTools.map((t) => t.name).join(", ")}`);
   lines.push("", `Decisions recorded: ${idx.decisionCount}`);
   const c = idx.coverage;
-  lines.push(`E2E tests: ${c.covered} of ${c.features} features list e2e tests.`);
+  lines.push(`E2E tests: ${c.covered} of ${c.features} features have e2e tests (their own, or a flow's).`);
   if (c.gaps.length)
     lines.push(`Critical, with no e2e tests: ${c.gaps.join(", ")}`);
   return lines.join("\n");

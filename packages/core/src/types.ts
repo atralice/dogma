@@ -99,6 +99,8 @@ export interface Flow {
   reach?: string;
   /** Features in the order a user meets them. */
   steps: FlowStep[];
+  /** Repo-relative e2e test files that walk the flow. They check each feature in it (D-25). Each must exist. */
+  tests?: string[];
   owners?: string[];
   /** Being phased out. Hidden from views, kept for agents. */
   deprecated?: boolean;

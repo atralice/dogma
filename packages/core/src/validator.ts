@@ -24,7 +24,7 @@ const FIELDS: Record<string, readonly string[]> = {
   surfaces: ['id', 'title', 'what', 'reach', 'entry', 'appears_in', 'audiences', 'owners', 'deprecated'],
   features: ['id', 'surface', 'title', 'what', 'reach', 'entry', 'zones', 'tests', 'appears_in', 'audiences', 'owners', 'deprecated'],
   zones: ['id', 'title', 'paths', 'deps', 'owners'],
-  flows: ['id', 'title', 'what', 'reach', 'steps', 'owners', 'deprecated'],
+  flows: ['id', 'title', 'what', 'reach', 'steps', 'tests', 'owners', 'deprecated'],
   decisions: ['uid', 'id', 'title', 'question', 'scope', 'assignee', 'answer', 'proposed', 'supersedes', 'follow_up'],
 };
 const V3_HINTS: Record<string, string> = {
@@ -234,6 +234,7 @@ export function validate(map: AppMap, options: ValidateOptions = {}): Validation
         seen.add(id);
       });
     }
+    checkPaths(file, 'tests', flow.tests, false);
     checkOwners(file, flow.owners);
     checkSte(file, 'what', flow.what);
     checkSte(file, 'reach', flow.reach);
@@ -351,7 +352,7 @@ export function validate(map: AppMap, options: ValidateOptions = {}): Validation
       // No owner is normal, except in a critical area: the spec lists it as a risk.
       const owners = ownersOf(m.subject);
       if (!Array.isArray(owners) || owners.length === 0) warn('control.yaml', field, `"${m.subject}" is critical but has no owner yet`);
-      if (isGap(map, m.subject)) warn('control.yaml', field, `"${m.subject}" is critical but has no e2e tests (list them in a feature's tests)`);
+      if (isGap(map, m.subject)) warn('control.yaml', field, `"${m.subject}" is critical but has no e2e tests (list them in the tests of a feature, or of a flow it is a step of)`);
     }
     if (!DECIDERS.includes(m?.decides)) err('control.yaml', `${field}.decides`, `expected one of: ${DECIDERS.join(', ')}`);
     if (m?.decides === 'stakeholder' && !control.stakeholder) err('control.yaml', `${field}.decides`, 'no stakeholder recorded in control.yaml');

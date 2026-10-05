@@ -32,7 +32,7 @@ test('Map page: the summary shows e2e coverage, and a feature shows its e2e test
   await page.getByRole('heading', { name: 'Map', level: 1 }).waitFor();
   const summary = page.locator('aside');
   assert.match(await summary.innerText(), /E2E TESTS|E2E tests/i);
-  assert.match(await summary.innerText(), /\d+ of \d+ features list e2e tests\./);
+  assert.match(await summary.innerText(), /\d+ of \d+ features have e2e tests\./);
   await shot('map-1-summary');
 
   await page.getByRole('button', { name: /^Feature Map Page/ }).click();

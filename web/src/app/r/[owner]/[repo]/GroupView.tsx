@@ -3,6 +3,7 @@
 import Link from 'next/link';
 import { Panel, PanelBody, PanelHeader, Text, CriticalMark, DataTable, KeyValue, OwnerList, TextLink, Tag, type Column, type KeyValueItem, Breadcrumb } from '@appmap/ui';
 import type { FeatureGroupings, FlowView as FlowViewModel, GroupFeature, RoleView as RoleViewModel } from '@/lib/flows';
+import { E2ETabs } from './E2ETabs';
 
 // Flow and role pages: a grouping of features, with links to each feature and to the other groupings.
 
@@ -46,7 +47,7 @@ function Features({ basePath, title, rows, caption, steps }: { basePath: string;
   );
 }
 
-function Shell({ basePath, appName, crumb, title, what, details, children }: { basePath: string; appName: string; crumb: string; title: string; what?: string; details: KeyValueItem[]; children: React.ReactNode }) {
+function Shell({ basePath, appName, crumb, title, what, tabs, details, children }: { basePath: string; appName: string; crumb: string; title: string; what?: string; tabs?: React.ReactNode; details: KeyValueItem[]; children: React.ReactNode }) {
   return (
     <main style={{ maxWidth: '1200px', margin: '0 auto', padding: '32px 24px' }}>
       <Breadcrumb linkAs={Link} style={{ marginBottom: '16px' }} items={[{ label: appName, href: basePath }, { label: crumb, href: `${basePath}/map` }, { label: title }]} />
@@ -54,6 +55,7 @@ function Shell({ basePath, appName, crumb, title, what, details, children }: { b
         <Text as="h1" variant="title" style={{ marginBottom: '8px' }}>{title}</Text>
         {what && <Text as="p" tone="muted" style={{ fontSize: '16px' }}>{what}</Text>}
       </div>
+      {tabs}
       <Panel style={{ marginBottom: '24px' }}>
         <PanelHeader title="Details" />
         <PanelBody><KeyValue items={details} /></PanelBody>
@@ -75,7 +77,15 @@ export function FlowView({ owner, repo, flow, appName }: { owner: string; repo: 
     { term: 'Owners', value: <OwnerList people={flow.owners} showRoles /> },
   ];
   return (
-    <Shell basePath={basePath} appName={appName || `${owner}/${repo}`} crumb="Flows" title={flow.title} what={flow.what} details={details}>
+    <Shell
+      basePath={basePath}
+      appName={appName || `${owner}/${repo}`}
+      crumb="Flows"
+      title={flow.title}
+      what={flow.what}
+      tabs={<E2ETabs basePath={basePath} kind="flow" id={flow.id} current="overview" />}
+      details={details}
+    >
       <Features basePath={basePath} title="Steps" caption={`${flow.title} steps`} rows={flow.steps} steps />
     </Shell>
   );

@@ -66,7 +66,7 @@ Owners are people, not GitHub handles, and never come from CODEOWNERS.
 | `reach` | yes, unless deprecated | "Trainer app, open a client, then Programs." |
 | `entry` | yes, unless deprecated | Repo-relative files or directories, not globs. Each must exist, or it is drift. Brackets such as `[owner]` are fine. |
 | `zones` | no | Zone ids. |
-| `tests` | no | Repo-relative e2e test files that check the feature, not globs. Each must exist, or it is drift. A surface or zone is covered when at least one of its features lists tests. AppMap does not run the tests. |
+| `tests` | no | Repo-relative e2e test files that check the feature, not globs. Each must exist, or it is drift. A feature is also covered when a flow it is a step of lists tests (D-25). A surface or zone is covered when at least one of its features is. AppMap does not run the tests. |
 | `appears_in` | no | App ids. Without it, the feature uses its surface's. |
 | `audiences` | no | Audience ids. Without it, the feature uses its surface's. |
 | `owners` | no | Person ids. |
@@ -81,6 +81,7 @@ A path a user follows to complete a goal, for example onboarding. A flow is an o
 | `id`, `title`, `what` | yes | |
 | `reach` | no | How a user starts the flow. |
 | `steps` | yes | `[{feature, optional?}]`, in the order a user meets them. Each `feature` must exist. `optional: true` marks a step a user can skip. A deprecated feature is a warning; the views skip it. |
+| `tests` | no | Repo-relative e2e test files that walk the flow, not globs. Each must exist, or it is drift. They check each feature in the flow, so each step counts as covered (D-25). A feature can also list its own tests. |
 | `owners` | no | Person ids. |
 | `deprecated` | no | `true` hides it from views. |
 
@@ -94,9 +95,10 @@ steps:
   - feature: session-auth
   - { feature: program-follow, optional: true }
   - feature: workout-day
+tests: [e2e/onboarding.spec.ts]
 ```
 
-Flows are part of the core schema (D-30). `loadMap` loads them like the other kinds, and `map validate` checks them: the required fields, the id and the file name, each step names a feature, the owners, credentials, and STE. A feature listed twice in one flow is a warning; the views show it once, at its first step. A step on a deprecated feature is a warning, and the views skip it.
+Flows are part of the core schema (D-30). `loadMap` loads them like the other kinds, and `map validate` checks them: the required fields, the id and the file name, each step names a feature, the test files exist, the owners, credentials, and STE. A feature listed twice in one flow is a warning; the views show it once, at its first step. A step on a deprecated feature is a warning, and the views skip it.
 
 - `map pack flow:<id>` (or a bare id that is not a feature, surface or zone) prints the flow: its steps in order, the owners, control, e2e tests and decisions. A feature pack lists the flows of the feature, with its step.
 - `map pack` with no target lists the present flows and their steps.

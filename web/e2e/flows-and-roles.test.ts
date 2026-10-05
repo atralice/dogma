@@ -6,7 +6,7 @@ import { chromium, type Browser, type Page } from 'playwright';
 import { servePreview } from '../scripts/preview/serve';
 
 // E2E: flows and roles (#42) in the local preview, rendered from this repo's .map/: the Flows view of the Map,
-// a flow page with its steps in order, and the links from a feature to its flows and roles and back.
+// a flow page with its steps in order, its E2E tests tab, and the links from a feature to its flows and roles and back.
 // Run `npm run test:e2e --workspace=@appmap/web`. Step screenshots go to web/.e2e (E2E_OUTPUT to change it).
 const outDir = process.env.E2E_OUTPUT || join(resolve(__dirname, '..'), '.e2e');
 let preview: Awaited<ReturnType<typeof servePreview>>;
@@ -67,4 +67,24 @@ test('A feature links to its flows and roles, and a role page lists its features
   assert.ok(features.includes('Map Validate') && features.includes('Map Page'));
   assert.match(await page.locator('main').innerText(), /Onboarding/);
   await shot('flows-4-role');
+});
+
+test('A flow has an E2E tests tab: the flow test checks each step; the dashboard lists coverage by flow (D-25)', async () => {
+  await open('fl/e2e-review/');
+  await page.getByRole('navigation', { name: 'Flow' }).getByRole('link', { name: 'E2E tests' }).click();
+  await page.waitForURL(/\/fl\/e2e-review\/e2e\/?$/);
+  const main = page.locator('main');
+  assert.match(await main.innerText(), /3 of 3 features have e2e tests/);
+  const files = await page.getByRole('list', { name: 'Test files' }).innerText();
+  assert.ok(files.includes('web/e2e/map-and-control.test.ts'));
+  assert.match(files, /Listed by flow E2E review/);
+  const steps = await page.getByRole('table', { name: 'E2E tests by feature in this flow' }).innerText();
+  assert.ok(steps.indexOf('Map Page') < steps.indexOf('Control Page') && steps.indexOf('Control Page') < steps.indexOf('E2E Dashboard'), 'steps in order');
+  await shot('flows-5-flow-e2e');
+
+  await open('control/e2e/');
+  const byFlow = await page.getByRole('table', { name: 'E2E coverage by flow' }).innerText();
+  assert.match(byFlow, /E2E review[\s\S]*3 of 3[\s\S]*web\/e2e\/map-and-control\.test\.ts/);
+  await page.getByRole('table', { name: 'E2E coverage by flow' }).getByRole('link', { name: 'E2E review' }).click();
+  await page.waitForURL(/\/fl\/e2e-review\/e2e\/?$/);
 });

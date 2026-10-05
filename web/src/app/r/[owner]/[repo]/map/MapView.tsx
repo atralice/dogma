@@ -159,7 +159,7 @@ function SummaryPanel({ graph, basePath, onSelect, onAdd }: { graph: MapGraph; b
           <div>
             <Text variant="label" as="p" style={{ marginBottom: '8px' }}>E2E tests</Text>
             <Text as="p" tone="muted" style={{ marginBottom: '8px' }}>
-              {s.e2e.covered} of {s.e2e.features} features list e2e tests.
+              {s.e2e.covered} of {s.e2e.features} features have e2e tests.
             </Text>
             <TextLink as={Link} href={`${basePath}/control/e2e`}>
               {s.e2e.gaps.length ? `${s.e2e.gaps.length} critical with no e2e tests →` : 'E2E tests →'}

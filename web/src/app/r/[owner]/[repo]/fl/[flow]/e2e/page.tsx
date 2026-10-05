@@ -1,0 +1,28 @@
+import { notFound } from 'next/navigation';
+import { loadRepoView } from '@/lib/repo-view';
+import { mapStatus } from '@/lib/map-status';
+import { buildE2ETabView } from '@/lib/e2e-dashboard';
+import { RepoHeader } from '../../../RepoHeader';
+import { MapStatusScreen } from '../../../MapStatusScreen';
+import E2ETab from '../../../E2ETab';
+
+export default async function FlowE2EPage({ params }: { params: Promise<{ owner: string; repo: string; flow: string }> }) {
+  const { owner, repo, flow: id } = await params;
+  const { map, branchView } = await loadRepoView(owner, repo);
+
+  const status = mapStatus(map);
+  if (status.kind !== 'ok') {
+    return <MapStatusScreen owner={owner} repo={repo} status={status} config={map.config} branch={branchView} />;
+  }
+
+  // Hidden when it is deprecated, or unknown.
+  const view = buildE2ETabView(map, `flow:${id}`);
+  if (!view) return notFound();
+
+  return (
+    <div>
+      <RepoHeader owner={owner} repo={repo} config={map.config} branch={branchView} />
+      <E2ETab owner={owner} repo={repo} view={view} appName={map.config.name} />
+    </div>
+  );
+}

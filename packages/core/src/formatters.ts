@@ -129,13 +129,16 @@ export function formatIndex(map: AppMap, idx: MapIndex): string {
   for (const { zone, critical } of idx.zones) lines.push(`- ${zone.id}: ${zone.title}${mark(critical)} (${zone.paths.join(', ')})`);
   if (idx.flows.length) {
     lines.push('', '## Flows', 'Paths a user follows to a goal. Run `map pack flow:<id>` for one flow.');
-    for (const { flow, critical, steps } of idx.flows) lines.push(`- ${flow.id}: ${flow.title}${mark(critical)}. Steps: ${steps.join(', ') || 'none'}`);
+    for (const { flow, critical, steps } of idx.flows) {
+      const tests = Array.isArray(flow.tests) && flow.tests.length ? `. E2E tests: ${flow.tests.join(', ')}` : '';
+      lines.push(`- ${flow.id}: ${flow.title}${mark(critical)}. Steps: ${steps.join(', ') || 'none'}${tests}`);
+    }
   }
   lines.push('', ...alwaysAskSection(map, idx.alwaysAsk));
   if (idx.missingTools.length) lines.push('', `Missing tools: ${idx.missingTools.map(t => t.name).join(', ')}`);
   lines.push('', `Decisions recorded: ${idx.decisionCount}`);
   const c = idx.coverage;
-  lines.push(`E2E tests: ${c.covered} of ${c.features} features list e2e tests.`);
+  lines.push(`E2E tests: ${c.covered} of ${c.features} features have e2e tests (their own, or a flow's).`);
   if (c.gaps.length) lines.push(`Critical, with no e2e tests: ${c.gaps.join(', ')}`);
   return lines.join('\n');
 }
