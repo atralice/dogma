@@ -84,14 +84,26 @@ export async function dropAll(db: Db): Promise<void> {
   await db.exec('DROP SCHEMA IF EXISTS appmap CASCADE');
 }
 
+/** Deletes the rows of these repos only: every per-repo table deletes with its repo row. Other repos keep theirs. */
+export async function dropRepos(db: Db, repos: readonly string[]): Promise<void> {
+  await db.query('DELETE FROM appmap.repos WHERE full_name = ANY($1)', [repos.map((r) => r.toLowerCase())]);
+}
+
 /**
- * Deletes the database and rebuilds it from GitHub: `repos` (default: every repo the App is installed on).
+ * Rebuilds from GitHub. With no `repos`, it deletes the whole database and rebuilds every repo the App is installed on.
+ * With `repos`, it deletes and rebuilds those repos only: the data of other repos, and the people who signed in, stay.
  * Returns the row counts of each step for each repo.
  */
 export async function rebuild(db: Db, github: GitHubReader, repos?: readonly string[], steps: readonly RebuildStep[] = REBUILD_STEPS): Promise<Record<string, Record<string, number>>> {
-  const list = repos?.length ? [...repos] : await github.repos();
-  await dropAll(db);
-  await migrate(db);
+  const named = !!repos?.length;
+  const list = named ? [...repos!] : await github.repos();
+  if (named) {
+    await migrate(db);
+    await dropRepos(db, list);
+  } else {
+    await dropAll(db);
+    await migrate(db);
+  }
   const out: Record<string, Record<string, number>> = {};
   for (const fullName of list) out[fullName.toLowerCase()] = await syncRepo(db, github, fullName, steps);
   return out;
