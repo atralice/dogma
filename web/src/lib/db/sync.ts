@@ -1,6 +1,7 @@
 import { createHmac, timingSafeEqual } from 'crypto';
 import { checkFiles, type AppMap } from '@appmap/core';
 import { repoId, type Db } from './db';
+import { indexInbox } from './inbox';
 import { pullRow, upsertPull, type GitHubPull } from './pulls';
 import type { GitHubReader } from './rebuild';
 
@@ -35,11 +36,15 @@ async function setSubjects(db: Db, table: 'pr_subjects' | 'commit_subjects', key
   }
 }
 
-/** The pull request row and the parts and zones it touches, read from its files at its head commit. */
+/**
+ * The pull request row, the parts and zones it touches, and its pending decisions (the inbox), all read from its files
+ * at its head commit.
+ */
 export async function indexPull(db: Db, github: GitHubReader, repo: { id: number; fullName: string }, p: GitHubPull): Promise<void> {
   await upsertPull(db, repo.id, pullRow(p, repo.fullName));
   const [files, map] = await Promise.all([github.pullFiles(repo.fullName, p.number), github.mapAt(repo.fullName, p.head.sha)]);
   await setSubjects(db, 'pr_subjects', 'pr', repo.id, p.number, changeSubjects(map, files));
+  await indexInbox(db, repo.id, p, files, map);
 }
 
 export interface CommitInfo {

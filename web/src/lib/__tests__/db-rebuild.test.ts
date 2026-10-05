@@ -45,7 +45,7 @@ test('db - every text column holds an id, never text from the code (spec 4d)', a
   // A new text column must be an id: a login, a branch name, a sha, a uid, a map id or a short code. Add it here only then.
   const IDS = new Set([
     'full_name', 'login', 'page', 'kind', 'ref', 'source', 'actor', 'sha', 'session', 'delivery', 'state', 'author',
-    'head_ref', 'head_sha', 'base_ref', 'action', 'id', 'subject',
+    'head_ref', 'head_sha', 'base_ref', 'action', 'id', 'subject', 'uid', 'decision_id', 'branch', 'assignee',
   ]);
   const { rows } = await db.query<{ table_name: string; column_name: string }>(
     `SELECT table_name, column_name FROM information_schema.columns WHERE table_schema = 'appmap' AND data_type IN ('text', 'character varying', 'json', 'jsonb', 'ARRAY')`,
@@ -75,7 +75,7 @@ test('db - rebuild drill: PR metrics come back the same; sessions, read state, c
   await db.query(`INSERT INTO appmap.notifications (login, repo_id, kind, ref, read_at) VALUES ('atralice', $1, 'answer', 'uid-1', now())`, [id]);
   await db.query(`INSERT INTO appmap.events (repo_id, source, kind, at, ticket) VALUES ($1, 'appmap', 'ticket-pick', now(), 43)`, [id]);
   await db.query(`INSERT INTO appmap.events (repo_id, source, kind, at, session) VALUES ($1, 'plugin', 'session-start', now(), 's1')`, [id]);
-  const DERIVED = ['pull_requests', 'pr_subjects', 'commits', 'commit_subjects', 'reviews'];
+  const DERIVED = ['pull_requests', 'pr_subjects', 'commits', 'commit_subjects', 'reviews', 'inbox_items'];
   const derived = async () => Object.fromEntries(await Promise.all(DERIVED.map(async (t) => [t, (await snapshot(db, t)).map(({ repo_id, ...r }) => r)])));
   const before = { metrics: await pullMetrics(db, id), derived: await derived() };
   assert.deepEqual(before.derived.pr_subjects.filter((r: any) => r.pr === 1).map((r: any) => r.subject), ['feature:database', 'surface:mission-control', 'zone:web']);

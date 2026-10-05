@@ -148,6 +148,26 @@ export const MIGRATIONS: readonly Migration[] = [
       );
     `,
   },
+  {
+    id: '003_decisions_inbox',
+    sql: `
+      -- The decisions inbox (spec 5g): each decision that an open pull request adds or changes and that has no answer
+      -- (D-21), by uid. The text stays in the decision file on the branch. A row goes when the decision gets an answer
+      -- on the branch, or when the pull request merges or closes: the item resolves.
+      CREATE TABLE IF NOT EXISTS appmap.inbox_items (
+        repo_id int NOT NULL REFERENCES appmap.repos(id) ON DELETE CASCADE,
+        pr int NOT NULL,
+        uid text NOT NULL,
+        decision_id text NOT NULL,
+        branch text NOT NULL,
+        head_sha text NOT NULL,
+        -- The person who answers it (a person id from the map), and since when it waits: its proposal date, else the PR's.
+        assignee text,
+        since timestamptz NOT NULL,
+        PRIMARY KEY (repo_id, pr, uid)
+      );
+    `,
+  },
 ];
 
 // Any number that is the same in every process: two processes that migrate at once take turns.

@@ -9,6 +9,8 @@ import { buildEditPrompt, claudeCliLink, claudeDesktopLink, CLI_PROMPT_LIMIT, DE
 import { usePendingEdits } from '../usePendingEdits';
 import { PendingChanges } from '../map/MapEdits';
 import { DecisionItem, type AnswerHandler } from '../DecisionItem';
+import { BranchInbox } from './BranchInbox';
+import type { BranchDecisions } from '@/lib/branch-inbox';
 
 interface Props {
   owner: string;
@@ -16,6 +18,8 @@ interface Props {
   decisions: DecisionsViewModel;
   actor: EditActor | null;
   today: string;
+  /** The decisions inbox across open branches. Null: no database. Left out (the local preview): no panel. */
+  inbox?: BranchDecisions[] | null;
 }
 
 const VIEW_IDS = MAP_VIEWS.map((v) => v.id);
@@ -41,7 +45,7 @@ function DecideWithAgent({ repo, prompt, count }: { repo: string; prompt: string
   );
 }
 
-export default function DecisionsView({ owner, repo, decisions, actor, today }: Props) {
+export default function DecisionsView({ owner, repo, decisions, actor, today, inbox }: Props) {
   const [view, setView] = useState<MapViewKind>('surfaces');
   const byUid = new Map(decisions.all.map((d) => [d.uid, d]));
   // An answer leaves the draft when the map shows it: the question is answered, or the old answer was replaced.
@@ -79,6 +83,7 @@ export default function DecisionsView({ owner, repo, decisions, actor, today }: 
 
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '24px', alignItems: 'flex-start' }}>
         <div style={{ flex: '1 1 600px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: '24px' }}>
+          {inbox !== undefined && <BranchInbox owner={owner} repo={repo} inbox={inbox} personId={actor?.personId} />}
           {mine.length > 0 && (
             <Panel>
               <PanelHeader title="Waiting for you" meta={mine.length} />

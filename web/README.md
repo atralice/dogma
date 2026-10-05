@@ -184,6 +184,10 @@ Postgres, one per deployment (spec 4d). It holds **IDs, counts and times only**:
 |---|---|---|
 | Repos | `repos` | back |
 | Pull requests: state, times, the issues each closes, whether it has a proof and a plain summary | `pull_requests` | back, the same |
+| Default-branch commits and the PR that brought each (none: outside the proof loop) | `commits` | back (the last 90 days) |
+| Parts and zones each PR and each commit outside the proof loop touched, as map ids | `pr_subjects`, `commit_subjects` | back |
+| Reviews: who, when, the state | `reviews` | back |
+| Decisions inbox: the pending decisions of each open PR, by uid (D-21) | `inbox_items` | back |
 | People who signed in | `users` | reset: people sign in again |
 | Last visit of each page | `visits` | reset |
 | In-app notifications and read state | `notifications` | reset |

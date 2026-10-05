@@ -19,6 +19,7 @@ import type { Ticket, TicketContext, TicketPull } from '@/lib/ticket-prompt';
 import type { BranchView } from '@/lib/branch-view';
 import type { FeatureView as FeatureViewModel } from '@/lib/glance';
 import type { FeatureChanges } from '@/lib/db/feature-changes';
+import type { BranchDecisions } from '@/lib/branch-inbox';
 import type { FlowView as FlowViewModel, RoleView as RoleViewModel } from '@/lib/flows';
 import FeatureView from '@/app/r/[owner]/[repo]/f/[feature]/FeatureView';
 import { FlowView, RoleView } from '@/app/r/[owner]/[repo]/GroupView';
@@ -46,6 +47,8 @@ type Data = {
   features: Record<string, FeatureViewModel>;
   /** The feature pages' Changes panel, by path. Null without --sync: no panel. */
   changes: Record<string, FeatureChanges> | null;
+  /** The decisions inbox across branches. Null without --sync: no panel. */
+  inbox: BranchDecisions[] | null;
   packs: Record<string, { json: unknown; markdown: string }>;
   tickets: Ticket[] | null | 'failed';
   ticketContexts: Record<number, TicketContext>;
@@ -72,7 +75,7 @@ const body =
   : role ? <RoleView {...props} role={role} appName={data.config.name} />
   : feature ? <FeatureView {...props} feature={feature} appName={data.config.name} actor={data.actor} today={today} changes={data.changes?.[page.slice(1)]} />
   : page === '/map' ? <MapView {...props} graphs={data.graphs} actor={data.actor} today={today} />
-  : page === '/decisions' ? <DecisionsView {...props} decisions={data.decisions} actor={data.actor} today={today} />
+  : page === '/decisions' ? <DecisionsView {...props} decisions={data.decisions} actor={data.actor} today={today} inbox={data.inbox ?? undefined} />
   : page === '/tickets' ? <TicketsView {...props} tickets={data.tickets} contexts={data.ticketContexts} pulls={data.pulls} />
   : page === '/control/e2e' ? <E2EDashboardView {...props} e2e={data.e2e} />
   : page === '/control' ? <ControlView {...props} control={data.control} actor={data.actor} today={today} />

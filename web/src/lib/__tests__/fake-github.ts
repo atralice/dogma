@@ -44,6 +44,8 @@ export class FakeGitHub implements GitHubReader {
       reviews?: Record<number, ReviewInfo[]>;
       commits?: FakeCommit[];
       map?: () => Promise<AppMap>;
+      /** The map at a sha; any other sha gets `map`, else this repo's own map. */
+      maps?: Record<string, AppMap>;
     } = {},
   ) {}
   private count(name: string) {
@@ -65,9 +67,9 @@ export class FakeGitHub implements GitHubReader {
     this.count('pullReviews');
     return this.data.reviews?.[n] ?? [];
   }
-  async mapAt() {
+  async mapAt(_: string, sha: string) {
     this.count('mapAt');
-    return (this.data.map ?? ownMap)();
+    return this.data.maps?.[sha] ?? (this.data.map ?? ownMap)();
   }
   async commitPulls(_: string, sha: string) {
     this.count('commitPulls');
