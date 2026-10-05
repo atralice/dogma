@@ -6,7 +6,7 @@ question:
   instructions: The merge gate fails while a decision has a proposal and no answer. When does the CI check run?
   criteria:
     every-push: On every push to a pull request, and on pushes to the default branch.
-    before-merge: Once, before the merge to the default branch. It runs when a person approves a pull request to the default branch, or by hand.
+    before-merge: Once, before the merge to the default branch. It runs when a person submits a review on a pull request, or by hand.
 scope: feature:map-gate
 answer:
   value: before-merge
