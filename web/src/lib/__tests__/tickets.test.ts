@@ -53,7 +53,7 @@ test('tickets - one ticket gets one branch and "Closes #n"; no involved block un
   // Every "stop and ask" the agent reads is replaced: it works to the end, and the hook's permission prompt is the only approval.
   assert.ok(prompt.includes('Do not use plan mode, do not end your turn with a question or an offer'));
   assert.ok(prompt.includes('these rules replace "stop and ask" in AGENTS.md, `map pack` and `map check`'));
-  assert.ok(prompt.includes('that prompt is the approval: do not also ask in chat.'));
+  assert.ok(prompt.includes('and that prompt is the approval.'));
   // With no hook (another agent tool), nothing gates the edit: the agent decides before the edit, not after it.
   assert.ok(prompt.includes('if you are Claude Code and .claude/settings.json has the AppMap hook'));
   assert.ok(prompt.includes('In any other tool, or if the developer denies an edit, do not change that file'));
