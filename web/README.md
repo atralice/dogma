@@ -191,7 +191,7 @@ Postgres, one per deployment (spec 4d). It holds **IDs, counts and times only**:
 | People who signed in | `users` | reset: people sign in again |
 | Last visit of each page | `visits` | reset |
 | In-app notifications and read state | `notifications` | reset |
-| Event log (webhooks, usage, ticket picks, step-ins) | `events` | reset for events that only the database had |
+| Event log: webhook deliveries, usage from the plugin, ticket picks (with the run and `important`), step-ins (with a code) | `events` | reset |
 | Audit log | `audit_log` | reset |
 
 Schema and migrations: `src/lib/db/migrations.ts`. Every table is in the schema `appmap`; nothing else in the database is touched.

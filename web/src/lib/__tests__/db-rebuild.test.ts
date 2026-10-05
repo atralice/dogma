@@ -45,7 +45,7 @@ test('db - every text column holds an id, never text from the code (spec 4d)', a
   // A new text column must be an id: a login, a branch name, a sha, a uid, a map id or a short code. Add it here only then.
   const IDS = new Set([
     'full_name', 'login', 'page', 'kind', 'ref', 'source', 'actor', 'sha', 'session', 'delivery', 'state', 'author',
-    'head_ref', 'head_sha', 'base_ref', 'action', 'id', 'subject', 'uid', 'decision_id', 'branch', 'assignee',
+    'head_ref', 'head_sha', 'base_ref', 'action', 'id', 'subject', 'uid', 'decision_id', 'branch', 'assignee', 'run', 'code',
   ]);
   const { rows } = await db.query<{ table_name: string; column_name: string }>(
     `SELECT table_name, column_name FROM information_schema.columns WHERE table_schema = 'appmap' AND data_type IN ('text', 'character varying', 'json', 'jsonb', 'ARRAY')`,
