@@ -209,6 +209,22 @@ export const MIGRATIONS: readonly Migration[] = [
       ALTER TABLE appmap.pull_requests ADD COLUMN IF NOT EXISTS first_commit_at timestamptz;
     `,
   },
+  {
+    id: '007_local_checks',
+    sql: `
+      -- The last local check of each environment requirement on each machine (spec 5e, 5j): present, missing,
+      -- wrong-version or unknown. The machine is a hash of its host name. Never a value. A rebuild resets them: the
+      -- companion runs them again.
+      CREATE TABLE IF NOT EXISTS appmap.local_checks (
+        repo_id int NOT NULL REFERENCES appmap.repos(id) ON DELETE CASCADE,
+        machine text NOT NULL,
+        requirement text NOT NULL,
+        status text NOT NULL CHECK (status IN ('present', 'missing', 'wrong-version', 'unknown')),
+        checked_at timestamptz NOT NULL,
+        PRIMARY KEY (repo_id, machine, requirement)
+      );
+    `,
+  },
 ];
 
 // Any number that is the same in every process: two processes that migrate at once take turns.
