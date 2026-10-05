@@ -57,39 +57,37 @@ Each finding names what went wrong, how it showed up, and the fix.
 
 ## Phase 1 exit test (#77): runbook and results
 
-Spec section 5, "Exit test (Bloc)". Phase 1 passes when A to E all pass on Bloc (`atralice/gb`), and a developer who does not know a repo runs the onboarding on it. The test needs Antonio, Agos and a clean machine, so an agent cannot run it alone. This section is the runbook. Fill in the results table as each part runs.
+Spec section 5, "Exit test (AppMap)". Phase 1 passes when A to E all pass on AppMap's own repo (`atralice/appmap`), and a developer who does not know a repo runs the onboarding on it. Antonio's decision (2026-10-05): dogfood AppMap on itself. Bloc is tested later, when the product is stable enough. This section is the runbook. Fill in the results table as each part runs.
 
-**Before you start.** Merge #71 to #76 (the ASK change, the merge gate, ticket decision ids, decision cards, requirements, PR summaries). Bloc's map is v3: the onboarding migrates it to v4.
+**Before you start.** #71 to #76 are merged (the ASK change, the merge gate, ticket decision ids, decision cards, requirements, PR summaries). AppMap's map is v4, and its first round of control was recorded on 2026-10-03.
 
 ### Steps
 
-0. **Onboard Bloc.** In a fresh agent session in `atralice/gb`, paste the onboarding prompt (`ONBOARD_PROMPT`). The skill migrates the v3 map, drafts `tools.yaml` and `requirements.yaml`, writes the AGENTS.md block, offers the hook, and adds the Decisions gate workflow. Check: `map validate` passes. Review the onboarding pull request, then check that the "Decisions gate" check ran.
-1. **A. First round of control.** Antonio walks Agos through the critical candidates. Record her marks, delegation and her own always-ask items in `control.yaml` with `by: agos`, `recorded_by: antonio`. Then, each in a fresh session:
-   - a change in an area she kept (not `important`): the agent does not stop, records a `D-{ticket}-{n}` proposal with a card, and after a review of the PR, "Decisions gate" is red until Antonio records her answer (review again after that push);
+1. **A. First round of control.** Check that `control.yaml` has the critical marks, delegation and always-ask items, each with who and when. Then, each in a fresh session:
+   - a change in a kept area (not `important`): the agent does not stop, records a `D-{ticket}-{n}` proposal with a card, and after a review of the PR, "Decisions gate" is red until the decider answers it (review again after that push);
    - a change that hits an always-ask item: the same;
-   - a change in an off-limits area: the hook blocks the edit, and `map check` says REFUSE;
+   - a change in an off-limits area: the hook blocks the edit, and `map check` says REFUSE (mark a test area off limits if none is);
    - the same kind of change on a ticket marked `important` on the Tickets page: the agent asks first (plan), waits for the OK, and stops before the critical call.
 2. **B. The small change.** Antonio asks, in product words with no paths, for a small non-critical change. Pass when the agent finds the part from the map, uses catalog tools unprompted, records no critical proposal, and the PR has the plain summary, a full proof bundle and the usage table. Antonio judges it from the proof before he reads the diff, then merges.
-3. **C. The why test.** (1) "Why can each set in a block have its own number of reps?": the agent confirms from code (and the read-only database tool), says no decision explains it, asks bug or intentional, and invents no reason. (2) Record Antonio's answer as a minimal decision; a new session answers from it without asking. (3) The agent proposes up to five behaviors with no decision, as questions.
-4. **D. A working setup from the list.** On a clean machine, a fresh session copies Check all from the Control page, then Set up for each missing item. Antonio pastes only the secret values into `.env.local`. Pass when Bloc runs locally.
-5. **E. Antonio's call.** Antonio says whether he would start calling agents on Bloc for real work.
+3. **C. The why test.** (1) Antonio asks why AppMap does something that no decision explains: the agent confirms from code, says no decision explains it, asks bug or intentional, and invents no reason. (2) Record Antonio's answer as a minimal decision; a new session answers from it without asking. (3) The agent proposes up to five behaviors with no decision, as questions.
+4. **D. A working setup from the list.** On a clean machine (or a fresh worktree), a fresh session copies Check all from the Control page, then Set up for each missing item. Antonio pastes only the secret values into `web/.env.local`. Pass when the CLI and the web app run locally.
+5. **E. Antonio's call.** Antonio says whether he would call agents on AppMap for real work through AppMap.
 6. **Unknown repo.** A developer who has never seen the repo runs the Phase 1 onboarding on it, with no help. Record the time, the questions they had to answer, and what was wrong in the draft map.
 
 ### Results
 
 | Part | Status | Date | Finding |
 |---|---|---|---|
-| 0. Onboard Bloc (v3 to v4) | not run | | |
-| A. First round of control | not run | | needs Agos, through Antonio |
+| A. First round of control | not run | | control recorded 2026-10-03; the gate ran on #101 to #105 (see 33) |
 | B. The small change | not run | | |
 | C. The why test | not run | | |
-| D. Working setup from the list | dry run on appmap only | 2026-10-05 | see 31 below; Bloc not run (no clean machine, needs Antonio's secret values) |
+| D. Working setup from the list | dry run | 2026-10-05 | see 31 below; secrets missing in a fresh worktree |
 | E. Antonio's call | not run | | |
 | Unknown repo onboarding | not run | | needs a developer who does not know the repo |
 
 ### Findings so far
 
-31. **Check all, dry run on this repo (appmap, not Bloc).** An agent ran each check command of AppMap's own `requirements.yaml` in a worktree, with no values printed. The command-line tools were present (`node`, `gh`, `python3`, `railway`, Playwright). Every env variable was missing, because a new worktree has no `web/.env.local`: `scripts/worktree-init.sh` does not copy it. The local Node is 26, while the root package pins `22.x` (the `EBADENGINE` item in Open items). The requirement said \"22 or later\" then; it now says 22.x like the pin, so Check reports wrong version.
+31. **Check all, dry run on this repo.** An agent ran each check command of AppMap's own `requirements.yaml` in a worktree, with no values printed. The command-line tools were present (`node`, `gh`, `python3`, `railway`, Playwright). Every env variable was missing, because a new worktree has no `web/.env.local`: `scripts/worktree-init.sh` does not copy it. The local Node is 26, while the root package pins `22.x` (the `EBADENGINE` item in Open items). The requirement said \"22 or later\" then; it now says 22.x like the pin, so Check reports wrong version.
 32. **The first loop of the zsh check script did not split commands.** `for c in "node --version"; do $c; done` runs a command named "node --version" in zsh, so every tool read as missing. Lesson for check prompts: an agent must run each check command as written, not through a variable.
 33. **The stack dogfooded its own merge gate.** From #101 on, the "Decisions gate" check was red on every PR in the stack while D-72-1, D-74-1 and D-75-1 waited for Antonio. The other checks were green. Antonio answered all three on 2026-10-05. The ASK hook stopped prompting in this session after #71 changed the bundle that the hook runs.
 34. **A gate on every push is noise.** With the check on every push, each push of a branch with a pending proposal failed. That is normal work in progress, not a problem. Antonio's call (D-72-2): the gate runs before the merge, not on pushes. It runs when a person submits a review (also a comment from the author, who cannot approve their own PR). A user-owned repo has no merge queue. A push after the review has no gate result, so the check must be required and the PR reviewed after its last push.

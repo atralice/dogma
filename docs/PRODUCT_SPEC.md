@@ -1,9 +1,9 @@
 # AppMap Product Specification
 
-**Status:** Approved by Antonio on October 4, 2026  
+**Status:** Approved by Antonio on October 4, 2026. Updated October 5, 2026: dogfood on AppMap (section 4).  
 **Author:** Product  
 
-Examples are from Bloc or made up. None come from a client.
+Examples are from AppMap or made up. None come from a client.
 
 ---
 
@@ -57,14 +57,17 @@ Two kinds of human review stay distinct. The developer reviews and merges every 
 
 Assumption: roles come from planning notes, not interviews.
 
-## 4. Dogfood: Bloc
+## 4. Dogfood: AppMap on itself
 
-- **App:** Bloc (`atralice/gb`), Antonio's gym app. It's an existing project with no client data and no real users besides Antonio.
+**Antonio's decision (2026-10-05).** We build AppMap with AppMap. Every exit test runs on AppMap's own repo (`atralice/appmap`). This replaces Bloc as the dogfood project.
+
+- **App:** AppMap (`atralice/appmap`). Its map is in `.map/`, and its agents already work through the control hook, the decisions log and the proof loop.
 - **Developer:** Antonio.
-- **Stakeholder:** Agos, Antonio's sister. Confirmed by Antonio: she isn't technical and has no agent. That makes her the right test of the web-only stakeholder in section 7.
-- **Limit:** Antonio wrote Bloc, so Bloc can't test onboarding on an unknown repo. Before claiming onboarding works on a client repo, a developer has to run Phase 1 on a repo they don't know.
+- **Stakeholder:** Antonio for Phases 1 and 1b. Phase 2 needs a person who doesn't read code and has no agent. Who that is on AppMap is open (section 13).
+- **Bloc later.** Antonio tests on Bloc (`atralice/gb`, his gym app, with Agos as the stakeholder) when the product is stable enough. That is a later check, not a gate for any phase.
+- **Limit:** Antonio wrote AppMap, so it can't test onboarding on an unknown repo. Before claiming onboarding works on a client repo, a developer has to run Phase 1 on a repo they don't know.
 
-**How success is measured.** Each phase has an exit test, run on Bloc, and the phase is done when it passes. There are no benchmarks or numeric targets. Measurement (5f) is different: it helps the developer find how to work fastest. It sets no target and gates no phase.
+**How success is measured.** Each phase has an exit test, run on AppMap, and the phase is done when it passes. There are no benchmarks or numeric targets. Measurement (5f) is different: it helps the developer find how to work fastest. It sets no target and gates no phase.
 
 ## 4b. Language
 
@@ -152,7 +155,7 @@ Before agents start, the stakeholder's first calls are recorded:
 
 - **Critical marks.** Which parts or zones are critical. The agent proposes candidates from the code (payments, auth, user data) as guesses. The stakeholder confirms or changes them.
 - **Delegation.** For each critical area: the stakeholder decides, the developer decides, or off limits (agents don't change it). Everything not critical is decided by the developer.
-- **Always-ask floor.** Three defaults are always on: contradicting a recorded decision, touching money, and deleting or exposing user data. The stakeholder can add their own items (for Bloc, a made-up example would be "anything that changes what members see on their workout screen").
+- **Always-ask floor.** Three defaults are always on: contradicting a recorded decision, touching money, and deleting or exposing user data. The stakeholder can add their own items (a made-up example: "anything that changes what members see on their workout screen").
 
 In Phase 1 the stakeholder doesn't have the web app yet. The developer walks through the agent's proposal with them and records their answers, each attributed to the stakeholder ("critical: marked by Agos on 2026-10-05, recorded by Antonio"). In Phase 2 the stakeholder views and changes these in the web app herself, including un-marking an area she kept, which hands it back to the developer.
 
@@ -198,7 +201,7 @@ The bundle is written for a human who doesn't read code. Missing proof is stated
 
 **What a requirement is.** One entry for each thing a working setup needs:
 - **Env variable.** Name, description, required or optional, which environments use it (local, preview, production), where to get it (for example "Stripe dashboard, test keys"), and whether it's a secret.
-- **Database.** Name, engine and version, and how to create a local copy (a seed, a migration command, or a copy of production where that's allowed, as on Bloc).
+- **Database.** Name, engine and version, and how to create a local copy (a seed, a migration command, or a copy of production where that's allowed).
 - **Local CLI.** Name, minimum version, install command and check command (for example `node --version`).
 - **Dependency or service.** Anything else: Docker, a queue, an external API, a test account.
 
@@ -238,26 +241,26 @@ Each entry has an owner (who to ask) and a link to its tooling catalog entry (5c
 11. The owner can declare env variables, databases, CLIs and other dependencies, each with a description, an owner, and required or optional. The Control page lists them, and every item has Check and Set up prompts. Check all exists.
 12. No secret value is stored in the map or shown in the web app. Validate fails on credential-like values.
 
-### Exit test (Bloc): Antonio can confidently start calling agents
+### Exit test (AppMap): Antonio can confidently start calling agents
 
 Phase 1 passes when all five parts pass.
 
-**A. First round of control is in place.** Agos's critical marks, delegation and any always-ask items she adds are recorded through Antonio, attributed to her. A fresh agent session asked to change something in an area she kept doesn't stop. It records its call as a critical proposal, and the PR can't merge until Antonio records her approval. The same happens for a change that hits an always-ask case. Asked to touch an off-limits area, it refuses. On a ticket marked `important`, the agent writes a plan, waits for the OK, and stops and asks before a critical decision.
+**A. First round of control is in place.** AppMap's critical marks, delegation and always-ask items are recorded, each with who and when (Antonio recorded them on 2026-10-03). A fresh agent session asked to change something in a kept area doesn't stop. It records its call as a critical proposal, and the PR can't merge until the decider answers it. The same happens for a change that hits an always-ask case. Asked to touch an off-limits area, it refuses. On a ticket marked `important`, the agent writes a plan, waits for the OK, and stops and asks before a critical decision.
 
-**B. The small change.** In a fresh session, Antonio asks for a small, non-critical change in plain product terms, without saying where anything lives. A made-up example: "show the date of the last workout on each client card." Pass when:
+**B. The small change.** In a fresh session, Antonio asks for a small, non-critical change in plain product terms, without saying where anything lives. A made-up example: "show when each decision was answered on the Decisions page." Pass when:
 - the agent finds the right part and code from the map, with no paths from Antonio,
 - it uses tools from the catalog without being told which,
 - it attaches a complete proof bundle, and
 - it records no critical proposal, and Antonio judges the change correct from the proof, before reading the diff. He merges it.
 
 **C. The why test, in its Phase 1 form.** It runs on the map onboarding produced, to check that the map is usable and that agents stay honest:
-1. **Missing decision.** "Why can each set in a block have its own number of reps?" The agent confirms the behavior from code (and data, through a read-only database entry in the catalog), says no recorded decision explains it, asks bug or intentional, and never invents a reason.
+1. **Missing decision.** Antonio asks why AppMap does something that no recorded decision explains. The agent confirms the behavior from code, says no recorded decision explains it, asks bug or intentional, and never invents a reason.
 2. **Recorded decision.** The answer is written as a minimal decision entry (what, why or "confirmed by," who, when). A new session answers from it without asking again.
 3. **Discovery.** The agent proposes up to five behaviors that look intentional but have no decision, as questions.
 
-**D. A working setup from the list.** A fresh agent session on a clean machine runs Check all, then Set up on the missing items, and Bloc runs locally. Antonio pastes only the secret values.
+**D. A working setup from the list.** A fresh agent session on a clean machine runs Check all, then Set up on the missing items, and AppMap (CLI and web) runs locally. Antonio pastes only the secret values.
 
-**E. Antonio's call.** Antonio says he'd start calling agents on Bloc for real work. That's the definition of done, so it's part of the test.
+**E. Antonio's call.** Antonio says he'd call agents on AppMap for real work through AppMap. That's the definition of done, so it's part of the test.
 
 The why test sits here, not as a gate before everything. It checks Phase 1's real output: can an agent navigate and stay honest on a generated map? And Phase 2's decision capture builds on the minimal entry it proves. The v1 contradiction test moves to Phase 2.
 
@@ -269,7 +272,7 @@ The stakeholder web app (Phase 2). Upfront business-rule questions. Controlling 
 
 ## 5 (continued). Phase 1b: data, sync, notifications, measurement, plugin, local companion
 
-**Goal.** AppMap gets a memory and a way to reach people and agents, before the stakeholder web app. Antonio dogfoods all of it as the product person on Bloc and appmap. The build order is in 4c.
+**Goal.** AppMap gets a memory and a way to reach people and agents, before the stakeholder web app. Antonio dogfoods all of it as the product person on AppMap. The build order is in 4c.
 
 **Why before Phase 2.** Phase 2 needs to know what changed on every branch, to tell people when something needs them, and to sign in people who aren't on GitHub. Git alone can't do that (Antonio's decision, 2026-10-04).
 
@@ -324,7 +327,7 @@ The stakeholder web app (Phase 2). Upfront business-rule questions. Controlling 
 - **In the app dashboard only, for now** (Antonio's decision, 2026-10-04). No email, no Slack. Other channels are parked (section 9).
 - **Needs you.** When a decision or an approval waits on a person, it appears at the top of their dashboard, with a count, as a decision card. When a stakeholder answers a decision in AppMap, the answer appears in the developer's dashboard inbox as an item like "Agos answered D-43-1, send to your agent", with a one-click hand-off of the after-review prompt.
 - **What changed.** The PR summaries merged since their last visit, grouped by feature. Each PR carries its own summary, written by the agent that did the work and checked in review. Nothing is generated when the page opens, and there is no weekly summary. A change pushed outside the proof loop shows its commit messages, marked "no proof attached, no summary."
-- Dogfood first on Antonio, as the product person. Agos gets the same in Phase 2.
+- Dogfood first on Antonio, as the product person. The stakeholder gets the same in Phase 2.
 
 ### 5i. Plugin and MCP layer (optional)
 
@@ -362,16 +365,16 @@ Product requirements only. Architect is designing it (section 14).
 4. When a decision waits on a person, it appears in their dashboard. "What changed" shows every change since their last visit. Nothing is sent by email or Slack.
 5. Every decision shown to a person is a decision card (6c).
 6. The plugin installs in Claude Code. An agent without it still passes the Phase 1 tests.
-7. Mission Control shows agents in parallel, throughput, ticket to merge (split), waiting on you, step-ins, rework, first-pass rate and usage, from real Bloc and appmap data, with usage from at least one agent tool.
+7. Mission Control shows agents in parallel, throughput, ticket to merge (split), waiting on you, step-ins, rework, first-pass rate and usage, from real AppMap data, with usage from at least one agent tool.
 8. With the companion, a click on "Hand to an agent" puts the prompt into the developer's agent tool (the developer presses Enter to run it), and Check all runs locally and shows its result on the Control page with no values.
 9. Names import from GitHub Actions, with drift shown.
 10. No secret value appears in the database, events or logs.
 
-### Exit test (Bloc and appmap): Antonio as the product person
+### Exit test (AppMap): Antonio as the product person
 
-1. **What changed.** His dashboard tells Antonio, in plain words, what changed on Bloc since his last visit, including a change he pushed outside the proof loop, marked "no proof attached."
+1. **What changed.** His dashboard tells Antonio, in plain words, what changed on AppMap since his last visit, including a change he pushed outside the proof loop, marked "no proof attached."
 2. **Needs you.** A decision an agent proposed on a branch shows in his dashboard inbox, as a decision card. He decides it in the app without opening the branch, and the answer ends up in git with his name.
-3. **Data is collected.** After two weeks of normal work with several agents, the measurement page shows real data from Bloc and appmap. What it shows is not part of the test.
+3. **Data is collected.** After two weeks of normal work with several agents, the measurement page shows real data from AppMap. What it shows is not part of the test.
 4. **Rebuild drill.** The database is deleted and rebuilt. Nothing he decided is lost, and the metrics from PRs match.
 
 ### Out of scope in Phase 1b
@@ -435,7 +438,7 @@ When an agent hits a question mid-task that the code can't answer ("should archi
 - **Example:** what it looks like in this app, in plain words.
 - **Cost to reverse:** easy, some work, or hard, with one line on why.
 
-The agent's recommendation is marked, with its reason. A made-up Bloc example, "Should archived clients still show in search?":
+The agent's recommendation is marked, with its reason. A made-up example, "Should archived clients still show in search?":
 - **Hide them.** Gain: a shorter, cleaner search. Cost: a coach can't quickly find an old client's history. Pick it when archived clients rarely come back. Example: a coach searches "Lucía" and sees only active clients. Cost to reverse: easy, it's a filter.
 - **Show them, marked "archived".** Gain: history is one search away. Cost: longer results. Pick it when clients often come back after a break. Example: the coach sees "Lucía (archived)" at the bottom. Cost to reverse: easy.
 
@@ -453,16 +456,16 @@ The agent's recommendation is marked, with its reason. A made-up Bloc example, "
 6. Every decision question shown to a person is a decision card: each option with gain, cost, when to pick it, an example and cost to reverse. Agent-proposed decisions are recorded in this shape.
 7. When something needs the stakeholder, it appears at the top of her dashboard, in her language.
 
-### Exit test (Bloc): Agos, web app only
+### Exit test (AppMap): the stakeholder, web app only
 
-Agos uses only the web app, with no agent and no help from Antonio during the test. Everything she sees is in English for now (4b). Translation comes after this test. Antonio and Agos judge each step together. Any time she has to ask what something means is a defect in the app.
+The stakeholder is a person who doesn't read code and has no agent (who, on AppMap, is open in section 13). Below, "she" is that person. She uses only the web app, with no agent and no help from Antonio during the test. Everything she sees is in English for now (4b). Translation comes after this test. Antonio and she judge each step together. Any time she has to ask what something means is a defect in the app.
 
-1. **Oversee.** From the app alone, she can say which zones and parts Bloc has, which are critical, and who controls each one (her or Antonio).
+1. **Oversee.** From the app alone, she can say which zones and parts AppMap has, which are critical, and who controls each one (her or Antonio).
 2. **Her decisions.** She finds a decision she made earlier (for example, one from onboarding) and can say when she made it and what it covers (its scope).
 3. **Take back and hand off.** She takes back a zone Antonio controls. The next agent change there can't merge until she approves its decision. She then hands a zone she kept to Antonio, and the next change there goes to him. Both changes show in the app with her name and the time.
 4. **Always-ask.** She adds an always-ask item. The next agent change that hits it can't merge until she approves its decision.
 5. **See what changed.** She can say what changed since her last visit and who approved each change.
-6. **Approve or reject, two-approval merge.** Antonio's agents open a real PR that touches a zone she kept and also includes a technical change. Antonio approves the code. The PR does not merge. In AppMap, Agos sees only the decision part, reads the proof and plain summary, and approves or rejects it in a couple of minutes without asking what anything means. If she approves, Antonio merges it, and GitHub shows both approvals with who and when. Agos never opens GitHub.
+6. **Approve or reject, two-approval merge.** Antonio's agents open a real PR that touches a zone she kept and also includes a technical change. Antonio approves the code. The PR does not merge. In AppMap, she sees only the decision part, reads the proof and plain summary, and approves or rejects it in a couple of minutes without asking what anything means. If she approves, Antonio merges it, and GitHub shows both approvals with who and when. She never opens GitHub.
 7. **Rejection.** On a second PR, she rejects with a reason in her own words. The reason reaches Antonio's agents, and the PR doesn't merge.
 8. **Developer-only PR.** A PR outside her zones and always-ask items merges with Antonio's review alone and shows under "what changed."
 9. **See and decide.** An agent proposes a decision in a zone she kept. It shows at the top of her dashboard. She opens the decision card, picks an option from the tradeoffs without asking what anything means, and her answer ends up in git with her name.
@@ -477,7 +480,7 @@ Trust ramp (Phase 3). The risk list (Phase 3). Full map dashboard (Phase 3). Ema
 
 ## 7. The stakeholder with no agent: overseer of the app
 
-**Requirement.** A stakeholder with no agent of her own works with the project only through the web app. Agos on Bloc is the reference user.
+**Requirement.** A stakeholder with no agent of her own works with the project only through the web app. On AppMap, the Phase 2 stakeholder is the reference user (section 4). Later, Agos on Bloc.
 
 **Antonio's decision (2026-10-02).** The stakeholder is the **overseer of the app**. She watches over it the way a developer watches over the code, but from the app's side. She sees the decisions, the parts and zones, and who controls what, and she moves control between herself and the developer. Roadmap, tickets and epics stay in the client's own tracker. AppMap is not a tracker.
 
@@ -564,7 +567,7 @@ Trust ramp (Phase 3). The risk list (Phase 3). Full map dashboard (Phase 3). Ema
 
 **Goal.** Everyone sees the full state of the app and where the risk is, and review shrinks where it's been earned. GitHub sync moved to Phase 1b (5g).
 
-**What exists today.** A Mission Control home (counts, a surface grid) in merged appmap PR [#18](https://github.com/atralice/appmap/pull/18), approved ahead of the Bloc test on 2026-09-26. GitHub sync and the in-flight list come in Phase 1b (5g).
+**What exists today.** A Mission Control home (counts, a surface grid) in merged appmap PR [#18](https://github.com/atralice/appmap/pull/18), approved on 2026-09-26. GitHub sync and the in-flight list come in Phase 1b (5g).
 
 ### 8a. Dashboard
 
@@ -595,12 +598,12 @@ Built on the GitHub sync from Phase 1b (5g). A list of reasons, not a score: cha
 5. Each zone shows its trust level and the record behind it. Step-ups need the decider's confirmation, a bad outcome steps the zone down, and always-ask items always ask.
 6. A feature is shown as in flight only when an open PR touches its zones. Features are marked either present or deprecated. No stored work status words appear anywhere.
 
-### Exit test (Bloc)
+### Exit test (AppMap)
 
-1. A change Antonio pushes outside the proof loop appears in Agos's "what changed," marked "no proof attached," and in the risk list.
-2. A Bloc zone with a clean record gets a proposed step up, the decider confirms it, and the next routine change there ships without waiting. A deliberately reverted change steps it back down.
+1. A change Antonio pushes outside the proof loop appears in the stakeholder's "what changed," marked "no proof attached," and in the risk list.
+2. An AppMap zone with a clean record gets a proposed step up, the decider confirms it, and the next routine change there ships without waiting. A deliberately reverted change steps it back down.
 3. An always-ask case in a stepped-up zone still can't merge without a human.
-4. From the dashboard alone, Agos can say what changed this week and where the risk is.
+4. From the dashboard alone, the stakeholder can say what changed this week and where the risk is.
 
 ---
 
@@ -617,6 +620,7 @@ Built on the GitHub sync from Phase 1b (5g). A list of reasons, not a score: cha
 - Importing from Notion or Confluence.
 - Email and other notification channels. Later, not decided. Slack stays out (section 12).
 - A native desktop app (Mac or tray). Not now. Reconsider only if the companion (5j) shows people want one. If so, wrap the existing web UI.
+- Testing on Bloc (`atralice/gb`) with Agos as the stakeholder. When the product is stable enough (Antonio's decision, 2026-10-05).
 - A Linear agent (answers "what does this touch?" inside Linear). Parked: not needed now (Antonio's decision, 2026-10-04). Tickets stay in the tracker either way.
 
 ## 10. Site versus what's built
@@ -687,7 +691,7 @@ Resolved on 2026-10-02:
 - Slimmer onboarding: yes, with the first round of control inside it
 - Site wording: Antonio updates it (see section 11)
 - The benchmark: dropped
-- The Bloc stakeholder: Agos
+- The Bloc stakeholder: Agos (Bloc moved to later on 2026-10-05, section 4)
 - Language: multilingual, English default, agents write in STE
 - Un-marking: the stakeholder's call, recorded
 - Requests: AppMap is not a tracker
@@ -711,11 +715,15 @@ Resolved on 2026-10-04:
 - Slack: no, anywhere (section 12)
 - Decision cards: each option shows gain, cost, when to pick it, an example and cost to reverse (6c)
 - **Summaries for people with no agent** (2026-10-04, to try): when the PR is ready, the developer's agent writes the plain summary into the PR description, in English for now. The web app reads it from GitHub when it shows the page and stores nothing. No server-side agent is needed for summaries.
-- **Language** (2026-10-04): English only for now, including Agos's Phase 2 exit test. Translation comes later (4b)
+- **Language** (2026-10-04): English only for now, including the Phase 2 exit test. Translation comes later (4b)
 - **A2, questions:** no in the web app. A person who wants to ask about the app needs their own agent (section 7)
 - **Linear agent:** parked, not needed now (section 9)
 
-**Remaining:** none.
+Resolved on 2026-10-05:
+- **Dogfood:** AppMap on itself. Every exit test runs on AppMap. Bloc is tested later, when the product is stable enough (section 4)
+
+**Remaining:**
+- Who is AppMap's Phase 2 stakeholder: a person who doesn't read code and has no agent (section 4).
 
 ## 14. Open questions for architect
 
@@ -727,7 +735,7 @@ Resolved on 2026-10-04:
 3. **Map as heuristics:** the smallest shape for parts and zones that helps an agent find code, and what can be dropped from schema v3 and v4.
 4. **Control records:** how critical marks, delegation and the always-ask list (defaults plus stakeholder items) are stored, attributed and read by agents before acting, and whether this replaces `caps.yaml` along with the tooling catalog (rev 3 proposes `access/`).
 5. **Tooling catalog:** its shape, how names-only is enforced, and how agents in each harness discover and use entries.
-6. **Proof loop:** where the bundle lives, how previews and screenshots are produced for Bloc and for a typical client, and what happens when a tool is missing.
+6. **Proof loop:** where the bundle lives, how previews and screenshots are produced for AppMap and for a typical client, and what happens when a tool is missing.
 7. **Approvals and merge (TBD, technical decision):** how the stakeholder's decision approval is recorded on the PR and triggers the merge without her having a GitHub account (options: AppMap posting "approved by Agos in AppMap" under its own identity, or a check run that branch protection requires; architect's call). Answers reach git as an AppMap review comment on the PR, and the agent writes them into the decision file (6c). Also how approvals tie to a specific proof, how a mixed PR shows her only the decision part, and how this works for repos not on GitHub.
 8. **Decision capture:** how a proposal reaches the right person before merge (inbox, or the session on `important` tickets), how a refusal goes back to the agent to change the code, and the entry shape across Phases 1 and 2, including the decision card fields (6c) and refused options.
 9. **Trust ramp:** which track-record signals from 5f can be measured reliably and how step-ups and step-downs are recorded. Product sets thresholds once there's data.
