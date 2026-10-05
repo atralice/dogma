@@ -10,6 +10,8 @@ import { E2ETests } from '../../E2ETests';
 import { E2ETabs } from '../../E2ETabs';
 import { flowSteps, Tags } from '../../GroupView';
 import { FeatureActions } from './FeatureActions';
+import { FeatureChanges } from './FeatureChanges';
+import type { FeatureChanges as Changes } from '@/lib/db/feature-changes';
 import type { EditActor as Requester } from '@/lib/map-edits';
 
 interface Props {
@@ -20,9 +22,11 @@ interface Props {
   /** Who is viewing: a person in the map answers the decisions they decide. */
   actor?: Requester | null;
   today: string;
+  /** From the GitHub sync. Null: no database. Left out (the local preview): no Changes panel. */
+  changes?: Changes | null;
 }
 
-export default function FeatureView({ owner, repo, feature, appName, actor = null, today }: Props) {
+export default function FeatureView({ owner, repo, feature, appName, actor = null, today, changes }: Props) {
   const basePath = `/r/${owner}/${repo}`;
   const [packOpen, setPackOpen] = useState(false);
   const [packData, setPackData] = useState<{ json: any; markdown: string } | null>(null);
@@ -115,6 +119,8 @@ export default function FeatureView({ owner, repo, feature, appName, actor = nul
           <KeyValue items={items} />
         </PanelBody>
       </Panel>
+
+      {changes !== undefined && <FeatureChanges owner={owner} repo={repo} changes={changes} />}
 
       {/* Zones */}
       {feature.zones.length > 0 && (

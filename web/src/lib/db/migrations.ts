@@ -1,4 +1,4 @@
-import type { Db } from './client';
+import type { Db } from './db';
 
 // The database schema, as ordered migrations. Every table lives in the `appmap` schema, so a rebuild drops one schema.
 //
@@ -90,6 +90,50 @@ export const MIGRATIONS: readonly Migration[] = [
         action text NOT NULL,
         repo_id int REFERENCES appmap.repos(id) ON DELETE CASCADE,
         ref text
+      );
+    `,
+  },
+  {
+    id: '002_change_index',
+    sql: `
+      -- Commits on the default branch. \`pr\` is the pull request that brought the commit, or null: a change outside
+      -- the proof loop. "No proof attached" is derived: no pull request, or one with no proof bundle.
+      CREATE TABLE IF NOT EXISTS appmap.commits (
+        repo_id int NOT NULL REFERENCES appmap.repos(id) ON DELETE CASCADE,
+        sha text NOT NULL,
+        at timestamptz NOT NULL,
+        author text,
+        pr int,
+        PRIMARY KEY (repo_id, sha)
+      );
+      CREATE INDEX IF NOT EXISTS commits_repo_at ON appmap.commits (repo_id, at);
+
+      -- The parts and zones each pull request touched, as map ids (feature:sign-in, zone:web), from its files.
+      CREATE TABLE IF NOT EXISTS appmap.pr_subjects (
+        repo_id int NOT NULL REFERENCES appmap.repos(id) ON DELETE CASCADE,
+        pr int NOT NULL,
+        subject text NOT NULL,
+        PRIMARY KEY (repo_id, pr, subject)
+      );
+      CREATE INDEX IF NOT EXISTS pr_subjects_subject ON appmap.pr_subjects (repo_id, subject);
+
+      -- The parts and zones of each commit outside the proof loop. A commit from a pull request has its pull request's.
+      CREATE TABLE IF NOT EXISTS appmap.commit_subjects (
+        repo_id int NOT NULL REFERENCES appmap.repos(id) ON DELETE CASCADE,
+        sha text NOT NULL,
+        subject text NOT NULL,
+        PRIMARY KEY (repo_id, sha, subject)
+      );
+
+      -- Reviews of pull requests: who and when, and the state. For rework and first-pass rate.
+      CREATE TABLE IF NOT EXISTS appmap.reviews (
+        repo_id int NOT NULL REFERENCES appmap.repos(id) ON DELETE CASCADE,
+        id bigint NOT NULL,
+        pr int NOT NULL,
+        state text NOT NULL,
+        actor text,
+        at timestamptz NOT NULL,
+        PRIMARY KEY (repo_id, id)
       );
     `,
   },

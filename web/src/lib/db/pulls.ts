@@ -1,5 +1,5 @@
 import { PROOF_START, SUMMARY_START } from '@appmap/core';
-import type { Db } from './client';
+import type { Db } from './db';
 
 /** A pull request as the GitHub REST API and the pull_request webhook give it: only the fields AppMap reads. */
 export interface GitHubPull {

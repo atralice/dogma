@@ -1,7 +1,7 @@
 id: map-browser
 surface: mission-control
 title: Map Browser
-what: Shows each surface, feature and zone on its own page, and the code view by zone. A feature page links to its flows and roles. It lists every related decision by level, also the decisions about its flows and roles.
+what: Shows each surface, feature and zone on its own page, and the code view by zone. A feature page links to its flows and roles. It lists every related decision by level, also the decisions about its flows and roles. With the GitHub sync, a feature page shows the open pull requests that touch its zones (in flight). It also shows its recent changes and marks the changes that have no proof.
 reach: Select a repository, then select a surface, a feature or a zone.
 entry:
   - 'web/src/app/r/[owner]/[repo]/s'

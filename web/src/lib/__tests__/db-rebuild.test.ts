@@ -2,26 +2,13 @@ import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
 import { PROOF_START, SUMMARY_START } from '@appmap/core';
 import { testDb } from './pglite';
-import { repoId } from '../db/client';
+import { repoId } from '../db/db';
 import { MIGRATIONS, migrate } from '../db/migrations';
 import { closingIssues, pullMetrics, pullRow, type GitHubPull } from '../db/pulls';
-import { rebuild, syncRepo, type GitHubReader } from '../db/rebuild';
+import { rebuild, syncRepo } from '../db/rebuild';
+import { FakeGitHub, pull } from './fake-github';
 
 const REPO = 'atralice/appmap';
-
-const pull = (number: number, over: Partial<GitHubPull> = {}): GitHubPull => ({
-  number,
-  state: 'closed',
-  draft: false,
-  merged_at: null,
-  closed_at: null,
-  created_at: '2026-10-01T10:00:00Z',
-  body: '',
-  user: { login: 'Atralice' },
-  head: { ref: `claude/${number}-work`, sha: `sha${number}` },
-  base: { ref: 'main' },
-  ...over,
-});
 
 const PULLS: GitHubPull[] = [
   pull(1, { merged_at: '2026-10-01T14:00:00Z', closed_at: '2026-10-01T14:00:00Z', body: `Closes #43\n${SUMMARY_START}\nplain words\n${PROOF_START}\nproof` }),
@@ -30,10 +17,16 @@ const PULLS: GitHubPull[] = [
   pull(4, { state: 'open', draft: true }),
 ];
 
-const reader = (pulls: GitHubPull[] = PULLS): GitHubReader => ({
-  repos: async () => [REPO],
-  pulls: async () => pulls,
-});
+const reader = (pulls: GitHubPull[] = PULLS) =>
+  new FakeGitHub({
+    pulls,
+    files: { 1: ['web/src/lib/db/client.ts'], 4: ['packages/core/src/loader.ts'] },
+    reviews: { 1: [{ id: 11, state: 'APPROVED', user: { login: 'atralice' }, submitted_at: '2026-10-01T13:00:00Z' }] },
+    commits: [
+      { sha: 'c1', at: '2026-10-01T14:00:00Z', author: 'atralice', files: ['web/src/lib/db/client.ts'], pr: 1 },
+      { sha: 'c2', at: '2026-10-03T08:00:00Z', author: 'atralice', files: ['README.md'] },
+    ],
+  });
 
 /** Every row of every AppMap table, ordered, so two states compare. */
 async function snapshot(db: Awaited<ReturnType<typeof testDb>>, table: string) {
@@ -52,7 +45,7 @@ test('db - every text column holds an id, never text from the code (spec 4d)', a
   // A new text column must be an id: a login, a branch name, a sha, a uid, a map id or a short code. Add it here only then.
   const IDS = new Set([
     'full_name', 'login', 'page', 'kind', 'ref', 'source', 'actor', 'sha', 'session', 'delivery', 'state', 'author',
-    'head_ref', 'head_sha', 'base_ref', 'action', 'id',
+    'head_ref', 'head_sha', 'base_ref', 'action', 'id', 'subject',
   ]);
   const { rows } = await db.query<{ table_name: string; column_name: string }>(
     `SELECT table_name, column_name FROM information_schema.columns WHERE table_schema = 'appmap' AND data_type IN ('text', 'character varying', 'json', 'jsonb', 'ARRAY')`,
@@ -83,7 +76,11 @@ test('db - rebuild drill: PR metrics come back the same; sessions, read state, c
   await db.query(`INSERT INTO appmap.visits (login, repo_id, page, last_at) VALUES ('atralice', $1, 'dashboard', now())`, [id]);
   await db.query(`INSERT INTO appmap.events (repo_id, source, kind, at, ticket) VALUES ($1, 'appmap', 'ticket-pick', now(), 43)`, [id]);
   await db.query(`INSERT INTO appmap.events (repo_id, source, kind, at, session) VALUES ($1, 'plugin', 'session-start', now(), 's1')`, [id]);
-  const before = { metrics: await pullMetrics(db, id), pulls: await snapshot(db, 'pull_requests') };
+  const DERIVED = ['pull_requests', 'pr_subjects', 'commits', 'commit_subjects', 'reviews'];
+  const derived = async () => Object.fromEntries(await Promise.all(DERIVED.map(async (t) => [t, (await snapshot(db, t)).map(({ repo_id, ...r }) => r)])));
+  const before = { metrics: await pullMetrics(db, id), derived: await derived() };
+  assert.deepEqual(before.derived.pr_subjects.filter((r: any) => r.pr === 1).map((r: any) => r.subject), ['feature:database', 'surface:mission-control', 'zone:web']);
+  assert.deepEqual(before.derived.commit_subjects, [{ sha: 'c2', subject: 'zone:docs' }]);
   assert.deepEqual(before.metrics, {
     open: 1,
     merged: 2,
@@ -95,13 +92,10 @@ test('db - rebuild drill: PR metrics come back the same; sessions, read state, c
 
   // The drill: delete everything and rebuild from GitHub.
   const counts = await rebuild(db, reader());
-  assert.deepEqual(counts, { [REPO]: { 'pull requests': 4 } });
+  assert.deepEqual(counts, { [REPO]: { 'pull requests': 4, commits: 2 } });
   const newId = await repoId(db, REPO);
   assert.deepEqual(await pullMetrics(db, newId), before.metrics);
-  assert.deepEqual(
-    (await snapshot(db, 'pull_requests')).map(({ repo_id, ...r }) => r),
-    before.pulls.map(({ repo_id, ...r }) => r),
-  );
+  assert.deepEqual(await derived(), before.derived);
   for (const table of ['users', 'visits', 'events', 'audit_log']) {
     assert.deepEqual(await snapshot(db, table), [], `${table} starts fresh`);
   }
@@ -110,7 +104,7 @@ test('db - rebuild drill: PR metrics come back the same; sessions, read state, c
 test('db - a rebuild reads every repo the App has when none is named, and touches no other schema', async () => {
   const db = await testDb();
   await db.exec('CREATE TABLE public.not_ours (id int); INSERT INTO public.not_ours VALUES (1);');
-  const counts = await rebuild(db, { repos: async () => ['a/one', 'B/Two'], pulls: async () => [pull(9)] });
+  const counts = await rebuild(db, new FakeGitHub({ repos: ['a/one', 'B/Two'], pulls: [pull(9)] }));
   assert.deepEqual(Object.keys(counts), ['a/one', 'b/two']);
   assert.deepEqual((await db.query('SELECT id FROM public.not_ours')).rows, [{ id: 1 }]);
 });
