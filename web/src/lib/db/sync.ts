@@ -111,16 +111,23 @@ export async function handleWebhook(db: Db, github: GitHubReader, event: string,
   );
   if (delivery && logged.rows.length === 0) return false;
 
-  if (event === 'pull_request' && payload.pull_request && PULL_REINDEX.has(action ?? '')) {
-    await indexPull(db, github, repo, payload.pull_request);
-  } else if (event === 'push' && payload.ref === `refs/heads/${payload.repository.default_branch}` && !payload.deleted) {
-    for (const c of payload.commits ?? []) {
-      const files = [...(c.added ?? []), ...(c.removed ?? []), ...(c.modified ?? [])];
-      // The map at the commit itself, as the rebuild reads it, so both give the same parts.
-      await indexCommit(db, github, repo, { sha: c.id, at: c.timestamp, author: c.author?.username ?? null }, () => github.mapAt(repo.fullName, c.id), files);
+  try {
+    if (event === 'pull_request' && payload.pull_request && PULL_REINDEX.has(action ?? '')) {
+      await indexPull(db, github, repo, payload.pull_request);
+    } else if (event === 'push' && payload.ref === `refs/heads/${payload.repository.default_branch}` && !payload.deleted) {
+      for (const c of payload.commits ?? []) {
+        const files = [...(c.added ?? []), ...(c.removed ?? []), ...(c.modified ?? [])];
+        // The map at the commit itself, as the rebuild reads it, so both give the same parts.
+        await indexCommit(db, github, repo, { sha: c.id, at: c.timestamp, author: c.author?.username ?? null }, () => github.mapAt(repo.fullName, c.id), files);
+      }
+    } else if (event === 'pull_request_review' && payload.review && payload.pull_request) {
+      await indexReview(db, repo.id, payload.pull_request.number, payload.review);
     }
-  } else if (event === 'pull_request_review' && payload.review && payload.pull_request) {
-    await indexReview(db, repo.id, payload.pull_request.number, payload.review);
+  } catch (error) {
+    // The delivery did not index: forget it, so that GitHub's redelivery (same delivery id) indexes it.
+    const id = logged.rows[0]?.id;
+    if (id !== undefined) await db.query('DELETE FROM appmap.events WHERE id = $1', [id]).catch(() => {});
+    throw error;
   }
   return true;
 }
