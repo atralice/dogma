@@ -5,9 +5,9 @@ import { tmpdir } from 'os';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import { execFileSync, spawnSync } from 'child_process';
-import { agentsBlock, compareDecisionIds, formatDecisions, parseDecisionId, gateLines, ASK_STEPS, IMPORTANT_TICKET_TEXT, PROPOSAL_STEPS, decisionLine as formatDecisionLine, formatCheck, formatIndex, formatPack, upsertAgentsBlock, AGENTS_END, AGENTS_START, PROOF_END, PROOF_START } from '@appmap/core';
+import { agentsBlock, checkAllPrompt, checkPrompt, requirementGroups, setupPrompt, compareDecisionIds, formatDecisions, parseDecisionId, gateLines, ASK_STEPS, IMPORTANT_TICKET_TEXT, PROPOSAL_STEPS, decisionLine as formatDecisionLine, formatCheck, formatIndex, formatPack, upsertAgentsBlock, AGENTS_END, AGENTS_START, PROOF_END, PROOF_START } from '@appmap/core';
 import type { FeaturePack, Pack } from '@appmap/core';
-import { validate, pack, check, proof, writeAgentsBlock, hookDecision, decisions, doctor, decisionPrompt } from '../cli-adapter.js';
+import { validate, pack, check, proof, writeAgentsBlock, hookDecision, decisions, doctor, decisionPrompt, load } from '../cli-adapter.js';
 import { VERSION } from '../version.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -631,6 +631,48 @@ test('decisions - follow_up links the ticket for the code change, and must be a 
   const { map, result: p } = await pack(root, 'payments');
   assert.ok(formatPack(map, p as FeaturePack).includes('D-3 Rule 3: Yes (Agos, 2026-10-06) Code change: https://github.com/atralice/gb/issues/27. While that ticket is open, the code may not follow this answer yet.'));
   assert.ok((await decisionPrompt(root)).includes('If an answer needs a code change, do not change the code. Open a ticket'));
+});
+
+test('requirements - names only: kinds, fields, credentials and partial values fail; prompts are the exact text; groups put required first', async () => {
+  const reqs = (items: string) => ({ '.map/requirements.yaml': `requirements:\n${items}` });
+  const good = `  - { id: stripe-key, kind: env, name: STRIPE_SECRET_KEY, description: Charges cards., required: true, environments: [local, preview], secret: true, get: Stripe dashboard test keys, owner: antonio, tool: test-db }
+  - { id: sentry, kind: env, name: SENTRY_DSN, description: Sends errors., required: false, environments: [production], secret: false, get: Sentry project settings }
+  - { id: node, kind: cli, name: node, description: Runs the app., required: true, version: "22", install: nvm install 22, check: node --version, get: nvm install 22 }
+  - { id: db, kind: database, name: Bloc database, description: The app data., required: true, engine: Postgres, version: "16", get: Run pnpm db:seed }
+  - { id: docker, kind: service, name: Docker, description: Runs the queue., required: false, get: Install Docker Desktop }
+`;
+  const ok = await validate(variant(reqs(good)));
+  assert.deepEqual(ok.errors, []);
+  const { map } = await load(variant(reqs(good)));
+  const stripe = map.requirements!.find(r => r.id === 'stripe-key')!;
+  assert.equal(checkPrompt(stripe), 'Check if `STRIPE_SECRET_KEY` is set up on this machine. Use `test -n "$STRIPE_SECRET_KEY" (or find STRIPE_SECRET_KEY in .env.local) and report only present or missing`. Report present, missing, or wrong version. Never print a secret value.');
+  assert.equal(setupPrompt(stripe), 'Set up `STRIPE_SECRET_KEY` on this machine. Follow `Stripe dashboard test keys`. For a secret, ask me to paste the value into `.env.local` myself. Do not read it back, print it, or commit it.');
+  const all = checkAllPrompt('atralice/gb', map.requirements!);
+  assert.ok(all.includes('3. node (cli, required, version 22 or later): `node --version`'));
+  assert.ok(all.includes('No values.'));
+  assert.deepEqual(requirementGroups(map).map(g => [g.kind, g.items.map(r => r.id)]), [['env', ['stripe-key', 'sentry']], ['database', ['db']], ['cli', ['node']], ['service', ['docker']]]);
+
+  const bad = await validate(
+    variant(
+      reqs(`  - { id: a, kind: env, name: sk_live_abcdefghijklmnop, description: x, required: yes, get: y }
+  - { id: b, kind: env, name: API_KEY, description: The key starts with sk_live., required: true, environments: [staging], secret: true, get: Ask }
+  - { id: c, kind: cli, name: psql, description: x, required: true, get: brew install postgresql }
+  - { id: d, kind: database, name: x, description: x, required: true, get: x, tool: nope }
+  - { id: e, kind: env, name: TOKEN, description: x, required: true, environments: [local], secret: true, get: "password: hunter2hunter2" }
+`)
+    )
+  );
+  assert.ok(has(bad.errors, 'requirements.yaml [requirements[0].name]: "sk_live_abcdefghijklmnop" is not a variable name'));
+  assert.ok(has(bad.errors, 'looks like a Stripe key'));
+  assert.ok(has(bad.errors, '[requirements[0].required]: expected true (required) or false (optional)'));
+  assert.ok(has(bad.errors, '[requirements[0].secret]: say if the value is a secret'));
+  assert.ok(has(bad.errors, '[requirements[1].environments]: "staging" is not one of: local, preview, production'));
+  assert.ok(has(bad.errors, '[requirements[1].description]: describes the value of a secret'));
+  assert.ok(has(bad.errors, '[requirements[2].install]: missing: the install command'));
+  assert.ok(has(bad.errors, '[requirements[2].check]: missing: the command that checks it'));
+  assert.ok(has(bad.errors, '[requirements[3].engine]: missing: the engine'));
+  assert.ok(has(bad.errors, '[requirements[3].tool]: unknown tool "nope"'));
+  assert.ok(has(bad.errors, 'looks like a secret value'));
 });
 
 test('doctor - checks env names and commands, never values', async () => {

@@ -1,7 +1,7 @@
 import type { AppMap, Decision, Feature, OptionCard, Person, Surface, Zone } from '@appmap/core';
 import { featureGroupings, type FeatureGroupings } from './flows';
 import type { MapViewKind } from './map-graph';
-import { alwaysAsk, featureScopes, flowFeatures, flowsOf, scopeFeatures, subjectTitle, answerLabel, followUpLabel, answerOptions, assigneeFor, attribution, controlFor, controlLine, coverageFor, coverageGaps, isCovered, isGap, decisionChain, decisionState, deciderLabel, compareDecisionIds, index, labelsFor, person, personName, reduceMapDecisions } from '@appmap/core';
+import { alwaysAsk, featureScopes, flowFeatures, flowsOf, scopeFeatures, subjectTitle, answerLabel, followUpLabel, answerOptions, assigneeFor, attribution, controlFor, controlLine, coverageFor, coverageGaps, isCovered, isGap, decisionChain, decisionState, deciderLabel, compareDecisionIds, requirementGroups, checkPrompt, setupPrompt, checkAllPrompt, index, labelsFor, person, personName, reduceMapDecisions } from '@appmap/core';
 
 // View models for the repo pages. The map is a code index: parts are present unless `deprecated`,
 // and deprecated parts are hidden. There is no work status to show.
@@ -175,6 +175,25 @@ export interface ControlView {
   /** How a change produces proof: the test command, and the preview and screenshot tools. */
   proof: { tests?: string; preview?: string; screenshots?: string };
   e2e: E2ESummary;
+  /** Environment requirements, grouped by kind, required first. Names only. No present or missing status: AppMap cannot see the machine. */
+  requirements: { groups: Array<{ kind: string; title: string; items: RequirementRow[] }>; checkAll: string };
+}
+
+export interface RequirementRow {
+  id: string;
+  name: string;
+  description: string;
+  required: boolean;
+  secret: boolean;
+  /** "local, preview" for env variables. */
+  environments?: string;
+  /** "Version 22 or later", "Postgres 16". */
+  version?: string;
+  get: string;
+  owner?: string;
+  tool?: string;
+  checkPrompt: string;
+  setupPrompt: string;
 }
 
 export interface ToolRow {
@@ -545,5 +564,26 @@ export function buildControlView(map: AppMap): ControlView {
       return { tests: p.tests === undefined ? undefined : ([] as string[]).concat(p.tests).join(" && "), preview: name(p.preview), screenshots: name(p.screenshots) };
     })(),
     e2e: e2eSummary(map),
+    requirements: {
+      groups: requirementGroups(map).map(g => ({
+        kind: g.kind,
+        title: g.title,
+        items: g.items.map(r => ({
+          id: r.id,
+          name: r.name,
+          description: r.description,
+          required: r.required === true,
+          secret: r.secret === true,
+          environments: r.environments?.join(', '),
+          version: r.kind === 'database' ? [r.engine, r.version].filter(Boolean).join(' ') || undefined : r.version && `Version ${r.version} or later`,
+          get: r.get,
+          owner: r.owner ? personName(map, r.owner) : undefined,
+          tool: r.tool ? (map.tools.tools?.find(t => t.id === r.tool)?.name ?? r.tool) : undefined,
+          checkPrompt: checkPrompt(r),
+          setupPrompt: setupPrompt(r),
+        })),
+      })),
+      checkAll: checkAllPrompt(map.config.github ?? map.config.name, requirementGroups(map).flatMap(g => g.items)),
+    },
   };
 }

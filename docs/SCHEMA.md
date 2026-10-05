@@ -28,6 +28,7 @@ The map stores no work status. A feature is present in the code, or it is deprec
   decisions/<id>.yaml
   control.yaml         # developer, stakeholder, critical marks, always-ask items
   tools.yaml           # tool catalog and proof config
+  requirements.yaml    # what a working setup needs, by name only
 ```
 
 Every file under `surfaces/`, `features/`, `zones/`, `flows/` and `decisions/` has an `id` equal to its file name. Missing directories and files read as empty.
@@ -217,6 +218,30 @@ proof:
 ```
 
 `plugin` is an MCP server or agent plugin; `setup` is a script that prepares a fresh clone or worktree. Agents use only tools with `status: granted` and `who: agents`. `map doctor` reports which tools are ready on a machine: granted, commands on the PATH, env vars set (presence only, never values). The pack states missing proof plainly ("Railway preview is missing (not granted yet)").
+
+## requirements.yaml
+
+What a working setup needs (spec 5e). Any developer or agent can see the list and get each item working without asking anyone. Names and descriptions only: never values, examples of values, or parts of values.
+
+```yaml
+requirements:
+  - id: stripe-key               # lowercase letters, digits and dashes
+    kind: env                    # env | database | cli | service
+    name: STRIPE_SECRET_KEY      # env: ^[A-Z][A-Z0-9_]*$; else the database, command or service
+    description: Charges cards in checkout.
+    required: true               # false: optional
+    environments: [local, preview]   # env only: local | preview | production
+    secret: true                 # env only
+    get: Stripe dashboard, test keys   # where to get it, or how to set it up
+    check: test -n "$STRIPE_SECRET_KEY"   # optional for env and service; never prints a value
+    owner: agos                  # person id: who to ask
+    tool: stripe                 # optional: the tool id in tools.yaml
+  - { id: db, kind: database, name: Bloc database, engine: Postgres, version: "16", description: …, required: true, get: Run pnpm db:seed }
+  - { id: node, kind: cli, name: node, version: "22", install: nvm install 22, check: node --version, description: …, required: true, get: … }
+```
+
+- `map validate` checks the fields: `cli` needs `install` and `check`, `database` needs `engine`, `env` needs `environments` and `secret`. It fails on anything that looks like a credential, and on a secret item whose text describes its value ("starts with", "prefix", "looks like").
+- The Control page lists the items grouped by kind, required first. Each has **Check** and **Set up** buttons that copy a prompt for the developer's agent, and **Check all** copies one prompt that reports present, missing or wrong version with no values. The web app cannot see the machine, so it shows no status of its own.
 
 ## Checks
 

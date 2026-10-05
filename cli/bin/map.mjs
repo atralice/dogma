@@ -1817,6 +1817,8 @@ var TOOL_KINDS = ["database", "environment", "deploy", "review", "screenshot", "
 var TOOL_MODES = ["read", "write", "read-write"];
 var TOOL_USERS = ["agents", "developer"];
 var TOOL_STATUSES = ["granted", "missing"];
+var REQUIREMENT_KINDS = ["env", "database", "cli", "service"];
+var ENVIRONMENTS = ["local", "preview", "production"];
 
 // ../node_modules/js-yaml/dist/js-yaml.mjs
 function getDefaultExportFromCjs(x) {
@@ -4903,13 +4905,13 @@ async function loadMap(fs, basePath = "") {
   } catch (error) {
     errors.push({ file: "appmap.yaml", error: message(error), fatal: true });
   }
-  const empty = { surfaces: [], features: [], zones: [], flows: [], decisions: [], control: {}, tools: {} };
+  const empty = { surfaces: [], features: [], zones: [], flows: [], decisions: [], control: {}, tools: {}, requirements: [] };
   if (!config || typeof config !== "object") {
     if (config !== null)
       errors.push({ file: "appmap.yaml", error: "expected a mapping", fatal: true });
     return { config: { schema_version: 0, name: "" }, ...empty, raw, errors };
   }
-  const [surfaces, features, zones, flows, decisions2, control, tools] = await Promise.all([
+  const [surfaces, features, zones, flows, decisions2, control, tools, requirements] = await Promise.all([
     loadYamlDir(fs, at("surfaces"), "surfaces"),
     loadYamlDir(fs, at("features"), "features"),
     loadYamlDir(fs, at("zones"), "zones"),
@@ -4917,13 +4919,14 @@ async function loadMap(fs, basePath = "") {
     // Decision files are named by uid, so a decision can be renumbered without renaming its file.
     loadYamlDir(fs, at("decisions"), "decisions", "uid"),
     loadObjectFile(fs, at("control.yaml"), "control.yaml"),
-    loadObjectFile(fs, at("tools.yaml"), "tools.yaml")
+    loadObjectFile(fs, at("tools.yaml"), "tools.yaml"),
+    loadObjectFile(fs, at("requirements.yaml"), "requirements.yaml")
   ]);
   for (const r of [surfaces, features, zones, flows, decisions2]) {
     errors.push(...r.errors);
     raw.push(...r.items);
   }
-  for (const r of [control, tools]) {
+  for (const r of [control, tools, requirements]) {
     errors.push(...r.errors);
     if (r.file)
       raw.push(r.file);
@@ -4937,6 +4940,7 @@ async function loadMap(fs, basePath = "") {
     decisions: decisions2.items,
     control: control.value,
     tools: tools.value,
+    requirements: Array.isArray(requirements.value.requirements) ? requirements.value.requirements : [],
     raw,
     errors
   };
@@ -5991,6 +5995,62 @@ function validate(map2, options = {}) {
   for (const key of ["preview", "screenshots"]) {
     if (proof2?.[key] !== void 0 && !toolIds.has(proof2[key]))
       err("tools.yaml", `proof.${key}`, `unknown tool "${proof2[key]}"`);
+  }
+  const reqIds = /* @__PURE__ */ new Set();
+  const REQ_FIELDS = ["id", "kind", "name", "description", "required", "get", "check", "owner", "tool", "environments", "secret", "engine", "version", "install"];
+  for (const [i, r] of (map2.requirements ?? []).entries()) {
+    const f = "requirements.yaml", field = `requirements[${i}]`;
+    if (!r || typeof r !== "object") {
+      err(f, field, "expected a requirement");
+      continue;
+    }
+    for (const key of Object.keys(r))
+      if (!REQ_FIELDS.includes(key))
+        warn(f, `${field}.${key}`, "unknown field");
+    if (!isText(r.id) || !/^[a-z0-9][a-z0-9-]*$/.test(r.id))
+      err(f, `${field}.id`, "id must be lowercase letters, digits and dashes");
+    else if (reqIds.has(r.id))
+      err(f, `${field}.id`, `duplicate id "${r.id}"`);
+    else
+      reqIds.add(r.id);
+    if (!REQUIREMENT_KINDS.includes(r.kind))
+      err(f, `${field}.kind`, `expected one of: ${REQUIREMENT_KINDS.join(", ")}`);
+    for (const key of ["name", "description", "get"])
+      if (!isText(r[key]))
+        err(f, `${field}.${key}`, "missing required field");
+    if (typeof r.required !== "boolean")
+      err(f, `${field}.required`, "expected true (required) or false (optional)");
+    if (r.kind === "env") {
+      if (isText(r.name) && !ENV_NAME.test(r.name))
+        err(f, `${field}.name`, `"${r.name}" is not a variable name (names only, never values)`);
+      if (typeof r.secret !== "boolean")
+        err(f, `${field}.secret`, "say if the value is a secret: true or false");
+      if (!Array.isArray(r.environments) || r.environments.length === 0)
+        err(f, `${field}.environments`, `list where it is used: ${ENVIRONMENTS.join(", ")}`);
+      else
+        for (const e of r.environments)
+          if (!ENVIRONMENTS.includes(e))
+            err(f, `${field}.environments`, `"${String(e)}" is not one of: ${ENVIRONMENTS.join(", ")}`);
+    } else if (r.secret !== void 0 || r.environments !== void 0)
+      warn(f, field, "secret and environments are for env variables");
+    if (r.kind === "cli") {
+      if (!isText(r.install))
+        err(f, `${field}.install`, "missing: the install command");
+      if (!isText(r.check))
+        err(f, `${field}.check`, "missing: the command that checks it, e.g. `node --version`");
+    }
+    if (r.kind === "database" && !isText(r.engine))
+      err(f, `${field}.engine`, "missing: the engine, e.g. Postgres");
+    checkPerson(f, `${field}.owner`, r.owner, false);
+    if (r.tool !== void 0 && !toolIds.has(r.tool))
+      err(f, `${field}.tool`, `unknown tool "${r.tool}"`);
+    if (r.secret) {
+      for (const key of ["description", "get"]) {
+        if (typeof r[key] === "string" && /\b(starts|begins|ends) with\b|\bprefix(ed)?\b|\blooks like\b/i.test(r[key]))
+          err(f, `${field}.${key}`, "describes the value of a secret. Record names and where to get them only, never values or parts of them");
+      }
+    }
+    checkSte(f, `${field}.description`, r.description);
   }
   for (const { file, data } of map2.raw) {
     for (const c of findCredentials(data)) {

@@ -8,6 +8,7 @@ import type {
   Decision,
   Control,
   ToolCatalog,
+  RequirementList,
   LoadedFile,
   LoadError,
   AppMap,
@@ -36,14 +37,14 @@ export async function loadMap(fs: VirtualFS, basePath: string = ''): Promise<App
     errors.push({ file: 'appmap.yaml', error: message(error), fatal: true });
   }
 
-  const empty = { surfaces: [], features: [], zones: [], flows: [], decisions: [], control: {}, tools: {} };
+  const empty = { surfaces: [], features: [], zones: [], flows: [], decisions: [], control: {}, tools: {}, requirements: [] };
   if (!config || typeof config !== 'object') {
     if (config !== null) errors.push({ file: 'appmap.yaml', error: 'expected a mapping', fatal: true });
     return { config: { schema_version: 0, name: '' }, ...empty, raw, errors };
   }
 
   // Missing directories and files read as empty. Everything loads in parallel; errors keep file order.
-  const [surfaces, features, zones, flows, decisions, control, tools] = await Promise.all([
+  const [surfaces, features, zones, flows, decisions, control, tools, requirements] = await Promise.all([
     loadYamlDir<Surface>(fs, at('surfaces'), 'surfaces'),
     loadYamlDir<Feature>(fs, at('features'), 'features'),
     loadYamlDir<Zone>(fs, at('zones'), 'zones'),
@@ -52,12 +53,13 @@ export async function loadMap(fs: VirtualFS, basePath: string = ''): Promise<App
     loadYamlDir<Decision>(fs, at('decisions'), 'decisions', 'uid'),
     loadObjectFile<Control>(fs, at('control.yaml'), 'control.yaml'),
     loadObjectFile<ToolCatalog>(fs, at('tools.yaml'), 'tools.yaml'),
+    loadObjectFile<RequirementList>(fs, at('requirements.yaml'), 'requirements.yaml'),
   ]);
   for (const r of [surfaces, features, zones, flows, decisions]) {
     errors.push(...r.errors);
     raw.push(...r.items);
   }
-  for (const r of [control, tools]) {
+  for (const r of [control, tools, requirements]) {
     errors.push(...r.errors);
     if (r.file) raw.push(r.file);
   }
@@ -71,6 +73,7 @@ export async function loadMap(fs: VirtualFS, basePath: string = ''): Promise<App
     decisions: decisions.items,
     control: control.value,
     tools: tools.value,
+    requirements: Array.isArray(requirements.value.requirements) ? requirements.value.requirements : [],
     raw,
     errors
   };

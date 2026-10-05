@@ -409,3 +409,24 @@ describe('decision cards', () => {
     assert.equal(buildDecisionsView(makeMap({ decisions: [{ file: 'decisions/y.yaml', data: dq(10, 'global') }] })).all[0].hasCard, false);
   });
 });
+
+describe('control: setup requirements', () => {
+  test('grouped by kind, required first, with the Check and Set up prompts; names only', () => {
+    const map = makeMap({
+      requirements: [
+        { id: 'sentry', kind: 'env', name: 'SENTRY_DSN', description: 'Errors.', required: false, environments: ['production'], secret: false, get: 'Sentry' },
+        { id: 'key', kind: 'env', name: 'API_KEY', description: 'The API.', required: true, environments: ['local', 'preview'], secret: true, get: 'Ask Agos', owner: 'agos' },
+        { id: 'node', kind: 'cli', name: 'node', description: 'Runs it.', required: true, version: '22', install: 'nvm install 22', check: 'node --version', get: 'nvm install 22' },
+      ],
+    });
+    const { groups, checkAll } = buildControlView(map).requirements;
+    assert.deepEqual(groups.map((g) => [g.title, g.items.map((r) => r.name)]), [['Environment variables', ['API_KEY', 'SENTRY_DSN']], ['Command-line tools', ['node']]]);
+    const key = groups[0].items[0];
+    assert.equal(key.environments, 'local, preview');
+    assert.equal(key.owner, 'Agos');
+    assert.ok(key.setupPrompt.startsWith('Set up `API_KEY` on this machine. Follow `Ask Agos`.'));
+    assert.equal(groups[1].items[0].version, 'Version 22 or later');
+    assert.ok(checkAll.includes('1. API_KEY (env, required)'));
+    assert.deepEqual(buildControlView(makeMap()).requirements.groups, []);
+  });
+});
