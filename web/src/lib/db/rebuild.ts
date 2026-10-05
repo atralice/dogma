@@ -3,6 +3,7 @@ import { repoId, type Db } from './db';
 import { migrate } from './migrations';
 import { pullRow, upsertPull, type GitHubPull } from './pulls';
 import { indexCommit, indexPull, indexReview, type CommitInfo, type ReviewInfo } from './sync';
+import { ACTIONS, saveNames, type ProviderName } from './secret-names';
 
 // The rebuild (spec 4d, 5g): delete the database and rebuild it from git and GitHub. What comes from git and GitHub
 // comes back the same: pull requests and their metrics, and what later steps add (the change index, the inbox).
@@ -27,6 +28,8 @@ export interface GitHubReader {
   commitFiles(fullName: string, sha: string): Promise<string[]>;
   /** Commits on the default branch since a time, newest first. */
   defaultCommits(fullName: string, since: string): Promise<CommitInfo[]>;
+  /** The names of the repo's GitHub Actions secrets and variables. Never a value. */
+  actionsNames(fullName: string): Promise<ProviderName[]>;
 }
 
 /** How far back a rebuild reads commits on the default branch: "what changed" never looks further back. */
@@ -67,6 +70,16 @@ export const REBUILD_STEPS: RebuildStep[] = [
       const commits = await github.defaultCommits(repo.fullName, since);
       for (const c of commits) await indexCommit(db, github, repo, c, () => github.mapAt(repo.fullName, c.sha));
       return commits.length;
+    },
+  },
+  {
+    // The names imported from GitHub Actions (spec 4d: a rebuild reads the name list again). Without the App's
+    // Secrets and Variables permissions there are none, and the rebuild goes on.
+    name: 'secret names',
+    async run(db, github, repo) {
+      const names = await github.actionsNames(repo.fullName).catch(() => null);
+      if (names) await saveNames(db, repo.id, ACTIONS, names);
+      return names?.length ?? 0;
     },
   },
 ];

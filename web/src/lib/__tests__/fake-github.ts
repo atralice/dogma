@@ -4,6 +4,7 @@ import { loadMap, type AppMap, type VirtualFS } from '@appmap/core';
 import type { GitHubPull } from '../db/pulls';
 import type { GitHubReader } from '../db/rebuild';
 import type { CommitInfo, ReviewInfo } from '../db/sync';
+import type { ProviderName } from '../db/secret-names';
 
 const disk: VirtualFS = {
   readFile: async (p) => (existsSync(p) ? readFileSync(p, 'utf-8') : null),
@@ -46,6 +47,7 @@ export class FakeGitHub implements GitHubReader {
       map?: () => Promise<AppMap>;
       /** The map at a sha; any other sha gets `map`, else this repo's own map. */
       maps?: Record<string, AppMap>;
+      actions?: ProviderName[];
     } = {},
   ) {}
   private count(name: string) {
@@ -79,6 +81,10 @@ export class FakeGitHub implements GitHubReader {
   async commitFiles(_: string, sha: string) {
     this.count('commitFiles');
     return this.data.commits?.find((x) => x.sha === sha)?.files ?? [];
+  }
+  async actionsNames() {
+    this.count('actionsNames');
+    return this.data.actions ?? [];
   }
   async defaultCommits() {
     this.count('defaultCommits');

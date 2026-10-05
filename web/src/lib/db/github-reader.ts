@@ -7,6 +7,7 @@ import { MINUTE, ttlCache } from '../ttl-cache';
 import type { GitHubPull } from './pulls';
 import type { GitHubReader } from './rebuild';
 import type { CommitInfo, ReviewInfo } from './sync';
+import { actionsNamesFrom } from './secret-names';
 
 const split = (fullName: string) => fullName.split('/') as [string, string];
 
@@ -45,6 +46,16 @@ export function appReader(): GitHubReader {
     async commitFiles(fullName, sha) {
       const commit = await json<{ files?: Array<{ filename: string }> }>(await github(`${path(fullName)}/commits/${sha}`, await token(fullName)), 'Failed to read a commit');
       return (commit.files ?? []).map((f) => f.filename);
+    },
+    async actionsNames(fullName) {
+      // Its own token: only these two permissions, read only.
+      const t = await createAppInstallationToken(...split(fullName), { secrets: 'read', actions_variables: 'read', metadata: 'read' });
+      const [secrets, variables] = await Promise.all([
+        json<any>(await github(`${path(fullName)}/actions/secrets?per_page=100`, t), 'Failed to read secret names'),
+        json<any>(await github(`${path(fullName)}/actions/variables?per_page=30`, t), 'Failed to read variable names'),
+      ]);
+      // The variables answer has values: only the names leave this line.
+      return actionsNamesFrom(secrets, variables);
     },
     async defaultCommits(fullName, since) {
       const t = await token(fullName);

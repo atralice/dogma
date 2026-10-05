@@ -3,6 +3,7 @@ import type { AppMap } from '@appmap/core';
 import type { GitHubPull } from '@/lib/db/pulls';
 import type { GitHubReader } from '@/lib/db/rebuild';
 import type { CommitInfo, ReviewInfo } from '@/lib/db/sync';
+import { actionsNamesFrom } from '@/lib/db/secret-names';
 
 // For `--sync`: the GitHub sync's reader over the `gh` CLI, with the developer's own login, so the preview shows real
 // pull requests and commits. Only the `limit` newest pull requests, to keep the preview quick.
@@ -41,6 +42,9 @@ export function ghReader(fullName: string, mapAt: (sha: string) => Promise<AppMa
     },
     async commitFiles(_, sha) {
       return (api(`repos/${fullName}/commits/${sha}`).files ?? []).map((f: any) => f.filename);
+    },
+    async actionsNames() {
+      return actionsNamesFrom(api(`repos/${fullName}/actions/secrets?per_page=100`), api(`repos/${fullName}/actions/variables?per_page=30`));
     },
     async defaultCommits(_, since): Promise<CommitInfo[]> {
       const branch = api(`repos/${fullName}`).default_branch;
