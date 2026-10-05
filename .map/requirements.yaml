@@ -5,9 +5,9 @@ requirements:
   - id: node
     kind: cli
     name: node
-    description: Runs the CLI, the web app and the tests.
+    description: Runs the CLI, the web app and the tests. The root package.json pins Node 22.x.
     required: true
-    version: "22"
+    version: "22.x"
     install: Install Node 22 from nodejs.org, or run `nvm install 22`.
     check: node --version
     get: Install Node 22 from nodejs.org, or run `nvm install 22`. Then run `bash scripts/worktree-init.sh`.
