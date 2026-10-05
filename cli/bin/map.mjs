@@ -6927,7 +6927,8 @@ async function runUsageHook(p, kindOverride, companion = () => null) {
 // src/connect.ts
 import { createServer } from "http";
 import { createHash as createHash3, randomBytes, randomInt, timingSafeEqual } from "crypto";
-import { execFileSync as execFileSync3, spawn } from "child_process";
+import { execFile, spawn } from "child_process";
+import { promisify as run } from "util";
 import { appendFileSync, existsSync as existsSync5, mkdirSync, readFileSync as readFileSync5, unlinkSync, writeFileSync as writeFileSync3 } from "fs";
 import { homedir } from "os";
 import { join as join5 } from "path";
@@ -6971,7 +6972,7 @@ var shellRunner = (cwd) => (command) => {
   return { ok: r.status === 0, output: `${r.stdout ?? ""}
 ${r.stderr ?? ""}` };
 };
-function runChecks(root, items, env = process.env, run = shellRunner(root)) {
+function runChecks(root, items, env = process.env, run2 = shellRunner(root)) {
   const fileNames = /* @__PURE__ */ new Set();
   for (const f of ENV_FILES) {
     const p = join4(root, f);
@@ -6980,7 +6981,7 @@ function runChecks(root, items, env = process.env, run = shellRunner(root)) {
   return items.map((r) => {
     if (r.kind === "env" && !r.check) return { id: r.id, status: env[r.name] !== void 0 || fileNames.has(r.name) ? "present" : "missing" };
     if (!r.check) return { id: r.id, status: "unknown" };
-    const { ok, output } = run(r.check);
+    const { ok, output } = run2(r.check);
     if (!ok) return { id: r.id, status: "missing" };
     if (r.kind === "cli" && r.version) {
       const found = firstVersion(output);
@@ -7028,14 +7029,14 @@ function handoffDir(root) {
   }
   return dir;
 }
-function ticketWork(root, ticket) {
+async function ticketWork(root, ticket) {
   try {
-    const branches = execFileSync3("git", ["-C", root, "for-each-ref", "--format=%(refname:short)", "refs/heads"], { encoding: "utf-8", stdio: ["ignore", "pipe", "ignore"] }).split("\n").filter((b) => new RegExp(`(^|/)${ticket}-`).test(b));
-    const branch = branches[0];
+    const { stdout } = await run(execFile)("git", ["-C", root, "for-each-ref", "--format=%(refname:short)", "refs/heads"]);
+    const branch = stdout.split("\n").find((b) => new RegExp(`(^|/)${ticket}-`).test(b));
     if (!branch) return {};
     try {
-      const prs = JSON.parse(execFileSync3("gh", ["pr", "list", "--head", branch, "--json", "number", "--limit", "1"], { cwd: root, encoding: "utf-8", stdio: ["ignore", "pipe", "ignore"], timeout: 1e4 }));
-      return { branch, pr: prs[0]?.number };
+      const { stdout: prs } = await run(execFile)("gh", ["pr", "list", "--head", branch, "--json", "number", "--limit", "1"], { cwd: root, timeout: 1e4 });
+      return { branch, pr: JSON.parse(prs)[0]?.number };
     } catch {
       return { branch };
     }
@@ -7050,7 +7051,7 @@ async function startCompanion(o) {
   const confirm = o.confirm ?? terminalConfirm;
   const open = o.open ?? openUrl;
   const log = o.log ?? ((l) => console.log(l));
-  const run = o.run;
+  const run2 = o.run;
   let code = String(randomInt(0, 1e6)).padStart(6, "0");
   let tries = 0;
   let tokenHash = (() => {
@@ -7135,11 +7136,12 @@ async function startCompanion(o) {
       if (url.pathname.startsWith("/handoff/") && req.method === "GET") {
         const id = url.pathname.slice("/handoff/".length);
         if (!handoff || handoff.id !== id) return json2(res, 200, { status: "replaced" }, cors);
-        return json2(res, 200, { status: handoff.status, tool: handoff.tool, ...handoff.ticket !== void 0 ? ticketWork(o.root, handoff.ticket) : {} }, cors);
+        const current = handoff;
+        return json2(res, 200, { status: current.status, tool: current.tool, ...current.ticket !== void 0 ? await ticketWork(o.root, current.ticket) : {} }, cors);
       }
       if (url.pathname === "/checks" && req.method === "POST") {
         const map2 = await loadMap(new NodeFSAdapter(), join5(o.root, ".map"));
-        const results = runChecks(o.root, map2.requirements ?? [], process.env, run);
+        const results = runChecks(o.root, map2.requirements ?? [], process.env, run2);
         return json2(res, 200, { machine: machineId(), at: (/* @__PURE__ */ new Date()).toISOString(), results }, cors);
       }
       return json2(res, 404, { error: "Not found." }, cors);

@@ -18,7 +18,8 @@ async function call<T>(method: string, path: string, body?: unknown): Promise<T>
     method,
     headers: { ...(body !== undefined && { 'Content-Type': 'application/json' }), ...(t && { Authorization: `Bearer ${t}` }) },
     body: body === undefined ? undefined : JSON.stringify(body),
-    signal: AbortSignal.timeout(path === '/checks' ? 120_000 : path === '/pair' ? 120_000 : 3000),
+    // A pairing waits for the terminal, the checks run commands, and a hand-off status may ask `gh` (up to 10 s).
+    signal: AbortSignal.timeout(path === '/checks' || path === '/pair' ? 120_000 : path.startsWith('/handoff/') ? 15_000 : 3000),
     // Chrome asks the person before a page reaches the local network.
     targetAddressSpace: 'loopback',
   } as RequestInit);

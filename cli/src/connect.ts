@@ -1,6 +1,7 @@
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'http';
 import { createHash, randomBytes, randomInt, timingSafeEqual } from 'crypto';
-import { execFileSync, spawn } from 'child_process';
+import { execFile, spawn } from 'child_process';
+import { promisify as run } from 'util';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'fs';
 import { homedir } from 'os';
 import { join } from 'path';
@@ -86,17 +87,18 @@ function handoffDir(root: string): string {
   return dir;
 }
 
-/** The branch and pull request of a hand-off's ticket, when the agent made them: `claude/43-...` or `43-...`. */
-function ticketWork(root: string, ticket: number): { branch?: string; pr?: number } {
+/**
+ * The branch and pull request of a hand-off's ticket, when the agent made them: `claude/43-...` or `43-...`. Async, so a
+ * slow `gh` never holds up the companion's other requests.
+ */
+async function ticketWork(root: string, ticket: number): Promise<{ branch?: string; pr?: number }> {
   try {
-    const branches = execFileSync('git', ['-C', root, 'for-each-ref', '--format=%(refname:short)', 'refs/heads'], { encoding: 'utf-8', stdio: ['ignore', 'pipe', 'ignore'] })
-      .split('\n')
-      .filter((b) => new RegExp(`(^|/)${ticket}-`).test(b));
-    const branch = branches[0];
+    const { stdout } = await run(execFile)('git', ['-C', root, 'for-each-ref', '--format=%(refname:short)', 'refs/heads']);
+    const branch = stdout.split('\n').find((b) => new RegExp(`(^|/)${ticket}-`).test(b));
     if (!branch) return {};
     try {
-      const prs = JSON.parse(execFileSync('gh', ['pr', 'list', '--head', branch, '--json', 'number', '--limit', '1'], { cwd: root, encoding: 'utf-8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 10_000 }));
-      return { branch, pr: prs[0]?.number };
+      const { stdout: prs } = await run(execFile)('gh', ['pr', 'list', '--head', branch, '--json', 'number', '--limit', '1'], { cwd: root, timeout: 10_000 });
+      return { branch, pr: JSON.parse(prs)[0]?.number };
     } catch {
       return { branch };
     }
@@ -212,7 +214,8 @@ export async function startCompanion(o: ConnectOptions): Promise<Companion> {
       if (url.pathname.startsWith('/handoff/') && req.method === 'GET') {
         const id = url.pathname.slice('/handoff/'.length);
         if (!handoff || (handoff.id !== id)) return json(res, 200, { status: 'replaced' }, cors);
-        return json(res, 200, { status: handoff.status, tool: handoff.tool, ...(handoff.ticket !== undefined ? ticketWork(o.root, handoff.ticket) : {}) }, cors);
+        const current = handoff;
+        return json(res, 200, { status: current.status, tool: current.tool, ...(current.ticket !== undefined ? await ticketWork(o.root, current.ticket) : {}) }, cors);
       }
       if (url.pathname === '/checks' && req.method === 'POST') {
         const map = await loadMap(new NodeFSAdapter(), join(o.root, '.map'));

@@ -177,3 +177,27 @@ test('connect - usage events from map usage go through the companion to AppMap',
   }
   assert.ok(existsSync(root));
 });
+
+test('connect - a slow gh during a hand-off status does not hold up other requests', async () => {
+  const root = repoDir();
+  // A `gh` that takes 2 s, first on the PATH.
+  const bin = mkdtempSync(join(tmpdir(), 'appmap-bin-'));
+  writeFileSync(join(bin, 'gh'), '#!/bin/sh\nsleep 2\necho "[{\\"number\\": 9}]"\n', { mode: 0o755 });
+  const oldPath = process.env.PATH;
+  process.env.PATH = `${bin}:${oldPath}`;
+  const c = await startCompanion({ root, origin: ORIGIN, port: 0, home: mkdtempSync(join(tmpdir(), 'appmap-home-')), confirm: async () => true, open: () => {}, log: () => {} });
+  try {
+    const { body: { token } } = await call(c.port, 'POST', '/pair', { body: { code: c.code } });
+    const { body: { id } } = await call(c.port, 'POST', '/handoff', { token, body: { prompt: 'x', ticket: 43 } });
+    execFileSync('git', ['commit', '-q', '--allow-empty', '-m', 'x'], { cwd: root, env: { ...process.env, GIT_AUTHOR_NAME: 't', GIT_AUTHOR_EMAIL: 't@t', GIT_COMMITTER_NAME: 't', GIT_COMMITTER_EMAIL: 't@t' } });
+    execFileSync('git', ['branch', 'claude/43-work'], { cwd: root });
+    const status = call(c.port, 'GET', `/handoff/${id}`, { token });
+    const started = Date.now();
+    await call(c.port, 'GET', '/hello');
+    assert.ok(Date.now() - started < 1000, 'hello answers while gh runs');
+    assert.deepEqual(((await status).body), { status: 'opened', tool: 'claude-code', branch: 'claude/43-work', pr: 9 });
+  } finally {
+    process.env.PATH = oldPath;
+    await c.close();
+  }
+});

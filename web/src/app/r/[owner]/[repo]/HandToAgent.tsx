@@ -37,10 +37,17 @@ export function HandToAgent({ prompt, ticket, size = 'sm' }: { prompt: string; t
             setState({ status: { status: 'opened' } });
             // The page shows the result: the branch and the pull request that the run makes. No queue: polling stops after 30 minutes.
             const started = Date.now();
+            let failures = 0;
+            let busy = false;
             timer.current = setInterval(async () => {
+              // One call at a time; a slow or failed call does not stop the polling, five failures in a row do.
+              if (busy) return;
+              busy = true;
               const status = await handoffStatus(id).catch(() => null);
+              busy = false;
+              failures = status ? 0 : failures + 1;
               if (status) setState({ status });
-              if (!status || status.status === 'replaced' || status.pr || Date.now() - started > 30 * 60_000) clearInterval(timer.current);
+              if (failures >= 5 || status?.status === 'replaced' || status?.pr || Date.now() - started > 30 * 60_000) clearInterval(timer.current);
             }, 5000);
           } catch (error) {
             setState({ error: (error as Error).message });
