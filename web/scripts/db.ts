@@ -1,7 +1,7 @@
 // The AppMap database (spec 4d). Run from the repo root:
 //   npm run db:migrate --workspace=@appmap/web                      apply new migrations
 //   npm run db:rebuild --workspace=@appmap/web -- --yes [owner/repo...]
-//                                                                   delete every AppMap table and rebuild from GitHub
+//                                                                   delete and rebuild from GitHub: every repo, or only the named ones
 // Both read DATABASE_URL; the rebuild reads GitHub as the GitHub App (GITHUB_APP_ID, GITHUB_APP_PRIVATE_KEY).
 import { pgDb } from '@/lib/db/client';
 import { migrate } from '@/lib/db/migrations';
@@ -20,7 +20,7 @@ async function main() {
     } else if (command === 'rebuild') {
       // A rebuild deletes sessions, read state, local check results and database-only events. Ask for --yes.
       if (!rest.includes('--yes')) {
-        throw new Error('A rebuild deletes every AppMap table, then reads GitHub again. Sessions, read state, local check results and events that only the database has start fresh. Run it again with --yes.');
+        throw new Error('A rebuild deletes the AppMap data (every table, or only the repos that you name), then reads GitHub again. Sessions, read state, local check results and events that only the database has start fresh. Run it again with --yes.');
       }
       const repos = rest.filter((a) => !a.startsWith('--'));
       const counts = await rebuild(db, appReader(), repos);

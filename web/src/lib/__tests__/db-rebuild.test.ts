@@ -109,3 +109,17 @@ test('db - a rebuild reads every repo the App has when none is named, and touche
   assert.deepEqual(Object.keys(counts), ['a/one', 'b/two']);
   assert.deepEqual((await db.query('SELECT id FROM public.not_ours')).rows, [{ id: 1 }]);
 });
+
+test('db - a rebuild of named repos deletes and rebuilds only those; other repos and the users stay', async () => {
+  const db = await testDb();
+  await syncRepo(db, reader(), REPO);
+  await syncRepo(db, reader([pull(77)]), 'atralice/gb');
+  await db.query(`INSERT INTO appmap.users (login) VALUES ('atralice')`);
+  const gb = await repoId(db, 'atralice/gb');
+  await db.query(`INSERT INTO appmap.events (repo_id, source, kind, at) VALUES ($1, 'appmap', 'ticket-pick', now())`, [gb]);
+  await rebuild(db, reader(), [REPO]);
+  assert.deepEqual((await db.query('SELECT number FROM appmap.pull_requests WHERE repo_id = $1', [gb])).rows, [{ number: 77 }]);
+  assert.equal((await db.query('SELECT count(*)::int AS n FROM appmap.events WHERE repo_id = $1', [gb])).rows[0].n, 1);
+  assert.equal((await db.query('SELECT count(*)::int AS n FROM appmap.users')).rows[0].n, 1);
+  assert.equal((await pullMetrics(db, await repoId(db, REPO))).merged, 2);
+});
