@@ -5391,6 +5391,13 @@ function contradictionLine(map2) {
     return "**Contradicted decisions:** none";
   return `**Contradicted decisions:** ${list.map((c) => `${c.open.id} replaces ${c.answered.id} (${c.answered.title}) and is open. ${c.decider} accepts it (answers ${c.open.id}) or rejects the change.`).join(" ")} \`map validate\` fails until then.`;
 }
+function openProposals(map2) {
+  const log = reduceMapDecisions(map2);
+  return map2.decisions.filter(({ data: d }) => d.proposed && !d.answer && !log.supersededBy.has(d.uid)).map(({ file, data: d }) => ({ file, decision: d, decider: personName(map2, assigneeFor(map2, d)) }));
+}
+function gateLines(map2) {
+  return openProposals(map2).map(({ file, decision: d, decider }) => `${file}: ${d.id} ${d.title} is a proposal by ${personName(map2, d.proposed.by)} with no answer. ${decider} answers it (the proposed option or another one). To refuse the change, remove ${d.id} and the code that follows it.`);
+}
 
 // ../packages/core/dist/doctor.js
 function toolReadiness(map2, envIsSet, commandExists2) {
@@ -6463,6 +6470,8 @@ Usage:
   map decisions [D-n] [--json]       Open questions and current answers (the head of each chain), or one decision's history
   map decisions --prompt [--for <person id>]
                                      A prompt for any agent: decide the open questions with you, one at a time
+  map gate [--json]                  The merge gate for CI: fails while a decision has a proposal and
+                                     no answer (no open proposal reaches the default branch)
   map proof [target]... [--commit <sha>]
                                      A proof bundle template for a change to these parts (none: a map-only change)
   map agents [--write] [--file <path>] [--cli <command>]
@@ -6541,6 +6550,16 @@ async function main() {
     } else if (command === "decisions") {
       const { map: map2, current, chain } = await decisions(cwd, rest[0] ?? null);
       console.log(json2 ? JSON.stringify(chain ?? current, null, 2) : formatDecisions(map2, current, chain));
+    } else if (command === "gate") {
+      const { map: map2 } = await load2(cwd);
+      const lines = gateLines(map2);
+      if (json2) console.log(JSON.stringify(lines, null, 2));
+      else if (lines.length === 0) console.log("\u2713 No open proposals");
+      else {
+        for (const line of lines) console.error(line);
+        console.error(`\u2717 ${lines.length} open ${lines.length === 1 ? "proposal" : "proposals"}. The pull request cannot merge until each one has an answer.`);
+      }
+      process.exit(lines.length > 0 ? 1 : 0);
     } else if (command === "proof") {
       const commit = takeOption(rest, "--commit");
       console.log(await proof(cwd, rest, commit));

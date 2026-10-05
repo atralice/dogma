@@ -191,3 +191,23 @@ export function contradictionLine(map: AppMap): string {
     .map(c => `${c.open.id} replaces ${c.answered.id} (${c.answered.title}) and is open. ${c.decider} accepts it (answers ${c.open.id}) or rejects the change.`)
     .join(' ')} \`map validate\` fails until then.`;
 }
+
+// The merge gate (spec 5b): no open proposal reaches the default branch. A CI check runs `map gate` on every pull
+// request. It reads the decision files, so it does not depend on the agent marking its own work.
+
+/** Proposals with no answer: the head of a chain that has `proposed` and no `answer`. */
+export function openProposals(map: AppMap): Array<{ file: string; decision: Decision; decider: string }> {
+  const log = reduceMapDecisions(map);
+  return map.decisions
+    .filter(({ data: d }) => d.proposed && !d.answer && !log.supersededBy.has(d.uid))
+    .map(({ file, data: d }) => ({ file, decision: d, decider: personName(map, assigneeFor(map, d)) }));
+}
+
+/** The `map gate` report: one line for each open proposal, and what makes the check pass. */
+export function gateLines(map: AppMap): string[] {
+  return openProposals(map).map(
+    ({ file, decision: d, decider }) =>
+      `${file}: ${d.id} ${d.title} is a proposal by ${personName(map, d.proposed!.by)} with no answer. ` +
+      `${decider} answers it (the proposed option or another one). To refuse the change, remove ${d.id} and the code that follows it.`
+  );
+}

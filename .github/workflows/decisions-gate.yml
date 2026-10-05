@@ -1,0 +1,25 @@
+# The merge gate (spec 5b): no open proposal reaches main. This check fails while a decision on the branch has
+# `proposed` and no `answer`. It is its own workflow, so the other checks stay green while a pull request waits
+# for the person who decides. It runs on every pull request, because a decision can come with any change.
+name: Decisions gate
+
+on:
+  pull_request:
+  push:
+    branches:
+      - main
+
+jobs:
+  open-proposals:
+    name: No open proposals
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      # The committed bundle needs no install. Client repos run `npx -y github:atralice/appmap gate` (D-7).
+      - name: Every proposal has an answer
+        run: node cli/bin/map.mjs gate

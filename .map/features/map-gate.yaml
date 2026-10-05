@@ -1,0 +1,12 @@
+id: map-gate
+surface: cli
+title: Merge Gate
+what: A CI check that fails a pull request while a decision on its branch has a proposal and no answer. It reads the decision files. A person merges every pull request.
+reach: Open a pull request. The "Decisions gate" check runs `map gate`.
+entry:
+  - .github/workflows/decisions-gate.yml
+  - packages/core/src/decisions.ts
+zones: [ci, cli, core]
+appears_in: [cli]
+audiences: [developer, agent]
+owners: [antonio]
