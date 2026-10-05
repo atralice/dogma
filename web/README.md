@@ -194,7 +194,7 @@ Schema and migrations: `src/lib/db/migrations.ts`. Every table is in the schema 
 ```bash
 npm run db:migrate --workspace=@appmap/web               # apply new migrations (the app also does this when it starts)
 npm run db:rebuild --workspace=@appmap/web -- --yes      # delete every AppMap table, then read GitHub again
-npm run db:rebuild --workspace=@appmap/web -- --yes atralice/appmap   # only these repos
+npm run db:rebuild --workspace=@appmap/web -- --yes atralice/appmap   # only these repos: other repos and sign-ins stay
 ```
 
 Both read `DATABASE_URL`. The rebuild reads GitHub as the GitHub App (`GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY`), for every repo the App is installed on unless you name some. If GitHub fails during a rebuild, run it again: everything in the database comes from GitHub or starts fresh.
