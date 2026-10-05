@@ -8,6 +8,11 @@ question:
     all-heads: Every decision in the map of the branch. An old proposal with no answer on the default branch also fails the gate.
     branch-only: Only the decisions that the branch adds or changes, compared with the base branch, as on the branch view (D-21).
 scope: feature:map-gate
+answer:
+  value: all-heads
+  by: antonio
+  at: "2026-10-05"
+  recorded_by: claude
 proposed:
   value: all-heads
   by: claude
