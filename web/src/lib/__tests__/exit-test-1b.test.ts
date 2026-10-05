@@ -17,8 +17,8 @@ import { buildDecisionsView } from '../glance';
 import { afterReviewPrompt, answerComment, checkAnswer, parseAnswers } from '../answers';
 import { buildMeasurement } from '../measurement';
 
-// A rehearsal of the Phase 1b exit test (spec 5, "Exit test (Bloc and appmap)") on fakes of GitHub, with a real
-// Postgres in the process. It checks that the parts fit together. It does not replace the test with Antonio on Bloc:
+// A rehearsal of the Phase 1b exit test (spec 5, "Exit test (AppMap)") on fakes of GitHub, with a real Postgres in the
+// process. It checks that the parts fit together. It does not replace the test with Antonio on the deployed app:
 // see docs/DOGFOOD.md, "Phase 1b exit test".
 
 const REPO = 'atralice/appmap';
