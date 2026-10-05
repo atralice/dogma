@@ -34,9 +34,8 @@ export interface FakeCommit extends CommitInfo {
   pr?: number;
 }
 
-/** GitHub in memory: what a repo has, and how many calls each read made. */
+/** GitHub in memory: what a repo has. */
 export class FakeGitHub implements GitHubReader {
-  calls: Record<string, number> = {};
   constructor(
     public data: {
       repos?: string[];
@@ -50,36 +49,26 @@ export class FakeGitHub implements GitHubReader {
       actions?: ProviderName[];
     } = {},
   ) {}
-  private count(name: string) {
-    this.calls[name] = (this.calls[name] ?? 0) + 1;
-  }
   async repos() {
-    this.count('repos');
     return this.data.repos ?? ['atralice/appmap'];
   }
   async pulls() {
-    this.count('pulls');
     return this.data.pulls ?? [];
   }
   async pullFiles(_: string, n: number) {
-    this.count('pullFiles');
     return this.data.files?.[n] ?? [];
   }
   async pullReviews(_: string, n: number) {
-    this.count('pullReviews');
     return this.data.reviews?.[n] ?? [];
   }
   async mapAt(_: string, sha: string) {
-    this.count('mapAt');
     return this.data.maps?.[sha] ?? (this.data.map ?? ownMap)();
   }
   async commitPulls(_: string, sha: string) {
-    this.count('commitPulls');
     const c = this.data.commits?.find((x) => x.sha === sha);
     return c?.pr ? [c.pr] : [];
   }
   async commitFiles(_: string, sha: string) {
-    this.count('commitFiles');
     return this.data.commits?.find((x) => x.sha === sha)?.files ?? [];
   }
   async actionsNames() {
@@ -87,7 +76,6 @@ export class FakeGitHub implements GitHubReader {
     return this.data.actions ?? [];
   }
   async defaultCommits() {
-    this.count('defaultCommits');
     return (this.data.commits ?? []).map(({ sha, at, author }) => ({ sha, at, author }));
   }
 }

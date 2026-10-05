@@ -27,7 +27,6 @@ import type { FlowView as FlowViewModel, RoleView as RoleViewModel } from '@/lib
 import FeatureView from '@/app/r/[owner]/[repo]/f/[feature]/FeatureView';
 import { FlowView, RoleView } from '@/app/r/[owner]/[repo]/GroupView';
 import { setPath } from '../screenshots/stubs/navigation';
-import { answerOnBranch } from './answer-actions';
 
 // Browser entry for the local preview: the same components the app renders, fed from window data.
 type Data = {
@@ -76,6 +75,8 @@ const activity = Promise.resolve(data.activity);
 
 // The preview has no database: picks and step-ins show their buttons and record nothing.
 const previewEvents = { pick: async () => ({ recorded: false }), stepIn: async () => ({ recorded: false }) };
+// The preview has no GitHub App: an answer cannot be posted from here.
+const answerOnBranch = async () => ({ ok: false as const, error: 'The local preview cannot post answers. Open the web app to answer.' });
 
 const e2eTab = data.e2eTabs[page.slice(1)];
 const flow = data.flows[page.slice(1)];
