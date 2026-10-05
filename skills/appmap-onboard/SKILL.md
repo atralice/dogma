@@ -274,7 +274,7 @@ jobs:
 ```
 
 - Run `map gate` now. If the map already has proposals with no answer, list them for the developer: the person who decides answers each one before the gate can pass.
-- Tell the developer: review the pull request after its last push (a comment review is enough, also from the author), then merge only when "No open proposals" passes. Make it a required check in the branch protection of the default branch: a new commit then waits for a review before it can merge.
+- Tell the developer: review the pull request after its last push (a comment review is enough, also from the author), then merge only when "No open proposals" passes. "Run workflow" is not enough: GitHub does not link a run started by hand to the pull request, so the required check stays missing. Make it a required check in the branch protection of the default branch: a new commit then waits for a review before it can merge.
 - A person merges every pull request. Do not turn on auto-merge, and tell the developer not to use it in this repo.
 
 ## Step 7. Connect Mission Control
