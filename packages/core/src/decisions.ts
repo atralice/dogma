@@ -203,11 +203,17 @@ export function openProposals(map: AppMap): Array<{ file: string; decision: Deci
     .map(({ file, data: d }) => ({ file, decision: d, decider: personName(map, assigneeFor(map, d)) }));
 }
 
-/** The `map gate` report: one line for each open proposal, and what makes the check pass. */
+/**
+ * The `map gate` report: one line for each open proposal, and what makes the check pass. A file that does not load is
+ * not in `map.decisions`, so it fails the gate too: the gate cannot see a proposal in it.
+ */
 export function gateLines(map: AppMap): string[] {
-  return openProposals(map).map(
+  const broken = map.errors
+    .filter(e => e.fatal)
+    .map(e => `${e.file}: does not load (${e.error.split('\n')[0]}). The gate cannot read the decisions in it. Fix it, then run \`map validate\`.`);
+  return [...broken, ...openProposals(map).map(
     ({ file, decision: d, decider }) =>
       `${file}: ${d.id} ${d.title} is a proposal by ${personName(map, d.proposed!.by)} with no answer. ` +
       `${decider} answers it (the proposed option or another one). To refuse the change, remove ${d.id} and the code that follows it.`
-  );
+  )];
 }

@@ -5396,7 +5396,8 @@ function openProposals(map2) {
   return map2.decisions.filter(({ data: d }) => d.proposed && !d.answer && !log.supersededBy.has(d.uid)).map(({ file, data: d }) => ({ file, decision: d, decider: personName(map2, assigneeFor(map2, d)) }));
 }
 function gateLines(map2) {
-  return openProposals(map2).map(({ file, decision: d, decider }) => `${file}: ${d.id} ${d.title} is a proposal by ${personName(map2, d.proposed.by)} with no answer. ${decider} answers it (the proposed option or another one). To refuse the change, remove ${d.id} and the code that follows it.`);
+  const broken = map2.errors.filter((e) => e.fatal).map((e) => `${e.file}: does not load (${e.error.split("\n")[0]}). The gate cannot read the decisions in it. Fix it, then run \`map validate\`.`);
+  return [...broken, ...openProposals(map2).map(({ file, decision: d, decider }) => `${file}: ${d.id} ${d.title} is a proposal by ${personName(map2, d.proposed.by)} with no answer. ${decider} answers it (the proposed option or another one). To refuse the change, remove ${d.id} and the code that follows it.`)];
 }
 
 // ../packages/core/dist/doctor.js
@@ -6557,7 +6558,7 @@ async function main() {
       else if (lines.length === 0) console.log("\u2713 No open proposals");
       else {
         for (const line of lines) console.error(line);
-        console.error(`\u2717 ${lines.length} open ${lines.length === 1 ? "proposal" : "proposals"}. The pull request cannot merge until each one has an answer.`);
+        console.error(`\u2717 ${lines.length} ${lines.length === 1 ? "problem" : "problems"}. The pull request cannot merge until each proposal has an answer and every decision file loads.`);
       }
       process.exit(lines.length > 0 ? 1 : 0);
     } else if (command === "proof") {
