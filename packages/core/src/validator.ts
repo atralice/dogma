@@ -2,7 +2,7 @@ import type { AppMap, Decision } from './types.js';
 import { DECIDERS, QUESTION_TYPES, SCHEMA_VERSION, TOOL_KINDS, TOOL_MODES, TOOL_STATUSES, TOOL_USERS } from './types.js';
 import { DEFAULT_ALWAYS_ASK } from './control.js';
 import { isGap } from './coverage.js';
-import { answerOptions, contradictionErrors } from './decisions.js';
+import { answerOptions, contradictionErrors, parseDecisionId, ticketMatchesUrl } from './decisions.js';
 import { globMatcher, pathExists, unmappedFiles } from './paths.js';
 import { ENV_NAME, findCredentials } from './secrets.js';
 import { steWarnings } from './ste.js';
@@ -25,7 +25,7 @@ const FIELDS: Record<string, readonly string[]> = {
   features: ['id', 'surface', 'title', 'what', 'reach', 'entry', 'zones', 'tests', 'appears_in', 'audiences', 'owners', 'deprecated'],
   zones: ['id', 'title', 'paths', 'deps', 'owners'],
   flows: ['id', 'title', 'what', 'reach', 'steps', 'tests', 'owners', 'deprecated'],
-  decisions: ['uid', 'id', 'title', 'question', 'scope', 'assignee', 'answer', 'proposed', 'supersedes', 'follow_up'],
+  decisions: ['uid', 'id', 'title', 'question', 'scope', 'assignee', 'answer', 'proposed', 'supersedes', 'follow_up', 'raised_in'],
 };
 const V3_HINTS: Record<string, string> = {
   status: 'v4 stores no work status: remove it, or set `deprecated: true`',
@@ -249,7 +249,7 @@ export function validate(map: AppMap, options: ValidateOptions = {}): Validation
     if (!isText(d.uid) || !UUID.test(d.uid)) err(file, 'uid', 'missing, or not a UUID');
     else if (decisionsByUid.has(d.uid)) err(file, 'uid', `duplicate uid "${d.uid}"`);
     else decisionsByUid.set(d.uid, d);
-    if (!isText(d.id) || !/^D-\d+$/.test(d.id)) err(file, 'id', 'missing, or not like D-12');
+    if (!parseDecisionId(d.id)) err(file, 'id', 'missing, or not like D-12, D-43-1 (ticket 43) or D-ENG-123-1 (tracker key ENG-123)');
     else if (displayIds.has(d.id)) err(file, 'id', `duplicate id "${d.id}" (also in ${displayIds.get(d.id)}); renumber one, its uid keeps links working`);
     else displayIds.set(d.id, file);
   }
@@ -305,6 +305,11 @@ export function validate(map: AppMap, options: ValidateOptions = {}): Validation
       if (!isText(d.follow_up) || !/^https?:\/\/\S+$/.test(d.follow_up)) err(file, 'follow_up', 'must be the URL of the ticket for the code change');
       else if (!d.answer) warn(file, 'follow_up', 'an open question has no code change to follow up yet');
     }
+    const ticket = parseDecisionId(d.id)?.ticket;
+    if (d.raised_in !== undefined) {
+      if (!isText(d.raised_in) || !/^https?:\/\/\S+$/.test(d.raised_in)) err(file, 'raised_in', 'must be the URL of the ticket that raised the decision');
+      else if (ticket && !ticketMatchesUrl(ticket, d.raised_in)) warn(file, 'raised_in', `${d.id} names ticket ${ticket}, but raised_in is ${d.raised_in}`);
+    } else if (ticket) warn(file, 'raised_in', `missing: ${d.id} was raised in ticket ${ticket}; add the URL of the ticket`);
     if (d.supersedes !== undefined) {
       const prev = decisionsByUid.get(d.supersedes);
       if (d.supersedes === d.uid) err(file, 'supersedes', 'a decision cannot replace itself');

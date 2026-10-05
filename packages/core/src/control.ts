@@ -102,7 +102,7 @@ export const IMPORTANT_TICKET_TEXT = 'The developer wants to be involved in';
 /** How an agent records a call that a person owns: a decision with `proposed` and no `answer`. */
 export const PROPOSAL_STEPS =
   'Record the call as a proposal: add .map/decisions/<uid>.yaml, where <uid> is a new UUID. ' +
-  'Give it uid, id (the next free D-number), title, question (type, instructions, and criteria with every option, also the ones that you did not choose), and scope (the part or zone). ' +
+  'Give it uid, id (on a ticket: D-<ticket>-<n>, for example D-43-1 for issue 43, with raised_in: <ticket URL>; with no ticket: the next free D-number), title, question (type, instructions, and criteria with every option, also the ones that you did not choose), and scope (the part or zone). ' +
   'Add proposed: { value, by: <your agent id from people>, at: <YYYY-MM-DD>, why }. ' +
   'Do not add an answer: only the person who decides gives it. Then run `map validate`.';
 

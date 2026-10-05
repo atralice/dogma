@@ -5257,7 +5257,7 @@ function controlFor(map2, subject) {
   return strictest(marksFor(map2, subjects));
 }
 var IMPORTANT_TICKET_TEXT = "The developer wants to be involved in";
-var PROPOSAL_STEPS = "Record the call as a proposal: add .map/decisions/<uid>.yaml, where <uid> is a new UUID. Give it uid, id (the next free D-number), title, question (type, instructions, and criteria with every option, also the ones that you did not choose), and scope (the part or zone). Add proposed: { value, by: <your agent id from people>, at: <YYYY-MM-DD>, why }. Do not add an answer: only the person who decides gives it. Then run `map validate`.";
+var PROPOSAL_STEPS = "Record the call as a proposal: add .map/decisions/<uid>.yaml, where <uid> is a new UUID. Give it uid, id (on a ticket: D-<ticket>-<n>, for example D-43-1 for issue 43, with raised_in: <ticket URL>; with no ticket: the next free D-number), title, question (type, instructions, and criteria with every option, also the ones that you did not choose), and scope (the part or zone). Add proposed: { value, by: <your agent id from people>, at: <YYYY-MM-DD>, why }. Do not add an answer: only the person who decides gives it. Then run `map validate`.";
 var ASK_STEPS = `Do not stop. Make your best call, continue, and record each call that you make in this area. ${PROPOSAL_STEPS} A call that an answered decision already makes needs no proposal. Exception: on an important ticket, stop and ask the developer before the change. Your work prompt then says "${IMPORTANT_TICKET_TEXT} #<ticket>".`;
 function checkFiles(map2, files) {
   const zones = map2.zones.map((z) => z.data);
@@ -5297,6 +5297,29 @@ function reduceDecisions(decisions2) {
   return { current: decisions2.filter((d) => !supersededBy.has(d.uid)), supersededBy, byUid };
 }
 var reduceMapDecisions = (map2) => reduceDecisions(map2.decisions.map((d) => d.data));
+var DECISION_ID = /^D-(?:(\d+|[A-Z][A-Z0-9]*-\d+)-)?(\d+)$/;
+function parseDecisionId(id) {
+  const m = typeof id === "string" ? DECISION_ID.exec(id) : null;
+  return m ? { ticket: m[1], n: Number(m[2]) } : null;
+}
+function compareDecisionIds(a, b) {
+  const pa = parseDecisionId(a), pb = parseDecisionId(b);
+  if (!pa || !pb)
+    return pa ? -1 : pb ? 1 : a.localeCompare(b);
+  if (pa.ticket !== pb.ticket) {
+    if (!pa.ticket)
+      return -1;
+    if (!pb.ticket)
+      return 1;
+    return pa.ticket.localeCompare(pb.ticket, "en", { numeric: true });
+  }
+  return pa.n - pb.n;
+}
+function ticketMatchesUrl(ticket, url) {
+  if (/^\d+$/.test(ticket))
+    return new RegExp(`/(issues|pull)/${ticket}(?:[/?#]|$)`).test(url);
+  return url.toUpperCase().includes(ticket);
+}
 function findDecision(log, ref) {
   return log.byUid.get(ref) ?? [...log.byUid.values()].find((d) => d.id.toLowerCase() === ref.toLowerCase());
 }
@@ -5431,7 +5454,7 @@ var FIELDS = {
   features: ["id", "surface", "title", "what", "reach", "entry", "zones", "tests", "appears_in", "audiences", "owners", "deprecated"],
   zones: ["id", "title", "paths", "deps", "owners"],
   flows: ["id", "title", "what", "reach", "steps", "tests", "owners", "deprecated"],
-  decisions: ["uid", "id", "title", "question", "scope", "assignee", "answer", "proposed", "supersedes", "follow_up"]
+  decisions: ["uid", "id", "title", "question", "scope", "assignee", "answer", "proposed", "supersedes", "follow_up", "raised_in"]
 };
 var V3_HINTS = {
   status: "v4 stores no work status: remove it, or set `deprecated: true`",
@@ -5701,8 +5724,8 @@ function validate(map2, options = {}) {
       err(file, "uid", `duplicate uid "${d.uid}"`);
     else
       decisionsByUid.set(d.uid, d);
-    if (!isText(d.id) || !/^D-\d+$/.test(d.id))
-      err(file, "id", "missing, or not like D-12");
+    if (!parseDecisionId(d.id))
+      err(file, "id", "missing, or not like D-12, D-43-1 (ticket 43) or D-ENG-123-1 (tracker key ENG-123)");
     else if (displayIds.has(d.id))
       err(file, "id", `duplicate id "${d.id}" (also in ${displayIds.get(d.id)}); renumber one, its uid keeps links working`);
     else
@@ -5775,6 +5798,14 @@ function validate(map2, options = {}) {
       else if (!d.answer)
         warn(file, "follow_up", "an open question has no code change to follow up yet");
     }
+    const ticket = parseDecisionId(d.id)?.ticket;
+    if (d.raised_in !== void 0) {
+      if (!isText(d.raised_in) || !/^https?:\/\/\S+$/.test(d.raised_in))
+        err(file, "raised_in", "must be the URL of the ticket that raised the decision");
+      else if (ticket && !ticketMatchesUrl(ticket, d.raised_in))
+        warn(file, "raised_in", `${d.id} names ticket ${ticket}, but raised_in is ${d.raised_in}`);
+    } else if (ticket)
+      warn(file, "raised_in", `missing: ${d.id} was raised in ticket ${ticket}; add the URL of the ticket`);
     if (d.supersedes !== void 0) {
       const prev = decisionsByUid.get(d.supersedes);
       if (d.supersedes === d.uid)
@@ -6183,8 +6214,7 @@ function formatDecisions(map2, current, chain) {
   }
   if (current.length === 0)
     return "no decision recorded";
-  const num = (d) => Number(/^D-(\d+)$/.exec(d.id)?.[1] ?? 0);
-  current = [...current].sort((a, b) => num(a) - num(b));
+  current = [...current].sort((a, b) => compareDecisionIds(a.id, b.id));
   const answered = current.filter((d) => d.answer);
   const open = current.filter((d) => !d.answer);
   const lines = [`# Decisions (${answered.length} answered, ${open.length} open)`];
@@ -6446,8 +6476,7 @@ async function decisionPrompt(cwd, forPerson) {
   const open = reduceMapDecisions(map2).current.filter((d) => !d.answer && (!forPerson || assigneeFor(map2, d) === forPerson));
   if (open.length === 0) return forPerson ? `No open questions wait for ${forPerson}.` : "No open questions.";
   const name = (id) => personName(map2, id);
-  const num = (id) => Number(id.slice(2));
-  const briefs = open.sort((a, b) => num(a.id) - num(b.id)).map((d) => decisionBrief(d, name));
+  const briefs = open.sort((a, b) => compareDecisionIds(a.id, b.id)).map((d) => decisionBrief(d, name));
   const person2 = forPerson ? { id: forPerson, name: name(forPerson) } : { name: "the developer" };
   return decisionSessionPrompt(map2.config.github ?? map2.config.name, briefs, person2, (/* @__PURE__ */ new Date()).toISOString().slice(0, 10));
 }

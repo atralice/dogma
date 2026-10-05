@@ -5,7 +5,7 @@ import { tmpdir } from 'os';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import { execFileSync, spawnSync } from 'child_process';
-import { agentsBlock, gateLines, ASK_STEPS, IMPORTANT_TICKET_TEXT, PROPOSAL_STEPS, decisionLine as formatDecisionLine, formatCheck, formatIndex, formatPack, upsertAgentsBlock, AGENTS_END, AGENTS_START, PROOF_END, PROOF_START } from '@appmap/core';
+import { agentsBlock, compareDecisionIds, formatDecisions, parseDecisionId, gateLines, ASK_STEPS, IMPORTANT_TICKET_TEXT, PROPOSAL_STEPS, decisionLine as formatDecisionLine, formatCheck, formatIndex, formatPack, upsertAgentsBlock, AGENTS_END, AGENTS_START, PROOF_END, PROOF_START } from '@appmap/core';
 import type { FeaturePack, Pack } from '@appmap/core';
 import { validate, pack, check, proof, writeAgentsBlock, hookDecision, decisions, doctor, decisionPrompt } from '../cli-adapter.js';
 import { VERSION } from '../version.js';
@@ -526,6 +526,47 @@ test('decisions - ids are D-numbers and unique; uids are UUIDs', async () => {
   assert.ok(has(result.errors, '[id]: duplicate id "D-1"'));
   assert.ok(has(result.errors, 'not-a-uuid.yaml [uid]: missing, or not a UUID'));
   assert.ok(has(result.errors, 'not-a-uuid.yaml [id]: missing, or not like D-12'));
+});
+
+test('decisions - ticket ids D-{ticket}-{n} and raised_in: validate checks the form, duplicates and the URL; lists sort both forms', async () => {
+  const issue = (n: number) => `https://github.com/atralice/gb/issues/${n}`;
+  const ok = await validate(
+    variant({
+      ...dec(30, { id: 'D-43-1', raised_in: issue(43) }),
+      ...dec(31, { id: 'D-43-2', raised_in: issue(43) }),
+      ...dec(32, { id: 'D-ENG-123-1', raised_in: 'https://linear.app/bloc/issue/ENG-123/x' }),
+      ...dec(33, { id: 'D-9-1', raised_in: issue(9) }),
+    })
+  );
+  assert.deepEqual(ok.errors, []);
+  assert.ok(!ok.warnings.some(w => w.includes('raised_in')));
+
+  const bad = await validate(
+    variant({
+      ...dec(30, { id: 'D-43-1', raised_in: issue(43) }),
+      ...dec(31, { id: 'D-43-1', raised_in: issue(43) }),
+      ...dec(32, { id: 'D-44-1' }),
+      ...dec(33, { id: 'D-45-1', raised_in: issue(46) }),
+      ...dec(34, { id: 'D-eng-1-1' }),
+      ...dec(35, { raised_in: 'issue 12' }),
+    })
+  );
+  assert.ok(has(bad.errors, '[id]: duplicate id "D-43-1"'));
+  assert.ok(has(bad.warnings, '[raised_in]: missing: D-44-1 was raised in ticket 44'));
+  assert.ok(has(bad.warnings, '[raised_in]: D-45-1 names ticket 45, but raised_in is https://github.com/atralice/gb/issues/46'));
+  assert.ok(has(bad.errors, '[id]: missing, or not like D-12, D-43-1 (ticket 43) or D-ENG-123-1'));
+  assert.ok(has(bad.errors, '[raised_in]: must be the URL of the ticket that raised the decision'));
+
+  const ids = ['D-ENG-123-1', 'D-43-2', 'D-10', 'D-9-1', 'D-43-1', 'D-2', 'D-ENG-7-1'];
+  assert.deepEqual([...ids].sort(compareDecisionIds), ['D-2', 'D-10', 'D-9-1', 'D-43-1', 'D-43-2', 'D-ENG-7-1', 'D-ENG-123-1']);
+  assert.deepEqual(parseDecisionId('D-ENG-123-1'), { ticket: 'ENG-123', n: 1 });
+  assert.deepEqual(parseDecisionId('D-12'), { ticket: undefined, n: 12 });
+
+  const root = variant({ ...dec(30, { id: 'D-43-1', raised_in: issue(43) }), ...dec(31, { id: 'D-3' }) });
+  const { map, current } = await decisions(root, null);
+  const text = formatDecisions(map, current);
+  assert.ok(text.indexOf('D-3 Rule 31') < text.indexOf('D-43-1 Rule 30'));
+  assert.equal((await decisions(root, 'd-43-1')).chain?.[0].id, 'D-43-1');
 });
 
 test('decisions - a session prompt for open questions, filtered by assignee', async () => {

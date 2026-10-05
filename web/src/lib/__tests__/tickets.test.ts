@@ -55,6 +55,8 @@ test('tickets - one ticket gets one branch and "Closes #n"; no involved block un
   assert.ok(prompt.includes('these rules replace "stop and ask" in AGENTS.md, `map pack` and `map check`'));
   assert.ok(prompt.includes('ASK (a critical part): do not stop. Make the change, and record each call that you make there as a proposal (rule 4).'));
   assert.ok(!prompt.includes('permission prompt'));
+  // Decision ids name the ticket, so two branches never make the same id (spec 6c).
+  assert.ok(prompt.includes('Name it D-<ticket>-<n> for the ticket that raised it (D-43-1, D-43-2 for #43), and set `raised_in` to the ticket URL'));
   assert.ok(!/stop and ask the developer/i.test(prompt));
   assert.ok(!prompt.includes('wants to be involved'));
   // A contradicted decision fails CI on purpose (D-34): the agent keeps the question and does not chase a green CI.
