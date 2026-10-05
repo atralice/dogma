@@ -3,9 +3,9 @@
 // Plain data in, plain data out: the page, the local preview and the tests build it the same way.
 
 export interface MeasureData {
-  pulls: Array<{ number: number; state: string; createdAt: string; mergedAt: string | null; firstCommitAt: string | null; closes: number[]; author: string | null; headRef: string }>;
+  pulls: Array<{ number: number; state: string; createdAt: string; mergedAt: string | null; firstCommitAt: string | null; closes: number[]; headRef: string }>;
   reviews: Array<{ pr: number; state: string; actor: string | null; at: string }>;
-  picks: Array<{ ticket: number; at: string; run: string | null; count: number | null; important: boolean | null }>;
+  picks: Array<{ ticket: number; at: string; count: number | null; important: boolean | null }>;
   /** Step-ins: "I stepped in" clicks, and the plugin's permission and control-hook asks. */
   stepIns: Array<{ ticket: number | null; at: string }>;
   /** Plugin events, by session. Tokens and ms are totals so far in the session. */
