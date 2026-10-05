@@ -420,10 +420,10 @@ describe('control: setup requirements', () => {
     const { groups, checkAll } = buildControlView(map).requirements;
     assert.deepEqual(groups.map((g) => [g.title, g.items.map((r) => r.name)]), [['Environment variables', ['API_KEY', 'SENTRY_DSN']], ['Command-line tools', ['node']]]);
     const key = groups[0].items[0];
-    assert.equal(key.environments, 'local, preview');
+    assert.deepEqual(key.environments, ['local', 'preview']);
     assert.equal(key.owner, 'Agos');
     assert.ok(key.setupPrompt.startsWith('Set up `API_KEY` on this machine. Follow `Ask Agos`.'));
-    assert.equal(groups[1].items[0].version, 'Version 22 or later');
+    assert.equal(groups[1].items[0].version, '22');
     assert.ok(checkAll.includes('1. API_KEY (env, required)'));
     assert.deepEqual(buildControlView(makeMap()).requirements.groups, []);
   });
