@@ -50,12 +50,13 @@ export function appReader(): GitHubReader {
     async actionsNames(fullName) {
       // Its own token: only these two permissions, read only.
       const t = await createAppInstallationToken(...split(fullName), { secrets: 'read', actions_variables: 'read', metadata: 'read' });
+      // Every page: a variables page holds at most 30 names.
       const [secrets, variables] = await Promise.all([
-        json<any>(await github(`${path(fullName)}/actions/secrets?per_page=100`, t), 'Failed to read secret names'),
-        json<any>(await github(`${path(fullName)}/actions/variables?per_page=30`, t), 'Failed to read variable names'),
+        githubAll<any>(`${path(fullName)}/actions/secrets`, t, 'Failed to read secret names', 'secrets'),
+        githubAll<any>(`${path(fullName)}/actions/variables`, t, 'Failed to read variable names', 'variables'),
       ]);
       // The variables answer has values: only the names leave this line.
-      return actionsNamesFrom(secrets, variables);
+      return actionsNamesFrom({ secrets }, { variables });
     },
     async defaultCommits(fullName, since) {
       const t = await token(fullName);
