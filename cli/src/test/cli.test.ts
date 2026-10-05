@@ -650,6 +650,10 @@ test('requirements - names only: kinds, fields, credentials and partial values f
   const all = checkAllPrompt('atralice/gb', map.requirements!);
   assert.ok(all.includes('3. node (cli, required, version 22 or later): `node --version`'));
   assert.ok(all.includes('No values.'));
+  // With no check command, a check only looks: it never follows the setup steps.
+  const docker = map.requirements!.find(r => r.id === 'docker')!;
+  assert.ok(checkPrompt(docker).includes('no check command is recorded: look for Docker without installing or changing anything'));
+  assert.ok(!checkPrompt(docker).includes(docker.get));
   assert.deepEqual(requirementGroups(map).map(g => [g.kind, g.items.map(r => r.id)]), [['env', ['stripe-key', 'sentry']], ['database', ['db']], ['cli', ['node']], ['service', ['docker']]]);
 
   const bad = await validate(
