@@ -27,6 +27,7 @@ import { featureChanges, type FeatureChanges } from '@/lib/db/feature-changes';
 import { inboxItems } from '@/lib/db/inbox';
 import { repoId } from '@/lib/db/db';
 import { buildBranchInbox, type BranchDecisions } from '@/lib/branch-inbox';
+import { buildWaitingStrip, type OpenPullState, type WaitingStripView } from '@/lib/waiting';
 import { ghReader } from './gh-reader';
 
 const webDir = resolve(__dirname, '..', '..');
@@ -216,6 +217,7 @@ async function main() {
     const maps = new Map(await Promise.all([...new Set(items.map((i) => i.headSha))].map(async (sha) => [sha, await mapAtSha(sha, map)] as const)));
     inbox = buildBranchInbox(`${owner}/${repo}`, items, (sha) => maps.get(sha), Object.fromEntries(openPulls.map((p) => [p.number, p.title])));
   }
+  const waiting = await previewWaiting(map, owner, repo, login, db);
   const warnings = (({ errors, warnings }) => [...errors, ...warnings])(validate(map));
   const branch = branchArg ? await branchView(branchArg, map, `${owner}/${repo}`) : undefined;
   const data = JSON.stringify({
@@ -237,6 +239,7 @@ async function main() {
     features,
     changes: db ? changes : null,
     inbox,
+    waiting,
     packs,
     tickets,
     pulls,
@@ -270,6 +273,30 @@ async function main() {
   }
   writeFileSync(join(outDir, 'index.html'), `<!DOCTYPE html><meta http-equiv="refresh" content="0; url=/r/${owner}/${repo}/map/">`);
   console.log(`✓ Preview of ${map.config.name} in ${outDir}. Serve it on port 5180 and open http://localhost:5180/r/${owner}/${repo}/map/`);
+}
+
+/** Waiting on you, from `gh` (the same GraphQL fields the app reads) and, with --sync, the decisions inbox. */
+async function previewWaiting(map: Awaited<ReturnType<typeof loadMap>>, owner: string, repo: string, login: string | undefined, db: Db | null): Promise<WaitingStripView | null> {
+  const query = 'query($owner: String!, $repo: String!) { repository(owner: $owner, name: $repo) { pullRequests(states: OPEN, first: 50, orderBy: { field: CREATED_AT, direction: ASC }) { nodes { number title url isDraft createdAt commits(last: 1) { nodes { commit { committedDate } } } latestReviews(first: 20) { nodes { state submittedAt author { login } } } } } } }';
+  let pulls: OpenPullState[] | null = null;
+  try {
+    const body = gh('api', 'graphql', '-f', `query=${query}`, '-F', `owner=${owner}`, '-F', `repo=${repo}`);
+    pulls = body.data.repository.pullRequests.nodes.map((p: any) => ({
+      number: p.number, title: p.title, url: p.url, draft: p.isDraft, createdAt: p.createdAt,
+      lastCommitAt: p.commits.nodes[0]?.commit.committedDate ?? null,
+      reviews: p.latestReviews.nodes.map((r: any) => ({ login: r.author?.login ?? '', state: r.state, at: r.submittedAt })),
+    }));
+  } catch {
+    return null;
+  }
+  const decisions = db ? (await inboxItems(db, await repoId(db, `${owner}/${repo}`))).map((i) => ({ pr: i.pr, decisionId: i.decisionId, assignee: i.assignee, since: i.since })) : null;
+  const developerId = map.control.developer;
+  return buildWaitingStrip({
+    fullName: `${owner}/${repo}`, pulls, decisions,
+    viewer: { personId: personByGithub(map, login)?.id, login },
+    developer: { personId: developerId, login: map.config.people?.find((p) => p.id === developerId)?.github },
+    notes: db ? [] : ['Decisions on branches show with --sync.'],
+  });
 }
 
 /** The map at a commit, from local git; the commit is fetched when git does not have it. Else the map shown. */

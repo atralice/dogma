@@ -1,12 +1,14 @@
 id: repo-glance
 surface: mission-control
 title: Repo Glance
-what: Shows one repository at a glance. It shows the name, the description and a grid of surfaces. Below the grid, the Pulse section shows the counts. Each count has a chart of its value at each change to the map. The chart comes from the git history of .map/, so it needs no new storage. Under the counts, a calendar shows the commits per day on the default branch for the last 52 weeks.
+what: Shows one repository at a glance. First, the live strip Waiting on you shows the finished work that waits for your review or decision, and the age of the oldest item. It reads GitHub on each view. The developer reviews each open pull request that is not a draft and that they did not approve or send back after its last commit. With the GitHub sync, the strip also shows the decisions on open branches that you answer. Then it shows the name, the description and a grid of surfaces. Below the grid, the Pulse section shows the counts. Each count has a chart of its value at each change to the map. The chart comes from the git history of .map/, so it needs no new storage. Under the counts, a calendar shows the commits per day on the default branch for the last 52 weeks.
 reach: Sign in, then select a repository.
 entry:
   - 'web/src/app/r/[owner]/[repo]/page.tsx'
   - 'web/src/lib/glance.ts'
   - 'web/src/lib/glance-history.ts'
   - 'web/src/lib/map-history.ts'
+  - 'web/src/lib/waiting.ts'
+  - 'web/src/lib/waiting-service.ts'
 zones: [web, core]
 owners: [antonio]
