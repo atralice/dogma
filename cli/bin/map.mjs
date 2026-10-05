@@ -6638,7 +6638,7 @@ async function main() {
       if (lines.length === 0) console.log("\u2713 No open proposals");
       else {
         for (const line of lines) console.error(line);
-        console.error(`\u2717 ${lines.length} ${lines.length === 1 ? "problem" : "problems"}. The pull request cannot merge until each proposal has an answer and every decision file loads.`);
+        console.error(`\u2717 ${lines.length} ${lines.length === 1 ? "problem" : "problems"}. The pull request cannot merge until each proposal has an answer and every map file loads.`);
       }
       process.exit(lines.length > 0 ? 1 : 0);
     } else if (command === "proof") {
