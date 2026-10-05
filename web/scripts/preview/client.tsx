@@ -21,6 +21,7 @@ import type { FeatureView as FeatureViewModel } from '@/lib/glance';
 import type { FeatureChanges } from '@/lib/db/feature-changes';
 import type { BranchDecisions } from '@/lib/branch-inbox';
 import type { WaitingStripView } from '@/lib/waiting';
+import type { DashboardView } from '@/lib/dashboard-service';
 import type { FlowView as FlowViewModel, RoleView as RoleViewModel } from '@/lib/flows';
 import FeatureView from '@/app/r/[owner]/[repo]/f/[feature]/FeatureView';
 import { FlowView, RoleView } from '@/app/r/[owner]/[repo]/GroupView';
@@ -52,6 +53,8 @@ type Data = {
   inbox: BranchDecisions[] | null;
   /** Waiting on you. Null without `gh`. */
   waiting: WaitingStripView | null;
+  /** Needs you and What changed (What changed is null without --sync). */
+  dashboard: DashboardView;
   packs: Record<string, { json: unknown; markdown: string }>;
   tickets: Ticket[] | null | 'failed';
   ticketContexts: Record<number, TicketContext>;
@@ -82,7 +85,7 @@ const body =
   : page === '/tickets' ? <TicketsView {...props} tickets={data.tickets} contexts={data.ticketContexts} pulls={data.pulls} />
   : page === '/control/e2e' ? <E2EDashboardView {...props} e2e={data.e2e} />
   : page === '/control' ? <ControlView {...props} control={data.control} actor={data.actor} today={today} />
-  : <GlanceView {...props} glance={data.glance} history={history} activity={activity} waiting={data.waiting ? Promise.resolve(data.waiting) : undefined} />;
+  : <GlanceView {...props} glance={data.glance} history={history} activity={activity} waiting={data.waiting ? Promise.resolve(data.waiting) : undefined} dashboard={Promise.resolve(data.dashboard)} />;
 
 // The theme toggle keeps its cookie here too, as in the app.
 const theme = parseTheme(document.cookie.match(new RegExp(`(?:^|; )${THEME_COOKIE}=([^;]*)`))?.[1]);

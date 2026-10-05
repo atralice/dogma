@@ -28,6 +28,8 @@ import { inboxItems } from '@/lib/db/inbox';
 import { repoId } from '@/lib/db/db';
 import { buildBranchInbox, type BranchDecisions } from '@/lib/branch-inbox';
 import { buildWaitingStrip, type OpenPullState, type WaitingStripView } from '@/lib/waiting';
+import { buildNeedsYou, buildWhatChanged, changeTextQuery, parseChangeTexts, type ChangeText } from '@/lib/dashboard';
+import { changesSince } from '@/lib/db/sync';
 import { ghReader } from './gh-reader';
 
 const webDir = resolve(__dirname, '..', '..');
@@ -218,6 +220,19 @@ async function main() {
     inbox = buildBranchInbox(`${owner}/${repo}`, items, (sha) => maps.get(sha), Object.fromEntries(openPulls.map((p) => [p.number, p.title])));
   }
   const waiting = await previewWaiting(map, owner, repo, login, db);
+  // Needs you and What changed. The preview has no last visit: What changed shows the first-visit window.
+  const decisionsView = buildDecisionsView(map);
+  let whatChanged = null;
+  if (db) {
+    const since = new Date(Date.now() - 7 * 86_400_000);
+    const changes = (await changesSince(db, await repoId(db, `${owner}/${repo}`), since)).slice(0, 50);
+    let texts: Record<string, ChangeText> = {};
+    try {
+      if (changes.length) texts = parseChangeTexts(changes, gh('api', 'graphql', '-f', `query=${changeTextQuery(changes)}`, '-F', `owner=${owner}`, '-F', `repo=${repo}`).data.repository);
+    } catch {}
+    whatChanged = buildWhatChanged(map, changes, texts, `${owner}/${repo}`, since, false);
+  }
+  const dashboard = { needsYou: buildNeedsYou(person?.id, inbox, decisionsView.all, waiting?.items ?? []), whatChanged };
   const warnings = (({ errors, warnings }) => [...errors, ...warnings])(validate(map));
   const branch = branchArg ? await branchView(branchArg, map, `${owner}/${repo}`) : undefined;
   const data = JSON.stringify({
@@ -230,7 +245,7 @@ async function main() {
     history: await localHistory(map, branchArg ?? 'HEAD'),
     activity: localActivity(branchArg ?? 'HEAD'),
     graphs: buildMapGraphs(map),
-    decisions: buildDecisionsView(map),
+    decisions: decisionsView,
     control: buildControlView(map),
     e2e: buildE2EDashboard(map),
     e2eTabs,
@@ -240,6 +255,7 @@ async function main() {
     changes: db ? changes : null,
     inbox,
     waiting,
+    dashboard,
     packs,
     tickets,
     pulls,

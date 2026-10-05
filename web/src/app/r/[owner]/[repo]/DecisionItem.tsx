@@ -128,6 +128,7 @@ export function DecisionItem({
   queued,
   showScope = true,
   mine,
+  defaultOpen = false,
 }: {
   d: DecisionView;
   history?: DecisionView[];
@@ -137,8 +138,10 @@ export function DecisionItem({
   showScope?: boolean;
   /** Shown in the signed-in person's own queue: no need to say who it waits for. */
   mine?: boolean;
+  /** Start open, with the decision card showing. */
+  defaultOpen?: boolean;
 }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(defaultOpen);
   const [changing, setChanging] = useState(false);
   return (
     <div style={{ ...rule, paddingBlock: '10px' }}>
