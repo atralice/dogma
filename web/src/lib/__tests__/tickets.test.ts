@@ -67,7 +67,7 @@ test('tickets - one ticket gets one branch and "Closes #n"; no involved block un
   assert.ok(prompt.includes('makes `map validate` and CI fail on purpose. Then all other checks pass, and the pull request waits for the person who decides. Do not remove the question to make CI pass.'));
 
   const involved = buildTicketPrompt('atralice/appmap', [pick(ticket(43, 'Ticket prompt'), true)]);
-  assert.ok(involved.includes('The developer wants to be involved in #43. For these tickets, rules 1 and 4 change:'));
+  assert.ok(involved.includes('The developer wants to be involved in #43. For these tickets, rules 1, 2 and 4 change:'));
   assert.ok(involved.includes('ask the developer one question with AskUserQuestion, not plan mode'));
   // The hook and `map check` tell the agent that this sentence marks an important ticket, where ASK stops.
   assert.ok(involved.includes(`${IMPORTANT_TICKET_TEXT} #43.`));
@@ -87,7 +87,7 @@ test('tickets - several tickets stack in the given order, each pull request on t
   // After a squash merge, merge the default branch in: a rebase drops the conflict fixes and needs the deleted base branch.
   assert.ok(prompt.includes('then merge `origin/<default branch>` into this branch'));
   assert.ok(!prompt.includes('rebase --onto'));
-  assert.ok(prompt.includes('The developer wants to be involved in #3. For these tickets, rules 1 and 4 change:'));
+  assert.ok(prompt.includes('The developer wants to be involved in #3. For these tickets, rules 1, 2 and 4 change:'));
   assert.ok(prompt.includes('For the other tickets, do not wait.'));
 });
 

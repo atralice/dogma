@@ -592,10 +592,13 @@ test('decisions - a decision card: each option with gain, cost, when, example an
   assert.ok(has(bad.errors, '[refused[1].why]: missing: the reason the person gave'));
   assert.ok(has(bad.errors, '[refused[1].by]: claude is an agent: only a person refuses an option'));
 
-  // A refused proposal is no longer open: the gate passes, and packs tell agents not to propose it again.
-  const root = variant(dec(40, { question: choice, proposed, options: `{ hide: ${card()}, show: ${card()} }`, refused: '[{ value: hide, why: Coaches need old history., by: agos, at: 2026-10-06 }]' }));
+  // A refusal alone keeps the gate failing: the code needs an answer to match. Packs tell agents not to propose it again.
+  const refusal = '[{ value: hide, why: Coaches need old history., by: agos, at: 2026-10-06 }]';
+  const root = variant(dec(40, { question: choice, proposed, options: `{ hide: ${card()}, show: ${card()} }`, refused: refusal }));
   const { map, current } = await decisions(root, null);
-  assert.deepEqual(gateLines(map), []);
+  assert.equal(gateLines(map).length, 1);
+  const answered = variant(dec(40, { question: choice, proposed, refused: refusal, answer: '{ value: show, by: agos, at: 2026-10-06 }' }));
+  assert.deepEqual(gateLines((await decisions(answered, null)).map), []);
   assert.ok(formatDecisionLine(map, current.find(d => d.id === 'D-40')!).includes('Refused: Hide them. (Agos: Coaches need old history.). Do not propose it again.'));
   // The Phase 1 minimal entry stays valid: no card for a decision a person recorded.
   assert.deepEqual((await validate(variant(dec(43, { answer: '{ value: "yes", by: agos, at: 2026-10-06, why: Confirmed by Agos. }' })))).errors, []);
@@ -643,14 +646,14 @@ test('requirements - names only: kinds, fields, credentials and partial values f
   assert.deepEqual(ok.errors, []);
   const { map } = await load(variant(reqs(good)));
   const stripe = map.requirements!.find(r => r.id === 'stripe-key')!;
-  assert.equal(checkPrompt(stripe), 'Check if `STRIPE_SECRET_KEY` is set up on this machine. Use `test -n "$STRIPE_SECRET_KEY" (or find STRIPE_SECRET_KEY in .env.local) and report only present or missing`. Report present, missing, or wrong version. Never print a secret value.');
+  assert.equal(checkPrompt(stripe), 'Check if `STRIPE_SECRET_KEY` is set up on this machine. Use `test -n "$STRIPE_SECRET_KEY"`. If it is not set in the shell, look for STRIPE_SECRET_KEY in .env.local, and report only present or missing. Report present, missing, or wrong version. Never print a secret value.');
   assert.equal(setupPrompt(stripe), 'Set up `STRIPE_SECRET_KEY` on this machine. Follow `Stripe dashboard test keys`. For a secret, ask me to paste the value into `.env.local` myself. Do not read it back, print it, or commit it.');
   const all = checkAllPrompt('atralice/gb', map.requirements!);
-  assert.ok(all.includes('3. node (cli, required, version 22 or later): `node --version`'));
+  assert.ok(all.includes('3. node (cli, required, version 22): Use `node --version`. It needs version 22.'));
   assert.ok(all.includes('No values.'));
   // With no check command, a check only looks: it never follows the setup steps.
   const docker = map.requirements!.find(r => r.id === 'docker')!;
-  assert.ok(checkPrompt(docker).includes('no check command is recorded: look for Docker without installing or changing anything'));
+  assert.ok(checkPrompt(docker).includes('No check command is recorded: look for Docker without installing or changing anything.'));
   assert.ok(!checkPrompt(docker).includes(docker.get));
   assert.deepEqual(requirementGroups(map).map(g => [g.kind, g.items.map(r => r.id)]), [['env', ['stripe-key', 'sentry']], ['database', ['db']], ['cli', ['node']], ['service', ['docker']]]);
 
@@ -675,6 +678,11 @@ test('requirements - names only: kinds, fields, credentials and partial values f
   assert.ok(has(bad.errors, '[requirements[3].engine]: missing: the engine'));
   assert.ok(has(bad.errors, '[requirements[3].tool]: unknown tool "nope"'));
   assert.ok(has(bad.errors, 'looks like a secret value'));
+});
+
+test('requirements - a requirements value that is not a list is an error', async () => {
+  const result = await validate(variant({ '.map/requirements.yaml': 'requirements: { id: node }\n' }));
+  assert.ok(has(result.errors, 'requirements.yaml: requirements must be a list of items'));
 });
 
 test('doctor - checks env names and commands, never values', async () => {

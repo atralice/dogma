@@ -59,6 +59,9 @@ export async function loadMap(fs: VirtualFS, basePath: string = ''): Promise<App
     errors.push(...r.errors);
     raw.push(...r.items);
   }
+  if (requirements.value.requirements !== undefined && !Array.isArray(requirements.value.requirements)) {
+    errors.push({ file: 'requirements.yaml', error: 'requirements must be a list of items', fatal: false });
+  }
   for (const r of [control, tools, requirements]) {
     errors.push(...r.errors);
     if (r.file) raw.push(r.file);

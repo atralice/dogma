@@ -219,14 +219,14 @@ export function contradictionLine(map: AppMap): string {
 // The merge gate (spec 5b): no open proposal reaches the default branch. A CI check runs `map gate` on every pull
 // request. It reads the decision files, so it does not depend on the agent marking its own work.
 
-/** Whether a person refused this option of the decision. */
-export const refused = (d: Decision, value: AnswerValue) => (d.refused ?? []).some(r => String(r.value) === String(value));
-
-/** Proposals with no answer and not refused: the head of a chain that has `proposed` and no `answer`. */
+/**
+ * Proposals with no answer: the head of a chain that has `proposed` and no `answer`. A refusal alone does not close one:
+ * the person also answers with another option, so the code has an answer to match (spec 6c).
+ */
 export function openProposals(map: AppMap): Array<{ file: string; decision: Decision; decider: string }> {
   const log = reduceMapDecisions(map);
   return map.decisions
-    .filter(({ data: d }) => d.proposed && !d.answer && !refused(d, d.proposed.value) && !log.supersededBy.has(d.uid))
+    .filter(({ data: d }) => d.proposed && !d.answer && !log.supersededBy.has(d.uid))
     .map(({ file, data: d }) => ({ file, decision: d, decider: personName(map, assigneeFor(map, d)) }));
 }
 
@@ -237,11 +237,11 @@ export function openProposals(map: AppMap): Array<{ file: string; decision: Deci
 export function gateLines(map: AppMap): string[] {
   const broken = map.errors
     .filter(e => e.fatal)
-    .map(e => `${e.file}: does not load (${e.error.split('\n')[0]}). The gate cannot read the decisions in it. Fix it, then run \`map validate\`.`);
+    .map(e => `${e.file}: does not load (${e.error.split('\n')[0]}). The gate cannot check a map that does not load. Fix it, then run \`map validate\`.`);
   return [...broken, ...openProposals(map).map(
     ({ file, decision: d, decider }) =>
       `${file}: ${d.id} ${d.title} is a proposal by ${personName(map, d.proposed!.by)} with no answer. ` +
-      `${decider} answers it (the proposed option or another one), or refuses the proposed option (refused, with the reason). ` +
-      `After a refusal, the agent changes the code to match the answer.`
+      `${decider} answers it: the proposed option, or another one. To refuse the proposed option, add it to refused with the reason ` +
+      `and answer with another option; the agent then changes the code to match the answer.`
   )];
 }

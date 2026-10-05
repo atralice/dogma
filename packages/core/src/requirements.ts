@@ -11,20 +11,20 @@ export const REQUIREMENT_KIND_TITLES: Record<RequirementKind, string> = {
 };
 
 /**
- * The command that checks an item. An env variable with no `check` is checked for presence only. Another item with no
- * `check` gets no command: a check must never run the setup steps, so the agent only looks.
+ * How to check an item, as text for a prompt. Only a real command is in backticks. An env variable with no `check` is
+ * checked for presence only. Another item with no `check` gets no command: a check must never run the setup steps.
  */
-export function checkCommand(r: Requirement): string {
-  if (r.check) return r.check;
-  if (r.kind === 'env') return `test -n "$${r.name}" (or find ${r.name} in .env.local) and report only present or missing`;
-  return `no check command is recorded: look for ${r.name} without installing or changing anything`;
+export function checkStep(r: Requirement): string {
+  if (r.check) return `Use \`${r.check}\`.${r.version ? ` It needs version ${r.version}.` : ''}`;
+  if (r.kind === 'env') return `Use \`test -n "$${r.name}"\`. If it is not set in the shell, look for ${r.name} in .env.local, and report only present or missing.`;
+  return `No check command is recorded: look for ${r.name} without installing or changing anything.`;
 }
 
-/** The exact Check prompt of spec 5e. */
+/** The Check prompt of spec 5e. */
 export const checkPrompt = (r: Requirement) =>
-  `Check if \`${r.name}\` is set up on this machine. Use \`${checkCommand(r)}\`. Report present, missing, or wrong version. Never print a secret value.`;
+  `Check if \`${r.name}\` is set up on this machine. ${checkStep(r)} Report present, missing, or wrong version. Never print a secret value.`;
 
-/** The exact Set up prompt of spec 5e. */
+/** The Set up prompt of spec 5e. */
 export const setupPrompt = (r: Requirement) =>
   `Set up \`${r.name}\` on this machine. Follow \`${r.get}\`. For a secret, ask me to paste the value into \`.env.local\` myself. Do not read it back, print it, or commit it.`;
 
@@ -33,7 +33,7 @@ export function checkAllPrompt(repo: string, items: readonly Requirement[]): str
   return [
     `Check the setup of ${repo} on this machine. For each item below, run its check and report present, missing, or wrong version. Never print a secret value, and do not change anything.`,
     '',
-    ...items.map((r, i) => `${i + 1}. ${r.name} (${r.kind}, ${r.required ? 'required' : 'optional'}${r.version ? `, version ${r.version} or later` : ''}): \`${checkCommand(r)}\``),
+    ...items.map((r, i) => `${i + 1}. ${r.name} (${r.kind}, ${r.required ? 'required' : 'optional'}${r.version ? `, version ${r.version}` : ''}): ${checkStep(r)}`),
     '',
     'Return a short report: one line for each item with its name and present, missing, or wrong version. No values.',
   ].join('\n');
