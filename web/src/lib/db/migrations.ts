@@ -1,0 +1,137 @@
+import type { Db } from './client';
+
+// The database schema, as ordered migrations. Every table lives in the `appmap` schema, so a rebuild drops one schema.
+//
+// Rules for a new migration:
+// - Add it at the end. Never change one that has run: a deploy skips ids it has already applied.
+// - Make every statement safe to run twice (IF NOT EXISTS): two web processes can start at the same time.
+// - Store IDs, counts and times only (spec 4d): a GitHub login, a pull request number, a commit sha, a branch name, a
+//   decision uid or a map id such as `feature:sign-in`. Never a title, a body, a commit message, a summary or a
+//   secret value: pages read text from GitHub when they show it. The test "every text column is an id" checks this.
+
+export interface Migration {
+  id: string;
+  sql: string;
+}
+
+export const MIGRATIONS: readonly Migration[] = [
+  {
+    id: '001_init',
+    sql: `
+      -- A repository the App reads: owner/repo in lower case.
+      CREATE TABLE IF NOT EXISTS appmap.repos (
+        id serial PRIMARY KEY,
+        full_name text NOT NULL UNIQUE
+      );
+
+      -- People who signed in, by GitHub login. Login identities live only here, never in the repo (spec 4d).
+      CREATE TABLE IF NOT EXISTS appmap.users (
+        login text PRIMARY KEY,
+        first_seen_at timestamptz NOT NULL DEFAULT now(),
+        last_seen_at timestamptz NOT NULL DEFAULT now()
+      );
+
+      -- When a person last opened a page of a repo: "what changed since your last visit". Read state: reset by a rebuild.
+      CREATE TABLE IF NOT EXISTS appmap.visits (
+        login text NOT NULL,
+        repo_id int NOT NULL REFERENCES appmap.repos(id) ON DELETE CASCADE,
+        page text NOT NULL,
+        last_at timestamptz NOT NULL,
+        previous_at timestamptz,
+        PRIMARY KEY (login, repo_id, page)
+      );
+
+      -- In-app notifications and their read state. \`ref\` points at what it is about: a decision uid, a pull request number.
+      CREATE TABLE IF NOT EXISTS appmap.notifications (
+        id bigserial PRIMARY KEY,
+        login text NOT NULL,
+        repo_id int NOT NULL REFERENCES appmap.repos(id) ON DELETE CASCADE,
+        kind text NOT NULL,
+        ref text NOT NULL,
+        created_at timestamptz NOT NULL DEFAULT now(),
+        read_at timestamptz,
+        UNIQUE (login, repo_id, kind, ref)
+      );
+
+      -- The event log, as IDs, counts and times: GitHub webhooks, usage events from the harnesses, and AppMap's own
+      -- events (ticket picks, step-ins). \`delivery\` makes a webhook delivery count once.
+      CREATE TABLE IF NOT EXISTS appmap.events (
+        id bigserial PRIMARY KEY,
+        repo_id int NOT NULL REFERENCES appmap.repos(id) ON DELETE CASCADE,
+        source text NOT NULL CHECK (source IN ('github', 'plugin', 'appmap')),
+        kind text NOT NULL,
+        at timestamptz NOT NULL,
+        actor text,
+        ticket int,
+        pr int,
+        sha text,
+        session text,
+        count int,
+        tokens bigint,
+        ms bigint,
+        delivery text UNIQUE
+      );
+      CREATE INDEX IF NOT EXISTS events_repo_kind_at ON appmap.events (repo_id, kind, at);
+
+      -- Pull requests, from GitHub: the source of the metrics that a rebuild must bring back the same.
+      -- has_proof and has_summary say whether the description has the AppMap blocks; the text stays on GitHub.
+      CREATE TABLE IF NOT EXISTS appmap.pull_requests (
+        repo_id int NOT NULL REFERENCES appmap.repos(id) ON DELETE CASCADE,
+        number int NOT NULL,
+        state text NOT NULL CHECK (state IN ('open', 'closed', 'merged')),
+        draft boolean NOT NULL DEFAULT false,
+        author text,
+        head_ref text NOT NULL,
+        head_sha text NOT NULL,
+        base_ref text NOT NULL,
+        created_at timestamptz NOT NULL,
+        closed_at timestamptz,
+        merged_at timestamptz,
+        closes int[] NOT NULL DEFAULT '{}',
+        has_proof boolean NOT NULL DEFAULT false,
+        has_summary boolean NOT NULL DEFAULT false,
+        PRIMARY KEY (repo_id, number)
+      );
+
+      -- Who did what in AppMap, and when.
+      CREATE TABLE IF NOT EXISTS appmap.audit_log (
+        id bigserial PRIMARY KEY,
+        at timestamptz NOT NULL DEFAULT now(),
+        actor text,
+        action text NOT NULL,
+        repo_id int REFERENCES appmap.repos(id) ON DELETE CASCADE,
+        ref text
+      );
+    `,
+  },
+];
+
+// Any number that is the same in every process: two processes that migrate at once take turns.
+const LOCK = 7_811_078;
+
+/** Applies the migrations that have not run yet, in order. Safe to call from several processes at once. */
+export async function migrate(db: Db, migrations: readonly Migration[] = MIGRATIONS): Promise<string[]> {
+  await db.exec(`
+    BEGIN;
+    SELECT pg_advisory_xact_lock(${LOCK});
+    CREATE SCHEMA IF NOT EXISTS appmap;
+    CREATE TABLE IF NOT EXISTS appmap.schema_migrations (id text PRIMARY KEY, applied_at timestamptz NOT NULL DEFAULT now());
+    COMMIT;
+  `);
+  const done = new Set((await db.query<{ id: string }>('SELECT id FROM appmap.schema_migrations')).rows.map((r) => r.id));
+  const applied: string[] = [];
+  for (const m of migrations) {
+    if (done.has(m.id)) continue;
+    if (!/^[0-9]{3}_[a-z0-9_]+$/.test(m.id)) throw new Error(`Bad migration id: ${m.id}`);
+    // Another process may apply it while this one waits for the lock: the statements are safe to run twice.
+    await db.exec(`
+      BEGIN;
+      SELECT pg_advisory_xact_lock(${LOCK});
+      ${m.sql}
+      INSERT INTO appmap.schema_migrations (id) VALUES ('${m.id}') ON CONFLICT (id) DO NOTHING;
+      COMMIT;
+    `);
+    applied.push(m.id);
+  }
+  return applied;
+}

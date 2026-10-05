@@ -1,6 +1,6 @@
 # What a working setup of AppMap needs. Names and descriptions only, never values, examples of values, or parts of values.
 # The Control page lists these items, with Check and Set up prompts for the developer's agent.
-# AppMap has no database: it keeps no data of its own.
+# The database is optional: without DATABASE_URL, every page that works from plain files still works.
 requirements:
   - id: node
     kind: cli
@@ -170,3 +170,23 @@ requirements:
     secret: false
     get: Set it to a branch name only when you test a map on a branch.
     owner: antonio
+  - id: database-url
+    kind: env
+    name: DATABASE_URL
+    description: The address of the AppMap database. Without it, the pages that need the database say so, and the rest work.
+    required: false
+    environments: [local, production]
+    secret: true
+    get: Railway project appmap, the Postgres service, variable DATABASE_URL. Only the developer sets it. For a local database, paste your own address into web/.env.local yourself.
+    owner: antonio
+    tool: database
+  - id: postgres
+    kind: database
+    name: AppMap database
+    description: Keeps the state that AppMap derives from GitHub (pull requests, the change index, the decisions inbox) and its operational state (sign-in, read state, events). IDs, counts and times only.
+    required: false
+    engine: Postgres
+    version: "16"
+    get: Add a Postgres service to the Railway project appmap and give the web service its DATABASE_URL. The web app applies the migrations when it starts. To make a full copy from GitHub, run `npm run db:rebuild --workspace=@appmap/web -- --yes`.
+    owner: antonio
+    tool: database
