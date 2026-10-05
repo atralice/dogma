@@ -45,7 +45,7 @@ test('db - every text column holds an id, never text from the code (spec 4d)', a
   // A new text column must be an id: a login, a branch name, a sha, a uid, a map id or a short code. Add it here only then.
   const IDS = new Set([
     'full_name', 'login', 'page', 'kind', 'ref', 'source', 'actor', 'sha', 'session', 'delivery', 'state', 'author',
-    'head_ref', 'head_sha', 'base_ref', 'action', 'id', 'subject', 'uid', 'decision_id', 'branch', 'assignee',
+    'head_ref', 'head_sha', 'base_ref', 'action', 'id', 'subject', 'uid', 'decision_id', 'branch', 'assignee', 'name',
   ]);
   const { rows } = await db.query<{ table_name: string; column_name: string }>(
     `SELECT table_name, column_name FROM information_schema.columns WHERE table_schema = 'appmap' AND data_type IN ('text', 'character varying', 'json', 'jsonb', 'ARRAY')`,
@@ -92,7 +92,7 @@ test('db - rebuild drill: PR metrics come back the same; sessions, read state, c
 
   // The drill: delete everything and rebuild from GitHub.
   const counts = await rebuild(db, reader());
-  assert.deepEqual(counts, { [REPO]: { 'pull requests': 4, commits: 2 } });
+  assert.deepEqual(counts, { [REPO]: { 'pull requests': 4, commits: 2, 'secret names': 0 } });
   const newId = await repoId(db, REPO);
   assert.deepEqual(await pullMetrics(db, newId), before.metrics);
   assert.deepEqual(await derived(), before.derived);

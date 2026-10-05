@@ -165,6 +165,29 @@ export const MIGRATIONS: readonly Migration[] = [
       ALTER TABLE appmap.events ADD COLUMN IF NOT EXISTS important boolean;
     `,
   },
+  {
+    id: '005_secret_names',
+    sql: `
+      -- Secret and variable names imported from a provider (spec 5e): GitHub Actions for now. Names only: a value that
+      -- the provider returns is dropped in memory and never reaches this table, a log or a page.
+      CREATE TABLE IF NOT EXISTS appmap.secret_names (
+        repo_id int NOT NULL REFERENCES appmap.repos(id) ON DELETE CASCADE,
+        source text NOT NULL,
+        kind text NOT NULL CHECK (kind IN ('secret', 'variable')),
+        name text NOT NULL,
+        imported_at timestamptz NOT NULL,
+        PRIMARY KEY (repo_id, source, kind, name)
+      );
+      -- When each provider was last read, also when it had no names.
+      CREATE TABLE IF NOT EXISTS appmap.name_imports (
+        repo_id int NOT NULL REFERENCES appmap.repos(id) ON DELETE CASCADE,
+        source text NOT NULL,
+        imported_at timestamptz NOT NULL,
+        count int NOT NULL,
+        PRIMARY KEY (repo_id, source)
+      );
+    `,
+  },
 ];
 
 // Any number that is the same in every process: two processes that migrate at once take turns.

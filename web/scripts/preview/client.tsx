@@ -22,6 +22,7 @@ import type { FeatureChanges } from '@/lib/db/feature-changes';
 import type { BranchDecisions } from '@/lib/branch-inbox';
 import type { WaitingStripView } from '@/lib/waiting';
 import type { DashboardView } from '@/lib/dashboard-service';
+import type { ImportedNamesView } from '@/app/r/[owner]/[repo]/control/ImportedNames';
 import type { FlowView as FlowViewModel, RoleView as RoleViewModel } from '@/lib/flows';
 import FeatureView from '@/app/r/[owner]/[repo]/f/[feature]/FeatureView';
 import { FlowView, RoleView } from '@/app/r/[owner]/[repo]/GroupView';
@@ -55,6 +56,8 @@ type Data = {
   waiting: WaitingStripView | null;
   /** Needs you and What changed (What changed is null without --sync). */
   dashboard: DashboardView;
+  /** Names from GitHub Actions. Null without --sync: no panel. */
+  names: ImportedNamesView | null;
   packs: Record<string, { json: unknown; markdown: string }>;
   tickets: Ticket[] | null | 'failed';
   ticketContexts: Record<number, TicketContext>;
@@ -89,7 +92,7 @@ const body =
   : page === '/decisions' ? <DecisionsView {...props} decisions={data.decisions} actor={data.actor} today={today} inbox={data.inbox ?? undefined} answerOnBranch={answerOnBranch} />
   : page === '/tickets' ? <TicketsView {...props} tickets={data.tickets} contexts={data.ticketContexts} pulls={data.pulls} events={previewEvents} />
   : page === '/control/e2e' ? <E2EDashboardView {...props} e2e={data.e2e} />
-  : page === '/control' ? <ControlView {...props} control={data.control} actor={data.actor} today={today} />
+  : page === '/control' ? <ControlView {...props} control={data.control} actor={data.actor} today={today} names={data.names ?? undefined} />
   : <GlanceView {...props} glance={data.glance} history={history} activity={activity} waiting={data.waiting ? Promise.resolve(data.waiting) : undefined} dashboard={Promise.resolve(data.dashboard)} answer={answerOnBranch} />;
 
 // The theme toggle keeps its cookie here too, as in the app.

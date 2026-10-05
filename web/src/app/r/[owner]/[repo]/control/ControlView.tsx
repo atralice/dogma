@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import { ImportedNames, type ImportAction, type ImportedNamesView } from './ImportedNames';
 import {
   Panel,
   PanelBody,
@@ -31,6 +32,9 @@ interface Props {
   control: ControlViewType;
   actor: EditActor | null;
   today: string;
+  /** Names from GitHub Actions. Null: no database. Left out (the local preview without --sync): no panel. */
+  names?: ImportedNamesView | null;
+  importNames?: ImportAction;
 }
 
 function PersonValue({ person, missing }: { person?: { name: string; role?: string }; missing: string }) {
@@ -43,7 +47,7 @@ function PersonValue({ person, missing }: { person?: { name: string; role?: stri
   );
 }
 
-export default function ControlView({ owner, repo, control, actor, today }: Props) {
+export default function ControlView({ owner, repo, control, actor, today, names, importNames }: Props) {
   const toolStatus = new Map(control.toolGroups.flatMap((g) => g.tools.map((t) => [t.id, t.status] as const)));
   const { edits, add, remove, clear } = usePendingEdits(owner, repo, (e) =>
     e.type === 'tool' && toolStatus.get(e.id) === (e.verdict === 'grant' ? 'granted' : 'missing')
@@ -233,6 +237,8 @@ export default function ControlView({ owner, repo, control, actor, today }: Prop
             )}
           </PanelBody>
         </Panel>
+
+        {names !== undefined && <ImportedNames owner={owner} repo={repo} view={names} importNames={importNames} />}
 
         {/* Proof: how every change shows it works */}
         <Panel>
