@@ -1,6 +1,8 @@
-import { repoId, type Db } from './client';
+import type { AppMap } from '@appmap/core';
+import { repoId, type Db } from './db';
 import { migrate } from './migrations';
 import { pullRow, upsertPull, type GitHubPull } from './pulls';
+import { indexCommit, indexPull, indexReview, type CommitInfo, type ReviewInfo } from './sync';
 
 // The rebuild (spec 4d, 5g): delete the database and rebuild it from git and GitHub. What comes from git and GitHub
 // comes back the same: pull requests and their metrics, and what later steps add (the change index, the inbox).
@@ -13,7 +15,22 @@ export interface GitHubReader {
   repos(): Promise<string[]>;
   /** Every pull request of a repo, open and closed. */
   pulls(fullName: string): Promise<GitHubPull[]>;
+  /** The paths a pull request changes. */
+  pullFiles(fullName: string, number: number): Promise<string[]>;
+  /** The reviews of a pull request. */
+  pullReviews(fullName: string, number: number): Promise<ReviewInfo[]>;
+  /** The map at a commit. */
+  mapAt(fullName: string, sha: string): Promise<AppMap>;
+  /** The merged pull requests that brought a commit to the default branch. */
+  commitPulls(fullName: string, sha: string): Promise<number[]>;
+  /** The paths a commit changes. */
+  commitFiles(fullName: string, sha: string): Promise<string[]>;
+  /** Commits on the default branch since a time, newest first. */
+  defaultCommits(fullName: string, since: string): Promise<CommitInfo[]>;
 }
+
+/** How far back a rebuild reads commits on the default branch: "what changed" never looks further back. */
+export const COMMIT_WINDOW_DAYS = 90;
 
 export interface RebuildStep {
   name: string;
@@ -28,6 +45,28 @@ export const REBUILD_STEPS: RebuildStep[] = [
       const pulls = await github.pulls(repo.fullName);
       for (const p of pulls) await upsertPull(db, repo.id, pullRow(p, repo.fullName));
       return pulls.length;
+    },
+  },
+  {
+    // The parts and zones of each pull request, and its reviews.
+    name: 'pull request parts',
+    async run(db, github, repo) {
+      const pulls = await github.pulls(repo.fullName);
+      for (const p of pulls) {
+        await indexPull(db, github, repo, p);
+        for (const r of await github.pullReviews(repo.fullName, p.number)) await indexReview(db, repo.id, p.number, r);
+      }
+      return pulls.length;
+    },
+  },
+  {
+    // Commits on the default branch, and the parts and zones of those outside the proof loop.
+    name: 'commits',
+    async run(db, github, repo) {
+      const since = new Date(Date.now() - COMMIT_WINDOW_DAYS * 86_400_000).toISOString();
+      const commits = await github.defaultCommits(repo.fullName, since);
+      for (const c of commits) await indexCommit(db, github, repo, c, () => github.mapAt(repo.fullName, c.sha));
+      return commits.length;
     },
   },
 ];

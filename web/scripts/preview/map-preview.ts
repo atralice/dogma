@@ -1,6 +1,8 @@
 // Local, interactive preview of the Map page for a repo on disk, with no GitHub sign-in.
 // Usage: npm run preview:map --workspace=@appmap/web [-- [/path/to/repo] [--branch=<name>]]   (default: this repo, files on disk)
 // With --branch, the pages show that git branch's map, its difference from the default branch, and its pull request (through `gh`).
+// With --sync[=N], it runs the GitHub sync on the N newest pull requests (default 30) and the recent commits (rebuild window),
+// through `gh`, into an in-process Postgres (PGlite), and the pages show what the database gives them.
 // Writes web/.preview/r/<owner>/<repo>/{,map,decisions,tickets,control,control/e2e,f/<id>,fl/<id>,ro/<id>,{f,s,z,fl}/<id>/e2e}/index.html at the app's own paths, so the
 // header links work. Serve web/.preview (launch config map-preview) and open http://localhost:5180.
 import { build } from 'esbuild';
@@ -18,12 +20,19 @@ import { pullsByIssue, type Ticket, type TicketPull } from '@/lib/ticket-prompt'
 import { formatPack, pack, validate } from '@appmap/core';
 import { diffMaps } from '@/lib/map-diff';
 import { orderBranches, summarizeChecks, summarizeReviews, type BranchView } from '@/lib/branch-view';
+import type { Db } from '@/lib/db/db';
+import { migrate } from '@/lib/db/migrations';
+import { syncRepo, COMMIT_WINDOW_DAYS } from '@/lib/db/rebuild';
+import { featureChanges, type FeatureChanges } from '@/lib/db/feature-changes';
+import { ghReader } from './gh-reader';
 
 const webDir = resolve(__dirname, '..', '..');
 const projectRoot = resolve(webDir, '..');
 const args = process.argv.slice(2);
 const target = resolve(args.find((a) => !a.startsWith('--')) ?? projectRoot);
 const branchArg = args.find((a) => a.startsWith('--branch='))?.slice('--branch='.length);
+const syncArg = args.find((a) => a === '--sync' || a.startsWith('--sync='));
+const syncLimit = syncArg?.includes('=') ? Number(syncArg.split('=')[1]) : 30;
 const outDir = join(webDir, '.preview');
 
 const diskFS: VirtualFS = {
@@ -193,6 +202,9 @@ async function main() {
     const result = pack(map, `feature:${data.id}`);
     packs[`feature:${data.id}`] = { json: result, markdown: formatPack(map, result) };
   }
+  const db = syncArg ? await syncedDb(map, `${owner}/${repo}`) : null;
+  const changes: Record<string, FeatureChanges> = {};
+  if (db) for (const [path, f] of Object.entries(features)) changes[path] = await featureChanges(db, `${owner}/${repo}`, { id: f.id, zones: f.zones.map((z) => z.id) });
   const warnings = (({ errors, warnings }) => [...errors, ...warnings])(validate(map));
   const branch = branchArg ? await branchView(branchArg, map, `${owner}/${repo}`) : undefined;
   const data = JSON.stringify({
@@ -212,6 +224,7 @@ async function main() {
     flows,
     roles,
     features,
+    changes: db ? changes : null,
     packs,
     tickets,
     pulls,
@@ -245,6 +258,27 @@ async function main() {
   }
   writeFileSync(join(outDir, 'index.html'), `<!DOCTYPE html><meta http-equiv="refresh" content="0; url=/r/${owner}/${repo}/map/">`);
   console.log(`✓ Preview of ${map.config.name} in ${outDir}. Serve it on port 5180 and open http://localhost:5180/r/${owner}/${repo}/map/`);
+}
+
+/** The GitHub sync, run through `gh` into PGlite (a dev dependency: a real Postgres in this process). */
+async function syncedDb(map: Awaited<ReturnType<typeof loadMap>>, fullName: string): Promise<Db> {
+  const { PGlite } = await import('@electric-sql/pglite');
+  const pg = new PGlite();
+  const db: Db = { query: async (sql, params) => ({ rows: (await pg.query<any>(sql, params as any[])).rows }), exec: async (sql) => void (await pg.exec(sql)) };
+  await migrate(db);
+  // The map at a commit from local git when it has the commit, else the map shown.
+  const mapAt = async (sha: string) => {
+    try {
+      git('cat-file', '-e', `${sha}^{commit}`);
+      return await loadMap(gitFS(sha), '.map');
+    } catch {
+      return map;
+    }
+  };
+  const started = Date.now();
+  const counts = await syncRepo(db, ghReader(fullName, mapAt, syncLimit), fullName);
+  console.log(`Synced ${fullName} in ${Math.round((Date.now() - started) / 1000)} s: ${Object.entries(counts).map(([k, n]) => `${n} ${k}`).join(', ')} (commits: last ${COMMIT_WINDOW_DAYS} days)`);
+  return db;
 }
 
 main().catch((error) => {

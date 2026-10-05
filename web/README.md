@@ -65,6 +65,7 @@ No GitHub sign-in needed: this renders the real Map page from a repo's `.map/` o
 npm run build:core && npm run build:ui
 npm run preview:map --workspace=@appmap/web            # this repo
 npm run preview:map --workspace=@appmap/web -- ../gb   # any repo with a v4 map
+npm run preview:map --workspace=@appmap/web -- --sync=30   # also run the GitHub sync (30 newest PRs) through gh into PGlite
 python3 -m http.server 5180 --directory web/.preview   # then open http://localhost:5180/map.html
 ```
 

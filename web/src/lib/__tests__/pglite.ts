@@ -1,5 +1,5 @@
 import { PGlite } from '@electric-sql/pglite';
-import type { Db } from '../db/client';
+import type { Db } from '../db/db';
 import { migrate } from '../db/migrations';
 
 /** A real Postgres in this process, empty and migrated: the tests need no database server. */

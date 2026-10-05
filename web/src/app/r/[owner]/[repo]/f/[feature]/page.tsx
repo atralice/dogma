@@ -7,6 +7,8 @@ import FeatureView from './FeatureView';
 import { buildFeatureView } from '@/lib/glance';
 import { requireUser } from '@/lib/auth';
 import { personByGithub } from '@appmap/core';
+import { tryDb } from '@/lib/db/client';
+import { featureChanges, type FeatureChanges } from '@/lib/db/feature-changes';
 
 export default async function FeaturePage({ 
   params 
@@ -28,13 +30,26 @@ export default async function FeaturePage({
     return notFound();
   }
 
+  const changes = await loadChanges(`${owner}/${repo}`, { id: featureView.id, zones: featureView.zones.map((z) => z.id) });
   const person = personByGithub(map, token?.login);
   const actor = person ? { personId: person.id, name: person.name } : { name: session.user?.name ?? token?.login ?? 'Someone' };
 
   return (
     <div>
       <RepoHeader owner={owner} repo={repo} config={map.config} branch={branchView} />
-      <FeatureView owner={owner} repo={repo} feature={featureView} appName={map.config.name} actor={actor} today={new Date().toISOString().slice(0, 10)} />
+      <FeatureView owner={owner} repo={repo} feature={featureView} appName={map.config.name} actor={actor} today={new Date().toISOString().slice(0, 10)} changes={changes} />
     </div>
   );
+}
+
+/** Null when there is no database, or it does not answer: the panel then says how the sync gets there. */
+async function loadChanges(fullName: string, feature: { id: string; zones: string[] }): Promise<FeatureChanges | null> {
+  const db = await tryDb();
+  if (!db) return null;
+  try {
+    return await featureChanges(db, fullName, feature);
+  } catch (error) {
+    console.warn(`Feature changes for ${fullName}: ${(error as Error).message}`);
+    return null;
+  }
 }

@@ -55,7 +55,7 @@ requirements:
   - id: github-app
     kind: service
     name: AppMap GitHub App
-    description: The web app reads each repo's map through this GitHub App. It needs read access to contents, metadata and issues.
+    description: The web app reads each repo's map through this GitHub App. It needs read access to contents, metadata, issues, pull requests and checks. For the GitHub sync, its webhook goes to /api/github/webhook with the events Pull request, Push, Check run, Check suite, Pull request review and Issues.
     required: true
     get: Ask Antonio for the install link, and install it on the account that owns the repo.
     owner: antonio
@@ -190,3 +190,13 @@ requirements:
     get: Add a Postgres service to the Railway project appmap and give the web service its DATABASE_URL. The web app applies the migrations when it starts. To make a full copy from GitHub, run `npm run db:rebuild --workspace=@appmap/web -- --yes`.
     owner: antonio
     tool: database
+  - id: github-webhook-secret
+    kind: env
+    name: GITHUB_WEBHOOK_SECRET
+    description: The secret that GitHub signs each webhook of the GitHub App with. Without it, the web app refuses every webhook, and the GitHub sync does not run.
+    required: false
+    environments: [production]
+    secret: true
+    get: Make a new one with `openssl rand -hex 32`. Paste it into the webhook settings of the AppMap GitHub App and into the production variables on Railway. Only the developer sets it.
+    owner: antonio
+    tool: railway
