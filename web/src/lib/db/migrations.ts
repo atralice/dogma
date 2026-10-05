@@ -160,12 +160,9 @@ export const MIGRATIONS: readonly Migration[] = [
   {
     id: '004_appmap_events',
     sql: `
-      -- AppMap's own events (spec 5f). A ticket pick (copying the ticket prompt) starts the ticket clock; \`run\` groups the
-      -- tickets picked together, and \`important\` marks a ticket the developer wants to be involved in. A step-in that no
-      -- hook sees carries an optional \`code\`: question, direction, restart or other.
-      ALTER TABLE appmap.events ADD COLUMN IF NOT EXISTS run text;
+      -- AppMap's own events (spec 5f). A ticket pick (copying the ticket prompt) starts the ticket clock; \`count\` is the
+      -- number of tickets picked together, and \`important\` marks a ticket the developer wants to be involved in.
       ALTER TABLE appmap.events ADD COLUMN IF NOT EXISTS important boolean;
-      ALTER TABLE appmap.events ADD COLUMN IF NOT EXISTS code text;
     `,
   },
 ];
