@@ -256,6 +256,10 @@ Pointer and drift checks need the repo's file list. The CLI reads it with `git l
 
 Every finished change carries a proof bundle in its pull request description, between `<!-- appmap:proof v1 -->` and `<!-- /appmap:proof -->`. `map proof <part>...` prints a template: summary, parts, zones, control, tests, preview, screenshots, what was not verified, and the commit. Screenshots are attached with `gh pr create --attach` or `gh pr comment --attach`. The developer approves with a GitHub review that names the commit, which records who approved which proof.
 
+The template has two more blocks, also in the pull request description and never in the repo (spec 4d):
+- **Plain summary**, between `<!-- appmap:summary v1 -->` and `<!-- /appmap:summary -->`: what changed, for a person who does not read code, in English for now. The web app reads it from GitHub when it shows a page and stores nothing.
+- **Usage**, between `<!-- appmap:usage v1 -->` and `<!-- /appmap:usage -->`: a table with one row for each agent session: `| Session | Start | End | Tokens | Agent time | Step-ins |`. Times are `YYYY-MM-DDTHH:MMZ`, tokens a whole number or `unknown`, agent time in minutes (`42m`, `1h 5m`). Without the plugin, this is the only usage source (spec 5f).
+
 ## Migrating from v3
 
 `map validate` stops on a v3 map with a pointer to this section. The onboarding skill ([`skills/appmap-onboard/SKILL.md`](../skills/appmap-onboard/SKILL.md)) does the migration as part of onboarding:

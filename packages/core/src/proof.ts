@@ -8,7 +8,44 @@ import { contradictionLine } from './decisions.js';
 export const PROOF_START = '<!-- appmap:proof v1 -->';
 export const PROOF_END = '<!-- /appmap:proof -->';
 
-/** A proof bundle to fill in, for a change to the given parts or zones. Missing proof is pre-filled with the reason. */
+// Summaries are made locally, by the developer's agent, and written into the pull request description, not the repo
+// (spec 4d). The web app reads them from GitHub when it shows a page and stores nothing. Each sits between markers
+// with a fixed shape, so a reader can find it.
+export const SUMMARY_START = '<!-- appmap:summary v1 -->';
+export const SUMMARY_END = '<!-- /appmap:summary -->';
+export const USAGE_START = '<!-- appmap:usage v1 -->';
+export const USAGE_END = '<!-- /appmap:usage -->';
+
+/** The plain summary block: what changed, for a person who does not read code. English for now (spec 4b). */
+export function summaryTemplate(): string {
+  return [
+    SUMMARY_START,
+    '## Plain summary',
+    '',
+    '<What changed for the people who use the app, in a few plain English sentences, for a reader who does not read code. No file paths, no code words. Say what they will see or do differently, and what is not done.>',
+    SUMMARY_END,
+  ].join('\n');
+}
+
+/** The usage summary block (spec 5f): one row for each agent session on this pull request. */
+export function usageTemplate(): string {
+  return [
+    USAGE_START,
+    '## Usage',
+    '',
+    '| Session | Start | End | Tokens | Agent time | Step-ins |',
+    '|---|---|---|---|---|---|',
+    '| 1 | <YYYY-MM-DDTHH:MMZ> | <YYYY-MM-DDTHH:MMZ> | <whole number, or unknown> | <minutes, e.g. 42m> | <whole number> |',
+    '',
+    'Step-ins: each time the developer had to step in before the agent finished: answer a question, approve a permission, fix the direction, or restart. Counts and times only, never prompts or code.',
+    USAGE_END,
+  ].join('\n');
+}
+
+/**
+ * What a pull request description needs from the agent: the plain summary, the proof bundle and the usage summary.
+ * Missing proof is pre-filled with the reason.
+ */
 export function proofTemplate(map: AppMap, targets: readonly string[], commit?: string): string {
   const subjects = targets.map(t => {
     const s = resolveSubject(map, t);
@@ -37,10 +74,12 @@ export function proofTemplate(map: AppMap, targets: readonly string[], commit?: 
 
   const partsLine = subjects.length ? subjects.map(title).join(', ') : 'none: a change to the map or the repo setup only';
   return [
+    summaryTemplate(),
+    '',
     PROOF_START,
     '## Proof',
     '',
-    '**Summary:** <What changed, in a few plain sentences, for a reader who does not read code. No file paths.>',
+    '**Summary:** <What changed, in one or two sentences: the plain summary above, shorter.>',
     '',
     `**Parts:** ${partsLine}`,
     `**Zones:** ${[...zones].join(', ') || 'none'}`,
@@ -54,5 +93,7 @@ export function proofTemplate(map: AppMap, targets: readonly string[], commit?: 
     '',
     `Proof for commit ${commit ?? '<sha>'}. Approve with \`gh pr review --approve --body "Approved from proof at <sha>"\`.`,
     PROOF_END,
+    '',
+    usageTemplate(),
   ].join('\n');
 }

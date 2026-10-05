@@ -5,7 +5,7 @@ import { tmpdir } from 'os';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import { execFileSync, spawnSync } from 'child_process';
-import { agentsBlock, checkAllPrompt, checkPrompt, requirementGroups, setupPrompt, compareDecisionIds, formatDecisions, parseDecisionId, gateLines, ASK_STEPS, IMPORTANT_TICKET_TEXT, PROPOSAL_STEPS, decisionLine as formatDecisionLine, formatCheck, formatIndex, formatPack, upsertAgentsBlock, AGENTS_END, AGENTS_START, PROOF_END, PROOF_START } from '@appmap/core';
+import { agentsBlock, checkAllPrompt, checkPrompt, requirementGroups, setupPrompt, compareDecisionIds, formatDecisions, parseDecisionId, gateLines, ASK_STEPS, IMPORTANT_TICKET_TEXT, PROPOSAL_STEPS, decisionLine as formatDecisionLine, formatCheck, formatIndex, formatPack, upsertAgentsBlock, AGENTS_END, AGENTS_START, PROOF_END, PROOF_START, SUMMARY_START, SUMMARY_END, USAGE_START, USAGE_END } from '@appmap/core';
 import type { FeaturePack, Pack } from '@appmap/core';
 import { validate, pack, check, proof, writeAgentsBlock, hookDecision, decisions, doctor, decisionPrompt, load } from '../cli-adapter.js';
 import { VERSION } from '../version.js';
@@ -866,7 +866,8 @@ test('hook - a broken map allows the edit and warns the developer and the agent 
 
 test('proof - template has markers, control, and the reason for each missing proof', async () => {
   const text = await proof(repo(VALID), ['payments'], 'abc1234');
-  assert.ok(text.startsWith(PROOF_START) && text.endsWith(PROOF_END));
+  assert.ok(text.startsWith(SUMMARY_START) && text.endsWith(USAGE_END));
+  assert.ok(text.indexOf(SUMMARY_END) < text.indexOf(PROOF_START) && text.indexOf(PROOF_END) < text.indexOf(USAGE_START));
   assert.ok(text.includes('**Parts:** Membership payments (feature:payments)'));
   assert.ok(text.includes('**Zones:** billing'));
   assert.ok(text.includes('**Critical:** yes. Agos (stakeholder) decides.'));
@@ -884,7 +885,7 @@ test('decisions - an open question that supersedes an answered decision fails va
   assert.ok(has(result.errors, 'To accept the change, Agos answers D-3. Otherwise the change is rejected'));
   const text = await proof(open, ['payments'], 'abc1234');
   assert.ok(text.includes('**Contradicted decisions:** D-3 replaces D-1 (Grace period) and is open. Agos accepts it (answers D-3) or rejects the change.'));
-  assert.ok(text.indexOf('**Contradicted decisions:**') < text.indexOf('**Not verified:**') && text.endsWith(PROOF_END));
+  assert.ok(text.indexOf('**Contradicted decisions:**') < text.indexOf('**Not verified:**') && text.includes(PROOF_END));
 
   // Accepted: the decider answers it.
   assert.deepEqual((await validate(variant(dec(3, { supersedes: U1, answer: '{ value: "yes", by: agos, at: 2026-10-06 }' })))).errors, []);
@@ -920,6 +921,14 @@ test('gate - fails while a decision has a proposal and no answer; passes once it
   // Only the head of a chain counts: a proposal replaced by an answered decision is not open.
   const replaced = variant({ ...dec(7, { proposed }), ...dec(8, { supersedes: uid(7), answer: '{ value: "yes", by: agos, at: 2026-10-06 }' }) });
   assert.equal(run(replaced).status, 0);
+});
+
+test('proof - the plain summary and the usage summary sit between fixed markers, with a fixed table header', async () => {
+  const template = await proof(repo(VALID), ['payments'], 'abc1234');
+  assert.ok(template.includes(`${SUMMARY_START}\n## Plain summary\n`));
+  assert.ok(template.includes(`${USAGE_START}\n## Usage\n\n| Session | Start | End | Tokens | Agent time | Step-ins |\n|---|---|---|---|---|---|\n`));
+  // The agents block asks for both.
+  assert.ok(agentsBlock('map').includes('a plain summary for a person who does not read code (in English), the proof bundle, and a usage summary'));
 });
 
 test('proof - no contradicted decisions', async () => {
