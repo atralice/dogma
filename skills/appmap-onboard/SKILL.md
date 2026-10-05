@@ -253,17 +253,20 @@ If the developer uses Claude Code, do two more things:
 
 The hook starts to work in the next Claude Code session. It does not see edits made through shell commands.
 
-Add the merge gate, for every agent tool. Agents do not stop in a critical area: they record each call as a proposal, and the person who decides answers it before the merge. This CI check makes sure that no open proposal reaches the default branch. Write `.github/workflows/decisions-gate.yml`:
+Add the merge gate, for every agent tool. Agents do not stop in a critical area: they record each call as a proposal, and the person who decides answers it before the merge. This CI check makes sure that no open proposal reaches the default branch. It runs once, when a person approves a pull request to the default branch, not on every push. Write `.github/workflows/decisions-gate.yml`:
 
 ```yaml
 name: Decisions gate
 on:
-  pull_request:
-  push:
-    branches: [main]   # the default branch
+  pull_request_review:
+    types: [submitted]
+  workflow_dispatch:
 jobs:
   open-proposals:
     name: No open proposals
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.review.state == 'approved' && github.event.pull_request.base.ref == github.event.repository.default_branch)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -274,7 +277,7 @@ jobs:
 ```
 
 - Run `map gate` now. If the map already has proposals with no answer, list them for the developer: the person who decides answers each one before the gate can pass.
-- Tell the developer to make the check required in the branch protection of the default branch, if they use branch protection.
+- Tell the developer: approve the pull request first, then merge only when "No open proposals" passes. If they use branch protection, they can make the check required.
 - A person merges every pull request. Do not turn on auto-merge, and tell the developer not to use it in this repo.
 
 ## Step 7. Connect Mission Control
