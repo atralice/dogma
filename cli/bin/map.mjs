@@ -5320,11 +5320,6 @@ function compareDecisionIds(a, b) {
   }
   return pa.n - pb.n;
 }
-function ticketMatchesUrl(ticket, url) {
-  if (/^\d+$/.test(ticket))
-    return new RegExp(`/(issues|pull)/${ticket}(?:[/?#]|$)`).test(url);
-  return url.toUpperCase().includes(ticket);
-}
 function findDecision(log, ref) {
   return log.byUid.get(ref) ?? [...log.byUid.values()].find((d) => d.id.toLowerCase() === ref.toLowerCase());
 }
@@ -5866,8 +5861,6 @@ function validate(map2, options = {}) {
     if (d.raised_in !== void 0) {
       if (!isText(d.raised_in) || !/^https?:\/\/\S+$/.test(d.raised_in))
         err(file, "raised_in", "must be the URL of the ticket that raised the decision");
-      else if (ticket && !ticketMatchesUrl(ticket, d.raised_in))
-        warn(file, "raised_in", `${d.id} names ticket ${ticket}, but raised_in is ${d.raised_in}`);
     } else if (ticket)
       warn(file, "raised_in", `missing: ${d.id} was raised in ticket ${ticket}; add the URL of the ticket`);
     if (d.supersedes !== void 0) {
@@ -6620,7 +6613,7 @@ Usage:
   map decisions [D-n] [--json]       Open questions and current answers (the head of each chain), or one decision's history
   map decisions --prompt [--for <person id>]
                                      A prompt for any agent: decide the open questions with you, one at a time
-  map gate [--json]                  The merge gate for CI: fails while a decision has a proposal and
+  map gate                           The merge gate for CI: fails while a decision has a proposal and
                                      no answer (no open proposal reaches the default branch)
   map proof [target]... [--commit <sha>]
                                      A proof bundle template for a change to these parts (none: a map-only change)
@@ -6703,8 +6696,7 @@ async function main() {
     } else if (command === "gate") {
       const { map: map2 } = await load2(cwd);
       const lines = gateLines(map2);
-      if (json2) console.log(JSON.stringify(lines, null, 2));
-      else if (lines.length === 0) console.log("\u2713 No open proposals");
+      if (lines.length === 0) console.log("\u2713 No open proposals");
       else {
         for (const line of lines) console.error(line);
         console.error(`\u2717 ${lines.length} ${lines.length === 1 ? "problem" : "problems"}. The pull request cannot merge until each proposal has an answer and every decision file loads.`);
