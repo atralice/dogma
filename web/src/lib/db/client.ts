@@ -35,29 +35,22 @@ export function pgDb(url: string): Db & { end(): Promise<void> } {
 let shared: Promise<Db | null> | undefined;
 
 /**
- * The deployment's database, migrated on first use, or null when `DATABASE_URL` is not set. Without a database, every
- * page that works from plain files still works; the pages that need it say so.
+ * The deployment's database, migrated on first use. Null when `DATABASE_URL` is not set or the database does not
+ * answer: every page that works from plain files still works, and the pages that need it say so.
  */
-export function getDb(): Promise<Db | null> {
+export async function tryDb(): Promise<Db | null> {
   const url = process.env.DATABASE_URL;
-  if (!url) return Promise.resolve(null);
-  shared ??= (async () => {
-    const db = pgDb(url);
-    await migrate(db);
-    return db;
-  })().catch((error) => {
+  if (!url) return null;
+  try {
+    shared ??= (async () => {
+      const db = pgDb(url);
+      await migrate(db);
+      return db;
+    })();
+    return await shared;
+  } catch (error) {
     // The next request tries again: the database may come up after the web app.
     shared = undefined;
-    throw error;
-  });
-  return shared;
-}
-
-/** The database, or null when it is not set or does not answer. A page then shows what works from plain files. */
-export async function tryDb(): Promise<Db | null> {
-  try {
-    return await getDb();
-  } catch (error) {
     console.warn(`Database: ${(error as Error).message}`);
     return null;
   }

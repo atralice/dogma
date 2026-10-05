@@ -41,17 +41,6 @@ export const MIGRATIONS: readonly Migration[] = [
         PRIMARY KEY (login, repo_id, page)
       );
 
-      -- In-app notifications and their read state. \`ref\` points at what it is about: a decision uid, a pull request number.
-      CREATE TABLE IF NOT EXISTS appmap.notifications (
-        id bigserial PRIMARY KEY,
-        login text NOT NULL,
-        repo_id int NOT NULL REFERENCES appmap.repos(id) ON DELETE CASCADE,
-        kind text NOT NULL,
-        ref text NOT NULL,
-        created_at timestamptz NOT NULL DEFAULT now(),
-        read_at timestamptz,
-        UNIQUE (login, repo_id, kind, ref)
-      );
 
       -- The event log, as IDs, counts and times: GitHub webhooks, usage events from the harnesses, and AppMap's own
       -- events (ticket picks, step-ins). \`delivery\` makes a webhook delivery count once.
