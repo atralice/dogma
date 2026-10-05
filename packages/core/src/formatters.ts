@@ -1,7 +1,7 @@
 import type { AlwaysAskItem, AppMap, Decision, Person, Tool } from './types.js';
 import type { MapIndex, Pack, ProofStep } from './packer.js';
 import { ASK_STEPS, attribution, deciderLabel, labelsFor, personName, type CheckResult, type EffectiveControl } from './control.js';
-import { answerLabel, assigneeFor } from './decisions.js';
+import { answerLabel, assigneeFor, compareDecisionIds } from './decisions.js';
 import { coverageLine } from './coverage.js';
 
 // Compact text for agents and people. It reads as plain text in a terminal and as Markdown in the web app.
@@ -171,8 +171,7 @@ export function formatDecisions(map: AppMap, current: Decision[], chain?: Decisi
     return [`# History of ${chain[chain.length - 1].id}`, ...chain.map((d, i) => `${i + 1}. ${decisionLine(map, d)}`)].join('\n');
   }
   if (current.length === 0) return 'no decision recorded';
-  const num = (d: Decision) => Number(/^D-(\d+)$/.exec(d.id)?.[1] ?? 0);
-  current = [...current].sort((a, b) => num(a) - num(b));
+  current = [...current].sort((a, b) => compareDecisionIds(a.id, b.id));
   const answered = current.filter(d => d.answer);
   const open = current.filter(d => !d.answer);
   const lines = [`# Decisions (${answered.length} answered, ${open.length} open)`];

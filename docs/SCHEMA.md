@@ -125,7 +125,7 @@ A decision is a question with an answer, in the same shape as a TypeSafe Jev que
 
 ```yaml
 uid: 31f64793-7e2d-410f-b103-2625aa895ba4   # stable; links use it
-id: D-6                                     # what people say; can be renumbered
+id: D-6                                     # what people say; can be renumbered. D-{ticket}-{n} when a ticket raised it
 title: Where proof goes
 question:
   type: choice                              # noul (yes/no) | choice | score
@@ -146,8 +146,10 @@ answer:                                     # absent while the question is open
 proposed: { value: gh-attach, by: claude, at: 2026-10-03, why: "…" }   # a suggestion, never the answer
 supersedes: <uid of the decision this one replaces>
 follow_up: https://github.com/atralice/appmap/issues/27   # the ticket for the code change this answer needs
+raised_in: https://github.com/atralice/appmap/issues/43   # the ticket that raised the question (with a D-{ticket}-{n} id)
 ```
 
+- **Ids:** a decision raised during a ticket is `D-{ticket}-{n}`: `D-43-1` for GitHub issue 43, `D-ENG-123-1` for tracker key ENG-123. Two branches cannot make the same id. `raised_in` is the URL of that ticket (`map validate` warns when it is missing). A decision with no ticket (onboarding, or recorded by hand) is plain `D-n`. Existing ids do not change. `uid` stays the identity that `supersedes` points to, and `follow_up` stays the ticket for the code change after an answer. `map validate` checks the form and duplicates; `map decisions` lists plain ids by number, then ticket ids by ticket and number.
 - **State:** answered (has `answer`), proposed (only `proposed`), or open. Packs, agents and the web app treat only answered decisions as rules.
 - **Log:** a changed answer never edits the old decision. It is a new decision (next free D-number, same question and scope) with `supersedes` set to the old uid. Chains cannot fork or loop, and a successor's answer is not dated before its predecessor's. `reduceDecisions` folds the log to the head of each chain; `map decisions` lists open questions and answers; `map decisions D-6` shows a chain.
 - **Merge gate:** `map gate` fails (exit 1) while the head of a chain has `proposed` and no `answer`. The "Decisions gate" workflow runs it when a person submits a review (approve, comment or request changes), or by hand, so no open proposal reaches the default branch. Pushes do not run it: an open proposal on a branch is normal work in progress. Review after the last push, and make "No open proposals" a required check, so a new commit waits for a review. It reads the files, so it does not depend on the agent marking its own work. A proposal passes when the person who decides answers it, with the proposed option or another one. To refuse the change, the agent removes the proposal and the code that follows it. A person merges every pull request; nothing auto-merges.

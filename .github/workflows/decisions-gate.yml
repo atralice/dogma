@@ -1,5 +1,5 @@
 # The merge gate (spec 5b): no open proposal reaches main. It fails while a decision has `proposed` and no `answer`.
-# It runs before the merge, not on pushes (D-40): when a person submits a review (approve, comment or request changes),
+# It runs before the merge, not on pushes (D-72-2): when a person submits a review (approve, comment or request changes),
 # or by hand. A push with an open proposal is normal work in progress. Review after the last push: a new commit has no
 # gate result until someone reviews it. Make "No open proposals" a required check, so a new commit waits for a review.
 # Every review runs it, on any base branch: a skipped run would count as a pass.

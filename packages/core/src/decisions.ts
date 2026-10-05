@@ -32,6 +32,30 @@ export function reduceDecisions(decisions: readonly Decision[]): DecisionLog {
 
 export const reduceMapDecisions = (map: AppMap) => reduceDecisions(map.decisions.map(d => d.data));
 
+// Decision ids (spec 6c). A decision raised during a ticket is `D-{ticket}-{n}`: `D-43-1` for GitHub issue 43,
+// `D-ENG-123-1` for tracker key ENG-123. Two branches cannot make the same id. Without a ticket it is `D-n`.
+
+const DECISION_ID = /^D-(?:(\d+|[A-Z][A-Z0-9]*-\d+)-)?(\d+)$/;
+
+/** `{ n }` for `D-12`, `{ ticket: '43', n: 1 }` for `D-43-1`, `{ ticket: 'ENG-123', n: 1 }` for `D-ENG-123-1`; null otherwise. */
+export function parseDecisionId(id: unknown): { ticket?: string; n: number } | null {
+  const m = typeof id === 'string' ? DECISION_ID.exec(id) : null;
+  return m ? { ticket: m[1], n: Number(m[2]) } : null;
+}
+
+/** Plain `D-n` first, by number. Then by ticket (issue numbers in order, then tracker keys), then by number in the ticket. */
+export function compareDecisionIds(a: string, b: string): number {
+  const pa = parseDecisionId(a), pb = parseDecisionId(b);
+  if (!pa || !pb) return pa ? -1 : pb ? 1 : a.localeCompare(b);
+  if (pa.ticket !== pb.ticket) {
+    if (!pa.ticket) return -1;
+    if (!pb.ticket) return 1;
+    return pa.ticket.localeCompare(pb.ticket, 'en', { numeric: true });
+  }
+  return pa.n - pb.n;
+}
+
+
 /** A decision by uid or by its `D-` id. */
 export function findDecision(log: DecisionLog, ref: string): Decision | undefined {
   return log.byUid.get(ref) ?? [...log.byUid.values()].find(d => d.id.toLowerCase() === ref.toLowerCase());

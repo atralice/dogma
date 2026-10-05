@@ -1,5 +1,5 @@
 uid: 21e2ea2a-9d79-4b67-95bd-6008472a6065
-id: D-40
+id: D-72-2
 title: When the merge gate runs
 question:
   type: choice
@@ -19,3 +19,4 @@ answer:
       I think having that job running each time we push is bad. Every push to github with a pending proposal will
       fail. Makes no sense. This should be checked once and before merging to main.
   recorded_by: claude
+raised_in: https://github.com/atralice/appmap/issues/72

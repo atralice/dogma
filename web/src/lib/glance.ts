@@ -1,7 +1,7 @@
 import type { AppMap, Decision, Feature, Person, Surface, Zone } from '@appmap/core';
 import { featureGroupings, type FeatureGroupings } from './flows';
 import type { MapViewKind } from './map-graph';
-import { alwaysAsk, featureScopes, flowFeatures, flowsOf, scopeFeatures, subjectTitle, answerLabel, followUpLabel, answerOptions, assigneeFor, attribution, controlFor, controlLine, coverageFor, coverageGaps, isCovered, isGap, decisionChain, decisionState, deciderLabel, index, labelsFor, person, personName, reduceMapDecisions } from '@appmap/core';
+import { alwaysAsk, featureScopes, flowFeatures, flowsOf, scopeFeatures, subjectTitle, answerLabel, followUpLabel, answerOptions, assigneeFor, attribution, controlFor, controlLine, coverageFor, coverageGaps, isCovered, isGap, decisionChain, decisionState, deciderLabel, compareDecisionIds, index, labelsFor, person, personName, reduceMapDecisions } from '@appmap/core';
 
 // View models for the repo pages. The map is a code index: parts are present unless `deprecated`,
 // and deprecated parts are hidden. There is no work status to show.
@@ -361,7 +361,7 @@ export interface DecisionsView {
   groups: Record<MapViewKind, DecisionGroup[]>;
 }
 
-const byNumber = (a: { id: string }, b: { id: string }) => Number(a.id.slice(2)) - Number(b.id.slice(2));
+const byNumber = (a: { id: string }, b: { id: string }) => compareDecisionIds(a.id, b.id);
 
 /** `followUpStates`: open or closed per follow-up ticket URL, read from GitHub by the caller. */
 export function buildDecisionsView(map: AppMap, followUpStates: Record<string, 'open' | 'closed'> = {}): DecisionsView {

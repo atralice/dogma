@@ -1,5 +1,5 @@
 uid: 4973fc1e-9c42-400a-8092-e7357137f7d0
-id: D-39
+id: D-72-1
 title: Which proposals fail the merge gate
 question:
   type: choice
@@ -18,3 +18,4 @@ proposed:
   by: claude
   at: "2026-10-04"
   why: The gate then reads only the files, with no git history and no base branch, so it works the same in every CI. The default branch can have no open proposal, so on it both options give the same result. A repo with old proposals answers them once, at onboarding.
+raised_in: https://github.com/atralice/appmap/issues/72

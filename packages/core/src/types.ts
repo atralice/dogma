@@ -159,7 +159,7 @@ export interface Proposal {
 export interface Decision {
   /** Stable internal id (a UUID). Links use it, so `id` can be renumbered. */
   uid: string;
-  /** The id people use: `D-12`. */
+  /** The id people use: `D-12`, or `D-{ticket}-{n}` for a decision raised during a ticket (`D-43-1`, `D-ENG-123-1`). */
   id: string;
   /** A short name. */
   title: string;
@@ -177,6 +177,8 @@ export interface Decision {
    * whether the code follows the answer comes from the ticket being open or closed, never from the map.
    */
   follow_up?: string;
+  /** The URL of the ticket that raised the decision. A `D-{ticket}-{n}` id names that ticket. */
+  raised_in?: string;
 }
 
 export type Decider = 'stakeholder' | 'developer' | 'off-limits';
