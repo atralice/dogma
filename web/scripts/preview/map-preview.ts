@@ -24,6 +24,9 @@ import type { Db } from '@/lib/db/db';
 import { migrate } from '@/lib/db/migrations';
 import { syncRepo, COMMIT_WINDOW_DAYS } from '@/lib/db/rebuild';
 import { featureChanges, type FeatureChanges } from '@/lib/db/feature-changes';
+import { inboxItems } from '@/lib/db/inbox';
+import { repoId } from '@/lib/db/db';
+import { buildBranchInbox, type BranchDecisions } from '@/lib/branch-inbox';
 import { ghReader } from './gh-reader';
 
 const webDir = resolve(__dirname, '..', '..');
@@ -169,14 +172,16 @@ async function main() {
   } catch {}
   // Open pull requests through `gh`, keyed by the issue each one closes. `null` without `gh`.
   let pulls: Record<number, TicketPull> | null = null;
+  let openPulls: Array<{ number: number; title: string }> = [];
   try {
     const prs = JSON.parse(
-      execFileSync('gh', ['pr', 'list', '--repo', `${owner}/${repo}`, '--state', 'open', '--limit', '100', '--json', 'number,url,isDraft,closingIssuesReferences'], {
+      execFileSync('gh', ['pr', 'list', '--repo', `${owner}/${repo}`, '--state', 'open', '--limit', '100', '--json', 'number,title,url,isDraft,closingIssuesReferences'], {
         encoding: 'utf-8',
         stdio: ['ignore', 'pipe', 'ignore'],
       })
     );
     pulls = pullsByIssue(prs.map((p: any) => ({ ...p, closingIssuesReferences: { nodes: p.closingIssuesReferences } })));
+    openPulls = prs;
   } catch {}
   // The E2E tests tab of each present feature, surface, zone and flow, by path (`f/<id>/e2e`). Their overview pages need the
   // GitHub API or a server action, so the preview has only this tab.
@@ -205,6 +210,12 @@ async function main() {
   const db = syncArg ? await syncedDb(map, `${owner}/${repo}`) : null;
   const changes: Record<string, FeatureChanges> = {};
   if (db) for (const [path, f] of Object.entries(features)) changes[path] = await featureChanges(db, `${owner}/${repo}`, { id: f.id, zones: f.zones.map((z) => z.id) });
+  let inbox: BranchDecisions[] | null = null;
+  if (db) {
+    const items = await inboxItems(db, await repoId(db, `${owner}/${repo}`));
+    const maps = new Map(await Promise.all([...new Set(items.map((i) => i.headSha))].map(async (sha) => [sha, await mapAtSha(sha, map)] as const)));
+    inbox = buildBranchInbox(`${owner}/${repo}`, items, (sha) => maps.get(sha), Object.fromEntries(openPulls.map((p) => [p.number, p.title])));
+  }
   const warnings = (({ errors, warnings }) => [...errors, ...warnings])(validate(map));
   const branch = branchArg ? await branchView(branchArg, map, `${owner}/${repo}`) : undefined;
   const data = JSON.stringify({
@@ -225,6 +236,7 @@ async function main() {
     roles,
     features,
     changes: db ? changes : null,
+    inbox,
     packs,
     tickets,
     pulls,
@@ -260,23 +272,28 @@ async function main() {
   console.log(`✓ Preview of ${map.config.name} in ${outDir}. Serve it on port 5180 and open http://localhost:5180/r/${owner}/${repo}/map/`);
 }
 
+/** The map at a commit, from local git; the commit is fetched when git does not have it. Else the map shown. */
+async function mapAtSha(sha: string, fallback: Awaited<ReturnType<typeof loadMap>>) {
+  try {
+    try {
+      git('cat-file', '-e', `${sha}^{commit}`);
+    } catch {
+      git('fetch', '-q', 'origin', sha);
+    }
+    return await loadMap(gitFS(sha), '.map');
+  } catch {
+    return fallback;
+  }
+}
+
 /** The GitHub sync, run through `gh` into PGlite (a dev dependency: a real Postgres in this process). */
 async function syncedDb(map: Awaited<ReturnType<typeof loadMap>>, fullName: string): Promise<Db> {
   const { PGlite } = await import('@electric-sql/pglite');
   const pg = new PGlite();
   const db: Db = { query: async (sql, params) => ({ rows: (await pg.query<any>(sql, params as any[])).rows }), exec: async (sql) => void (await pg.exec(sql)) };
   await migrate(db);
-  // The map at a commit from local git when it has the commit, else the map shown.
-  const mapAt = async (sha: string) => {
-    try {
-      git('cat-file', '-e', `${sha}^{commit}`);
-      return await loadMap(gitFS(sha), '.map');
-    } catch {
-      return map;
-    }
-  };
   const started = Date.now();
-  const counts = await syncRepo(db, ghReader(fullName, mapAt, syncLimit), fullName);
+  const counts = await syncRepo(db, ghReader(fullName, (sha) => mapAtSha(sha, map), syncLimit), fullName);
   console.log(`Synced ${fullName} in ${Math.round((Date.now() - started) / 1000)} s: ${Object.entries(counts).map(([k, n]) => `${n} ${k}`).join(', ')} (commits: last ${COMMIT_WINDOW_DAYS} days)`);
   return db;
 }
