@@ -179,7 +179,7 @@ always_ask:                   # the stakeholder's own items
 - A feature inherits the marks of its surface and its zones. The strictest call wins: `off-limits`, then `stakeholder`, then `developer`. Anything not marked is the developer's.
 - `decides: stakeholder` needs a `stakeholder`.
 - Three always-ask items are built in and can't be removed or redefined: `contradicts-decision`, `money`, `user-data`.
-- `map check <file>...` applies zone marks to files in the zone, and feature and surface marks to files under their `entry`. It answers `GO` (exit 0), `ASK` (exit 2) or `REFUSE` (exit 3), and names the zones, features, surfaces and flows of each file. `map hook` gives the same answer to Claude Code as a permission decision (`ask` or `deny`).
+- `map check <file>...` applies zone marks to files in the zone, and feature and surface marks to files under their `entry`. It answers `GO` (exit 0), `ASK` (exit 2) or `REFUSE` (exit 3), and names the zones, features, surfaces and flows of each file. `map hook` gives the same answer to Claude Code: on REFUSE it blocks the edit (`deny`); on ASK it lets the edit go on and tells the agent to record its calls as proposals (`additionalContext`, and a `systemMessage` for the developer).
 
 ## tools.yaml
 
