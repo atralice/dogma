@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
 import { existsSync, readFileSync, readdirSync } from 'fs';
 import { join } from 'path';
-import { loadMap, type VirtualFS } from '@appmap/core';
+import { IMPORTANT_TICKET_TEXT, loadMap, type VirtualFS } from '@appmap/core';
 import { ticketContext, ticketParts } from '../ticket-context';
 import { buildTicketPrompt, doneWhen, filterTickets, pullsByIssue, type PickedTicket, type Ticket, type TicketFilter } from '../ticket-prompt';
 
@@ -50,13 +50,11 @@ test('tickets - one ticket gets one branch and "Closes #n"; no involved block un
   assert.ok(prompt.includes('Done when: it works.'));
   assert.ok(prompt.includes('Open one pull request that says "Closes #43".'));
   assert.ok(prompt.includes('No part matched the ticket text.'));
-  // Every "stop and ask" the agent reads is replaced: it works to the end, and the hook's permission prompt is the only approval.
+  // Every "stop and ask" the agent reads is replaced: it works to the end. On ASK it records proposals and continues (spec 5b).
   assert.ok(prompt.includes('Do not use plan mode, do not end your turn with a question or an offer'));
   assert.ok(prompt.includes('these rules replace "stop and ask" in AGENTS.md, `map pack` and `map check`'));
-  assert.ok(prompt.includes('and that prompt is the approval.'));
-  // With no hook (another agent tool), nothing gates the edit: the agent decides before the edit, not after it.
-  assert.ok(prompt.includes('if you are Claude Code and .claude/settings.json has the AppMap hook'));
-  assert.ok(prompt.includes('In any other tool, or if the developer denies an edit, do not change that file'));
+  assert.ok(prompt.includes('ASK (a critical part): do not stop. Make the change, and record each call that you make there as a proposal (rule 4).'));
+  assert.ok(!prompt.includes('permission prompt'));
   assert.ok(!/stop and ask the developer/i.test(prompt));
   assert.ok(!prompt.includes('wants to be involved'));
   // A contradicted decision fails CI on purpose (D-34): the agent keeps the question and does not chase a green CI.
@@ -64,8 +62,10 @@ test('tickets - one ticket gets one branch and "Closes #n"; no involved block un
   assert.ok(prompt.includes('makes `map validate` and CI fail on purpose. Then all other checks pass, and the pull request waits for the person who decides. Do not remove the question to make CI pass.'));
 
   const involved = buildTicketPrompt('atralice/appmap', [pick(ticket(43, 'Ticket prompt'), true)]);
-  assert.ok(involved.includes('The developer wants to be involved in #43. For these tickets, rules 1 and 4 change:'));
+  assert.ok(involved.includes('The developer wants to be involved in #43. For these tickets, rules 1, 2 and 4 change:'));
   assert.ok(involved.includes('ask the developer one question with AskUserQuestion, not plan mode'));
+  // The hook and `map check` tell the agent that this sentence marks an important ticket, where ASK stops.
+  assert.ok(involved.includes(`${IMPORTANT_TICKET_TEXT} #43.`));
   assert.ok(!involved.includes('For the other tickets'));
 });
 
@@ -82,7 +82,7 @@ test('tickets - several tickets stack in the given order, each pull request on t
   // After a squash merge, merge the default branch in: a rebase drops the conflict fixes and needs the deleted base branch.
   assert.ok(prompt.includes('then merge `origin/<default branch>` into this branch'));
   assert.ok(!prompt.includes('rebase --onto'));
-  assert.ok(prompt.includes('The developer wants to be involved in #3. For these tickets, rules 1 and 4 change:'));
+  assert.ok(prompt.includes('The developer wants to be involved in #3. For these tickets, rules 1, 2 and 4 change:'));
   assert.ok(prompt.includes('For the other tickets, do not wait.'));
 });
 

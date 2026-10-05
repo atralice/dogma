@@ -121,7 +121,7 @@ export function AddAlwaysAsk({ onAdd }: { onAdd: (edit: MapEdit) => void }) {
             value={text}
             onChange={e => setText(e.target.value)}
             onKeyDown={e => e.key === 'Enter' && add()}
-            placeholder="Agents stop and ask before a change that…"
+            placeholder="The change…"
           />
           <Button size="sm" onClick={add}>Add</Button>
         </div>

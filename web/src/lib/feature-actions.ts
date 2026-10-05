@@ -181,7 +181,7 @@ export function agentPrompt(f: FeatureView, ref: RepoRef, task: string): string 
     '',
     `Task: ${task.trim() || '<describe the change>'}`,
     '',
-    `Before you start, run \`${DEFAULT_CLI} pack feature:${f.id}\`. Before you change files, run \`${DEFAULT_CLI} check <file>...\`: on ASK, stop and ask the developer; on REFUSE, do not change the file.`,
+    `Before you start, run \`${DEFAULT_CLI} pack feature:${f.id}\`. Before you change files, run \`${DEFAULT_CLI} check <file>...\`: on ASK, continue and record each call that you make there as a proposal; on REFUSE, do not change the file.`,
     '',
     ...entryLines(f, ref),
     '',

@@ -13,7 +13,7 @@ Usage:
                                      (--verbose lists every file that is not mapped yet)
   map pack [target] [--json]         One part or zone: code, control, always-ask, tools, proof, decisions
                                      With no target: every part and zone, one line each
-  map check <file>... [--json]       Before a change: GO, ASK (stop and ask the developer) or REFUSE
+  map check <file>... [--json]       Before a change: GO, ASK (continue and record proposals) or REFUSE
   map doctor [--json]                Which catalog tools are ready on this machine (never prints values)
   map decisions [D-n] [--json]       Open questions and current answers (the head of each chain), or one decision's history
   map decisions --prompt [--for <person id>]
@@ -22,9 +22,9 @@ Usage:
                                      A proof bundle template for a change to these parts (none: a map-only change)
   map agents [--write] [--file <path>] [--cli <command>]
                                      The AppMap block for AGENTS.md or CLAUDE.md
-  map hook                           Claude Code PreToolUse hook: reads the hook JSON on stdin and
-                                     asks the developer (ASK) or blocks the edit (REFUSE); warns
-                                     when the map does not load
+  map hook                           Claude Code PreToolUse hook: reads the hook JSON on stdin,
+                                     tells the agent to record proposals (ASK) or blocks the edit
+                                     (REFUSE); warns when the map does not load
   map --help                         Show this help
   map --version                      Show version
 

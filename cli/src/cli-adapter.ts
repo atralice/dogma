@@ -12,6 +12,7 @@ import {
   agentsBlock,
   upsertAgentsBlock,
   DEFAULT_CLI,
+  ASK_STEPS,
   reduceMapDecisions,
   decisionChain,
   findDecision,
@@ -111,8 +112,8 @@ export interface HookOutput {
 }
 
 /**
- * The Claude Code permission decision for a file edit: `ask` puts the edit in front of the developer,
- * `deny` blocks it, and null lets the normal permission flow decide. Files outside a mapped repo return null.
+ * The Claude Code hook output for a file edit: `deny` blocks an edit in an off-limits area. In a critical area the
+ * edit goes on, and the agent is told to record its calls as proposals. Null lets the normal permission flow decide. Files outside a mapped repo return null.
  * A map that fails to load never blocks an edit: the hook allows it and warns the developer and the agent (D-15).
  */
 export async function hookDecision(input: HookInput): Promise<HookOutput | null> {
@@ -139,12 +140,16 @@ export async function hookDecision(input: HookInput): Promise<HookOutput | null>
   const { verdict, files } = checkFiles(map, [rel]);
   if (verdict === 'go') return null;
   const areas = files[0].control.marks.map(m => m.subject).join(', ');
-  const reason =
-    verdict === 'refuse'
-      ? `AppMap: ${rel} is in an off-limits area (${areas}). Agents do not change it. Tell the developer.`
-      : `AppMap: ${rel} is in a critical area (${areas}). ${deciderLabel(map, 'stakeholder')} decides it. Approve only if the stakeholder agreed to this change.`;
+  if (verdict === 'refuse') {
+    const reason = `AppMap: ${rel} is in an off-limits area (${areas}). Agents do not change it. Tell the developer.`;
+    return { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: reason } };
+  }
+  // ASK does not stop the agent (spec 5b): the edit goes on, and the agent records its calls as proposals that the
+  // person who decides answers before the merge. Only an important ticket stops, and the ticket prompt says so.
+  const area = `${rel} is in a critical area (${areas}). ${deciderLabel(map, 'stakeholder')} decides it.`;
   return {
-    hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: verdict === 'refuse' ? 'deny' : 'ask', permissionDecisionReason: reason },
+    systemMessage: `AppMap: ${area} The agent continues and records its calls there as proposals.`,
+    hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: `AppMap ASK: ${area} ${ASK_STEPS}` },
   };
 }
 

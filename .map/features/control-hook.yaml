@@ -1,7 +1,7 @@
 id: control-hook
 surface: cli
 title: Control Hook
-what: Runs map check before Claude Code edits a file. It asks the developer before an edit in a kept area, and it blocks an edit in an off-limits area.
+what: Runs map check before Claude Code edits a file. In a kept area, the edit goes on and the agent records its calls as proposals. It blocks an edit in an off-limits area.
 reach: Edit a file in Claude Code in a repo that has the hook in .claude/settings.json.
 entry: [cli/src/cli-adapter.ts, .claude/settings.json]
 zones: [cli, core]

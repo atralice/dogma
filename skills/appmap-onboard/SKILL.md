@@ -160,7 +160,7 @@ The stakeholder makes these calls. Before agents start, record them.
 
 1. **Propose critical candidates.** From the code, list the parts and zones that look critical: money (prices, payments, billing), sign-in and sessions, user data (personal data, deletion, exports, sharing), permissions, and destructive database migrations. For each candidate, give the evidence (the file) and say that it is a guess.
 2. **The developer walks the stakeholder through the list.** For each candidate, the stakeholder says whether it is critical. For each critical area, the stakeholder chooses who decides:
-   - `stakeholder`: the stakeholder decides. Agents stop and ask the developer, who gets the stakeholder's call.
+   - `stakeholder`: the stakeholder decides. Agents do not stop: they record each call there as a proposal, and the stakeholder answers it before the merge. On an important ticket, agents stop and ask the developer.
    - `developer`: the developer decides and approves from the proof.
    - `off-limits`: agents do not change it.
    Everything that is not critical is the developer's to decide.
@@ -234,7 +234,7 @@ Run `map agents --write`. It adds a marked block to `AGENTS.md`, or to `CLAUDE.m
 
 If the developer uses Claude Code, do two more things:
 1. Claude Code reads `CLAUDE.md`, not `AGENTS.md`. When the block went into `AGENTS.md`, add the line `@AGENTS.md` to `CLAUDE.md` (create the file if needed).
-2. Offer the control hook. If `.claude/settings.json` already has a PreToolUse hook that runs `map hook`, leave it. With it, Claude Code runs `map check` before every file edit. An edit in an area the stakeholder kept shows the developer a permission prompt, and an edit in an off-limits area is blocked. If the developer agrees, merge this into `.claude/settings.json`. Keep every setting that is already there.
+2. Offer the control hook. If `.claude/settings.json` already has a PreToolUse hook that runs `map hook`, leave it. With it, Claude Code runs `map check` before every file edit. An edit in an area the stakeholder kept goes on, and the hook tells the agent to record its calls as proposals. An edit in an off-limits area is blocked. If the developer agrees, merge this into `.claude/settings.json`. Keep every setting that is already there.
 
 ```json
 {

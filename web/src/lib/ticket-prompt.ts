@@ -106,12 +106,12 @@ function contextLines(picked: readonly PickedTicket[]): string[] {
 }
 
 // Shared by both templates, so one ticket and many tickets follow the same rules.
-// An agent stops when any text it reads says "stop and ask": AGENTS.md, `map check` and `map pack` all do.
-// So rule 1 names them and replaces them. In Claude Code, the permission prompt of the AppMap hook is the only approval step;
-// other tools have no hook, so there the agent must not change an ASK file at all.
+// An agent stops when any text it reads says "stop and ask". Older AppMap versions say it in AGENTS.md, `map check`
+// and `map pack`, so rule 1 names them and replaces them. On ASK the agent does not stop: it records each call as a
+// proposal, and the person who decides answers it before the merge (spec 5b). Only an important ticket stops.
 const COMMON_RULES = [
   'Work to the end without stopping. Do not use plan mode, do not end your turn with a question or an offer, and do not wait for answers. For this work, these rules replace "stop and ask" in AGENTS.md, `map pack` and `map check`.',
-  'Run `map pack <id>` for each part above and for each other part you find. Before you change files, run `map check <file>...`. REFUSE: do not change the file. ASK (a critical part): if you are Claude Code and .claude/settings.json has the AppMap hook (`map.mjs hook`), do all other work first, then make the ASK edits together near the end. The hook shows a permission prompt for each one, and that prompt is the approval. In any other tool, or if the developer denies an edit, do not change that file: record the question (rule 4) and finish the rest.',
+  'Run `map pack <id>` for each part above and for each other part you find. Before you change files, run `map check <file>...`. REFUSE: do not change the file. ASK (a critical part): do not stop. Make the change, and record each call that you make there as a proposal (rule 4). The person who decides answers each proposal before the merge.',
   'Do not contradict an answered decision. If the ticket needs that, do not do that part. Record a new question with `supersedes: <old uid>` (rule 4). `map validate` then fails on purpose until the person who decides answers it (D-34). Open the pull request anyway.',
   'When you must make a call that a person owns, make your best call, continue, and record it: add a file in .map/decisions/ with the question, the options (also the ones you did not choose), and no answer. Set `proposed` to your call, with `by` your agent id from people in .map/appmap.yaml and `why`. A person owns the call when it contradicts a decision, touches money, deletes user data or shows it to new people, is in a critical part, or is on the always-ask list (`map pack`). Do not record implementation details, calls the ticket already makes, or follow-up work: write those in the pull request.',
   'Done means: the "Done when" of the ticket is true, new behavior has a test, all tests pass, CI is green, the app runs, and the map shows each feature that you added, changed or deprecated (`map validate` passes). Exception: a question from rule 3 makes `map validate` and CI fail on purpose. Then all other checks pass, and the pull request waits for the person who decides. Do not remove the question to make CI pass.',
@@ -125,9 +125,9 @@ function involvedLines(important: readonly PickedTicket[], all: number): string[
   if (important.length === 0) return [];
   return [
     '',
-    `The developer wants to be involved in ${important.map(p => `#${p.ticket.number}`).join(', ')}. For these tickets, rules 1 and 4 change:`,
+    `The developer wants to be involved in ${important.map(p => `#${p.ticket.number}`).join(', ')}. For these tickets, rules 1, 2 and 4 change:`,
     '1. Before you write code, ask the developer one question with AskUserQuestion, not plan mode: your approach, the calls a person owns that you expect, and the critical files that you expect to change. After the answer, continue.',
-    '2. Before a call that a person owns, ask the developer with AskUserQuestion. Do not continue on your best call.',
+    '2. On ASK, and before any other call that a person owns, stop and ask the developer with AskUserQuestion. Do not continue on your best call.',
     '3. Show progress early: after the first step that works, open a draft pull request with screenshots.',
     ...(important.length < all ? ['For the other tickets, do not wait.'] : []),
   ];
