@@ -6368,7 +6368,7 @@ Tools: \`.map/tools.yaml\` lists the tools. Use only tools with \`status: grante
 
 Decisions: \`.map/decisions/\` is a log of questions and answers (ids like D-12). Run \`map decisions\` to see open questions and current answers. Read the decisions in the pack before you change a behavior: an answered decision is a rule; an open one is not. Never change an answer: add a new decision with \`supersedes: <old uid>\`. Never write a reason that a person did not give. When you make a call that a person owns, or when the code cannot answer a question, do this. ${PROPOSAL_STEPS} The proposal goes to the person who decides that area. Only a person (or Jev) gives an \`answer\`. An answer with \`follow_up\` links the ticket for its code change: while that ticket is open, the code may not follow the answer yet.
 
-Proof: every change that you finish must have a proof bundle. Run \`map proof <part>...\` to get the template. Put the bundle in the pull request description. Attach screenshots with \`gh pr create --attach\` or \`gh pr comment --attach\`. When proof is missing, say so and say why.
+Proof: every change that you finish must have a proof bundle. Run \`map proof <part>...\` to get the template. Put it in the pull request description, not in the repo. It has three parts: a plain summary for a person who does not read code (in English), the proof bundle, and a usage summary (each agent session with start and end times, tokens, agent time and step-ins; write unknown for what your tool does not give). Attach screenshots with \`gh pr create --attach\` or \`gh pr comment --attach\`. When proof is missing, say so and say why.
 
 Map text: write \`.map/\` text in ASD-STE100 Simplified Technical English. Run \`map validate\` after you change \`.map/\`.
 ${AGENTS_END}`;
@@ -6391,6 +6391,32 @@ ${block}
 // ../packages/core/dist/proof.js
 var PROOF_START = "<!-- appmap:proof v1 -->";
 var PROOF_END = "<!-- /appmap:proof -->";
+var SUMMARY_START = "<!-- appmap:summary v1 -->";
+var SUMMARY_END = "<!-- /appmap:summary -->";
+var USAGE_START = "<!-- appmap:usage v1 -->";
+var USAGE_END = "<!-- /appmap:usage -->";
+function summaryTemplate() {
+  return [
+    SUMMARY_START,
+    "## Plain summary",
+    "",
+    "<What changed for the people who use the app, in a few plain English sentences, for a reader who does not read code. No file paths, no code words. Say what they will see or do differently, and what is not done.>",
+    SUMMARY_END
+  ].join("\n");
+}
+function usageTemplate() {
+  return [
+    USAGE_START,
+    "## Usage",
+    "",
+    "| Session | Start | End | Tokens | Agent time | Step-ins |",
+    "|---|---|---|---|---|---|",
+    "| 1 | <YYYY-MM-DDTHH:MMZ> | <YYYY-MM-DDTHH:MMZ> | <whole number, or unknown> | <minutes, e.g. 42m> | <whole number> |",
+    "",
+    "Step-ins: each time the developer had to step in before the agent finished: answer a question, approve a permission, fix the direction, or restart. Counts and times only, never prompts or code.",
+    USAGE_END
+  ].join("\n");
+}
 function proofTemplate(map2, targets, commit) {
   const subjects = targets.map((t) => {
     const s = resolveSubject(map2, t);
@@ -6418,10 +6444,12 @@ function proofTemplate(map2, targets, commit) {
   const fill = (s, prompt) => "how" in s ? prompt : `none: ${s.missing}`;
   const partsLine = subjects.length ? subjects.map(title).join(", ") : "none: a change to the map or the repo setup only";
   return [
+    summaryTemplate(),
+    "",
     PROOF_START,
     "## Proof",
     "",
-    "**Summary:** <What changed, in a few plain sentences, for a reader who does not read code. No file paths.>",
+    "**Summary:** <What changed, in one or two sentences: the plain summary above, shorter.>",
     "",
     `**Parts:** ${partsLine}`,
     `**Zones:** ${[...zones].join(", ") || "none"}`,
@@ -6434,7 +6462,9 @@ function proofTemplate(map2, targets, commit) {
     '**Not verified:** <anything you could not check, or "nothing">',
     "",
     `Proof for commit ${commit ?? "<sha>"}. Approve with \`gh pr review --approve --body "Approved from proof at <sha>"\`.`,
-    PROOF_END
+    PROOF_END,
+    "",
+    usageTemplate()
   ].join("\n");
 }
 

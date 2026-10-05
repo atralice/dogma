@@ -5,7 +5,7 @@ import { tmpdir } from 'os';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import { execFileSync, spawnSync } from 'child_process';
-import { agentsBlock, checkAllPrompt, checkPrompt, requirementGroups, setupPrompt, compareDecisionIds, formatDecisions, parseDecisionId, gateLines, ASK_STEPS, IMPORTANT_TICKET_TEXT, PROPOSAL_STEPS, decisionLine as formatDecisionLine, formatCheck, formatIndex, formatPack, upsertAgentsBlock, AGENTS_END, AGENTS_START, PROOF_END, PROOF_START } from '@appmap/core';
+import { agentsBlock, checkAllPrompt, checkPrompt, requirementGroups, setupPrompt, compareDecisionIds, formatDecisions, parseDecisionId, gateLines, ASK_STEPS, IMPORTANT_TICKET_TEXT, PROPOSAL_STEPS, decisionLine as formatDecisionLine, formatCheck, formatIndex, formatPack, upsertAgentsBlock, AGENTS_END, AGENTS_START, PROOF_END, PROOF_START, SUMMARY_START, SUMMARY_END, USAGE_START, USAGE_END, parsePlainSummary, parseUsage } from '@appmap/core';
 import type { FeaturePack, Pack } from '@appmap/core';
 import { validate, pack, check, proof, writeAgentsBlock, hookDecision, decisions, doctor, decisionPrompt, load } from '../cli-adapter.js';
 import { VERSION } from '../version.js';
@@ -856,7 +856,8 @@ test('hook - a broken map allows the edit and warns the developer and the agent 
 
 test('proof - template has markers, control, and the reason for each missing proof', async () => {
   const text = await proof(repo(VALID), ['payments'], 'abc1234');
-  assert.ok(text.startsWith(PROOF_START) && text.endsWith(PROOF_END));
+  assert.ok(text.startsWith(SUMMARY_START) && text.endsWith(USAGE_END));
+  assert.ok(text.indexOf(SUMMARY_END) < text.indexOf(PROOF_START) && text.indexOf(PROOF_END) < text.indexOf(USAGE_START));
   assert.ok(text.includes('**Parts:** Membership payments (feature:payments)'));
   assert.ok(text.includes('**Zones:** billing'));
   assert.ok(text.includes('**Critical:** yes. Agos (stakeholder) decides.'));
@@ -874,7 +875,7 @@ test('decisions - an open question that supersedes an answered decision fails va
   assert.ok(has(result.errors, 'To accept the change, Agos answers D-3. Otherwise the change is rejected'));
   const text = await proof(open, ['payments'], 'abc1234');
   assert.ok(text.includes('**Contradicted decisions:** D-3 replaces D-1 (Grace period) and is open. Agos accepts it (answers D-3) or rejects the change.'));
-  assert.ok(text.indexOf('**Contradicted decisions:**') < text.indexOf('**Not verified:**') && text.endsWith(PROOF_END));
+  assert.ok(text.indexOf('**Contradicted decisions:**') < text.indexOf('**Not verified:**') && text.includes(PROOF_END));
 
   // Accepted: the decider answers it.
   assert.deepEqual((await validate(variant(dec(3, { supersedes: U1, answer: '{ value: "yes", by: agos, at: 2026-10-06 }' })))).errors, []);
@@ -906,6 +907,25 @@ test('gate - fails while a decision has a proposal and no answer; passes once it
   // Only the head of a chain counts: a proposal replaced by an answered decision is not open.
   const replaced = variant({ ...dec(7, { proposed }), ...dec(8, { supersedes: uid(7), answer: '{ value: "yes", by: agos, at: 2026-10-06 }' }) });
   assert.equal(run(replaced).status, 0);
+});
+
+test('proof - the plain summary and the usage summary have a stable shape that parses back; placeholders do not count', async () => {
+  const template = await proof(repo(VALID), ['payments'], 'abc1234');
+  assert.equal(parsePlainSummary(template), null);
+  assert.deepEqual(parseUsage(template), []);
+  assert.ok(template.includes('| Session | Start | End | Tokens | Agent time | Step-ins |'));
+
+  const filled = template
+    .replace(/<What changed for the people[^>]*>/, 'Trainers now see who paid.\nNothing else changed.')
+    .replace(/\| 1 \| <[^\n]*/, '| 1 | 2026-10-04T09:00Z | 2026-10-04T10:15Z | 182,400 | 1h 5m | 2 |\n| 2 | 2026-10-04T11:00Z | 2026-10-04T11:20Z | unknown | 20m | 0 |');
+  assert.equal(parsePlainSummary(filled), 'Trainers now see who paid.\nNothing else changed.');
+  assert.deepEqual(parseUsage(filled), [
+    { session: '1', start: '2026-10-04T09:00Z', end: '2026-10-04T10:15Z', tokens: 182400, agentMinutes: 65, stepIns: 2 },
+    { session: '2', start: '2026-10-04T11:00Z', end: '2026-10-04T11:20Z', tokens: null, agentMinutes: 20, stepIns: 0 },
+  ]);
+  assert.equal(parsePlainSummary('no markers here'), null);
+  // The agents block asks for both.
+  assert.ok(agentsBlock('map').includes('a plain summary for a person who does not read code (in English), the proof bundle, and a usage summary'));
 });
 
 test('proof - no contradicted decisions', async () => {
