@@ -1,5 +1,5 @@
 # The merge gate (spec 5b): no open proposal reaches main. It fails while a decision has `proposed` and no `answer`.
-# It runs once, before the merge: when a person approves a pull request to the default branch (D-72-2). A push with an
+# It runs once, before the merge: when a person reviews (approves) a pull request to the default branch (D-72-2). A push with an
 # open proposal is normal work in progress, so pushes do not run it. A stacked pull request runs it after it targets
 # the default branch. To run it again (for example after an answer lands), approve again or use "Run workflow".
 name: Decisions gate
@@ -12,9 +12,11 @@ on:
 jobs:
   open-proposals:
     name: No open proposals
+    # Every review runs it, not only an approval: a skipped run has the same check name and counts as a pass,
+    # so a comment after a failed approval would hide the failure.
     if: >-
       github.event_name == 'workflow_dispatch' ||
-      (github.event.review.state == 'approved' && github.event.pull_request.base.ref == github.event.repository.default_branch)
+      github.event.pull_request.base.ref == github.event.repository.default_branch
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
