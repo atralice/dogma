@@ -592,10 +592,13 @@ test('decisions - a decision card: each option with gain, cost, when, example an
   assert.ok(has(bad.errors, '[refused[1].why]: missing: the reason the person gave'));
   assert.ok(has(bad.errors, '[refused[1].by]: claude is an agent: only a person refuses an option'));
 
-  // A refused proposal is no longer open: the gate passes, and packs tell agents not to propose it again.
-  const root = variant(dec(40, { question: choice, proposed, options: `{ hide: ${card()}, show: ${card()} }`, refused: '[{ value: hide, why: Coaches need old history., by: agos, at: 2026-10-06 }]' }));
+  // A refusal alone keeps the gate failing: the code needs an answer to match. Packs tell agents not to propose it again.
+  const refusal = '[{ value: hide, why: Coaches need old history., by: agos, at: 2026-10-06 }]';
+  const root = variant(dec(40, { question: choice, proposed, options: `{ hide: ${card()}, show: ${card()} }`, refused: refusal }));
   const { map, current } = await decisions(root, null);
-  assert.deepEqual(gateLines(map), []);
+  assert.equal(gateLines(map).length, 1);
+  const answered = variant(dec(40, { question: choice, proposed, refused: refusal, answer: '{ value: show, by: agos, at: 2026-10-06 }' }));
+  assert.deepEqual(gateLines((await decisions(answered, null)).map), []);
   assert.ok(formatDecisionLine(map, current.find(d => d.id === 'D-40')!).includes('Refused: Hide them. (Agos: Coaches need old history.). Do not propose it again.'));
   // The Phase 1 minimal entry stays valid: no card for a decision a person recorded.
   assert.deepEqual((await validate(variant(dec(43, { answer: '{ value: "yes", by: agos, at: 2026-10-06, why: Confirmed by Agos. }' })))).errors, []);
