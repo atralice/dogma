@@ -48,6 +48,7 @@ export class FakeGitHub implements GitHubReader {
       /** The map at a sha; any other sha gets `map`, else this repo's own map. */
       maps?: Record<string, AppMap>;
       actions?: ProviderName[];
+      firstCommits?: Record<number, string>;
     } = {},
   ) {}
   private count(name: string) {
@@ -64,6 +65,10 @@ export class FakeGitHub implements GitHubReader {
   async pullFiles(_: string, n: number) {
     this.count('pullFiles');
     return this.data.files?.[n] ?? [];
+  }
+  async pullFirstCommitAt(_: string, n: number) {
+    this.count('pullFirstCommitAt');
+    return this.data.firstCommits?.[n] ?? null;
   }
   async pullReviews(_: string, n: number) {
     this.count('pullReviews');

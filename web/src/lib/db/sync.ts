@@ -42,7 +42,12 @@ async function setSubjects(db: Db, table: 'pr_subjects' | 'commit_subjects', key
  */
 export async function indexPull(db: Db, github: GitHubReader, repo: { id: number; fullName: string }, p: GitHubPull): Promise<void> {
   await upsertPull(db, repo.id, pullRow(p, repo.fullName));
-  const [files, map] = await Promise.all([github.pullFiles(repo.fullName, p.number), github.mapAt(repo.fullName, p.head.sha)]);
+  const [files, map, firstCommit] = await Promise.all([
+    github.pullFiles(repo.fullName, p.number),
+    github.mapAt(repo.fullName, p.head.sha),
+    github.pullFirstCommitAt(repo.fullName, p.number),
+  ]);
+  await db.query('UPDATE appmap.pull_requests SET first_commit_at = $3 WHERE repo_id = $1 AND number = $2', [repo.id, p.number, firstCommit]);
   await setSubjects(db, 'pr_subjects', 'pr', repo.id, p.number, changeSubjects(map, files));
   await indexInbox(db, repo.id, p, files, map);
 }

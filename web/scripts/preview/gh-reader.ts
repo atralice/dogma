@@ -33,6 +33,9 @@ export function ghReader(fullName: string, mapAt: (sha: string) => Promise<AppMa
     async pullFiles(_, n) {
       return api(`repos/${fullName}/pulls/${n}/files?per_page=100`, true).flatMap((f: any) => (f.previous_filename ? [f.filename, f.previous_filename] : [f.filename]));
     },
+    async pullFirstCommitAt(_, n) {
+      return api(`repos/${fullName}/pulls/${n}/commits?per_page=1`)[0]?.commit.author?.date ?? null;
+    },
     async pullReviews(_, n): Promise<ReviewInfo[]> {
       return api(`repos/${fullName}/pulls/${n}/reviews?per_page=100`, true);
     },
