@@ -45,7 +45,9 @@ test('Control: the overview links to the E2E tests tab, which lists critical par
   await open('control/');
   const tabs = page.getByRole('navigation', { name: 'Control' });
   await tabs.waitFor();
-  assert.equal(await page.getByRole('navigation', { name: 'Repo' }).getByRole('link').count(), 6, 'the repo nav does not grow');
+  // The E2E tests tab is under Control, not in the repo nav.
+  const nav = await page.getByRole('navigation', { name: 'Repo' }).getByRole('link').allInnerTexts();
+  assert.deepEqual(nav, ['Product', 'Map', 'Implementation', 'Decisions', 'Tickets', 'Control', 'Measure'], 'the repo nav has no E2E tests tab');
   assert.match(await page.locator('main').innerText(), /critical areas? (has|have) no e2e tests: .*Sign In/);
   await shot('control-1-overview');
 
