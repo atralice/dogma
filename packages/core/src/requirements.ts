@@ -10,11 +10,14 @@ export const REQUIREMENT_KIND_TITLES: Record<RequirementKind, string> = {
   service: 'Other dependencies and services',
 };
 
-/** The command that checks an item. An env variable with no `check` is checked for presence only. */
+/**
+ * The command that checks an item. An env variable with no `check` is checked for presence only. Another item with no
+ * `check` gets no command: a check must never run the setup steps, so the agent only looks.
+ */
 export function checkCommand(r: Requirement): string {
   if (r.check) return r.check;
   if (r.kind === 'env') return `test -n "$${r.name}" (or find ${r.name} in .env.local) and report only present or missing`;
-  return `the "${r.get}" steps`;
+  return `no check command is recorded: look for ${r.name} without installing or changing anything`;
 }
 
 /** The exact Check prompt of spec 5e. */
