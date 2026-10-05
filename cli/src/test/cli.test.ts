@@ -567,6 +567,43 @@ test('decisions - ticket ids D-{ticket}-{n} and raised_in: validate checks the f
   assert.equal((await decisions(root, 'd-43-1')).chain?.[0].id, 'D-43-1');
 });
 
+test('decisions - a decision card: each option with gain, cost, when, example and cost to reverse; refused options keep the reason', async () => {
+  const choice = `{ type: choice, instructions: Should archived clients show in search?, criteria: { hide: Hide them., show: Show them marked archived. } }`;
+  const card = (reverse = 'easy') => `{ gain: A short search., cost: Old history is harder to find., when: Clients rarely come back., example: A coach sees only active clients., reverse: { cost: ${reverse}, why: It is a filter. } }`;
+  const proposed = '{ value: hide, by: claude, at: 2026-10-05, why: Most clients do not come back. }';
+  const ok = await validate(variant(dec(40, { question: choice, proposed, options: `{ hide: ${card()}, show: ${card('some-work')} }` })));
+  assert.deepEqual(ok.errors, []);
+  assert.ok(!ok.warnings.some(w => w.includes('[options')));
+
+  const bad = await validate(
+    variant({
+      ...dec(40, { question: choice, proposed, options: `{ hide: ${card('never')}, maybe: ${card()} }` }),
+      ...dec(41, { question: choice, proposed }),
+      ...dec(42, { question: choice, answer: '{ value: hide, by: agos, at: 2026-10-06 }', refused: '[{ value: hide, why: No., by: agos, at: 2026-10-06 }, { value: show, by: claude, at: 2026-10-06 }]' }),
+    })
+  );
+  assert.ok(has(bad.errors, '[options.hide.reverse.cost]: expected one of: easy, some-work, hard'));
+  const comma = await validate(variant(dec(40, { question: choice, options: `{ hide: { gain: a, cost: b, when: c, example: d, reverse: { cost: easy, why: x, y } }, show: ${card()} }` })));
+  assert.ok(has(comma.warnings, '[options.hide.reverse.y]: unknown field (quote text that has a comma)'));
+  assert.ok(has(bad.errors, '[options.maybe]: "maybe" is not an option of this question'));
+  assert.ok(has(bad.warnings, '[options]: no card for option "show"'));
+  assert.ok(has(bad.warnings, '[options]: an agent proposal has no decision card'));
+  assert.ok(has(bad.errors, '[refused[0].value]: the answer cannot be a refused option'));
+  assert.ok(has(bad.errors, '[refused[1].why]: missing: the reason the person gave'));
+  assert.ok(has(bad.errors, '[refused[1].by]: claude is an agent: only a person refuses an option'));
+
+  // A refusal alone keeps the gate failing: the code needs an answer to match. Packs tell agents not to propose it again.
+  const refusal = '[{ value: hide, why: Coaches need old history., by: agos, at: 2026-10-06 }]';
+  const root = variant(dec(40, { question: choice, proposed, options: `{ hide: ${card()}, show: ${card()} }`, refused: refusal }));
+  const { map, current } = await decisions(root, null);
+  assert.equal(gateLines(map).length, 1);
+  const answered = variant(dec(40, { question: choice, proposed, refused: refusal, answer: '{ value: show, by: agos, at: 2026-10-06 }' }));
+  assert.deepEqual(gateLines((await decisions(answered, null)).map), []);
+  assert.ok(formatDecisionLine(map, current.find(d => d.id === 'D-40')!).includes('Refused: Hide them. (Agos: Coaches need old history.). Do not propose it again.'));
+  // The Phase 1 minimal entry stays valid: no card for a decision a person recorded.
+  assert.deepEqual((await validate(variant(dec(43, { answer: '{ value: "yes", by: agos, at: 2026-10-06, why: Confirmed by Agos. }' })))).errors, []);
+});
+
 test('decisions - a session prompt for open questions, filtered by assignee', async () => {
   const root = variant({
     ...dec(4, { proposed: '{ value: "yes", by: claude, at: 2026-10-06, why: It is faster. }', scope: 'feature:roster' }),

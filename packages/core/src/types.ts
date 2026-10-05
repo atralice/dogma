@@ -155,6 +155,36 @@ export interface Proposal {
   why?: string;
 }
 
+/** How hard it is to undo an option once it is in the code. */
+export type ReverseCost = 'easy' | 'some-work' | 'hard';
+export const REVERSE_COSTS: readonly ReverseCost[] = ['easy', 'some-work', 'hard'];
+
+/**
+ * One option of a decision card (spec 6c): its tradeoffs, so a person can pick without reading code.
+ * The tradeoffs explain the option. They are never the reason for a behavior: only the answer is.
+ */
+export interface OptionCard {
+  /** What you get. */
+  gain: string;
+  /** What you give up. */
+  cost: string;
+  /** The situation where this option is right. */
+  when: string;
+  /** What it looks like in this app, in plain words. */
+  example: string;
+  reverse: { cost: ReverseCost; why: string };
+}
+
+/** An option that a person refused, with their reason, so agents do not propose it again. */
+export interface Refusal {
+  value: AnswerValue;
+  /** The reason the person gave. */
+  why: string;
+  by: string;
+  at: string;
+  recorded_by?: string;
+}
+
 /** A question about the product, its answer, and its place in the log. */
 export interface Decision {
   /** Stable internal id (a UUID). Links use it, so `id` can be renumbered. */
@@ -177,6 +207,10 @@ export interface Decision {
    * whether the code follows the answer comes from the ticket being open or closed, never from the map.
    */
   follow_up?: string;
+  /** Decision card: the tradeoffs of each option, keyed by option value. Agents add it when they propose. */
+  options?: Record<string, OptionCard>;
+  /** Options a person refused, with the reason. */
+  refused?: Refusal[];
   /** The URL of the ticket that raised the decision. A `D-{ticket}-{n}` id names that ticket. */
   raised_in?: string;
 }

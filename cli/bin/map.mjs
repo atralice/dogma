@@ -1811,6 +1811,7 @@ var require_picomatch2 = __commonJS({
 // ../packages/core/dist/types.js
 var SCHEMA_VERSION = 4;
 var QUESTION_TYPES = ["noul", "choice", "score"];
+var REVERSE_COSTS = ["easy", "some-work", "hard"];
 var DECIDERS = ["stakeholder", "developer", "off-limits"];
 var TOOL_KINDS = ["database", "environment", "deploy", "review", "screenshot", "plugin", "setup", "other"];
 var TOOL_MODES = ["read", "write", "read-write"];
@@ -5257,7 +5258,7 @@ function controlFor(map2, subject) {
   return strictest(marksFor(map2, subjects));
 }
 var IMPORTANT_TICKET_TEXT = "The developer wants to be involved in";
-var PROPOSAL_STEPS = "Record the call as a proposal: add .map/decisions/<uid>.yaml, where <uid> is a new UUID. Give it uid, id (on a ticket: D-<ticket>-<n>, for example D-43-1 for issue 43, with raised_in: <ticket URL>; with no ticket: the next free D-number), title, question (type, instructions, and criteria with every option, also the ones that you did not choose), and scope (the part or zone). Add proposed: { value, by: <your agent id from people>, at: <YYYY-MM-DD>, why }. Do not add an answer: only the person who decides gives it. Then run `map validate`.";
+var PROPOSAL_STEPS = "Record the call as a proposal: add .map/decisions/<uid>.yaml, where <uid> is a new UUID. Give it uid, id (on a ticket: D-<ticket>-<n>, for example D-43-1 for issue 43, with raised_in: <ticket URL>; with no ticket: the next free D-number), title, question (type, instructions, and criteria with every option, also the ones that you did not choose), and scope (the part or zone). Add proposed: { value, by: <your agent id from people>, at: <YYYY-MM-DD>, why }: your recommendation and its reason. Add a decision card in options: for each option, <option>: { gain, cost, when (when to pick it), example (in this app, in plain words), reverse: { cost: easy | some-work | hard, why } }. The card explains the options; it is never the reason for a behavior. Do not propose an option that is in refused. Do not add an answer: only the person who decides gives it. Then run `map validate`.";
 var ASK_STEPS = `Do not stop. Make your best call, continue, and record each call that you make in this area. ${PROPOSAL_STEPS} A call that an answered decision already makes needs no proposal. Exception: on an important ticket, stop and ask the developer before the change. Your work prompt then says "${IMPORTANT_TICKET_TEXT} #<ticket>".`;
 function checkFiles(map2, files) {
   const zones = map2.zones.map((z) => z.data);
@@ -5415,7 +5416,7 @@ function openProposals(map2) {
 }
 function gateLines(map2) {
   const broken = map2.errors.filter((e) => e.fatal).map((e) => `${e.file}: does not load (${e.error.split("\n")[0]}). The gate cannot check a map that does not load. Fix it, then run \`map validate\`.`);
-  return [...broken, ...openProposals(map2).map(({ file, decision: d, decider }) => `${file}: ${d.id} ${d.title} is a proposal by ${personName(map2, d.proposed.by)} with no answer. ${decider} answers it (the proposed option or another one). To refuse the change, remove ${d.id} and the code that follows it.`)];
+  return [...broken, ...openProposals(map2).map(({ file, decision: d, decider }) => `${file}: ${d.id} ${d.title} is a proposal by ${personName(map2, d.proposed.by)} with no answer. ${decider} answers it: the proposed option, or another one. To refuse the proposed option, add it to refused with the reason and answer with another option; the agent then changes the code to match the answer.`)];
 }
 
 // ../packages/core/dist/doctor.js
@@ -5450,7 +5451,7 @@ var FIELDS = {
   features: ["id", "surface", "title", "what", "reach", "entry", "zones", "tests", "appears_in", "audiences", "owners", "deprecated"],
   zones: ["id", "title", "paths", "deps", "owners"],
   flows: ["id", "title", "what", "reach", "steps", "tests", "owners", "deprecated"],
-  decisions: ["uid", "id", "title", "question", "scope", "assignee", "answer", "proposed", "supersedes", "follow_up", "raised_in"]
+  decisions: ["uid", "id", "title", "question", "scope", "assignee", "answer", "proposed", "supersedes", "follow_up", "raised_in", "options", "refused"]
 };
 var V3_HINTS = {
   status: "v4 stores no work status: remove it, or set `deprecated: true`",
@@ -5794,6 +5795,63 @@ function validate(map2, options = {}) {
       else if (!d.answer)
         warn(file, "follow_up", "an open question has no code change to follow up yet");
     }
+    if (d.options !== void 0) {
+      if (!d.options || typeof d.options !== "object" || Array.isArray(d.options))
+        err(file, "options", "expected option value \u2192 { gain, cost, when, example, reverse }");
+      else {
+        const values = answerOptions(d).map((o) => String(o.value));
+        for (const [value, card] of Object.entries(d.options)) {
+          const field = `options.${value}`;
+          if (values.length && !values.includes(value))
+            err(file, field, `"${value}" is not an option of this question (expected one of: ${values.join(", ")})`);
+          if (!card || typeof card !== "object") {
+            err(file, field, "expected { gain, cost, when, example, reverse }");
+            continue;
+          }
+          for (const key of ["gain", "cost", "when", "example"]) {
+            if (!isText(card[key]))
+              err(file, `${field}.${key}`, "missing required field");
+            else
+              checkSte(file, `${field}.${key}`, card[key]);
+          }
+          for (const key of Object.keys(card))
+            if (!["gain", "cost", "when", "example", "reverse"].includes(key))
+              warn(file, `${field}.${key}`, "unknown field (quote text that has a comma)");
+          for (const key of Object.keys(card.reverse ?? {}))
+            if (key !== "cost" && key !== "why")
+              warn(file, `${field}.reverse.${key}`, "unknown field (quote text that has a comma)");
+          if (!REVERSE_COSTS.includes(card.reverse?.cost))
+            err(file, `${field}.reverse.cost`, `expected one of: ${REVERSE_COSTS.join(", ")}`);
+          if (!isText(card.reverse?.why))
+            err(file, `${field}.reverse.why`, "missing: one line on why");
+        }
+        for (const v of values)
+          if (!(v in d.options))
+            warn(file, "options", `no card for option "${v}": give every option, also the ones not proposed`);
+      }
+    } else if (d.proposed && isAgent(d.proposed.by) && !d.answer) {
+      warn(file, "options", "an agent proposal has no decision card: add options with gain, cost, when, example and reverse for each option");
+    }
+    if (d.refused !== void 0) {
+      if (!Array.isArray(d.refused))
+        err(file, "refused", "expected a list of { value, why, by, at }");
+      else
+        d.refused.forEach((r, i) => {
+          const field = `refused[${i}]`;
+          checkValue(file, `${field}.value`, d, r?.value);
+          if (d.answer && String(d.answer.value) === String(r?.value))
+            err(file, `${field}.value`, "the answer cannot be a refused option");
+          if (!isText(r?.why))
+            err(file, `${field}.why`, "missing: the reason the person gave");
+          if (isAgent(r?.by))
+            err(file, `${field}.by`, `${r.by} is an agent: only a person refuses an option`);
+          else
+            checkPerson(file, `${field}.by`, r?.by);
+          checkPerson(file, `${field}.recorded_by`, r?.recorded_by, false);
+          if (!isDate(r?.at))
+            err(file, `${field}.at`, "missing or not a YYYY-MM-DD date");
+        });
+    }
     const ticket = parseDecisionId(d.id)?.ticket;
     if (d.raised_in !== void 0) {
       if (!isText(d.raised_in) || !/^https?:\/\/\S+$/.test(d.raised_in))
@@ -6075,16 +6133,17 @@ var toolLine = (t) => `- [${t.status}] ${t.name} (${t.kind}, ${t.mode}, ${t.who 
 var step = (s) => "how" in s ? s.how : `none. Say so in the proof: ${s.missing}`;
 function decisionLine(map2, d) {
   const head = `${d.id} ${d.title}`;
+  const refusals = (d.refused ?? []).map((r) => ` Refused: ${answerLabel(d, r.value)} (${personName(map2, r.by)}: ${r.why}). Do not propose it again.`).join("");
   if (!d.answer) {
     const who = personName(map2, assigneeFor(map2, d));
     const label = d.proposed ? answerLabel(d, d.proposed.value) : "";
     const proposal = d.proposed ? ` Proposed by ${personName(map2, d.proposed.by)}: ${label}${/[.!?]$/.test(label) ? "" : "."}` : "";
-    return `${head}: OPEN, waiting for ${who}. ${d.question.instructions}${proposal} Not a rule yet: ask the developer before you rely on it.`;
+    return `${head}: OPEN, waiting for ${who}. ${d.question.instructions}${proposal} Not a rule yet: ask the developer before you rely on it.${refusals}`;
   }
   const a = d.answer;
   const why = a.why ? ` Why: ${a.why}` : "";
   const followUp = d.follow_up ? ` Code change: ${d.follow_up}. While that ticket is open, the code may not follow this answer yet.` : "";
-  return `${head}: ${answerLabel(d, a.value)}${why} (${a.by === "jev" ? "Jev" : personName(map2, a.by)}, ${a.at})${followUp}`;
+  return `${head}: ${answerLabel(d, a.value)}${why} (${a.by === "jev" ? "Jev" : personName(map2, a.by)}, ${a.at})${followUp}${refusals}`;
 }
 function formatPack(map2, pack3) {
   const lines = [];

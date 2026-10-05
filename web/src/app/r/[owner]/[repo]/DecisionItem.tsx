@@ -13,7 +13,9 @@ const rule: CSSProperties = { borderTop: '1px solid color-mix(in srgb, currentCo
 
 /** The options as buttons; the suggested one is marked. */
 export function AnswerForm({ d, onAnswer, change, onDone }: { d: DecisionView; onAnswer: AnswerHandler; change: boolean; onDone?: () => void }) {
-  const [value, setValue] = useState<string | number | undefined>(change ? undefined : d.proposed?.value);
+  const [value, setValue] = useState<string | number | undefined>(
+    change || d.options.some((o) => o.refused && String(o.value) === String(d.proposed?.value)) ? undefined : d.proposed?.value,
+  );
   const [why, setWhy] = useState('');
   const chosen = d.options.find((o) => String(o.value) === String(value));
   return (
@@ -24,7 +26,7 @@ export function AnswerForm({ d, onAnswer, change, onDone }: { d: DecisionView; o
         onChange={setValue}
         options={d.options.map((o) => {
           const current = !!d.answer && String(d.answer.value) === String(o.value);
-          const suggested = !!d.proposed && String(d.proposed.value) === String(o.value);
+          const suggested = !!d.proposed && String(d.proposed.value) === String(o.value) && !o.refused;
           return {
             value: o.value,
             label: o.label,
@@ -53,6 +55,48 @@ export function AnswerForm({ d, onAnswer, change, onDone }: { d: DecisionView; o
   );
 }
 
+/** The decision card (spec 6c): the options side by side, each with its tradeoffs. The recommendation is marked. */
+export function DecisionCard({ d }: { d: DecisionView }) {
+  return (
+    <div role="list" aria-label={`Options for ${d.id}`} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px' }}>
+      {d.options.map((o) => {
+        const recommended = !!d.proposed && String(d.proposed.value) === String(o.value) && !o.refused;
+        const chosen = !!d.answer && String(d.answer.value) === String(o.value);
+        const border = chosen || recommended ? 'currentColor' : 'color-mix(in srgb, currentColor 16%, transparent)';
+        const row = (term: string, value?: string) =>
+          value && (
+            <div>
+              <Text variant="small" tone="faint">{term}: </Text>
+              <Text variant="small">{value}</Text>
+            </div>
+          );
+        return (
+          <div key={String(o.value)} role="listitem" aria-label={o.label} style={{ border: `1px solid ${border}`, borderRadius: '8px', padding: '12px', display: 'flex', flexDirection: 'column', gap: '6px', opacity: o.refused ? 0.7 : 1 }}>
+            <Text style={{ fontWeight: 600 }}>{o.label}</Text>
+            <span style={{ display: 'inline-flex', gap: '6px', flexWrap: 'wrap' }}>
+              {chosen && <Tag tone="confirmed">answer</Tag>}
+              {recommended && <Tag tone="accent">recommended by {d.proposed!.by}</Tag>}
+              {o.refused && <Tag tone="crit">refused</Tag>}
+            </span>
+            {o.card ? (
+              <>
+                {row('Gain', o.card.gain)}
+                {row('Cost', o.card.cost)}
+                {row('Pick it when', o.card.when)}
+                {row('Example', o.card.example)}
+                {o.card.reverse && row('Cost to reverse', `${String(o.card.reverse.cost ?? '').replace('-', ' ')}. ${o.card.reverse.why ?? ''}`.trim())}
+              </>
+            ) : (
+              <Text variant="small" tone="faint">No tradeoffs recorded.</Text>
+            )}
+            {o.refused && <Text variant="small" tone="muted">Refused by {o.refused.by} on {o.refused.at}: {o.refused.why}</Text>}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
 /** "#27", with whether the code change is still in progress (open ticket) or done (closed). */
 function FollowUp({ f }: { f: NonNullable<DecisionView['followUp']> }) {
   const state = f.state === 'closed' ? 'done' : f.state === 'open' ? 'in progress' : undefined;
@@ -73,7 +117,8 @@ function Summary({ d, mine }: { d: DecisionView; mine?: boolean }) {
     );
   }
   const waiting = mine || !d.assignee ? 'Open' : `Open, waiting for ${d.assignee.name}`;
-  return <Text tone="muted">{d.proposed ? `${waiting} · suggested: ${d.proposed.label}` : waiting}</Text>;
+  const refusedProposal = d.options.some((o) => o.refused && String(o.value) === String(d.proposed?.value));
+  return <Text tone="muted">{d.proposed && !refusedProposal ? `${waiting} · suggested: ${d.proposed.label}` : waiting}</Text>;
 }
 
 export function DecisionItem({
@@ -116,13 +161,14 @@ export function DecisionItem({
       {open && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginTop: '10px', paddingLeft: '52px' }}>
           <Text variant="small" tone="muted">{d.question}</Text>
+          {d.options.some((o) => o.card) && <DecisionCard d={d} />}
           {!d.answer && onAnswer ? (
             <AnswerForm d={d} onAnswer={onAnswer} change={false} />
           ) : (
             <ul style={{ margin: 0, paddingLeft: '16px', display: 'flex', flexDirection: 'column', gap: '2px' }}>
               {d.options.map((o) => {
                 const chosen = d.answer && String(d.answer.value) === String(o.value);
-                const suggested = d.proposed && String(d.proposed.value) === String(o.value);
+                const suggested = d.proposed && String(d.proposed.value) === String(o.value) && !o.refused;
                 return (
                   <li key={String(o.value)} style={{ listStyle: chosen ? '"✓  "' : 'circle' }}>
                     <Text variant="small" tone={chosen ? 'default' : 'muted'}>{o.label}</Text>

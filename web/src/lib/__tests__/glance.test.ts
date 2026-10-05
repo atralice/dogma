@@ -392,3 +392,18 @@ describe('e2e coverage', () => {
     });
   });
 });
+
+describe('decision cards', () => {
+  test('each option carries its card and refusal', () => {
+    const card = { gain: 'G', cost: 'C', when: 'W', example: 'E', reverse: { cost: 'easy' as const, why: 'Y' } };
+    const d = dq(9, 'global', {
+      question: { type: 'choice', instructions: 'Which?', criteria: { a: 'Option A', b: 'Option B' } },
+      proposed: { value: 'a', by: 'agos', at: '2026-10-05', why: 'Simpler.' },
+      options: { a: card, b: card },
+      refused: [{ value: 'b', why: 'Too slow.', by: 'agos', at: '2026-10-06' }],
+    });
+    const view = buildDecisionsView(makeMap({ decisions: [{ file: 'decisions/x.yaml', data: d }] })).all[0];
+    assert.deepEqual(view.options[0], { value: 'a', label: 'Option A', card });
+    assert.deepEqual(view.options[1].refused, { why: 'Too slow.', by: 'Agos', at: '2026-10-06' });
+  });
+});

@@ -219,7 +219,10 @@ export function contradictionLine(map: AppMap): string {
 // The merge gate (spec 5b): no open proposal reaches the default branch. A CI check runs `map gate` on every pull
 // request. It reads the decision files, so it does not depend on the agent marking its own work.
 
-/** Proposals with no answer: the head of a chain that has `proposed` and no `answer`. */
+/**
+ * Proposals with no answer: the head of a chain that has `proposed` and no `answer`. A refusal alone does not close one:
+ * the person also answers with another option, so the code has an answer to match (spec 6c).
+ */
 export function openProposals(map: AppMap): Array<{ file: string; decision: Decision; decider: string }> {
   const log = reduceMapDecisions(map);
   return map.decisions
@@ -238,6 +241,7 @@ export function gateLines(map: AppMap): string[] {
   return [...broken, ...openProposals(map).map(
     ({ file, decision: d, decider }) =>
       `${file}: ${d.id} ${d.title} is a proposal by ${personName(map, d.proposed!.by)} with no answer. ` +
-      `${decider} answers it (the proposed option or another one). To refuse the change, remove ${d.id} and the code that follows it.`
+      `${decider} answers it: the proposed option, or another one. To refuse the proposed option, add it to refused with the reason ` +
+      `and answer with another option; the agent then changes the code to match the answer.`
   )];
 }
