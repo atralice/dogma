@@ -98,7 +98,7 @@ test('map graph - critical marks, inherited control and decisions per node', () 
   assert.deepEqual(node('feature:payments').viaZones, ['billing'], 'critical only through its zone');
   assert.equal(node('feature:roster').critical, false);
   const payments = node('feature:payments').detail;
-  assert.equal(payments.control.line, 'Critical. Agos (stakeholder) decides. Stop and ask the developer before you change it.');
+  assert.equal(payments.control.line, 'Critical. Agos (stakeholder) decides. Do not stop: record each call that you make here as a proposal for them. On an important ticket, stop and ask the developer.');
   assert.deepEqual(payments.control.marks.map((m) => m.attribution), ['by Agos on 2026-10-05, recorded by Antonio']);
   assert.deepEqual(payments.decisions.map((d) => d.id), ['D-4'], 'only the head of the chain');
   assert.deepEqual(node('feature:roster').detail.owners.map((o) => o.name), ['Antonio']);

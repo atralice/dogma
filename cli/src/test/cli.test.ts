@@ -5,7 +5,7 @@ import { tmpdir } from 'os';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import { execFileSync, spawnSync } from 'child_process';
-import { agentsBlock, decisionLine as formatDecisionLine, formatCheck, formatIndex, formatPack, upsertAgentsBlock, AGENTS_END, AGENTS_START, PROOF_END, PROOF_START } from '@appmap/core';
+import { agentsBlock, ASK_STEPS, IMPORTANT_TICKET_TEXT, PROPOSAL_STEPS, decisionLine as formatDecisionLine, formatCheck, formatIndex, formatPack, upsertAgentsBlock, AGENTS_END, AGENTS_START, PROOF_END, PROOF_START } from '@appmap/core';
 import type { FeaturePack, Pack } from '@appmap/core';
 import { validate, pack, check, proof, writeAgentsBlock, hookDecision, decisions, doctor, decisionPrompt } from '../cli-adapter.js';
 import { VERSION } from '../version.js';
@@ -607,7 +607,7 @@ test('pack - a feature inherits control from its zone and carries everything an 
   assert.ok(text.includes('Reach: Trainer app, then Payments.'));
   assert.ok(text.includes('Appears in: Web app'), 'a feature inherits its surface apps');
   assert.ok(text.includes('Seen by: Trainers'));
-  assert.ok(text.includes('Critical. Agos (stakeholder) decides. Stop and ask the developer before you change it.'));
+  assert.ok(text.includes('Critical. Agos (stakeholder) decides. Do not stop: record each call that you make here as a proposal for them. On an important ticket, stop and ask the developer.'));
   assert.ok(text.includes('zone:billing: stakeholder, marked by Agos on 2026-10-05, recorded by Antonio'));
   assert.ok(text.includes('The change alters what members see on their workout screen. (added by Agos on 2026-10-05, recorded by Antonio)'));
   assert.ok(text.includes('How: Run psql "$DATABASE_URL"'));
@@ -692,11 +692,15 @@ test('check - go, ask and refuse, with exit codes 0, 2 and 3', async () => {
   assert.equal(run('src/admin/tools.ts'), 3);
 });
 
-test('hook - asks for kept areas, denies off-limits ones, and stays out of the way elsewhere', async () => {
+test('hook - tells the agent to record proposals in kept areas, denies off-limits ones, and stays out of the way elsewhere', async () => {
   const root = repo(VALID);
+  // ASK does not stop the agent: no permission prompt. It tells the agent to record a proposal, and the developer sees a note.
   const ask = await hookDecision({ tool_input: { file_path: join(root, 'src/lib/billing/cycle.ts') } });
-  assert.equal(ask?.hookSpecificOutput.permissionDecision, 'ask');
-  assert.ok(ask?.hookSpecificOutput.permissionDecisionReason?.includes('src/lib/billing/cycle.ts is in a critical area (zone:billing). Agos (stakeholder) decides it.'));
+  assert.equal(ask?.hookSpecificOutput.permissionDecision, undefined);
+  const context = ask?.hookSpecificOutput.additionalContext ?? '';
+  assert.ok(context.includes('src/lib/billing/cycle.ts is in a critical area (zone:billing). Agos (stakeholder) decides it.'));
+  assert.ok(context.includes(ASK_STEPS));
+  assert.ok(ask?.systemMessage?.includes('The agent continues and records its calls there as proposals.'));
 
   const deny = await hookDecision({ cwd: root, tool_input: { file_path: 'src/admin/new-file.ts' } });
   assert.equal(deny?.hookSpecificOutput.permissionDecision, 'deny');
@@ -773,6 +777,24 @@ test('proof - with no target, a template for a map-only change', async () => {
   const text = await proof(repo(VALID), [], 'abc1234');
   assert.ok(text.includes('**Parts:** none: a change to the map or the repo setup only'));
   assert.ok(text.includes('**Critical:** no.'));
+});
+
+test('ASK - the hook, map check and the agents block give the same steps: record a proposal and continue; only important tickets stop', async () => {
+  const root = repo(VALID);
+  const { map, result } = await check(root, ['src/lib/billing/cycle.ts']);
+  const checkText = formatCheck(map, result);
+  const hook = (await hookDecision({ tool_input: { file_path: join(root, 'src/lib/billing/cycle.ts') } }))?.hookSpecificOutput.additionalContext ?? '';
+  const block = agentsBlock('map');
+  for (const text of [checkText, hook, block]) {
+    assert.ok(text.includes(PROPOSAL_STEPS), text);
+    // The work prompt of an important ticket says this; the Tickets page writes it.
+    assert.ok(text.includes(`"${IMPORTANT_TICKET_TEXT} #<ticket>"`), text);
+    assert.ok(!/stop and ask the developer before you change/i.test(text));
+  }
+  // The file shape an agent needs: a uid file name, an id, the options, and proposed with no answer.
+  for (const field of ['.map/decisions/<uid>.yaml', 'criteria', 'proposed: { value, by:', 'Do not add an answer']) assert.ok(PROPOSAL_STEPS.includes(field), field);
+  assert.ok(block.includes('- ASK: do not stop.'));
+  assert.ok(checkText.startsWith('ASK. The stakeholder decides at least one of these areas. Do not stop.'));
 });
 
 test('agents - the block is appended once, replaced in place, and text around it is kept', async () => {

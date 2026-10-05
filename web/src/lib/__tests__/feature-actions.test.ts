@@ -94,7 +94,7 @@ test('feature actions - hand to an agent: the task, files, critical zones, rules
   const p = agentPrompt(feature, ref, 'Add a CSV export.');
   assert.match(p, /^Work on feature:payments \(Membership payments\) in atralice\/gb\.\n\nTask: Add a CSV export\./);
   assert.match(p, /pack feature:payments/);
-  assert.match(p, /check <file>\.\.\.`: on ASK, stop and ask the developer; on REFUSE, do not change the file\./);
+  assert.match(p, /check <file>\.\.\.`: on ASK, continue and record each call that you make there as a proposal; on REFUSE, do not change the file\./);
   const rules = p.slice(p.indexOf('Rules'), p.indexOf('Open questions'));
   assert.ok(rules.includes('D-1') && rules.includes('D-2') && rules.includes('D-3') && !rules.includes('D-4'));
   assert.match(p.slice(p.indexOf('Open questions')), /D-4/);

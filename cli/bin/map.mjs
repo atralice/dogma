@@ -5256,6 +5256,9 @@ function controlFor(map2, subject) {
   }
   return strictest(marksFor(map2, subjects));
 }
+var IMPORTANT_TICKET_TEXT = "The developer wants to be involved in";
+var PROPOSAL_STEPS = "Record the call as a proposal: add .map/decisions/<uid>.yaml, where <uid> is a new UUID. Give it uid, id (the next free D-number), title, question (type, instructions, and criteria with every option, also the ones that you did not choose), and scope (the part or zone). Add proposed: { value, by: <your agent id from people>, at: <YYYY-MM-DD>, why }. Do not add an answer: only the person who decides gives it. Then run `map validate`.";
+var ASK_STEPS = `Do not stop. Make your best call, continue, and record each call that you make in this area. ${PROPOSAL_STEPS} A call that an answered decision already makes needs no proposal. Exception: on an important ticket, stop and ask the developer before the change. Your work prompt then says "${IMPORTANT_TICKET_TEXT} #<ticket>".`;
 function checkFiles(map2, files) {
   const zones = map2.zones.map((z) => z.data);
   const features = map2.features.map((f) => f.data);
@@ -6018,7 +6021,7 @@ function controlLine(map2, control) {
   if (control.decides === "off-limits")
     return "Off limits. Refuse: agents do not change this area.";
   if (control.decides === "stakeholder") {
-    return `Critical. ${deciderLabel(map2, "stakeholder")} decides. Stop and ask the developer before you change it.`;
+    return `Critical. ${deciderLabel(map2, "stakeholder")} decides. Do not stop: record each call that you make here as a proposal for them. On an important ticket, stop and ask the developer.`;
   }
   const who = deciderLabel(map2, "developer");
   return control.critical ? `Critical. ${who} decides and approves from the proof.` : `Not critical. ${who} approves from the proof.`;
@@ -6032,7 +6035,7 @@ function controlSection(map2, control) {
 function alwaysAskSection(map2, items) {
   return [
     "## Always ask",
-    "Stop and ask the developer before a change that does any of these:",
+    "A change that does any of these is a critical call. Record it as a proposal (on an important ticket, stop and ask the developer):",
     ...items.map((a) => `- ${a.text}${a.default ? " (default)" : ` (added ${attribution(map2, a)})`}`)
   ];
 }
@@ -6149,7 +6152,7 @@ function formatIndex(map2, idx) {
 }
 var VERDICT_TEXT = {
   refuse: "REFUSE. At least one file is in an off-limits area. Do not change it.",
-  ask: "ASK. The stakeholder decides at least one of these areas. Stop and ask the developer before you change anything.",
+  ask: `ASK. The stakeholder decides at least one of these areas. ${ASK_STEPS}`,
   go: "GO. The developer decides these areas and approves from the proof."
 };
 function formatCheck(map2, result) {
@@ -6199,13 +6202,14 @@ Before you start a task:
 1. Run \`map pack\` to see all parts. Find the part that the task is about. Then run \`map pack <id>\`.
 2. Before you change files, run \`map check <file>...\`.
    - REFUSE: do not change the files. Tell the developer.
-   - ASK: stop and ask the developer. The stakeholder decides this area. Continue only after the developer records the answer.
+   - ASK: do not stop. The stakeholder decides this area. Make your best call, continue, and record each call that you make there as a proposal (see Decisions). The stakeholder answers each proposal before the merge.
    - GO: continue.
-3. Read the always-ask list. If the change does one of those things, stop and ask the developer.
+3. Read the always-ask list. A change that does one of those things is a critical call: record it as a proposal, as for ASK.
+4. Only on an important ticket, stop and ask the developer before a critical call (ASK, or the always-ask list). Your work prompt then says "${IMPORTANT_TICKET_TEXT} #<ticket>".
 
 Tools: \`.map/tools.yaml\` lists the tools. Use only tools with \`status: granted\` and \`who: agents\`. Run \`map doctor\` to see which tools are ready on this machine. In a fresh worktree, run the granted setup tool first. Never print, copy or write secret values. Refer to environment variables by name only.
 
-Decisions: \`.map/decisions/\` is a log of questions and answers (ids like D-12). Run \`map decisions\` to see open questions and current answers. Read the decisions in the pack before you change a behavior: an answered decision is a rule; an open one is not. Never change an answer: add a new decision with \`supersedes: <old uid>\`. Never write a reason that a person did not give. If the code cannot answer a question, ask the developer; to record the question, add a decision with no \`answer\` (it goes to the person who decides that area). To suggest an answer yourself, set \`proposed\` with your agent id in people. Only a person (or Jev) gives an \`answer\`. An answer with \`follow_up\` links the ticket for its code change: while that ticket is open, the code may not follow the answer yet.
+Decisions: \`.map/decisions/\` is a log of questions and answers (ids like D-12). Run \`map decisions\` to see open questions and current answers. Read the decisions in the pack before you change a behavior: an answered decision is a rule; an open one is not. Never change an answer: add a new decision with \`supersedes: <old uid>\`. Never write a reason that a person did not give. When you make a call that a person owns, or when the code cannot answer a question, do this. ${PROPOSAL_STEPS} The proposal goes to the person who decides that area. Only a person (or Jev) gives an \`answer\`. An answer with \`follow_up\` links the ticket for its code change: while that ticket is open, the code may not follow the answer yet.
 
 Proof: every change that you finish must have a proof bundle. Run \`map proof <part>...\` to get the template. Put the bundle in the pull request description. Attach screenshots with \`gh pr create --attach\` or \`gh pr comment --attach\`. When proof is missing, say so and say why.
 
@@ -6377,9 +6381,14 @@ async function hookDecision(input) {
   const { verdict, files } = checkFiles(map2, [rel]);
   if (verdict === "go") return null;
   const areas = files[0].control.marks.map((m) => m.subject).join(", ");
-  const reason = verdict === "refuse" ? `AppMap: ${rel} is in an off-limits area (${areas}). Agents do not change it. Tell the developer.` : `AppMap: ${rel} is in a critical area (${areas}). ${deciderLabel(map2, "stakeholder")} decides it. Approve only if the stakeholder agreed to this change.`;
+  if (verdict === "refuse") {
+    const reason = `AppMap: ${rel} is in an off-limits area (${areas}). Agents do not change it. Tell the developer.`;
+    return { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: reason } };
+  }
+  const area = `${rel} is in a critical area (${areas}). ${deciderLabel(map2, "stakeholder")} decides it.`;
   return {
-    hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: verdict === "refuse" ? "deny" : "ask", permissionDecisionReason: reason }
+    systemMessage: `AppMap: ${area} The agent continues and records its calls there as proposals.`,
+    hookSpecificOutput: { hookEventName: "PreToolUse", additionalContext: `AppMap ASK: ${area} ${ASK_STEPS}` }
   };
 }
 function headCommit(root) {
@@ -6449,7 +6458,7 @@ Usage:
                                      (--verbose lists every file that is not mapped yet)
   map pack [target] [--json]         One part or zone: code, control, always-ask, tools, proof, decisions
                                      With no target: every part and zone, one line each
-  map check <file>... [--json]       Before a change: GO, ASK (stop and ask the developer) or REFUSE
+  map check <file>... [--json]       Before a change: GO, ASK (continue and record proposals) or REFUSE
   map doctor [--json]                Which catalog tools are ready on this machine (never prints values)
   map decisions [D-n] [--json]       Open questions and current answers (the head of each chain), or one decision's history
   map decisions --prompt [--for <person id>]
@@ -6458,9 +6467,9 @@ Usage:
                                      A proof bundle template for a change to these parts (none: a map-only change)
   map agents [--write] [--file <path>] [--cli <command>]
                                      The AppMap block for AGENTS.md or CLAUDE.md
-  map hook                           Claude Code PreToolUse hook: reads the hook JSON on stdin and
-                                     asks the developer (ASK) or blocks the edit (REFUSE); warns
-                                     when the map does not load
+  map hook                           Claude Code PreToolUse hook: reads the hook JSON on stdin,
+                                     tells the agent to record proposals (ASK) or blocks the edit
+                                     (REFUSE); warns when the map does not load
   map --help                         Show this help
   map --version                      Show version
 

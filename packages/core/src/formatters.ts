@@ -1,6 +1,6 @@
 import type { AlwaysAskItem, AppMap, Decision, Person, Tool } from './types.js';
 import type { MapIndex, Pack, ProofStep } from './packer.js';
-import { attribution, deciderLabel, labelsFor, personName, type CheckResult, type EffectiveControl } from './control.js';
+import { ASK_STEPS, attribution, deciderLabel, labelsFor, personName, type CheckResult, type EffectiveControl } from './control.js';
 import { answerLabel, assigneeFor } from './decisions.js';
 import { coverageLine } from './coverage.js';
 
@@ -13,7 +13,7 @@ const owners = (people: Person[]) =>
 export function controlLine(map: AppMap, control: EffectiveControl): string {
   if (control.decides === 'off-limits') return 'Off limits. Refuse: agents do not change this area.';
   if (control.decides === 'stakeholder') {
-    return `Critical. ${deciderLabel(map, 'stakeholder')} decides. Stop and ask the developer before you change it.`;
+    return `Critical. ${deciderLabel(map, 'stakeholder')} decides. Do not stop: record each call that you make here as a proposal for them. On an important ticket, stop and ask the developer.`;
   }
   const who = deciderLabel(map, 'developer');
   return control.critical ? `Critical. ${who} decides and approves from the proof.` : `Not critical. ${who} approves from the proof.`;
@@ -28,7 +28,7 @@ function controlSection(map: AppMap, control: EffectiveControl): string[] {
 function alwaysAskSection(map: AppMap, items: AlwaysAskItem[]): string[] {
   return [
     '## Always ask',
-    'Stop and ask the developer before a change that does any of these:',
+    'A change that does any of these is a critical call. Record it as a proposal (on an important ticket, stop and ask the developer):',
     ...items.map(a => `- ${a.text}${a.default ? ' (default)' : ` (added ${attribution(map, a)})`}`),
   ];
 }
@@ -145,7 +145,7 @@ export function formatIndex(map: AppMap, idx: MapIndex): string {
 
 const VERDICT_TEXT = {
   refuse: 'REFUSE. At least one file is in an off-limits area. Do not change it.',
-  ask: 'ASK. The stakeholder decides at least one of these areas. Stop and ask the developer before you change anything.',
+  ask: `ASK. The stakeholder decides at least one of these areas. ${ASK_STEPS}`,
   go: 'GO. The developer decides these areas and approves from the proof.',
 } as const;
 

@@ -96,6 +96,25 @@ export function controlFor(map: AppMap, subject: string): EffectiveControl {
 
 export type Verdict = 'go' | 'ask' | 'refuse';
 
+/** The work prompt of an important ticket says this, then the ticket ("#43"). The Tickets page writes it. */
+export const IMPORTANT_TICKET_TEXT = 'The developer wants to be involved in';
+
+/** How an agent records a call that a person owns: a decision with `proposed` and no `answer`. */
+export const PROPOSAL_STEPS =
+  'Record the call as a proposal: add .map/decisions/<uid>.yaml, where <uid> is a new UUID. ' +
+  'Give it uid, id (the next free D-number), title, question (type, instructions, and criteria with every option, also the ones that you did not choose), and scope (the part or zone). ' +
+  'Add proposed: { value, by: <your agent id from people>, at: <YYYY-MM-DD>, why }. ' +
+  'Do not add an answer: only the person who decides gives it. Then run `map validate`.';
+
+/**
+ * What an agent does on ASK (spec 5b). It does not stop: it makes its best call, continues, and records the call.
+ * The person who decides answers each proposal before the merge. Only an important ticket stops the agent.
+ */
+export const ASK_STEPS =
+  `Do not stop. Make your best call, continue, and record each call that you make in this area. ${PROPOSAL_STEPS} ` +
+  'A call that an answered decision already makes needs no proposal. ' +
+  `Exception: on an important ticket, stop and ask the developer before the change. Your work prompt then says "${IMPORTANT_TICKET_TEXT} #<ticket>".`;
+
 export interface FileCheck {
   file: string;
   zones: Zone[];
@@ -107,7 +126,7 @@ export interface FileCheck {
 }
 
 export interface CheckResult {
-  /** `refuse`: an off-limits area. `ask`: the stakeholder decides; stop and ask the developer. `go`: the developer decides. */
+  /** `refuse`: an off-limits area. `ask`: the stakeholder decides; record each call as a proposal (`ASK_STEPS`). `go`: the developer decides. */
   verdict: Verdict;
   files: FileCheck[];
   /** Files no zone or entry points to. */
