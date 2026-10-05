@@ -7129,7 +7129,7 @@ async function startCompanion(o) {
         const short = `Read .appmap/handoff/${id}.md in this repo and follow it. It is the prompt that I handed to you from AppMap.`;
         const link = tool === "claude-desktop" ? `claude://code/new?q=${encodeURIComponent(short)}` : `claude-cli://open?repo=${encodeURIComponent(repo ?? "")}&q=${encodeURIComponent(short)}`;
         open(link);
-        handoff = { id, status: "opened", tool, at: (/* @__PURE__ */ new Date()).toISOString(), ...Number.isSafeInteger(body.ticket) && { ticket: body.ticket } };
+        handoff = { id, status: "opened", tool, ...Number.isSafeInteger(body.ticket) && { ticket: body.ticket } };
         log(`Handed a prompt to ${tool === "claude-desktop" ? "Claude desktop" : "Claude Code"}. Press Enter there to run it.`);
         return json2(res, 200, { id, status: "opened" }, cors);
       }

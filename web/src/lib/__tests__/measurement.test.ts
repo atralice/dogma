@@ -11,11 +11,11 @@ const now = new Date('2026-10-30T12:00:00Z');
 const data = (over: Partial<MeasureData> = {}): MeasureData => ({
   pulls: [
     // Ticket 1: picked 09:00, first commit 10:00, PR 12:00, first review 14:00, merged 15:00.
-    { number: 10, state: 'merged', createdAt: '2026-10-27T12:00:00Z', mergedAt: '2026-10-27T15:00:00Z', firstCommitAt: '2026-10-27T10:00:00Z', closes: [1], author: 'claude-bot', headRef: 'claude/1-x' },
+    { number: 10, state: 'merged', createdAt: '2026-10-27T12:00:00Z', mergedAt: '2026-10-27T15:00:00Z', firstCommitAt: '2026-10-27T10:00:00Z', closes: [1], headRef: 'claude/1-x' },
     // Tickets 2 and 3 in one PR, sent back once.
-    { number: 11, state: 'merged', createdAt: '2026-10-28T12:00:00Z', mergedAt: '2026-10-29T12:00:00Z', firstCommitAt: '2026-10-28T08:00:00Z', closes: [2, 3], author: 'claude-bot', headRef: 'claude/2-y' },
-    { number: 12, state: 'merged', createdAt: '2026-10-29T12:00:00Z', mergedAt: '2026-10-29T13:00:00Z', firstCommitAt: null, closes: [], author: 'atralice', headRef: 'revert-10-claude/1-x' },
-    { number: 13, state: 'open', createdAt: '2026-10-29T12:00:00Z', mergedAt: null, firstCommitAt: null, closes: [4], author: 'claude-bot', headRef: 'claude/4-z' },
+    { number: 11, state: 'merged', createdAt: '2026-10-28T12:00:00Z', mergedAt: '2026-10-29T12:00:00Z', firstCommitAt: '2026-10-28T08:00:00Z', closes: [2, 3], headRef: 'claude/2-y' },
+    { number: 12, state: 'merged', createdAt: '2026-10-29T12:00:00Z', mergedAt: '2026-10-29T13:00:00Z', firstCommitAt: null, closes: [], headRef: 'revert-10-claude/1-x' },
+    { number: 13, state: 'open', createdAt: '2026-10-29T12:00:00Z', mergedAt: null, firstCommitAt: null, closes: [4], headRef: 'claude/4-z' },
   ],
   reviews: [
     { pr: 10, state: 'approved', actor: 'atralice', at: '2026-10-27T14:00:00Z' },
@@ -24,9 +24,9 @@ const data = (over: Partial<MeasureData> = {}): MeasureData => ({
     { pr: 11, state: 'changes_requested', actor: 'atralice', at: '2026-10-28T20:00:00Z' },
   ],
   picks: [
-    { ticket: 1, at: '2026-10-27T09:00:00Z', run: 'r1', count: 1, important: true },
-    { ticket: 2, at: '2026-10-28T07:00:00Z', run: 'r2', count: 2, important: false },
-    { ticket: 3, at: '2026-10-28T07:00:00Z', run: 'r2', count: 2, important: false },
+    { ticket: 1, at: '2026-10-27T09:00:00Z', count: 1, important: true },
+    { ticket: 2, at: '2026-10-28T07:00:00Z', count: 2, important: false },
+    { ticket: 3, at: '2026-10-28T07:00:00Z', count: 2, important: false },
   ],
   stepIns: [{ ticket: 2, at: '2026-10-28T09:00:00Z' }, { ticket: 2, at: '2026-10-28T10:00:00Z' }, { ticket: 99, at: '2026-10-28T10:00:00Z' }],
   sessions: [
@@ -52,9 +52,6 @@ test('measure - ticket to merge is split from the pick to the merge; bot reviews
   const tickets = mergedTickets(data());
   assert.deepEqual(tickets.map((t) => [t.ticket, t.pr, t.firstReviewAt]), [[1, 10, '2026-10-27T14:00:00Z'], [2, 11, '2026-10-28T20:00:00Z'], [3, 11, '2026-10-28T20:00:00Z']]);
   assert.deepEqual(split(tickets.slice(0, 1)), { waitingToStart: 1, agentWorking: 2, waitingForReview: 2, reviewing: 1, total: 6, prOpenToMerge: 3 });
-  // The agent opened the PR with the developer's login, and the developer reviewed it: that review counts.
-  const own = mergedTickets(data({ pulls: [{ ...data().pulls[0], author: 'atralice' }] }));
-  assert.equal(own[0].firstReviewAt, '2026-10-27T14:00:00Z');
 });
 
 test('measure - the weekly view: throughput, step-ins per ticket, rework, first-pass rate, tokens per merged change', () => {
@@ -98,7 +95,7 @@ test('measure - the loader reads the database rows', async () => {
   const repo = await repoId(db, 'atralice/appmap');
   await upsertPull(db, repo, { number: 10, state: 'merged', draft: false, author: 'claude-bot', headRef: 'claude/1-x', headSha: 's', baseRef: 'main', createdAt: '2026-10-27T12:00:00Z', closedAt: '2026-10-27T15:00:00Z', mergedAt: '2026-10-27T15:00:00Z', closes: [1], hasProof: true, hasSummary: true });
   await recordTicketPick(db, repo, 'atralice', [{ number: 1, important: false }], new Date('2026-10-27T09:00:00Z'));
-  await recordStepIn(db, repo, 'atralice', 1, 10, null, new Date('2026-10-27T11:00:00Z'));
+  await recordStepIn(db, repo, 'atralice', 1, 10, new Date('2026-10-27T11:00:00Z'));
   const d = await loadMeasureData(db, repo, 0);
   assert.deepEqual(d.pulls.map((p) => [p.number, p.closes, p.mergedAt]), [[10, [1], '2026-10-27T15:00:00.000Z']]);
   assert.deepEqual(d.picks.map((p) => [p.ticket, p.count, p.important]), [[1, 1, false]]);

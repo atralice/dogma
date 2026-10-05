@@ -4,22 +4,22 @@ import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { testDb } from './pglite';
 import { repoId } from '../db/db';
-import { checkPick, isStepInCode, recordStepIn, recordTicketPick } from '../db/appmap-events';
+import { checkPick, recordStepIn, recordTicketPick } from '../db/appmap-events';
 import { rebuild } from '../db/rebuild';
 import { FakeGitHub } from './fake-github';
 import TicketsView from '../../app/r/[owner]/[repo]/tickets/TicketsView';
 
-test('ticket events - a pick is one event per ticket, with the run and its size; IDs and times only', async () => {
+test('ticket events - a pick is one event per ticket, with the size of its run; IDs and times only', async () => {
   const db = await testDb();
   const repo = await repoId(db, 'atralice/appmap');
   const at = new Date('2026-10-05T19:00:00Z');
-  const run = await recordTicketPick(db, repo, 'Atralice', [{ number: 78, important: false }, { number: 79, important: true }], at);
-  await recordStepIn(db, repo, 'atralice', 79, 110, 'direction', at);
-  const { rows } = await db.query('SELECT source, kind, at, actor, ticket, pr, count, run, important, code FROM appmap.events ORDER BY id');
+  await recordTicketPick(db, repo, 'Atralice', [{ number: 78, important: false }, { number: 79, important: true }], at);
+  await recordStepIn(db, repo, 'atralice', 79, 110, at);
+  const { rows } = await db.query('SELECT source, kind, at, actor, ticket, pr, count, important FROM appmap.events ORDER BY id');
   assert.deepEqual(rows, [
-    { source: 'appmap', kind: 'ticket-pick', at, actor: 'atralice', ticket: 78, pr: null, count: 2, run, important: false, code: null },
-    { source: 'appmap', kind: 'ticket-pick', at, actor: 'atralice', ticket: 79, pr: null, count: 2, run, important: true, code: null },
-    { source: 'appmap', kind: 'step-in', at, actor: 'atralice', ticket: 79, pr: 110, count: null, run: null, important: null, code: 'direction' },
+    { source: 'appmap', kind: 'ticket-pick', at, actor: 'atralice', ticket: 78, pr: null, count: 2, important: false },
+    { source: 'appmap', kind: 'ticket-pick', at, actor: 'atralice', ticket: 79, pr: null, count: 2, important: true },
+    { source: 'appmap', kind: 'step-in', at, actor: 'atralice', ticket: 79, pr: 110, count: null, important: null },
   ]);
   // Only the database has them: a rebuild resets them (spec 4d).
   await rebuild(db, new FakeGitHub(), ['atralice/appmap']);
@@ -33,8 +33,6 @@ test('ticket events - what the browser sends is checked', () => {
   assert.equal(checkPick([]), null);
   assert.equal(checkPick('78'), null);
   assert.equal(checkPick(Array.from({ length: 51 }, (_, i) => ({ number: i + 1 }))), null);
-  assert.equal(isStepInCode('restart'), true);
-  assert.equal(isStepInCode('drop table'), false);
 });
 
 test('ticket events - "I stepped in" shows on tickets in progress only, and only when AppMap can record it', () => {

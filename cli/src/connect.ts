@@ -42,7 +42,6 @@ export interface Handoff {
   ticket?: number;
   status: 'opened' | 'replaced';
   tool: 'claude-code' | 'claude-desktop';
-  at: string;
 }
 
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
@@ -207,7 +206,7 @@ export async function startCompanion(o: ConnectOptions): Promise<Companion> {
         const short = `Read .appmap/handoff/${id}.md in this repo and follow it. It is the prompt that I handed to you from AppMap.`;
         const link = tool === 'claude-desktop' ? `claude://code/new?q=${encodeURIComponent(short)}` : `claude-cli://open?repo=${encodeURIComponent(repo ?? '')}&q=${encodeURIComponent(short)}`;
         open(link);
-        handoff = { id, status: 'opened', tool, at: new Date().toISOString(), ...(Number.isSafeInteger(body.ticket) && { ticket: body.ticket }) };
+        handoff = { id, status: 'opened', tool, ...(Number.isSafeInteger(body.ticket) && { ticket: body.ticket }) };
         log(`Handed a prompt to ${tool === 'claude-desktop' ? 'Claude desktop' : 'Claude Code'}. Press Enter there to run it.`);
         return json(res, 200, { id, status: 'opened' }, cors);
       }
