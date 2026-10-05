@@ -19,6 +19,8 @@ on:
       - 'packages/core/**'
       - 'ui/**'
       - 'web/**'
+  # Docs-only pull requests skip the paths above. Run it by hand on such a branch: gh workflow run validate-schema.yml --ref <branch>
+  workflow_dispatch:
 
 jobs:
   validate:
