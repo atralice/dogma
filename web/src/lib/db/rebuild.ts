@@ -1,12 +1,12 @@
 import type { AppMap } from '@appmap/core';
 import { repoId, type Db } from './db';
 import { migrate } from './migrations';
-import { pullRow, upsertPull, type GitHubPull } from './pulls';
+import type { GitHubPull } from './pulls';
 import { indexCommit, indexPull, indexReview, type CommitInfo, type ReviewInfo } from './sync';
 
 // The rebuild (spec 4d, 5g): delete the database and rebuild it from git and GitHub. What comes from git and GitHub
 // comes back the same: pull requests and their metrics, and what later steps add (the change index, the inbox).
-// Operational state starts fresh: users and visits (sign-in sessions and read state), notifications, local check
+// Operational state starts fresh: users and visits (sign-in sessions and read state), local check
 // results, and events that only the database had (ticket picks, step-ins, usage from the harnesses).
 
 /** What a rebuild reads from GitHub. The web app reads it with the GitHub App; tests use a fake. */
@@ -37,19 +37,11 @@ export interface RebuildStep {
   run(db: Db, github: GitHubReader, repo: { id: number; fullName: string }): Promise<number>;
 }
 
-/** The pull request index. Each later index adds a step here, in the order that they depend on each other. */
+/** The indexes, in the order that they depend on each other. Each later index adds a step here. */
 export const REBUILD_STEPS: RebuildStep[] = [
   {
+    // Each pull request (indexPull writes its row too), its parts and zones, and its reviews.
     name: 'pull requests',
-    async run(db, github, repo) {
-      const pulls = await github.pulls(repo.fullName);
-      for (const p of pulls) await upsertPull(db, repo.id, pullRow(p, repo.fullName));
-      return pulls.length;
-    },
-  },
-  {
-    // The parts and zones of each pull request, and its reviews.
-    name: 'pull request parts',
     async run(db, github, repo) {
       const pulls = await github.pulls(repo.fullName);
       for (const p of pulls) {
@@ -72,10 +64,10 @@ export const REBUILD_STEPS: RebuildStep[] = [
 ];
 
 /** Runs every step for one repo. The webhook sync (5g) keeps the same rows up to date between rebuilds. */
-export async function syncRepo(db: Db, github: GitHubReader, fullName: string, steps: readonly RebuildStep[] = REBUILD_STEPS): Promise<Record<string, number>> {
+export async function syncRepo(db: Db, github: GitHubReader, fullName: string): Promise<Record<string, number>> {
   const repo = { id: await repoId(db, fullName), fullName: fullName.toLowerCase() };
   const counts: Record<string, number> = {};
-  for (const step of steps) counts[step.name] = await step.run(db, github, repo);
+  for (const step of REBUILD_STEPS) counts[step.name] = await step.run(db, github, repo);
   return counts;
 }
 
@@ -94,7 +86,7 @@ export async function dropRepos(db: Db, repos: readonly string[]): Promise<void>
  * With `repos`, it deletes and rebuilds those repos only: the data of other repos, and the people who signed in, stay.
  * Returns the row counts of each step for each repo.
  */
-export async function rebuild(db: Db, github: GitHubReader, repos?: readonly string[], steps: readonly RebuildStep[] = REBUILD_STEPS): Promise<Record<string, Record<string, number>>> {
+export async function rebuild(db: Db, github: GitHubReader, repos?: readonly string[]): Promise<Record<string, Record<string, number>>> {
   const named = !!repos?.length;
   const list = named ? [...repos!] : await github.repos();
   if (named) {
@@ -105,6 +97,6 @@ export async function rebuild(db: Db, github: GitHubReader, repos?: readonly str
     await migrate(db);
   }
   const out: Record<string, Record<string, number>> = {};
-  for (const fullName of list) out[fullName.toLowerCase()] = await syncRepo(db, github, fullName, steps);
+  for (const fullName of list) out[fullName.toLowerCase()] = await syncRepo(db, github, fullName);
   return out;
 }
