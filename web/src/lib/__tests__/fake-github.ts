@@ -72,7 +72,6 @@ export class FakeGitHub implements GitHubReader {
     return this.data.commits?.find((x) => x.sha === sha)?.files ?? [];
   }
   async actionsNames() {
-    this.count('actionsNames');
     return this.data.actions ?? [];
   }
   async defaultCommits() {

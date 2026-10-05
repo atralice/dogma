@@ -35,11 +35,11 @@ export async function saveNames(db: Db, repo: number, source: string, names: rea
   );
 }
 
-export async function importedNames(db: Db, repo: number, source: string = ACTIONS): Promise<{ names: ProviderName[]; importedAt: string | null }> {
+export async function importedNames(db: Db, repo: number): Promise<{ names: ProviderName[]; importedAt: string | null }> {
   const { rows } = await db.query<{ name: string; kind: ProviderName['kind']; imported_at: Date }>(
     'SELECT name, kind, imported_at FROM appmap.secret_names WHERE repo_id = $1 AND source = $2 ORDER BY name, kind',
-    [repo, source],
+    [repo, ACTIONS],
   );
-  const last = await db.query<{ imported_at: Date }>('SELECT imported_at FROM appmap.name_imports WHERE repo_id = $1 AND source = $2', [repo, source]);
+  const last = await db.query<{ imported_at: Date }>('SELECT imported_at FROM appmap.name_imports WHERE repo_id = $1 AND source = $2', [repo, ACTIONS]);
   return { names: rows.map((r) => ({ name: r.name, kind: r.kind })), importedAt: last.rows[0] ? new Date(last.rows[0].imported_at).toISOString() : null };
 }
