@@ -1,5 +1,5 @@
 import type { AppMap, Decision } from './types.js';
-import { DECIDERS, QUESTION_TYPES, REVERSE_COSTS, SCHEMA_VERSION, TOOL_KINDS, TOOL_MODES, TOOL_STATUSES, TOOL_USERS } from './types.js';
+import { DECIDERS, ENVIRONMENTS, QUESTION_TYPES, REQUIREMENT_KINDS, REVERSE_COSTS, SCHEMA_VERSION, TOOL_KINDS, TOOL_MODES, TOOL_STATUSES, TOOL_USERS } from './types.js';
 import { DEFAULT_ALWAYS_ASK } from './control.js';
 import { isGap } from './coverage.js';
 import { answerOptions, contradictionErrors, parseDecisionId } from './decisions.js';
@@ -443,6 +443,41 @@ export function validate(map: AppMap, options: ValidateOptions = {}): Validation
   }
   for (const key of ['preview', 'screenshots'] as const) {
     if (proof?.[key] !== undefined && !toolIds.has(proof[key]!)) err('tools.yaml', `proof.${key}`, `unknown tool "${proof[key]}"`);
+  }
+
+  // Environment requirements (spec 5e): names and descriptions only, never values, examples or partial values.
+  const reqIds = new Set<string>();
+  const REQ_FIELDS = ['id', 'kind', 'name', 'description', 'required', 'get', 'check', 'owner', 'tool', 'environments', 'secret', 'engine', 'version', 'install'];
+  for (const [i, r] of (map.requirements ?? []).entries()) {
+    const f = 'requirements.yaml', field = `requirements[${i}]`;
+    if (!r || typeof r !== 'object') { err(f, field, 'expected a requirement'); continue; }
+    for (const key of Object.keys(r)) if (!REQ_FIELDS.includes(key)) warn(f, `${field}.${key}`, 'unknown field');
+    if (!isText(r.id) || !/^[a-z0-9][a-z0-9-]*$/.test(r.id)) err(f, `${field}.id`, 'id must be lowercase letters, digits and dashes');
+    else if (reqIds.has(r.id)) err(f, `${field}.id`, `duplicate id "${r.id}"`);
+    else reqIds.add(r.id);
+    if (!REQUIREMENT_KINDS.includes(r.kind)) err(f, `${field}.kind`, `expected one of: ${REQUIREMENT_KINDS.join(', ')}`);
+    for (const key of ['name', 'description', 'get'] as const) if (!isText(r[key])) err(f, `${field}.${key}`, 'missing required field');
+    if (typeof r.required !== 'boolean') err(f, `${field}.required`, 'expected true (required) or false (optional)');
+    if (r.kind === 'env') {
+      if (isText(r.name) && !ENV_NAME.test(r.name)) err(f, `${field}.name`, `"${r.name}" is not a variable name (names only, never values)`);
+      if (typeof r.secret !== 'boolean') err(f, `${field}.secret`, 'say if the value is a secret: true or false');
+      if (!Array.isArray(r.environments) || r.environments.length === 0) err(f, `${field}.environments`, `list where it is used: ${ENVIRONMENTS.join(', ')}`);
+      else for (const e of r.environments) if (!ENVIRONMENTS.includes(e)) err(f, `${field}.environments`, `"${String(e)}" is not one of: ${ENVIRONMENTS.join(', ')}`);
+    } else if (r.secret !== undefined || r.environments !== undefined) warn(f, field, 'secret and environments are for env variables');
+    if (r.kind === 'cli') {
+      if (!isText(r.install)) err(f, `${field}.install`, 'missing: the install command');
+      if (!isText(r.check)) err(f, `${field}.check`, 'missing: the command that checks it, e.g. `node --version`');
+    }
+    if (r.kind === 'database' && !isText(r.engine)) err(f, `${field}.engine`, 'missing: the engine, e.g. Postgres');
+    checkPerson(f, `${field}.owner`, r.owner, false);
+    if (r.tool !== undefined && !toolIds.has(r.tool)) err(f, `${field}.tool`, `unknown tool "${r.tool}"`);
+    // A hint at a secret value ("starts with sk_") is a partial value.
+    if (r.secret) {
+      for (const key of ['description', 'get'] as const) {
+        if (typeof r[key] === 'string' && /\b(starts|begins|ends) with\b|\bprefix(ed)?\b|\blooks like\b/i.test(r[key])) err(f, `${field}.${key}`, 'describes the value of a secret. Record names and where to get them only, never values or parts of them');
+      }
+    }
+    checkSte(f, `${field}.description`, r.description);
   }
 
   for (const { file, data } of map.raw) {

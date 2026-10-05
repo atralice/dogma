@@ -1,0 +1,172 @@
+# What a working setup of AppMap needs. Names and descriptions only, never values, examples of values, or parts of values.
+# The Control page lists these items, with Check and Set up prompts for the developer's agent.
+# AppMap has no database: it keeps no data of its own.
+requirements:
+  - id: node
+    kind: cli
+    name: node
+    description: Runs the CLI, the web app and the tests. The root package.json pins Node 22.x.
+    required: true
+    version: "22.x"
+    install: Install Node 22 from nodejs.org, or run `nvm install 22`.
+    check: node --version
+    get: Install Node 22 from nodejs.org, or run `nvm install 22`. Then run `bash scripts/worktree-init.sh`.
+    owner: antonio
+    tool: worktree-init
+  - id: gh
+    kind: cli
+    name: gh
+    description: The GitHub CLI. Agents use it for pull requests, reviews and screenshots in proof bundles.
+    required: true
+    install: Install it from cli.github.com, then run `gh auth login`.
+    check: gh auth status
+    get: Install it from cli.github.com, then run `gh auth login` with your own GitHub account.
+    owner: antonio
+    tool: github
+  - id: python3
+    kind: cli
+    name: python3
+    description: Serves the local map preview on port 5180.
+    required: false
+    install: Install Python 3 from python.org, or use the one that macOS has.
+    check: python3 --version
+    get: Install Python 3 from python.org.
+    owner: antonio
+    tool: map-preview
+  - id: railway-cli
+    kind: cli
+    name: railway
+    description: Deploys the web app and its pull request previews. Only the developer uses it.
+    required: false
+    install: npm install -g @railway/cli
+    check: railway whoami
+    get: Run `npm install -g @railway/cli`, then `railway login`. Ask Antonio for access to the Railway project appmap.
+    owner: antonio
+    tool: railway
+  - id: playwright-chromium
+    kind: service
+    name: Playwright Chromium
+    description: The browser for the e2e tests and the screenshots.
+    required: false
+    check: npx playwright --version
+    get: Run `npx playwright install chromium`.
+    owner: antonio
+    tool: web-screenshots
+  - id: github-app
+    kind: service
+    name: AppMap GitHub App
+    description: The web app reads each repo's map through this GitHub App. It needs read access to contents, metadata and issues.
+    required: true
+    get: Ask Antonio for the install link, and install it on the account that owns the repo.
+    owner: antonio
+  - id: github-app-id
+    kind: env
+    name: GITHUB_APP_ID
+    description: The id of the AppMap GitHub App. The web app uses it to read repos.
+    required: true
+    environments: [local, preview, production]
+    secret: false
+    get: The settings page of the AppMap GitHub App on GitHub. Ask Antonio.
+    owner: antonio
+  - id: github-app-private-key
+    kind: env
+    name: GITHUB_APP_PRIVATE_KEY
+    description: The private key of the AppMap GitHub App.
+    required: true
+    environments: [local, preview, production]
+    secret: true
+    get: The settings page of the AppMap GitHub App on GitHub (generate a key there), or ask Antonio. Paste it into web/.env.local yourself.
+    owner: antonio
+  - id: github-app-installation-id
+    kind: env
+    name: GITHUB_APP_INSTALLATION_ID
+    description: Limits the web app to one installation of the GitHub App. Leave it out to use every installation.
+    required: false
+    environments: [local]
+    secret: false
+    get: The installation page of the AppMap GitHub App on GitHub.
+    owner: antonio
+  - id: github-client-id
+    kind: env
+    name: GITHUB_CLIENT_ID
+    description: The OAuth client of the GitHub App, for Sign in with GitHub.
+    required: true
+    environments: [local, preview, production]
+    secret: false
+    get: The settings page of the AppMap GitHub App on GitHub. Ask Antonio.
+    owner: antonio
+  - id: github-client-secret
+    kind: env
+    name: GITHUB_CLIENT_SECRET
+    description: The OAuth client secret, for Sign in with GitHub.
+    required: true
+    environments: [local, preview, production]
+    secret: true
+    get: The settings page of the AppMap GitHub App on GitHub, or ask Antonio. Paste it into web/.env.local yourself.
+    owner: antonio
+  - id: nextauth-secret
+    kind: env
+    name: NEXTAUTH_SECRET
+    description: Signs the sign-in sessions of the web app.
+    required: true
+    environments: [local, preview, production]
+    secret: true
+    get: For local use, make a new one with `openssl rand -base64 32` and paste it into web/.env.local yourself. Railway has its own.
+    owner: antonio
+  - id: nextauth-url
+    kind: env
+    name: NEXTAUTH_URL
+    description: The address of the web app, for the sign-in callback.
+    required: true
+    environments: [local, production]
+    secret: false
+    get: Use http://localhost:3000 for local use. Railway sets it from its public domain.
+    owner: antonio
+  - id: github-auth-mode
+    kind: env
+    name: GITHUB_AUTH_MODE
+    description: How the web app reads GitHub. Use app. oauth_repo is only for local tests.
+    required: false
+    environments: [local, preview, production]
+    secret: false
+    get: See "GitHub access modes" in web/README.md.
+    owner: antonio
+  - id: handoff-secret
+    kind: env
+    name: HANDOFF_SECRET
+    description: Signs the sign-in handoff from production to the pull request previews.
+    required: false
+    environments: [preview, production]
+    secret: true
+    get: Railway project appmap, shared variables. Only the developer sets it.
+    owner: antonio
+    tool: railway
+  - id: auth-base-url
+    kind: env
+    name: AUTH_BASE_URL
+    description: The production address that a pull request preview sends sign-in to.
+    required: false
+    environments: [preview]
+    secret: false
+    get: Railway project appmap, preview environments.
+    owner: antonio
+    tool: railway
+  - id: preview-return-allowlist
+    kind: env
+    name: PREVIEW_RETURN_ALLOWLIST
+    description: The preview hosts that production sends a signed-in person back to.
+    required: false
+    environments: [production]
+    secret: false
+    get: Railway project appmap, production environment.
+    owner: antonio
+    tool: railway
+  - id: appmap-map-branch
+    kind: env
+    name: APPMAP_MAP_BRANCH
+    description: Reads the map from this branch instead of the default branch. Railway previews use their own branch.
+    required: false
+    environments: [local, preview]
+    secret: false
+    get: Set it to a branch name only when you test a map on a branch.
+    owner: antonio

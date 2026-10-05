@@ -297,6 +297,47 @@ export interface ToolCatalog {
   proof?: ProofConfig;
 }
 
+/**
+ * Environment requirements (spec 5e): what a working setup needs. Names and descriptions only, never values,
+ * examples of values, or partial values. `.map/requirements.yaml`.
+ */
+export type RequirementKind = 'env' | 'database' | 'cli' | 'service';
+export const REQUIREMENT_KINDS: readonly RequirementKind[] = ['env', 'database', 'cli', 'service'];
+export type Environment = 'local' | 'preview' | 'production';
+export const ENVIRONMENTS: readonly Environment[] = ['local', 'preview', 'production'];
+
+export interface Requirement {
+  id: string;
+  kind: RequirementKind;
+  /** The variable name (env), the database, the command (cli), or the service. */
+  name: string;
+  description: string;
+  /** False for an optional item. */
+  required: boolean;
+  /** Where to get it, or how to set it up: "Stripe dashboard, test keys", a seed or a migration command. */
+  get: string;
+  /** A command that checks it. It never prints a value. */
+  check?: string;
+  /** Person id of who to ask. */
+  owner?: string;
+  /** Tool id in tools.yaml, when the catalog has an entry for it. */
+  tool?: string;
+  /** env: where it is used. */
+  environments?: Environment[];
+  /** env: the value is a secret. */
+  secret?: boolean;
+  /** database: engine, e.g. Postgres. */
+  engine?: string;
+  /** database: engine version. cli: minimum version. */
+  version?: string;
+  /** cli: the install command. */
+  install?: string;
+}
+
+export interface RequirementList {
+  requirements?: Requirement[];
+}
+
 export interface LoadedFile<T> {
   file: string;
   data: T;
@@ -317,6 +358,8 @@ export interface AppMap {
   decisions: LoadedFile<Decision>[];
   control: Control;
   tools: ToolCatalog;
+  /** Environment requirements. Empty when there is no requirements.yaml. */
+  requirements?: Requirement[];
   /** Raw parsed content of every file, for checks that scan all values (credentials). */
   raw: LoadedFile<unknown>[];
   errors: LoadError[];

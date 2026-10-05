@@ -14,6 +14,7 @@ import {
   Button,
   InlineCode,
   TextLink,
+  CopyButton,
   type KeyValueItem,
 } from '@appmap/ui';
 import type { ControlView as ControlViewType } from '@/lib/glance';
@@ -182,6 +183,54 @@ export default function ControlView({ owner, repo, control, actor, today }: Prop
                 </section>
               ))}
             </div>
+          </PanelBody>
+        </Panel>
+
+        {/* Environment requirements: names only. AppMap can't see the machine, so it shows prompts, not a status. */}
+        <Panel>
+          <PanelHeader title="Setup" meta={control.requirements.groups.reduce((n, g) => n + g.items.length, 0)} />
+          <PanelBody>
+            {control.requirements.groups.length === 0 ? (
+              <Text tone="muted">No requirements recorded. Add them to .map/requirements.yaml.</Text>
+            ) : (
+              <>
+                <div style={{ display: 'flex', gap: '12px', alignItems: 'center', flexWrap: 'wrap', marginBottom: '16px' }}>
+                  <Text as="p" tone="muted" variant="small" style={{ flex: '1 1 320px' }}>
+                    What a working setup needs, by name only. Copy a prompt for your agent: Check reports present, missing or wrong version; Set up gets it working. AppMap can't see your machine, and never shows or asks for a value.
+                  </Text>
+                  <CopyButton text={control.requirements.checkAll} label="Check all" size="sm" />
+                </div>
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+                  {control.requirements.groups.map((group) => (
+                    <section key={group.kind} aria-label={group.title}>
+                      <Text variant="label" as="h3" style={{ marginBottom: '8px' }}>{group.title}</Text>
+                      {group.items.map((r) => (
+                        <div key={r.id} data-requirement={r.id} style={{ display: 'flex', gap: '16px', justifyContent: 'space-between', alignItems: 'flex-start', paddingBlock: '10px', borderTop: '1px solid color-mix(in srgb, currentColor 12%, transparent)' }}>
+                          <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', minWidth: 0 }}>
+                            <span style={{ display: 'inline-flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
+                              <InlineCode>{r.name}</InlineCode>
+                              <Tag tone={r.required ? 'accent' : 'neutral'}>{r.required ? 'required' : 'optional'}</Tag>
+                              {r.secret && <Tag tone="pending">secret</Tag>}
+                              {r.environments && <Text variant="small" tone="muted">{r.environments.join(', ')}</Text>}
+                              {(r.engine || r.version) && <Text variant="small" tone="muted">{r.engine ? `${r.engine} ${r.version ?? ''}`.trim() : `Version ${r.version}`}</Text>}
+                            </span>
+                            <Text variant="small">{r.description}</Text>
+                            <Text variant="small" tone="muted">Get it: <InlineText text={r.get} /></Text>
+                            {(r.owner || r.tool) && (
+                              <Text variant="small" tone="faint">{[r.owner && `Ask ${r.owner}`, r.tool && `Tool: ${r.tool}`].filter(Boolean).join(' · ')}</Text>
+                            )}
+                          </div>
+                          <span style={{ display: 'inline-flex', gap: '6px', flexShrink: 0 }}>
+                            <CopyButton text={r.checkPrompt} label="Check" size="sm" aria-label={`Check ${r.name}`} />
+                            <CopyButton text={r.setupPrompt} label="Set up" size="sm" aria-label={`Set up ${r.name}`} />
+                          </span>
+                        </div>
+                      ))}
+                    </section>
+                  ))}
+                </div>
+              </>
+            )}
           </PanelBody>
         </Panel>
 

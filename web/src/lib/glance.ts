@@ -1,7 +1,7 @@
-import type { AppMap, Decision, Feature, OptionCard, Person, Surface, Zone } from '@appmap/core';
+import type { AppMap, Decision, Feature, OptionCard, Person, Requirement, Surface, Zone } from '@appmap/core';
 import { featureGroupings, type FeatureGroupings } from './flows';
 import type { MapViewKind } from './map-graph';
-import { alwaysAsk, featureScopes, flowFeatures, flowsOf, scopeFeatures, subjectTitle, answerLabel, followUpLabel, answerOptions, assigneeFor, attribution, controlFor, controlLine, coverageFor, coverageGaps, isCovered, isGap, decisionChain, decisionState, deciderLabel, compareDecisionIds, index, labelsFor, person, personName, reduceMapDecisions } from '@appmap/core';
+import { alwaysAsk, featureScopes, flowFeatures, flowsOf, scopeFeatures, subjectTitle, answerLabel, followUpLabel, answerOptions, assigneeFor, attribution, controlFor, controlLine, coverageFor, coverageGaps, isCovered, isGap, decisionChain, decisionState, deciderLabel, compareDecisionIds, requirementGroups, checkPrompt, setupPrompt, checkAllPrompt, index, labelsFor, person, personName, reduceMapDecisions } from '@appmap/core';
 
 // View models for the repo pages. The map is a code index: parts are present unless `deprecated`,
 // and deprecated parts are hidden. There is no work status to show.
@@ -173,7 +173,12 @@ export interface ControlView {
   /** How a change produces proof: the test command, and the preview and screenshot tools. */
   proof: { tests?: string; preview?: string; screenshots?: string };
   e2e: E2ESummary;
+  /** Environment requirements, grouped by kind, required first. Names only. No present or missing status: AppMap cannot see the machine. */
+  requirements: { groups: Array<{ kind: string; title: string; items: RequirementRow[] }>; checkAll: string };
 }
+
+/** A requirement as the map has it, with the owner's and the tool's names, and its two prompts. */
+export type RequirementRow = Requirement & { checkPrompt: string; setupPrompt: string };
 
 export interface ToolRow {
   id: string;
@@ -503,6 +508,7 @@ function personView(map: AppMap, id: string | undefined) {
 
 export function buildControlView(map: AppMap): ControlView {
   const control = map.control;
+  const groups = requirementGroups(map);
   return {
     developer: personView(map, control.developer),
     stakeholder: personView(map, control.stakeholder),
@@ -542,5 +548,18 @@ export function buildControlView(map: AppMap): ControlView {
       return { tests: p.tests === undefined ? undefined : ([] as string[]).concat(p.tests).join(" && "), preview: name(p.preview), screenshots: name(p.screenshots) };
     })(),
     e2e: e2eSummary(map),
+    requirements: {
+      groups: groups.map(g => ({
+        ...g,
+        items: g.items.map(r => ({
+          ...r,
+          owner: r.owner && personName(map, r.owner),
+          tool: r.tool && (map.tools.tools?.find(t => t.id === r.tool)?.name ?? r.tool),
+          checkPrompt: checkPrompt(r),
+          setupPrompt: setupPrompt(r),
+        })),
+      })),
+      checkAll: checkAllPrompt(map.config.github ?? map.config.name, groups.flatMap(g => g.items)),
+    },
   };
 }

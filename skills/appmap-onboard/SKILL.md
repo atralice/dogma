@@ -228,6 +228,8 @@ proof:
 
 Show the developer the missing tools as a day-one access checklist. Change an entry to `granted` only when the developer says so. Then add `granted_by` and `granted_at`.
 
+Then write `.map/requirements.yaml`: what a working setup needs, so any developer or agent can get it working without asking. Use the same sources (env names, manifests, CI, deploy files, the README setup steps). One item for each env variable, database, command-line tool, and other dependency or service. Names and descriptions only: never a value, an example of a value, or a part of a value ("starts with sk_" is a part). `map validate` fails on credential-like text. See "requirements.yaml" in docs/SCHEMA.md for the fields. Ask the developer which items are required and who to ask for each one. The Control page then lists them with Check and Set up prompts.
+
 ## Step 6. Agent instructions
 
 Run `map agents --write`. It adds a marked block to `AGENTS.md`, or to `CLAUDE.md` when only that file exists. The block points agents to the map, control, the tool catalog and the proof loop. It changes nothing outside its markers. To pick the file, use `--file CLAUDE.md`.
