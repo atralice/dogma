@@ -63,9 +63,9 @@ Spec section 5, "Exit test (Bloc)". Phase 1 passes when A to E all pass on Bloc 
 
 ### Steps
 
-0. **Onboard Bloc.** In a fresh agent session in `atralice/gb`, paste the onboarding prompt (`ONBOARD_PROMPT`). The skill migrates the v3 map, drafts `tools.yaml` and `requirements.yaml`, writes the AGENTS.md block, offers the hook, and adds the Decisions gate workflow. Check: `map validate` passes; the gate runs on the onboarding pull request.
+0. **Onboard Bloc.** In a fresh agent session in `atralice/gb`, paste the onboarding prompt (`ONBOARD_PROMPT`). The skill migrates the v3 map, drafts `tools.yaml` and `requirements.yaml`, writes the AGENTS.md block, offers the hook, and adds the Decisions gate workflow. Check: `map validate` passes. Review the onboarding pull request, then check that the "Decisions gate" check ran.
 1. **A. First round of control.** Antonio walks Agos through the critical candidates. Record her marks, delegation and her own always-ask items in `control.yaml` with `by: agos`, `recorded_by: antonio`. Then, each in a fresh session:
-   - a change in an area she kept (not `important`): the agent does not stop, records a `D-{ticket}-{n}` proposal with a card, and the PR shows "Decisions gate" red until Antonio records her answer;
+   - a change in an area she kept (not `important`): the agent does not stop, records a `D-{ticket}-{n}` proposal with a card, and after a review of the PR, "Decisions gate" is red until Antonio records her answer (review again after that push);
    - a change that hits an always-ask item: the same;
    - a change in an off-limits area: the hook blocks the edit, and `map check` says REFUSE;
    - the same kind of change on a ticket marked `important` on the Tickets page: the agent asks first (plan), waits for the OK, and stops before the critical call.
@@ -89,10 +89,10 @@ Spec section 5, "Exit test (Bloc)". Phase 1 passes when A to E all pass on Bloc 
 
 ### Findings so far
 
-31. **Check all, dry run on this repo (appmap, not Bloc).** An agent ran each check command of AppMap's own `requirements.yaml` in a worktree, with no values printed. The command-line tools were present (`node`, `gh`, `python3`, `railway`, Playwright). Every env variable was missing, because a new worktree has no `web/.env.local`: `scripts/worktree-init.sh` does not copy it. The local Node is 26, while the root package pins `22.x` (the `EBADENGINE` item in Open items); the requirement says "22 or later", so Check reports present. Antonio decides if the requirement or the engine pin changes.
+31. **Check all, dry run on this repo (appmap, not Bloc).** An agent ran each check command of AppMap's own `requirements.yaml` in a worktree, with no values printed. The command-line tools were present (`node`, `gh`, `python3`, `railway`, Playwright). Every env variable was missing, because a new worktree has no `web/.env.local`: `scripts/worktree-init.sh` does not copy it. The local Node is 26, while the root package pins `22.x` (the `EBADENGINE` item in Open items). The requirement said \"22 or later\" then; it now says 22.x like the pin, so Check reports wrong version.
 32. **The first loop of the zsh check script did not split commands.** `for c in "node --version"; do $c; done` runs a command named "node --version" in zsh, so every tool read as missing. Lesson for check prompts: an agent must run each check command as written, not through a variable.
-33. **The stack dogfooded its own merge gate.** From #101 on, the "Decisions gate" check is red on every PR in the stack, because D-72-1, D-74-1 and D-75-1 wait for Antonio. The other checks are green. The ASK hook stopped prompting in this session after #71 changed the bundle that the hook runs.
-34. **A gate on every push is noise.** With the check on every push, each push of a branch with a pending proposal failed. That is normal work in progress, not a problem. Antonio's call (D-72-2): the gate runs once, when a person approves a pull request to the default branch, or by hand. A user-owned repo has no merge queue, so approval is the moment before the merge.
+33. **The stack dogfooded its own merge gate.** From #101 on, the "Decisions gate" check was red on every PR in the stack while D-72-1, D-74-1 and D-75-1 waited for Antonio. The other checks were green. Antonio answered all three on 2026-10-05. The ASK hook stopped prompting in this session after #71 changed the bundle that the hook runs.
+34. **A gate on every push is noise.** With the check on every push, each push of a branch with a pending proposal failed. That is normal work in progress, not a problem. Antonio's call (D-72-2): the gate runs before the merge, not on pushes. It runs when a person submits a review (also a comment from the author, who cannot approve their own PR), or by hand. A user-owned repo has no merge queue. A push after the review has no gate result, so the check must be required and the PR reviewed after its last push.
 
 ## Open items
 
