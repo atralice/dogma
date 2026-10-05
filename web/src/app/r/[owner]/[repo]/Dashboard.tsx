@@ -1,0 +1,114 @@
+'use client';
+
+import Link from 'next/link';
+import { use } from 'react';
+import { Panel, PanelBody, PanelHeader, Tag, Text } from '@appmap/ui';
+import type { DashboardView } from '@/lib/dashboard-service';
+import type { ChangeItem } from '@/lib/dashboard';
+import { age } from '@/lib/waiting';
+import { DecisionItem } from './DecisionItem';
+
+const link = { color: 'inherit' } as const;
+const rule = { borderTop: '1px solid color-mix(in srgb, currentColor 12%, transparent)', paddingTop: '12px' } as const;
+
+/** Needs you (spec 5h): what waits on this person, with a count. Each decision is a decision card. */
+function NeedsYou({ owner, repo, view }: { owner: string; repo: string; view: DashboardView['needsYou'] }) {
+  return (
+    <Panel style={{ marginBottom: '24px' }}>
+      <PanelHeader title="Needs you" meta={view.count} />
+      <PanelBody>
+        {view.count === 0 && <Text tone="muted">Nothing waits for your decision or approval.</Text>}
+        <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+          {view.reviews.length > 0 && (
+            <section aria-label="Pull requests to review">
+              <Text variant="label" as="p" style={{ marginBottom: '6px' }}>Approve · {view.reviews.length}</Text>
+              {view.reviews.map((r) => (
+                <div key={r.ref} style={{ display: 'flex', gap: '8px', alignItems: 'baseline', flexWrap: 'wrap', paddingBlock: '2px' }}>
+                  <a href={r.url} target="_blank" rel="noreferrer" style={link}><Text variant="data">{r.ref}</Text></a>
+                  <Text>{r.label}</Text>
+                  <Text variant="small" tone="faint">waiting {age(r.since)}</Text>
+                </div>
+              ))}
+            </section>
+          )}
+          {view.branches.map((g) => (
+            <section key={g.pr} aria-label={`Decisions on #${g.pr}`}>
+              <Text variant="label" as="p" style={{ marginBottom: '6px' }}>
+                Decide on <a href={g.url} target="_blank" rel="noreferrer" style={link}>#{g.pr}</a>{g.title ? ` · ${g.title}` : ''} ·{' '}
+                <a href={`/r/${owner}/${repo}/decisions?branch=${encodeURIComponent(g.branch)}`} style={link}>{g.branch}</a>
+              </Text>
+              {g.decisions.map((d) => <DecisionItem key={d.uid} d={d} mine defaultOpen />)}
+            </section>
+          ))}
+          {view.main.length > 0 && (
+            <section aria-label="Open decisions">
+              <Text variant="label" as="p" style={{ marginBottom: '6px' }}>
+                Decide · <Link href={`/r/${owner}/${repo}/decisions`} style={link}>Decisions page</Link>
+              </Text>
+              {view.main.map((d) => <DecisionItem key={d.uid} d={d} mine defaultOpen />)}
+            </section>
+          )}
+        </div>
+      </PanelBody>
+    </Panel>
+  );
+}
+
+function Change({ c }: { c: ChangeItem }) {
+  return (
+    <div style={{ ...rule, display: 'flex', flexDirection: 'column', gap: '4px', paddingBottom: '12px' }}>
+      <div style={{ display: 'flex', gap: '8px', alignItems: 'baseline', flexWrap: 'wrap' }}>
+        <a href={c.url} target="_blank" rel="noreferrer" style={link}><Text variant="data">{c.kind === 'pr' ? `#${c.ref}` : c.ref.slice(0, 7)}</Text></a>
+        <Text style={{ fontWeight: 600 }}>{c.title}</Text>
+        <Text variant="small" tone="faint">{c.at.slice(0, 10)}{c.author ? ` · ${c.author}` : ''}</Text>
+        {c.kind === 'commit' ? <Tag tone="crit">no proof attached, no summary</Tag> : !c.proof && <Tag tone="crit">no proof attached</Tag>}
+      </div>
+      {c.summary ? (
+        <Text as="p" style={{ whiteSpace: 'pre-wrap' }}>{c.summary}</Text>
+      ) : c.message ? (
+        <Text as="p" variant="small" tone="muted" style={{ whiteSpace: 'pre-wrap' }}>{c.message}</Text>
+      ) : (
+        c.kind === 'pr' && <Text variant="small" tone="faint">The pull request has no plain summary.</Text>
+      )}
+    </div>
+  );
+}
+
+/** What changed (spec 5h): the plain summaries of what merged since the last visit, grouped by feature. */
+function WhatChanged({ view }: { view: DashboardView['whatChanged'] }) {
+  return (
+    <Panel style={{ marginBottom: '32px' }}>
+      <PanelHeader title="What changed" meta={view?.count} />
+      <PanelBody>
+        {view === null ? (
+          <Text tone="muted">What changed needs the AppMap database and the GitHub sync.</Text>
+        ) : (
+          <>
+            <Text variant="small" tone="muted" as="p" style={{ marginBottom: '12px' }}>
+              {view.lastVisit ? `Since your last visit, ${view.since.slice(0, 16).replace('T', ' ')} UTC.` : `In the last days, since ${view.since.slice(0, 10)}. Next time, since this visit.`}
+            </Text>
+            {view.count === 0 && <Text tone="muted">Nothing merged since then.</Text>}
+            {view.groups.map((g) => (
+              <section key={g.key} aria-label={g.title} style={{ marginBottom: '12px' }}>
+                <Text variant="label" as="p" style={{ marginBottom: '6px' }}>{g.title} · {g.items.length}</Text>
+                {g.items.map((c) => <Change key={`${c.kind}:${c.ref}`} c={c} />)}
+              </section>
+            ))}
+          </>
+        )}
+      </PanelBody>
+    </Panel>
+  );
+}
+
+/** The developer dashboard: Needs you, then What changed. Nothing while it loads; null (timed out): nothing. */
+export function Dashboard({ owner, repo, dashboard }: { owner: string; repo: string; dashboard: Promise<DashboardView | null> }) {
+  const view = use(dashboard);
+  if (!view) return null;
+  return (
+    <>
+      <NeedsYou owner={owner} repo={repo} view={view.needsYou} />
+      <WhatChanged view={view.whatChanged} />
+    </>
+  );
+}

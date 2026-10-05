@@ -8,6 +8,8 @@ import { loadActivity, loadGlanceHistory } from '@/lib/map-history';
 import { withTimeout } from '@/lib/glance-history';
 import { requireUser } from '@/lib/auth';
 import { loadWaitingStrip } from '@/lib/waiting-service';
+import { loadBranchInbox } from '@/lib/inbox-service';
+import { loadDashboard } from '@/lib/dashboard-service';
 
 export default async function RepoPage({ params }: { params: Promise<{ owner: string; repo: string }> }) {
   const { owner, repo } = await params;
@@ -24,11 +26,13 @@ export default async function RepoPage({ params }: { params: Promise<{ owner: st
   const activity = withTimeout(loadActivity(owner, repo, token), 8000, null);
   const { token: user } = await requireUser();
   const waiting = withTimeout(loadWaitingStrip(owner, repo, map, user?.login), 8000, null);
+  const inbox = loadBranchInbox(owner, repo, token, branchView);
+  const dashboard = withTimeout(loadDashboard(owner, repo, token, map, user?.login, inbox, waiting), 10000, null);
 
   return (
     <div>
       <RepoHeader owner={owner} repo={repo} config={map.config} branch={branchView} />
-      <GlanceView owner={owner} repo={repo} glance={glance} history={history} activity={activity} waiting={waiting} />
+      <GlanceView owner={owner} repo={repo} glance={glance} history={history} activity={activity} waiting={waiting} dashboard={dashboard} />
     </div>
   );
 }

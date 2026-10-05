@@ -7,10 +7,16 @@ import type { CommitInfo, ReviewInfo } from '@/lib/db/sync';
 // For `--sync`: the GitHub sync's reader over the `gh` CLI, with the developer's own login, so the preview shows real
 // pull requests and commits. Only the `limit` newest pull requests, to keep the preview quick.
 
-const api = (path: string, paginate = false): any => {
-  const out = execFileSync('gh', ['api', ...(paginate ? ['--paginate', '--slurp'] : []), path], { encoding: 'utf-8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 256 << 20 });
-  const body = JSON.parse(out);
-  return paginate ? body.flat() : body;
+const api = (path: string, paginate = false, tries = 3): any => {
+  try {
+    const out = execFileSync('gh', ['api', ...(paginate ? ['--paginate', '--slurp'] : []), path], { encoding: 'utf-8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 256 << 20 });
+    const body = JSON.parse(out);
+    return paginate ? body.flat() : body;
+  } catch (error) {
+    // GitHub sometimes fails one call of hundreds: try again before the preview gives up.
+    if (tries > 1) return api(path, paginate, tries - 1);
+    throw error;
+  }
 };
 
 export function ghReader(fullName: string, mapAt: (sha: string) => Promise<AppMap>, limit: number): GitHubReader {
