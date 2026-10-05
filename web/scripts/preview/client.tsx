@@ -70,6 +70,8 @@ const props = { owner: data.owner, repo: data.repo };
 const history = Promise.resolve(data.history);
 const activity = Promise.resolve(data.activity);
 
+// The preview has no database: picks and step-ins show their buttons and record nothing.
+const previewEvents = { pick: async () => ({ recorded: false }), stepIn: async () => ({ recorded: false }) };
 // The preview has no GitHub App: an answer cannot be posted from here.
 const answerOnBranch = async () => ({ ok: false as const, error: 'The local preview cannot post answers. Open the web app to answer.' });
 
@@ -85,7 +87,7 @@ const body =
   : feature ? <FeatureView {...props} feature={feature} appName={data.config.name} actor={data.actor} today={today} changes={data.changes?.[page.slice(1)]} />
   : page === '/map' ? <MapView {...props} graphs={data.graphs} actor={data.actor} today={today} />
   : page === '/decisions' ? <DecisionsView {...props} decisions={data.decisions} actor={data.actor} today={today} inbox={data.inbox ?? undefined} answerOnBranch={answerOnBranch} />
-  : page === '/tickets' ? <TicketsView {...props} tickets={data.tickets} contexts={data.ticketContexts} pulls={data.pulls} />
+  : page === '/tickets' ? <TicketsView {...props} tickets={data.tickets} contexts={data.ticketContexts} pulls={data.pulls} events={previewEvents} />
   : page === '/control/e2e' ? <E2EDashboardView {...props} e2e={data.e2e} />
   : page === '/control' ? <ControlView {...props} control={data.control} actor={data.actor} today={today} />
   : <GlanceView {...props} glance={data.glance} history={history} activity={activity} waiting={data.waiting ? Promise.resolve(data.waiting) : undefined} dashboard={Promise.resolve(data.dashboard)} answer={answerOnBranch} />;

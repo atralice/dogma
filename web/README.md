@@ -190,7 +190,7 @@ Postgres, one per deployment (spec 4d). It holds **IDs, counts and times only**:
 | Decisions inbox: the pending decisions of each open PR, by uid (D-21) | `inbox_items` | back |
 | People who signed in | `users` | reset: people sign in again |
 | Last visit of each page | `visits` | reset |
-| Event log (webhooks, usage, ticket picks, step-ins) | `events` | reset for events that only the database had |
+| Event log: webhook deliveries, usage from the plugin, ticket picks (with the run size and `important`), step-ins | `events` | reset |
 | Audit log | `audit_log` | reset |
 
 Schema and migrations: `src/lib/db/migrations.ts`. Every table is in the schema `appmap`; nothing else in the database is touched.
