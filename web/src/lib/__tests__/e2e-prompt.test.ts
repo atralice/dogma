@@ -142,3 +142,21 @@ test('e2e tab - a flow: its steps in order, its files, the flows that list them;
   assert.deepStrictEqual(buildE2EDashboard(m).gaps.map(g => g.subject), ['zone:admin']);
   assert.equal(buildE2ETabView(m, 'flow:nope'), null);
 });
+
+test('e2e prompt and tab - a malformed tests field (not a list) lists no files and does not break the views', () => {
+  const bad = (tests: unknown): AppMap => ({
+    ...withFlow(),
+    features: map.features.map(f => (f.data.id === 'invoices' ? { ...f, data: { ...f.data, tests: tests as string[] } } : f)),
+    flows: withFlow().flows.map(f => ({ ...f, data: { ...f.data, tests: tests as string[] } })),
+  });
+  for (const tests of ['e2e/trainer.spec.ts', 7, { a: 1 }]) {
+    const m = bad(tests);
+    const flowPrompt = buildE2EPrompt(m, 'flow:billing-run')!;
+    assert.ok(!flowPrompt.includes('E2E tests it lists now: e2e/trainer'), 'a string is not a list of files');
+    assert.ok(buildE2EPrompt(m, 'feature:invoices')!.includes('- Invoices (feature:invoices)'));
+    const d = buildE2EDashboard(m);
+    assert.deepStrictEqual(d.flows.map(f => f.flowTests), [[]]);
+    assert.deepStrictEqual(d.tests.find(t => t.file === 'e2e/trainer.spec.ts')!.flows, [], 'no substring match on a string');
+    assert.deepStrictEqual(buildE2ETabView(m, 'flow:billing-run')!.tests.flatMap(t => t.flows), []);
+  }
+});

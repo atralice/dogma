@@ -4,18 +4,26 @@ import { controlFor, controlLine, coverageFor, featureFlows, flowFeatures, flows
 // The "Add e2e tests" call to action. The web app never writes to git: it hands an agent a prompt,
 // and the agent writes the tests, lists them in the map, and opens a pull request with proof.
 
+/**
+ * The test files a feature or flow lists. A malformed `tests` (not a list) lists none: `map validate` reports it,
+ * and the views still render, as core's coverage does.
+ */
+export const listedTests = (x: { tests?: unknown }): string[] =>
+  Array.isArray(x.tests) ? x.tests.filter((t): t is string => typeof t === 'string') : [];
+
 /** Features the views show, with their map file. */
 const present = (map: AppMap) => map.features.filter(f => isPresent(map, `feature:${f.data.id}`));
 
 /** Every test file the map lists, for features or flows, so the agent follows the runner the repo already uses. */
 function knownTests(map: AppMap): string[] {
-  return [...new Set([...present(map).flatMap(f => f.data.tests ?? []), ...flowsOf(map).flatMap(f => f.tests ?? [])])].sort();
+  return [...new Set([...present(map).flatMap(f => listedTests(f.data)), ...flowsOf(map).flatMap(listedTests)])].sort();
 }
 
 /** A flow's map file, for the prompt. */
 const flowFile = (map: AppMap, id: string) => map.flows.find(f => f.data.id === id)?.file ?? `flows/${id}.yaml`;
 
 function featureLines(map: AppMap, f: Feature, file: string): string[] {
+  const own = listedTests(f);
   const covered = coverageFor(map, `feature:${f.id}`);
   const fromFlows = covered.flows.flatMap(fl => fl.tests);
   return [
@@ -23,7 +31,7 @@ function featureLines(map: AppMap, f: Feature, file: string): string[] {
     `  Reach: ${f.reach ?? 'not recorded'}`,
     `  Entry: ${(f.entry ?? []).join(', ') || 'not recorded'}`,
     `  Map file: .map/${file}`,
-    ...(f.tests?.length ? [`  E2E tests it lists now: ${f.tests.join(', ')}`] : []),
+    ...(own.length ? [`  E2E tests it lists now: ${own.join(', ')}`] : []),
     ...(fromFlows.length ? [`  E2E tests of its flows: ${[...new Set(fromFlows)].join(', ')}`] : []),
   ];
 }
@@ -42,7 +50,7 @@ function flowSuggestion(map: AppMap, targets: Feature[], subject: string): strin
     kind === 'flow' ? 'Flow to walk:' : 'These features are steps of a flow. Prefer one test that walks the flow, from its reach to its goal: it checks each feature in it.',
     ...flows.map(f => {
       const steps = flowFeatures(map, f).map((s, i) => `${i + 1}. ${s.feature.title}${s.optional ? ' (optional)' : ''}`).join(', ');
-      return `- ${f.title} (flow:${f.id}). Reach: ${f.reach ?? 'not recorded'}. Steps: ${steps}. Map file: .map/${flowFile(map, f.id)}${f.tests?.length ? `. E2E tests it lists now: ${f.tests.join(', ')}` : ''}`;
+      return `- ${f.title} (flow:${f.id}). Reach: ${f.reach ?? 'not recorded'}. Steps: ${steps}. Map file: .map/${flowFile(map, f.id)}${listedTests(f).length ? `. E2E tests it lists now: ${listedTests(f).join(', ')}` : ''}`;
     }),
     '',
   ];

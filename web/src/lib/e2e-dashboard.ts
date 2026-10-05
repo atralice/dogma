@@ -1,7 +1,7 @@
 import type { AppMap } from '@appmap/core';
 import { controlFor, controlLine, coverageFor, flowsOf, index, isGap } from '@appmap/core';
 import { buildFeatureView, buildSurfaceView, buildZoneView, e2eSummary, e2eView, type ControlSummary, type E2ESummary, type E2EView } from './glance';
-import { buildE2EPrompt } from './e2e-prompt';
+import { buildE2EPrompt, listedTests } from './e2e-prompt';
 import { buildFlowView } from './flows';
 
 // View models for the E2E tests tab under Control (where the map points to e2e tests, and the gaps),
@@ -98,7 +98,7 @@ function testFiles(map: AppMap, rows: readonly E2EFeatureRow[]): TestFile[] {
   for (const f of rows) for (const t of f.tests) byFile.set(t, [...(byFile.get(t) ?? []), { id: f.id, title: f.title }]);
   const flows = flowsOf(map);
   return [...byFile]
-    .map(([file, features]) => ({ file, features, flows: flows.filter(f => f.tests?.includes(file)).map(f => ({ id: f.id, title: f.title })) }))
+    .map(([file, features]) => ({ file, features, flows: flows.filter(f => listedTests(f).includes(file)).map(f => ({ id: f.id, title: f.title })) }))
     .sort((a, b) => a.file.localeCompare(b.file));
 }
 
@@ -118,7 +118,7 @@ export function buildE2EDashboard(map: AppMap): E2EDashboard {
     gapPrompts: Object.fromEntries(summary.gaps.map(g => [g.subject, buildE2EPrompt(map, g.subject)!])),
     surfaces: idx.surfaces.map(s => row('surface', s.surface.id, s.surface.title)),
     zones: idx.zones.map(z => row('zone', z.zone.id, z.zone.title)),
-    flows: flowsOf(map).map(f => ({ ...row('flow', f.id, f.title), flowTests: f.tests ?? [] })),
+    flows: flowsOf(map).map(f => ({ ...row('flow', f.id, f.title), flowTests: listedTests(f) })),
     tests: files,
     featureRows: features,
   };
