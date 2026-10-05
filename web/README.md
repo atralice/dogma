@@ -186,7 +186,6 @@ Postgres, one per deployment (spec 4d). It holds **IDs, counts and times only**:
 | Pull requests: state, times, the issues each closes, whether it has a proof and a plain summary | `pull_requests` | back, the same |
 | People who signed in | `users` | reset: people sign in again |
 | Last visit of each page | `visits` | reset |
-| In-app notifications and read state | `notifications` | reset |
 | Event log (webhooks, usage, ticket picks, step-ins) | `events` | reset for events that only the database had |
 | Audit log | `audit_log` | reset |
 
