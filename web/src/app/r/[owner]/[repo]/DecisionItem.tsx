@@ -82,7 +82,7 @@ export function DecisionCard({ d }: { d: DecisionView }) {
                 {row('Cost', o.card.cost)}
                 {row('Pick it when', o.card.when)}
                 {row('Example', o.card.example)}
-                {o.card.reverse && row('Cost to reverse', `${o.card.reverse.cost.replace('-', ' ')}. ${o.card.reverse.why ?? ''}`.trim())}
+                {o.card.reverse && row('Cost to reverse', `${String(o.card.reverse.cost ?? '').replace('-', ' ')}. ${o.card.reverse.why ?? ''}`.trim())}
               </>
             ) : (
               <Text variant="small" tone="faint">No tradeoffs recorded.</Text>
