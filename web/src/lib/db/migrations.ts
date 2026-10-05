@@ -41,17 +41,6 @@ export const MIGRATIONS: readonly Migration[] = [
         PRIMARY KEY (login, repo_id, page)
       );
 
-      -- In-app notifications and their read state. \`ref\` points at what it is about: a decision uid, a pull request number.
-      CREATE TABLE IF NOT EXISTS appmap.notifications (
-        id bigserial PRIMARY KEY,
-        login text NOT NULL,
-        repo_id int NOT NULL REFERENCES appmap.repos(id) ON DELETE CASCADE,
-        kind text NOT NULL,
-        ref text NOT NULL,
-        created_at timestamptz NOT NULL DEFAULT now(),
-        read_at timestamptz,
-        UNIQUE (login, repo_id, kind, ref)
-      );
 
       -- The event log, as IDs, counts and times: GitHub webhooks, usage events from the harnesses, and AppMap's own
       -- events (ticket picks, step-ins). \`delivery\` makes a webhook delivery count once.
@@ -171,12 +160,9 @@ export const MIGRATIONS: readonly Migration[] = [
   {
     id: '004_appmap_events',
     sql: `
-      -- AppMap's own events (spec 5f). A ticket pick (copying the ticket prompt) starts the ticket clock; \`run\` groups the
-      -- tickets picked together, and \`important\` marks a ticket the developer wants to be involved in. A step-in that no
-      -- hook sees carries an optional \`code\`: question, direction, restart or other.
-      ALTER TABLE appmap.events ADD COLUMN IF NOT EXISTS run text;
+      -- AppMap's own events (spec 5f). A ticket pick (copying the ticket prompt) starts the ticket clock; \`count\` is the
+      -- number of tickets picked together, and \`important\` marks a ticket the developer wants to be involved in.
       ALTER TABLE appmap.events ADD COLUMN IF NOT EXISTS important boolean;
-      ALTER TABLE appmap.events ADD COLUMN IF NOT EXISTS code text;
     `,
   },
 ];
