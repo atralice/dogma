@@ -104,3 +104,16 @@ test('sync - a rebuild gives the same index as the webhooks did', async () => {
     assert.deepEqual(await rows(rebuilt), await rows(live), table);
   }
 });
+
+test('sync - a delivery that fails to index is indexed when GitHub sends it again', async () => {
+  const db = await testDb();
+  const gh = github();
+  const failing = Object.assign(Object.create(Object.getPrototypeOf(gh)), gh, { pullFiles: async () => { throw new Error('GitHub 502'); } });
+  const payload = { repository, action: 'opened', pull_request: open };
+  await assert.rejects(handleWebhook(db, failing, 'pull_request', 'same-id', payload), /502/);
+  assert.equal((await db.query('SELECT count(*)::int AS n FROM appmap.events')).rows[0].n, 0);
+  // The redelivery has the same delivery id: it indexes now.
+  assert.equal(await handleWebhook(db, gh, 'pull_request', 'same-id', payload), true);
+  assert.deepEqual((await db.query('SELECT pr FROM appmap.pr_subjects WHERE pr = 6 LIMIT 1')).rows, [{ pr: 6 }]);
+  assert.equal(await handleWebhook(db, gh, 'pull_request', 'same-id', payload), false);
+});
