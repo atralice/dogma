@@ -53,8 +53,6 @@ export function AnswerForm({ d, onAnswer, change, onDone }: { d: DecisionView; o
   );
 }
 
-const REVERSE: Record<string, string> = { easy: 'easy', 'some-work': 'some work', hard: 'hard' };
-
 /** The decision card (spec 6c): the options side by side, each with its tradeoffs. The recommendation is marked. */
 export function DecisionCard({ d }: { d: DecisionView }) {
   return (
@@ -84,7 +82,7 @@ export function DecisionCard({ d }: { d: DecisionView }) {
                 {row('Cost', o.card.cost)}
                 {row('Pick it when', o.card.when)}
                 {row('Example', o.card.example)}
-                {o.card.reverse && row('Cost to reverse', `${REVERSE[o.card.reverse.cost] ?? o.card.reverse.cost}. ${o.card.reverse.why ?? ''}`.trim())}
+                {o.card.reverse && row('Cost to reverse', `${o.card.reverse.cost.replace('-', ' ')}. ${o.card.reverse.why ?? ''}`.trim())}
               </>
             ) : (
               <Text variant="small" tone="faint">No tradeoffs recorded.</Text>
@@ -160,7 +158,7 @@ export function DecisionItem({
       {open && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginTop: '10px', paddingLeft: '52px' }}>
           <Text variant="small" tone="muted">{d.question}</Text>
-          {d.hasCard && <DecisionCard d={d} />}
+          {d.options.some((o) => o.card) && <DecisionCard d={d} />}
           {!d.answer && onAnswer ? (
             <AnswerForm d={d} onAnswer={onAnswer} change={false} />
           ) : (

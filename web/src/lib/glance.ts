@@ -1,4 +1,4 @@
-import type { AppMap, Decision, Feature, OptionCard, Person, Surface, Zone } from '@appmap/core';
+import type { AppMap, Decision, Feature, OptionCard, Person, Requirement, Surface, Zone } from '@appmap/core';
 import { featureGroupings, type FeatureGroupings } from './flows';
 import type { MapViewKind } from './map-graph';
 import { alwaysAsk, featureScopes, flowFeatures, flowsOf, scopeFeatures, subjectTitle, answerLabel, followUpLabel, answerOptions, assigneeFor, attribution, controlFor, controlLine, coverageFor, coverageGaps, isCovered, isGap, decisionChain, decisionState, deciderLabel, compareDecisionIds, requirementGroups, checkPrompt, setupPrompt, checkAllPrompt, index, labelsFor, person, personName, reduceMapDecisions } from '@appmap/core';
@@ -89,8 +89,6 @@ export interface DecisionView {
   question: string;
   /** Each option, with its decision card when the decision has one, and the refusal when a person refused it. */
   options: Array<{ value: string | number; label: string; card?: OptionCard; refused?: { why: string; by: string; at: string } }>;
-  /** True when at least one option has a card: the page shows the options side by side. */
-  hasCard: boolean;
   state: 'answered' | 'proposed' | 'open';
   answer?: {
     value: string | number;
@@ -179,22 +177,8 @@ export interface ControlView {
   requirements: { groups: Array<{ kind: string; title: string; items: RequirementRow[] }>; checkAll: string };
 }
 
-export interface RequirementRow {
-  id: string;
-  name: string;
-  description: string;
-  required: boolean;
-  secret: boolean;
-  /** "local, preview" for env variables. */
-  environments?: string;
-  /** "Version 22 or later", "Postgres 16". */
-  version?: string;
-  get: string;
-  owner?: string;
-  tool?: string;
-  checkPrompt: string;
-  setupPrompt: string;
-}
+/** A requirement as the map has it, with the owner's and the tool's names, and its two prompts. */
+export type RequirementRow = Requirement & { checkPrompt: string; setupPrompt: string };
 
 export interface ToolRow {
   id: string;
@@ -348,7 +332,6 @@ export function decisionView(map: AppMap, d: Decision, followUpStates: Record<st
       const r = d.refused?.find(x => String(x.value) === String(o.value));
       return { ...o, ...(card && { card }), ...(r && { refused: { why: r.why, by: name(r.by), at: r.at } }) };
     }),
-    hasCard: Object.keys(d.options ?? {}).length > 0,
     state: decisionState(d),
     answer: a && {
       value: a.value,
@@ -525,6 +508,7 @@ function personView(map: AppMap, id: string | undefined) {
 
 export function buildControlView(map: AppMap): ControlView {
   const control = map.control;
+  const groups = requirementGroups(map);
   return {
     developer: personView(map, control.developer),
     stakeholder: personView(map, control.stakeholder),
@@ -565,25 +549,17 @@ export function buildControlView(map: AppMap): ControlView {
     })(),
     e2e: e2eSummary(map),
     requirements: {
-      groups: requirementGroups(map).map(g => ({
-        kind: g.kind,
-        title: g.title,
+      groups: groups.map(g => ({
+        ...g,
         items: g.items.map(r => ({
-          id: r.id,
-          name: r.name,
-          description: r.description,
-          required: r.required === true,
-          secret: r.secret === true,
-          environments: r.environments?.join(', '),
-          version: r.kind === 'database' ? [r.engine, r.version].filter(Boolean).join(' ') || undefined : r.version && `Version ${r.version} or later`,
-          get: r.get,
-          owner: r.owner ? personName(map, r.owner) : undefined,
-          tool: r.tool ? (map.tools.tools?.find(t => t.id === r.tool)?.name ?? r.tool) : undefined,
+          ...r,
+          owner: r.owner && personName(map, r.owner),
+          tool: r.tool && (map.tools.tools?.find(t => t.id === r.tool)?.name ?? r.tool),
           checkPrompt: checkPrompt(r),
           setupPrompt: setupPrompt(r),
         })),
       })),
-      checkAll: checkAllPrompt(map.config.github ?? map.config.name, requirementGroups(map).flatMap(g => g.items)),
+      checkAll: checkAllPrompt(map.config.github ?? map.config.name, groups.flatMap(g => g.items)),
     },
   };
 }

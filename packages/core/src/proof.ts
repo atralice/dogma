@@ -10,7 +10,7 @@ export const PROOF_END = '<!-- /appmap:proof -->';
 
 // Summaries are made locally, by the developer's agent, and written into the pull request description, not the repo
 // (spec 4d). The web app reads them from GitHub when it shows a page and stores nothing. Each sits between markers
-// with a fixed shape, so `parsePlainSummary` and `parseUsage` read them back.
+// with a fixed shape, so a reader can find it.
 export const SUMMARY_START = '<!-- appmap:summary v1 -->';
 export const SUMMARY_END = '<!-- /appmap:summary -->';
 export const USAGE_START = '<!-- appmap:usage v1 -->';
@@ -40,50 +40,6 @@ export function usageTemplate(): string {
     'Step-ins: each time the developer had to step in before the agent finished: answer a question, approve a permission, fix the direction, or restart. Counts and times only, never prompts or code.',
     USAGE_END,
   ].join('\n');
-}
-
-const between = (body: string, start: string, end: string) => {
-  const i = body.indexOf(start);
-  const j = body.indexOf(end, i + start.length);
-  return i === -1 || j === -1 ? null : body.slice(i + start.length, j);
-};
-
-/** The plain summary text from a pull request description, or null when it has none (or only the placeholder). */
-export function parsePlainSummary(body: string): string | null {
-  const block = between(body, SUMMARY_START, SUMMARY_END);
-  const text = block?.replace(/^\s*## Plain summary\s*/, '').trim();
-  return text && !/^<.*>$/s.test(text) ? text : null;
-}
-
-export interface UsageSession {
-  session: string;
-  start: string;
-  end: string;
-  /** null when the agent tool does not give it. */
-  tokens: number | null;
-  /** Minutes, or null when unknown. */
-  agentMinutes: number | null;
-  stepIns: number | null;
-}
-
-const count = (s: string) => (/^\d[\d,_ ]*$/.test(s) ? Number(s.replace(/[,_ ]/g, '')) : null);
-/** "42m", "1h 5m", "65" → minutes. */
-function minutes(s: string): number | null {
-  const m = /^(?:(\d+)\s*h)?\s*(?:(\d+)\s*m?)?$/i.exec(s.trim());
-  return m && (m[1] || m[2]) ? Number(m[1] ?? 0) * 60 + Number(m[2] ?? 0) : null;
-}
-
-/** The usage rows from a pull request description. Placeholder rows and malformed rows are left out. */
-export function parseUsage(body: string): UsageSession[] {
-  const block = between(body, USAGE_START, USAGE_END);
-  if (!block) return [];
-  return block
-    .split('\n')
-    .map(line => line.trim())
-    .filter(line => line.startsWith('|') && !/^\|\s*(Session|-)/.test(line))
-    .map(line => line.slice(1, line.endsWith('|') ? -1 : undefined).split('|').map(c => c.trim()))
-    .filter(cells => cells.length >= 6 && !cells.some(c => /^<.*>$/.test(c)))
-    .map(([session, start, end, tokens, time, stepIns]) => ({ session, start, end, tokens: count(tokens), agentMinutes: minutes(time), stepIns: count(stepIns) }));
 }
 
 /**

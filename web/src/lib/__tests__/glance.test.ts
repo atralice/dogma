@@ -394,7 +394,7 @@ describe('e2e coverage', () => {
 });
 
 describe('decision cards', () => {
-  test('each option carries its card and refusal; the view knows it has a card', () => {
+  test('each option carries its card and refusal', () => {
     const card = { gain: 'G', cost: 'C', when: 'W', example: 'E', reverse: { cost: 'easy' as const, why: 'Y' } };
     const d = dq(9, 'global', {
       question: { type: 'choice', instructions: 'Which?', criteria: { a: 'Option A', b: 'Option B' } },
@@ -403,10 +403,8 @@ describe('decision cards', () => {
       refused: [{ value: 'b', why: 'Too slow.', by: 'agos', at: '2026-10-06' }],
     });
     const view = buildDecisionsView(makeMap({ decisions: [{ file: 'decisions/x.yaml', data: d }] })).all[0];
-    assert.equal(view.hasCard, true);
     assert.deepEqual(view.options[0], { value: 'a', label: 'Option A', card });
     assert.deepEqual(view.options[1].refused, { why: 'Too slow.', by: 'Agos', at: '2026-10-06' });
-    assert.equal(buildDecisionsView(makeMap({ decisions: [{ file: 'decisions/y.yaml', data: dq(10, 'global') }] })).all[0].hasCard, false);
   });
 });
 
@@ -422,10 +420,10 @@ describe('control: setup requirements', () => {
     const { groups, checkAll } = buildControlView(map).requirements;
     assert.deepEqual(groups.map((g) => [g.title, g.items.map((r) => r.name)]), [['Environment variables', ['API_KEY', 'SENTRY_DSN']], ['Command-line tools', ['node']]]);
     const key = groups[0].items[0];
-    assert.equal(key.environments, 'local, preview');
+    assert.deepEqual(key.environments, ['local', 'preview']);
     assert.equal(key.owner, 'Agos');
     assert.ok(key.setupPrompt.startsWith('Set up `API_KEY` on this machine. Follow `Ask Agos`.'));
-    assert.equal(groups[1].items[0].version, 'Version 22 or later');
+    assert.equal(groups[1].items[0].version, '22');
     assert.ok(checkAll.includes('1. API_KEY (env, required)'));
     assert.deepEqual(buildControlView(makeMap()).requirements.groups, []);
   });
