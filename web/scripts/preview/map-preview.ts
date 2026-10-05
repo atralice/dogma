@@ -32,6 +32,8 @@ import { buildNeedsYou, buildWhatChanged, changeTextQuery, parseChangeTexts, typ
 import { changesSince } from '@/lib/db/sync';
 import { importedNames } from '@/lib/db/secret-names';
 import { namesDrift } from '@/lib/env-drift';
+import { loadMeasureData } from '@/lib/db/measure-data';
+import { buildMeasurement } from '@/lib/measurement';
 import { ghReader } from './gh-reader';
 
 const webDir = resolve(__dirname, '..', '..');
@@ -239,6 +241,12 @@ async function main() {
     const imported = await importedNames(db, await repoId(db, `${owner}/${repo}`));
     names = { importedAt: imported.importedAt, drift: namesDrift(`${owner}/${repo}`, map.requirements ?? [], imported.names) };
   }
+  // The Measure page. The preview's database is new, so it counts the synced pull request history as collected.
+  let measure = null;
+  if (db) {
+    const d = await loadMeasureData(db, await repoId(db, `${owner}/${repo}`), map.decisions.reduce((n, x) => n + (x.data.refused?.length ?? 0), 0));
+    measure = buildMeasurement({ ...d, firstEventAt: d.pulls.map((p) => p.createdAt).sort()[0] ?? null });
+  }
   const dashboard = { needsYou: buildNeedsYou(person?.id, inbox, decisionsView.all, waiting?.items ?? [], map.control.developer), whatChanged };
   const warnings = (({ errors, warnings }) => [...errors, ...warnings])(validate(map));
   const branch = branchArg ? await branchView(branchArg, map, `${owner}/${repo}`) : undefined;
@@ -264,6 +272,7 @@ async function main() {
     waiting,
     dashboard,
     names,
+    measure,
     packs,
     tickets,
     pulls,
@@ -288,7 +297,7 @@ async function main() {
 </body>
 </html>`;
   const base = join(outDir, 'r', owner, repo);
-  const pages = [['', 'Product'], ['map', 'Map'], ['decisions', 'Decisions'], ['tickets', 'Tickets'], ['control', 'Control'], ['control/e2e', 'E2E tests']];
+  const pages = [['', 'Product'], ['map', 'Map'], ['decisions', 'Decisions'], ['tickets', 'Tickets'], ['control', 'Control'], ['control/e2e', 'E2E tests'], ['measure', 'Measure']];
   for (const [path, view] of Object.entries(e2eTabs)) pages.push([path, `${view.title} · E2E tests`]);
   for (const [path, view] of [...Object.entries(flows), ...Object.entries(roles), ...Object.entries(features)]) pages.push([path, view.title]);
   for (const [dir, title] of pages) {

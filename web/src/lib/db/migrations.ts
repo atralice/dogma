@@ -188,6 +188,13 @@ export const MIGRATIONS: readonly Migration[] = [
       );
     `,
   },
+  {
+    id: '006_first_commit',
+    sql: `
+      -- When the first commit of a pull request was made: when the agent started (spec 5f, ticket to merge).
+      ALTER TABLE appmap.pull_requests ADD COLUMN IF NOT EXISTS first_commit_at timestamptz;
+    `,
+  },
 ];
 
 // Any number that is the same in every process: two processes that migrate at once take turns.

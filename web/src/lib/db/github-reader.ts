@@ -32,6 +32,12 @@ export function appReader(): GitHubReader {
       const files = await githubAll<{ filename: string; previous_filename?: string }>(`${path(fullName)}/pulls/${number}/files`, await token(fullName), 'Failed to read pull request files');
       return files.flatMap((f) => (f.previous_filename ? [f.filename, f.previous_filename] : [f.filename]));
     },
+    async pullFirstCommitAt(fullName, number) {
+      // The first page lists the oldest commits first.
+      const res = await github(`${path(fullName)}/pulls/${number}/commits?per_page=1`, await token(fullName));
+      const commits = await json<Array<{ commit: { author: { date: string } | null } }>>(res, 'Failed to read pull request commits');
+      return commits[0]?.commit.author?.date ?? null;
+    },
     async pullReviews(fullName, number) {
       return githubAll<ReviewInfo>(`${path(fullName)}/pulls/${number}/reviews`, await token(fullName), 'Failed to read reviews');
     },

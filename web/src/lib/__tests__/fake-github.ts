@@ -47,6 +47,7 @@ export class FakeGitHub implements GitHubReader {
       /** The map at a sha; any other sha gets `map`, else this repo's own map. */
       maps?: Record<string, AppMap>;
       actions?: ProviderName[];
+      firstCommits?: Record<number, string>;
     } = {},
   ) {}
   async repos() {
@@ -57,6 +58,9 @@ export class FakeGitHub implements GitHubReader {
   }
   async pullFiles(_: string, n: number) {
     return this.data.files?.[n] ?? [];
+  }
+  async pullFirstCommitAt(_: string, n: number) {
+    return this.data.firstCommits?.[n] ?? null;
   }
   async pullReviews(_: string, n: number) {
     return this.data.reviews?.[n] ?? [];
