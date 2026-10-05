@@ -9,6 +9,11 @@ question:
     in-tools: A new list, requirements, inside .map/tools.yaml, next to the tools.
 scope: feature:control-page
 raised_in: https://github.com/atralice/appmap/issues/75
+answer:
+  value: requirements-file
+  by: antonio
+  at: "2026-10-05"
+  recorded_by: claude
 proposed:
   value: requirements-file
   by: claude
