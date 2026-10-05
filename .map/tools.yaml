@@ -1,5 +1,5 @@
 # What agents and the developer can connect to. Names only, never secret values.
-# AppMap has no database: it keeps no data of its own and reads each repo's map from GitHub.
+# AppMap reads each repo's map from GitHub. Its database (spec 4d) keeps IDs, counts and times only, and a rebuild makes it again from GitHub.
 # Every entry stays `missing` until the developer grants it (status: granted, granted_by, granted_at).
 tools:
   - id: github
@@ -67,6 +67,15 @@ tools:
     status: granted
     granted_by: antonio
     granted_at: 2026-10-03
+  - id: database
+    name: AppMap database
+    kind: database
+    reaches: Postgres on Railway, project appmap. It keeps IDs, counts and times only, never text from the code or secret values.
+    mode: read-write
+    who: developer
+    how: Set DATABASE_URL. Run `npm run db:migrate --workspace=@appmap/web`. To delete it and make it again from GitHub, run `npm run db:rebuild --workspace=@appmap/web -- --yes`.
+    env: [DATABASE_URL]
+    status: missing
   - id: railway-mcp
     name: Railway MCP plugin
     kind: plugin

@@ -161,9 +161,44 @@ AppMap web deploys to Railway with monorepo support.
 - **web** (root `/`): build `npm install && npm run build:web` (builds core and ui, then web), start `npm run start:web`
 - **ui-gallery** (root `/ui`): build `npm run gallery:build`, start `npm run gallery:serve`, watch `/ui/**`
 
+### Database
+
+The database is optional. Without `DATABASE_URL`, every page that works from plain files works, and the pages that need the database say so. PR previews have no database.
+
+1. In the Railway project `appmap`, add a Postgres service (production environment).
+2. On the **web** service, set `DATABASE_URL=${{Postgres.DATABASE_URL}}` (a reference, so the value never leaves Railway).
+3. Deploy. The web app applies the migrations (`web/src/lib/db/migrations.ts`) the first time it uses the database.
+
+See "Database" below for what it holds and for the rebuild.
+
 ### Secrets in Railway
 
 Never commit secrets. All sensitive values live in Railway environment variables (encrypted at rest).
+
+## Database
+
+Postgres, one per deployment (spec 4d). It holds **IDs, counts and times only**: GitHub logins, pull request numbers, commit shas, branch names, decision uids and map ids. Never a title, a description, a commit message, a summary or a secret value: a page reads text from GitHub when it shows it. The test "every text column is an id" (`src/lib/__tests__/db-rebuild.test.ts`) fails on a new text column that is not an id.
+
+| What | Table | After a rebuild |
+|---|---|---|
+| Repos | `repos` | back |
+| Pull requests: state, times, the issues each closes, whether it has a proof and a plain summary | `pull_requests` | back, the same |
+| People who signed in | `users` | reset: people sign in again |
+| Last visit of each page | `visits` | reset |
+| Event log (webhooks, usage, ticket picks, step-ins) | `events` | reset for events that only the database had |
+| Audit log | `audit_log` | reset |
+
+Schema and migrations: `src/lib/db/migrations.ts`. Every table is in the schema `appmap`; nothing else in the database is touched.
+
+```bash
+npm run db:migrate --workspace=@appmap/web               # apply new migrations (the app also does this when it starts)
+npm run db:rebuild --workspace=@appmap/web -- --yes      # delete every AppMap table, then read GitHub again
+npm run db:rebuild --workspace=@appmap/web -- --yes atralice/appmap   # only these repos: other repos and sign-ins stay
+```
+
+Both read `DATABASE_URL`. The rebuild reads GitHub as the GitHub App (`GITHUB_APP_ID`, `GITHUB_APP_PRIVATE_KEY`), for every repo the App is installed on unless you name some. If GitHub fails during a rebuild, run it again: everything in the database comes from GitHub or starts fresh.
+
+**Rebuild drill** (Phase 1b exit test 4): `src/lib/__tests__/db-rebuild.test.ts` runs it on an in-process Postgres (PGlite). On a real deployment: note the pull request metrics, run the rebuild, and check that they match.
 
 ## Empty-State Experience
 

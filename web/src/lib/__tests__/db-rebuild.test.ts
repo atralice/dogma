@@ -1,0 +1,130 @@
+import { test } from 'node:test';
+import { strict as assert } from 'node:assert';
+import { PROOF_START, SUMMARY_START } from '@appmap/core';
+import { testDb } from './pglite';
+import { repoId } from '../db/client';
+import { MIGRATIONS, migrate } from '../db/migrations';
+import { closingIssues, pullMetrics, pullRow, type GitHubPull } from '../db/pulls';
+import { rebuild, syncRepo, type GitHubReader } from '../db/rebuild';
+
+const REPO = 'atralice/appmap';
+
+const pull = (number: number, over: Partial<GitHubPull> = {}): GitHubPull => ({
+  number,
+  state: 'closed',
+  draft: false,
+  merged_at: null,
+  closed_at: null,
+  created_at: '2026-10-01T10:00:00Z',
+  body: '',
+  user: { login: 'Atralice' },
+  head: { ref: `claude/${number}-work`, sha: `sha${number}` },
+  base: { ref: 'main' },
+  ...over,
+});
+
+const PULLS: GitHubPull[] = [
+  pull(1, { merged_at: '2026-10-01T14:00:00Z', closed_at: '2026-10-01T14:00:00Z', body: `Closes #43\n${SUMMARY_START}\nplain words\n${PROOF_START}\nproof` }),
+  pull(2, { merged_at: '2026-10-02T10:00:00Z', closed_at: '2026-10-02T10:00:00Z', created_at: '2026-10-01T22:00:00Z', body: 'Fixes https://github.com/atralice/appmap/issues/7, closes other/repo#9' }),
+  pull(3, { closed_at: '2026-10-03T09:00:00Z' }),
+  pull(4, { state: 'open', draft: true }),
+];
+
+const reader = (pulls: GitHubPull[] = PULLS): GitHubReader => ({
+  repos: async () => [REPO],
+  pulls: async () => pulls,
+});
+
+/** Every row of every AppMap table, ordered, so two states compare. */
+async function snapshot(db: Awaited<ReturnType<typeof testDb>>, table: string) {
+  return (await db.query(`SELECT * FROM appmap.${table} ORDER BY 1, 2`)).rows;
+}
+
+test('db - migrations run once, and again as a no-op', async () => {
+  const db = await testDb();
+  assert.deepEqual(await migrate(db), []);
+  const { rows } = await db.query<{ id: string }>('SELECT id FROM appmap.schema_migrations ORDER BY id');
+  assert.deepEqual(rows.map((r) => r.id), MIGRATIONS.map((m) => m.id));
+});
+
+test('db - every text column holds an id, never text from the code (spec 4d)', async () => {
+  const db = await testDb();
+  // A new text column must be an id: a login, a branch name, a sha, a uid, a map id or a short code. Add it here only then.
+  const IDS = new Set([
+    'full_name', 'login', 'page', 'kind', 'ref', 'source', 'actor', 'sha', 'session', 'delivery', 'state', 'author',
+    'head_ref', 'head_sha', 'base_ref', 'action', 'id',
+  ]);
+  const { rows } = await db.query<{ table_name: string; column_name: string }>(
+    `SELECT table_name, column_name FROM information_schema.columns WHERE table_schema = 'appmap' AND data_type IN ('text', 'character varying', 'json', 'jsonb', 'ARRAY')`,
+  );
+  const bad = rows.filter((r) => !IDS.has(r.column_name) && !(r.table_name === 'pull_requests' && r.column_name === 'closes'));
+  assert.deepEqual(bad, []);
+});
+
+test('db - a pull request row keeps flags and numbers, not its description', () => {
+  const row = pullRow(PULLS[0], REPO);
+  assert.equal(row.state, 'merged');
+  assert.equal(row.author, 'atralice');
+  assert.deepEqual(row.closes, [43]);
+  assert.equal(row.hasProof, true);
+  assert.equal(row.hasSummary, true);
+  assert.ok(!JSON.stringify(row).includes('plain words'));
+  // A description that only names the markers in its text has no proof.
+  assert.equal(pullRow(pull(7, { body: `It adds \`${PROOF_START}\` blocks.` }), REPO).hasProof, false);
+  assert.deepEqual(closingIssues('Fixes https://github.com/atralice/appmap/issues/7, closes other/repo#9 and Resolves: #12', REPO), [7, 12]);
+});
+
+test('db - rebuild drill: PR metrics come back the same; sessions, read state, checks and DB-only events reset', async () => {
+  const db = await testDb();
+  // The live database: synced from GitHub, then used.
+  await syncRepo(db, reader(), REPO);
+  const id = await repoId(db, REPO);
+  await db.query(`INSERT INTO appmap.users (login) VALUES ('atralice')`);
+  await db.query(`INSERT INTO appmap.visits (login, repo_id, page, last_at) VALUES ('atralice', $1, 'dashboard', now())`, [id]);
+  await db.query(`INSERT INTO appmap.events (repo_id, source, kind, at, ticket) VALUES ($1, 'appmap', 'ticket-pick', now(), 43)`, [id]);
+  await db.query(`INSERT INTO appmap.events (repo_id, source, kind, at, session) VALUES ($1, 'plugin', 'session-start', now(), 's1')`, [id]);
+  const before = { metrics: await pullMetrics(db, id), pulls: await snapshot(db, 'pull_requests') };
+  assert.deepEqual(before.metrics, {
+    open: 1,
+    merged: 2,
+    closed: 1,
+    mergedWithProof: 1,
+    mergedPerDay: { '2026-10-01': 1, '2026-10-02': 1 },
+    medianHoursToMerge: 8,
+  });
+
+  // The drill: delete everything and rebuild from GitHub.
+  const counts = await rebuild(db, reader());
+  assert.deepEqual(counts, { [REPO]: { 'pull requests': 4 } });
+  const newId = await repoId(db, REPO);
+  assert.deepEqual(await pullMetrics(db, newId), before.metrics);
+  assert.deepEqual(
+    (await snapshot(db, 'pull_requests')).map(({ repo_id, ...r }) => r),
+    before.pulls.map(({ repo_id, ...r }) => r),
+  );
+  for (const table of ['users', 'visits', 'events', 'audit_log']) {
+    assert.deepEqual(await snapshot(db, table), [], `${table} starts fresh`);
+  }
+});
+
+test('db - a rebuild reads every repo the App has when none is named, and touches no other schema', async () => {
+  const db = await testDb();
+  await db.exec('CREATE TABLE public.not_ours (id int); INSERT INTO public.not_ours VALUES (1);');
+  const counts = await rebuild(db, { repos: async () => ['a/one', 'B/Two'], pulls: async () => [pull(9)] });
+  assert.deepEqual(Object.keys(counts), ['a/one', 'b/two']);
+  assert.deepEqual((await db.query('SELECT id FROM public.not_ours')).rows, [{ id: 1 }]);
+});
+
+test('db - a rebuild of named repos deletes and rebuilds only those; other repos and the users stay', async () => {
+  const db = await testDb();
+  await syncRepo(db, reader(), REPO);
+  await syncRepo(db, reader([pull(77)]), 'atralice/gb');
+  await db.query(`INSERT INTO appmap.users (login) VALUES ('atralice')`);
+  const gb = await repoId(db, 'atralice/gb');
+  await db.query(`INSERT INTO appmap.events (repo_id, source, kind, at) VALUES ($1, 'appmap', 'ticket-pick', now())`, [gb]);
+  await rebuild(db, reader(), [REPO]);
+  assert.deepEqual((await db.query('SELECT number FROM appmap.pull_requests WHERE repo_id = $1', [gb])).rows, [{ number: 77 }]);
+  assert.equal((await db.query('SELECT count(*)::int AS n FROM appmap.events WHERE repo_id = $1', [gb])).rows[0].n, 1);
+  assert.equal((await db.query('SELECT count(*)::int AS n FROM appmap.users')).rows[0].n, 1);
+  assert.equal((await pullMetrics(db, await repoId(db, REPO))).merged, 2);
+});
