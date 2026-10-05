@@ -60,7 +60,6 @@ export class FakeGitHub implements GitHubReader {
     return this.data.files?.[n] ?? [];
   }
   async pullFirstCommitAt(_: string, n: number) {
-    this.count('pullFirstCommitAt');
     return this.data.firstCommits?.[n] ?? null;
   }
   async pullReviews(_: string, n: number) {
