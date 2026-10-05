@@ -245,10 +245,10 @@ var require_utils = __commonJS({
       REGEX_SPECIAL_CHARS_GLOBAL
     } = require_constants();
     exports.isObject = (val) => val !== null && typeof val === "object" && !Array.isArray(val);
-    exports.hasRegexChars = (str2) => REGEX_SPECIAL_CHARS.test(str2);
-    exports.isRegexChar = (str2) => str2.length === 1 && exports.hasRegexChars(str2);
-    exports.escapeRegex = (str2) => str2.replace(REGEX_SPECIAL_CHARS_GLOBAL, "\\$1");
-    exports.toPosixSlashes = (str2) => str2.replace(REGEX_BACKSLASH, "/");
+    exports.hasRegexChars = (str3) => REGEX_SPECIAL_CHARS.test(str3);
+    exports.isRegexChar = (str3) => str3.length === 1 && exports.hasRegexChars(str3);
+    exports.escapeRegex = (str3) => str3.replace(REGEX_SPECIAL_CHARS_GLOBAL, "\\$1");
+    exports.toPosixSlashes = (str3) => str3.replace(REGEX_BACKSLASH, "/");
     exports.isWindows = () => {
       if (typeof navigator !== "undefined" && navigator.platform) {
         const platform = navigator.platform.toLowerCase();
@@ -259,8 +259,8 @@ var require_utils = __commonJS({
       }
       return false;
     };
-    exports.removeBackslashes = (str2) => {
-      return str2.replace(REGEX_REMOVE_BACKSLASH, (match) => {
+    exports.removeBackslashes = (str3) => {
+      return str3.replace(REGEX_REMOVE_BACKSLASH, (match) => {
         return match === "\\" ? "" : match;
       });
     };
@@ -350,7 +350,7 @@ var require_scan = __commonJS({
       const slashes = [];
       const tokens = [];
       const parts = [];
-      let str2 = input;
+      let str3 = input;
       let index2 = -1;
       let start = 0;
       let lastIndex = 0;
@@ -369,10 +369,10 @@ var require_scan = __commonJS({
       let code;
       let token = { value: "", depth: 0, isGlob: false };
       const eos = () => index2 >= length;
-      const peek = () => str2.charCodeAt(index2 + 1);
+      const peek = () => str3.charCodeAt(index2 + 1);
       const advance = () => {
         prev = code;
-        return str2.charCodeAt(++index2);
+        return str3.charCodeAt(++index2);
       };
       while (index2 < length) {
         code = advance();
@@ -549,24 +549,24 @@ var require_scan = __commonJS({
         isExtglob = false;
         isGlob = false;
       }
-      let base2 = str2;
+      let base2 = str3;
       let prefix = "";
       let glob = "";
       if (start > 0) {
-        prefix = str2.slice(0, start);
-        str2 = str2.slice(start);
+        prefix = str3.slice(0, start);
+        str3 = str3.slice(start);
         lastIndex -= start;
       }
       if (base2 && isGlob === true && lastIndex > 0) {
-        base2 = str2.slice(0, lastIndex);
-        glob = str2.slice(lastIndex);
+        base2 = str3.slice(0, lastIndex);
+        glob = str3.slice(lastIndex);
       } else if (isGlob === true) {
         base2 = "";
-        glob = str2;
+        glob = str3;
       } else {
-        base2 = str2;
+        base2 = str3;
       }
-      if (base2 && base2 !== "" && base2 !== "/" && base2 !== str2) {
+      if (base2 && base2 !== "" && base2 !== "/" && base2 !== str3) {
         if (isPathSeparator(base2.charCodeAt(base2.length - 1))) {
           base2 = base2.slice(0, -1);
         }
@@ -1613,8 +1613,8 @@ var require_parse = __commonJS({
         if (opts2.noglobstar === true) return star;
         return `(${capture}(?:(?!${START_ANCHOR}${opts2.dot ? DOTS_SLASH : DOT_LITERAL}).)*?)`;
       };
-      const create = (str2) => {
-        switch (str2) {
+      const create = (str3) => {
+        switch (str3) {
           case "*":
             return `${nodot}${ONE_CHAR}${star}`;
           case ".*":
@@ -1632,7 +1632,7 @@ var require_parse = __commonJS({
           case "**/.*":
             return `(?:${nodot}${globstar(opts)}${SLASH_LITERAL})?${DOT_LITERAL}${ONE_CHAR}${star}`;
           default: {
-            const match = /^(.*?)\.(\w+)$/.exec(str2);
+            const match = /^(.*?)\.(\w+)$/.exec(str3);
             if (!match) return;
             const source2 = create(match[1]);
             if (!source2) return;
@@ -1663,9 +1663,9 @@ var require_picomatch = __commonJS({
     var picomatch2 = (glob, options, returnState = false) => {
       if (Array.isArray(glob)) {
         const fns = glob.map((input) => picomatch2(input, options, returnState));
-        const arrayMatcher = (str2) => {
+        const arrayMatcher = (str3) => {
           for (const isMatch of fns) {
-            const state2 = isMatch(str2);
+            const state2 = isMatch(str3);
             if (state2) return state2;
           }
           return false;
@@ -1741,7 +1741,7 @@ var require_picomatch = __commonJS({
       const regex = glob instanceof RegExp ? glob : picomatch2.makeRe(glob, options);
       return regex.test(utils.basename(input, { windows: posix }));
     };
-    picomatch2.isMatch = (str2, patterns, options) => picomatch2(patterns, options)(str2);
+    picomatch2.isMatch = (str3, patterns, options) => picomatch2(patterns, options)(str3);
     picomatch2.parse = (pattern, options) => {
       if (Array.isArray(pattern)) return pattern.map((p) => picomatch2.parse(p, options));
       return parse2(pattern, { ...options, fastpaths: false });
@@ -3063,13 +3063,13 @@ function requireLoader() {
       if (args.length !== 2) {
         throwError(state, "TAG directive accepts exactly two arguments");
       }
-      const handle = args[0];
+      const handle2 = args[0];
       prefix = args[1];
-      if (!PATTERN_TAG_HANDLE.test(handle)) {
+      if (!PATTERN_TAG_HANDLE.test(handle2)) {
         throwError(state, "ill-formed tag handle (first argument) of the TAG directive");
       }
-      if (_hasOwnProperty.call(state.tagMap, handle)) {
-        throwError(state, 'there is a previously declared suffix for "' + handle + '" tag handle');
+      if (_hasOwnProperty.call(state.tagMap, handle2)) {
+        throwError(state, 'there is a previously declared suffix for "' + handle2 + '" tag handle');
       }
       if (!PATTERN_TAG_URI.test(prefix)) {
         throwError(state, "ill-formed tag prefix (second argument) of the TAG directive");
@@ -3079,7 +3079,7 @@ function requireLoader() {
       } catch (err) {
         throwError(state, "tag prefix is malformed: " + prefix);
       }
-      state.tagMap[handle] = prefix;
+      state.tagMap[handle2] = prefix;
     }
   };
   function captureSegment(state, start, end, checkJson) {
@@ -4262,22 +4262,22 @@ function requireDumper() {
     return result;
   }
   function encodeHex(character) {
-    let handle;
+    let handle2;
     let length;
     const string = character.toString(16).toUpperCase();
     if (character <= 255) {
-      handle = "x";
+      handle2 = "x";
       length = 2;
     } else if (character <= 65535) {
-      handle = "u";
+      handle2 = "u";
       length = 4;
     } else if (character <= 4294967295) {
-      handle = "U";
+      handle2 = "U";
       length = 8;
     } else {
       throw new YAMLException2("code point within a string may not be greater than 0xFFFFFFFF");
     }
-    return "\\" + handle + common2.repeat("0", length - string.length) + string;
+    return "\\" + handle2 + common2.repeat("0", length - string.length) + string;
   }
   const QUOTING_TYPE_SINGLE = 1;
   const QUOTING_TYPE_DOUBLE = 2;
@@ -4326,10 +4326,10 @@ function requireDumper() {
   function generateNextLine(state, level) {
     return "\n" + common2.repeat(" ", state.indent * level);
   }
-  function testImplicitResolving(state, str2) {
+  function testImplicitResolving(state, str22) {
     for (let index2 = 0, length = state.implicitTypes.length; index2 < length; index2 += 1) {
       const type2 = state.implicitTypes[index2];
-      if (type2.resolve(str2)) {
+      if (type2.resolve(str22)) {
         return true;
       }
     }
@@ -6630,6 +6630,196 @@ async function decisionPrompt(cwd, forPerson) {
 // src/version.ts
 var VERSION = "0.2.0";
 
+// src/mcp.ts
+import { createInterface } from "readline";
+import { relative as relative2, resolve as resolve2, sep as sep2 } from "path";
+
+// src/propose.ts
+import { randomUUID } from "crypto";
+import { writeFileSync as writeFileSync2 } from "fs";
+import { join as join2 } from "path";
+function nextDecisionId(map2, ticket) {
+  const ids = map2.decisions.map((d) => parseDecisionId(d.data.id)).filter((p) => p !== null);
+  const same = ids.filter((p) => (p.ticket ?? "") === (ticket ?? ""));
+  const n = Math.max(0, ...same.map((p) => p.n)) + 1;
+  return ticket ? `D-${ticket}-${n}` : `D-${n}`;
+}
+function buildProposal(map2, input, today, uid = randomUUID()) {
+  const errors = [];
+  const agent = person(map2, input.by);
+  if (!agent?.agent) errors.push(`by: "${input.by}" is not an agent in people of .map/appmap.yaml. Agents propose; only a person answers.`);
+  if (!QUESTION_TYPES.includes(input.type)) errors.push(`type: one of ${QUESTION_TYPES.join(", ")}.`);
+  if (!input.title?.trim() || !input.question?.trim() || !input.why?.trim()) errors.push("title, question and why are required.");
+  if (input.ticket !== void 0 && !/^(\d+|[A-Z][A-Z0-9]*-\d+)$/.test(input.ticket)) errors.push("ticket: an issue number (43) or a tracker key (ENG-123).");
+  if (input.supersedes && !reduceMapDecisions(map2).byUid.has(input.supersedes)) errors.push(`supersedes: no decision has uid ${input.supersedes}.`);
+  if (errors.length) return { errors };
+  const d = {
+    uid,
+    id: nextDecisionId(map2, input.ticket),
+    title: input.title.trim(),
+    question: { type: input.type, instructions: input.question.trim(), ...input.criteria && { criteria: input.criteria } },
+    scope: input.scope,
+    ...input.raised_in && { raised_in: input.raised_in },
+    ...input.supersedes && { supersedes: input.supersedes },
+    proposed: { value: input.value, by: input.by, at: today, why: input.why.trim() },
+    ...input.options && { options: input.options }
+  };
+  const values = answerOptions(d).map((o) => String(o.value));
+  if (!values.includes(String(input.value))) errors.push(`value: "${input.value}" is not an option (${values.join(", ") || "none"}).`);
+  const refused = reduceMapDecisions(map2).byUid.get(input.supersedes ?? "")?.refused ?? [];
+  if (refused.some((r) => String(r.value) === String(input.value))) errors.push(`value: "${input.value}" was refused. Do not propose a refused option.`);
+  for (const [key, card] of Object.entries(input.options ?? {})) {
+    if (!values.includes(key)) errors.push(`options.${key}: not an option of the question.`);
+    if (!card || !REVERSE_COSTS.includes(card.reverse?.cost)) errors.push(`options.${key}.reverse.cost: one of ${REVERSE_COSTS.join(", ")}.`);
+  }
+  return errors.length ? { errors } : d;
+}
+function writeProposal(root, map2, d) {
+  const file = `.map/decisions/${d.uid}.yaml`;
+  writeFileSync2(join2(root, file), dump(d, { lineWidth: 120, noRefs: true }));
+  const withIt = { ...map2, decisions: [...map2.decisions, { file: `decisions/${d.uid}.yaml`, data: d }] };
+  return { file, errors: validate(withIt).errors.filter((e) => e.includes(d.uid) || e.includes(d.id)) };
+}
+
+// src/mcp.ts
+var str2 = (description) => ({ type: "string", description });
+function decisionCardText(map2, d) {
+  const lines = [`## ${d.id} ${d.title}`, d.question.instructions, `Scope: ${d.scope}. ${personName(map2, assigneeFor(map2, d))} answers it.`];
+  for (const { value: v, label } of answerOptions(d)) {
+    const value = String(v);
+    const card = d.options?.[value];
+    const tags = [d.proposed && String(d.proposed.value) === value ? `recommended by ${personName(map2, d.proposed.by)}` : "", d.refused?.some((r) => String(r.value) === value) ? "refused" : ""].filter(Boolean);
+    lines.push(`- **${value}**: ${label}${tags.length ? ` (${tags.join(", ")})` : ""}`);
+    if (card) {
+      lines.push(`  Gain: ${card.gain}`, `  Cost: ${card.cost}`, `  Pick it when: ${card.when}`, `  Example: ${card.example}`, `  Cost to reverse: ${card.reverse.cost}. ${card.reverse.why}`);
+    }
+  }
+  if (d.proposed?.why) lines.push(`Reason for the recommendation: ${d.proposed.why}`);
+  if (d.answer) lines.push(`Answer: ${answerLabel(d, d.answer.value)} (${personName(map2, d.answer.by)}, ${d.answer.at})`);
+  return lines.join("\n");
+}
+var TOOLS = [
+  {
+    name: "get_pack",
+    description: "The compact pack of one part, zone or flow (code pointers, control, always-ask, tools, proof, decisions). With no target: every part and zone, one line each.",
+    inputSchema: { type: "object", properties: { target: str2("feature:<id>, surface:<id>, zone:<id>, flow:<id>, or a bare id. Leave out for the index.") } },
+    run: ({ target }, { map: map2 }) => target ? formatPack(map2, pack(map2, target)) : formatIndex(map2, index(map2))
+  },
+  {
+    name: "list_decisions",
+    description: "The decisions that wait for an answer (open questions and proposals), each as a decision card with the tradeoffs of each option.",
+    inputSchema: { type: "object", properties: { for: str2("Only those that this person id answers.") } },
+    run: (args, { map: map2 }) => {
+      const open = reduceMapDecisions(map2).current.filter((d) => !d.answer && (!args.for || assigneeFor(map2, d) === args.for)).sort((a, b) => compareDecisionIds(a.id, b.id));
+      return open.length ? open.map((d) => decisionCardText(map2, d)).join("\n\n") : "No decision waits for an answer.";
+    }
+  },
+  {
+    name: "propose_decision",
+    description: "Record a call that a person owns as a proposal: a new .map/decisions/<uid>.yaml with proposed and no answer. Only a person answers. Give every option, also the ones you did not choose, and a decision card for each.",
+    inputSchema: {
+      type: "object",
+      required: ["title", "question", "type", "scope", "by", "value", "why"],
+      properties: {
+        title: str2("A short name."),
+        question: str2("The question, complete enough to answer on its own."),
+        type: { type: "string", enum: ["choice", "noul", "score"] },
+        criteria: { description: 'choice: { "<option id>": "<description>" }. score: levels, lowest first.' },
+        scope: str2("global, or feature:<id>, surface:<id>, zone:<id>, flow:<id>, role:<id>."),
+        by: str2("Your agent id from people in .map/appmap.yaml."),
+        value: { description: "The option you recommend." },
+        why: str2("Why you recommend it."),
+        options: { type: "object", description: "<option id>: { gain, cost, when, example, reverse: { cost: easy | some-work | hard, why } }" },
+        ticket: str2("The ticket that raised it: 43, or ENG-123. The id is then D-<ticket>-<n>."),
+        raised_in: str2("The URL of that ticket."),
+        supersedes: str2("The uid of an answered decision that the change goes against.")
+      }
+    },
+    run: (args, { map: map2, root }) => {
+      const d = buildProposal(map2, args, (/* @__PURE__ */ new Date()).toISOString().slice(0, 10));
+      if ("errors" in d) throw new Error(d.errors.join("\n"));
+      const { file, errors } = writeProposal(root, map2, d);
+      return errors.length ? `Wrote ${file} (${d.id}), but map validate reports:
+${errors.join("\n")}
+Fix the file.` : `Wrote ${file}: ${d.id} ${d.title}, proposed: ${answerLabel(d, d.proposed.value)}. The person who decides answers it before the merge.`;
+    }
+  },
+  {
+    name: "check_files",
+    description: "Before a change: GO, ASK (continue, and record each call that a person owns as a proposal) or REFUSE (do not change the files), for each file.",
+    inputSchema: { type: "object", required: ["files"], properties: { files: { type: "array", items: { type: "string" }, description: "Paths, relative to the repo or to the working directory." } } },
+    run: ({ files }, { map: map2, root, cwd }) => {
+      if (!Array.isArray(files) || files.length === 0) throw new Error("files: give at least one path.");
+      return formatCheck(map2, checkFiles(map2, files.map((f) => relative2(root, resolve2(cwd, f)).split(sep2).join("/"))));
+    }
+  },
+  {
+    name: "get_control",
+    description: "Who decides a path, part or zone, and whether it is critical: the control that applies to it.",
+    inputSchema: { type: "object", required: ["path"], properties: { path: str2("A file path, or a subject such as feature:sign-in or zone:core.") } },
+    run: ({ path }, { map: map2, root, cwd }) => {
+      if (/^(feature|surface|zone|flow|role):/.test(path)) {
+        const c = controlFor(map2, path);
+        return `${path}: ${c.critical ? `critical. ${deciderLabel(map2, c.decides)} decides.` : `not critical. ${deciderLabel(map2, "developer")} decides.`}${c.marks.length ? ` Marks: ${c.marks.map((m) => m.subject).join(", ")}.` : ""}`;
+      }
+      return formatCheck(map2, checkFiles(map2, [relative2(root, resolve2(cwd, path)).split(sep2).join("/")]));
+    }
+  },
+  {
+    name: "get_proof_template",
+    description: "The pull request description template for a change to these parts: the plain summary, the proof bundle and the usage summary.",
+    inputSchema: { type: "object", properties: { targets: { type: "array", items: { type: "string" }, description: "Parts and zones that the change touches. Leave out for a map-only change." } } },
+    run: ({ targets }, { map: map2 }) => proofTemplate(map2, Array.isArray(targets) ? targets : [])
+  }
+];
+async function handle(msg, cwd) {
+  const reply = (result) => ({ jsonrpc: "2.0", id: msg.id ?? null, result });
+  const fail = (code, message2) => ({ jsonrpc: "2.0", id: msg.id ?? null, error: { code, message: message2 } });
+  if (msg.id === void 0 || msg.id === null) return null;
+  switch (msg.method) {
+    case "initialize":
+      return reply({
+        protocolVersion: msg.params?.protocolVersion ?? "2025-06-18",
+        capabilities: { tools: {} },
+        serverInfo: { name: "appmap", version: VERSION },
+        instructions: "AppMap: the map of this repo (.map/). Read the pack of a part before you change it, check files against control, and record calls that a person owns as proposals."
+      });
+    case "ping":
+      return reply({});
+    case "tools/list":
+      return reply({ tools: TOOLS.map(({ name, description, inputSchema }) => ({ name, description, inputSchema })) });
+    case "tools/call": {
+      const tool = TOOLS.find((t) => t.name === msg.params?.name);
+      if (!tool) return fail(-32602, `Unknown tool: ${msg.params?.name}`);
+      try {
+        const { map: map2, root } = await load2(cwd);
+        return reply({ content: [{ type: "text", text: tool.run(msg.params?.arguments ?? {}, { map: map2, root, cwd }) }] });
+      } catch (error) {
+        return reply({ content: [{ type: "text", text: `Error: ${error instanceof Error ? error.message : String(error)}` }], isError: true });
+      }
+    }
+    default:
+      return fail(-32601, `Method not found: ${msg.method}`);
+  }
+}
+async function serve(cwd) {
+  const lines = createInterface({ input: process.stdin });
+  for await (const line of lines) {
+    if (!line.trim()) continue;
+    let msg;
+    try {
+      msg = JSON.parse(line);
+    } catch {
+      process.stdout.write(`${JSON.stringify({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } })}
+`);
+      continue;
+    }
+    const out = await handle(msg, cwd);
+    if (out) process.stdout.write(`${JSON.stringify(out)}
+`);
+  }
+}
+
 // src/index.ts
 function printHelp() {
   console.log(`
@@ -6651,6 +6841,8 @@ Usage:
                                      A proof bundle template for a change to these parts (none: a map-only change)
   map agents [--write] [--file <path>] [--cli <command>]
                                      The AppMap block for AGENTS.md or CLAUDE.md
+  map mcp                            The AppMap MCP server for agent plugins, on stdio: pack, waiting
+                                     decisions, propose a decision, check files, control, proof template
   map hook                           Claude Code PreToolUse hook: reads the hook JSON on stdin,
                                      tells the agent to record proposals (ASK) or blocks the edit
                                      (REFUSE); warns when the map does not load
@@ -6742,6 +6934,8 @@ async function main() {
       const cli = takeOption(rest, "--cli") ?? DEFAULT_CLI;
       if (takeFlag(rest, "--write")) console.log(`\u2713 AppMap block written to ${await writeAgentsBlock(cwd, file, cli)}`);
       else console.log(agentsBlock(cli));
+    } else if (command === "mcp") {
+      await serve(cwd);
     } else if (command === "hook") {
       let stdin = "";
       for await (const chunk of process.stdin) stdin += chunk;

@@ -18,6 +18,17 @@ Set up AppMap in this repo. Read the onboarding skill with `gh api repos/atralic
 
 The skill ([`skills/appmap-onboard/SKILL.md`](./skills/appmap-onboard/SKILL.md)) drafts the map, validates it, lists what it checked and what it guessed, records the first round of control, drafts the tool catalog, and adds the AppMap block to `AGENTS.md` or `CLAUDE.md`. It never commits or pushes.
 
+## Claude Code plugin (optional)
+
+The AppMap plugin carries the onboarding and work skills (`skills/`), the control hook (`hooks/hooks.json`) and the AppMap MCP server (`map mcp`). It reads the map and writes proposals only. An agent with no plugin works the same from `.map/` and the AppMap block in AGENTS.md.
+
+```
+/plugin marketplace add atralice/appmap
+/plugin install appmap@appmap
+```
+
+The marketplace is this private repo (`.claude-plugin/`), so it needs read access to `atralice/appmap`. Check the manifests with `claude plugin validate .`.
+
 ## Running locally
 
 **Prerequisites:** Node 22

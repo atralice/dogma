@@ -1,0 +1,11 @@
+id: mcp-server
+surface: cli
+title: MCP Server
+what: The AppMap MCP server, `map mcp`, on stdio. It has six tools. They get the pack of a part, list the open decisions as decision cards, and propose a decision. They also check files against control, get the control of a path, and get the proof template. It reads the map on disk for each call. It writes proposals only, never an answer. Claude Code does not show UI from MCP, so the decision card is text.
+reach: Install the AppMap plugin in Claude Code, or run `map mcp` from an MCP client in the repo.
+entry:
+  - 'cli/src/mcp.ts'
+  - 'cli/src/propose.ts'
+zones: [cli]
+audiences: [agent]
+owners: [antonio]

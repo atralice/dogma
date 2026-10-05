@@ -1,0 +1,17 @@
+{
+  "description": "AppMap control hook: before an edit, ASK tells the agent to record proposals, REFUSE blocks an off-limits file.",
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Edit|Write|MultiEdit|NotebookEdit",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/cli/bin/map.mjs\" hook",
+            "timeout": 15
+          }
+        ]
+      }
+    ]
+  }
+}
