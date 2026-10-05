@@ -1,0 +1,21 @@
+uid: 21e2ea2a-9d79-4b67-95bd-6008472a6065
+id: D-40
+title: When the merge gate runs
+question:
+  type: choice
+  instructions: The merge gate fails while a decision has a proposal and no answer. When does the CI check run?
+  criteria:
+    every-push: On every push to a pull request, and on pushes to the default branch.
+    before-merge: Once, before the merge to the default branch. It runs when a person approves a pull request to the default branch, or by hand.
+scope: feature:map-gate
+answer:
+  value: before-merge
+  by: antonio
+  at: "2026-10-05"
+  why: With a check on every push, each push with a pending proposal fails. The check must run once, before the merge to main.
+  said:
+    lang: en
+    text: >-
+      I think having that job running each time we push is bad. Every push to github with a pending proposal will
+      fail. Makes no sense. This should be checked once and before merging to main.
+  recorded_by: claude
