@@ -45,7 +45,7 @@ test('db - every text column holds an id, never text from the code (spec 4d)', a
   // A new text column must be an id: a login, a branch name, a sha, a uid, a map id or a short code. Add it here only then.
   const IDS = new Set([
     'full_name', 'login', 'page', 'kind', 'ref', 'source', 'actor', 'sha', 'session', 'delivery', 'state', 'author',
-    'head_ref', 'head_sha', 'base_ref', 'action', 'id', 'subject', 'uid', 'decision_id', 'branch', 'assignee', 'run', 'code', 'name',
+    'head_ref', 'head_sha', 'base_ref', 'action', 'id', 'subject', 'uid', 'decision_id', 'branch', 'assignee', 'name',
   ]);
   const { rows } = await db.query<{ table_name: string; column_name: string }>(
     `SELECT table_name, column_name FROM information_schema.columns WHERE table_schema = 'appmap' AND data_type IN ('text', 'character varying', 'json', 'jsonb', 'ARRAY')`,
@@ -74,7 +74,6 @@ test('db - rebuild drill: PR metrics come back the same; sessions, read state, c
   const id = await repoId(db, REPO);
   await db.query(`INSERT INTO appmap.users (login) VALUES ('atralice')`);
   await db.query(`INSERT INTO appmap.visits (login, repo_id, page, last_at) VALUES ('atralice', $1, 'dashboard', now())`, [id]);
-  await db.query(`INSERT INTO appmap.notifications (login, repo_id, kind, ref, read_at) VALUES ('atralice', $1, 'answer', 'uid-1', now())`, [id]);
   await db.query(`INSERT INTO appmap.events (repo_id, source, kind, at, ticket) VALUES ($1, 'appmap', 'ticket-pick', now(), 43)`, [id]);
   await db.query(`INSERT INTO appmap.events (repo_id, source, kind, at, session) VALUES ($1, 'plugin', 'session-start', now(), 's1')`, [id]);
   const DERIVED = ['pull_requests', 'pr_subjects', 'commits', 'commit_subjects', 'reviews', 'inbox_items'];
@@ -93,11 +92,11 @@ test('db - rebuild drill: PR metrics come back the same; sessions, read state, c
 
   // The drill: delete everything and rebuild from GitHub.
   const counts = await rebuild(db, reader());
-  assert.deepEqual(counts, { [REPO]: { 'pull requests': 4, 'pull request parts': 4, commits: 2, 'secret names': 0 } });
+  assert.deepEqual(counts, { [REPO]: { 'pull requests': 4, commits: 2, 'secret names': 0 } });
   const newId = await repoId(db, REPO);
   assert.deepEqual(await pullMetrics(db, newId), before.metrics);
   assert.deepEqual(await derived(), before.derived);
-  for (const table of ['users', 'visits', 'notifications', 'events', 'audit_log']) {
+  for (const table of ['users', 'visits', 'events', 'audit_log']) {
     assert.deepEqual(await snapshot(db, table), [], `${table} starts fresh`);
   }
 });

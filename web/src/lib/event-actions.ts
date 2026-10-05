@@ -3,7 +3,7 @@
 import { requireRepoToken, requireUser } from './auth';
 import { tryDb } from './db/client';
 import { repoId } from './db/db';
-import { checkPick, isStepInCode, recordStepIn, recordTicketPick } from './db/appmap-events';
+import { checkPick, recordStepIn, recordTicketPick } from './db/appmap-events';
 
 export type RecordResult = { recorded: boolean };
 
@@ -19,11 +19,11 @@ export async function pickTickets(owner: string, repo: string, tickets: Array<{ 
 }
 
 /** "I stepped in": a step-in that no hook sees, on a ticket in progress. */
-export async function stepIn(owner: string, repo: string, ticket: number, pr: number | null, code: string | null = null): Promise<RecordResult> {
+export async function stepIn(owner: string, repo: string, ticket: number, pr: number | null): Promise<RecordResult> {
   await requireRepoToken(owner, repo);
   const { token } = await requireUser();
   const db = await tryDb();
   if (!db || !token?.login || !Number.isInteger(ticket) || ticket <= 0 || (pr !== null && (!Number.isInteger(pr) || pr <= 0))) return { recorded: false };
-  await recordStepIn(db, await repoId(db, `${owner}/${repo}`), token.login, ticket, pr, isStepInCode(code) ? code : null);
+  await recordStepIn(db, await repoId(db, `${owner}/${repo}`), token.login, ticket, pr);
   return { recorded: true };
 }
