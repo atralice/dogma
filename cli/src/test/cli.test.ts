@@ -5,7 +5,7 @@ import { tmpdir } from 'os';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import { execFileSync, spawnSync } from 'child_process';
-import { agentsBlock, ASK_STEPS, IMPORTANT_TICKET_TEXT, PROPOSAL_STEPS, decisionLine as formatDecisionLine, formatCheck, formatIndex, formatPack, upsertAgentsBlock, AGENTS_END, AGENTS_START, PROOF_END, PROOF_START } from '@appmap/core';
+import { agentsBlock, gateLines, ASK_STEPS, IMPORTANT_TICKET_TEXT, PROPOSAL_STEPS, decisionLine as formatDecisionLine, formatCheck, formatIndex, formatPack, upsertAgentsBlock, AGENTS_END, AGENTS_START, PROOF_END, PROOF_START } from '@appmap/core';
 import type { FeaturePack, Pack } from '@appmap/core';
 import { validate, pack, check, proof, writeAgentsBlock, hookDecision, decisions, doctor, decisionPrompt } from '../cli-adapter.js';
 import { VERSION } from '../version.js';
@@ -767,6 +767,32 @@ test('decisions - an open question that supersedes an answered decision fails va
   const deep = await validate(variant({ ...dec(3, { supersedes: U1 }), ...dec(4, { supersedes: uid(3) }) }));
   assert.ok(has(deep.errors, 'D-4 is an open question that replaces D-1'));
   assert.equal(deep.errors.length, 1, 'one error per chain, at its head');
+});
+
+test('gate - fails while a decision has a proposal and no answer; passes once it is answered or removed', async () => {
+  const proposed = `{ value: "yes", by: claude, at: 2026-10-05, why: It is simpler. }`;
+  const open = variant(dec(7, { proposed }));
+  const { map } = await decisions(open, null);
+  const lines = gateLines(map);
+  assert.equal(lines.length, 1);
+  assert.ok(lines[0].includes('D-7 Rule 7 is a proposal by Claude with no answer. Agos answers it'));
+  const run = (root: string) => spawnSync('node', [cliPath, 'gate'], { cwd: root, encoding: 'utf8' });
+  const failed = run(open);
+  assert.equal(failed.status, 1);
+  assert.ok(failed.stderr.includes('1 problem. The pull request cannot merge until each proposal has an answer and every map file loads.'));
+  // A decision file that does not load hides its proposal from the gate, so it fails the gate.
+  const broken = variant({ [`.map/decisions/${uid(9)}.yaml`]: 'uid: x\nproposed: [unclosed\n' });
+  assert.equal(run(broken).status, 1);
+  assert.ok(run(broken).stderr.includes(`decisions/${uid(9)}.yaml: does not load`));
+
+  // Answered with another option: the gate passes. So does an open question with no proposal (validate handles those).
+  const answered = variant(dec(7, { proposed, answer: '{ value: "no", by: agos, at: 2026-10-06 }' }));
+  assert.equal(run(answered).status, 0);
+  assert.ok(run(answered).stdout.includes('✓ No open proposals'));
+  assert.equal(run(variant(dec(7))).status, 0);
+  // Only the head of a chain counts: a proposal replaced by an answered decision is not open.
+  const replaced = variant({ ...dec(7, { proposed }), ...dec(8, { supersedes: uid(7), answer: '{ value: "yes", by: agos, at: 2026-10-06 }' }) });
+  assert.equal(run(replaced).status, 0);
 });
 
 test('proof - no contradicted decisions', async () => {

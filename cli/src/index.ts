@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
-import { agentsBlock, formatCheck, formatDecisions, formatDoctor, formatIndex, formatPack, summarizeByDir, DEFAULT_CLI, SCHEMA_VERSION } from '@appmap/core';
-import { validate, pack, check, proof, writeAgentsBlock, hookDecision, decisions, doctor, decisionPrompt } from './cli-adapter.js';
+import { agentsBlock, gateLines, formatCheck, formatDecisions, formatDoctor, formatIndex, formatPack, summarizeByDir, DEFAULT_CLI, SCHEMA_VERSION } from '@appmap/core';
+import { validate, pack, check, proof, writeAgentsBlock, hookDecision, decisions, doctor, decisionPrompt, load } from './cli-adapter.js';
 import { VERSION } from './version.js';
 
 function printHelp() {
@@ -18,6 +18,8 @@ Usage:
   map decisions [D-n] [--json]       Open questions and current answers (the head of each chain), or one decision's history
   map decisions --prompt [--for <person id>]
                                      A prompt for any agent: decide the open questions with you, one at a time
+  map gate                           The merge gate for CI: fails while a decision has a proposal and
+                                     no answer (no open proposal reaches the default branch)
   map proof [target]... [--commit <sha>]
                                      A proof bundle template for a change to these parts (none: a map-only change)
   map agents [--write] [--file <path>] [--cli <command>]
@@ -104,6 +106,15 @@ async function main() {
     } else if (command === 'decisions') {
       const { map, current, chain } = await decisions(cwd, rest[0] ?? null);
       console.log(json ? JSON.stringify(chain ?? current, null, 2) : formatDecisions(map, current, chain));
+    } else if (command === 'gate') {
+      const { map } = await load(cwd);
+      const lines = gateLines(map);
+      if (lines.length === 0) console.log('✓ No open proposals');
+      else {
+        for (const line of lines) console.error(line);
+        console.error(`✗ ${lines.length} ${lines.length === 1 ? 'problem' : 'problems'}. The pull request cannot merge until each proposal has an answer and every map file loads.`);
+      }
+      process.exit(lines.length > 0 ? 1 : 0);
     } else if (command === 'proof') {
       const commit = takeOption(rest, '--commit');
       console.log(await proof(cwd, rest, commit));

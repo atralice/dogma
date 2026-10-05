@@ -251,6 +251,30 @@ If the developer uses Claude Code, do two more things:
 
 The hook starts to work in the next Claude Code session. It does not see edits made through shell commands.
 
+Add the merge gate, for every agent tool. Agents do not stop in a critical area: they record each call as a proposal, and the person who decides answers it before the merge. This CI check makes sure that no open proposal reaches the default branch. It runs when a person submits a review (approve, comment or request changes), not on every push. Write `.github/workflows/decisions-gate.yml`:
+
+```yaml
+name: Decisions gate
+on:
+  pull_request_review:
+    types: [submitted]
+  workflow_dispatch:
+jobs:
+  open-proposals:
+    name: No open proposals
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npx -y github:atralice/appmap gate
+```
+
+- Run `map gate` now. If the map already has proposals with no answer, list them for the developer: the person who decides answers each one before the gate can pass.
+- Tell the developer: review the pull request after its last push (a comment review is enough, also from the author), then merge only when "No open proposals" passes. Make it a required check in the branch protection of the default branch: a new commit then waits for a review before it can merge.
+- A person merges every pull request. Do not turn on auto-merge, and tell the developer not to use it in this repo.
+
 ## Step 7. Connect Mission Control
 
 Mission Control is the AppMap web app, at https://web-production-c47e8.up.railway.app. It shows the map, the control record and the tool catalog. It reads `.map/` from the default branch on GitHub. Tell the developer to do these steps. You cannot do them, because they need the developer's GitHub account:
