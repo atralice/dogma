@@ -1,4 +1,4 @@
-import { controlFor, controlLine, decisionLine, pack, zoneHas, type AppMap } from '@appmap/core';
+import { controlFor, controlLine, deciderLabel, decisionLine, pack, zoneHas, type AppMap } from '@appmap/core';
 import type { Ticket, TicketContext, TicketPart } from './ticket-prompt';
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -35,7 +35,9 @@ export function ticketContext(map: AppMap, ticket: Pick<Ticket, 'title' | 'body'
     const p = pack(map, subject);
     const title = p.type === 'feature' ? p.feature.title : p.type === 'surface' ? p.surface.title : p.type === 'zone' ? p.zone.title : p.flow.title;
     const control = controlFor(map, subject);
-    parts.push({ subject, title, control: controlLine(map, control), critical: control.critical });
+    // The core line says "stop and ask" for a stakeholder part; the prompt's rule 2 replaces it.
+    const line = control.decides === 'stakeholder' ? `Critical. ${deciderLabel(map, 'stakeholder')} decides. Follow rule 2 for ASK.` : controlLine(map, control);
+    parts.push({ subject, title, control: line, critical: control.critical });
     // A surface pack holds the decisions of all its features: keep only its own and the global ones.
     for (const d of p.decisions) if (p.type !== 'surface' || d.scope === subject || d.scope === 'global') decisions[d.uid] = decisionLine(map, d);
   }

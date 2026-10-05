@@ -8,7 +8,7 @@ Before you start a task:
 1. Run `map pack` to see all parts. Find the part that the task is about. Then run `map pack <id>`.
 2. Before you change files, run `map check <file>...`.
    - REFUSE: do not change the files. Tell the developer.
-   - ASK: stop and ask the developer. The stakeholder decides this area. Continue only after the developer records the answer.
+   - ASK: stop and ask the developer. The stakeholder decides this area. Continue only after the developer records the answer. A work prompt from AppMap (the Tickets page) can give another rule for ASK. Then follow the prompt.
    - GO: continue.
 3. Read the always-ask list. If the change does one of those things, stop and ask the developer.
 

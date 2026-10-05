@@ -106,13 +106,17 @@ function contextLines(picked: readonly PickedTicket[]): string[] {
 }
 
 // Shared by both templates, so one ticket and many tickets follow the same rules.
+// An agent stops when any text it reads says "stop and ask": AGENTS.md, `map check` and `map pack` all do.
+// So rule 1 names them and replaces them. In Claude Code, the permission prompt of the AppMap hook is the only approval step;
+// other tools have no hook, so there the agent must not change an ASK file at all.
 const COMMON_RULES = [
-  'Before you change code, run `map pack <id>` for each part above and for each other part you find. Before you change files, run `map check <file>...`. REFUSE: do not change those files. ASK: do not wait. Do not change those files. Record the question (rule 3) and continue with the other work.',
-  'Do not contradict an answered decision. If the ticket needs that, do not do that part. Record a new question with `supersedes: <old uid>` (rule 3). `map validate` then fails on purpose until the person who decides answers it (D-34). Open the pull request anyway.',
-  'When you must make a call that a person owns, do not wait. Make your best call, continue, and record it: add a file in .map/decisions/ with the question, the options (also the ones you did not choose), and no answer. Set `proposed` to your call, with `by` your agent id from people in .map/appmap.yaml and `why`. A person owns the call when it contradicts a decision, touches money, deletes user data or shows it to new people, is in a critical part, or is on the always-ask list (`map pack`). Do not record small calls.',
-  'Done means: the "Done when" of the ticket is true, new behavior has a test, all tests pass, CI is green, the app runs, and the map shows each feature that you added, changed or deprecated (`map validate` passes). Exception: a question from rule 2 makes `map validate` and CI fail on purpose. Then all other checks pass, and the pull request waits for the person who decides. Do not remove the question to make CI pass.',
+  'Work to the end without stopping. Do not use plan mode, do not end your turn with a question or an offer, and do not wait for answers. For this work, these rules replace "stop and ask" in AGENTS.md, `map pack` and `map check`.',
+  'Run `map pack <id>` for each part above and for each other part you find. Before you change files, run `map check <file>...`. REFUSE: do not change the file. ASK (a critical part): if you are Claude Code and .claude/settings.json has the AppMap hook (`map.mjs hook`), do all other work first, then make the ASK edits together near the end. The hook shows a permission prompt for each one, and that prompt is the approval. In any other tool, or if the developer denies an edit, do not change that file: record the question (rule 4) and finish the rest.',
+  'Do not contradict an answered decision. If the ticket needs that, do not do that part. Record a new question with `supersedes: <old uid>` (rule 4). `map validate` then fails on purpose until the person who decides answers it (D-34). Open the pull request anyway.',
+  'When you must make a call that a person owns, make your best call, continue, and record it: add a file in .map/decisions/ with the question, the options (also the ones you did not choose), and no answer. Set `proposed` to your call, with `by` your agent id from people in .map/appmap.yaml and `why`. A person owns the call when it contradicts a decision, touches money, deletes user data or shows it to new people, is in a critical part, or is on the always-ask list (`map pack`). Do not record implementation details, calls the ticket already makes, or follow-up work: write those in the pull request.',
+  'Done means: the "Done when" of the ticket is true, new behavior has a test, all tests pass, CI is green, the app runs, and the map shows each feature that you added, changed or deprecated (`map validate` passes). Exception: a question from rule 3 makes `map validate` and CI fail on purpose. Then all other checks pass, and the pull request waits for the person who decides. Do not remove the question to make CI pass.',
   'In the pull request description, write what changed, how to test it, the proof bundle from `map proof <part>...` (attach screenshots with `gh pr create --attach`), and the decisions that you recorded, with the critical ones first. If proof is missing, say so and say why.',
-  'Do not merge. The developer reviews each recorded decision, answers it (your call or another one, with a reason), and merges.',
+  'At the end, write one short report: the pull requests in merge order, what is not done and why, and the recorded decisions, critical first. Do not merge. The developer answers each decision and merges.',
 ];
 
 const numbered = (rules: readonly string[]) => rules.map((r, i) => `${i + 1}. ${r}`);
@@ -121,15 +125,15 @@ function involvedLines(important: readonly PickedTicket[], all: number): string[
   if (important.length === 0) return [];
   return [
     '',
-    `The developer wants to be involved in ${important.map(p => `#${p.ticket.number}`).join(', ')}. For these tickets:`,
-    '1. Before you write code, write a short plan: the approach, the decisions that you expect to make, and the questions that you have. Then stop and wait for the developer to approve the plan.',
-    '2. Before a call that a person owns (rule 3), or on ASK from `map check`, stop and ask the developer. Do not continue on your best call.',
+    `The developer wants to be involved in ${important.map(p => `#${p.ticket.number}`).join(', ')}. For these tickets, rules 1 and 4 change:`,
+    '1. Before you write code, ask the developer one question with AskUserQuestion, not plan mode: your approach, the calls a person owns that you expect, and the critical files that you expect to change. After the answer, continue.',
+    '2. Before a call that a person owns, ask the developer with AskUserQuestion. Do not continue on your best call.',
     '3. Show progress early: after the first step that works, open a draft pull request with screenshots.',
-    ...(important.length < all ? ['For the other tickets, follow the rules above and do not wait.'] : []),
+    ...(important.length < all ? ['For the other tickets, do not wait.'] : []),
   ];
 }
 
-/** One ticket gets template A; two or more get template B, stacked in the order given. */
+/** One ticket gets template A; two or more get template B: stacked branches and pull requests, in the order given. */
 export function buildTicketPrompt(repo: string, picked: readonly PickedTicket[]): string {
   if (picked.length === 0) return '';
   const important = picked.filter(p => p.important);
@@ -148,16 +152,16 @@ export function buildTicketPrompt(repo: string, picked: readonly PickedTicket[])
       '',
       'Rules:',
       ...numbered([
-        ...COMMON_RULES.slice(0, 3),
+        ...COMMON_RULES.slice(0, 4),
         `Work on a new branch from the default branch. Open one pull request that says "Closes #${ticket.number}".`,
-        ...COMMON_RULES.slice(3),
+        ...COMMON_RULES.slice(4),
       ]),
       ...involvedLines(important, 1),
     ].join('\n');
   }
 
   return [
-    `Complete these ${picked.length} tickets in ${repo} as one piece of work. Do not stop until each ticket is done, each branch works, and CI is green on each pull request.`,
+    `Complete these ${picked.length} tickets in ${repo} as one stack of pull requests. Do not stop until each ticket is done, each branch works, and CI is green on each pull request.`,
     '',
     'Tickets, in merge order:',
     ...picked.flatMap(({ ticket }, i) => ['', `${i + 1}. #${ticket.number}: ${ticket.url}`, body(ticket)]),
@@ -168,14 +172,12 @@ export function buildTicketPrompt(repo: string, picked: readonly PickedTicket[])
     '',
     'Rules for each ticket:',
     ...numbered([
-      ...COMMON_RULES.slice(0, 3),
-      'Make one branch for each ticket. Ticket 1 starts from the default branch. Each next ticket starts from the branch before it. Each branch must merge into the default branch alone, in the order above, and the app must work on each branch.',
-      'Open one pull request for each ticket, to the default branch. Each says "Closes #N" and names the pull request that must merge first.',
-      `Make the branch feature/tickets-${picked.map(p => p.ticket.number).join('-')} that merges all the ticket branches, and open a draft pull request for it. It is only for tests of all the tickets together, for example in a preview environment. Do not merge it.`,
-      'If a change to one ticket has an effect on a later ticket, update the later branches so that they still work.',
-      ...COMMON_RULES.slice(3, 5),
-      'In the description of the feature pull request, write the tickets in order with links, how to test all of them together, and all the decisions that you recorded, with the critical ones first, each with a link to its ticket.',
-      COMMON_RULES[5].replace('and merges.', 'and merges the ticket pull requests in order.'),
+      ...COMMON_RULES.slice(0, 4),
+      'Stack the work: one branch for each ticket. Ticket 1 starts from the default branch. Each next ticket starts from the branch before it. The app must work and all tests must pass on each branch.',
+      'Open one pull request for each ticket, with "Closes #N". Ticket 1 targets the default branch. Each next pull request targets the branch before it (`gh pr create --base <that branch>`), so that it shows only its own ticket. Do not make a branch or pull request that combines the tickets: the last pull request has all of them, and its preview tests them together.',
+      'If a change on one branch has an effect on a later ticket, merge it into each later branch, in order, and push.',
+      'In each stacked pull request, write "Stacked on #<number>. Merge it first." and the steps for after it merges: `gh pr edit <this number> --base <default branch>`, then merge `origin/<default branch>` into this branch, resolve the conflicts (this branch already has the final code of the earlier ticket; keep other changes from the default branch), run the tests, and push. Do not rebase or force-push: the merge keeps the conflict fixes on this branch.',
+      ...COMMON_RULES.slice(4),
     ]),
     ...involvedLines(important, picked.length),
   ].join('\n');
