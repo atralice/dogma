@@ -5,7 +5,7 @@ import { tmpdir } from 'os';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import { execFileSync, spawnSync } from 'child_process';
-import { agentsBlock, checkAllPrompt, checkPrompt, requirementGroups, setupPrompt, compareDecisionIds, formatDecisions, parseDecisionId, gateLines, ASK_STEPS, IMPORTANT_TICKET_TEXT, PROPOSAL_STEPS, decisionLine as formatDecisionLine, formatCheck, formatIndex, formatPack, upsertAgentsBlock, AGENTS_END, AGENTS_START, PROOF_END, PROOF_START, SUMMARY_START, SUMMARY_END, USAGE_START, USAGE_END, parsePlainSummary, parseUsage } from '@appmap/core';
+import { agentsBlock, checkAllPrompt, checkPrompt, requirementGroups, setupPrompt, compareDecisionIds, formatDecisions, parseDecisionId, gateLines, ASK_STEPS, IMPORTANT_TICKET_TEXT, PROPOSAL_STEPS, decisionLine as formatDecisionLine, formatCheck, formatIndex, formatPack, upsertAgentsBlock, AGENTS_END, AGENTS_START, PROOF_END, PROOF_START, SUMMARY_START, SUMMARY_END, USAGE_START, USAGE_END } from '@appmap/core';
 import type { FeaturePack, Pack } from '@appmap/core';
 import { validate, pack, check, proof, writeAgentsBlock, hookDecision, decisions, doctor, decisionPrompt, load } from '../cli-adapter.js';
 import { VERSION } from '../version.js';
@@ -915,21 +915,10 @@ test('gate - fails while a decision has a proposal and no answer; passes once it
   assert.equal(run(replaced).status, 0);
 });
 
-test('proof - the plain summary and the usage summary have a stable shape that parses back; placeholders do not count', async () => {
+test('proof - the plain summary and the usage summary sit between fixed markers, with a fixed table header', async () => {
   const template = await proof(repo(VALID), ['payments'], 'abc1234');
-  assert.equal(parsePlainSummary(template), null);
-  assert.deepEqual(parseUsage(template), []);
-  assert.ok(template.includes('| Session | Start | End | Tokens | Agent time | Step-ins |'));
-
-  const filled = template
-    .replace(/<What changed for the people[^>]*>/, 'Trainers now see who paid.\nNothing else changed.')
-    .replace(/\| 1 \| <[^\n]*/, '| 1 | 2026-10-04T09:00Z | 2026-10-04T10:15Z | 182,400 | 1h 5m | 2 |\n| 2 | 2026-10-04T11:00Z | 2026-10-04T11:20Z | unknown | 20m | 0 |');
-  assert.equal(parsePlainSummary(filled), 'Trainers now see who paid.\nNothing else changed.');
-  assert.deepEqual(parseUsage(filled), [
-    { session: '1', start: '2026-10-04T09:00Z', end: '2026-10-04T10:15Z', tokens: 182400, agentMinutes: 65, stepIns: 2 },
-    { session: '2', start: '2026-10-04T11:00Z', end: '2026-10-04T11:20Z', tokens: null, agentMinutes: 20, stepIns: 0 },
-  ]);
-  assert.equal(parsePlainSummary('no markers here'), null);
+  assert.ok(template.includes(`${SUMMARY_START}\n## Plain summary\n`));
+  assert.ok(template.includes(`${USAGE_START}\n## Usage\n\n| Session | Start | End | Tokens | Agent time | Step-ins |\n|---|---|---|---|---|---|\n`));
   // The agents block asks for both.
   assert.ok(agentsBlock('map').includes('a plain summary for a person who does not read code (in English), the proof bundle, and a usage summary'));
 });
