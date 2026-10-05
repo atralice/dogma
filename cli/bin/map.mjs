@@ -5410,14 +5410,13 @@ function contradictionLine(map2) {
     return "**Contradicted decisions:** none";
   return `**Contradicted decisions:** ${list.map((c) => `${c.open.id} replaces ${c.answered.id} (${c.answered.title}) and is open. ${c.decider} accepts it (answers ${c.open.id}) or rejects the change.`).join(" ")} \`map validate\` fails until then.`;
 }
-var refused = (d, value) => (d.refused ?? []).some((r) => String(r.value) === String(value));
 function openProposals(map2) {
   const log = reduceMapDecisions(map2);
-  return map2.decisions.filter(({ data: d }) => d.proposed && !d.answer && !refused(d, d.proposed.value) && !log.supersededBy.has(d.uid)).map(({ file, data: d }) => ({ file, decision: d, decider: personName(map2, assigneeFor(map2, d)) }));
+  return map2.decisions.filter(({ data: d }) => d.proposed && !d.answer && !log.supersededBy.has(d.uid)).map(({ file, data: d }) => ({ file, decision: d, decider: personName(map2, assigneeFor(map2, d)) }));
 }
 function gateLines(map2) {
-  const broken = map2.errors.filter((e) => e.fatal).map((e) => `${e.file}: does not load (${e.error.split("\n")[0]}). The gate cannot read the decisions in it. Fix it, then run \`map validate\`.`);
-  return [...broken, ...openProposals(map2).map(({ file, decision: d, decider }) => `${file}: ${d.id} ${d.title} is a proposal by ${personName(map2, d.proposed.by)} with no answer. ${decider} answers it (the proposed option or another one), or refuses the proposed option (refused, with the reason). After a refusal, the agent changes the code to match the answer.`)];
+  const broken = map2.errors.filter((e) => e.fatal).map((e) => `${e.file}: does not load (${e.error.split("\n")[0]}). The gate cannot check a map that does not load. Fix it, then run \`map validate\`.`);
+  return [...broken, ...openProposals(map2).map(({ file, decision: d, decider }) => `${file}: ${d.id} ${d.title} is a proposal by ${personName(map2, d.proposed.by)} with no answer. ${decider} answers it: the proposed option, or another one. To refuse the proposed option, add it to refused with the reason and answer with another option; the agent then changes the code to match the answer.`)];
 }
 
 // ../packages/core/dist/doctor.js
