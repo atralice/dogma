@@ -251,7 +251,7 @@ If the developer uses Claude Code, do two more things:
 
 The hook starts to work in the next Claude Code session. It does not see edits made through shell commands.
 
-Add the merge gate, for every agent tool. Agents do not stop in a critical area: they record each call as a proposal, and the person who decides answers it before the merge. This CI check makes sure that no open proposal reaches the default branch. It runs once, when a person approves a pull request to the default branch, not on every push. Write `.github/workflows/decisions-gate.yml`:
+Add the merge gate, for every agent tool. Agents do not stop in a critical area: they record each call as a proposal, and the person who decides answers it before the merge. This CI check makes sure that no open proposal reaches the default branch. It runs when a person reviews (approves) a pull request to the default branch, not on every push. Write `.github/workflows/decisions-gate.yml`:
 
 ```yaml
 name: Decisions gate
@@ -264,7 +264,7 @@ jobs:
     name: No open proposals
     if: >-
       github.event_name == 'workflow_dispatch' ||
-      (github.event.review.state == 'approved' && github.event.pull_request.base.ref == github.event.repository.default_branch)
+      github.event.pull_request.base.ref == github.event.repository.default_branch
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
