@@ -3,6 +3,7 @@
 import { agentsBlock, gateLines, formatCheck, formatDecisions, formatDoctor, formatIndex, formatPack, summarizeByDir, DEFAULT_CLI, SCHEMA_VERSION } from '@appmap/core';
 import { validate, pack, check, proof, writeAgentsBlock, hookDecision, decisions, doctor, decisionPrompt, load } from './cli-adapter.js';
 import { VERSION } from './version.js';
+import { serve } from './mcp.js';
 
 function printHelp() {
   console.log(`
@@ -24,6 +25,8 @@ Usage:
                                      A proof bundle template for a change to these parts (none: a map-only change)
   map agents [--write] [--file <path>] [--cli <command>]
                                      The AppMap block for AGENTS.md or CLAUDE.md
+  map mcp                            The AppMap MCP server for agent plugins, on stdio: pack, waiting
+                                     decisions, propose a decision, check files, control, proof template
   map hook                           Claude Code PreToolUse hook: reads the hook JSON on stdin,
                                      tells the agent to record proposals (ASK) or blocks the edit
                                      (REFUSE); warns when the map does not load
@@ -123,6 +126,8 @@ async function main() {
       const cli = takeOption(rest, '--cli') ?? DEFAULT_CLI;
       if (takeFlag(rest, '--write')) console.log(`✓ AppMap block written to ${await writeAgentsBlock(cwd, file, cli)}`);
       else console.log(agentsBlock(cli));
+    } else if (command === 'mcp') {
+      await serve(cwd);
     } else if (command === 'hook') {
       let stdin = '';
       for await (const chunk of process.stdin) stdin += chunk;
