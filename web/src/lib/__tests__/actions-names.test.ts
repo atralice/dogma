@@ -54,3 +54,32 @@ test('names - stored by name in the database, and a rebuild reads them again', a
   await rebuild(db, new FakeGitHub({ actions: [] }), ['atralice/appmap']);
   assert.notEqual((await importedNames(db, await repoId(db, 'atralice/appmap'))).importedAt, null);
 });
+
+test('names - the App reader reads every page of secrets and variables, and keeps names only', async () => {
+  const { generateKeyPairSync } = await import('crypto');
+  const { privateKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
+  process.env.GITHUB_AUTH_MODE = 'app';
+  process.env.GITHUB_APP_ID = '1';
+  process.env.GITHUB_APP_PRIVATE_KEY = privateKey.export({ type: 'pkcs8', format: 'pem' }).toString();
+  const realFetch = globalThis.fetch;
+  const page = (url: string, body: unknown, next?: string) =>
+    new Response(JSON.stringify(body), { status: 200, headers: { 'content-type': 'application/json', ...(next && { link: `<https://api.github.com${next}>; rel="next"` }) } });
+  globalThis.fetch = (async (input: string) => {
+    const url = String(input).replace('https://api.github.com', '');
+    if (url.endsWith('/installation')) return page(url, { id: 7 });
+    if (url.includes('/access_tokens')) return page(url, { token: 't' });
+    if (url.startsWith('/repos/a/b/actions/secrets')) return page(url, { secrets: [{ name: 'S1' }] });
+    if (url.includes('/actions/variables') && !url.includes('page=2')) return page(url, { variables: Array.from({ length: 30 }, (_, i) => ({ name: `V${i}`, value: VALUE })) }, '/repos/a/b/actions/variables?per_page=100&page=2');
+    if (url.includes('/actions/variables')) return page(url, { variables: [{ name: 'V30', value: VALUE }] });
+    return new Response('{}', { status: 404 });
+  }) as typeof fetch;
+  try {
+    const { appReader } = await import('../db/github-reader');
+    const names = await appReader().actionsNames('a/b');
+    assert.equal(names.length, 32);
+    assert.deepEqual(names.at(-1), { name: 'V30', kind: 'variable' });
+    assert.ok(!JSON.stringify(names).includes(VALUE));
+  } finally {
+    globalThis.fetch = realFetch;
+  }
+});

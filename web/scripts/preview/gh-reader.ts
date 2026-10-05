@@ -47,7 +47,9 @@ export function ghReader(fullName: string, mapAt: (sha: string) => Promise<AppMa
       return (api(`repos/${fullName}/commits/${sha}`).files ?? []).map((f: any) => f.filename);
     },
     async actionsNames() {
-      return actionsNamesFrom(api(`repos/${fullName}/actions/secrets?per_page=100`), api(`repos/${fullName}/actions/variables?per_page=30`));
+      // `--slurp` gives every page; a variables page holds at most 30 names.
+      const pages = (path: string, key: string) => api(path, true).flatMap((page: any) => page[key] ?? []);
+      return actionsNamesFrom({ secrets: pages(`repos/${fullName}/actions/secrets?per_page=100`, 'secrets') }, { variables: pages(`repos/${fullName}/actions/variables?per_page=30`, 'variables') });
     },
     async defaultCommits(_, since): Promise<CommitInfo[]> {
       const branch = api(`repos/${fullName}`).default_branch;
