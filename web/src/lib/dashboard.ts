@@ -3,6 +3,7 @@ import type { ChangeRef } from './db/sync';
 import type { BranchDecisions } from './branch-inbox';
 import type { DecisionView } from './glance';
 import type { WaitingItem } from './waiting';
+import { rejectionPrompt, type PullApproval } from './pull-approvals';
 
 // The developer dashboard (spec 5h, 6c): Needs you and What changed, in the app only (no email, no Slack). Text comes
 // from GitHub when the page shows it: each pull request's plain summary from its description, written by the agent that
@@ -92,11 +93,14 @@ export interface NeedsYou {
   main: DecisionView[];
   /** Pull requests that wait for this person's review (the developer only). */
   reviews: WaitingItem[];
+  /** Pull requests that change a part this person decides as the stakeholder, and wait for her approval in AppMap. */
+  approvals: PullApproval[];
   /** For the developer: answers given in AppMap that wait to go to the agent ("Agos answered D-43-1, send to your agent"). */
   handoffs: Handoff[];
 }
 
 export interface Handoff {
+  kind: 'answers' | 'rejection';
   pr: number;
   url: string;
   branch: string;
@@ -111,6 +115,7 @@ export function buildNeedsYou(
   main: readonly DecisionView[],
   reviews: readonly WaitingItem[],
   developerId?: string,
+  approvals: readonly PullApproval[] = [],
 ): NeedsYou {
   const mine = (d: DecisionView) => !!personId && d.assignee?.id === personId;
   // An answer that AppMap posted no longer waits on the person: it waits on the agent.
@@ -123,15 +128,24 @@ export function buildNeedsYou(
     personId && personId === developerId
       ? (inbox ?? []).flatMap((g) =>
           g.afterReview
-            ? [{ pr: g.pr, url: g.url, branch: g.branch, prompt: g.afterReview, lines: g.decisions.flatMap((d) => (d.posted ? [`${d.posted.name} answered ${d.id}`] : [])) }]
+            ? [{ kind: 'answers' as const, pr: g.pr, url: g.url, branch: g.branch, prompt: g.afterReview, lines: g.decisions.flatMap((d) => (d.posted ? [`${d.posted.name} answered ${d.id}`] : [])) }]
             : [],
         )
       : [];
+  // A rejection waits on the developer's agent: it changes the code from her reason.
+  if (personId && personId === developerId) {
+    for (const a of approvals.filter((x) => x.state === 'rejected')) {
+      const repo = a.url.split('/').slice(3, 5).join('/');
+      handoffs.push({ kind: 'rejection', pr: a.pr, url: a.url, branch: a.branch, prompt: rejectionPrompt(repo, a), lines: [`${a.stakeholderName} rejected the decision part: "${a.latest?.why ?? ''}"`] });
+    }
+  }
+  const mineToApprove = approvals.filter((a) => !!personId && a.stakeholder === personId && (a.state === 'missing' || a.state === 'stale'));
   return {
-    count: branches.reduce((n, g) => n + g.decisions.length, 0) + onMain.length + prs.length + handoffs.length,
+    count: branches.reduce((n, g) => n + g.decisions.length, 0) + onMain.length + prs.length + handoffs.length + mineToApprove.length,
     branches,
     main: onMain,
     reviews: prs,
+    approvals: mineToApprove,
     handoffs,
   };
 }

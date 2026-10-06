@@ -44,6 +44,12 @@ export function appReader(): GitHubReader {
     async pullReviews(fullName, number) {
       return githubAll<ReviewInfo>(`${path(fullName)}/pulls/${number}/reviews`, await token(fullName), 'Failed to read reviews');
     },
+    async compareFiles(fullName, base, head) {
+      const res = await github(`${path(fullName)}/compare/${encodeURIComponent(base)}...${encodeURIComponent(head)}`, await token(fullName));
+      if (res.status === 404) return null;
+      const { files } = await json<{ files?: Array<{ filename: string; previous_filename?: string }> }>(res, 'Failed to compare commits');
+      return (files ?? []).flatMap((f) => (f.previous_filename ? [f.filename, f.previous_filename] : [f.filename]));
+    },
     async mapAt(fullName, sha) {
       const [owner, repo] = split(fullName);
       return maps(`${fullName}@${sha}`, 10 * MINUTE, async () => loadMap(new GitHubFS({ owner, repo, ref: sha, token: await token(fullName) }), '.map'));
