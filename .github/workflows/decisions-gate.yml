@@ -3,9 +3,9 @@
 # A push with an open proposal is normal work in progress. Review after the last push: a new commit has no gate result
 # until someone reviews it. Make "No open proposals" a required check, so a new commit waits for a review.
 # Every review runs it, on any base branch: a skipped run would count as a pass.
-# On a review, it also needs the stakeholder's approval when the pull request changes a part that she decides (D-92-1):
-# AppMap posts her approval as a review by its GitHub App, and that review runs this check again. Set the repo variable
-# APPMAP_APP_LOGIN to the App's login (`<app slug>[bot]`), or her approvals in AppMap do not count.
+# On a review, it also fails when the pull request changes a part that the stakeholder decides and has no decision that
+# she decides (D-96-2): her answers to those decisions are her approval. The checkout is the merge commit, so its first
+# parent is the base branch: `--base HEAD^1` reads her parts from the base map and the changes from git. No token needed.
 # "Run workflow" (workflow_dispatch) checks a branch, but GitHub does not link that run to the pull request, so it does
 # not satisfy the required check. To unblock a pull request, review it.
 name: Decisions gate
@@ -15,25 +15,19 @@ on:
     types: [submitted]
   workflow_dispatch:
 
-permissions:
-  contents: read
-  pull-requests: read
-
 jobs:
   open-proposals:
     name: No open proposals
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
 
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
 
       # The committed bundle needs no install. Client repos run `npx -y github:atralice/appmap gate` (D-7).
-      - name: Every proposal has an answer, and the stakeholder approved her parts
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-          APPMAP_APP_LOGIN: ${{ vars.APPMAP_APP_LOGIN }}
-          PR: ${{ github.event.pull_request.number }}
-        run: node cli/bin/map.mjs gate ${PR:+--pr "$PR"}
+      - name: Every proposal has an answer, and changes in the stakeholder's parts have her decisions
+        run: node cli/bin/map.mjs gate ${{ github.event_name == 'pull_request_review' && '--base HEAD^1' || '' }}

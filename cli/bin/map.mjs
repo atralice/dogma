@@ -1888,10 +1888,10 @@ function requireException() {
     }
     return message2 + " " + where;
   }
-  function YAMLException2(reason2, mark) {
+  function YAMLException2(reason, mark) {
     Error.call(this);
     this.name = "YAMLException";
-    this.reason = reason2;
+    this.reason = reason;
     this.mark = mark;
     this.message = formatError(this, false);
     if (Error.captureStackTrace) {
@@ -5222,9 +5222,6 @@ function labelsFor(map2, feature, key) {
   const labels = (key === "appears_in" ? map2.config.apps : map2.config.audiences) ?? [];
   return ids.map((id) => labels.find((l) => l.id === id)).filter((l) => l !== void 0);
 }
-function personByGithub(map2, login) {
-  return login ? map2.config.people?.find((p) => p.github?.toLowerCase() === login.toLowerCase()) : void 0;
-}
 function personName(map2, id) {
   return person(map2, id)?.name ?? id ?? "nobody";
 }
@@ -6468,36 +6465,8 @@ function proofTemplate(map2, targets, commit) {
 }
 
 // ../packages/core/dist/approvals.js
-var MARKER = /<!-- appmap:approval v1 (\{.*?\}) -->/gs;
-var sameLogin = (a, b) => !!a && !!b && a.toLowerCase() === b.toLowerCase();
-function parseApprovals(base2, reviews, appLogin) {
-  const stakeholder = base2.control.stakeholder;
-  if (!stakeholder)
-    return [];
-  const onePerson = stakeholder === base2.control.developer;
-  const out = [];
-  const ordered = [...reviews].sort((a, b) => (a.submitted_at ?? "").localeCompare(b.submitted_at ?? ""));
-  for (const r of ordered) {
-    if (r.user?.type === "Bot" && sameLogin(r.user.login, appLogin)) {
-      for (const m of (r.body ?? "").matchAll(MARKER)) {
-        try {
-          const a = JSON.parse(m[1]);
-          const valid = a.by === stakeholder && typeof a.sha === "string" && typeof a.at === "string" && (a.verdict === "approved" || a.verdict === "rejected");
-          if (valid)
-            out.push(a);
-        } catch {
-        }
-      }
-    } else if (onePerson && r.commit_id && personByGithub(base2, r.user?.login ?? void 0)?.id === stakeholder) {
-      if (!["APPROVED", "COMMENTED", "CHANGES_REQUESTED"].includes(r.state ?? ""))
-        continue;
-      const rejected = r.state === "CHANGES_REQUESTED";
-      const why = r.body?.trim() || void 0;
-      out.push({ by: stakeholder, at: (r.submitted_at ?? "").slice(0, 10), sha: r.commit_id, verdict: rejected ? "rejected" : "approved", ...why && { why } });
-    }
-  }
-  return out;
-}
+var CONTROL_FILE = ".map/control.yaml";
+var RANK2 = { developer: 0, stakeholder: 1, "off-limits": 2 };
 function stakeholderDecides(base2, d, trustAssignee) {
   const { stakeholder } = base2.control;
   if (!stakeholder)
@@ -6529,7 +6498,6 @@ function stakeholderDecisions(base2, head) {
   const removed = [...before.values()].filter((d) => !after.has(d.uid) && stakeholderDecides(base2, d, true));
   return { changed, removed };
 }
-var RANK2 = { developer: 0, stakeholder: 1, "off-limits": 2 };
 function weakenedControl(base2, head) {
   const headRank = /* @__PURE__ */ new Map();
   for (const m of head.control.critical ?? [])
@@ -6539,63 +6507,26 @@ function weakenedControl(base2, head) {
   const settings = head.control.stakeholder !== base2.control.stakeholder || (base2.control.always_ask ?? []).some((i) => !headAsk.has(JSON.stringify(i)));
   return { subjects: [...subjects].sort(), settings };
 }
-var CONTROL_FILE = ".map/control.yaml";
-async function approvalStatus(input) {
-  const { base: base2, head, files, headSha } = input;
-  const stakeholder = base2.control.stakeholder;
+function approvalLines(base2, head, files) {
+  const { stakeholder, developer } = base2.control;
+  if (!stakeholder || stakeholder === developer)
+    return [];
   const weakened = files.includes(CONTROL_FILE) ? weakenedControl(base2, head) : { subjects: [], settings: false };
   const subjects = [.../* @__PURE__ */ new Set([...stakeholderSubjects(base2, files), ...weakened.subjects])].sort();
-  const { changed: decisions2, removed } = stakeholderDecisions(base2, head);
-  const status = { stakeholder, subjects, decisions: decisions2, removed, controlChanged: weakened.settings };
-  if (!stakeholder || subjects.length === 0 && decisions2.length === 0 && removed.length === 0 && !weakened.settings)
-    return { ...status, state: "not-needed" };
-  const latest = parseApprovals(base2, input.reviews, input.appLogin).at(-1);
-  if (!latest)
-    return { ...status, state: "missing" };
-  if (latest.verdict === "rejected") {
-    return latest.sha === headSha ? { ...status, latest, state: "rejected" } : { ...status, latest, state: "stale", staleReason: "rejected", changedSince: [] };
-  }
-  if (latest.sha === headSha)
-    return { ...status, latest, state: "approved" };
-  const later = input.changedFrom ? await input.changedFrom(latest.sha) : null;
-  if (later === null)
-    return { ...status, latest, state: "stale", staleReason: "gone", changedSince: [] };
-  const laterControl = later.includes(CONTROL_FILE) ? weakened : { subjects: [], settings: false };
-  const changedSince = [.../* @__PURE__ */ new Set([...stakeholderSubjects(base2, later), ...laterControl.subjects])].sort();
-  return changedSince.length || laterControl.settings ? { ...status, latest, state: "stale", staleReason: "changed", changedSince } : { ...status, latest, state: "approved" };
-}
-function subjectTitles(map2, subjects) {
-  return subjects.map((s) => subjectTitle(map2, s)).join(", ");
-}
-var reason = (why) => why ? /[.!?]$/.test(why.trim()) ? why.trim() : `${why.trim()}.` : "No reason given.";
-function approvalLines(base2, s) {
-  const name = personName(base2, s.stakeholder);
+  const { changed, removed } = stakeholderDecisions(base2, head);
+  const name = personName(base2, stakeholder);
+  const lines = changed.filter((d) => d.answer && d.answer.by !== stakeholder).map((d) => `${d.id} ${d.title} has an answer by ${personName(base2, d.answer.by)}, but ${name} decides it. Only ${name} answers it, in AppMap.`);
+  if (changed.length > 0 || subjects.length === 0 && removed.length === 0 && !weakened.settings)
+    return lines;
   const what = [
-    s.subjects.length ? `changes ${subjectTitles(base2, s.subjects)}` : "",
-    s.decisions.length ? `has ${s.decisions.map((d) => d.id).join(", ")}` : "",
-    s.removed.length ? `removes ${s.removed.map((d) => d.id).join(", ")}` : "",
-    s.controlChanged ? `changes who decides what` : ""
+    subjects.length ? `changes ${subjects.map((s) => subjectTitle(base2, s)).join(", ")}` : "",
+    removed.length ? `removes ${removed.map((d) => d.id).join(", ")}` : "",
+    weakened.settings ? "changes who decides what" : ""
   ].filter(Boolean).join(" and ");
-  const where = s.stakeholder && s.stakeholder === base2.control.developer ? "with a review of this pull request" : "in AppMap";
-  switch (s.state) {
-    case "not-needed":
-    case "approved":
-      return [];
-    case "missing":
-      return [`This pull request ${what}. ${name} approves the decision part ${where}.`];
-    case "rejected":
-      return [`${name} rejected this pull request on ${s.latest.at}: ${reason(s.latest.why)} The agent changes the code from the reason, then ${name} approves ${where}.`];
-    case "stale": {
-      const at = s.latest.sha.slice(0, 7);
-      if (s.staleReason === "rejected")
-        return [`${name} rejected commit ${at}: ${reason(s.latest.why)} New commits are here. ${name} looks again and approves ${where}.`];
-      if (s.staleReason === "changed") {
-        const changes = s.changedSince?.length ? subjectTitles(base2, s.changedSince) : "who decides what";
-        return [`Commits after ${name} approved (at ${at}) change ${changes}. ${name} approves again ${where}.`];
-      }
-      return [`${name} approved commit ${at}, but the commits after it cannot be read in full, or it is not in this pull request any more. ${name} approves again ${where}.`];
-    }
-  }
+  return [
+    ...lines,
+    `This pull request ${what}, which ${name} decides, but it has no decision that ${name} decides. Record each call in her parts as a proposal (map check gives the steps). ${name} answers it in AppMap.`
+  ];
 }
 
 // src/cli-adapter.ts
@@ -6712,8 +6643,8 @@ async function hookDecision(input, options = {}) {
   if (verdict === "go") return null;
   const areas = files[0].control.marks.map((m) => m.subject).join(", ");
   if (verdict === "refuse") {
-    const reason2 = `AppMap: ${rel} is in an off-limits area (${areas}). Agents do not change it. Tell the developer.`;
-    return { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: reason2 } };
+    const reason = `AppMap: ${rel} is in an off-limits area (${areas}). Agents do not change it. Tell the developer.`;
+    return { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: reason } };
   }
   const area = `${rel} is in a critical area (${areas}). ${deciderLabel(map2, "stakeholder")} decides it.`;
   return {
@@ -7085,86 +7016,6 @@ async function runUsageHook(p, kindOverride, companion = () => null, harness = D
   await sendUsage(buildUsageEvent(kind, place, p, git(root, "branch", "--show-current"), transcript, /* @__PURE__ */ new Date(), harness), target);
 }
 
-// src/approval-gate.ts
-import { execFileSync as execFileSync3 } from "child_process";
-var GitFS = class {
-  constructor(root, rev) {
-    this.root = root;
-    this.rev = rev;
-  }
-  root;
-  rev;
-  git(...args) {
-    return execFileSync3("git", ["-C", this.root, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], maxBuffer: 64 * 1024 * 1024 });
-  }
-  async readFile(path) {
-    try {
-      return this.git("show", `${this.rev}:${path}`);
-    } catch {
-      return null;
-    }
-  }
-  async exists(path) {
-    try {
-      this.git("cat-file", "-e", `${this.rev}:${path}`);
-      return true;
-    } catch {
-      return false;
-    }
-  }
-  async readDir(path) {
-    try {
-      return this.git("ls-tree", "--name-only", this.rev, `${path.replace(/\/$/, "")}/`).split("\n").filter(Boolean).map((p) => p.split("/").pop());
-    } catch {
-      return [];
-    }
-  }
-};
-async function loadBaseMap(root, baseRef) {
-  execFileSync3("git", ["-C", root, "fetch", "--no-tags", "--depth=1", "origin", baseRef], { stdio: "ignore" });
-  return loadMap(new GitFS(root, "FETCH_HEAD"), ".map");
-}
-var COMPARE_LIMIT = 300;
-async function get(env, path) {
-  const res = await (env.fetch ?? fetch)(`${env.api ?? "https://api.github.com"}/repos/${env.repo}${path}`, {
-    headers: { Authorization: `Bearer ${env.token}`, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" }
-  });
-  if (res.status === 404) return { status: 404, data: null };
-  if (!res.ok) throw new Error(`GitHub ${path}: ${res.status}`);
-  return { status: res.status, data: await res.json() };
-}
-async function all(env, path) {
-  const out = [];
-  for (let page = 1; ; page++) {
-    const { data } = await get(env, `${path}${path.includes("?") ? "&" : "?"}per_page=100&page=${page}`);
-    out.push(...data ?? []);
-    if (!data || data.length < 100) return out;
-  }
-}
-async function pullApprovalLines(root, head, pr, env, appLogin, base2) {
-  const { data: pull } = await get(env, `/pulls/${pr}`);
-  if (!pull) throw new Error(`No pull request #${pr} in ${env.repo}.`);
-  const [files, reviews, baseMap] = await Promise.all([
-    all(env, `/pulls/${pr}/files`),
-    all(env, `/pulls/${pr}/reviews`),
-    base2 ?? loadBaseMap(root, pull.base.ref)
-  ]);
-  const status = await approvalStatus({
-    base: baseMap,
-    head,
-    files: files.flatMap((f) => [f.filename, ...f.previous_filename ? [f.previous_filename] : []]),
-    headSha: pull.head.sha,
-    reviews,
-    appLogin,
-    changedFrom: async (sha2) => {
-      const { data } = await get(env, `/compare/${sha2}...${pull.head.sha}`);
-      if (!data || (data.files ?? []).length >= COMPARE_LIMIT) return null;
-      return (data.files ?? []).flatMap((f) => [f.filename, ...f.previous_filename ? [f.previous_filename] : []]);
-    }
-  });
-  return approvalLines(baseMap, status);
-}
-
 // src/connect.ts
 import { createServer } from "http";
 import { createHash as createHash3, randomBytes, randomInt, timingSafeEqual } from "crypto";
@@ -7423,6 +7274,46 @@ function runningCompanion(root, home = join5(homedir(), ".appmap")) {
   }
 }
 
+// src/git-fs.ts
+import { execFileSync as execFileSync3 } from "child_process";
+var GitFS = class {
+  constructor(root, rev) {
+    this.root = root;
+    this.rev = rev;
+  }
+  root;
+  rev;
+  git(...args) {
+    return execFileSync3("git", ["-C", this.root, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], maxBuffer: 64 * 1024 * 1024 });
+  }
+  async readFile(path) {
+    try {
+      return this.git("show", `${this.rev}:${path}`);
+    } catch {
+      return null;
+    }
+  }
+  async exists(path) {
+    try {
+      this.git("cat-file", "-e", `${this.rev}:${path}`);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  async readDir(path) {
+    try {
+      return this.git("ls-tree", "--name-only", this.rev, `${path.replace(/\/$/, "")}/`).split("\n").filter(Boolean).map((p) => p.split("/").pop());
+    } catch {
+      return [];
+    }
+  }
+};
+function changedFiles(root, rev) {
+  const out = execFileSync3("git", ["-C", root, "diff", "--name-only", "--no-renames", rev, "HEAD"], { encoding: "utf8" });
+  return out.split("\n").filter(Boolean);
+}
+
 // src/index.ts
 function printHelp() {
   console.log(`
@@ -7438,10 +7329,10 @@ Usage:
   map decisions [D-n] [--json]       Open questions and current answers (the head of each chain), or one decision's history
   map decisions --prompt [--for <person id>]
                                      A prompt for any agent: decide the open questions with you, one at a time
-  map gate [--pr <n>]                The merge gate for CI: fails while a decision has a proposal and
-                                     no answer (no open proposal reaches the default branch). With --pr,
-                                     also fails until the stakeholder approved the parts that she decides
-                                     (reads GITHUB_TOKEN, GITHUB_REPOSITORY and APPMAP_APP_LOGIN)
+  map gate [--base <rev>]            The merge gate for CI: fails while a decision has a proposal and
+                                     no answer (no open proposal reaches the default branch). With --base,
+                                     also fails when the changes since <rev> touch the stakeholder's parts
+                                     and have no decision that she decides
   map proof [target]... [--commit <sha>]
                                      A proof bundle template for a change to these parts (none: a map-only change)
   map agents [--write] [--file <path>] [--cli <command>]
@@ -7529,21 +7420,14 @@ async function main() {
       const { map: map2, current, chain } = await decisions(cwd, rest[0] ?? null);
       console.log(json3 ? JSON.stringify(chain ?? current, null, 2) : formatDecisions(map2, current, chain));
     } else if (command === "gate") {
-      const pr = takeOption(rest, "--pr");
+      const baseRev = takeOption(rest, "--base");
       const { map: map2, root } = await load2(cwd);
       const lines = gateLines(map2);
-      if (pr) {
-        const token = process.env.GITHUB_TOKEN;
-        const repo = process.env.GITHUB_REPOSITORY;
-        if (!token || !repo) throw new Error("map gate --pr needs GITHUB_TOKEN and GITHUB_REPOSITORY (owner/repo).");
-        if (!process.env.APPMAP_APP_LOGIN) console.error("Note: APPMAP_APP_LOGIN is not set, so approvals given in AppMap do not count. Set it to the login of the AppMap GitHub App.");
-        lines.push(...await pullApprovalLines(root, map2, Number(pr), { token, repo, api: process.env.GITHUB_API_URL }, process.env.APPMAP_APP_LOGIN));
-      }
-      if (lines.length === 0) console.log(pr ? "\u2713 No open proposals, and every approval is in" : "\u2713 No open proposals");
+      if (baseRev) lines.push(...approvalLines(await loadMap(new GitFS(root, baseRev), ".map"), map2, changedFiles(root, baseRev)));
+      if (lines.length === 0) console.log("\u2713 No open proposals");
       else {
         for (const line of lines) console.error(line);
-        const approval = pr ? ", and the stakeholder approved the parts that she decides" : "";
-        console.error(`\u2717 ${lines.length} ${lines.length === 1 ? "problem" : "problems"}. The pull request cannot merge until each proposal has an answer${pr ? "," : " and"} every map file loads${approval}.`);
+        console.error(`\u2717 ${lines.length} ${lines.length === 1 ? "problem" : "problems"}. The pull request cannot merge until each proposal has an answer${baseRev ? ", each change in the parts of the stakeholder has a decision that she decides," : ""} and every map file loads.`);
       }
       process.exit(lines.length > 0 ? 1 : 0);
     } else if (command === "proof") {

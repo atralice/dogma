@@ -15,8 +15,6 @@ import { buildFlowView, buildRoleView, type FlowView, type RoleView } from '@/li
 import { buildControlView, buildDecisionsView, buildFeatureView, buildGlance, type FeatureView } from '@/lib/glance';
 import { activityDays, ACTIVITY_WEEKS, buildGlanceHistory, HISTORY_POINTS, treeFS, type ActivityDay, type GlanceHistory, type MapSnapshot } from '@/lib/glance-history';
 import { ticketContext } from '@/lib/ticket-context';
-import { buildPullApprovals, type PullApproval } from '@/lib/pull-approvals';
-import type { PullReview } from '@appmap/core';
 import { buildE2EDashboard, buildE2ETabView, type E2ETabView } from '@/lib/e2e-dashboard';
 import { pullsByIssue, type Ticket, type TicketPull } from '@/lib/ticket-prompt';
 import { formatPack, pack, validate } from '@appmap/core';
@@ -253,16 +251,7 @@ async function main() {
     const d = await loadMeasureData(db, await repoId(db, `${owner}/${repo}`), map.decisions.reduce((n, x) => n + (x.data.refused?.length ?? 0), 0));
     measure = buildMeasurement({ ...d, firstEventAt: d.pulls.map((p) => p.createdAt).sort()[0] ?? null });
   }
-  // The stakeholder's approvals: the map on disk stands in for the base map, and the reviews come through `gh`.
-  let approvals: PullApproval[] = [];
-  if (open) {
-    try {
-      const reader = ghReader(`${owner}/${repo}`, (sha) => mapAtSha(sha, map), syncLimit);
-      const reviews = Object.fromEntries(await Promise.all(open.map(async (p) => [p.number, (await reader.pullReviews(`${owner}/${repo}`, p.number)) as unknown as PullReview[]] as const)));
-      approvals = await buildPullApprovals(`${owner}/${repo}`, map, open, reviews, process.env.APPMAP_APP_LOGIN);
-    } catch {}
-  }
-  const dashboard = { needsYou: buildNeedsYou(person?.id, inbox, decisionsView.all, waiting?.items ?? [], map.control.developer, approvals), whatChanged };
+  const dashboard = { needsYou: buildNeedsYou(person?.id, inbox, decisionsView.all, waiting?.items ?? [], map.control.developer), whatChanged };
   const warnings = (({ errors, warnings }) => [...errors, ...warnings])(validate(map));
   const branch = branchArg ? await branchView(branchArg, map, `${owner}/${repo}`) : undefined;
   const data = JSON.stringify({

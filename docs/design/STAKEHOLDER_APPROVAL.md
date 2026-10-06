@@ -1,6 +1,6 @@
 # Design: the stakeholder's approval on a pull request
 
-**Status:** accepted (ticket #92). The build is ticket #96. Sign-in for people not on GitHub is #93.
+**Status:** replaced in part by D-96-2 and D-96-3 (2026-10-07): her answers to the decisions on the branch are her approval. There is no App review, no `APPMAP_APP_LOGIN` and no rule for new commits. The gate fails when a pull request changes her parts and has no decision that she decides. Sections 1 to 4 below are history. Was: accepted (ticket #92). The build is ticket #96. Sign-in for people not on GitHub is #93.
 **Spec:** 6b, 7 (approval and merge model, open question 1), 14.7. Product requirements are in the spec; this file is the technical design.
 **Decisions:** D-92-1 (how the merge waits for her: the gate reads her review) and D-92-2 (her approval holds until her parts change). Antonio answered both on 2026-10-06.
 

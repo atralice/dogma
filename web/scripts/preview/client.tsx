@@ -81,7 +81,6 @@ const activity = Promise.resolve(data.activity);
 const previewEvents = { pick: async () => ({ recorded: false }), stepIn: async () => ({ recorded: false }) };
 // The preview has no GitHub App: an answer cannot be posted from here.
 const answerOnBranch = async () => ({ ok: false as const, error: 'The local preview cannot post answers. Open the web app to answer.' });
-const approveOnBranch = async () => ({ ok: false as const, error: 'The local preview cannot post approvals. Open the web app to approve.' });
 
 const e2eTab = data.e2eTabs[page.slice(1)];
 const flow = data.flows[page.slice(1)];
@@ -99,7 +98,7 @@ const body =
   : page === '/measure' ? <MeasureView m={data.measure} />
   : page === '/control/e2e' ? <E2EDashboardView {...props} e2e={data.e2e} />
   : page === '/control' ? <ControlView {...props} control={data.control} actor={data.actor} today={today} names={data.names ?? undefined} />
-  : <GlanceView {...props} glance={data.glance} history={history} activity={activity} waiting={data.waiting ? Promise.resolve(data.waiting) : undefined} dashboard={Promise.resolve(data.dashboard)} answer={answerOnBranch} approve={approveOnBranch} />;
+  : <GlanceView {...props} glance={data.glance} history={history} activity={activity} waiting={data.waiting ? Promise.resolve(data.waiting) : undefined} dashboard={Promise.resolve(data.dashboard)} answer={answerOnBranch} />;
 
 // The theme toggle keeps its cookie here too, as in the app.
 const theme = parseTheme(document.cookie.match(new RegExp(`(?:^|; )${THEME_COOKIE}=([^;]*)`))?.[1]);

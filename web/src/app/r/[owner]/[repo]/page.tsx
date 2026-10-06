@@ -11,8 +11,6 @@ import { loadWaitingStrip } from '@/lib/waiting-service';
 import { loadBranchInbox } from '@/lib/inbox-service';
 import { loadDashboard } from '@/lib/dashboard-service';
 import { answerOnBranch } from '@/lib/answer-actions';
-import { approveOnBranch } from '@/lib/approval-actions';
-import { loadPullApprovals } from '@/lib/approvals-service';
 
 export default async function RepoPage({ params }: { params: Promise<{ owner: string; repo: string }> }) {
   const { owner, repo } = await params;
@@ -30,13 +28,12 @@ export default async function RepoPage({ params }: { params: Promise<{ owner: st
   const { token: user } = await requireUser();
   const waiting = withTimeout(loadWaitingStrip(owner, repo, map, user?.login), 8000, null);
   const inbox = loadBranchInbox(owner, repo);
-  const approvals = loadPullApprovals(owner, repo);
-  const dashboard = withTimeout(loadDashboard(owner, repo, token, map, user?.login, inbox, waiting, approvals), 10000, null);
+  const dashboard = withTimeout(loadDashboard(owner, repo, token, map, user?.login, inbox, waiting), 10000, null);
 
   return (
     <div>
       <RepoHeader owner={owner} repo={repo} config={map.config} branch={branchView} />
-      <GlanceView owner={owner} repo={repo} glance={glance} history={history} activity={activity} waiting={waiting} dashboard={dashboard} answer={answerOnBranch} approve={approveOnBranch} />
+      <GlanceView owner={owner} repo={repo} glance={glance} history={history} activity={activity} waiting={waiting} dashboard={dashboard} answer={answerOnBranch} />
     </div>
   );
 }
