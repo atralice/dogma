@@ -29,7 +29,7 @@ options:
     example: The pull request shows the check "Stakeholder approval" as pending until Agos approves in AppMap.
     reverse: { cost: some-work, why: "Remove the required check and the code that posts it." }
   gate-reads-reviews:
-    gain: One required check, which is already there. The rule is in core. No server and no database are necessary to merge.
+    gain: One required check, which is already there. The rule is in core. No server and no database are necessary to merge. Her review in AppMap should start the gate by itself. Verify this in ticket 96, because no review from the app has started the gate yet.
     cost: map gate reads GitHub, not only files. The workflow needs read access to pull requests and the name of the app.
     when: Pick it when the repo already runs the merge gate on GitHub.
     example: The check "No open proposals" fails with "This pull request changes Sign In. Agos approves the decision part in AppMap." After she approves, it passes.

@@ -21,7 +21,8 @@ The spec asks two questions in one: **how her approval is recorded**, and **how 
 
 - **Answers in AppMap (#83).** When a person answers a decision in AppMap, the AppMap GitHub App posts a `COMMENT` review on the pull request. The review has a line for people and a marker for machines: `<!-- appmap:answer v1 {...} -->`. AppMap reads answers back only from reviews by its own App (`type: Bot`, the App's login), so nobody else can forge one. See `web/src/lib/answers.ts`.
 - **The merge gate (#72, D-72-1, D-72-2).** `.github/workflows/decisions-gate.yml` runs `map gate` when a person submits a review. Its check, "No open proposals", is the only rule on `main`. A new commit has no gate result until someone reviews it.
-- **No GitHub approvals.** The developer opens every pull request with `gh`, under their own login. GitHub does not let an author approve their own pull request. On AppMap, pull requests merge with a `COMMENT` review or no review, and `main` has no "required approvals" rule. In practice, the developer's approval is their review plus their merge.
+- **No GitHub approvals.** The developer opens every pull request with `gh`, under their own login. GitHub does not let an author approve their own pull request. `main` has no "required approvals" rule. On AppMap, pull requests merge with a `COMMENT` review or no review.
+- **Admins can skip the gate.** The branch protection of `main` does not apply to administrators (`enforce_admins: false`). #124 and #127 merged with no gate run. So today the developer's approval is their merge, and a gate result is advice for an admin.
 - **Who decides what (`checkFiles`, `controlFor`, `assigneeFor` in core).** The core already says, for a list of files, which parts they touch and who decides each one. The proof template prints it as "Critical: yes. <stakeholder> approves from this proof."
 
 ## 1. How her approval is recorded (the given)
@@ -31,7 +32,7 @@ The same way as an answer. When she approves or rejects in AppMap, the App posts
 ```
 **Agos approved the decision part of this pull request** in AppMap.
 Parts: Sign In, Billing page
-<!-- appmap:approval v1 {"by":"agos","at":"2026-10-12T14:03:00Z","sha":"<head sha>","verdict":"approved"} -->
+<!-- appmap:approval v1 {"by":"agos","at":"2026-10-12","sha":"<head sha>","verdict":"approved"} -->
 ```
 
 A rejection has `"verdict":"rejected"` and `"why":"<her reason, in her words>"`.
@@ -47,9 +48,11 @@ A rejection has `"verdict":"rejected"` and `"why":"<her reason, in her words>"`.
 |---|---|---|---|
 | **A. App approves** | The App posts an `APPROVE` review (or `REQUEST_CHANGES` to reject). `main` requires one approval. | GitHub shows a green "approved" for her. | The developer cannot approve their own pull request, so "required approvals" would block every pull request that has no stakeholder. It is not known if GitHub counts an App's approval toward required approvals: this needs a test. An approval from "AppMap" looks like a code approval, but it is only the decision part. |
 | **B. App check run** | On each push, AppMap works out if the pull request needs her, and posts a check run "Stakeholder approval" on the head commit: pending, passed or failed. `main` requires the check. | A push blocks again at once. Works with no workflow. | The App needs `checks: write`. The logic lives in the web app and depends on webhooks. If AppMap is down or misses a webhook, every pull request waits. A rebuild must post the checks again. |
-| **C. The gate reads her review** | `map gate` in CI also reads the reviews of the pull request. If the changes touch a part she decides, the gate needs a valid AppMap approval from her (section 3). `main` already requires the check. | One required check, which exists. Her review in AppMap is a submitted review, so it starts the gate by itself (D-72-2). The rule lives in core, next to the proposal rule (as D-35 does for contradictions). It needs no AppMap server and no database: it reads only git and GitHub. No new App permission. | `map gate` reads GitHub, not only files. The workflow needs `pull-requests: read` and the pull request number, and client repos need the App's login. A new commit has no result until someone reviews it (as today). |
+| **C. The gate reads her review** | `map gate` in CI also reads the reviews of the pull request. If the changes touch a part she decides, the gate needs a valid AppMap approval from her (section 3). `main` already requires the check. | One required check, which exists. Her review in AppMap is a submitted review, so it should start the gate by itself (D-72-2). GitHub says that events from an App's token start workflows, but no AppMap review has run the gate yet: verify in #96. The rule lives in core, next to the proposal rule (as D-35 does for contradictions). It needs no AppMap server and no database: it reads only git and GitHub. No new App permission. | `map gate` reads GitHub, not only files. The workflow needs `pull-requests: read` and the pull request number, and client repos need the App's login. A new commit has no result until someone reviews it (as today). |
 
 **Recommendation: C.** It keeps one gate, one place for the rule, and no new moving part. A and B both need AppMap to be up for every pull request. A also breaks on self-authored pull requests.
+
+**Rollout condition.** Any option stops a merge only when the rule applies to administrators too. Before the Phase 2 exit test, turn on "Do not allow bypassing the above settings" (`enforce_admins`) on `main`. This is a repo setting for the developer, not code. Until then, the gate tells the developer what is missing, and the developer chooses.
 
 **The merge is never triggered.** The developer merges, as today. No pull request merges by itself (5b). Her approval removes the block; it does not merge.
 
@@ -60,7 +63,7 @@ With C, `map gate` gets the base map, the head map, the changed files and the re
 1. **Open proposals** (today, D-72-1). No change.
 2. **Does the pull request need her?** Yes when either is true:
    - `checkFiles(baseMap, changedFiles)` finds a file in a part that the stakeholder decides. **The base map decides**, not the head map: a pull request that edits `.map/control.yaml` cannot remove her from its own approval. Taking back and handing off (#95) take effect after their own pull request merges.
-   - The branch has a decision that she decides (an always-ask hit, or a call in her part). Her answer to it already blocks the merge through rule 1. Rule 2 adds that she also approves the pull request as a whole.
+   - The branch has a decision that she decides (an always-ask hit, or a call in her part). Her answer to it already blocks the merge through rule 1. Rule 2 adds that she also approves the pull request as a whole. She does both on one screen (#96): AppMap posts her answers and her approval in one review, so she acts once.
 3. **Her latest verdict.** Only reviews from the App's login count, with an `appmap:approval` marker whose `by` is the stakeholder of the base map. The latest one wins.
    - None: fail. "This pull request changes Sign In. Agos approves the decision part in AppMap."
    - Rejected: fail, with her reason.
@@ -76,7 +79,7 @@ The usual case: she answers a decision, and the after-review prompt makes the ag
 | Option | Rule | For | Against |
 |---|---|---|---|
 | **Per commit** | An approval holds for its `sha` only. | Simple. She approved exactly the code that merges. | She approves again after every push, also after the agent writes her own answer. |
-| **Until her parts change** | An approval holds while the commits after `sha` change no file in a part that she decides (`checkFiles` on the compare from `sha` to head). | She approves once. Technical fixes and decision files do not bring the pull request back to her. | One more GitHub call (compare). A change in her part after her approval needs her again, which is correct, but she must see why. |
+| **Until her parts change** | An approval holds while the commits after `sha` change no file in a part that she decides (`checkFiles` of the base map on the files that the compare from `sha` to head changed). | She approves once. Technical fixes and decision files do not bring the pull request back to her. | One more GitHub call (compare). A change in her part after her approval needs her again, which is correct, but she must see why. |
 
 **Recommendation: until her parts change.** Her job is the decision part (7). The spec says that the developer approves the technical part. A push that does not touch her parts does not change what she approved.
 
