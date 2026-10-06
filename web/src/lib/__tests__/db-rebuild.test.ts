@@ -46,9 +46,10 @@ test('db - every text column holds an id, never text from the code (spec 4d)', a
   const IDS = new Set([
     'full_name', 'login', 'page', 'kind', 'ref', 'source', 'actor', 'sha', 'session', 'delivery', 'state', 'author',
     'head_ref', 'head_sha', 'base_ref', 'action', 'id', 'subject', 'name', 'machine', 'requirement', 'status',
+    'harness', 'repo', 'folder',
   ]);
   const { rows } = await db.query<{ table_name: string; column_name: string }>(
-    `SELECT table_name, column_name FROM information_schema.columns WHERE table_schema = 'appmap' AND data_type IN ('text', 'character varying', 'json', 'jsonb', 'ARRAY')`,
+    `SELECT table_name, column_name FROM information_schema.columns WHERE table_schema IN ('appmap', 'appmap_usage') AND data_type IN ('text', 'character varying', 'json', 'jsonb', 'ARRAY')`,
   );
   const bad = rows.filter((r) => !IDS.has(r.column_name) && !(r.table_name === 'pull_requests' && r.column_name === 'closes'));
   assert.deepEqual(bad, []);
@@ -75,7 +76,6 @@ test('db - rebuild drill: PR metrics come back the same; sessions, read state, c
   await db.query(`INSERT INTO appmap.users (login) VALUES ('atralice')`);
   await db.query(`INSERT INTO appmap.visits (login, repo_id, page, last_at) VALUES ('atralice', $1, 'dashboard', now())`, [id]);
   await db.query(`INSERT INTO appmap.events (repo_id, source, kind, at, ticket) VALUES ($1, 'appmap', 'ticket-pick', now(), 43)`, [id]);
-  await db.query(`INSERT INTO appmap.events (repo_id, source, kind, at, session) VALUES ($1, 'plugin', 'session-start', now(), 's1')`, [id]);
   await db.query(`INSERT INTO appmap.local_checks (repo_id, machine, requirement, status, checked_at) VALUES ($1, 'abc123abc123', 'node', 'present', now())`, [id]);
   const DERIVED = ['pull_requests', 'pr_subjects', 'commits', 'commit_subjects', 'reviews'];
   const derived = async () => Object.fromEntries(await Promise.all(DERIVED.map(async (t) => [t, (await snapshot(db, t)).map(({ repo_id, ...r }) => r)])));

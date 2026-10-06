@@ -6839,6 +6839,19 @@ import { execFileSync as execFileSync2 } from "child_process";
 import { existsSync as existsSync3, readFileSync as readFileSync3 } from "fs";
 import { join as join3 } from "path";
 var USAGE_KINDS = ["session-start", "session-end", "stop", "permission-ask", "control-ask", "control-refuse"];
+var DEFAULT_HARNESS = "claude-code";
+var HARNESS_ID = /^[a-z0-9][a-z0-9-]{0,31}$/;
+function hookPayload(raw) {
+  const pick = (snake, camel) => typeof raw[snake] === "string" ? raw[snake] : typeof raw[camel] === "string" ? raw[camel] : void 0;
+  return {
+    hook_event_name: pick("hook_event_name", "hookEventName"),
+    session_id: pick("session_id", "sessionId"),
+    transcript_path: pick("transcript_path", "transcriptPath"),
+    cwd: pick("cwd", "cwd"),
+    notification_type: pick("notification_type", "notificationType"),
+    message: pick("message", "message")
+  };
+}
 function transcriptUsage(jsonl) {
   const byMessage = /* @__PURE__ */ new Map();
   let first = Infinity;
@@ -6871,21 +6884,22 @@ function usageKind(p) {
   return KIND[name] ?? null;
 }
 var sessionHash = (id) => createHash("sha256").update(`appmap:${id}`).digest("hex").slice(0, 32);
+var folderHash = (path) => createHash("sha256").update(`appmap-folder:${path}`).digest("hex").slice(0, 32);
 function branchTicket(branch) {
   const m = branch?.match(/(?:^|\/)(\d+)-/);
   return m ? Number(m[1]) : void 0;
 }
-function buildUsageEvent(kind, repo, p, branch, transcript, now = /* @__PURE__ */ new Date()) {
-  const usage = transcript !== null && kind !== "session-start" && kind !== "permission-ask" ? transcriptUsage(transcript) : null;
+function buildUsageEvent(kind, place, p, branch, transcript, now = /* @__PURE__ */ new Date(), harness = DEFAULT_HARNESS) {
+  const usage = transcript !== null && harness === DEFAULT_HARNESS && kind !== "session-start" && kind !== "permission-ask" ? transcriptUsage(transcript) : null;
   const ticket = branchTicket(branch);
   return {
     kind,
-    repo: repo.toLowerCase(),
+    ..."repo" in place ? { repo: place.repo.toLowerCase() } : { folder: place.folder },
     session: sessionHash(p.session_id ?? "unknown"),
     at: now.toISOString(),
     ...ticket !== void 0 && { ticket },
     ...usage && { tokens: usage.tokens, ms: usage.ms },
-    harness: "claude-code"
+    harness
   };
 }
 function usageTarget(env = process.env) {
@@ -6919,7 +6933,7 @@ function repoName(root) {
   if (fromMap) return fromMap;
   return git(root, "remote", "get-url", "origin")?.match(/github\.com[:/]([\w.-]+\/[\w.-]+?)(?:\.git)?$/)?.[1];
 }
-async function runUsageHook(p, kindOverride, companion = () => null) {
+async function runUsageHook(p, kindOverride, companion = () => null, harness = DEFAULT_HARNESS) {
   const kind = kindOverride ?? usageKind(p);
   if (!kind) return;
   const cwd = p.cwd ?? process.cwd();
@@ -6928,13 +6942,13 @@ async function runUsageHook(p, kindOverride, companion = () => null) {
   const target = local ? { url: `http://127.0.0.1:${local.port}/usage`, token: "" } : usageTarget();
   if (!target) return;
   const repo = repoName(root);
-  if (!repo) return;
   let transcript = null;
   try {
     if (p.transcript_path && existsSync3(p.transcript_path)) transcript = readFileSync3(p.transcript_path, "utf-8");
   } catch {
   }
-  await sendUsage(buildUsageEvent(kind, repo, p, git(root, "branch", "--show-current"), transcript), target);
+  const place = repo ? { repo } : { folder: folderHash(root) };
+  await sendUsage(buildUsageEvent(kind, place, p, git(root, "branch", "--show-current"), transcript, /* @__PURE__ */ new Date(), harness), target);
 }
 
 // src/connect.ts
@@ -7096,8 +7110,10 @@ async function startCompanion(o) {
       const fromPage = req.headers.origin !== void 0;
       if (url.pathname === "/usage" && req.method === "POST" && !fromPage) {
         const e = await readBody(req, 4096);
-        if (!USAGE_KINDS.includes(e?.kind) || typeof e?.repo !== "string" || typeof e?.session !== "string") return json2(res, 400, { error: "Bad event." });
-        const event = { kind: e.kind, repo: e.repo, session: e.session, at: String(e.at), harness: "claude-code", ...Number.isSafeInteger(e.ticket) && { ticket: e.ticket }, ...Number.isSafeInteger(e.tokens) && { tokens: e.tokens }, ...Number.isSafeInteger(e.ms) && { ms: e.ms } };
+        const place = typeof e?.repo === "string" ? { repo: e.repo } : typeof e?.folder === "string" ? { folder: e.folder } : null;
+        if (!USAGE_KINDS.includes(e?.kind) || !place || typeof e?.session !== "string") return json2(res, 400, { error: "Bad event." });
+        const harness = typeof e.harness === "string" && HARNESS_ID.test(e.harness) ? e.harness : DEFAULT_HARNESS;
+        const event = { kind: e.kind, ...place, session: e.session, at: String(e.at), harness, ...Number.isSafeInteger(e.ticket) && { ticket: e.ticket }, ...Number.isSafeInteger(e.tokens) && { tokens: e.tokens }, ...Number.isSafeInteger(e.ms) && { ms: e.ms } };
         pending.push(event);
         if (pending.length > 1e3) pending.shift();
         const target = usageTarget();
@@ -7219,8 +7235,9 @@ Usage:
   map connect [--origin <url>] [--port <n>]
                                      The local companion: hand prompts to Claude Code and run the local
                                      checks of the setup requirements for AppMap (never values)
-  map usage                          Claude Code hook: sends one usage event (session, permission ask,
-                                     tokens, agent time) to APPMAP_URL. Counts and times only
+  map usage [--harness <id>]         Agent hook: sends one usage event (session, permission ask,
+                                     tokens, agent time) to APPMAP_URL. Counts and times only.
+                                     The harness is claude-code unless --harness names another
   map hook [--plugin]                Claude Code PreToolUse hook: reads the hook JSON on stdin,
                                      tells the agent to record proposals (ASK) or blocks the edit
                                      (REFUSE); warns when the map does not load
@@ -7329,7 +7346,8 @@ async function main() {
       try {
         let stdin = "";
         for await (const chunk of process.stdin) stdin += chunk;
-        await runUsageHook(JSON.parse(stdin || "{}"), void 0, runningCompanion);
+        const harness = takeOption(rest, "--harness") ?? DEFAULT_HARNESS;
+        if (HARNESS_ID.test(harness)) await runUsageHook(hookPayload(JSON.parse(stdin || "{}")), void 0, runningCompanion, harness);
       } catch {
       }
       process.exit(0);

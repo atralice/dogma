@@ -1,6 +1,6 @@
 {
   "name": "appmap",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "AppMap for Claude Code: the onboarding and work skills, the control hook, and an MCP server that reads the map and writes proposals only. Optional: plain files stay the source of truth.",
   "author": {
     "name": "Antonio Tralice"

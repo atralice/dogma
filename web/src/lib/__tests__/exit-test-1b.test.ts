@@ -106,7 +106,7 @@ test('exit test 1b - 3. Data is collected: after two weeks of picks, sessions an
     const ticket = 300 + n;
     await recordTicketPick(db, id, 'atralice', [{ number: ticket, important: n % 3 === 0 }], day(n, 8));
     for (const [kind, h, tokens] of [['session-start', 9, null], ['session-end', 11, 50_000 + n]] as const) {
-      await recordUsage(db, id, checkUsage({ kind, repo: REPO, session: `${n}`.padStart(8, '0'), at: day(n, h).toISOString(), ticket, tokens }, day(n, h)) as any);
+      await recordUsage(db, checkUsage({ kind, repo: REPO, session: `${n}`.padStart(8, '0'), at: day(n, h).toISOString(), ticket, tokens }, day(n, h)) as any);
     }
     await handleWebhook(db, new FakeGitHub({ firstCommits: { [ticket]: day(n, 10).toISOString() } }), 'pull_request', `m${n}`, {
       repository,

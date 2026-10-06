@@ -1,9 +1,9 @@
 import { PGlite } from '@electric-sql/pglite';
 import type { Db } from '../db/db';
-import { migrate } from '../db/migrations';
+import { migrate, MIGRATIONS, type Migration } from '../db/migrations';
 
 /** A real Postgres in this process, empty and migrated: the tests need no database server. */
-export async function testDb(): Promise<Db & { pg: PGlite }> {
+export async function testDb(migrations: readonly Migration[] = MIGRATIONS): Promise<Db & { pg: PGlite }> {
   const pg = new PGlite();
   const db = {
     pg,
@@ -12,6 +12,6 @@ export async function testDb(): Promise<Db & { pg: PGlite }> {
       await pg.exec(sql);
     },
   };
-  await migrate(db);
+  await migrate(db, migrations);
   return db;
 }

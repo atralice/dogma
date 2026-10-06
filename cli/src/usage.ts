@@ -5,7 +5,8 @@ import { join } from 'path';
 
 // Usage events from the agent harness (spec 5f, 5i): the plugin's hooks run `map usage`, which sends one event to
 // AppMap. Counts and times only: never prompts, code, file contents, paths or secret values. A failure never stops the
-// agent: `map usage` always exits 0 and prints nothing.
+// agent: `map usage` always exits 0 and prints nothing. Every session counts, also outside a GitHub repo. Claude Code
+// is the default harness; another harness runs `map usage --harness <id>` from its own hooks.
 
 export const USAGE_KINDS = ['session-start', 'session-end', 'stop', 'permission-ask', 'control-ask', 'control-refuse'] as const;
 export type UsageKind = (typeof USAGE_KINDS)[number];
@@ -13,8 +14,10 @@ export type UsageKind = (typeof USAGE_KINDS)[number];
 /** What AppMap receives. Every field is an id, a count or a time. */
 export interface UsageEvent {
   kind: UsageKind;
-  /** owner/repo */
-  repo: string;
+  /** owner/repo. Not set outside a GitHub repo: `folder` is set then. */
+  repo?: string;
+  /** A hash of the folder, when there is no repo: it groups the sessions of one folder without its path. */
+  folder?: string;
   /** A hash of the harness's session id: it groups the events of one session. */
   session: string;
   at: string;
@@ -24,10 +27,15 @@ export interface UsageEvent {
   tokens?: number;
   /** Agent time so far in the session: from the first to the last message of the transcript. */
   ms?: number;
-  harness: 'claude-code';
+  /** The agent harness: `claude-code`, `codex`, `grok-build`... */
+  harness: string;
 }
 
-/** The part of a Claude Code hook payload that `map usage` reads. */
+export const DEFAULT_HARNESS = 'claude-code';
+/** A harness id: lower case letters, digits and hyphens. */
+export const HARNESS_ID = /^[a-z0-9][a-z0-9-]{0,31}$/;
+
+/** The part of a hook payload that `map usage` reads, in Claude Code's names. */
 export interface HookPayload {
   hook_event_name?: string;
   session_id?: string;
@@ -35,6 +43,19 @@ export interface HookPayload {
   cwd?: string;
   notification_type?: string;
   message?: string;
+}
+
+/** A hook payload in Claude Code's names. Some harnesses send the same fields in camelCase (Grok Build: `sessionId`). */
+export function hookPayload(raw: Record<string, unknown>): HookPayload {
+  const pick = (snake: string, camel: string) => (typeof raw[snake] === 'string' ? raw[snake] : typeof raw[camel] === 'string' ? raw[camel] : undefined) as string | undefined;
+  return {
+    hook_event_name: pick('hook_event_name', 'hookEventName'),
+    session_id: pick('session_id', 'sessionId'),
+    transcript_path: pick('transcript_path', 'transcriptPath'),
+    cwd: pick('cwd', 'cwd'),
+    notification_type: pick('notification_type', 'notificationType'),
+    message: pick('message', 'message'),
+  };
 }
 
 /** Tokens and agent time from a Claude Code transcript (JSONL). Each message counts once, with its last usage. */
@@ -74,6 +95,7 @@ export function usageKind(p: HookPayload): UsageKind | null {
 }
 
 export const sessionHash = (id: string) => createHash('sha256').update(`appmap:${id}`).digest('hex').slice(0, 32);
+export const folderHash = (path: string) => createHash('sha256').update(`appmap-folder:${path}`).digest('hex').slice(0, 32);
 
 /** The ticket number in a branch name: `claude/43-ticket-prompt` or `43-fix` is 43. */
 export function branchTicket(branch: string | undefined): number | undefined {
@@ -81,17 +103,21 @@ export function branchTicket(branch: string | undefined): number | undefined {
   return m ? Number(m[1]) : undefined;
 }
 
-export function buildUsageEvent(kind: UsageKind, repo: string, p: HookPayload, branch: string | undefined, transcript: string | null, now: Date = new Date()): UsageEvent {
-  const usage = transcript !== null && kind !== 'session-start' && kind !== 'permission-ask' ? transcriptUsage(transcript) : null;
+/** Where a session runs: its repo, or else a hash of its folder. */
+export type Place = { repo: string } | { folder: string };
+
+/** One event. Tokens and agent time come from the transcript, which only Claude Code's format gives today. */
+export function buildUsageEvent(kind: UsageKind, place: Place, p: HookPayload, branch: string | undefined, transcript: string | null, now: Date = new Date(), harness: string = DEFAULT_HARNESS): UsageEvent {
+  const usage = transcript !== null && harness === DEFAULT_HARNESS && kind !== 'session-start' && kind !== 'permission-ask' ? transcriptUsage(transcript) : null;
   const ticket = branchTicket(branch);
   return {
     kind,
-    repo: repo.toLowerCase(),
+    ...('repo' in place ? { repo: place.repo.toLowerCase() } : { folder: place.folder }),
     session: sessionHash(p.session_id ?? 'unknown'),
     at: now.toISOString(),
     ...(ticket !== undefined && { ticket }),
     ...(usage && { tokens: usage.tokens, ms: usage.ms }),
-    harness: 'claude-code',
+    harness,
   };
 }
 
@@ -137,7 +163,7 @@ export function repoName(root: string): string | undefined {
  * `map usage`: one hook payload in, one event out to AppMap. When `map connect` runs for the repo, the event goes
  * through it (spec 5j), and the companion sends it on.
  */
-export async function runUsageHook(p: HookPayload, kindOverride?: UsageKind, companion: (root: string) => { port: number } | null = () => null): Promise<void> {
+export async function runUsageHook(p: HookPayload, kindOverride?: UsageKind, companion: (root: string) => { port: number } | null = () => null, harness: string = DEFAULT_HARNESS): Promise<void> {
   const kind = kindOverride ?? usageKind(p);
   if (!kind) return;
   const cwd = p.cwd ?? process.cwd();
@@ -146,10 +172,10 @@ export async function runUsageHook(p: HookPayload, kindOverride?: UsageKind, com
   const target = local ? { url: `http://127.0.0.1:${local.port}/usage`, token: '' } : usageTarget();
   if (!target) return;
   const repo = repoName(root);
-  if (!repo) return;
   let transcript: string | null = null;
   try {
     if (p.transcript_path && existsSync(p.transcript_path)) transcript = readFileSync(p.transcript_path, 'utf-8');
   } catch {}
-  await sendUsage(buildUsageEvent(kind, repo, p, git(root, 'branch', '--show-current'), transcript), target);
+  const place: Place = repo ? { repo } : { folder: folderHash(root) };
+  await sendUsage(buildUsageEvent(kind, place, p, git(root, 'branch', '--show-current'), transcript, new Date(), harness), target);
 }

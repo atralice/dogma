@@ -1,7 +1,6 @@
 import { NextResponse } from 'next/server';
 import { timingSafeEqual } from 'crypto';
 import { tryDb } from '@/lib/db/client';
-import { repoId } from '@/lib/db/db';
 import { checkUsage, recordUsage } from '@/lib/db/usage';
 
 /** True when the bearer token is the deployment's usage token. */
@@ -11,7 +10,7 @@ function authorized(header: string | null, token: string): boolean {
   return got.length === want.length && timingSafeEqual(got, want);
 }
 
-/** Usage events from the AppMap plugin (spec 5f): ids, counts and times only. */
+/** Usage events from the harnesses (spec 5f): ids, counts and times only. */
 export async function POST(req: Request) {
   const token = process.env.APPMAP_USAGE_TOKEN;
   if (!token) return NextResponse.json({ error: 'Usage events are off: APPMAP_USAGE_TOKEN is not set.' }, { status: 503 });
@@ -28,6 +27,6 @@ export async function POST(req: Request) {
   if ('error' in event) return NextResponse.json(event, { status: 400 });
   const db = await tryDb();
   if (!db) return NextResponse.json({ skipped: 'no database' }, { status: 202 });
-  await recordUsage(db, await repoId(db, event.repo), event);
+  await recordUsage(db, event);
   return NextResponse.json({ ok: true });
 }

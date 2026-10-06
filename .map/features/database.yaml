@@ -1,7 +1,7 @@
 id: database
 surface: mission-control
 title: Database and Rebuild
-what: Keeps the state that AppMap derives from git and GitHub, and its operational state, in Postgres. It keeps IDs, counts and times only, never text from the code and never secret values. The rebuild deletes the database and makes it again from GitHub. Pull requests and their metrics come back the same. Sessions, read state, local checks and the events that only the database has start again.
+what: Keeps the state that AppMap derives from git and GitHub, and its operational state, in Postgres. It keeps IDs, counts and times only, never text from the code and never secret values. The rebuild deletes the database and makes it again from GitHub. Pull requests and their metrics come back the same. Sessions, read state, local checks and the events that only the database has start again. The usage events of the harnesses are in a different schema, appmap_usage, by repo name. The rebuild keeps them, because they have no other copy.
 reach: Run `npm run db:rebuild --workspace=@appmap/web -- --yes` with DATABASE_URL set.
 entry:
   - 'web/src/lib/db'
