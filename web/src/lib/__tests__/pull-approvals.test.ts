@@ -57,6 +57,8 @@ test('approvals - Needs you: she sees what waits for her; the developer gets her
   assert.equal(hers.approvals[0].pr, 7);
   // The developer does not approve for her.
   assert.equal(buildNeedsYou('antonio', [], [], [], 'antonio', [waiting]).approvals.length, 0);
+  // One person in both roles: their GitHub review is the approval, so there is no card.
+  assert.equal(buildNeedsYou('antonio', [], [], [], 'antonio', [{ ...waiting, stakeholder: 'antonio' }]).approvals.length, 0);
 
   const rejected = { 7: [review({ by: 'agos', at: '2026-10-07', sha: 'h2', verdict: 'rejected', why: 'Members must see the fee first.' })] };
   const [no] = await buildPullApprovals('atralice/appmap', base, [open(base)], rejected, APP);

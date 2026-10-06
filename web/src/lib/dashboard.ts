@@ -139,7 +139,8 @@ export function buildNeedsYou(
       handoffs.push({ kind: 'rejection', pr: a.pr, url: a.url, branch: a.branch, prompt: rejectionPrompt(repo, a), lines: [`${a.stakeholderName} rejected the decision part: "${a.latest?.why ?? ''}"`] });
     }
   }
-  const mineToApprove = approvals.filter((a) => !!personId && a.stakeholder === personId && (a.state === 'missing' || a.state === 'stale'));
+  // One person in both roles: their own review on GitHub is the approval, so the card is not needed (docs/design/STAKEHOLDER_APPROVAL.md).
+  const mineToApprove = approvals.filter((a) => !!personId && personId !== developerId && a.stakeholder === personId && (a.state === 'missing' || a.state === 'stale'));
   return {
     count: branches.reduce((n, g) => n + g.decisions.length, 0) + onMain.length + prs.length + handoffs.length + mineToApprove.length,
     branches,
