@@ -10,6 +10,11 @@ question:
     no: No. The files in .map/ need only the developer.
 scope: feature:map-gate
 raised_in: https://github.com/atralice/appmap/issues/96
+answer:
+  value: yes-all
+  by: antonio
+  at: "2026-10-07"
+  recorded_by: claude
 proposed:
   value: yes-all
   by: claude
