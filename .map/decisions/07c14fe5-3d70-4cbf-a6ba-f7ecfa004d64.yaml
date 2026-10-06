@@ -9,6 +9,11 @@ question:
     until-her-parts-change: Yes, while the new commits change no file in a part that she decides. A change in her part needs her approval again.
 scope: feature:map-gate
 raised_in: https://github.com/atralice/appmap/issues/92
+answer:
+  value: until-her-parts-change
+  by: antonio
+  at: "2026-10-06"
+  recorded_by: claude
 proposed:
   value: until-her-parts-change
   by: claude

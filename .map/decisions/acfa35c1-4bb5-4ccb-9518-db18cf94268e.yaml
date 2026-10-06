@@ -10,6 +10,11 @@ question:
     gate-reads-reviews: The merge gate (map gate in CI) also reads the reviews of the pull request. It fails until the stakeholder approval is there. The main branch already requires the gate.
 scope: feature:map-gate
 raised_in: https://github.com/atralice/appmap/issues/92
+answer:
+  value: gate-reads-reviews
+  by: antonio
+  at: "2026-10-06"
+  recorded_by: claude
 proposed:
   value: gate-reads-reviews
   by: claude
