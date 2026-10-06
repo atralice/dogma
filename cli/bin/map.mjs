@@ -7423,7 +7423,12 @@ async function main() {
       const baseRev = takeOption(rest, "--base");
       const { map: map2, root } = await load2(cwd);
       const lines = gateLines(map2);
-      if (baseRev) lines.push(...approvalLines(await loadMap(new GitFS(root, baseRev), ".map"), map2, changedFiles(root, baseRev)));
+      if (baseRev) {
+        const base2 = await loadMap(new GitFS(root, baseRev), ".map");
+        const broken = base2.errors.filter((e) => e.fatal);
+        if (broken.length) lines.push(`The map at ${baseRev} does not load (${broken[0].file}: ${broken[0].error.split("\n")[0]}). The gate cannot check the parts of the stakeholder. In CI, check out with fetch-depth: 2.`);
+        else lines.push(...approvalLines(base2, map2, changedFiles(root, baseRev)));
+      }
       if (lines.length === 0) console.log("\u2713 No open proposals");
       else {
         for (const line of lines) console.error(line);

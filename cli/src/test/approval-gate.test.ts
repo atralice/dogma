@@ -108,6 +108,11 @@ test('approval gate - map gate --base reads the base map from git and the change
   assert.match(failed.stderr, /changes Billing library, which Agos decides/);
   // Without --base (a run by hand), only the proposals count.
   assert.equal(run().status, 0);
+  // A base with no map (for example a checkout that lacks it) fails, not passes.
+  const empty = execFileSync('git', ['-C', root, '-c', 'user.email=t@t', '-c', 'user.name=t', 'commit-tree', '4b825dc642cb6eb9a060e54bf8d69288fbee4904', '-m', 'no map'], { encoding: 'utf8' }).trim();
+  const noMap = run('--base', empty);
+  assert.equal(noMap.status, 1);
+  assert.match(noMap.stderr, /does not load .*fetch-depth: 2/);
   // With her decision on the branch, the change passes the check; its open proposal then waits for her answer.
   write(root, decision());
   git('add', '.');
