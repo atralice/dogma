@@ -211,6 +211,13 @@ export const MIGRATIONS: readonly Migration[] = [
       );
     `,
   },
+  {
+    id: '008_live_open_pulls',
+    sql: `
+      -- Open pull requests are read live from GitHub (in flight, the decisions inbox). The database keeps finished work only.
+      DROP TABLE IF EXISTS appmap.inbox_items;
+    `,
+  },
 ];
 
 // Any number that is the same in every process: two processes that migrate at once take turns.

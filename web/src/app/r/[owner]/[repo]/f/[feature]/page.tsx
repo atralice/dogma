@@ -9,6 +9,7 @@ import { requireUser } from '@/lib/auth';
 import { personByGithub } from '@appmap/core';
 import { tryDb } from '@/lib/db/client';
 import { featureChanges, type FeatureChanges } from '@/lib/db/feature-changes';
+import { loadOpenPulls } from '@/lib/open-pulls-service';
 
 export default async function FeaturePage({ 
   params 
@@ -47,7 +48,8 @@ async function loadChanges(fullName: string, feature: { id: string; zones: strin
   const db = await tryDb();
   if (!db) return null;
   try {
-    return await featureChanges(db, fullName, feature);
+    const [owner, repo] = fullName.split('/');
+    return await featureChanges(db, fullName, feature, await loadOpenPulls(owner, repo));
   } catch (error) {
     console.warn(`Feature changes for ${fullName}: ${(error as Error).message}`);
     return null;

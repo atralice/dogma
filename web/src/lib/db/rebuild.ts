@@ -2,11 +2,11 @@ import type { AppMap } from '@appmap/core';
 import { repoId, type Db } from './db';
 import { migrate } from './migrations';
 import type { GitHubPull } from './pulls';
-import { indexCommit, indexPull, indexReview, type CommitInfo, type ReviewInfo } from './sync';
+import { indexCommit, indexPull, type CommitInfo, type ReviewInfo } from './sync';
 import { ACTIONS, saveNames, type ProviderName } from './secret-names';
 
 // The rebuild (spec 4d, 5g): delete the database and rebuild it from git and GitHub. What comes from git and GitHub
-// comes back the same: pull requests and their metrics, and what later steps add (the change index, the inbox).
+// comes back the same: closed pull requests and their metrics, and commits on the default branch.
 // Operational state starts fresh: users and visits (sign-in sessions and read state), local check
 // results, and events that only the database had (ticket picks, step-ins, usage from the harnesses).
 
@@ -16,6 +16,8 @@ export interface GitHubReader {
   repos(): Promise<string[]>;
   /** Every pull request of a repo, open and closed. */
   pulls(fullName: string): Promise<GitHubPull[]>;
+  /** The open pull requests of a repo. */
+  openPulls(fullName: string): Promise<GitHubPull[]>;
   /** The paths a pull request changes. */
   pullFiles(fullName: string, number: number): Promise<string[]>;
   /** When the first commit of a pull request was made, or null. */
@@ -45,15 +47,12 @@ export interface RebuildStep {
 /** The indexes, in the order that they depend on each other. Each later index adds a step here. */
 export const REBUILD_STEPS: RebuildStep[] = [
   {
-    // Each pull request (indexPull writes its row too), its parts and zones, and its reviews.
+    // Each closed pull request: its row, parts and zones, first commit and reviews. Open ones are read live.
     name: 'pull requests',
     async run(db, github, repo) {
-      const pulls = await github.pulls(repo.fullName);
-      for (const p of pulls) {
-        await indexPull(db, github, repo, p);
-        for (const r of await github.pullReviews(repo.fullName, p.number)) await indexReview(db, repo.id, p.number, r);
-      }
-      return pulls.length;
+      const closed = (await github.pulls(repo.fullName)).filter((p) => p.state === 'closed');
+      for (const p of closed) await indexPull(db, github, repo, p);
+      return closed.length;
     },
   },
   {

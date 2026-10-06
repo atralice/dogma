@@ -4,6 +4,7 @@ import type { Db } from './db';
 /** A pull request as the GitHub REST API and the pull_request webhook give it: only the fields AppMap reads. */
 export interface GitHubPull {
   number: number;
+  title?: string;
   state: 'open' | 'closed';
   draft?: boolean;
   merged_at: string | null;
@@ -79,7 +80,6 @@ export async function upsertPull(db: Db, repoId: number, r: PullRow): Promise<vo
 
 /** The metrics that come from pull requests. A rebuild must give the same numbers (spec 4d, Phase 1b AC 1). */
 export interface PullMetrics {
-  open: number;
   merged: number;
   /** Closed without a merge. */
   closed: number;
@@ -104,7 +104,6 @@ export async function pullMetrics(db: Db, repoId: number): Promise<PullMetrics> 
   const hours = merged.map((r) => (new Date(r.merged_at!).getTime() - new Date(r.created_at).getTime()) / 3_600_000).sort((a, b) => a - b);
   const mid = hours.length >> 1;
   return {
-    open: rows.filter((r) => r.state === 'open').length,
     merged: merged.length,
     closed: rows.filter((r) => r.state === 'closed').length,
     mergedWithProof: merged.filter((r) => r.has_proof).length,

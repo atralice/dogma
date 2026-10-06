@@ -27,7 +27,7 @@ export default async function DecisionsPage({ params }: { params: Promise<{ owne
 
   // Whether each follow-up ticket is still open comes from GitHub, not from the map.
   const urls = map.decisions.flatMap((d) => (d.data.follow_up ? [d.data.follow_up] : []));
-  const [states, inbox] = await Promise.all([urls.length ? followUpStates(urls, owner, repo, repoToken) : {}, loadBranchInbox(owner, repo, repoToken, branchView)]);
+  const [states, inbox] = await Promise.all([urls.length ? followUpStates(urls, owner, repo, repoToken) : {}, loadBranchInbox(owner, repo)]);
   const decisions = buildDecisionsView(map, states);
 
   return (

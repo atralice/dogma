@@ -102,7 +102,7 @@ Spec section 5, "Exit test (AppMap)": Antonio as the product person. Phase 1b pa
 **Before you start.** Merge #78 to #90. Then, as the developer (the agent cannot use the `railway` tool):
 
 1. Railway: add Postgres; set `DATABASE_URL=${{Postgres.DATABASE_URL}}`, `GITHUB_WEBHOOK_SECRET` and `APPMAP_USAGE_TOKEN` on the web service (production).
-2. The AppMap GitHub App: webhook to `https://<production>/api/github/webhook` with the secret and the events Pull request, Push, Check run, Check suite, Pull request review and Issues. Permissions: Pull requests (read and write), Checks, Issues, Contents, Secrets and Variables (read). Accept them on the installation for `atralice/appmap`.
+2. The AppMap GitHub App: webhook to `https://<production>/api/github/webhook` with the secret and two events, Pull request and Push (only finished work is stored; open pull requests are read live). Permissions: Pull requests (read and write), Checks, Issues, Contents, Secrets and Variables (read). Accept them on the installation for `atralice/appmap`.
 3. Run `npm run db:rebuild --workspace=@appmap/web -- --yes` once, so the index has the history before the first webhook.
 4. On each machine that runs agents: install the plugin (`/plugin marketplace add atralice/appmap`, `/plugin install appmap@appmap`) and set `APPMAP_URL` and `APPMAP_USAGE_TOKEN`. Optional: `map connect`.
 

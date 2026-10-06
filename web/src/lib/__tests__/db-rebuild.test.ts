@@ -45,7 +45,7 @@ test('db - every text column holds an id, never text from the code (spec 4d)', a
   // A new text column must be an id: a login, a branch name, a sha, a uid, a map id or a short code. Add it here only then.
   const IDS = new Set([
     'full_name', 'login', 'page', 'kind', 'ref', 'source', 'actor', 'sha', 'session', 'delivery', 'state', 'author',
-    'head_ref', 'head_sha', 'base_ref', 'action', 'id', 'subject', 'uid', 'decision_id', 'branch', 'assignee', 'name', 'machine', 'requirement', 'status',
+    'head_ref', 'head_sha', 'base_ref', 'action', 'id', 'subject', 'name', 'machine', 'requirement', 'status',
   ]);
   const { rows } = await db.query<{ table_name: string; column_name: string }>(
     `SELECT table_name, column_name FROM information_schema.columns WHERE table_schema = 'appmap' AND data_type IN ('text', 'character varying', 'json', 'jsonb', 'ARRAY')`,
@@ -77,13 +77,12 @@ test('db - rebuild drill: PR metrics come back the same; sessions, read state, c
   await db.query(`INSERT INTO appmap.events (repo_id, source, kind, at, ticket) VALUES ($1, 'appmap', 'ticket-pick', now(), 43)`, [id]);
   await db.query(`INSERT INTO appmap.events (repo_id, source, kind, at, session) VALUES ($1, 'plugin', 'session-start', now(), 's1')`, [id]);
   await db.query(`INSERT INTO appmap.local_checks (repo_id, machine, requirement, status, checked_at) VALUES ($1, 'abc123abc123', 'node', 'present', now())`, [id]);
-  const DERIVED = ['pull_requests', 'pr_subjects', 'commits', 'commit_subjects', 'reviews', 'inbox_items'];
+  const DERIVED = ['pull_requests', 'pr_subjects', 'commits', 'commit_subjects', 'reviews'];
   const derived = async () => Object.fromEntries(await Promise.all(DERIVED.map(async (t) => [t, (await snapshot(db, t)).map(({ repo_id, ...r }) => r)])));
   const before = { metrics: await pullMetrics(db, id), derived: await derived() };
   assert.deepEqual(before.derived.pr_subjects.filter((r: any) => r.pr === 1).map((r: any) => r.subject), ['feature:database', 'surface:mission-control', 'zone:web']);
   assert.deepEqual(before.derived.commit_subjects, [{ sha: 'c2', subject: 'zone:docs' }]);
   assert.deepEqual(before.metrics, {
-    open: 1,
     merged: 2,
     closed: 1,
     mergedWithProof: 1,
@@ -93,7 +92,8 @@ test('db - rebuild drill: PR metrics come back the same; sessions, read state, c
 
   // The drill: delete everything and rebuild from GitHub.
   const counts = await rebuild(db, reader());
-  assert.deepEqual(counts, { [REPO]: { 'pull requests': 4, commits: 2, 'secret names': 0 } });
+  // Three closed pull requests; the open one is read live, not stored.
+  assert.deepEqual(counts, { [REPO]: { 'pull requests': 3, commits: 2, 'secret names': 0 } });
   const newId = await repoId(db, REPO);
   assert.deepEqual(await pullMetrics(db, newId), before.metrics);
   assert.deepEqual(await derived(), before.derived);

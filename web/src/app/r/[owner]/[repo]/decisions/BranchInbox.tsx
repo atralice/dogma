@@ -9,7 +9,7 @@ const link = { color: 'inherit' } as const;
 
 /**
  * The decisions inbox (spec 5g): the proposals and open questions of every open branch, each with its branch and pull
- * request, so nobody opens a branch to find them. `null`: no database, so no inbox.
+ * request, so nobody opens a branch to find them. `null`: the open pull requests could not be read.
  */
 export function BranchInbox({ owner, repo, inbox, personId, answer }: { owner: string; repo: string; inbox: BranchDecisions[] | null; personId?: string; answer?: AnswerAction }) {
   const count = inbox?.reduce((n, g) => n + g.decisions.length, 0) ?? 0;
@@ -18,7 +18,7 @@ export function BranchInbox({ owner, repo, inbox, personId, answer }: { owner: s
       <PanelHeader title="Open on branches" meta={inbox ? count : undefined} />
       <PanelBody>
         {inbox === null ? (
-          <Text variant="small" tone="muted">The inbox across branches needs the AppMap database and the GitHub sync. Until then, open a branch to see its decisions.</Text>
+          <Text variant="small" tone="muted">AppMap could not read the open pull requests. Open a branch to see its decisions.</Text>
         ) : inbox.length === 0 ? (
           <Text variant="small" tone="muted">No open pull request adds a decision that waits for an answer.</Text>
         ) : (

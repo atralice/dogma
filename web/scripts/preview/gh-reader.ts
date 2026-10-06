@@ -30,6 +30,9 @@ export function ghReader(fullName: string, mapAt: (sha: string) => Promise<AppMa
       pulls ??= api(`repos/${fullName}/pulls?state=all&sort=created&direction=desc&per_page=${Math.min(limit, 100)}`).slice(0, limit);
       return pulls!;
     },
+    async openPulls() {
+      return api(`repos/${fullName}/pulls?state=open&per_page=100`, true);
+    },
     async pullFiles(_, n) {
       return api(`repos/${fullName}/pulls/${n}/files?per_page=100`, true).flatMap((f: any) => (f.previous_filename ? [f.filename, f.previous_filename] : [f.filename]));
     },
