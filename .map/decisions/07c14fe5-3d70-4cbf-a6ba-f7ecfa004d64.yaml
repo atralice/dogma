@@ -1,0 +1,34 @@
+uid: 07c14fe5-3d70-4cbf-a6ba-f7ecfa004d64
+id: D-92-2
+title: What a new commit does to the approval of the stakeholder
+question:
+  type: choice
+  instructions: The stakeholder approved a pull request at one commit. Then a new commit comes, for example the agent writes her answer into a decision file, or fixes a test. Does her approval still count?
+  criteria:
+    per-commit: No. Her approval counts only for the commit that she saw. She approves again after each new commit.
+    until-her-parts-change: Yes, while the new commits change no file in a part that she decides. A change in her part needs her approval again.
+scope: feature:map-gate
+raised_in: https://github.com/atralice/appmap/issues/92
+answer:
+  value: until-her-parts-change
+  by: antonio
+  at: "2026-10-06"
+  recorded_by: claude
+proposed:
+  value: until-her-parts-change
+  by: claude
+  at: "2026-10-06"
+  why: She approves the decision part, and the developer approves the technical part. A commit that does not change her parts does not change what she approved. With per-commit, she approves again each time the agent writes her own answer into the branch.
+options:
+  per-commit:
+    gain: Simple. She approved exactly the code that merges.
+    cost: She approves again after each push, also after the agent writes her answer or fixes a test.
+    when: Pick it when every change in the pull request is hers to see.
+    example: Agos approves. The agent writes D-96-1 into the branch. Agos gets the pull request again.
+    reverse: { cost: easy, why: "One rule in the gate." }
+  until-her-parts-change:
+    gain: She approves once. Technical fixes and decision files do not send the pull request back to her.
+    cost: The gate compares the commits after her approval, which is one more GitHub call. She must see which part changed when the pull request comes back.
+    when: Pick it when the developer approves the technical part, as the spec says.
+    example: Agos approves. The agent fixes a test in the CLI. The gate passes. Then the agent changes the Sign In page. The pull request goes back to Agos.
+    reverse: { cost: easy, why: "One rule in the gate." }
