@@ -7,7 +7,7 @@ import { tmpdir } from 'os';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
 import { spawn, execFileSync } from 'child_process';
-import { branchTicket, buildUsageEvent, sendUsage, sessionHash, transcriptUsage, usageKind, usageTarget } from '../usage.js';
+import { branchTicket, buildUsageEvent, folderHash, sendUsage, sessionHash, transcriptUsage, usageKind, usageTarget } from '../usage.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const cliPath = join(__dirname, '..', '..', 'dist', 'index.js');
@@ -38,7 +38,7 @@ test('usage - hook payloads map to event kinds; other hooks send nothing', () =>
 });
 
 test('usage - an event has ids, counts and times only: never the prompt, a path or the session id itself', () => {
-  const e = buildUsageEvent('session-end', 'Atralice/AppMap', { session_id: 'abc-123', transcript_path: '/home/me/t.jsonl', cwd: '/home/me/repo' }, 'claude/86-usage', TRANSCRIPT, new Date('2026-10-05T19:11:00Z'));
+  const e = buildUsageEvent('session-end', { repo: 'Atralice/AppMap' }, { session_id: 'abc-123', transcript_path: '/home/me/t.jsonl', cwd: '/home/me/repo' }, 'claude/86-usage', TRANSCRIPT, new Date('2026-10-05T19:11:00Z'));
   assert.deepEqual(e, { kind: 'session-end', repo: 'atralice/appmap', session: sessionHash('abc-123'), at: '2026-10-05T19:11:00.000Z', ticket: 86, tokens: 120, ms: 600_000, harness: 'claude-code' });
   const text = JSON.stringify(e);
   for (const leak of ['secret', '/home', 'abc-123']) assert.ok(!text.includes(leak), leak);
@@ -63,7 +63,7 @@ async function fakeAppMap() {
 
 test('usage - sendUsage posts with the token; an AppMap that is down never fails the hook', async () => {
   const app = await fakeAppMap();
-  const e = buildUsageEvent('stop', 'a/b', { session_id: 's' }, undefined, null);
+  const e = buildUsageEvent('stop', { repo: 'a/b' }, { session_id: 's' }, undefined, null);
   assert.equal(await sendUsage(e, { url: `${app.url}/api/usage`, token: 'tok' }), true);
   assert.equal(app.got[0].auth, 'Bearer tok');
   app.server.close();
@@ -106,4 +106,20 @@ test('usage - map usage and the control hook send events; map usage always exits
     ['session-start', 'atralice/gb', 12, sessionHash('s1')],
     ['control-ask', 'atralice/gb', 12, sessionHash('s1')],
   ]);
+});
+
+test('usage - every session counts: a folder with no repo sends a hash of its folder; another harness names itself', async () => {
+  const app = await fakeAppMap();
+  const root = mkdtempSync(join(tmpdir(), 'appmap-norepo-'));
+  const env = { APPMAP_URL: app.url, APPMAP_USAGE_TOKEN: 'tok' };
+  // Grok Build sends Claude Code's fields in camelCase.
+  const sent = await runCli(['usage', '--harness', 'grok-build'], root, JSON.stringify({ hookEventName: 'SessionStart', sessionId: 'g1', cwd: root }), env);
+  assert.deepEqual([sent.code, sent.stdout], [0, '']);
+  // A harness id that is not an id sends nothing.
+  await runCli(['usage', '--harness', 'Bad Id!'], root, JSON.stringify({ hook_event_name: 'SessionStart', session_id: 'g2', cwd: root }), env);
+  app.server.close();
+  assert.equal(app.got.length, 1);
+  const { at, ...body } = app.got[0].body;
+  assert.deepEqual(body, { kind: 'session-start', folder: folderHash(root), session: sessionHash('g1'), harness: 'grok-build' });
+  assert.ok(!JSON.stringify(app.got[0].body).includes(root));
 });

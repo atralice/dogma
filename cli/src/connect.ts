@@ -9,7 +9,7 @@ import { createInterface } from 'readline';
 import { loadMap } from '@appmap/core';
 import { NodeFSAdapter } from './fs-adapter.js';
 import { machineId, runChecks, type CheckResult, type Runner } from './local-checks.js';
-import { repoName, sendUsage, usageTarget, USAGE_KINDS, type UsageEvent } from './usage.js';
+import { DEFAULT_HARNESS, HARNESS_ID, repoName, sendUsage, usageTarget, USAGE_KINDS, type UsageEvent } from './usage.js';
 import { VERSION } from './version.js';
 
 // `map connect`: the local companion (spec 5j, docs/design/MAP_CONNECT.md). Optional. It binds to 127.0.0.1, accepts
@@ -158,8 +158,10 @@ export async function startCompanion(o: ConnectOptions): Promise<Companion> {
       // Usage events come from `map usage` on this machine: no browser origin, loopback only.
       if (url.pathname === '/usage' && req.method === 'POST' && !fromPage) {
         const e = await readBody(req, 4096);
-        if (!USAGE_KINDS.includes(e?.kind) || typeof e?.repo !== 'string' || typeof e?.session !== 'string') return json(res, 400, { error: 'Bad event.' });
-        const event: UsageEvent = { kind: e.kind, repo: e.repo, session: e.session, at: String(e.at), harness: 'claude-code', ...(Number.isSafeInteger(e.ticket) && { ticket: e.ticket }), ...(Number.isSafeInteger(e.tokens) && { tokens: e.tokens }), ...(Number.isSafeInteger(e.ms) && { ms: e.ms }) };
+        const place = typeof e?.repo === 'string' ? { repo: e.repo } : typeof e?.folder === 'string' ? { folder: e.folder } : null;
+        if (!USAGE_KINDS.includes(e?.kind) || !place || typeof e?.session !== 'string') return json(res, 400, { error: 'Bad event.' });
+        const harness = typeof e.harness === 'string' && HARNESS_ID.test(e.harness) ? e.harness : DEFAULT_HARNESS;
+        const event: UsageEvent = { kind: e.kind, ...place, session: e.session, at: String(e.at), harness, ...(Number.isSafeInteger(e.ticket) && { ticket: e.ticket }), ...(Number.isSafeInteger(e.tokens) && { tokens: e.tokens }), ...(Number.isSafeInteger(e.ms) && { ms: e.ms }) };
         pending.push(event);
         if (pending.length > 1000) pending.shift();
         const target = usageTarget();

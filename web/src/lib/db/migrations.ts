@@ -218,6 +218,34 @@ export const MIGRATIONS: readonly Migration[] = [
       DROP TABLE IF EXISTS appmap.inbox_items;
     `,
   },
+  {
+    id: '009_usage_schema',
+    sql: `
+      -- Usage events from the harnesses, from every session: also outside a GitHub repo (\`folder\` is a hash of the
+      -- folder then) and from any harness. They live in their own schema, by repo name, not repo id: a rebuild drops
+      -- the appmap schema and gives repos new ids, and these events have no other copy.
+      CREATE SCHEMA IF NOT EXISTS appmap_usage;
+      CREATE TABLE IF NOT EXISTS appmap_usage.events (
+        id bigserial PRIMARY KEY,
+        harness text NOT NULL,
+        repo text,
+        folder text,
+        session text NOT NULL,
+        kind text NOT NULL,
+        at timestamptz NOT NULL,
+        ticket int,
+        tokens bigint,
+        ms bigint,
+        CHECK (repo IS NOT NULL OR folder IS NOT NULL)
+      );
+      CREATE INDEX IF NOT EXISTS usage_repo_at ON appmap_usage.events (repo, at);
+      INSERT INTO appmap_usage.events (harness, repo, session, kind, at, ticket, tokens, ms)
+        SELECT 'claude-code', r.full_name, e.session, e.kind, e.at, e.ticket, e.tokens, e.ms
+        FROM appmap.events e JOIN appmap.repos r ON r.id = e.repo_id
+        WHERE e.source = 'plugin' AND e.session IS NOT NULL;
+      DELETE FROM appmap.events WHERE source = 'plugin';
+    `,
+  },
 ];
 
 // Any number that is the same in every process: two processes that migrate at once take turns.
