@@ -261,6 +261,9 @@ on:
   pull_request_review:
     types: [submitted]
   workflow_dispatch:
+permissions:
+  contents: read
+  pull-requests: read
 jobs:
   open-proposals:
     name: No open proposals
@@ -270,8 +273,14 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: npx -y github:atralice/appmap gate
+      - env:
+          GITHUB_TOKEN: ${{ github.token }}
+          APPMAP_APP_LOGIN: ${{ vars.APPMAP_APP_LOGIN }}
+          PR: ${{ github.event.pull_request.number }}
+        run: npx -y github:atralice/appmap gate ${PR:+--pr "$PR"}
 ```
+
+On a review, the gate also needs the stakeholder's approval when the pull request changes a part that she decides. She approves in Mission Control, and the AppMap GitHub App posts her approval as a review. Tell the developer to set the repo variable `APPMAP_APP_LOGIN` to the login of the App (`<app slug>[bot]`). When the developer is also the stakeholder, their own review is the approval.
 
 - Run `map gate` now. If the map already has proposals with no answer, list them for the developer: the person who decides answers each one before the gate can pass.
 - Tell the developer: review the pull request after its last push (a comment review is enough, also from the author), then merge only when "No open proposals" passes. "Run workflow" is not enough: GitHub does not link a run started by hand to the pull request, so the required check stays missing. Make it a required check in the branch protection of the default branch: a new commit then waits for a review before it can merge.

@@ -5222,6 +5222,9 @@ function labelsFor(map2, feature, key) {
   const labels = (key === "appears_in" ? map2.config.apps : map2.config.audiences) ?? [];
   return ids.map((id) => labels.find((l) => l.id === id)).filter((l) => l !== void 0);
 }
+function personByGithub(map2, login) {
+  return login ? map2.config.people?.find((p) => p.github?.toLowerCase() === login.toLowerCase()) : void 0;
+}
 function personName(map2, id) {
   return person(map2, id)?.name ?? id ?? "nobody";
 }
@@ -6464,6 +6467,103 @@ function proofTemplate(map2, targets, commit) {
   ].join("\n");
 }
 
+// ../packages/core/dist/approvals.js
+var MARKER = /<!-- appmap:approval v1 (\{.*?\}) -->/gs;
+var sameLogin = (a, b) => !!a && !!b && a.toLowerCase() === b.toLowerCase();
+function parseApprovals(base2, reviews, appLogin) {
+  const stakeholder = base2.control.stakeholder;
+  if (!stakeholder)
+    return [];
+  const onePerson = stakeholder === base2.control.developer;
+  const out = [];
+  const ordered = [...reviews].sort((a, b) => (a.submitted_at ?? "").localeCompare(b.submitted_at ?? ""));
+  for (const r of ordered) {
+    if (r.user?.type === "Bot" && sameLogin(r.user.login, appLogin)) {
+      for (const m of (r.body ?? "").matchAll(MARKER)) {
+        try {
+          const a = JSON.parse(m[1]);
+          const valid = a.by === stakeholder && typeof a.sha === "string" && typeof a.at === "string" && (a.verdict === "approved" || a.verdict === "rejected");
+          if (valid)
+            out.push(a);
+        } catch {
+        }
+      }
+    } else if (onePerson && r.commit_id && personByGithub(base2, r.user?.login ?? void 0)?.id === stakeholder) {
+      if (!["APPROVED", "COMMENTED", "CHANGES_REQUESTED"].includes(r.state ?? ""))
+        continue;
+      const rejected = r.state === "CHANGES_REQUESTED";
+      const why = r.body?.trim() || void 0;
+      out.push({ by: stakeholder, at: (r.submitted_at ?? "").slice(0, 10), sha: r.commit_id, verdict: rejected ? "rejected" : "approved", ...why && { why } });
+    }
+  }
+  return out;
+}
+function stakeholderDecides(base2, d) {
+  const { stakeholder } = base2.control;
+  if (!stakeholder)
+    return false;
+  if (d.assignee)
+    return d.assignee === stakeholder;
+  return d.scope === "global" || controlFor(base2, d.scope).decides === "stakeholder";
+}
+function stakeholderSubjects(base2, files) {
+  const subjects = /* @__PURE__ */ new Set();
+  for (const f of checkFiles(base2, files).files) {
+    for (const m of f.control.marks)
+      if (m.decides === "stakeholder")
+        subjects.add(m.subject);
+  }
+  return [...subjects].sort();
+}
+function stakeholderDecisions(base2, head) {
+  const before = new Map(base2.decisions.map(({ data }) => [data.uid, JSON.stringify(data)]));
+  return head.decisions.map(({ data }) => data).filter((d) => before.get(d.uid) !== JSON.stringify(d) && stakeholderDecides(base2, d));
+}
+async function approvalStatus(input) {
+  const { base: base2, head, files, headSha } = input;
+  const stakeholder = base2.control.stakeholder;
+  const subjects = stakeholderSubjects(base2, files);
+  const decisions2 = stakeholderDecisions(base2, head);
+  const status = { stakeholder, subjects, decisions: decisions2 };
+  if (!stakeholder || subjects.length === 0 && decisions2.length === 0)
+    return { ...status, state: "not-needed" };
+  const latest = parseApprovals(base2, input.reviews, input.appLogin).at(-1);
+  if (!latest)
+    return { ...status, state: "missing" };
+  if (latest.verdict === "rejected")
+    return { ...status, latest, state: "rejected" };
+  if (latest.sha === headSha)
+    return { ...status, latest, state: "approved" };
+  const later = input.changedFrom ? await input.changedFrom(latest.sha) : null;
+  if (later === null)
+    return { ...status, latest, state: "stale", changedSince: [] };
+  const changedSince = stakeholderSubjects(base2, later);
+  return changedSince.length ? { ...status, latest, state: "stale", changedSince } : { ...status, latest, state: "approved" };
+}
+function subjectTitles(map2, subjects) {
+  return subjects.map((s) => subjectTitle(map2, s)).join(", ");
+}
+function approvalLines(base2, s) {
+  const name = personName(base2, s.stakeholder);
+  const what = [
+    s.subjects.length ? `changes ${subjectTitles(base2, s.subjects)}` : "",
+    s.decisions.length ? `has ${s.decisions.map((d) => d.id).join(", ")}` : ""
+  ].filter(Boolean).join(" and ");
+  switch (s.state) {
+    case "not-needed":
+    case "approved":
+      return [];
+    case "missing":
+      return [`This pull request ${what}. ${name} approves the decision part in AppMap.`];
+    case "rejected":
+      return [`${name} rejected this pull request on ${s.latest.at}: ${s.latest.why ?? "no reason given"}. The agent changes the code from the reason, then ${name} approves in AppMap.`];
+    case "stale":
+      return [
+        s.changedSince?.length ? `Commits after ${name} approved (at ${s.latest.sha.slice(0, 7)}) change ${subjectTitles(base2, s.changedSince)}. ${name} approves again in AppMap.` : `${name} approved commit ${s.latest.sha.slice(0, 7)}, which is not in this pull request any more. ${name} approves again in AppMap.`
+      ];
+  }
+}
+
 // src/cli-adapter.ts
 import { execFileSync } from "child_process";
 import { existsSync as existsSync2, readdirSync as readdirSync2, readFileSync as readFileSync2, writeFileSync } from "fs";
@@ -6937,6 +7037,84 @@ async function runUsageHook(p, kindOverride, companion = () => null) {
   await sendUsage(buildUsageEvent(kind, repo, p, git(root, "branch", "--show-current"), transcript), target);
 }
 
+// src/approval-gate.ts
+import { execFileSync as execFileSync3 } from "child_process";
+var GitFS = class {
+  constructor(root, rev) {
+    this.root = root;
+    this.rev = rev;
+  }
+  root;
+  rev;
+  git(...args) {
+    return execFileSync3("git", ["-C", this.root, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], maxBuffer: 64 * 1024 * 1024 });
+  }
+  async readFile(path) {
+    try {
+      return this.git("show", `${this.rev}:${path}`);
+    } catch {
+      return null;
+    }
+  }
+  async exists(path) {
+    try {
+      this.git("cat-file", "-e", `${this.rev}:${path}`);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  async readDir(path) {
+    try {
+      return this.git("ls-tree", "--name-only", this.rev, `${path.replace(/\/$/, "")}/`).split("\n").filter(Boolean).map((p) => p.split("/").pop());
+    } catch {
+      return [];
+    }
+  }
+};
+async function loadBaseMap(root, baseRef) {
+  execFileSync3("git", ["-C", root, "fetch", "--no-tags", "--depth=1", "origin", baseRef], { stdio: "ignore" });
+  return loadMap(new GitFS(root, "FETCH_HEAD"), ".map");
+}
+async function get(env, path) {
+  const res = await (env.fetch ?? fetch)(`${env.api ?? "https://api.github.com"}/repos/${env.repo}${path}`, {
+    headers: { Authorization: `Bearer ${env.token}`, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" }
+  });
+  if (res.status === 404) return { status: 404, data: null };
+  if (!res.ok) throw new Error(`GitHub ${path}: ${res.status}`);
+  return { status: res.status, data: await res.json() };
+}
+async function all(env, path) {
+  const out = [];
+  for (let page = 1; ; page++) {
+    const { data } = await get(env, `${path}${path.includes("?") ? "&" : "?"}per_page=100&page=${page}`);
+    out.push(...data ?? []);
+    if (!data || data.length < 100) return out;
+  }
+}
+async function pullApprovalLines(root, head, pr, env, appLogin, base2) {
+  const { data: pull } = await get(env, `/pulls/${pr}`);
+  if (!pull) throw new Error(`No pull request #${pr} in ${env.repo}.`);
+  const [files, reviews, baseMap] = await Promise.all([
+    all(env, `/pulls/${pr}/files`),
+    all(env, `/pulls/${pr}/reviews`),
+    base2 ?? loadBaseMap(root, pull.base.ref)
+  ]);
+  const status = await approvalStatus({
+    base: baseMap,
+    head,
+    files: files.flatMap((f) => [f.filename, ...f.previous_filename ? [f.previous_filename] : []]),
+    headSha: pull.head.sha,
+    reviews,
+    appLogin,
+    changedFrom: async (sha2) => {
+      const { data } = await get(env, `/compare/${sha2}...${pull.head.sha}`);
+      return data ? (data.files ?? []).flatMap((f) => [f.filename, ...f.previous_filename ? [f.previous_filename] : []]) : null;
+    }
+  });
+  return approvalLines(baseMap, status);
+}
+
 // src/connect.ts
 import { createServer } from "http";
 import { createHash as createHash3, randomBytes, randomInt, timingSafeEqual } from "crypto";
@@ -7208,8 +7386,10 @@ Usage:
   map decisions [D-n] [--json]       Open questions and current answers (the head of each chain), or one decision's history
   map decisions --prompt [--for <person id>]
                                      A prompt for any agent: decide the open questions with you, one at a time
-  map gate                           The merge gate for CI: fails while a decision has a proposal and
-                                     no answer (no open proposal reaches the default branch)
+  map gate [--pr <n>]                The merge gate for CI: fails while a decision has a proposal and
+                                     no answer (no open proposal reaches the default branch). With --pr,
+                                     also fails until the stakeholder approved the parts that she decides
+                                     (reads GITHUB_TOKEN, GITHUB_REPOSITORY and APPMAP_APP_LOGIN)
   map proof [target]... [--commit <sha>]
                                      A proof bundle template for a change to these parts (none: a map-only change)
   map agents [--write] [--file <path>] [--cli <command>]
@@ -7296,12 +7476,21 @@ async function main() {
       const { map: map2, current, chain } = await decisions(cwd, rest[0] ?? null);
       console.log(json3 ? JSON.stringify(chain ?? current, null, 2) : formatDecisions(map2, current, chain));
     } else if (command === "gate") {
-      const { map: map2 } = await load2(cwd);
+      const pr = takeOption(rest, "--pr");
+      const { map: map2, root } = await load2(cwd);
       const lines = gateLines(map2);
-      if (lines.length === 0) console.log("\u2713 No open proposals");
+      if (pr) {
+        const token = process.env.GITHUB_TOKEN;
+        const repo = process.env.GITHUB_REPOSITORY;
+        if (!token || !repo) throw new Error("map gate --pr needs GITHUB_TOKEN and GITHUB_REPOSITORY (owner/repo).");
+        if (!process.env.APPMAP_APP_LOGIN) console.error("Note: APPMAP_APP_LOGIN is not set, so approvals given in AppMap do not count. Set it to the login of the AppMap GitHub App.");
+        lines.push(...await pullApprovalLines(root, map2, Number(pr), { token, repo, api: process.env.GITHUB_API_URL }, process.env.APPMAP_APP_LOGIN));
+      }
+      if (lines.length === 0) console.log(pr ? "\u2713 No open proposals, and every approval is in" : "\u2713 No open proposals");
       else {
         for (const line of lines) console.error(line);
-        console.error(`\u2717 ${lines.length} ${lines.length === 1 ? "problem" : "problems"}. The pull request cannot merge until each proposal has an answer and every map file loads.`);
+        const approval = pr ? ", and the stakeholder approved the parts that she decides" : "";
+        console.error(`\u2717 ${lines.length} ${lines.length === 1 ? "problem" : "problems"}. The pull request cannot merge until each proposal has an answer${pr ? "," : " and"} every map file loads${approval}.`);
       }
       process.exit(lines.length > 0 ? 1 : 0);
     } else if (command === "proof") {
