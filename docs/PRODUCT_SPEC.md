@@ -88,7 +88,7 @@ How stakeholder translation relates to the English STE source is a question for 
 | Step | What | Section | Phase |
 |---|---|---|---|
 | 1 | Postgres on Railway and GitHub sync. Proposed decisions from every open branch go into one inbox. The live "waiting on you" queue, from GitHub data only. | 4d, 5g, 5f | 1b |
-| 2 | The product-person loop, dogfooded on Antonio: "needs you" and "what changed" in the app dashboard. Decisions shown as decision cards with tradeoffs. Weekly change summary split by audience. | 5h, 6c | 1b |
+| 2 | The product-person loop, dogfooded on Antonio: "needs you" and "what changed" in the app dashboard. Decisions shown as decision cards with tradeoffs. | 5h, 6c | 1b |
 | 3 | The AppMap plugin for Claude Code only. It sends usage data from day one, broken down by model and harness. Codex and Cursor wait until we see how it works (Antonio's decision, 2026-10-04). Per-project agent workflows built interactively and shipped through the plugin. | 5i, 5i2, 5f | 1b |
 | 4 | Names imported from GitHub Actions, and the measurement page with usage breakdown by model, harness, and work type. | 5e, 5f | 1b |
 | 5 | Last: the `map connect` companion and local checks for the environment requirements. | 5j, 5e | 1b |
@@ -290,7 +290,7 @@ The stakeholder web app (Phase 2). Upfront business-rule questions. Controlling 
 - **Step-ins.** How often he must step in before the agent finishes: answer a question, approve a permission, fix a direction, restart. Per ticket.
 - **Rework.** PRs sent back after review, refused decisions, reverts after merge, and CI failing after "done".
 - **First-pass rate.** The share of PRs approved with no changes requested.
-- **Usage breakdown.** Tokens and agent time per ticket, and cost per merged change. Token counts are collected by default (counts only, never prompts or code). Break usage down by model (Claude, GPT, Grok, others) and by harness. The by-harness breakdown starts with Claude Code (5i). Codex, Cursor and Grok are added later, with their plugin. Track time spent including the developer's own time: step-ins, review, and work outside agent sessions. Track what kind of work each tool is used for: ticket type, or a simple category (feature, bug, refactor), including use outside AppMap tickets. Until other harnesses have the plugin, their usage comes from the per-PR usage summary only.
+- **Usage breakdown.** Tokens and agent time per ticket, and cost per merged change. Token counts are collected by default (counts only, never prompts or code). Break usage down by model (Claude, GPT, Grok, others) and by harness. The by-harness breakdown starts with Claude Code (5i). Codex, Cursor and Grok are added later, with their plugin. Track time spent including the developer's own time: step-ins, review, and work outside agent sessions. Track what kind of work each tool is used for: ticket type, or a simple category (feature, bug, refactor). The plugin also counts Claude Code use outside AppMap tickets. Until other harnesses have the plugin, their usage comes from the per-PR usage summary only, so their work with no PR is not counted.
 
 **Where the data comes from.**
 - **GitHub webhooks** (5g): PRs, commits, reviews, checks, reverts, comments.
@@ -355,7 +355,7 @@ Each project defines its own agent rules: how to report done, how to open a PR, 
 
 **How they're built and shipped.** Workflows are built interactively in Antonio's skill library project and shipped as skills through the AppMap plugin (5i). Plain files in the repo still work without the plugin.
 
-**Dogfood.** Bloc and appmap define their own workflows. Antonio builds them first and tests them on his own work.
+**Dogfood.** AppMap defines its own workflow first, and Antonio tests it on his own work. Bloc gets one later, when it is tested (section 4).
 
 ### 5j. Local companion: `map connect`
 
@@ -377,14 +377,14 @@ Product requirements only. Architect is designing it (section 14).
 1. Postgres runs on Railway and holds no text derived from the client's code. After a full delete and rebuild from git and GitHub, the inbox, "what changed", the in-flight list and the metrics from PRs are the same.
 2. Every merged PR in a synced repo appears under the parts and zones it touched. Ones without proof are marked.
 3. Proposed decisions from every open branch appear in one inbox, without opening a branch.
-4. When a decision waits on a person, it appears in their dashboard. "What changed" shows every change since their last visit. A weekly change summary shows what merged, where, proof gaps, and decisions, split by audience (developer and product/stakeholder). Nothing is sent by email or Slack.
+4. When a decision waits on a person, it appears in their dashboard. "What changed" shows every change since their last visit. Nothing is sent by email or Slack.
 5. Every decision shown to a person is a decision card (6c).
 6. The plugin installs in Claude Code. An agent without it still passes the Phase 1 tests.
-7. Mission Control shows agents in parallel, throughput, ticket to merge (split), waiting on you, step-ins, rework, first-pass rate and usage, from real AppMap data, with usage from at least one agent tool.
+7. Mission Control shows agents in parallel, throughput, ticket to merge (split), waiting on you, step-ins, rework, first-pass rate and usage, from real AppMap data, with usage from at least one agent tool. Usage from Claude Code is broken down by model and by kind of work, and includes the developer's own time.
 8. With the companion, a click on "Hand to an agent" puts the prompt into the developer's agent tool (the developer presses Enter to run it), and Check all runs locally and shows its result on the Control page with no values.
 9. Names import from GitHub Actions, with drift shown.
 10. No secret value appears in the database, events or logs.
-11. Bloc and appmap define their own agent workflows: how to report done, how to open a PR, after-steps, verification, and which tests to add. AppMap's prompt points to the project's workflow.
+11. AppMap defines its own agent workflow: how to report done, how to open a PR, after-steps, verification, and which tests to add. AppMap's prompt points to the project's workflow.
 
 ### Exit test (AppMap): Antonio as the product person
 
@@ -462,25 +462,6 @@ The agent's recommendation is marked, with its reason. A made-up example, "Shoul
 
 **Scoring.** The v1 scoring skill (local, 0-to-1 against a rubric) becomes an optional helper for flagging changes in parts nobody marked. It isn't the main routing rule. Marks, delegation and the always-ask list are clearer to a non-technical stakeholder than a score.
 
-### 6d. Batch build: multiple tickets on one branch
-
-The developer picks a mixed batch (issues, ideas, bugs) on the Tickets page. The agent builds all tickets on one feature branch straight through. Agents don't stop, per 5b, except on `important` tickets. A review-and-iterate loop on that branch follows. The developer can drop a ticket that isn't ready. Each ticket that merges closes with "Closes #N". Decisions recorded during the batch are answered in the same merge. The CI check from 5b applies: no open proposal reaches main.
-
-**Flow.**
-1. **Pick.** The developer selects tickets on the Tickets page and copies the prompt. The prompt lists the tickets with links.
-2. **Read.** The agent reads each ticket from the source. GitHub issues first. Linear and Jira later.
-3. **Build on one branch.** The agent builds all tickets on one feature branch. Each ticket has its own commit group, so a ticket can be dropped by removing its commits.
-4. **Decide, don't stop.** When the agent needs a decision, it makes its best call and records it as a proposal, with the ticket it belongs to. It marks a decision critical if it hits the always-ask floor or a critical zone. The agent continues without waiting, per 5b, unless the ticket is `important`.
-5. **One PR.** The agent opens one PR to main. The description has: the tickets, with "Closes #N" for each; the decisions, critical first, each linked to its ticket; what to test; and the proof (tests, screenshots).
-6. **Review and iterate.** The developer tests the branch in a preview environment if one exists. For each decision the developer commits it or refuses it. For refused decisions, the agent changes the code and updates the PR. Repeat until ready.
-7. **Partial merge.** The developer merges the whole PR, or drops tickets that aren't ready. Dropping a ticket means the agent removes its commit group. Merged tickets close. Committed decisions go into the decisions log as confirmed by the developer, in the same merge. Refused decisions are recorded as refused with the reason, so agents don't propose them again.
-
-**Replaces stacked PRs.** This approach (one PR, commits grouped by ticket) replaces the stacked-PR model (one PR per ticket) from the prompt templates. Stacked PRs are a later option only if dropping tickets turns out to be common.
-
-**Done for each ticket.** What the ticket asks for is met. Tests pass, and new behavior has a test. The map is updated if the ticket adds, changes or deprecates a feature. Its decisions are recorded.
-
-**Fit with AppMap.** This is AppMap's control model: decisions recorded during the work, the always-ask floor, and proof on the change. AppMap does not run the agent. Later, AppMap can show the PR's decisions for commit or refuse, and a stakeholder like Agos can do that for her zones.
-
 ### Acceptance criteria (in addition to section 7's)
 
 1. A PR that touches a zone the stakeholder kept, or hits one of her always-ask items, is merged by the developer only once it has both the developer's code approval and her decision approval. Off-limits changes are refused with a reason.
@@ -490,7 +471,6 @@ The developer picks a mixed batch (issues, ideas, bugs) on the Tickets page. The
 5. Contradiction test (from v1): a decision edited to contradict the code is flagged as bug or outdated, and the agent doesn't pick a side.
 6. Every decision question shown to a person is a decision card: each option with gain, cost, when to pick it, an example and cost to reverse. Agent-proposed decisions are recorded in this shape.
 7. When something needs the stakeholder, it appears at the top of her dashboard, in her language.
-8. The developer can pick multiple tickets on the Tickets page and give them to the agent. The agent builds them on one branch with one PR. Each ticket has its own commit group. Dropping a ticket removes its commits. Each merged ticket closes with "Closes #N". Decisions from the batch are answered in the same merge.
 
 ### Exit test (AppMap): the stakeholder, web app only
 
@@ -787,3 +767,5 @@ Resolved on 2026-10-05:
 17. **Merge gate (5b):** the CI check that fails while a decision on the branch has a proposal and no answer.
 18. **Control hook migration (5b):** ASK records a proposal and the agent continues, except on `important` tickets. Update the hook, `map check` output and AGENTS.md.
 19. **Decision ids (6c):** accept `D-{ticket}-{n}` and `raised_in` in validation, the duplicate check and `map decisions` sorting.
+20. **Usage breakdown (5f):** the usage event needs model, harness and kind-of-work fields, and the database table that holds usage needs the same columns.
+21. **Per-project workflows (5i2):** where workflows live in the repo (inside `.map/` or a separate directory), and how AppMap's prompt points agents to them before they start work.
