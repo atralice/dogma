@@ -1,6 +1,8 @@
 // Local, interactive preview of the Map page for a repo on disk, with no GitHub sign-in.
 // Usage: npm run preview:map --workspace=@appmap/web [-- [/path/to/repo] [--branch=<name>]]   (default: this repo, files on disk)
 // With --branch, the pages show that git branch's map, its difference from the default branch, and its pull request (through `gh`).
+// With --sync[=N], it runs the GitHub sync on the N newest pull requests (default 30) and the recent commits (rebuild window),
+// through `gh`, into an in-process Postgres (PGlite), and the pages show what the database gives them.
 // Writes web/.preview/r/<owner>/<repo>/{,map,decisions,tickets,control,control/e2e,f/<id>,fl/<id>,ro/<id>,{f,s,z,fl}/<id>/e2e}/index.html at the app's own paths, so the
 // header links work. Serve web/.preview (launch config map-preview) and open http://localhost:5180.
 import { build } from 'esbuild';
@@ -18,12 +20,29 @@ import { pullsByIssue, type Ticket, type TicketPull } from '@/lib/ticket-prompt'
 import { formatPack, pack, validate } from '@appmap/core';
 import { diffMaps } from '@/lib/map-diff';
 import { orderBranches, summarizeChecks, summarizeReviews, type BranchView } from '@/lib/branch-view';
+import type { Db } from '@/lib/db/db';
+import { migrate } from '@/lib/db/migrations';
+import { syncRepo, COMMIT_WINDOW_DAYS } from '@/lib/db/rebuild';
+import { featureChanges, type FeatureChanges } from '@/lib/db/feature-changes';
+import { inboxItems } from '@/lib/db/inbox';
+import { repoId } from '@/lib/db/db';
+import { buildBranchInbox, type BranchDecisions } from '@/lib/branch-inbox';
+import { buildWaitingStrip, type OpenPullState, type WaitingStripView } from '@/lib/waiting';
+import { buildNeedsYou, buildWhatChanged, changeTextQuery, parseChangeTexts, type ChangeText } from '@/lib/dashboard';
+import { changesSince } from '@/lib/db/sync';
+import { importedNames } from '@/lib/db/secret-names';
+import { namesDrift } from '@/lib/env-drift';
+import { loadMeasureData } from '@/lib/db/measure-data';
+import { buildMeasurement } from '@/lib/measurement';
+import { ghReader } from './gh-reader';
 
 const webDir = resolve(__dirname, '..', '..');
 const projectRoot = resolve(webDir, '..');
 const args = process.argv.slice(2);
 const target = resolve(args.find((a) => !a.startsWith('--')) ?? projectRoot);
 const branchArg = args.find((a) => a.startsWith('--branch='))?.slice('--branch='.length);
+const syncArg = args.find((a) => a === '--sync' || a.startsWith('--sync='));
+const syncLimit = syncArg?.includes('=') ? Number(syncArg.split('=')[1]) : 30;
 const outDir = join(webDir, '.preview');
 
 const diskFS: VirtualFS = {
@@ -160,14 +179,16 @@ async function main() {
   } catch {}
   // Open pull requests through `gh`, keyed by the issue each one closes. `null` without `gh`.
   let pulls: Record<number, TicketPull> | null = null;
+  let openPulls: Array<{ number: number; title: string }> = [];
   try {
     const prs = JSON.parse(
-      execFileSync('gh', ['pr', 'list', '--repo', `${owner}/${repo}`, '--state', 'open', '--limit', '100', '--json', 'number,url,isDraft,closingIssuesReferences'], {
+      execFileSync('gh', ['pr', 'list', '--repo', `${owner}/${repo}`, '--state', 'open', '--limit', '100', '--json', 'number,title,url,isDraft,closingIssuesReferences'], {
         encoding: 'utf-8',
         stdio: ['ignore', 'pipe', 'ignore'],
       })
     );
     pulls = pullsByIssue(prs.map((p: any) => ({ ...p, closingIssuesReferences: { nodes: p.closingIssuesReferences } })));
+    openPulls = prs;
   } catch {}
   // The E2E tests tab of each present feature, surface, zone and flow, by path (`f/<id>/e2e`). Their overview pages need the
   // GitHub API or a server action, so the preview has only this tab.
@@ -193,6 +214,40 @@ async function main() {
     const result = pack(map, `feature:${data.id}`);
     packs[`feature:${data.id}`] = { json: result, markdown: formatPack(map, result) };
   }
+  const db = syncArg ? await syncedDb(map, `${owner}/${repo}`) : null;
+  const changes: Record<string, FeatureChanges> = {};
+  if (db) for (const [path, f] of Object.entries(features)) changes[path] = await featureChanges(db, `${owner}/${repo}`, { id: f.id, zones: f.zones.map((z) => z.id) });
+  let inbox: BranchDecisions[] | null = null;
+  if (db) {
+    const items = await inboxItems(db, await repoId(db, `${owner}/${repo}`));
+    const maps = new Map(await Promise.all([...new Set(items.map((i) => i.headSha))].map(async (sha) => [sha, await mapAtSha(sha, map)] as const)));
+    inbox = buildBranchInbox(`${owner}/${repo}`, items, (sha) => maps.get(sha), Object.fromEntries(openPulls.map((p) => [p.number, p.title])));
+  }
+  const waiting = await previewWaiting(map, owner, repo, login, db);
+  // Needs you and What changed. The preview has no last visit: What changed shows the first-visit window.
+  const decisionsView = buildDecisionsView(map);
+  let whatChanged = null;
+  if (db) {
+    const since = new Date(Date.now() - 7 * 86_400_000);
+    const changes = (await changesSince(db, await repoId(db, `${owner}/${repo}`), since)).slice(0, 50);
+    let texts: Record<string, ChangeText> = {};
+    try {
+      if (changes.length) texts = parseChangeTexts(changes, gh('api', 'graphql', '-f', `query=${changeTextQuery(changes)}`, '-F', `owner=${owner}`, '-F', `repo=${repo}`).data.repository);
+    } catch {}
+    whatChanged = buildWhatChanged(map, changes, texts, `${owner}/${repo}`, since, false);
+  }
+  let names = null;
+  if (db) {
+    const imported = await importedNames(db, await repoId(db, `${owner}/${repo}`));
+    names = { importedAt: imported.importedAt, drift: namesDrift(`${owner}/${repo}`, map.requirements ?? [], imported.names) };
+  }
+  // The Measure page. The preview's database is new, so it counts the synced pull request history as collected.
+  let measure = null;
+  if (db) {
+    const d = await loadMeasureData(db, await repoId(db, `${owner}/${repo}`), map.decisions.reduce((n, x) => n + (x.data.refused?.length ?? 0), 0));
+    measure = buildMeasurement({ ...d, firstEventAt: d.pulls.map((p) => p.createdAt).sort()[0] ?? null });
+  }
+  const dashboard = { needsYou: buildNeedsYou(person?.id, inbox, decisionsView.all, waiting?.items ?? [], map.control.developer), whatChanged };
   const warnings = (({ errors, warnings }) => [...errors, ...warnings])(validate(map));
   const branch = branchArg ? await branchView(branchArg, map, `${owner}/${repo}`) : undefined;
   const data = JSON.stringify({
@@ -205,13 +260,19 @@ async function main() {
     history: await localHistory(map, branchArg ?? 'HEAD'),
     activity: localActivity(branchArg ?? 'HEAD'),
     graphs: buildMapGraphs(map),
-    decisions: buildDecisionsView(map),
+    decisions: decisionsView,
     control: buildControlView(map),
     e2e: buildE2EDashboard(map),
     e2eTabs,
     flows,
     roles,
     features,
+    changes: db ? changes : null,
+    inbox,
+    waiting,
+    dashboard,
+    names,
+    measure,
     packs,
     tickets,
     pulls,
@@ -236,7 +297,7 @@ async function main() {
 </body>
 </html>`;
   const base = join(outDir, 'r', owner, repo);
-  const pages = [['', 'Product'], ['map', 'Map'], ['decisions', 'Decisions'], ['tickets', 'Tickets'], ['control', 'Control'], ['control/e2e', 'E2E tests']];
+  const pages = [['', 'Product'], ['map', 'Map'], ['decisions', 'Decisions'], ['tickets', 'Tickets'], ['control', 'Control'], ['control/e2e', 'E2E tests'], ['measure', 'Measure']];
   for (const [path, view] of Object.entries(e2eTabs)) pages.push([path, `${view.title} · E2E tests`]);
   for (const [path, view] of [...Object.entries(flows), ...Object.entries(roles), ...Object.entries(features)]) pages.push([path, view.title]);
   for (const [dir, title] of pages) {
@@ -245,6 +306,56 @@ async function main() {
   }
   writeFileSync(join(outDir, 'index.html'), `<!DOCTYPE html><meta http-equiv="refresh" content="0; url=/r/${owner}/${repo}/map/">`);
   console.log(`✓ Preview of ${map.config.name} in ${outDir}. Serve it on port 5180 and open http://localhost:5180/r/${owner}/${repo}/map/`);
+}
+
+/** Waiting on you, from `gh` (the same GraphQL fields the app reads) and, with --sync, the decisions inbox. */
+async function previewWaiting(map: Awaited<ReturnType<typeof loadMap>>, owner: string, repo: string, login: string | undefined, db: Db | null): Promise<WaitingStripView | null> {
+  const query = 'query($owner: String!, $repo: String!) { repository(owner: $owner, name: $repo) { pullRequests(states: OPEN, first: 50, orderBy: { field: CREATED_AT, direction: ASC }) { nodes { number title url isDraft createdAt commits(last: 1) { nodes { commit { committedDate } } } latestReviews(first: 20) { nodes { state submittedAt author { login } } } } } } }';
+  let pulls: OpenPullState[] | null = null;
+  try {
+    const body = gh('api', 'graphql', '-f', `query=${query}`, '-F', `owner=${owner}`, '-F', `repo=${repo}`);
+    pulls = body.data.repository.pullRequests.nodes.map((p: any) => ({
+      number: p.number, title: p.title, url: p.url, draft: p.isDraft, createdAt: p.createdAt,
+      lastCommitAt: p.commits.nodes[0]?.commit.committedDate ?? null,
+      reviews: p.latestReviews.nodes.map((r: any) => ({ login: r.author?.login ?? '', state: r.state, at: r.submittedAt })),
+    }));
+  } catch {
+    return null;
+  }
+  const decisions = db ? (await inboxItems(db, await repoId(db, `${owner}/${repo}`))).map((i) => ({ pr: i.pr, decisionId: i.decisionId, assignee: i.assignee, since: i.since })) : null;
+  const developerId = map.control.developer;
+  return buildWaitingStrip({
+    fullName: `${owner}/${repo}`, pulls, decisions,
+    viewer: { personId: personByGithub(map, login)?.id, login },
+    developer: { personId: developerId, login: map.config.people?.find((p) => p.id === developerId)?.github },
+    notes: db ? [] : ['Decisions on branches show with --sync.'],
+  });
+}
+
+/** The map at a commit, from local git; the commit is fetched when git does not have it. Else the map shown. */
+async function mapAtSha(sha: string, fallback: Awaited<ReturnType<typeof loadMap>>) {
+  try {
+    try {
+      git('cat-file', '-e', `${sha}^{commit}`);
+    } catch {
+      git('fetch', '-q', 'origin', sha);
+    }
+    return await loadMap(gitFS(sha), '.map');
+  } catch {
+    return fallback;
+  }
+}
+
+/** The GitHub sync, run through `gh` into PGlite (a dev dependency: a real Postgres in this process). */
+async function syncedDb(map: Awaited<ReturnType<typeof loadMap>>, fullName: string): Promise<Db> {
+  const { PGlite } = await import('@electric-sql/pglite');
+  const pg = new PGlite();
+  const db: Db = { query: async (sql, params) => ({ rows: (await pg.query<any>(sql, params as any[])).rows }), exec: async (sql) => void (await pg.exec(sql)) };
+  await migrate(db);
+  const started = Date.now();
+  const counts = await syncRepo(db, ghReader(fullName, (sha) => mapAtSha(sha, map), syncLimit), fullName);
+  console.log(`Synced ${fullName} in ${Math.round((Date.now() - started) / 1000)} s: ${Object.entries(counts).map(([k, n]) => `${n} ${k}`).join(', ')} (commits: last ${COMMIT_WINDOW_DAYS} days)`);
+  return db;
 }
 
 main().catch((error) => {

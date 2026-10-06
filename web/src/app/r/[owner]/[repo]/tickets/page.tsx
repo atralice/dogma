@@ -6,6 +6,7 @@ import type { Ticket, TicketContext, TicketPull } from '@/lib/ticket-prompt';
 import { RepoHeader } from '../RepoHeader';
 import { MapStatusScreen } from '../MapStatusScreen';
 import TicketsView from './TicketsView';
+import { pickTickets, stepIn } from '@/lib/event-actions';
 
 export default async function TicketsPage({ params }: { params: Promise<{ owner: string; repo: string }> }) {
   const { owner, repo } = await params;
@@ -42,7 +43,7 @@ export default async function TicketsPage({ params }: { params: Promise<{ owner:
   return (
     <div>
       <RepoHeader owner={owner} repo={repo} config={map.config} branch={branchView} />
-      <TicketsView owner={owner} repo={repo} tickets={tickets} contexts={contexts} pulls={pulls} />
+      <TicketsView owner={owner} repo={repo} tickets={tickets} contexts={contexts} pulls={pulls} events={{ pick: pickTickets, stepIn }} />
     </div>
   );
 }

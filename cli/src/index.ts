@@ -3,6 +3,9 @@
 import { agentsBlock, gateLines, formatCheck, formatDecisions, formatDoctor, formatIndex, formatPack, summarizeByDir, DEFAULT_CLI, SCHEMA_VERSION } from '@appmap/core';
 import { validate, pack, check, proof, writeAgentsBlock, hookDecision, decisions, doctor, decisionPrompt, load } from './cli-adapter.js';
 import { VERSION } from './version.js';
+import { serve } from './mcp.js';
+import { runUsageHook } from './usage.js';
+import { DEFAULT_PORT, runningCompanion, startCompanion } from './connect.js';
 
 function printHelp() {
   console.log(`
@@ -24,6 +27,13 @@ Usage:
                                      A proof bundle template for a change to these parts (none: a map-only change)
   map agents [--write] [--file <path>] [--cli <command>]
                                      The AppMap block for AGENTS.md or CLAUDE.md
+  map mcp                            The AppMap MCP server for agent plugins, on stdio: pack, waiting
+                                     decisions, propose a decision, check files, control, proof template
+  map connect [--origin <url>] [--port <n>]
+                                     The local companion: hand prompts to Claude Code and run the local
+                                     checks of the setup requirements for AppMap (never values)
+  map usage                          Claude Code hook: sends one usage event (session, permission ask,
+                                     tokens, agent time) to APPMAP_URL. Counts and times only
   map hook                           Claude Code PreToolUse hook: reads the hook JSON on stdin,
                                      tells the agent to record proposals (ASK) or blocks the edit
                                      (REFUSE); warns when the map does not load
@@ -123,11 +133,35 @@ async function main() {
       const cli = takeOption(rest, '--cli') ?? DEFAULT_CLI;
       if (takeFlag(rest, '--write')) console.log(`✓ AppMap block written to ${await writeAgentsBlock(cwd, file, cli)}`);
       else console.log(agentsBlock(cli));
+    } else if (command === 'mcp') {
+      await serve(cwd);
+    } else if (command === 'connect') {
+      const origin = takeOption(rest, '--origin') ?? process.env.APPMAP_URL;
+      if (!origin) throw new Error('Give the AppMap address: map connect --origin https://<your AppMap>, or set APPMAP_URL.');
+      const port = Number(takeOption(rest, '--port') ?? DEFAULT_PORT);
+      const { root } = await load(cwd);
+      const c = await startCompanion({ root, origin, port });
+      console.log(`AppMap connect is running for ${root} on http://127.0.0.1:${c.port}. Only ${new URL(origin).origin} can use it.`);
+      console.log(`To pair, open the Control page in AppMap, select Connect this machine, and type the code ${c.code}.`);
+      console.log('Press Ctrl+C to stop.');
+      await new Promise(() => {});
+    } else if (command === 'usage') {
+      // Never fails the agent's hook: no output, exit 0.
+      try {
+        let stdin = '';
+        for await (const chunk of process.stdin) stdin += chunk;
+        await runUsageHook(JSON.parse(stdin || '{}'), undefined, runningCompanion);
+      } catch {}
+      process.exit(0);
     } else if (command === 'hook') {
       let stdin = '';
       for await (const chunk of process.stdin) stdin += chunk;
-      const decision = await hookDecision(JSON.parse(stdin || '{}'));
+      const input = JSON.parse(stdin || '{}');
+      const decision = await hookDecision(input);
       if (decision) console.log(JSON.stringify(decision));
+      // A control-hook ask or refusal is a usage event too (spec 5f).
+      const verdict = decision?.hookSpecificOutput.permissionDecision === 'deny' ? 'control-refuse' : decision?.hookSpecificOutput.additionalContext?.startsWith('AppMap ASK') ? 'control-ask' : null;
+      if (verdict) await runUsageHook({ ...input, hook_event_name: 'PreToolUse' }, verdict, runningCompanion).catch(() => {});
     } else {
       console.error(`Unknown command: ${command}`);
       printHelp();

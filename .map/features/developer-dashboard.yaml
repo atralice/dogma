@@ -1,0 +1,13 @@
+id: developer-dashboard
+surface: mission-control
+title: Developer Dashboard
+what: Shows two lists on the home page of a repository, under Waiting on you. Needs you shows the decisions and the approvals that wait for you, with a count. Each decision shows as a decision card, and you answer a decision on a branch there. When a person answers in AppMap, the developer sees an item such as "Agos answered D-43-1, send to your agent". It has the after-review prompt for the agent. What changed shows the pull requests that merged since your last visit, grouped by feature. Each one shows the plain summary from its description. A change outside the proof loop shows its commit message and the mark "no proof attached, no summary". AppMap shows these lists in the app only, never by email or Slack. It makes no text when the page opens.
+reach: Sign in, then select a repository. Needs you and What changed are at the top of the page.
+entry:
+  - 'web/src/lib/dashboard.ts'
+  - 'web/src/lib/dashboard-service.ts'
+  - 'web/src/lib/db/visits.ts'
+  - 'web/src/app/r/[owner]/[repo]/Dashboard.tsx'
+zones: [web]
+audiences: [developer]
+owners: [antonio]

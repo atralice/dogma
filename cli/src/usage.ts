@@ -1,0 +1,155 @@
+import { createHash } from 'crypto';
+import { execFileSync } from 'child_process';
+import { existsSync, readFileSync } from 'fs';
+import { join } from 'path';
+
+// Usage events from the agent harness (spec 5f, 5i): the plugin's hooks run `map usage`, which sends one event to
+// AppMap. Counts and times only: never prompts, code, file contents, paths or secret values. A failure never stops the
+// agent: `map usage` always exits 0 and prints nothing.
+
+export const USAGE_KINDS = ['session-start', 'session-end', 'stop', 'permission-ask', 'control-ask', 'control-refuse'] as const;
+export type UsageKind = (typeof USAGE_KINDS)[number];
+
+/** What AppMap receives. Every field is an id, a count or a time. */
+export interface UsageEvent {
+  kind: UsageKind;
+  /** owner/repo */
+  repo: string;
+  /** A hash of the harness's session id: it groups the events of one session. */
+  session: string;
+  at: string;
+  /** The ticket of the branch (`claude/43-...` is ticket 43), when the branch name has one. */
+  ticket?: number;
+  /** Tokens so far in the session, from the transcript. */
+  tokens?: number;
+  /** Agent time so far in the session: from the first to the last message of the transcript. */
+  ms?: number;
+  harness: 'claude-code';
+}
+
+/** The part of a Claude Code hook payload that `map usage` reads. */
+export interface HookPayload {
+  hook_event_name?: string;
+  session_id?: string;
+  transcript_path?: string;
+  cwd?: string;
+  notification_type?: string;
+  message?: string;
+}
+
+/** Tokens and agent time from a Claude Code transcript (JSONL). Each message counts once, with its last usage. */
+export function transcriptUsage(jsonl: string): { tokens: number; ms: number } {
+  const byMessage = new Map<string, number>();
+  let first = Infinity;
+  let last = -Infinity;
+  for (const line of jsonl.split('\n')) {
+    if (!line.trim()) continue;
+    let entry: any;
+    try {
+      entry = JSON.parse(line);
+    } catch {
+      continue;
+    }
+    const t = Date.parse(entry.timestamp);
+    if (!Number.isNaN(t)) {
+      first = Math.min(first, t);
+      last = Math.max(last, t);
+    }
+    const u = entry.message?.usage;
+    if (entry.type === 'assistant' && u) {
+      const n = ['input_tokens', 'output_tokens', 'cache_creation_input_tokens', 'cache_read_input_tokens'].reduce((s, k) => s + (Number(u[k]) || 0), 0);
+      byMessage.set(entry.message.id ?? entry.uuid ?? String(byMessage.size), n);
+    }
+  }
+  return { tokens: [...byMessage.values()].reduce((a, b) => a + b, 0), ms: last > first ? last - first : 0 };
+}
+
+const KIND: Record<string, UsageKind> = { SessionStart: 'session-start', SessionEnd: 'session-end', Stop: 'stop', PermissionRequest: 'permission-ask' };
+
+/** The kind of event a hook payload is, or null for one AppMap does not count. */
+export function usageKind(p: HookPayload): UsageKind | null {
+  const name = p.hook_event_name ?? '';
+  if (name === 'Notification') return p.notification_type === 'permission_prompt' || /permission/i.test(p.message ?? '') ? 'permission-ask' : null;
+  return KIND[name] ?? null;
+}
+
+export const sessionHash = (id: string) => createHash('sha256').update(`appmap:${id}`).digest('hex').slice(0, 32);
+
+/** The ticket number in a branch name: `claude/43-ticket-prompt` or `43-fix` is 43. */
+export function branchTicket(branch: string | undefined): number | undefined {
+  const m = branch?.match(/(?:^|\/)(\d+)-/);
+  return m ? Number(m[1]) : undefined;
+}
+
+export function buildUsageEvent(kind: UsageKind, repo: string, p: HookPayload, branch: string | undefined, transcript: string | null, now: Date = new Date()): UsageEvent {
+  const usage = transcript !== null && kind !== 'session-start' && kind !== 'permission-ask' ? transcriptUsage(transcript) : null;
+  const ticket = branchTicket(branch);
+  return {
+    kind,
+    repo: repo.toLowerCase(),
+    session: sessionHash(p.session_id ?? 'unknown'),
+    at: now.toISOString(),
+    ...(ticket !== undefined && { ticket }),
+    ...(usage && { tokens: usage.tokens, ms: usage.ms }),
+    harness: 'claude-code',
+  };
+}
+
+/** Where events go: the AppMap web app (`APPMAP_URL`, with `APPMAP_USAGE_TOKEN`). Null when they are not set. */
+export function usageTarget(env: NodeJS.ProcessEnv = process.env): { url: string; token: string } | null {
+  const base = env.APPMAP_URL?.replace(/\/+$/, '');
+  const token = env.APPMAP_USAGE_TOKEN;
+  return base && token ? { url: `${base}/api/usage`, token } : null;
+}
+
+/** Sends the event, giving up after 2 s. Never throws. */
+export async function sendUsage(event: UsageEvent, target: { url: string; token: string }): Promise<boolean> {
+  try {
+    const res = await fetch(target.url, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${target.token}` },
+      body: JSON.stringify(event),
+      signal: AbortSignal.timeout(2000),
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+
+const git = (cwd: string, ...args: string[]) => {
+  try {
+    return execFileSync('git', ['-C', cwd, ...args], { encoding: 'utf-8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+  } catch {
+    return undefined;
+  }
+};
+
+/** owner/repo from `github` in .map/appmap.yaml, else from the origin remote. */
+export function repoName(root: string): string | undefined {
+  const config = join(root, '.map', 'appmap.yaml');
+  const fromMap = existsSync(config) ? readFileSync(config, 'utf-8').match(/^github:\s*['"]?([\w.-]+\/[\w.-]+)/m)?.[1] : undefined;
+  if (fromMap) return fromMap;
+  return git(root, 'remote', 'get-url', 'origin')?.match(/github\.com[:/]([\w.-]+\/[\w.-]+?)(?:\.git)?$/)?.[1];
+}
+
+/**
+ * `map usage`: one hook payload in, one event out to AppMap. When `map connect` runs for the repo, the event goes
+ * through it (spec 5j), and the companion sends it on.
+ */
+export async function runUsageHook(p: HookPayload, kindOverride?: UsageKind, companion: (root: string) => { port: number } | null = () => null): Promise<void> {
+  const kind = kindOverride ?? usageKind(p);
+  if (!kind) return;
+  const cwd = p.cwd ?? process.cwd();
+  const root = git(cwd, 'rev-parse', '--show-toplevel') ?? cwd;
+  const local = companion(root);
+  const target = local ? { url: `http://127.0.0.1:${local.port}/usage`, token: '' } : usageTarget();
+  if (!target) return;
+  const repo = repoName(root);
+  if (!repo) return;
+  let transcript: string | null = null;
+  try {
+    if (p.transcript_path && existsSync(p.transcript_path)) transcript = readFileSync(p.transcript_path, 'utf-8');
+  } catch {}
+  await sendUsage(buildUsageEvent(kind, repo, p, git(root, 'branch', '--show-current'), transcript), target);
+}

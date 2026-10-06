@@ -9,7 +9,7 @@ AppMap is installed on its own repo: `.map/`, the AGENTS.md block (imported by C
 | Map (4 surfaces, 20 features, 9 zones) | `.map/` | `map validate` passes; every code file is in a zone |
 | Control | `.map/control.yaml` | Antonio is developer and stakeholder. He keeps sign-in, preview sign-in and the core library. |
 | Decision log | `.map/decisions/` | Chains with `supersedes`; 8 decisions by Antonio, 4 proposed by Claude and waiting for him |
-| Tool catalog | `.map/tools.yaml` | 8 tools, 6 granted (review, 2 environments, deploy, screenshots, setup script); 2 plugins missing. No database: AppMap keeps no data. |
+| Tool catalog | `.map/tools.yaml` | 9 tools, 6 granted (review, 2 environments, deploy, screenshots, setup script); 2 plugins and the database missing until the developer grants them. |
 | Agent instructions | `AGENTS.md`, `CLAUDE.md` | Claude Code reads CLAUDE.md, which imports AGENTS.md |
 | Control hook | `.claude/settings.json` | `map hook` before every Edit/Write |
 | Web | https://web-appmap-pr-24.up.railway.app/r/atralice/appmap/map | Live on the Railway PR preview; reads the map from its own branch |
@@ -92,6 +92,48 @@ Spec section 5, "Exit test (AppMap)". Phase 1 passes when A to E all pass on App
 33. **The stack dogfooded its own merge gate.** From #101 on, the "Decisions gate" check was red on every PR in the stack while D-72-1, D-74-1 and D-75-1 waited for Antonio. The other checks were green. Antonio answered all three on 2026-10-05. The ASK hook stopped prompting in this session after #71 changed the bundle that the hook runs.
 34. **A gate on every push is noise.** With the check on every push, each push of a branch with a pending proposal failed. That is normal work in progress, not a problem. Antonio's call (D-72-2): the gate runs before the merge, not on pushes. It runs when a person submits a review (also a comment from the author, who cannot approve their own PR). A user-owned repo has no merge queue. A push after the review has no gate result, so the check must be required and the PR reviewed after its last push.
 35. **A run started by hand does not unblock a pull request.** While the stack merged, the gate ran by hand (`gh workflow run decisions-gate.yml --ref <branch>`) on #102 and passed on its head commit. The pull request still showed the required check as missing and stayed blocked. GitHub does not link a `workflow_dispatch` run to a pull request; a review-triggered run is linked. Fix: the docs, the skill and the workflow say "review it" to unblock a pull request, and the merge script used comment reviews.
+
+## Phase 1b exit test (#91): runbook and results
+
+Spec section 5, "Exit test (AppMap)": Antonio as the product person. Phase 1b passes when parts 1 to 4 pass on AppMap's own repo (`atralice/appmap`): Antonio's decision of 2026-10-05 to dogfood AppMap on itself (spec section 4). Bloc is a later check, not a gate. Part 3 needs two weeks of normal work with several agents, so an agent cannot run the test alone. This section is the runbook. Fill in the results table as each part runs.
+
+**Rehearsal.** `web/src/lib/__tests__/exit-test-1b.test.ts` runs the four parts on fakes of GitHub with a real Postgres in the process (PGlite). It checks that the parts fit together, not that they work on the deployed app.
+
+**Before you start.** Merge #78 to #90. Then, as the developer (the agent cannot use the `railway` tool):
+
+1. Railway: add Postgres; set `DATABASE_URL=${{Postgres.DATABASE_URL}}`, `GITHUB_WEBHOOK_SECRET` and `APPMAP_USAGE_TOKEN` on the web service (production).
+2. The AppMap GitHub App: webhook to `https://<production>/api/github/webhook` with the secret and the events Pull request, Push, Check run, Check suite, Pull request review and Issues. Permissions: Pull requests (read and write), Checks, Issues, Contents, Secrets and Variables (read). Accept them on the installation for `atralice/appmap`.
+3. Run `npm run db:rebuild --workspace=@appmap/web -- --yes` once, so the index has the history before the first webhook.
+4. On each machine that runs agents: install the plugin (`/plugin marketplace add atralice/appmap`, `/plugin install appmap@appmap`) and set `APPMAP_URL` and `APPMAP_USAGE_TOKEN`. Optional: `map connect`.
+
+### Steps
+
+1. **What changed.** Antonio opens the home page of `atralice/appmap` a first time (that sets his last visit). Agents merge some pull requests with the plain summary (#76). Antonio pushes one small change straight to `main`, with no pull request. Next day he opens the home page again. Pass when What changed lists the merged changes since his last visit, grouped by feature, each with its plain summary in plain words, and the push to `main` with its commit message and "no proof attached, no summary".
+2. **Needs you.** An agent works on a ticket that touches an area Antonio keeps (or hits an always-ask item) and records a proposal (`D-{ticket}-{n}`) on its branch. Pass when, without opening the branch:
+   - Waiting on you and Needs you on the home page show it, and Open on branches on the Decisions page lists it with its pull request;
+   - it shows as a decision card (each option with gain, cost, when to pick it, an example and the cost to reverse, and the recommendation marked);
+   - Antonio answers it in the app, and a review comment by the AppMap App shows on the pull request at once;
+   - Needs you then shows "Antonio Tralice answered D-…, send to your agent"; he hands off the after-review prompt (Copy prompt, Open in Claude Code, or Hand to an agent with `map connect`) and presses Enter;
+   - the agent writes `answer: { …, by: antonio }` into the decision file and pushes; after a review, "Decisions gate" is green; the item leaves the inbox. `git log` on the decision file shows the answer with his name.
+3. **Data is collected.** Work normally for two weeks on AppMap with several agents at once: pick tickets on the Tickets page (Copy prompt or Open in Claude Code), click "I stepped in" when you step in, and merge through reviews. Pass when the Measure page shows numbers (not "collecting data") from real AppMap data, with usage from the plugin. What it shows is not part of the test.
+4. **Rebuild drill.** Note the numbers of the Measure page (tickets merged, PR open to merge) and the open items of Open on branches. Run `npm run db:rebuild --workspace=@appmap/web -- --yes`. Pass when nothing Antonio decided is lost (every answer is in a decision file or in an AppMap review comment), the inbox is the same, and the numbers from pull requests match. Ticket picks, step-ins, usage, read state and local checks start again: that is expected (spec 4d).
+
+### Results
+
+| Part | Status | Date | Finding |
+|---|---|---|---|
+| Before you start (database, webhook, permissions, plugin) | not run | | developer action; see the "Not done" list of each pull request |
+| 1. What changed | rehearsal passes | 2026-10-05 | not run on the deployed app |
+| 2. Needs you | rehearsal passes | 2026-10-05 | not run on the deployed app |
+| 3. Data is collected | rehearsal passes | 2026-10-05 | needs two weeks of real work |
+| 4. Rebuild drill | rehearsal passes | 2026-10-05 | not run on Railway |
+
+### Findings so far
+
+36. **The local preview runs the real sync.** `npm run preview:map --workspace=@appmap/web -- --sync=N` runs the GitHub sync through `gh` into PGlite, so the pull requests of this stack had screenshots with real data and no server. On atralice/appmap, the 60 newest pull requests span 8 days: the Measure page said "collecting data, 8 of 14 days", and 100 pull requests showed numbers.
+37. **GitHub links "Closes #N" only into the default branch.** In a stack, only the first pull request closes its ticket on GitHub, so the Tickets page shows the other tickets as not in progress. AppMap's own index reads "Closes #N" from the description text, so the Measure page counts them.
+38. **Agent working was 0 hours on appmap.** The agents here commit just before they open the pull request, so "first commit to pull request" is short. The ticket pick gives the real start of the clock (spec 5f); there were no picks before #84.
+39. **CI runs were cancelled with no runner.** With ten branches of the stack pushed at once, several "validate" runs waited 15 minutes for a runner and were cancelled with no step run. A rerun passed. Push a long stack in smaller steps, or rerun the cancelled runs.
 
 ## Open items
 

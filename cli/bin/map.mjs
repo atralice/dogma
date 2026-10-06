@@ -245,10 +245,10 @@ var require_utils = __commonJS({
       REGEX_SPECIAL_CHARS_GLOBAL
     } = require_constants();
     exports.isObject = (val) => val !== null && typeof val === "object" && !Array.isArray(val);
-    exports.hasRegexChars = (str2) => REGEX_SPECIAL_CHARS.test(str2);
-    exports.isRegexChar = (str2) => str2.length === 1 && exports.hasRegexChars(str2);
-    exports.escapeRegex = (str2) => str2.replace(REGEX_SPECIAL_CHARS_GLOBAL, "\\$1");
-    exports.toPosixSlashes = (str2) => str2.replace(REGEX_BACKSLASH, "/");
+    exports.hasRegexChars = (str3) => REGEX_SPECIAL_CHARS.test(str3);
+    exports.isRegexChar = (str3) => str3.length === 1 && exports.hasRegexChars(str3);
+    exports.escapeRegex = (str3) => str3.replace(REGEX_SPECIAL_CHARS_GLOBAL, "\\$1");
+    exports.toPosixSlashes = (str3) => str3.replace(REGEX_BACKSLASH, "/");
     exports.isWindows = () => {
       if (typeof navigator !== "undefined" && navigator.platform) {
         const platform = navigator.platform.toLowerCase();
@@ -259,8 +259,8 @@ var require_utils = __commonJS({
       }
       return false;
     };
-    exports.removeBackslashes = (str2) => {
-      return str2.replace(REGEX_REMOVE_BACKSLASH, (match) => {
+    exports.removeBackslashes = (str3) => {
+      return str3.replace(REGEX_REMOVE_BACKSLASH, (match) => {
         return match === "\\" ? "" : match;
       });
     };
@@ -350,7 +350,7 @@ var require_scan = __commonJS({
       const slashes = [];
       const tokens = [];
       const parts = [];
-      let str2 = input;
+      let str3 = input;
       let index2 = -1;
       let start = 0;
       let lastIndex = 0;
@@ -369,10 +369,10 @@ var require_scan = __commonJS({
       let code;
       let token = { value: "", depth: 0, isGlob: false };
       const eos = () => index2 >= length;
-      const peek = () => str2.charCodeAt(index2 + 1);
+      const peek = () => str3.charCodeAt(index2 + 1);
       const advance = () => {
         prev = code;
-        return str2.charCodeAt(++index2);
+        return str3.charCodeAt(++index2);
       };
       while (index2 < length) {
         code = advance();
@@ -549,24 +549,24 @@ var require_scan = __commonJS({
         isExtglob = false;
         isGlob = false;
       }
-      let base2 = str2;
+      let base2 = str3;
       let prefix = "";
       let glob = "";
       if (start > 0) {
-        prefix = str2.slice(0, start);
-        str2 = str2.slice(start);
+        prefix = str3.slice(0, start);
+        str3 = str3.slice(start);
         lastIndex -= start;
       }
       if (base2 && isGlob === true && lastIndex > 0) {
-        base2 = str2.slice(0, lastIndex);
-        glob = str2.slice(lastIndex);
+        base2 = str3.slice(0, lastIndex);
+        glob = str3.slice(lastIndex);
       } else if (isGlob === true) {
         base2 = "";
-        glob = str2;
+        glob = str3;
       } else {
-        base2 = str2;
+        base2 = str3;
       }
-      if (base2 && base2 !== "" && base2 !== "/" && base2 !== str2) {
+      if (base2 && base2 !== "" && base2 !== "/" && base2 !== str3) {
         if (isPathSeparator(base2.charCodeAt(base2.length - 1))) {
           base2 = base2.slice(0, -1);
         }
@@ -1613,8 +1613,8 @@ var require_parse = __commonJS({
         if (opts2.noglobstar === true) return star;
         return `(${capture}(?:(?!${START_ANCHOR}${opts2.dot ? DOTS_SLASH : DOT_LITERAL}).)*?)`;
       };
-      const create = (str2) => {
-        switch (str2) {
+      const create = (str3) => {
+        switch (str3) {
           case "*":
             return `${nodot}${ONE_CHAR}${star}`;
           case ".*":
@@ -1632,7 +1632,7 @@ var require_parse = __commonJS({
           case "**/.*":
             return `(?:${nodot}${globstar(opts)}${SLASH_LITERAL})?${DOT_LITERAL}${ONE_CHAR}${star}`;
           default: {
-            const match = /^(.*?)\.(\w+)$/.exec(str2);
+            const match = /^(.*?)\.(\w+)$/.exec(str3);
             if (!match) return;
             const source2 = create(match[1]);
             if (!source2) return;
@@ -1663,9 +1663,9 @@ var require_picomatch = __commonJS({
     var picomatch2 = (glob, options, returnState = false) => {
       if (Array.isArray(glob)) {
         const fns = glob.map((input) => picomatch2(input, options, returnState));
-        const arrayMatcher = (str2) => {
+        const arrayMatcher = (str3) => {
           for (const isMatch of fns) {
-            const state2 = isMatch(str2);
+            const state2 = isMatch(str3);
             if (state2) return state2;
           }
           return false;
@@ -1741,7 +1741,7 @@ var require_picomatch = __commonJS({
       const regex = glob instanceof RegExp ? glob : picomatch2.makeRe(glob, options);
       return regex.test(utils.basename(input, { windows: posix }));
     };
-    picomatch2.isMatch = (str2, patterns, options) => picomatch2(patterns, options)(str2);
+    picomatch2.isMatch = (str3, patterns, options) => picomatch2(patterns, options)(str3);
     picomatch2.parse = (pattern, options) => {
       if (Array.isArray(pattern)) return pattern.map((p) => picomatch2.parse(p, options));
       return parse2(pattern, { ...options, fastpaths: false });
@@ -3063,13 +3063,13 @@ function requireLoader() {
       if (args.length !== 2) {
         throwError(state, "TAG directive accepts exactly two arguments");
       }
-      const handle = args[0];
+      const handle2 = args[0];
       prefix = args[1];
-      if (!PATTERN_TAG_HANDLE.test(handle)) {
+      if (!PATTERN_TAG_HANDLE.test(handle2)) {
         throwError(state, "ill-formed tag handle (first argument) of the TAG directive");
       }
-      if (_hasOwnProperty.call(state.tagMap, handle)) {
-        throwError(state, 'there is a previously declared suffix for "' + handle + '" tag handle');
+      if (_hasOwnProperty.call(state.tagMap, handle2)) {
+        throwError(state, 'there is a previously declared suffix for "' + handle2 + '" tag handle');
       }
       if (!PATTERN_TAG_URI.test(prefix)) {
         throwError(state, "ill-formed tag prefix (second argument) of the TAG directive");
@@ -3079,7 +3079,7 @@ function requireLoader() {
       } catch (err) {
         throwError(state, "tag prefix is malformed: " + prefix);
       }
-      state.tagMap[handle] = prefix;
+      state.tagMap[handle2] = prefix;
     }
   };
   function captureSegment(state, start, end, checkJson) {
@@ -4262,22 +4262,22 @@ function requireDumper() {
     return result;
   }
   function encodeHex(character) {
-    let handle;
+    let handle2;
     let length;
     const string = character.toString(16).toUpperCase();
     if (character <= 255) {
-      handle = "x";
+      handle2 = "x";
       length = 2;
     } else if (character <= 65535) {
-      handle = "u";
+      handle2 = "u";
       length = 4;
     } else if (character <= 4294967295) {
-      handle = "U";
+      handle2 = "U";
       length = 8;
     } else {
       throw new YAMLException2("code point within a string may not be greater than 0xFFFFFFFF");
     }
-    return "\\" + handle + common2.repeat("0", length - string.length) + string;
+    return "\\" + handle2 + common2.repeat("0", length - string.length) + string;
   }
   const QUOTING_TYPE_SINGLE = 1;
   const QUOTING_TYPE_DOUBLE = 2;
@@ -4326,10 +4326,10 @@ function requireDumper() {
   function generateNextLine(state, level) {
     return "\n" + common2.repeat(" ", state.indent * level);
   }
-  function testImplicitResolving(state, str2) {
+  function testImplicitResolving(state, str22) {
     for (let index2 = 0, length = state.implicitTypes.length; index2 < length; index2 += 1) {
       const type2 = state.implicitTypes[index2];
-      if (type2.resolve(str2)) {
+      if (type2.resolve(str22)) {
         return true;
       }
     }
@@ -6507,13 +6507,13 @@ async function load2(cwd) {
 var SKIP_DIRS = /* @__PURE__ */ new Set([".git", "node_modules", "dist", ".next", "build", "coverage"]);
 function listFiles(root) {
   try {
-    const git = (...args) => execFileSync("git", ["-C", root, "ls-files", ...args, "-z"], {
+    const git2 = (...args) => execFileSync("git", ["-C", root, "ls-files", ...args, "-z"], {
       encoding: "utf-8",
       stdio: ["ignore", "pipe", "ignore"],
       maxBuffer: 64 * 1024 * 1024
     }).split("\0").filter(Boolean);
-    const deleted = new Set(git("-d"));
-    return git("-co", "--exclude-standard").filter((f) => !deleted.has(f));
+    const deleted = new Set(git2("-d"));
+    return git2("-co", "--exclude-standard").filter((f) => !deleted.has(f));
   } catch {
     const files = [];
     const walk = (dir) => {
@@ -6630,6 +6630,556 @@ async function decisionPrompt(cwd, forPerson) {
 // src/version.ts
 var VERSION = "0.2.0";
 
+// src/mcp.ts
+import { createInterface } from "readline";
+import { relative as relative2, resolve as resolve2, sep as sep2 } from "path";
+
+// src/propose.ts
+import { randomUUID } from "crypto";
+import { writeFileSync as writeFileSync2 } from "fs";
+import { join as join2 } from "path";
+function nextDecisionId(map2, ticket) {
+  const ids = map2.decisions.map((d) => parseDecisionId(d.data.id)).filter((p) => p !== null);
+  const same = ids.filter((p) => (p.ticket ?? "") === (ticket ?? ""));
+  const n = Math.max(0, ...same.map((p) => p.n)) + 1;
+  return ticket ? `D-${ticket}-${n}` : `D-${n}`;
+}
+function buildProposal(map2, input, today, uid = randomUUID()) {
+  const errors = [];
+  const agent = person(map2, input.by);
+  if (!agent?.agent) errors.push(`by: "${input.by}" is not an agent in people of .map/appmap.yaml. Agents propose; only a person answers.`);
+  if (!QUESTION_TYPES.includes(input.type)) errors.push(`type: one of ${QUESTION_TYPES.join(", ")}.`);
+  if (!input.title?.trim() || !input.question?.trim() || !input.why?.trim()) errors.push("title, question and why are required.");
+  if (input.ticket !== void 0 && !/^(\d+|[A-Z][A-Z0-9]*-\d+)$/.test(input.ticket)) errors.push("ticket: an issue number (43) or a tracker key (ENG-123).");
+  if (input.supersedes && !reduceMapDecisions(map2).byUid.has(input.supersedes)) errors.push(`supersedes: no decision has uid ${input.supersedes}.`);
+  if (errors.length) return { errors };
+  const d = {
+    uid,
+    id: nextDecisionId(map2, input.ticket),
+    title: input.title.trim(),
+    question: { type: input.type, instructions: input.question.trim(), ...input.criteria && { criteria: input.criteria } },
+    scope: input.scope,
+    ...input.raised_in && { raised_in: input.raised_in },
+    ...input.supersedes && { supersedes: input.supersedes },
+    proposed: { value: input.value, by: input.by, at: today, why: input.why.trim() },
+    ...input.options && { options: input.options }
+  };
+  const values = answerOptions(d).map((o) => String(o.value));
+  if (!values.includes(String(input.value))) errors.push(`value: "${input.value}" is not an option (${values.join(", ") || "none"}).`);
+  const refused = reduceMapDecisions(map2).byUid.get(input.supersedes ?? "")?.refused ?? [];
+  if (refused.some((r) => String(r.value) === String(input.value))) errors.push(`value: "${input.value}" was refused. Do not propose a refused option.`);
+  for (const [key, card] of Object.entries(input.options ?? {})) {
+    if (!values.includes(key)) errors.push(`options.${key}: not an option of the question.`);
+    if (!card || !REVERSE_COSTS.includes(card.reverse?.cost)) errors.push(`options.${key}.reverse.cost: one of ${REVERSE_COSTS.join(", ")}.`);
+  }
+  return errors.length ? { errors } : d;
+}
+function writeProposal(root, map2, d) {
+  const file = `.map/decisions/${d.uid}.yaml`;
+  writeFileSync2(join2(root, file), dump(d, { lineWidth: 120, noRefs: true }));
+  const withIt = { ...map2, decisions: [...map2.decisions, { file: `decisions/${d.uid}.yaml`, data: d }] };
+  return { file, errors: validate(withIt).errors.filter((e) => e.includes(d.uid) || e.includes(d.id)) };
+}
+
+// src/mcp.ts
+var str2 = (description) => ({ type: "string", description });
+function decisionCardText(map2, d) {
+  const lines = [`## ${d.id} ${d.title}`, d.question.instructions, `Scope: ${d.scope}. ${personName(map2, assigneeFor(map2, d))} answers it.`];
+  for (const { value: v, label } of answerOptions(d)) {
+    const value = String(v);
+    const card = d.options?.[value];
+    const tags = [d.proposed && String(d.proposed.value) === value ? `recommended by ${personName(map2, d.proposed.by)}` : "", d.refused?.some((r) => String(r.value) === value) ? "refused" : ""].filter(Boolean);
+    lines.push(`- **${value}**: ${label}${tags.length ? ` (${tags.join(", ")})` : ""}`);
+    if (card) {
+      lines.push(`  Gain: ${card.gain}`, `  Cost: ${card.cost}`, `  Pick it when: ${card.when}`, `  Example: ${card.example}`, `  Cost to reverse: ${card.reverse.cost}. ${card.reverse.why}`);
+    }
+  }
+  if (d.proposed?.why) lines.push(`Reason for the recommendation: ${d.proposed.why}`);
+  if (d.answer) lines.push(`Answer: ${answerLabel(d, d.answer.value)} (${personName(map2, d.answer.by)}, ${d.answer.at})`);
+  return lines.join("\n");
+}
+var TOOLS = [
+  {
+    name: "get_pack",
+    description: "The compact pack of one part, zone or flow (code pointers, control, always-ask, tools, proof, decisions). With no target: every part and zone, one line each.",
+    inputSchema: { type: "object", properties: { target: str2("feature:<id>, surface:<id>, zone:<id>, flow:<id>, or a bare id. Leave out for the index.") } },
+    run: ({ target }, { map: map2 }) => target ? formatPack(map2, pack(map2, target)) : formatIndex(map2, index(map2))
+  },
+  {
+    name: "list_decisions",
+    description: "The decisions that wait for an answer (open questions and proposals), each as a decision card with the tradeoffs of each option.",
+    inputSchema: { type: "object", properties: { for: str2("Only those that this person id answers.") } },
+    run: (args, { map: map2 }) => {
+      const open = reduceMapDecisions(map2).current.filter((d) => !d.answer && (!args.for || assigneeFor(map2, d) === args.for)).sort((a, b) => compareDecisionIds(a.id, b.id));
+      return open.length ? open.map((d) => decisionCardText(map2, d)).join("\n\n") : "No decision waits for an answer.";
+    }
+  },
+  {
+    name: "propose_decision",
+    description: "Record a call that a person owns as a proposal: a new .map/decisions/<uid>.yaml with proposed and no answer. Only a person answers. Give every option, also the ones you did not choose, and a decision card for each.",
+    inputSchema: {
+      type: "object",
+      required: ["title", "question", "type", "scope", "by", "value", "why"],
+      properties: {
+        title: str2("A short name."),
+        question: str2("The question, complete enough to answer on its own."),
+        type: { type: "string", enum: ["choice", "noul", "score"] },
+        criteria: { description: 'choice: { "<option id>": "<description>" }. score: levels, lowest first.' },
+        scope: str2("global, or feature:<id>, surface:<id>, zone:<id>, flow:<id>, role:<id>."),
+        by: str2("Your agent id from people in .map/appmap.yaml."),
+        value: { description: "The option you recommend." },
+        why: str2("Why you recommend it."),
+        options: { type: "object", description: "<option id>: { gain, cost, when, example, reverse: { cost: easy | some-work | hard, why } }" },
+        ticket: str2("The ticket that raised it: 43, or ENG-123. The id is then D-<ticket>-<n>."),
+        raised_in: str2("The URL of that ticket."),
+        supersedes: str2("The uid of an answered decision that the change goes against.")
+      }
+    },
+    run: (args, { map: map2, root }) => {
+      const d = buildProposal(map2, args, (/* @__PURE__ */ new Date()).toISOString().slice(0, 10));
+      if ("errors" in d) throw new Error(d.errors.join("\n"));
+      const { file, errors } = writeProposal(root, map2, d);
+      return errors.length ? `Wrote ${file} (${d.id}), but map validate reports:
+${errors.join("\n")}
+Fix the file.` : `Wrote ${file}: ${d.id} ${d.title}, proposed: ${answerLabel(d, d.proposed.value)}. The person who decides answers it before the merge.`;
+    }
+  },
+  {
+    name: "check_files",
+    description: "Before a change: GO, ASK (continue, and record each call that a person owns as a proposal) or REFUSE (do not change the files), for each file.",
+    inputSchema: { type: "object", required: ["files"], properties: { files: { type: "array", items: { type: "string" }, description: "Paths, relative to the repo or to the working directory." } } },
+    run: ({ files }, { map: map2, root, cwd }) => {
+      if (!Array.isArray(files) || files.length === 0) throw new Error("files: give at least one path.");
+      return formatCheck(map2, checkFiles(map2, files.map((f) => relative2(root, resolve2(cwd, f)).split(sep2).join("/"))));
+    }
+  },
+  {
+    name: "get_control",
+    description: "Who decides a path, part or zone, and whether it is critical: the control that applies to it.",
+    inputSchema: { type: "object", required: ["path"], properties: { path: str2("A file path, or a subject such as feature:sign-in or zone:core.") } },
+    run: ({ path }, { map: map2, root, cwd }) => {
+      if (/^(feature|surface|zone|flow|role):/.test(path)) {
+        const c = controlFor(map2, path);
+        return `${path}: ${c.critical ? `critical. ${deciderLabel(map2, c.decides)} decides.` : `not critical. ${deciderLabel(map2, "developer")} decides.`}${c.marks.length ? ` Marks: ${c.marks.map((m) => m.subject).join(", ")}.` : ""}`;
+      }
+      return formatCheck(map2, checkFiles(map2, [relative2(root, resolve2(cwd, path)).split(sep2).join("/")]));
+    }
+  },
+  {
+    name: "get_proof_template",
+    description: "The pull request description template for a change to these parts: the plain summary, the proof bundle and the usage summary.",
+    inputSchema: { type: "object", properties: { targets: { type: "array", items: { type: "string" }, description: "Parts and zones that the change touches. Leave out for a map-only change." } } },
+    run: ({ targets }, { map: map2 }) => proofTemplate(map2, Array.isArray(targets) ? targets : [])
+  }
+];
+async function handle(msg, cwd) {
+  const reply = (result) => ({ jsonrpc: "2.0", id: msg.id ?? null, result });
+  const fail = (code, message2) => ({ jsonrpc: "2.0", id: msg.id ?? null, error: { code, message: message2 } });
+  if (msg.id === void 0 || msg.id === null) return null;
+  switch (msg.method) {
+    case "initialize":
+      return reply({
+        protocolVersion: msg.params?.protocolVersion ?? "2025-06-18",
+        capabilities: { tools: {} },
+        serverInfo: { name: "appmap", version: VERSION },
+        instructions: "AppMap: the map of this repo (.map/). Read the pack of a part before you change it, check files against control, and record calls that a person owns as proposals."
+      });
+    case "ping":
+      return reply({});
+    case "tools/list":
+      return reply({ tools: TOOLS.map(({ name, description, inputSchema }) => ({ name, description, inputSchema })) });
+    case "tools/call": {
+      const tool = TOOLS.find((t) => t.name === msg.params?.name);
+      if (!tool) return fail(-32602, `Unknown tool: ${msg.params?.name}`);
+      try {
+        const { map: map2, root } = await load2(cwd);
+        return reply({ content: [{ type: "text", text: tool.run(msg.params?.arguments ?? {}, { map: map2, root, cwd }) }] });
+      } catch (error) {
+        return reply({ content: [{ type: "text", text: `Error: ${error instanceof Error ? error.message : String(error)}` }], isError: true });
+      }
+    }
+    default:
+      return fail(-32601, `Method not found: ${msg.method}`);
+  }
+}
+async function serve(cwd) {
+  const lines = createInterface({ input: process.stdin });
+  for await (const line of lines) {
+    if (!line.trim()) continue;
+    let msg;
+    try {
+      msg = JSON.parse(line);
+    } catch {
+      process.stdout.write(`${JSON.stringify({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } })}
+`);
+      continue;
+    }
+    const out = await handle(msg, cwd);
+    if (out) process.stdout.write(`${JSON.stringify(out)}
+`);
+  }
+}
+
+// src/usage.ts
+import { createHash } from "crypto";
+import { execFileSync as execFileSync2 } from "child_process";
+import { existsSync as existsSync3, readFileSync as readFileSync3 } from "fs";
+import { join as join3 } from "path";
+var USAGE_KINDS = ["session-start", "session-end", "stop", "permission-ask", "control-ask", "control-refuse"];
+function transcriptUsage(jsonl) {
+  const byMessage = /* @__PURE__ */ new Map();
+  let first = Infinity;
+  let last = -Infinity;
+  for (const line of jsonl.split("\n")) {
+    if (!line.trim()) continue;
+    let entry;
+    try {
+      entry = JSON.parse(line);
+    } catch {
+      continue;
+    }
+    const t = Date.parse(entry.timestamp);
+    if (!Number.isNaN(t)) {
+      first = Math.min(first, t);
+      last = Math.max(last, t);
+    }
+    const u = entry.message?.usage;
+    if (entry.type === "assistant" && u) {
+      const n = ["input_tokens", "output_tokens", "cache_creation_input_tokens", "cache_read_input_tokens"].reduce((s, k) => s + (Number(u[k]) || 0), 0);
+      byMessage.set(entry.message.id ?? entry.uuid ?? String(byMessage.size), n);
+    }
+  }
+  return { tokens: [...byMessage.values()].reduce((a, b) => a + b, 0), ms: last > first ? last - first : 0 };
+}
+var KIND = { SessionStart: "session-start", SessionEnd: "session-end", Stop: "stop", PermissionRequest: "permission-ask" };
+function usageKind(p) {
+  const name = p.hook_event_name ?? "";
+  if (name === "Notification") return p.notification_type === "permission_prompt" || /permission/i.test(p.message ?? "") ? "permission-ask" : null;
+  return KIND[name] ?? null;
+}
+var sessionHash = (id) => createHash("sha256").update(`appmap:${id}`).digest("hex").slice(0, 32);
+function branchTicket(branch) {
+  const m = branch?.match(/(?:^|\/)(\d+)-/);
+  return m ? Number(m[1]) : void 0;
+}
+function buildUsageEvent(kind, repo, p, branch, transcript, now = /* @__PURE__ */ new Date()) {
+  const usage = transcript !== null && kind !== "session-start" && kind !== "permission-ask" ? transcriptUsage(transcript) : null;
+  const ticket = branchTicket(branch);
+  return {
+    kind,
+    repo: repo.toLowerCase(),
+    session: sessionHash(p.session_id ?? "unknown"),
+    at: now.toISOString(),
+    ...ticket !== void 0 && { ticket },
+    ...usage && { tokens: usage.tokens, ms: usage.ms },
+    harness: "claude-code"
+  };
+}
+function usageTarget(env = process.env) {
+  const base2 = env.APPMAP_URL?.replace(/\/+$/, "");
+  const token = env.APPMAP_USAGE_TOKEN;
+  return base2 && token ? { url: `${base2}/api/usage`, token } : null;
+}
+async function sendUsage(event, target) {
+  try {
+    const res = await fetch(target.url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${target.token}` },
+      body: JSON.stringify(event),
+      signal: AbortSignal.timeout(2e3)
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+var git = (cwd, ...args) => {
+  try {
+    return execFileSync2("git", ["-C", cwd, ...args], { encoding: "utf-8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+  } catch {
+    return void 0;
+  }
+};
+function repoName(root) {
+  const config = join3(root, ".map", "appmap.yaml");
+  const fromMap = existsSync3(config) ? readFileSync3(config, "utf-8").match(/^github:\s*['"]?([\w.-]+\/[\w.-]+)/m)?.[1] : void 0;
+  if (fromMap) return fromMap;
+  return git(root, "remote", "get-url", "origin")?.match(/github\.com[:/]([\w.-]+\/[\w.-]+?)(?:\.git)?$/)?.[1];
+}
+async function runUsageHook(p, kindOverride, companion = () => null) {
+  const kind = kindOverride ?? usageKind(p);
+  if (!kind) return;
+  const cwd = p.cwd ?? process.cwd();
+  const root = git(cwd, "rev-parse", "--show-toplevel") ?? cwd;
+  const local = companion(root);
+  const target = local ? { url: `http://127.0.0.1:${local.port}/usage`, token: "" } : usageTarget();
+  if (!target) return;
+  const repo = repoName(root);
+  if (!repo) return;
+  let transcript = null;
+  try {
+    if (p.transcript_path && existsSync3(p.transcript_path)) transcript = readFileSync3(p.transcript_path, "utf-8");
+  } catch {
+  }
+  await sendUsage(buildUsageEvent(kind, repo, p, git(root, "branch", "--show-current"), transcript), target);
+}
+
+// src/connect.ts
+import { createServer } from "http";
+import { createHash as createHash3, randomBytes, randomInt, timingSafeEqual } from "crypto";
+import { execFile, spawn } from "child_process";
+import { promisify as run } from "util";
+import { appendFileSync, existsSync as existsSync5, mkdirSync, readFileSync as readFileSync5, unlinkSync, writeFileSync as writeFileSync3 } from "fs";
+import { homedir } from "os";
+import { join as join5 } from "path";
+import { createInterface as createInterface2 } from "readline";
+
+// src/local-checks.ts
+import { spawnSync } from "child_process";
+import { createHash as createHash2 } from "crypto";
+import { existsSync as existsSync4, readFileSync as readFileSync4 } from "fs";
+import { hostname } from "os";
+import { join as join4 } from "path";
+var ENV_FILES = [".env", ".env.local", "web/.env.local"];
+function envFileNames(text) {
+  const names = /* @__PURE__ */ new Set();
+  for (const line of text.split("\n")) {
+    const m = /^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=/.exec(line);
+    if (m) names.add(m[1]);
+  }
+  return names;
+}
+function firstVersion(text) {
+  const m = /(\d+)(?:\.(\d+))?(?:\.(\d+))?/.exec(text);
+  return m ? [Number(m[1]), Number(m[2] ?? 0), Number(m[3] ?? 0)] : null;
+}
+function versionOk(found, wanted) {
+  const w = wanted.trim();
+  const atLeast = w.startsWith(">=");
+  const want = firstVersion(w);
+  if (!want) return true;
+  if (!atLeast) {
+    const parts = w.replace(/^v/, "").split(".").filter((p) => p !== "x" && p !== "*");
+    return parts.every((p, i) => Number(p) === found[i]);
+  }
+  for (let i = 0; i < 3; i++) {
+    if (found[i] !== want[i]) return found[i] > want[i];
+  }
+  return true;
+}
+var shellRunner = (cwd) => (command) => {
+  const r = spawnSync(command, { cwd, shell: true, encoding: "utf-8", timeout: 1e4, stdio: ["ignore", "pipe", "pipe"] });
+  return { ok: r.status === 0, output: `${r.stdout ?? ""}
+${r.stderr ?? ""}` };
+};
+function runChecks(root, items, env = process.env, run2 = shellRunner(root)) {
+  const fileNames = /* @__PURE__ */ new Set();
+  for (const f of ENV_FILES) {
+    const p = join4(root, f);
+    if (existsSync4(p)) for (const n of envFileNames(readFileSync4(p, "utf-8"))) fileNames.add(n);
+  }
+  return items.map((r) => {
+    if (r.kind === "env" && !r.check) return { id: r.id, status: env[r.name] !== void 0 || fileNames.has(r.name) ? "present" : "missing" };
+    if (!r.check) return { id: r.id, status: "unknown" };
+    const { ok, output } = run2(r.check);
+    if (!ok) return { id: r.id, status: "missing" };
+    if (r.kind === "cli" && r.version) {
+      const found = firstVersion(output);
+      if (found && !versionOk(found, r.version)) return { id: r.id, status: "wrong-version" };
+    }
+    return { id: r.id, status: "present" };
+  });
+}
+var machineId = (name = hostname()) => createHash2("sha256").update(`appmap:${name}`).digest("hex").slice(0, 12);
+
+// src/connect.ts
+var DEFAULT_PORT = 47820;
+var sha = (s) => createHash3("sha256").update(s).digest("hex");
+function openUrl(url) {
+  const [cmd, args] = process.platform === "darwin" ? ["open", [url]] : process.platform === "win32" ? ["cmd", ["/c", "start", "", url]] : ["xdg-open", [url]];
+  spawn(cmd, args, { stdio: "ignore", detached: true }).unref();
+}
+function terminalConfirm(question) {
+  const rl = createInterface2({ input: process.stdin, output: process.stdout });
+  return new Promise((done) => rl.question(`${question} [y/N] `, (a) => {
+    rl.close();
+    done(/^y(es)?$/i.test(a.trim()));
+  }));
+}
+var json2 = (res, status, body, headers = {}) => {
+  res.writeHead(status, { "Content-Type": "application/json", ...headers }).end(JSON.stringify(body));
+};
+async function readBody(req, max = 64 * 1024) {
+  let text = "";
+  for await (const chunk of req) {
+    text += chunk;
+    if (text.length > max) throw new Error("too large");
+  }
+  return text ? JSON.parse(text) : {};
+}
+function handoffDir(root) {
+  const dir = join5(root, ".appmap", "handoff");
+  mkdirSync(dir, { recursive: true });
+  const exclude = join5(root, ".git", "info", "exclude");
+  if (existsSync5(join5(root, ".git"))) {
+    mkdirSync(join5(root, ".git", "info"), { recursive: true });
+    const text = existsSync5(exclude) ? readFileSync5(exclude, "utf-8") : "";
+    if (!text.split("\n").includes(".appmap/")) appendFileSync(exclude, `${text && !text.endsWith("\n") ? "\n" : ""}.appmap/
+`);
+  }
+  return dir;
+}
+async function ticketWork(root, ticket) {
+  try {
+    const { stdout } = await run(execFile)("git", ["-C", root, "for-each-ref", "--format=%(refname:short)", "refs/heads"]);
+    const branch = stdout.split("\n").find((b) => new RegExp(`(^|/)${ticket}-`).test(b));
+    if (!branch) return {};
+    try {
+      const { stdout: prs } = await run(execFile)("gh", ["pr", "list", "--head", branch, "--json", "number", "--limit", "1"], { cwd: root, timeout: 1e4 });
+      return { branch, pr: JSON.parse(prs)[0]?.number };
+    } catch {
+      return { branch };
+    }
+  } catch {
+    return {};
+  }
+}
+async function startCompanion(o) {
+  const origin = new URL(o.origin).origin;
+  const home = o.home ?? join5(homedir(), ".appmap");
+  const file = join5(home, "connect.json");
+  const confirm = o.confirm ?? terminalConfirm;
+  const open = o.open ?? openUrl;
+  const log = o.log ?? ((l) => console.log(l));
+  const run2 = o.run;
+  let code = String(randomInt(0, 1e6)).padStart(6, "0");
+  let tries = 0;
+  let tokenHash = (() => {
+    try {
+      const saved = JSON.parse(readFileSync5(file, "utf-8"));
+      return saved.root === o.root && saved.origin === origin ? saved.tokenHash : null;
+    } catch {
+      return null;
+    }
+  })();
+  let handoff = null;
+  const pending = [];
+  const repo = repoName(o.root);
+  let port = o.port ?? DEFAULT_PORT;
+  const save = () => {
+    mkdirSync(home, { recursive: true });
+    writeFileSync3(file, JSON.stringify({ root: o.root, origin, port, tokenHash, pid: process.pid }), { mode: 384 });
+  };
+  const cors = { "Access-Control-Allow-Origin": origin, "Access-Control-Allow-Private-Network": "true", Vary: "Origin" };
+  const authorized = (req) => {
+    const got = Buffer.from(sha(String(req.headers.authorization ?? "").replace(/^Bearer /, "")));
+    return tokenHash !== null && timingSafeEqual(got, Buffer.from(tokenHash));
+  };
+  const server = createServer(async (req, res) => {
+    try {
+      const host = String(req.headers.host ?? "");
+      if (!new RegExp(`^(127\\.0\\.0\\.1|localhost):${port}$`).test(host)) return json2(res, 403, { error: "Bad host." });
+      const url = new URL(req.url ?? "/", `http://${host}`);
+      const fromPage = req.headers.origin !== void 0;
+      if (url.pathname === "/usage" && req.method === "POST" && !fromPage) {
+        const e = await readBody(req, 4096);
+        if (!USAGE_KINDS.includes(e?.kind) || typeof e?.repo !== "string" || typeof e?.session !== "string") return json2(res, 400, { error: "Bad event." });
+        const event = { kind: e.kind, repo: e.repo, session: e.session, at: String(e.at), harness: "claude-code", ...Number.isSafeInteger(e.ticket) && { ticket: e.ticket }, ...Number.isSafeInteger(e.tokens) && { tokens: e.tokens }, ...Number.isSafeInteger(e.ms) && { ms: e.ms } };
+        pending.push(event);
+        if (pending.length > 1e3) pending.shift();
+        const target = usageTarget();
+        while (target && pending.length && await sendUsage(pending[0], target)) pending.shift();
+        return json2(res, 202, { queued: pending.length });
+      }
+      if (url.pathname === "/usage") return json2(res, 403, { error: "Usage events come from map usage on this machine, not from a page." });
+      if (req.headers.origin !== origin) return json2(res, 403, { error: "Only AppMap can use this companion." });
+      if (req.method === "OPTIONS") {
+        return res.writeHead(204, { ...cors, "Access-Control-Allow-Methods": "GET, POST", "Access-Control-Allow-Headers": "Authorization, Content-Type", "Access-Control-Max-Age": "600" }).end();
+      }
+      if (url.pathname === "/hello" && req.method === "GET") return json2(res, 200, { app: "appmap-connect", version: VERSION, repo, paired: tokenHash !== null }, cors);
+      if (url.pathname === "/pair" && req.method === "POST") {
+        const body = await readBody(req);
+        if (String(body.code ?? "") !== code) {
+          if (++tries >= 5) {
+            code = String(randomInt(0, 1e6)).padStart(6, "0");
+            tries = 0;
+            log(`Too many wrong codes. The new pairing code is ${code}.`);
+          }
+          return json2(res, 403, { error: "Wrong code." }, cors);
+        }
+        if (!await confirm(`Pair with AppMap at ${origin} in your browser?`)) return json2(res, 403, { error: "The developer said no in the terminal." }, cors);
+        const token = randomBytes(32).toString("hex");
+        tokenHash = sha(token);
+        save();
+        log("Paired.");
+        return json2(res, 200, { token }, cors);
+      }
+      if (!authorized(req)) return json2(res, 401, { error: "Pair this machine first." }, cors);
+      if (url.pathname === "/handoff" && req.method === "POST") {
+        const body = await readBody(req);
+        if (typeof body.prompt !== "string" || !body.prompt.trim() || body.prompt.length > 2e5) return json2(res, 400, { error: "No prompt." }, cors);
+        const tool = body.tool === "claude-desktop" ? "claude-desktop" : "claude-code";
+        const dir = handoffDir(o.root);
+        if (handoff) {
+          handoff.status = "replaced";
+          if (existsSync5(join5(dir, `${handoff.id}.md`))) unlinkSync(join5(dir, `${handoff.id}.md`));
+        }
+        const id = randomBytes(6).toString("hex");
+        writeFileSync3(join5(dir, `${id}.md`), body.prompt);
+        const short = `Read .appmap/handoff/${id}.md in this repo and follow it. It is the prompt that I handed to you from AppMap.`;
+        const link = tool === "claude-desktop" ? `claude://code/new?q=${encodeURIComponent(short)}` : `claude-cli://open?repo=${encodeURIComponent(repo ?? "")}&q=${encodeURIComponent(short)}`;
+        open(link);
+        handoff = { id, status: "opened", tool, ...Number.isSafeInteger(body.ticket) && { ticket: body.ticket } };
+        log(`Handed a prompt to ${tool === "claude-desktop" ? "Claude desktop" : "Claude Code"}. Press Enter there to run it.`);
+        return json2(res, 200, { id, status: "opened" }, cors);
+      }
+      if (url.pathname.startsWith("/handoff/") && req.method === "GET") {
+        const id = url.pathname.slice("/handoff/".length);
+        if (!handoff || handoff.id !== id) return json2(res, 200, { status: "replaced" }, cors);
+        const current = handoff;
+        return json2(res, 200, { status: current.status, tool: current.tool, ...current.ticket !== void 0 ? await ticketWork(o.root, current.ticket) : {} }, cors);
+      }
+      if (url.pathname === "/checks" && req.method === "POST") {
+        const map2 = await loadMap(new NodeFSAdapter(), join5(o.root, ".map"));
+        const results = runChecks(o.root, map2.requirements ?? [], process.env, run2);
+        return json2(res, 200, { machine: machineId(), at: (/* @__PURE__ */ new Date()).toISOString(), results }, cors);
+      }
+      return json2(res, 404, { error: "Not found." }, cors);
+    } catch (error) {
+      return json2(res, 400, { error: error instanceof Error && error.message === "too large" ? "Too large." : "Bad request." });
+    }
+  });
+  await new Promise((resolve3, reject) => {
+    const tryListen = (p, left) => {
+      server.once("error", (e) => e.code === "EADDRINUSE" && left > 0 ? tryListen(p + 1, left - 1) : reject(e));
+      server.listen(p, "127.0.0.1", () => {
+        port = server.address().port;
+        resolve3();
+      });
+    };
+    tryListen(port, o.port === 0 ? 0 : 9);
+  });
+  save();
+  return {
+    server,
+    port,
+    get code() {
+      return code;
+    },
+    close: () => new Promise((r) => server.close(() => r()))
+  };
+}
+function runningCompanion(root, home = join5(homedir(), ".appmap")) {
+  try {
+    const saved = JSON.parse(readFileSync5(join5(home, "connect.json"), "utf-8"));
+    if (saved.root !== root) return null;
+    process.kill(saved.pid, 0);
+    return { port: saved.port };
+  } catch {
+    return null;
+  }
+}
+
 // src/index.ts
 function printHelp() {
   console.log(`
@@ -6651,6 +7201,13 @@ Usage:
                                      A proof bundle template for a change to these parts (none: a map-only change)
   map agents [--write] [--file <path>] [--cli <command>]
                                      The AppMap block for AGENTS.md or CLAUDE.md
+  map mcp                            The AppMap MCP server for agent plugins, on stdio: pack, waiting
+                                     decisions, propose a decision, check files, control, proof template
+  map connect [--origin <url>] [--port <n>]
+                                     The local companion: hand prompts to Claude Code and run the local
+                                     checks of the setup requirements for AppMap (never values)
+  map usage                          Claude Code hook: sends one usage event (session, permission ask,
+                                     tokens, agent time) to APPMAP_URL. Counts and times only
   map hook                           Claude Code PreToolUse hook: reads the hook JSON on stdin,
                                      tells the agent to record proposals (ASK) or blocks the edit
                                      (REFUSE); warns when the map does not load
@@ -6688,13 +7245,13 @@ async function main() {
     process.exit(0);
   }
   const [command, ...rest] = args;
-  const json2 = takeFlag(rest, "--json");
+  const json3 = takeFlag(rest, "--json");
   const verbose = takeFlag(rest, "--verbose");
   const cwd = process.cwd();
   try {
     if (command === "validate") {
       const result = await validate2(cwd);
-      if (json2) {
+      if (json3) {
         console.log(JSON.stringify(result, null, 2));
       } else {
         for (const error of result.errors) console.error(error);
@@ -6711,20 +7268,20 @@ async function main() {
       process.exit(result.errors.length > 0 ? 1 : 0);
     } else if (command === "pack") {
       const { map: map2, result } = await pack2(cwd, rest[0] ?? null);
-      console.log(json2 ? JSON.stringify(result, null, 2) : result.type === "index" ? formatIndex(map2, result) : formatPack(map2, result));
+      console.log(json3 ? JSON.stringify(result, null, 2) : result.type === "index" ? formatIndex(map2, result) : formatPack(map2, result));
     } else if (command === "check") {
       if (rest.length === 0) throw new Error("map check needs at least one file");
       const { map: map2, result } = await check(cwd, rest);
-      console.log(json2 ? JSON.stringify(result, null, 2) : formatCheck(map2, result));
+      console.log(json3 ? JSON.stringify(result, null, 2) : formatCheck(map2, result));
       process.exit(result.verdict === "go" ? 0 : result.verdict === "ask" ? 2 : 3);
     } else if (command === "doctor") {
       const rows = await doctor(cwd);
-      console.log(json2 ? JSON.stringify(rows.map((r) => ({ id: r.tool.id, ready: r.ready, missingEnv: r.missingEnv, missingCommands: r.missingCommands })), null, 2) : formatDoctor(rows));
+      console.log(json3 ? JSON.stringify(rows.map((r) => ({ id: r.tool.id, ready: r.ready, missingEnv: r.missingEnv, missingCommands: r.missingCommands })), null, 2) : formatDoctor(rows));
     } else if (command === "decisions" && takeFlag(rest, "--prompt")) {
       console.log(await decisionPrompt(cwd, takeOption(rest, "--for")));
     } else if (command === "decisions") {
       const { map: map2, current, chain } = await decisions(cwd, rest[0] ?? null);
-      console.log(json2 ? JSON.stringify(chain ?? current, null, 2) : formatDecisions(map2, current, chain));
+      console.log(json3 ? JSON.stringify(chain ?? current, null, 2) : formatDecisions(map2, current, chain));
     } else if (command === "gate") {
       const { map: map2 } = await load2(cwd);
       const lines = gateLines(map2);
@@ -6742,11 +7299,36 @@ async function main() {
       const cli = takeOption(rest, "--cli") ?? DEFAULT_CLI;
       if (takeFlag(rest, "--write")) console.log(`\u2713 AppMap block written to ${await writeAgentsBlock(cwd, file, cli)}`);
       else console.log(agentsBlock(cli));
+    } else if (command === "mcp") {
+      await serve(cwd);
+    } else if (command === "connect") {
+      const origin = takeOption(rest, "--origin") ?? process.env.APPMAP_URL;
+      if (!origin) throw new Error("Give the AppMap address: map connect --origin https://<your AppMap>, or set APPMAP_URL.");
+      const port = Number(takeOption(rest, "--port") ?? DEFAULT_PORT);
+      const { root } = await load2(cwd);
+      const c = await startCompanion({ root, origin, port });
+      console.log(`AppMap connect is running for ${root} on http://127.0.0.1:${c.port}. Only ${new URL(origin).origin} can use it.`);
+      console.log(`To pair, open the Control page in AppMap, select Connect this machine, and type the code ${c.code}.`);
+      console.log("Press Ctrl+C to stop.");
+      await new Promise(() => {
+      });
+    } else if (command === "usage") {
+      try {
+        let stdin = "";
+        for await (const chunk of process.stdin) stdin += chunk;
+        await runUsageHook(JSON.parse(stdin || "{}"), void 0, runningCompanion);
+      } catch {
+      }
+      process.exit(0);
     } else if (command === "hook") {
       let stdin = "";
       for await (const chunk of process.stdin) stdin += chunk;
-      const decision = await hookDecision(JSON.parse(stdin || "{}"));
+      const input = JSON.parse(stdin || "{}");
+      const decision = await hookDecision(input);
       if (decision) console.log(JSON.stringify(decision));
+      const verdict = decision?.hookSpecificOutput.permissionDecision === "deny" ? "control-refuse" : decision?.hookSpecificOutput.additionalContext?.startsWith("AppMap ASK") ? "control-ask" : null;
+      if (verdict) await runUsageHook({ ...input, hook_event_name: "PreToolUse" }, verdict, runningCompanion).catch(() => {
+      });
     } else {
       console.error(`Unknown command: ${command}`);
       printHelp();

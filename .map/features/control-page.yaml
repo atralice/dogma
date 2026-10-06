@@ -1,10 +1,13 @@
 id: control-page
 surface: mission-control
 title: Control Page
-what: Shows who decides, the critical marks, the always-ask list, the tool catalog, the setup requirements and the proof setup. You grant or revoke tools. Each requirement has Check and Set up prompts, and Check all checks every item.
+what: Shows who decides, the critical marks, the always-ask list, the tool catalog, the setup requirements and the proof setup. You grant or revoke tools. Each requirement has Check and Set up prompts, and Check all checks every item. With map connect, the page shows the last local check of each requirement, with the machine and the time. Names from GitHub Actions imports the names of the secrets and variables of GitHub Actions, never their values. A name that GitHub Actions has and the map does not is a draft with the mark CI. A prompt adds the drafts to the map, and the owner writes the description and confirms each one. The panel also shows the env names in the map that GitHub Actions does not have.
 reach: Select a repository, then select Control.
 entry:
   - 'web/src/app/r/[owner]/[repo]/control'
+  - 'web/src/lib/env-drift.ts'
+  - 'web/src/lib/names-actions.ts'
+  - 'web/src/lib/db/secret-names.ts'
 zones: [web, core]
 tests: [web/e2e/map-and-control.test.ts, web/e2e/setup-requirements.test.ts]
 owners: [antonio]

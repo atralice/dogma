@@ -18,6 +18,13 @@ import E2ETab from '@/app/r/[owner]/[repo]/E2ETab';
 import type { Ticket, TicketContext, TicketPull } from '@/lib/ticket-prompt';
 import type { BranchView } from '@/lib/branch-view';
 import type { FeatureView as FeatureViewModel } from '@/lib/glance';
+import type { FeatureChanges } from '@/lib/db/feature-changes';
+import type { BranchDecisions } from '@/lib/branch-inbox';
+import type { WaitingStripView } from '@/lib/waiting';
+import type { DashboardView } from '@/lib/dashboard-service';
+import type { ImportedNamesView } from '@/app/r/[owner]/[repo]/control/ImportedNames';
+import type { Measurement } from '@/lib/measurement';
+import MeasureView from '@/app/r/[owner]/[repo]/measure/MeasureView';
 import type { FlowView as FlowViewModel, RoleView as RoleViewModel } from '@/lib/flows';
 import FeatureView from '@/app/r/[owner]/[repo]/f/[feature]/FeatureView';
 import { FlowView, RoleView } from '@/app/r/[owner]/[repo]/GroupView';
@@ -43,6 +50,18 @@ type Data = {
   flows: Record<string, FlowViewModel>;
   roles: Record<string, RoleViewModel>;
   features: Record<string, FeatureViewModel>;
+  /** The feature pages' Changes panel, by path. Null without --sync: no panel. */
+  changes: Record<string, FeatureChanges> | null;
+  /** The decisions inbox across branches. Null without --sync: no panel. */
+  inbox: BranchDecisions[] | null;
+  /** Waiting on you. Null without `gh`. */
+  waiting: WaitingStripView | null;
+  /** Needs you and What changed (What changed is null without --sync). */
+  dashboard: DashboardView;
+  /** Names from GitHub Actions. Null without --sync: no panel. */
+  names: ImportedNamesView | null;
+  /** The Measure page. Null without --sync. */
+  measure: Measurement | null;
   packs: Record<string, { json: unknown; markdown: string }>;
   tickets: Ticket[] | null | 'failed';
   ticketContexts: Record<number, TicketContext>;
@@ -58,6 +77,11 @@ const props = { owner: data.owner, repo: data.repo };
 const history = Promise.resolve(data.history);
 const activity = Promise.resolve(data.activity);
 
+// The preview has no database: picks and step-ins show their buttons and record nothing.
+const previewEvents = { pick: async () => ({ recorded: false }), stepIn: async () => ({ recorded: false }) };
+// The preview has no GitHub App: an answer cannot be posted from here.
+const answerOnBranch = async () => ({ ok: false as const, error: 'The local preview cannot post answers. Open the web app to answer.' });
+
 const e2eTab = data.e2eTabs[page.slice(1)];
 const flow = data.flows[page.slice(1)];
 const role = data.roles[page.slice(1)];
@@ -67,13 +91,14 @@ const body =
   e2eTab ? <E2ETab {...props} view={e2eTab} appName={data.config.name} />
   : flow ? <FlowView {...props} flow={flow} appName={data.config.name} />
   : role ? <RoleView {...props} role={role} appName={data.config.name} />
-  : feature ? <FeatureView {...props} feature={feature} appName={data.config.name} actor={data.actor} today={today} />
+  : feature ? <FeatureView {...props} feature={feature} appName={data.config.name} actor={data.actor} today={today} changes={data.changes?.[page.slice(1)]} />
   : page === '/map' ? <MapView {...props} graphs={data.graphs} actor={data.actor} today={today} />
-  : page === '/decisions' ? <DecisionsView {...props} decisions={data.decisions} actor={data.actor} today={today} />
-  : page === '/tickets' ? <TicketsView {...props} tickets={data.tickets} contexts={data.ticketContexts} pulls={data.pulls} />
+  : page === '/decisions' ? <DecisionsView {...props} decisions={data.decisions} actor={data.actor} today={today} inbox={data.inbox ?? undefined} answerOnBranch={answerOnBranch} />
+  : page === '/tickets' ? <TicketsView {...props} tickets={data.tickets} contexts={data.ticketContexts} pulls={data.pulls} events={previewEvents} />
+  : page === '/measure' ? <MeasureView m={data.measure} />
   : page === '/control/e2e' ? <E2EDashboardView {...props} e2e={data.e2e} />
-  : page === '/control' ? <ControlView {...props} control={data.control} actor={data.actor} today={today} />
-  : <GlanceView {...props} glance={data.glance} history={history} activity={activity} />;
+  : page === '/control' ? <ControlView {...props} control={data.control} actor={data.actor} today={today} names={data.names ?? undefined} />
+  : <GlanceView {...props} glance={data.glance} history={history} activity={activity} waiting={data.waiting ? Promise.resolve(data.waiting) : undefined} dashboard={Promise.resolve(data.dashboard)} answer={answerOnBranch} />;
 
 // The theme toggle keeps its cookie here too, as in the app.
 const theme = parseTheme(document.cookie.match(new RegExp(`(?:^|; )${THEME_COOKIE}=([^;]*)`))?.[1]);

@@ -31,18 +31,20 @@ async function createJWT(): Promise<string> {
     .sign(privateKey);
 }
 
-const READ_CODE: Record<string, 'read'> = { contents: 'read', metadata: 'read' };
+type Permissions = Record<string, 'read' | 'write'>;
+const READ_CODE: Permissions = { contents: 'read', metadata: 'read' };
 
 // Installation tokens live 60 min; reuse them for 50. Keyed by installation (+ repo when narrowed).
 const tokens = ttlCache<string>();
 
 /**
- * A read-only installation token (contents + metadata, or `permissions`). With `repo`, it's also limited to
+ * An installation token: read-only (contents + metadata) unless `permissions` asks for more. Only posting an answer
+ * on a pull request writes (Pull requests: write); the web app never writes to the repo. With `repo`, it's also limited to
  * that one repository, and GitHub refuses to mint it (422) for a repo outside the installation, or with a
  * permission the App does not have.
  */
-export function installationToken(installationId: number, repo?: string, permissions: Record<string, 'read'> = READ_CODE): Promise<string> {
-  const key = `${repo ? `${installationId}/${repo.toLowerCase()}` : installationId}:${Object.keys(permissions).sort().join(',')}`;
+export function installationToken(installationId: number, repo?: string, permissions: Permissions = READ_CODE): Promise<string> {
+  const key = `${repo ? `${installationId}/${repo.toLowerCase()}` : installationId}:${Object.entries(permissions).map(([k, v]) => `${k}=${v}`).sort().join(',')}`;
   return tokens(key, 50 * MINUTE, async () => {
     const res = await github(`/app/installations/${installationId}/access_tokens`, await createJWT(), {
       method: 'POST',
@@ -110,8 +112,8 @@ export function repoInstallationId(owner: string, repo: string): Promise<number 
   });
 }
 
-/** A read-only token for `owner/repo` from the installation on that repo. */
-export async function createAppInstallationToken(owner: string, repo: string, permissions?: Record<string, 'read'>): Promise<string> {
+/** A token for `owner/repo` from the installation on that repo: read-only unless `permissions` asks for more. */
+export async function createAppInstallationToken(owner: string, repo: string, permissions?: Permissions): Promise<string> {
   if (!isAppMode()) throw new Error('Not in GitHub App mode');
   const id = await repoInstallationId(owner, repo);
   if (!id) throw new Error(`No GitHub App installation found for ${owner}/${repo}`);
@@ -121,4 +123,11 @@ export async function createAppInstallationToken(owner: string, repo: string, pe
 export async function isRepoInInstallation(owner: string, repo: string): Promise<boolean> {
   if (!isAppMode()) return true; // OAuth mode: GitHub enforces access
   return (await repoInstallationId(owner, repo)) !== null;
+}
+
+const slugs = ttlCache<string>(1);
+
+/** The login GitHub shows for the App's own comments: `<app slug>[bot]`. Kept 1 h. */
+export function appBotLogin(): Promise<string> {
+  return slugs('bot', 60 * MINUTE, async () => `${(await json<{ slug: string }>(await github('/app', await createJWT()), 'GitHub App lookup error')).slug}[bot]`);
 }

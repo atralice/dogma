@@ -1,0 +1,15 @@
+id: claude-plugin
+surface: agent
+title: Claude Code Plugin
+what: The AppMap plugin for Claude Code, from a private plugin marketplace in this repo. It carries the onboarding skill, the work skill, the control hook, and the AppMap MCP server. Its hooks send usage events to AppMap when APPMAP_URL and APPMAP_USAGE_TOKEN are set. These are session start and stop, permission asks, control-hook asks, tokens and agent time. They have counts and times only, never prompts, code, file contents or secret values. The plugin is optional. An agent with no plugin works from .map/ and the AppMap block in AGENTS.md. The plugin does not start, schedule or run agents.
+reach: In Claude Code, run `/plugin marketplace add atralice/appmap`, then `/plugin install appmap@appmap`.
+entry:
+  - '.claude-plugin'
+  - 'hooks/hooks.json'
+  - 'skills/appmap-work/SKILL.md'
+  - 'cli/src/usage.ts'
+  - 'web/src/app/api/usage'
+  - 'web/src/lib/db/usage.ts'
+zones: [plugin, skills, cli, web]
+audiences: [developer, agent]
+owners: [antonio]

@@ -7,6 +7,8 @@ import { personByGithub } from '@appmap/core';
 import { RepoHeader } from '../RepoHeader';
 import { MapStatusScreen } from '../MapStatusScreen';
 import DecisionsView from './DecisionsView';
+import { loadBranchInbox } from '@/lib/inbox-service';
+import { answerOnBranch } from '@/lib/answer-actions';
 
 export default async function DecisionsPage({ params }: { params: Promise<{ owner: string; repo: string }> }) {
   const { owner, repo } = await params;
@@ -25,12 +27,13 @@ export default async function DecisionsPage({ params }: { params: Promise<{ owne
 
   // Whether each follow-up ticket is still open comes from GitHub, not from the map.
   const urls = map.decisions.flatMap((d) => (d.data.follow_up ? [d.data.follow_up] : []));
-  const decisions = buildDecisionsView(map, urls.length ? await followUpStates(urls, owner, repo, repoToken) : {});
+  const [states, inbox] = await Promise.all([urls.length ? followUpStates(urls, owner, repo, repoToken) : {}, loadBranchInbox(owner, repo, repoToken, branchView)]);
+  const decisions = buildDecisionsView(map, states);
 
   return (
     <div>
       <RepoHeader owner={owner} repo={repo} config={map.config} branch={branchView} />
-      <DecisionsView owner={owner} repo={repo} decisions={decisions} actor={actor} today={new Date().toISOString().slice(0, 10)} />
+      <DecisionsView owner={owner} repo={repo} decisions={decisions} actor={actor} today={new Date().toISOString().slice(0, 10)} inbox={inbox} answerOnBranch={answerOnBranch} />
     </div>
   );
 }

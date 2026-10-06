@@ -1,6 +1,6 @@
 # What a working setup of AppMap needs. Names and descriptions only, never values, examples of values, or parts of values.
 # The Control page lists these items, with Check and Set up prompts for the developer's agent.
-# AppMap has no database: it keeps no data of its own.
+# The database is optional: without DATABASE_URL, every page that works from plain files still works.
 requirements:
   - id: node
     kind: cli
@@ -55,7 +55,7 @@ requirements:
   - id: github-app
     kind: service
     name: AppMap GitHub App
-    description: The web app reads each repo's map through this GitHub App. It needs read access to contents, metadata and issues.
+    description: The web app reads each repo's map through this GitHub App. It needs read access to contents, metadata, issues and checks, and write access to pull requests. AppMap posts each answer from the app on the pull request as a review comment. To import the names of GitHub Actions secrets and variables, it needs read access to secrets and variables. For the GitHub sync, its webhook goes to /api/github/webhook with the events Pull request, Push, Check run, Check suite, Pull request review and Issues.
     required: true
     get: Ask Antonio for the install link, and install it on the account that owns the repo.
     owner: antonio
@@ -169,4 +169,52 @@ requirements:
     environments: [local, preview]
     secret: false
     get: Set it to a branch name only when you test a map on a branch.
+    owner: antonio
+  - id: database-url
+    kind: env
+    name: DATABASE_URL
+    description: The address of the AppMap database. Without it, the pages that need the database say so, and the rest work.
+    required: false
+    environments: [local, production]
+    secret: true
+    get: Railway project appmap, the Postgres service, variable DATABASE_URL. Only the developer sets it. For a local database, paste your own address into web/.env.local yourself.
+    owner: antonio
+    tool: database
+  - id: postgres
+    kind: database
+    name: AppMap database
+    description: Keeps the state that AppMap derives from GitHub (pull requests, the change index, the decisions inbox) and its operational state (sign-in, read state, events). IDs, counts and times only.
+    required: false
+    engine: Postgres
+    version: "16"
+    get: Add a Postgres service to the Railway project appmap and give the web service its DATABASE_URL. The web app applies the migrations when it starts. To make a full copy from GitHub, run `npm run db:rebuild --workspace=@appmap/web -- --yes`.
+    owner: antonio
+    tool: database
+  - id: github-webhook-secret
+    kind: env
+    name: GITHUB_WEBHOOK_SECRET
+    description: The secret that GitHub signs each webhook of the GitHub App with. Without it, the web app refuses every webhook, and the GitHub sync does not run.
+    required: false
+    environments: [production]
+    secret: true
+    get: Make a new one with `openssl rand -hex 32`. Paste it into the webhook settings of the AppMap GitHub App and into the production variables on Railway. Only the developer sets it.
+    owner: antonio
+    tool: railway
+  - id: appmap-url
+    kind: env
+    name: APPMAP_URL
+    description: The address of the AppMap web app. The AppMap plugin sends its usage events there. Without it, the plugin sends nothing.
+    required: false
+    environments: [local]
+    secret: false
+    get: The production address of the AppMap web app. Set it in your shell profile, next to APPMAP_USAGE_TOKEN.
+    owner: antonio
+  - id: appmap-usage-token
+    kind: env
+    name: APPMAP_USAGE_TOKEN
+    description: The token that lets the AppMap plugin send usage events (counts and times only) to the web app. The web app refuses usage events without it.
+    required: false
+    environments: [local, production]
+    secret: true
+    get: Ask Antonio. The production variable is on Railway. Paste it into your shell profile yourself.
     owner: antonio

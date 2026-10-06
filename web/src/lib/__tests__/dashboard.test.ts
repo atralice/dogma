@@ -1,0 +1,98 @@
+import { test } from 'node:test';
+import { strict as assert } from 'node:assert';
+import { SUMMARY_END, SUMMARY_START, summaryTemplate } from '@appmap/core';
+import { testDb } from './pglite';
+import { ownMap } from './fake-github';
+import { repoId } from '../db/db';
+import { recordVisit } from '../db/visits';
+import { buildNeedsYou, buildWhatChanged, changeTextQuery, extractSummary, parseChangeTexts } from '../dashboard';
+import type { ChangeRef } from '../db/sync';
+import type { DecisionView } from '../glance';
+
+test('dashboard - the plain summary comes from the PR description, not from the template', () => {
+  assert.equal(extractSummary(`Closes #1\n${SUMMARY_START}\n## Plain summary\n\nYou can now see X.\n${SUMMARY_END}\nmore`), 'You can now see X.');
+  assert.equal(extractSummary(summaryTemplate()), null);
+  assert.equal(extractSummary('no markers'), null);
+  // A description that names the markers in its text: only the block on its own lines counts.
+  assert.equal(extractSummary(`It adds \`${SUMMARY_START}\` blocks.\n${SUMMARY_START}\nReal summary.\n${SUMMARY_END}`), 'Real summary.');
+  assert.equal(extractSummary(null), null);
+});
+
+const changes: ChangeRef[] = [
+  { kind: 'commit', ref: 'abc1234def', at: '2026-10-05T10:00:00Z', author: 'atralice', proof: false, summary: false, subjects: ['zone:docs'] },
+  { kind: 'pr', ref: '12', at: '2026-10-05T09:00:00Z', author: 'atralice', proof: true, summary: true, subjects: ['feature:ticket-prompt', 'feature:decisions-page', 'zone:web'] },
+  { kind: 'pr', ref: '11', at: '2026-10-04T09:00:00Z', author: 'atralice', proof: false, summary: false, subjects: ['feature:ticket-prompt'] },
+];
+
+test('dashboard - What changed groups the changes by feature; a change outside the proof loop shows its commit message', async () => {
+  const map = await ownMap();
+  const texts = parseChangeTexts(changes, {
+    c0: { messageHeadline: 'Fix a typo', message: 'Fix a typo\n\nPushed straight to main.' },
+    c1: { title: 'Ticket prompt: important', body: `${SUMMARY_START}\nYou can mark a ticket as important.\n${SUMMARY_END}` },
+  });
+  const view = buildWhatChanged(map, changes, texts, 'atralice/appmap', new Date('2026-10-04T00:00:00Z'), true);
+  assert.equal(view.count, 3);
+  assert.deepEqual(view.groups.map((g) => [g.title, g.items.map((i) => i.ref)]), [
+    ['Decisions Page', ['12']],
+    ['Ticket Prompt', ['12', '11']],
+    ['Other changes', ['abc1234def']],
+  ]);
+  const [pr12, pr11] = view.groups[1].items;
+  assert.equal(pr12.summary, 'You can mark a ticket as important.');
+  assert.equal(pr12.title, 'Ticket prompt: important');
+  // No text from GitHub: the number stands in, and there is no summary.
+  assert.deepEqual([pr11.title, pr11.summary, pr11.proof], ['Pull request #11', null, false]);
+  const commit = view.groups[2].items[0];
+  assert.deepEqual([commit.title, commit.message, commit.summary, commit.url], ['Fix a typo', 'Fix a typo\n\nPushed straight to main.', null, 'https://github.com/atralice/appmap/commit/abc1234def']);
+});
+
+test('dashboard - one GraphQL query reads every change text', () => {
+  const q = changeTextQuery(changes);
+  assert.match(q, /c0: object\(oid: "abc1234def"\) \{ \.\.\. on Commit \{ messageHeadline message \} \}/);
+  assert.match(q, /c1: pullRequest\(number: 12\) \{ title body \}/);
+  // A sha is hex only: nothing else reaches the query.
+  assert.match(changeTextQuery([{ ...changes[0], ref: 'ab") { x }' }]), /oid: "ab"/);
+});
+
+const view = (uid: string, assignee: string, state: DecisionView['state'] = 'proposed'): DecisionView =>
+  ({ uid, id: uid, title: uid, question: '', options: [], state, scope: 'global', scopeTitle: 'Whole app', assignee: { id: assignee, name: assignee } }) as DecisionView;
+
+test('dashboard - Needs you counts the decisions and approvals that wait on this person', () => {
+  const needs = buildNeedsYou(
+    'antonio',
+    [{ pr: 9, branch: 'b', url: 'u', decisions: [{ ...view('D-9-1', 'antonio'), since: 's' }, { ...view('D-9-2', 'agos'), since: 's' }] }],
+    [view('D-30', 'antonio', 'open'), view('D-31', 'antonio', 'answered'), view('D-32', 'agos', 'open')],
+    [{ kind: 'review', ref: '#9', label: 'x', url: 'u', since: 's' }, { kind: 'decision', ref: 'D-9-1', label: 'on #9', url: 'u', since: 's' }],
+  );
+  assert.equal(needs.count, 3);
+  assert.deepEqual(needs.branches[0].decisions.map((d) => d.id), ['D-9-1']);
+  assert.deepEqual(needs.main.map((d) => d.id), ['D-30']);
+  assert.deepEqual(needs.reviews.map((r) => r.ref), ['#9']);
+  assert.equal(buildNeedsYou(undefined, null, [view('D-30', 'antonio', 'open')], []).count, 0);
+  // On a branch view the branch's map has D-9-1 too: it shows once, from the inbox.
+  const onBranch = buildNeedsYou('antonio', [{ pr: 9, branch: 'b', url: 'u', decisions: [{ ...view('D-9-1', 'antonio'), since: 's' }] }], [view('D-9-1', 'antonio')], []);
+  assert.deepEqual([onBranch.count, onBranch.main.length], [1, 0]);
+  assert.deepEqual(needs.handoffs, []);
+});
+
+test('dashboard - an answer posted in AppMap leaves the list of the person and goes to the developer: send to your agent', () => {
+  const posted = { ...view('D-9-1', 'agos'), since: 's', posted: { name: 'Agos', at: '2026-10-05', label: 'Show them' } };
+  const inbox = [{ pr: 9, branch: 'b', url: 'u', decisions: [posted], afterReview: 'PROMPT' }];
+  assert.equal(buildNeedsYou('agos', inbox, [], [], 'antonio').count, 0);
+  const dev = buildNeedsYou('antonio', inbox, [], [], 'antonio');
+  assert.deepEqual(dev.handoffs, [{ pr: 9, url: 'u', branch: 'b', prompt: 'PROMPT', lines: ['Agos answered D-9-1'] }]);
+  assert.equal(dev.count, 1);
+});
+
+test('dashboard - the last visit: a reload is the same visit; a later visit starts from the one before', async () => {
+  const db = await testDb();
+  const repo = await repoId(db, 'atralice/appmap');
+  const t = (h: number) => new Date(Date.UTC(2026, 9, 5, h));
+  assert.equal(await recordVisit(db, 'Atralice', repo, 'dashboard', t(8)), null);
+  // Ten minutes later: the same visit, still the first.
+  assert.equal(await recordVisit(db, 'atralice', repo, 'dashboard', new Date(t(8).getTime() + 10 * 60_000)), null);
+  // The next morning: what changed since 8:10 yesterday.
+  assert.deepEqual(await recordVisit(db, 'atralice', repo, 'dashboard', t(32)), new Date(t(8).getTime() + 10 * 60_000));
+  assert.deepEqual(await recordVisit(db, 'atralice', repo, 'dashboard', new Date(t(32).getTime() + 5 * 60_000)), new Date(t(8).getTime() + 10 * 60_000));
+  assert.deepEqual((await db.query('SELECT login FROM appmap.users')).rows, [{ login: 'atralice' }]);
+});

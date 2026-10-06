@@ -1,0 +1,109 @@
+import { test } from 'node:test';
+import { strict as assert } from 'node:assert';
+import { createServer } from 'http';
+import type { AddressInfo } from 'net';
+import { mkdirSync, mkdtempSync, writeFileSync } from 'fs';
+import { tmpdir } from 'os';
+import { dirname, join } from 'path';
+import { fileURLToPath } from 'url';
+import { spawn, execFileSync } from 'child_process';
+import { branchTicket, buildUsageEvent, sendUsage, sessionHash, transcriptUsage, usageKind, usageTarget } from '../usage.js';
+
+const __dirname = dirname(fileURLToPath(import.meta.url));
+const cliPath = join(__dirname, '..', '..', 'dist', 'index.js');
+
+const TRANSCRIPT = [
+  { type: 'user', timestamp: '2026-10-05T19:00:00Z', message: { role: 'user', content: 'a secret prompt' } },
+  { type: 'assistant', timestamp: '2026-10-05T19:00:05Z', message: { id: 'm1', usage: { input_tokens: 10, output_tokens: 5, cache_read_input_tokens: 100, cache_creation_input_tokens: 0 } } },
+  // The same message again (one line for each content block): it counts once.
+  { type: 'assistant', timestamp: '2026-10-05T19:00:06Z', message: { id: 'm1', usage: { input_tokens: 10, output_tokens: 7, cache_read_input_tokens: 100, cache_creation_input_tokens: 0 } } },
+  { type: 'assistant', timestamp: '2026-10-05T19:10:00Z', message: { id: 'm2', usage: { input_tokens: 1, output_tokens: 2 } } },
+].map(l => JSON.stringify(l)).join('\n') + '\nnot json\n';
+
+test('usage - tokens and agent time from the transcript; each message counts once', () => {
+  assert.deepEqual(transcriptUsage(TRANSCRIPT), { tokens: 117 + 3, ms: 10 * 60_000 });
+  assert.deepEqual(transcriptUsage(''), { tokens: 0, ms: 0 });
+});
+
+test('usage - hook payloads map to event kinds; other hooks send nothing', () => {
+  assert.equal(usageKind({ hook_event_name: 'SessionStart' }), 'session-start');
+  assert.equal(usageKind({ hook_event_name: 'SessionEnd' }), 'session-end');
+  assert.equal(usageKind({ hook_event_name: 'Stop' }), 'stop');
+  assert.equal(usageKind({ hook_event_name: 'PermissionRequest' }), 'permission-ask');
+  assert.equal(usageKind({ hook_event_name: 'Notification', notification_type: 'permission_prompt' }), 'permission-ask');
+  assert.equal(usageKind({ hook_event_name: 'Notification', message: 'Claude is waiting for your input' }), null);
+  assert.equal(usageKind({ hook_event_name: 'UserPromptSubmit' }), null);
+  assert.equal(branchTicket('claude/86-usage-events'), 86);
+  assert.equal(branchTicket('main'), undefined);
+});
+
+test('usage - an event has ids, counts and times only: never the prompt, a path or the session id itself', () => {
+  const e = buildUsageEvent('session-end', 'Atralice/AppMap', { session_id: 'abc-123', transcript_path: '/home/me/t.jsonl', cwd: '/home/me/repo' }, 'claude/86-usage', TRANSCRIPT, new Date('2026-10-05T19:11:00Z'));
+  assert.deepEqual(e, { kind: 'session-end', repo: 'atralice/appmap', session: sessionHash('abc-123'), at: '2026-10-05T19:11:00.000Z', ticket: 86, tokens: 120, ms: 600_000, harness: 'claude-code' });
+  const text = JSON.stringify(e);
+  for (const leak of ['secret', '/home', 'abc-123']) assert.ok(!text.includes(leak), leak);
+  assert.equal(usageTarget({}), null);
+  assert.deepEqual(usageTarget({ APPMAP_URL: 'https://x.app/', APPMAP_USAGE_TOKEN: 't' }), { url: 'https://x.app/api/usage', token: 't' });
+});
+
+/** A fake AppMap that records what it receives. */
+async function fakeAppMap() {
+  const got: Array<{ auth?: string; body: any }> = [];
+  const server = createServer((req, res) => {
+    let body = '';
+    req.on('data', c => (body += c));
+    req.on('end', () => {
+      got.push({ auth: req.headers.authorization, body: JSON.parse(body) });
+      res.writeHead(200).end('{}');
+    });
+  });
+  await new Promise<void>(r => server.listen(0, '127.0.0.1', r));
+  return { got, server, url: `http://127.0.0.1:${(server.address() as AddressInfo).port}` };
+}
+
+test('usage - sendUsage posts with the token; an AppMap that is down never fails the hook', async () => {
+  const app = await fakeAppMap();
+  const e = buildUsageEvent('stop', 'a/b', { session_id: 's' }, undefined, null);
+  assert.equal(await sendUsage(e, { url: `${app.url}/api/usage`, token: 'tok' }), true);
+  assert.equal(app.got[0].auth, 'Bearer tok');
+  app.server.close();
+  assert.equal(await sendUsage(e, { url: 'http://127.0.0.1:9/api/usage', token: 'tok' }), false);
+});
+
+function runCli(args: string[], cwd: string, input: string, env: Record<string, string>): Promise<{ code: number | null; stdout: string }> {
+  return new Promise(done => {
+    const child = spawn('node', [cliPath, ...args], { cwd, env: { ...process.env, ...env } });
+    let stdout = '';
+    child.stdout.on('data', c => (stdout += c));
+    child.on('close', code => done({ code, stdout }));
+    child.stdin.end(input);
+  });
+}
+
+test('usage - map usage and the control hook send events; map usage always exits 0 with no output', async () => {
+  const app = await fakeAppMap();
+  const root = mkdtempSync(join(tmpdir(), 'appmap-usage-'));
+  const files: Record<string, string> = {
+    '.map/appmap.yaml': 'schema_version: 4\nname: bloc\ngithub: atralice/gb\npeople:\n  - { id: antonio, name: Antonio }\n  - { id: agos, name: Agos }\n',
+    '.map/control.yaml': 'developer: antonio\nstakeholder: agos\ncritical:\n  - { subject: zone:billing, decides: stakeholder, by: agos, at: 2026-10-01 }\n',
+    '.map/zones/billing.yaml': 'id: billing\ntitle: Billing\npaths: [src/billing/**]\n',
+    'src/billing/charge.ts': '',
+  };
+  for (const [p, c] of Object.entries(files)) {
+    mkdirSync(dirname(join(root, p)), { recursive: true });
+    writeFileSync(join(root, p), c);
+  }
+  execFileSync('git', ['init', '-q', '-b', 'claude/12-refunds'], { cwd: root });
+  const env = { APPMAP_URL: app.url, APPMAP_USAGE_TOKEN: 'tok' };
+  const start = await runCli(['usage'], root, JSON.stringify({ hook_event_name: 'SessionStart', session_id: 's1', cwd: root }), env);
+  assert.deepEqual([start.code, start.stdout], [0, '']);
+  const hook = await runCli(['hook'], root, JSON.stringify({ tool_input: { file_path: join(root, 'src/billing/charge.ts') }, cwd: root, session_id: 's1' }), env);
+  assert.match(hook.stdout, /AppMap ASK/);
+  const broken = await runCli(['usage'], root, 'not json', env);
+  assert.deepEqual([broken.code, broken.stdout], [0, '']);
+  app.server.close();
+  assert.deepEqual(app.got.map(g => [g.body.kind, g.body.repo, g.body.ticket, g.body.session]), [
+    ['session-start', 'atralice/gb', 12, sessionHash('s1')],
+    ['control-ask', 'atralice/gb', 12, sessionHash('s1')],
+  ]);
+});

@@ -1,6 +1,10 @@
 'use client';
 
 import Link from 'next/link';
+import { ImportedNames, type ImportAction, type ImportedNamesView } from './ImportedNames';
+import { ConnectPanel, type SaveChecks } from './ConnectPanel';
+import { HandToAgent } from '../HandToAgent';
+import type { LastCheck } from '@/lib/db/local-checks';
 import {
   Panel,
   PanelBody,
@@ -31,7 +35,15 @@ interface Props {
   control: ControlViewType;
   actor: EditActor | null;
   today: string;
+  /** Names from GitHub Actions. Null: no database. Left out (the local preview without --sync): no panel. */
+  names?: ImportedNamesView | null;
+  importNames?: ImportAction;
+  /** The last local check of each requirement (map connect). Null: no database. */
+  localChecks?: Record<string, LastCheck> | null;
+  saveChecks?: SaveChecks;
 }
+
+const CHECK_TONE = { present: 'confirmed', missing: 'crit', 'wrong-version': 'crit', unknown: 'neutral' } as const;
 
 function PersonValue({ person, missing }: { person?: { name: string; role?: string }; missing: string }) {
   if (!person) return <Text tone="muted">{missing}</Text>;
@@ -43,7 +55,7 @@ function PersonValue({ person, missing }: { person?: { name: string; role?: stri
   );
 }
 
-export default function ControlView({ owner, repo, control, actor, today }: Props) {
+export default function ControlView({ owner, repo, control, actor, today, names, importNames, localChecks, saveChecks }: Props) {
   const toolStatus = new Map(control.toolGroups.flatMap((g) => g.tools.map((t) => [t.id, t.status] as const)));
   const { edits, add, remove, clear } = usePendingEdits(owner, repo, (e) =>
     e.type === 'tool' && toolStatus.get(e.id) === (e.verdict === 'grant' ? 'granted' : 'missing')
@@ -213,6 +225,11 @@ export default function ControlView({ owner, repo, control, actor, today }: Prop
                               {r.secret && <Tag tone="pending">secret</Tag>}
                               {r.environments && <Text variant="small" tone="muted">{r.environments.join(', ')}</Text>}
                               {(r.engine || r.version) && <Text variant="small" tone="muted">{r.engine ? `${r.engine} ${r.version ?? ''}`.trim() : `Version ${r.version}`}</Text>}
+                              {localChecks?.[r.id] && (
+                                <Tag tone={CHECK_TONE[localChecks[r.id].status]} title={`Machine ${localChecks[r.id].machine}, ${localChecks[r.id].at.slice(0, 16).replace('T', ' ')} UTC`}>
+                                  {localChecks[r.id].status.replace('-', ' ')} · {localChecks[r.id].at.slice(0, 10)}
+                                </Tag>
+                              )}
                             </span>
                             <Text variant="small">{r.description}</Text>
                             <Text variant="small" tone="muted">Get it: <InlineText text={r.get} /></Text>
@@ -223,6 +240,7 @@ export default function ControlView({ owner, repo, control, actor, today }: Prop
                           <span style={{ display: 'inline-flex', gap: '6px', flexShrink: 0 }}>
                             <CopyButton text={r.checkPrompt} label="Check" size="sm" aria-label={`Check ${r.name}`} />
                             <CopyButton text={r.setupPrompt} label="Set up" size="sm" aria-label={`Set up ${r.name}`} />
+                            <HandToAgent prompt={r.setupPrompt} />
                           </span>
                         </div>
                       ))}
@@ -233,6 +251,10 @@ export default function ControlView({ owner, repo, control, actor, today }: Prop
             )}
           </PanelBody>
         </Panel>
+
+        <ConnectPanel owner={owner} repo={repo} save={saveChecks} />
+
+        {names !== undefined && <ImportedNames owner={owner} repo={repo} view={names} importNames={importNames} />}
 
         {/* Proof: how every change shows it works */}
         <Panel>
