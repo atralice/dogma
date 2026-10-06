@@ -1,5 +1,5 @@
 {
-  "description": "AppMap: the control hook before an edit (ASK: record proposals, REFUSE: blocked), and usage events (sessions, permission asks, tokens, agent time) when APPMAP_URL and APPMAP_USAGE_TOKEN are set. Counts and times only.",
+  "description": "AppMap: the control hook before an edit (ASK: record proposals, REFUSE: blocked), unless the repo's own .claude/settings.json runs it already; and usage events (sessions, permission asks, tokens, agent time) when APPMAP_URL and APPMAP_USAGE_TOKEN are set. Counts and times only.",
   "hooks": {
     "PreToolUse": [
       {
@@ -7,7 +7,7 @@
         "hooks": [
           {
             "type": "command",
-            "command": "node \"${CLAUDE_PLUGIN_ROOT}/cli/bin/map.mjs\" hook",
+            "command": "node \"${CLAUDE_PLUGIN_ROOT}/cli/bin/map.mjs\" hook --plugin",
             "timeout": 15
           }
         ]
