@@ -51,7 +51,8 @@ export default async function TicketsPage({ params }: { params: Promise<{ owner:
 /** A missing permission gives `null`; an outage gives no pull requests, so the tickets still show. */
 async function readPulls(owner: string, repo: string): Promise<Record<number, TicketPull> | null> {
   try {
-    return await openPullsByIssue(owner, repo, await requirePullsToken(owner, repo));
+    // The query reads each pull request's closing issues: it needs the Issues permission too.
+    return await openPullsByIssue(owner, repo, await requirePullsToken(owner, repo, { issues: 'read' }));
   } catch (err) {
     console.warn(`Pull requests of ${owner}/${repo}: ${(err as Error).message}`);
     // The App refuses (422) a token with a permission it does not have.
