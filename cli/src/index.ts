@@ -34,7 +34,7 @@ Usage:
                                      checks of the setup requirements for AppMap (never values)
   map usage                          Claude Code hook: sends one usage event (session, permission ask,
                                      tokens, agent time) to APPMAP_URL. Counts and times only
-  map hook                           Claude Code PreToolUse hook: reads the hook JSON on stdin,
+  map hook [--plugin]                Claude Code PreToolUse hook: reads the hook JSON on stdin,
                                      tells the agent to record proposals (ASK) or blocks the edit
                                      (REFUSE); warns when the map does not load
   map --help                         Show this help
@@ -157,7 +157,8 @@ async function main() {
       let stdin = '';
       for await (const chunk of process.stdin) stdin += chunk;
       const input = JSON.parse(stdin || '{}');
-      const decision = await hookDecision(input);
+      // The plugin passes --plugin: its hook then gives way to a hook that the repo has itself.
+      const decision = await hookDecision(input, { fromPlugin: takeFlag(rest, '--plugin') });
       if (decision) console.log(JSON.stringify(decision));
       // A control-hook ask or refusal is a usage event too (spec 5f).
       const verdict = decision?.hookSpecificOutput.permissionDecision === 'deny' ? 'control-refuse' : decision?.hookSpecificOutput.additionalContext?.startsWith('AppMap ASK') ? 'control-ask' : null;

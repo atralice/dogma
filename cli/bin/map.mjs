@@ -6541,13 +6541,26 @@ async function check(cwd, files) {
   const rel = files.map((f) => relative(root, resolve(cwd, f)).split(sep).join("/"));
   return { map: map2, result: checkFiles(map2, rel) };
 }
-async function hookDecision(input) {
+var MAP_HOOK = /(map\.mjs"?|github:atralice\/appmap|(^|\s)map)\s+hook(\s|$)/;
+function repoHasHook(root) {
+  return ["settings.json", "settings.local.json"].some((name) => {
+    try {
+      const settings = JSON.parse(readFileSync2(join(root, ".claude", name), "utf-8"));
+      const groups = settings?.hooks?.PreToolUse ?? [];
+      return groups.some((g) => (g.hooks ?? []).some((h) => typeof h.command === "string" && MAP_HOOK.test(h.command)));
+    } catch {
+      return false;
+    }
+  });
+}
+async function hookDecision(input, options = {}) {
   const target = input.tool_input?.file_path ?? input.tool_input?.notebook_path;
   if (!target) return null;
   const file = resolve(input.cwd ?? process.cwd(), target);
   const mapDir = findMapDir(dirname(file));
   if (!mapDir) return null;
   const root = dirname(mapDir);
+  if (options.fromPlugin && repoHasHook(root)) return null;
   const rel = relative(root, file).split(sep).join("/");
   if (rel.startsWith("../")) return null;
   const map2 = await loadMap(new NodeFSAdapter(), mapDir);
@@ -7208,7 +7221,7 @@ Usage:
                                      checks of the setup requirements for AppMap (never values)
   map usage                          Claude Code hook: sends one usage event (session, permission ask,
                                      tokens, agent time) to APPMAP_URL. Counts and times only
-  map hook                           Claude Code PreToolUse hook: reads the hook JSON on stdin,
+  map hook [--plugin]                Claude Code PreToolUse hook: reads the hook JSON on stdin,
                                      tells the agent to record proposals (ASK) or blocks the edit
                                      (REFUSE); warns when the map does not load
   map --help                         Show this help
@@ -7324,7 +7337,7 @@ async function main() {
       let stdin = "";
       for await (const chunk of process.stdin) stdin += chunk;
       const input = JSON.parse(stdin || "{}");
-      const decision = await hookDecision(input);
+      const decision = await hookDecision(input, { fromPlugin: takeFlag(rest, "--plugin") });
       if (decision) console.log(JSON.stringify(decision));
       const verdict = decision?.hookSpecificOutput.permissionDecision === "deny" ? "control-refuse" : decision?.hookSpecificOutput.additionalContext?.startsWith("AppMap ASK") ? "control-ask" : null;
       if (verdict) await runUsageHook({ ...input, hook_event_name: "PreToolUse" }, verdict, runningCompanion).catch(() => {
