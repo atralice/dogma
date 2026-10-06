@@ -1,11 +1,13 @@
 id: map-gate
 surface: cli
 title: Merge Gate
-what: A CI check that runs when a person reviews a pull request, not on each push. It fails while a decision on the branch has a proposal and no answer. It reads the decision files. A person merges every pull request.
+what: A CI check that runs when a person reviews a pull request, not on each push. It fails while a decision on the branch has a proposal and no answer. It reads the decision files. A pull request can change a part that the stakeholder decides, or have a decision that she decides. Then the check also fails until she approves it in AppMap. The map of the base branch says who the stakeholder is. Her approval stays valid until a later commit changes one of her parts. A person merges every pull request.
 reach: Review a pull request. The "Decisions gate" check runs `map gate`. A run started by hand does not count for the pull request.
 entry:
   - .github/workflows/decisions-gate.yml
   - packages/core/src/decisions.ts
+  - packages/core/src/approvals.ts
+  - cli/src/approval-gate.ts
 zones: [ci, cli, core]
 appears_in: [cli]
 audiences: [developer, agent]

@@ -24,8 +24,10 @@ export interface GitHubReader {
   pullFirstCommitAt(fullName: string, number: number): Promise<string | null>;
   /** The reviews of a pull request. */
   pullReviews(fullName: string, number: number): Promise<ReviewInfo[]>;
-  /** The map at a commit. */
+  /** The map at a commit, or at the head of a branch. */
   mapAt(fullName: string, sha: string): Promise<AppMap>;
+  /** The paths changed from `base` to `head`; null when GitHub does not know `base` (for example after a force push), or lists only part of them. */
+  compareFiles?(fullName: string, base: string, head: string): Promise<string[] | null>;
   /** The merged pull requests that brought a commit to the default branch. */
   commitPulls(fullName: string, sha: string): Promise<number[]>;
   /** The paths a commit changes. */

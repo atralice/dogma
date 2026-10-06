@@ -1,0 +1,41 @@
+uid: 07e4afd6-e453-40bd-bc65-85611ec505a6
+id: D-96-1
+title: Which map changes need the approval of the stakeholder
+question:
+  type: choice
+  instructions: The files in .map/ are in a zone that the developer decides. A pull request can change control.yaml to remove a mark of the stakeholder, to make it weaker, to name another stakeholder, or to remove her always-ask items. A pull request can also remove a decision that she decides, or name another person for a decision in her part. Does such a pull request need her approval?
+  criteria:
+    yes-all: Yes. Each of these changes needs her approval, as a change to her part does.
+    decisions-only: Only the changes to her decisions need her approval. A change to control.yaml needs only the developer.
+    no: No. The files in .map/ need only the developer.
+scope: feature:map-gate
+raised_in: https://github.com/atralice/appmap/issues/96
+answer:
+  value: yes-all
+  by: antonio
+  at: "2026-10-07"
+  recorded_by: claude
+proposed:
+  value: yes-all
+  by: claude
+  at: "2026-10-07"
+  why: Without it, a pull request that only changes .map/ can take a part away from her, and the next pull request in that part does not wait for her. A code review found this gap in pull request 131. A change that gives her more control does not wait for her.
+options:
+  yes-all:
+    gain: Nobody can take a part or a decision away from her without her approval.
+    cost: She also approves a hand-off that she asked for, in the pull request that records it.
+    when: Pick it when the stakeholder must keep control of what she decides.
+    example: A pull request removes the mark on the Billing library. Agos gets it in Needs you and approves or rejects it.
+    reverse: { cost: easy, why: "One rule in the gate." }
+  decisions-only:
+    gain: Changes to control.yaml stay quick for the developer.
+    cost: The developer can remove her mark, and then change her part with no approval from her.
+    when: Pick it when the developer and the stakeholder trust each other with control changes.
+    example: A pull request removes the mark on the Billing library and merges with the review of Antonio only.
+    reverse: { cost: easy, why: "One rule in the gate." }
+  no:
+    gain: The simplest rule. Only files in her parts need her.
+    cost: Her decisions and her marks can be removed with no approval from her.
+    when: Pick it when only one person has both roles.
+    example: A pull request deletes the decision D-9 of Agos. It merges with the review of Antonio only.
+    reverse: { cost: easy, why: "One rule in the gate." }
