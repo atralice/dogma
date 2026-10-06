@@ -6549,17 +6549,18 @@ function approvalLines(base2, s) {
     s.subjects.length ? `changes ${subjectTitles(base2, s.subjects)}` : "",
     s.decisions.length ? `has ${s.decisions.map((d) => d.id).join(", ")}` : ""
   ].filter(Boolean).join(" and ");
+  const where = s.stakeholder && s.stakeholder === base2.control.developer ? "with a review of this pull request" : "in AppMap";
   switch (s.state) {
     case "not-needed":
     case "approved":
       return [];
     case "missing":
-      return [`This pull request ${what}. ${name} approves the decision part in AppMap.`];
+      return [`This pull request ${what}. ${name} approves the decision part ${where}.`];
     case "rejected":
-      return [`${name} rejected this pull request on ${s.latest.at}: ${s.latest.why ?? "no reason given"}. The agent changes the code from the reason, then ${name} approves in AppMap.`];
+      return [`${name} rejected this pull request on ${s.latest.at}: ${s.latest.why ?? "no reason given"}. The agent changes the code from the reason, then ${name} approves ${where}.`];
     case "stale":
       return [
-        s.changedSince?.length ? `Commits after ${name} approved (at ${s.latest.sha.slice(0, 7)}) change ${subjectTitles(base2, s.changedSince)}. ${name} approves again in AppMap.` : `${name} approved commit ${s.latest.sha.slice(0, 7)}, which is not in this pull request any more. ${name} approves again in AppMap.`
+        s.changedSince?.length ? `Commits after ${name} approved (at ${s.latest.sha.slice(0, 7)}) change ${subjectTitles(base2, s.changedSince)}. ${name} approves again ${where}.` : `${name} approved commit ${s.latest.sha.slice(0, 7)}, which is not in this pull request any more. ${name} approves again ${where}.`
       ];
   }
 }

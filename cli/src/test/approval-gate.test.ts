@@ -141,6 +141,7 @@ test('approval - one person in both roles: their own GitHub review counts as the
   const files = ['src/lib/billing/fees.ts'];
   const own = (state: string, body = ''): PullReview => ({ user: { login: 'AtRalice', type: 'User' }, state, commit_id: 'h1', submitted_at: '2026-10-07T10:00:00Z', body });
   assert.equal((await approvalStatus({ base, head: base, files, headSha: 'h1', reviews: [own('COMMENTED')] })).state, 'approved');
+  assert.match(approvalLines(base, await approvalStatus({ base, head: base, files, headSha: 'h1', reviews: [] }))[0], /Antonio approves the decision part with a review of this pull request\./);
   const no = await approvalStatus({ base, head: base, files, headSha: 'h1', reviews: [own('CHANGES_REQUESTED', 'Keep the old fee.')] });
   assert.equal(no.state, 'rejected');
   assert.equal(no.latest?.why, 'Keep the old fee.');
