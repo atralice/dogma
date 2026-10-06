@@ -6,7 +6,7 @@ import { join, dirname } from 'path';
 import { execFileSync } from 'child_process';
 import { approvalComment, approvalLines, approvalStatus, parseApprovals, stakeholderSubjects, type Approval, type AppMap, type PullReview } from '@appmap/core';
 import { load } from '../cli-adapter.js';
-import { GitFS, pullApprovalLines } from '../approval-gate.js';
+import { COMPARE_LIMIT, GitFS, pullApprovalLines } from '../approval-gate.js';
 import { loadMap } from '@appmap/core';
 
 type Files = Record<string, string>;
@@ -109,13 +109,17 @@ test('approval - a decision that she decides on the branch needs her approval to
   assert.match(approvalLines(base, s)[0], /has D-96-1\. Agos approves/);
 });
 
-test('approval - a rejection blocks with her reason until she approves a later commit', async () => {
+test('approval - a rejection blocks with her reason; new commits send it back to her; she approves a later commit', async () => {
   const base = await mapOf(mapFiles());
   const files = ['src/lib/billing/fees.ts'];
   const rejected = appReview({ by: 'agos', at: '2026-10-07', sha: 'h1', verdict: 'rejected', why: 'No fee on the first month -- never.' });
-  const s = await approvalStatus({ base, head: base, files, headSha: 'h2', appLogin: APP, reviews: [rejected] });
+  const s = await approvalStatus({ base, head: base, files, headSha: 'h1', appLogin: APP, reviews: [rejected] });
   assert.equal(s.state, 'rejected');
-  assert.match(approvalLines(base, s)[0], /Agos rejected this pull request on 2026-10-07: No fee on the first month -- never\./);
+  assert.match(approvalLines(base, s)[0], /Agos rejected this pull request on 2026-10-07: No fee on the first month -- never\. The agent/);
+  // The agent pushes a fix: it waits on her again, not on the agent.
+  const again = await approvalStatus({ base, head: base, files, headSha: 'h2', appLogin: APP, reviews: [rejected] });
+  assert.deepEqual([again.state, again.staleReason], ['stale', 'rejected']);
+  assert.match(approvalLines(base, again)[0], /Agos rejected commit h1: No fee on the first month -- never\. New commits are here\. Agos looks again and approves in AppMap\./);
   const later = appReview({ by: 'agos', at: '2026-10-08', sha: 'h2', verdict: 'approved' }, '2026-10-08T10:00:00Z');
   // The latest verdict wins, whatever order GitHub lists them in.
   assert.equal((await approvalStatus({ base, head: base, files, headSha: 'h2', appLogin: APP, reviews: [later, rejected] })).state, 'approved');
@@ -134,6 +138,7 @@ test('approval - holds after later commits until they change her part (D-92-2)',
   const gone = await approvalStatus({ ...input, changedFrom: async () => null });
   assert.equal(gone.state, 'stale');
   assert.match(approvalLines(base, gone)[0], /not in this pull request any more/);
+  assert.equal(gone.staleReason, 'gone');
 });
 
 test('approval - one person in both roles: their own GitHub review counts as the approval', async () => {
@@ -190,4 +195,62 @@ test('approval gate - GitFS loads the map of a commit, not of the disk', async (
   assert.equal(atCommit.control.stakeholder, 'agos');
   assert.equal(atCommit.zones.length, 2);
   assert.deepEqual(atCommit.errors.filter(e => e.fatal), []);
+});
+
+test('approval - a change in control.yaml that takes control away from her needs her approval', async () => {
+  const base = await mapOf(mapFiles());
+  const run = async (control: string) =>
+    approvalStatus({ base, head: await mapOf(mapFiles('agos', { '.map/control.yaml': control })), files: ['.map/control.yaml'], headSha: 'h1', reviews: [] });
+  // Her mark removed, or made weaker: her part.
+  const removed = await run('developer: antonio\nstakeholder: agos\ncritical: []\n');
+  assert.deepEqual([removed.state, removed.subjects], ['missing', ['zone:billing']]);
+  assert.match(approvalLines(base, removed)[0], /changes Billing library\. Agos approves/);
+  const weaker = await run('developer: antonio\nstakeholder: agos\ncritical:\n  - { subject: zone:billing, decides: developer, by: antonio, at: 2026-10-07 }\n');
+  assert.equal(weaker.state, 'missing');
+  // Another stakeholder: her control settings.
+  const other = await run('developer: antonio\nstakeholder: antonio\ncritical:\n  - { subject: zone:billing, decides: stakeholder, by: agos, at: 2026-10-05 }\n');
+  assert.deepEqual([other.state, other.controlChanged], ['missing', true]);
+  assert.match(approvalLines(base, other)[0], /changes who decides what/);
+  // A control.yaml that does not load takes away everything.
+  assert.equal((await run('critical: [unclosed\n')).state, 'missing');
+  // More control for her (a new mark, off-limits) does not wait on her.
+  const more = await run('developer: antonio\nstakeholder: agos\ncritical:\n  - { subject: zone:billing, decides: off-limits, by: agos, at: 2026-10-05 }\n  - { subject: zone:ui, decides: stakeholder, by: antonio, at: 2026-10-07 }\n');
+  assert.equal(more.state, 'not-needed');
+});
+
+test('approval - removing her decision, or naming someone else for a decision in her part, needs her approval', async () => {
+  const U = '96969696-9696-4969-8969-969696969696';
+  const answered = { [`.map/decisions/${U}.yaml`]: `uid: ${U}\nid: D-9\ntitle: Grace days\nquestion: { type: noul, instructions: Is there a grace period? }\nscope: zone:billing\nanswer: { value: "yes", by: agos, at: "2026-10-05" }\n` };
+  const base = await mapOf(mapFiles('agos', answered));
+  const gone = await approvalStatus({ base, head: await mapOf(mapFiles()), files: [`.map/decisions/${U}.yaml`], headSha: 'h1', reviews: [] });
+  assert.deepEqual([gone.state, gone.removed.map(d => d.id)], ['missing', ['D-9']]);
+  assert.match(approvalLines(base, gone)[0], /removes D-9\. Agos approves/);
+
+  const plain = await mapOf(mapFiles());
+  const dodge = PROPOSAL(U)[`.map/decisions/${U}.yaml`] + 'assignee: antonio\n';
+  const moved = await approvalStatus({ base: plain, head: await mapOf(mapFiles('agos', { [`.map/decisions/${U}.yaml`]: dodge })), files: [`.map/decisions/${U}.yaml`], headSha: 'h1', reviews: [] });
+  assert.deepEqual([moved.state, moved.decisions.map(d => d.id)], ['missing', ['D-96-1']]);
+  // An assignee that the base map already has stands: main gave that decision to the developer.
+  const mains = PROPOSAL(U)[`.map/decisions/${U}.yaml`] + 'assignee: antonio\n';
+  const baseDev = await mapOf(mapFiles('agos', { [`.map/decisions/${U}.yaml`]: mains }));
+  assert.equal((await approvalStatus({ base: baseDev, head: await mapOf(mapFiles()), files: [`.map/decisions/${U}.yaml`], headSha: 'h1', reviews: [] })).state, 'not-needed');
+});
+
+test('approval gate - a compare at the GitHub limit of 300 files reads as unknown, so she approves again', async () => {
+  const base = await mapOf(mapFiles());
+  const many = Array.from({ length: COMPARE_LIMIT }, (_, i) => ({ filename: `src/ui/f${i}.ts` }));
+  const responses: Record<string, unknown> = {
+    '/pulls/7': { head: { sha: 'h2' }, base: { ref: 'main' } },
+    '/pulls/7/files?per_page=100&page=1': [{ filename: 'src/lib/billing/fees.ts' }],
+    '/pulls/7/reviews?per_page=100&page=1': [appReview({ by: 'agos', at: '2026-10-07', sha: 'h1', verdict: 'approved' })],
+    '/compare/h1...h2': { files: many },
+  };
+  const fakeFetch = (async (url: string) => {
+    const body = responses[url.replace('https://api.github.com/repos/x/y', '')];
+    return { ok: body !== undefined, status: body === undefined ? 404 : 200, json: async () => body } as Response;
+  }) as typeof fetch;
+  const lines = await pullApprovalLines('/nowhere', base, 7, { token: 't', repo: 'x/y', fetch: fakeFetch }, APP, base);
+  assert.match(lines[0], /cannot be read in full/);
+  responses['/compare/h1...h2'] = { files: many.slice(1) };
+  assert.deepEqual(await pullApprovalLines('/nowhere', base, 7, { token: 't', repo: 'x/y', fetch: fakeFetch }, APP, base), []);
 });

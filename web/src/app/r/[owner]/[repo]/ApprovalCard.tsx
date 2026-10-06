@@ -31,9 +31,15 @@ export function ApprovalCard({ owner, repo, a, approve }: { owner: string; repo:
       </Text>
       {a.parts.length > 0 && <Text as="p">It changes your parts: {a.parts.join(', ')}.</Text>}
       {a.decisions.length > 0 && <Text as="p">Your decisions in it: {a.decisions.map((d) => `${d.id} ${d.title}`).join('; ')}.</Text>}
+      {a.removed.length > 0 && <Text as="p">It removes your decisions: {a.removed.map((d) => `${d.id} ${d.title}`).join('; ')}.</Text>}
+      {a.controlChanged && <Text as="p">It changes who decides what, or your always-ask list.</Text>}
       {a.state === 'stale' && (
         <Text as="p" tone="muted">
-          {a.changedSince.length ? `It changed after you approved it: ${a.changedSince.join(', ')}. Look again.` : 'It changed after you approved it. Look again.'}
+          {a.staleReason === 'rejected'
+            ? `You rejected an earlier version: "${a.latest?.why ?? ''}". The developer changed it. Look again.`
+            : a.changedSince.length
+              ? `It changed after you approved it: ${a.changedSince.join(', ')}. Look again.`
+              : 'It changed after you approved it. Look again.'}
         </Text>
       )}
       {a.summary ? (

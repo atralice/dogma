@@ -48,6 +48,8 @@ export function appReader(): GitHubReader {
       const res = await github(`${path(fullName)}/compare/${encodeURIComponent(base)}...${encodeURIComponent(head)}`, await token(fullName));
       if (res.status === 404) return null;
       const { files } = await json<{ files?: Array<{ filename: string; previous_filename?: string }> }>(res, 'Failed to compare commits');
+      // GitHub lists at most 300 files in a compare: a longer list may hide a change, so it reads as unknown.
+      if ((files ?? []).length >= 300) return null;
       return (files ?? []).flatMap((f) => (f.previous_filename ? [f.filename, f.previous_filename] : [f.filename]));
     },
     async mapAt(fullName, sha) {

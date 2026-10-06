@@ -69,6 +69,12 @@ test('approvals - Needs you: she sees what waits for her; the developer gets her
   assert.deepEqual(dev.handoffs[0].lines, ['Agos rejected the decision part: "Members must see the fee first."']);
   assert.match(dev.handoffs[0].prompt, /Her reason, in her words: "Members must see the fee first\."/);
   assert.match(rejectionPrompt('atralice/appmap', no), /Do not merge: Agos looks again in AppMap/);
+
+  // The agent pushes a fix: the card is hers again, and the developer's hand-off is gone.
+  const [fixed] = await buildPullApprovals('atralice/appmap', base, [open(base, { headSha: 'h3' })], rejected, APP);
+  assert.deepEqual([fixed.state, fixed.staleReason], ['stale', 'rejected']);
+  assert.equal(buildNeedsYou('agos', [], [], [], 'antonio', [fixed]).approvals.length, 1);
+  assert.deepEqual(buildNeedsYou('antonio', [], [], [], 'antonio', [fixed]).handoffs, []);
 });
 
 test('approvals - the preview comes only from the proof bundle', () => {

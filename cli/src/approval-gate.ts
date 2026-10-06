@@ -50,6 +50,9 @@ export interface GitHubEnv {
   fetch?: typeof fetch;
 }
 
+/** The most files that GitHub lists in a compare. */
+export const COMPARE_LIMIT = 300;
+
 async function get<T>(env: GitHubEnv, path: string): Promise<{ status: number; data: T | null }> {
   const res = await (env.fetch ?? fetch)(`${env.api ?? 'https://api.github.com'}/repos/${env.repo}${path}`, {
     headers: { Authorization: `Bearer ${env.token}`, Accept: 'application/vnd.github+json', 'X-GitHub-Api-Version': '2022-11-28' },
@@ -86,7 +89,9 @@ export async function pullApprovalLines(root: string, head: AppMap, pr: number, 
     appLogin,
     changedFrom: async sha => {
       const { data } = await get<{ files?: Array<{ filename: string; previous_filename?: string }> }>(env, `/compare/${sha}...${pull.head.sha}`);
-      return data ? (data.files ?? []).flatMap(f => [f.filename, ...(f.previous_filename ? [f.previous_filename] : [])]) : null;
+      // GitHub lists at most 300 files in a compare: a longer list may hide a change in her part, so it reads as unknown.
+      if (!data || (data.files ?? []).length >= COMPARE_LIMIT) return null;
+      return (data.files ?? []).flatMap(f => [f.filename, ...(f.previous_filename ? [f.previous_filename] : [])]);
     },
   });
   return approvalLines(baseMap, status);

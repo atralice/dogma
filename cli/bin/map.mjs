@@ -1888,10 +1888,10 @@ function requireException() {
     }
     return message2 + " " + where;
   }
-  function YAMLException2(reason, mark) {
+  function YAMLException2(reason2, mark) {
     Error.call(this);
     this.name = "YAMLException";
-    this.reason = reason;
+    this.reason = reason2;
     this.mark = mark;
     this.message = formatError(this, false);
     if (Error.captureStackTrace) {
@@ -6498,12 +6498,14 @@ function parseApprovals(base2, reviews, appLogin) {
   }
   return out;
 }
-function stakeholderDecides(base2, d) {
+function stakeholderDecides(base2, d, trustAssignee) {
   const { stakeholder } = base2.control;
   if (!stakeholder)
     return false;
-  if (d.assignee)
-    return d.assignee === stakeholder;
+  if (d.assignee === stakeholder)
+    return true;
+  if (d.assignee && trustAssignee)
+    return false;
   return d.scope === "global" || controlFor(base2, d.scope).decides === "stakeholder";
 }
 function stakeholderSubjects(base2, files) {
@@ -6516,38 +6518,63 @@ function stakeholderSubjects(base2, files) {
   return [...subjects].sort();
 }
 function stakeholderDecisions(base2, head) {
-  const before = new Map(base2.decisions.map(({ data }) => [data.uid, JSON.stringify(data)]));
-  return head.decisions.map(({ data }) => data).filter((d) => before.get(d.uid) !== JSON.stringify(d) && stakeholderDecides(base2, d));
+  const before = new Map(base2.decisions.map(({ data }) => [data.uid, data]));
+  const after = new Set(head.decisions.map(({ data }) => data.uid));
+  const changed = head.decisions.map(({ data }) => data).filter((d) => {
+    const old = before.get(d.uid);
+    if (old && JSON.stringify(old) === JSON.stringify(d))
+      return false;
+    return stakeholderDecides(base2, d, false) || !!old && stakeholderDecides(base2, old, true);
+  });
+  const removed = [...before.values()].filter((d) => !after.has(d.uid) && stakeholderDecides(base2, d, true));
+  return { changed, removed };
 }
+var RANK2 = { developer: 0, stakeholder: 1, "off-limits": 2 };
+function weakenedControl(base2, head) {
+  const headRank = /* @__PURE__ */ new Map();
+  for (const m of head.control.critical ?? [])
+    headRank.set(m.subject, Math.max(headRank.get(m.subject) ?? 0, RANK2[m.decides] ?? 0));
+  const subjects = new Set((base2.control.critical ?? []).filter((m) => m.decides !== "developer" && (headRank.get(m.subject) ?? 0) < (RANK2[m.decides] ?? 0)).map((m) => m.subject));
+  const headAsk = new Set((head.control.always_ask ?? []).map((i) => JSON.stringify(i)));
+  const settings = head.control.stakeholder !== base2.control.stakeholder || (base2.control.always_ask ?? []).some((i) => !headAsk.has(JSON.stringify(i)));
+  return { subjects: [...subjects].sort(), settings };
+}
+var CONTROL_FILE = ".map/control.yaml";
 async function approvalStatus(input) {
   const { base: base2, head, files, headSha } = input;
   const stakeholder = base2.control.stakeholder;
-  const subjects = stakeholderSubjects(base2, files);
-  const decisions2 = stakeholderDecisions(base2, head);
-  const status = { stakeholder, subjects, decisions: decisions2 };
-  if (!stakeholder || subjects.length === 0 && decisions2.length === 0)
+  const weakened = files.includes(CONTROL_FILE) ? weakenedControl(base2, head) : { subjects: [], settings: false };
+  const subjects = [.../* @__PURE__ */ new Set([...stakeholderSubjects(base2, files), ...weakened.subjects])].sort();
+  const { changed: decisions2, removed } = stakeholderDecisions(base2, head);
+  const status = { stakeholder, subjects, decisions: decisions2, removed, controlChanged: weakened.settings };
+  if (!stakeholder || subjects.length === 0 && decisions2.length === 0 && removed.length === 0 && !weakened.settings)
     return { ...status, state: "not-needed" };
   const latest = parseApprovals(base2, input.reviews, input.appLogin).at(-1);
   if (!latest)
     return { ...status, state: "missing" };
-  if (latest.verdict === "rejected")
-    return { ...status, latest, state: "rejected" };
+  if (latest.verdict === "rejected") {
+    return latest.sha === headSha ? { ...status, latest, state: "rejected" } : { ...status, latest, state: "stale", staleReason: "rejected", changedSince: [] };
+  }
   if (latest.sha === headSha)
     return { ...status, latest, state: "approved" };
   const later = input.changedFrom ? await input.changedFrom(latest.sha) : null;
   if (later === null)
-    return { ...status, latest, state: "stale", changedSince: [] };
-  const changedSince = stakeholderSubjects(base2, later);
-  return changedSince.length ? { ...status, latest, state: "stale", changedSince } : { ...status, latest, state: "approved" };
+    return { ...status, latest, state: "stale", staleReason: "gone", changedSince: [] };
+  const laterControl = later.includes(CONTROL_FILE) ? weakened : { subjects: [], settings: false };
+  const changedSince = [.../* @__PURE__ */ new Set([...stakeholderSubjects(base2, later), ...laterControl.subjects])].sort();
+  return changedSince.length || laterControl.settings ? { ...status, latest, state: "stale", staleReason: "changed", changedSince } : { ...status, latest, state: "approved" };
 }
 function subjectTitles(map2, subjects) {
   return subjects.map((s) => subjectTitle(map2, s)).join(", ");
 }
+var reason = (why) => why ? /[.!?]$/.test(why.trim()) ? why.trim() : `${why.trim()}.` : "No reason given.";
 function approvalLines(base2, s) {
   const name = personName(base2, s.stakeholder);
   const what = [
     s.subjects.length ? `changes ${subjectTitles(base2, s.subjects)}` : "",
-    s.decisions.length ? `has ${s.decisions.map((d) => d.id).join(", ")}` : ""
+    s.decisions.length ? `has ${s.decisions.map((d) => d.id).join(", ")}` : "",
+    s.removed.length ? `removes ${s.removed.map((d) => d.id).join(", ")}` : "",
+    s.controlChanged ? `changes who decides what` : ""
   ].filter(Boolean).join(" and ");
   const where = s.stakeholder && s.stakeholder === base2.control.developer ? "with a review of this pull request" : "in AppMap";
   switch (s.state) {
@@ -6557,11 +6584,17 @@ function approvalLines(base2, s) {
     case "missing":
       return [`This pull request ${what}. ${name} approves the decision part ${where}.`];
     case "rejected":
-      return [`${name} rejected this pull request on ${s.latest.at}: ${s.latest.why ?? "no reason given"}. The agent changes the code from the reason, then ${name} approves ${where}.`];
-    case "stale":
-      return [
-        s.changedSince?.length ? `Commits after ${name} approved (at ${s.latest.sha.slice(0, 7)}) change ${subjectTitles(base2, s.changedSince)}. ${name} approves again ${where}.` : `${name} approved commit ${s.latest.sha.slice(0, 7)}, which is not in this pull request any more. ${name} approves again ${where}.`
-      ];
+      return [`${name} rejected this pull request on ${s.latest.at}: ${reason(s.latest.why)} The agent changes the code from the reason, then ${name} approves ${where}.`];
+    case "stale": {
+      const at = s.latest.sha.slice(0, 7);
+      if (s.staleReason === "rejected")
+        return [`${name} rejected commit ${at}: ${reason(s.latest.why)} New commits are here. ${name} looks again and approves ${where}.`];
+      if (s.staleReason === "changed") {
+        const changes = s.changedSince?.length ? subjectTitles(base2, s.changedSince) : "who decides what";
+        return [`Commits after ${name} approved (at ${at}) change ${changes}. ${name} approves again ${where}.`];
+      }
+      return [`${name} approved commit ${at}, but the commits after it cannot be read in full, or it is not in this pull request any more. ${name} approves again ${where}.`];
+    }
   }
 }
 
@@ -6679,8 +6712,8 @@ async function hookDecision(input, options = {}) {
   if (verdict === "go") return null;
   const areas = files[0].control.marks.map((m) => m.subject).join(", ");
   if (verdict === "refuse") {
-    const reason = `AppMap: ${rel} is in an off-limits area (${areas}). Agents do not change it. Tell the developer.`;
-    return { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: reason } };
+    const reason2 = `AppMap: ${rel} is in an off-limits area (${areas}). Agents do not change it. Tell the developer.`;
+    return { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: reason2 } };
   }
   const area = `${rel} is in a critical area (${areas}). ${deciderLabel(map2, "stakeholder")} decides it.`;
   return {
@@ -7077,6 +7110,7 @@ async function loadBaseMap(root, baseRef) {
   execFileSync3("git", ["-C", root, "fetch", "--no-tags", "--depth=1", "origin", baseRef], { stdio: "ignore" });
   return loadMap(new GitFS(root, "FETCH_HEAD"), ".map");
 }
+var COMPARE_LIMIT = 300;
 async function get(env, path) {
   const res = await (env.fetch ?? fetch)(`${env.api ?? "https://api.github.com"}/repos/${env.repo}${path}`, {
     headers: { Authorization: `Bearer ${env.token}`, Accept: "application/vnd.github+json", "X-GitHub-Api-Version": "2022-11-28" }
@@ -7110,7 +7144,8 @@ async function pullApprovalLines(root, head, pr, env, appLogin, base2) {
     appLogin,
     changedFrom: async (sha2) => {
       const { data } = await get(env, `/compare/${sha2}...${pull.head.sha}`);
-      return data ? (data.files ?? []).flatMap((f) => [f.filename, ...f.previous_filename ? [f.previous_filename] : []]) : null;
+      if (!data || (data.files ?? []).length >= COMPARE_LIMIT) return null;
+      return (data.files ?? []).flatMap((f) => [f.filename, ...f.previous_filename ? [f.previous_filename] : []]);
     }
   });
   return approvalLines(baseMap, status);

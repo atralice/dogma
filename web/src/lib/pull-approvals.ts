@@ -23,10 +23,16 @@ export interface PullApproval {
   stakeholderName: string;
   /** Her parts that the pull request changes, by plain name. */
   parts: string[];
-  /** Her decisions on the branch. */
+  /** Her decisions that the branch adds or changes. */
   decisions: Array<{ id: string; title: string }>;
+  /** Her decisions that the branch removes. */
+  removed: Array<{ id: string; title: string }>;
+  /** The branch changes who the stakeholder is, or her always-ask items. */
+  controlChanged: boolean;
   state: Exclude<ApprovalState, 'not-needed' | 'approved'>;
   latest?: Approval;
+  /** For `stale`: why she looks again (see `ApprovalStatus.staleReason`). */
+  staleReason?: 'changed' | 'gone' | 'rejected';
   /** For `stale`: her parts that changed after she approved, by plain name. */
   changedSince: string[];
 }
@@ -75,6 +81,9 @@ export async function buildPullApprovals(
       stakeholderName: personName(base, s.stakeholder),
       parts: s.subjects.map((x) => subjectTitle(base, x)),
       decisions: s.decisions.map((d) => ({ id: d.id, title: d.title })),
+      removed: s.removed.map((d) => ({ id: d.id, title: d.title })),
+      controlChanged: s.controlChanged,
+      staleReason: s.staleReason,
       state: s.state,
       latest: s.latest,
       changedSince: (s.changedSince ?? []).map((x) => subjectTitle(base, x)),

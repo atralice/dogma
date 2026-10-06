@@ -73,11 +73,16 @@ export function parseApprovals(base: AppMap, reviews: readonly PullReview[], app
   return out;
 }
 
-/** True when the stakeholder decides this decision: global ones, explicit ones, and those in a part she decides. */
-function stakeholderDecides(base: AppMap, d: Decision): boolean {
+/**
+ * True when the stakeholder decides this decision in the base map: global ones, those assigned to her, and those in a
+ * part she decides. An `assignee` counts only when the base map has it (`trustAssignee`): a branch cannot move a decision
+ * in her part away from her by naming someone else.
+ */
+function stakeholderDecides(base: AppMap, d: Decision, trustAssignee: boolean): boolean {
   const { stakeholder } = base.control;
   if (!stakeholder) return false;
-  if (d.assignee) return d.assignee === stakeholder;
+  if (d.assignee === stakeholder) return true;
+  if (d.assignee && trustAssignee) return false;
   return d.scope === 'global' || controlFor(base, d.scope).decides === 'stakeholder';
 }
 
@@ -90,11 +95,38 @@ export function stakeholderSubjects(base: AppMap, files: readonly string[]): str
   return [...subjects].sort();
 }
 
-/** The decisions that the branch adds or changes (D-21) and that the stakeholder decides. */
-export function stakeholderDecisions(base: AppMap, head: AppMap): Decision[] {
-  const before = new Map(base.decisions.map(({ data }) => [data.uid, JSON.stringify(data)]));
-  return head.decisions.map(({ data }) => data).filter(d => before.get(d.uid) !== JSON.stringify(d) && stakeholderDecides(base, d));
+/** The decisions that the branch adds or changes (D-21) and that the stakeholder decides, and hers that it removes. */
+export function stakeholderDecisions(base: AppMap, head: AppMap): { changed: Decision[]; removed: Decision[] } {
+  const before = new Map(base.decisions.map(({ data }) => [data.uid, data]));
+  const after = new Set(head.decisions.map(({ data }) => data.uid));
+  const changed = head.decisions
+    .map(({ data }) => data)
+    .filter(d => {
+      const old = before.get(d.uid);
+      if (old && JSON.stringify(old) === JSON.stringify(d)) return false;
+      return stakeholderDecides(base, d, false) || (!!old && stakeholderDecides(base, old, true));
+    });
+  const removed = [...before.values()].filter(d => !after.has(d.uid) && stakeholderDecides(base, d, true));
+  return { changed, removed };
 }
+
+const RANK: Record<string, number> = { developer: 0, stakeholder: 1, 'off-limits': 2 };
+
+/**
+ * What the branch takes away from her in control.yaml: her marks (stakeholder or off-limits) that the head map removes
+ * or makes weaker, and a change of the stakeholder or of her always-ask items. A head map whose control does not load
+ * reads as empty, so it takes away everything.
+ */
+export function weakenedControl(base: AppMap, head: AppMap): { subjects: string[]; settings: boolean } {
+  const headRank = new Map<string, number>();
+  for (const m of head.control.critical ?? []) headRank.set(m.subject, Math.max(headRank.get(m.subject) ?? 0, RANK[m.decides] ?? 0));
+  const subjects = new Set((base.control.critical ?? []).filter(m => m.decides !== 'developer' && (headRank.get(m.subject) ?? 0) < (RANK[m.decides] ?? 0)).map(m => m.subject));
+  const headAsk = new Set((head.control.always_ask ?? []).map(i => JSON.stringify(i)));
+  const settings = head.control.stakeholder !== base.control.stakeholder || (base.control.always_ask ?? []).some(i => !headAsk.has(JSON.stringify(i)));
+  return { subjects: [...subjects].sort(), settings };
+}
+
+const CONTROL_FILE = '.map/control.yaml';
 
 export type ApprovalState = 'not-needed' | 'missing' | 'rejected' | 'stale' | 'approved';
 
@@ -104,11 +136,20 @@ export interface ApprovalStatus {
   stakeholder?: string;
   /** Her parts that the pull request changes, as map ids. */
   subjects: string[];
-  /** Her decisions on the branch. */
+  /** Her decisions that the branch adds or changes. */
   decisions: Decision[];
+  /** Her decisions that the branch removes. */
+  removed: Decision[];
+  /** The branch changes who the stakeholder is, or removes or changes her always-ask items. */
+  controlChanged: boolean;
   /** Her latest verdict. */
   latest?: Approval;
-  /** For `stale`: her parts that the commits after her approval change. Empty when those commits cannot be read. */
+  /**
+   * For `stale`, why she looks again: `changed` (commits after her approval change her parts, listed in `changedSince`,
+   * or her control), `gone` (the commit she approved is not in the pull request any more, or the commits after it cannot
+   * be read in full), or `rejected` (new commits after her rejection).
+   */
+  staleReason?: 'changed' | 'gone' | 'rejected';
   changedSince?: string[];
 }
 
@@ -123,7 +164,7 @@ export interface ApprovalInput {
   reviews: readonly PullReview[];
   /** The login of the AppMap GitHub App, for example `appmap[bot]`. */
   appLogin?: string;
-  /** The paths changed from `sha` to the head; null when they cannot be read (for example after a force push). */
+  /** The paths changed from `sha` to the head; null when they cannot be read in full (for example after a force push). */
   changedFrom?: (sha: string) => Promise<readonly string[] | null>;
 }
 
@@ -131,19 +172,27 @@ export interface ApprovalInput {
 export async function approvalStatus(input: ApprovalInput): Promise<ApprovalStatus> {
   const { base, head, files, headSha } = input;
   const stakeholder = base.control.stakeholder;
-  const subjects = stakeholderSubjects(base, files);
-  const decisions = stakeholderDecisions(base, head);
-  const status = { stakeholder, subjects, decisions };
-  if (!stakeholder || (subjects.length === 0 && decisions.length === 0)) return { ...status, state: 'not-needed' };
+  // control.yaml is in the developer's map files, so a change there that takes control away from her counts as her part.
+  const weakened = files.includes(CONTROL_FILE) ? weakenedControl(base, head) : { subjects: [], settings: false };
+  const subjects = [...new Set([...stakeholderSubjects(base, files), ...weakened.subjects])].sort();
+  const { changed: decisions, removed } = stakeholderDecisions(base, head);
+  const status = { stakeholder, subjects, decisions, removed, controlChanged: weakened.settings };
+  if (!stakeholder || (subjects.length === 0 && decisions.length === 0 && removed.length === 0 && !weakened.settings)) return { ...status, state: 'not-needed' };
 
   const latest = parseApprovals(base, input.reviews, input.appLogin).at(-1);
   if (!latest) return { ...status, state: 'missing' };
-  if (latest.verdict === 'rejected') return { ...status, latest, state: 'rejected' };
+  if (latest.verdict === 'rejected') {
+    // New commits after a rejection: the agent changed the code from her reason, so she looks again.
+    return latest.sha === headSha ? { ...status, latest, state: 'rejected' } : { ...status, latest, state: 'stale', staleReason: 'rejected', changedSince: [] };
+  }
   if (latest.sha === headSha) return { ...status, latest, state: 'approved' };
   const later = input.changedFrom ? await input.changedFrom(latest.sha) : null;
-  if (later === null) return { ...status, latest, state: 'stale', changedSince: [] };
-  const changedSince = stakeholderSubjects(base, later);
-  return changedSince.length ? { ...status, latest, state: 'stale', changedSince } : { ...status, latest, state: 'approved' };
+  if (later === null) return { ...status, latest, state: 'stale', staleReason: 'gone', changedSince: [] };
+  const laterControl = later.includes(CONTROL_FILE) ? weakened : { subjects: [], settings: false };
+  const changedSince = [...new Set([...stakeholderSubjects(base, later), ...laterControl.subjects])].sort();
+  return changedSince.length || laterControl.settings
+    ? { ...status, latest, state: 'stale', staleReason: 'changed', changedSince }
+    : { ...status, latest, state: 'approved' };
 }
 
 /** "Sign In, Core library" */
@@ -151,12 +200,17 @@ export function subjectTitles(map: AppMap, subjects: readonly string[]): string 
   return subjects.map(s => subjectTitle(map, s)).join(', ');
 }
 
+/** Her reason as a sentence: a full stop only when it has no end mark. */
+const reason = (why: string | undefined) => (why ? (/[.!?]$/.test(why.trim()) ? why.trim() : `${why.trim()}.`) : 'No reason given.');
+
 /** The `map gate` lines for the approval: none when it is not needed or it is in. */
 export function approvalLines(base: AppMap, s: ApprovalStatus): string[] {
   const name = personName(base, s.stakeholder);
   const what = [
     s.subjects.length ? `changes ${subjectTitles(base, s.subjects)}` : '',
     s.decisions.length ? `has ${s.decisions.map(d => d.id).join(', ')}` : '',
+    s.removed.length ? `removes ${s.removed.map(d => d.id).join(', ')}` : '',
+    s.controlChanged ? `changes who decides what` : '',
   ].filter(Boolean).join(' and ');
   // One person in both roles approves with their own review on GitHub (parseApprovals).
   const where = s.stakeholder && s.stakeholder === base.control.developer ? 'with a review of this pull request' : 'in AppMap';
@@ -167,12 +221,15 @@ export function approvalLines(base: AppMap, s: ApprovalStatus): string[] {
     case 'missing':
       return [`This pull request ${what}. ${name} approves the decision part ${where}.`];
     case 'rejected':
-      return [`${name} rejected this pull request on ${s.latest!.at}: ${s.latest!.why ?? 'no reason given'}. The agent changes the code from the reason, then ${name} approves ${where}.`];
-    case 'stale':
-      return [
-        s.changedSince?.length
-          ? `Commits after ${name} approved (at ${s.latest!.sha.slice(0, 7)}) change ${subjectTitles(base, s.changedSince)}. ${name} approves again ${where}.`
-          : `${name} approved commit ${s.latest!.sha.slice(0, 7)}, which is not in this pull request any more. ${name} approves again ${where}.`,
-      ];
+      return [`${name} rejected this pull request on ${s.latest!.at}: ${reason(s.latest!.why)} The agent changes the code from the reason, then ${name} approves ${where}.`];
+    case 'stale': {
+      const at = s.latest!.sha.slice(0, 7);
+      if (s.staleReason === 'rejected') return [`${name} rejected commit ${at}: ${reason(s.latest!.why)} New commits are here. ${name} looks again and approves ${where}.`];
+      if (s.staleReason === 'changed') {
+        const changes = s.changedSince?.length ? subjectTitles(base, s.changedSince) : 'who decides what';
+        return [`Commits after ${name} approved (at ${at}) change ${changes}. ${name} approves again ${where}.`];
+      }
+      return [`${name} approved commit ${at}, but the commits after it cannot be read in full, or it is not in this pull request any more. ${name} approves again ${where}.`];
+    }
   }
 }
