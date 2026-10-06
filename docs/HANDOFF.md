@@ -34,7 +34,7 @@ The approved product spec is now the single source of truth at `docs/PRODUCT_SPE
 **Note on existing code:** Antonio is comfortable with the new team starting development from scratch. The existing code in this repo is reference only. The team should use `docs/PRODUCT_SPEC.md` and `docs/HANDOFF.md` as their starting point, not the assumption that the current implementation must be preserved.
 
 **Current code vs the approved spec:**
-- Bloc's map (`atralice/gb`) is still v3. Onboarding migrates it when Bloc is tested (later).
+- Bloc's map (`atralice/gb`) is still v3. Onboarding migrates it when Bloc is tested (later). The same onboarding declares Bloc's environment requirements in `.map/requirements.yaml` (skill step 5). That is the part of #75 that waits for Bloc.
 - Web is for people who can read the repo on GitHub.
 - Open issues: [#20](https://github.com/atralice/appmap/issues/20) (Mission Control follow-ups, such as "No reach recorded" and accessibility) and [#12](https://github.com/atralice/appmap/issues/12) (tree API, `npm ci` on Railway).
 
