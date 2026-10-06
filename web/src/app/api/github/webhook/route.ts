@@ -4,8 +4,9 @@ import { appReader } from '@/lib/db/github-reader';
 import { handleWebhook, verifySignature } from '@/lib/db/sync';
 
 /**
- * GitHub App webhooks (spec 5g): pull requests, pushes, checks, reviews and issues. GitHub signs each delivery with the
- * webhook secret; an unsigned or wrongly signed one is refused. Without a database the delivery is accepted and dropped.
+ * GitHub App webhooks (spec 5g), for finished work only: a pull request that closes, and a push to the default branch.
+ * Other deliveries are accepted and ignored. GitHub signs each delivery with the webhook secret; an unsigned or wrongly
+ * signed one is refused. Without a database the delivery is accepted and dropped.
  */
 export async function POST(req: Request) {
   const secret = process.env.GITHUB_WEBHOOK_SECRET;
@@ -19,8 +20,8 @@ export async function POST(req: Request) {
   const db = await tryDb();
   if (!db) return NextResponse.json({ skipped: 'no database' }, { status: 202 });
   try {
-    const fresh = await handleWebhook(db, appReader(), event, req.headers.get('x-github-delivery'), JSON.parse(body));
-    return NextResponse.json({ ok: true, duplicate: !fresh });
+    const result = await handleWebhook(db, appReader(), event, req.headers.get('x-github-delivery'), JSON.parse(body));
+    return NextResponse.json({ ok: true, result });
   } catch (error) {
     // GitHub shows the status on the App's delivery page and can send it again.
     console.error(`Webhook ${event}: ${(error as Error).message}`);

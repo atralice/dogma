@@ -56,6 +56,9 @@ export class FakeGitHub implements GitHubReader {
   async pulls() {
     return this.data.pulls ?? [];
   }
+  async openPulls() {
+    return (this.data.pulls ?? []).filter((p) => p.state === 'open');
+  }
   async pullFiles(_: string, n: number) {
     return this.data.files?.[n] ?? [];
   }

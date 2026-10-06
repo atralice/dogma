@@ -24,7 +24,7 @@ import type { Db } from '@/lib/db/db';
 import { migrate } from '@/lib/db/migrations';
 import { syncRepo, COMMIT_WINDOW_DAYS } from '@/lib/db/rebuild';
 import { featureChanges, type FeatureChanges } from '@/lib/db/feature-changes';
-import { inboxItems } from '@/lib/db/inbox';
+import { inboxOf, openPulls as readOpenPulls, type OpenPull } from '@/lib/open-pulls';
 import { repoId } from '@/lib/db/db';
 import { buildBranchInbox, type BranchDecisions } from '@/lib/branch-inbox';
 import { buildWaitingStrip, type OpenPullState, type WaitingStripView } from '@/lib/waiting';
@@ -179,16 +179,14 @@ async function main() {
   } catch {}
   // Open pull requests through `gh`, keyed by the issue each one closes. `null` without `gh`.
   let pulls: Record<number, TicketPull> | null = null;
-  let openPulls: Array<{ number: number; title: string }> = [];
   try {
     const prs = JSON.parse(
-      execFileSync('gh', ['pr', 'list', '--repo', `${owner}/${repo}`, '--state', 'open', '--limit', '100', '--json', 'number,title,url,isDraft,closingIssuesReferences'], {
+      execFileSync('gh', ['pr', 'list', '--repo', `${owner}/${repo}`, '--state', 'open', '--limit', '100', '--json', 'number,url,isDraft,closingIssuesReferences'], {
         encoding: 'utf-8',
         stdio: ['ignore', 'pipe', 'ignore'],
       })
     );
     pulls = pullsByIssue(prs.map((p: any) => ({ ...p, closingIssuesReferences: { nodes: p.closingIssuesReferences } })));
-    openPulls = prs;
   } catch {}
   // The E2E tests tab of each present feature, surface, zone and flow, by path (`f/<id>/e2e`). Their overview pages need the
   // GitHub API or a server action, so the preview has only this tab.
@@ -215,15 +213,21 @@ async function main() {
     packs[`feature:${data.id}`] = { json: result, markdown: formatPack(map, result) };
   }
   const db = syncArg ? await syncedDb(map, `${owner}/${repo}`) : null;
-  const changes: Record<string, FeatureChanges> = {};
-  if (db) for (const [path, f] of Object.entries(features)) changes[path] = await featureChanges(db, `${owner}/${repo}`, { id: f.id, zones: f.zones.map((z) => z.id) });
-  let inbox: BranchDecisions[] | null = null;
-  if (db) {
-    const items = await inboxItems(db, await repoId(db, `${owner}/${repo}`));
-    const maps = new Map(await Promise.all([...new Set(items.map((i) => i.headSha))].map(async (sha) => [sha, await mapAtSha(sha, map)] as const)));
-    inbox = buildBranchInbox(`${owner}/${repo}`, items, (sha) => maps.get(sha), Object.fromEntries(openPulls.map((p) => [p.number, p.title])));
+  // Open pull requests, read live through `gh` as the app reads them through the GitHub App (with --sync only).
+  let open: OpenPull[] | null = null;
+  if (syncArg) {
+    try {
+      open = await readOpenPulls(ghReader(`${owner}/${repo}`, (sha) => mapAtSha(sha, map), syncLimit), `${owner}/${repo}`);
+    } catch {}
   }
-  const waiting = await previewWaiting(map, owner, repo, login, db);
+  const changes: Record<string, FeatureChanges> = {};
+  if (db) for (const [path, f] of Object.entries(features)) changes[path] = await featureChanges(db, `${owner}/${repo}`, { id: f.id, zones: f.zones.map((z) => z.id) }, open);
+  let inbox: BranchDecisions[] | null = null;
+  if (open) {
+    const maps = new Map(open.map((p) => [p.headSha, p.map]));
+    inbox = buildBranchInbox(`${owner}/${repo}`, inboxOf(open), (sha) => maps.get(sha), Object.fromEntries(open.flatMap((p) => (p.title ? [[p.number, p.title]] : []))));
+  }
+  const waiting = await previewWaiting(map, owner, repo, login, open);
   // Needs you and What changed. The preview has no last visit: What changed shows the first-visit window.
   const decisionsView = buildDecisionsView(map);
   let whatChanged = null;
@@ -309,7 +313,7 @@ async function main() {
 }
 
 /** Waiting on you, from `gh` (the same GraphQL fields the app reads) and, with --sync, the decisions inbox. */
-async function previewWaiting(map: Awaited<ReturnType<typeof loadMap>>, owner: string, repo: string, login: string | undefined, db: Db | null): Promise<WaitingStripView | null> {
+async function previewWaiting(map: Awaited<ReturnType<typeof loadMap>>, owner: string, repo: string, login: string | undefined, open: OpenPull[] | null): Promise<WaitingStripView | null> {
   const query = 'query($owner: String!, $repo: String!) { repository(owner: $owner, name: $repo) { pullRequests(states: OPEN, first: 50, orderBy: { field: CREATED_AT, direction: ASC }) { nodes { number title url isDraft createdAt commits(last: 1) { nodes { commit { committedDate } } } latestReviews(first: 20) { nodes { state submittedAt author { login } } } } } } }';
   let pulls: OpenPullState[] | null = null;
   try {
@@ -322,13 +326,13 @@ async function previewWaiting(map: Awaited<ReturnType<typeof loadMap>>, owner: s
   } catch {
     return null;
   }
-  const decisions = db ? (await inboxItems(db, await repoId(db, `${owner}/${repo}`))).map((i) => ({ pr: i.pr, decisionId: i.decisionId, assignee: i.assignee, since: i.since })) : null;
+  const decisions = open ? inboxOf(open).map((i) => ({ pr: i.pr, decisionId: i.decisionId, assignee: i.assignee, since: i.since })) : null;
   const developerId = map.control.developer;
   return buildWaitingStrip({
     fullName: `${owner}/${repo}`, pulls, decisions,
     viewer: { personId: personByGithub(map, login)?.id, login },
     developer: { personId: developerId, login: map.config.people?.find((p) => p.id === developerId)?.github },
-    notes: db ? [] : ['Decisions on branches show with --sync.'],
+    notes: open ? [] : ['Decisions on branches show with --sync.'],
   });
 }
 

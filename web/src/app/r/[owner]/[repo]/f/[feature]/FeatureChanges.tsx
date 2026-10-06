@@ -17,8 +17,10 @@ export function FeatureChanges({ owner, repo, changes }: { owner: string; repo: 
         ) : (
           <div style={{ display: 'flex', flexDirection: 'column', gap: '12px' }}>
             <div>
-              <Text variant="label" as="p" style={{ marginBottom: '4px' }}>In flight · {changes.inFlight.length}</Text>
-              {changes.inFlight.length === 0 ? (
+              <Text variant="label" as="p" style={{ marginBottom: '4px' }}>In flight{changes.inFlight ? ` · ${changes.inFlight.length}` : ''}</Text>
+              {changes.inFlight === null ? (
+                <Text tone="muted" variant="small">AppMap could not read the open pull requests.</Text>
+              ) : changes.inFlight.length === 0 ? (
                 <Text tone="muted" variant="small">No open pull request touches the zones of this feature.</Text>
               ) : (
                 <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>

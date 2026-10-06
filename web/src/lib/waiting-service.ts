@@ -4,7 +4,8 @@ import { github, json } from './github';
 import { requirePullsToken } from './tickets';
 import { tryDb } from './db/client';
 import { repoId } from './db/db';
-import { inboxItems } from './db/inbox';
+import { inboxOf } from './open-pulls';
+import { loadOpenPulls } from './open-pulls-service';
 import { agentsRunning } from './db/usage';
 import { buildWaitingStrip, type OpenPullState, type WaitingStripView } from './waiting';
 
@@ -45,21 +46,15 @@ export async function loadWaitingStrip(owner: string, repo: string, map: AppMap,
     notes.push('AppMap could not read the open pull requests. The GitHub App needs the Pull requests (read) permission.');
     return null;
   });
-  let running: number | null = null;
-  const decisions = (async () => {
-    const db = await tryDb();
-    if (!db) {
-      notes.push('Decisions on branches show when AppMap has its database and the GitHub sync.');
-      return null;
-    }
-    const id = await repoId(db, `${owner}/${repo}`);
-    // Agents running now come from the plugin's usage events: none without the plugin.
-    running = await agentsRunning(db, id).catch(() => null);
-    return (await inboxItems(db, id)).map((i) => ({ pr: i.pr, decisionId: i.decisionId, assignee: i.assignee, since: i.since }));
-  })().catch(() => null);
+  // Decisions on open branches, read live.
+  const decisions = loadOpenPulls(owner, repo).then((open) => open && inboxOf(open).map((i) => ({ pr: i.pr, decisionId: i.decisionId, assignee: i.assignee, since: i.since })));
+  // Agents running now come from the plugin's usage events, in the database: none without the plugin.
+  const running = tryDb()
+    .then(async (db) => (db ? agentsRunning(db, await repoId(db, `${owner}/${repo}`)) : null))
+    .catch(() => null);
   const developerId = map.control.developer;
   const developer = { personId: developerId, login: map.config.people?.find((p) => p.id === developerId)?.github };
   const viewer = { personId: personByGithub(map, login)?.id, login };
-  const [p, d] = await Promise.all([pulls, decisions]);
-  return buildWaitingStrip({ fullName: `${owner}/${repo}`, pulls: p, decisions: d, viewer, developer, notes, agentsRunning: running || null });
+  const [p, d, r] = await Promise.all([pulls, decisions, running]);
+  return buildWaitingStrip({ fullName: `${owner}/${repo}`, pulls: p, decisions: d, viewer, developer, notes, agentsRunning: r || null });
 }

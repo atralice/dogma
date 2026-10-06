@@ -183,15 +183,16 @@ Postgres, one per deployment (spec 4d). It holds **IDs, counts and times only**:
 | What | Table | After a rebuild |
 |---|---|---|
 | Repos | `repos` | back |
-| Pull requests: state, times, the issues each closes, whether it has a proof and a plain summary | `pull_requests` | back, the same |
+| Closed pull requests: state, times, the issues each closes, whether it has a proof and a plain summary | `pull_requests` | back, the same |
 | Default-branch commits and the PR that brought each (none: outside the proof loop) | `commits` | back (the last 90 days) |
 | Parts and zones each PR and each commit outside the proof loop touched, as map ids | `pr_subjects`, `commit_subjects` | back |
-| Reviews: who, when, the state | `reviews` | back |
-| Decisions inbox: the pending decisions of each open PR, by uid (D-21) | `inbox_items` | back |
+| Reviews of closed pull requests: who, when, the state | `reviews` | back |
 | People who signed in | `users` | reset: people sign in again |
 | Last visit of each page | `visits` | reset |
 | Event log: webhook deliveries, usage from the plugin, ticket picks (with the run size and `important`), step-ins | `events` | reset |
 | Audit log | `audit_log` | reset |
+
+Open pull requests are not stored: the decisions inbox, "in flight" and Waiting on you read them from GitHub when a page shows them (`src/lib/open-pulls.ts`, cached by head commit). The GitHub App's webhook sends only finished work, a pull request that closes and a push to the default branch (`/api/github/webhook`, events Pull request and Push).
 
 Schema and migrations: `src/lib/db/migrations.ts`. Every table is in the schema `appmap`; nothing else in the database is touched.
 

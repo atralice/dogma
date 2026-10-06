@@ -28,6 +28,9 @@ export function appReader(): GitHubReader {
     async pulls(fullName) {
       return githubAll<GitHubPull>(`${path(fullName)}/pulls?state=all&sort=created&direction=desc`, await token(fullName), 'Failed to read pull requests');
     },
+    async openPulls(fullName) {
+      return githubAll<GitHubPull>(`${path(fullName)}/pulls?state=open&sort=created&direction=desc`, await token(fullName), 'Failed to read pull requests');
+    },
     async pullFiles(fullName, number) {
       const files = await githubAll<{ filename: string; previous_filename?: string }>(`${path(fullName)}/pulls/${number}/files`, await token(fullName), 'Failed to read pull request files');
       return files.flatMap((f) => (f.previous_filename ? [f.filename, f.previous_filename] : [f.filename]));

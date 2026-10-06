@@ -6,7 +6,8 @@ import { testDb } from './pglite';
 import { FakeGitHub, pull } from './fake-github';
 import { repoId } from '../db/db';
 import { rebuild } from '../db/rebuild';
-import { changesSince, changeSubjects, handleWebhook, inFlight, verifySignature } from '../db/sync';
+import { changesSince, changeSubjects, handleWebhook, verifySignature } from '../db/sync';
+import { inFlightOf, openPulls } from '../open-pulls';
 import { ownMap } from './fake-github';
 
 const REPO = 'atralice/appmap';
@@ -41,10 +42,11 @@ test('sync - files map to the zones, features and surfaces they touch', async ()
   assert.deepEqual(changeSubjects(map, ['unmapped/file.txt']), []);
 });
 
-/** The webhooks GitHub sends for the same history the fake has. */
+/** The webhooks GitHub sends for the same history the fake has, with the result of each. */
 async function deliver(db: Awaited<ReturnType<typeof testDb>>, gh: FakeGitHub) {
   let n = 0;
-  const send = (event: string, payload: any) => handleWebhook(db, gh, event, `d${++n}`, { repository, sender: { login: 'atralice' }, ...payload });
+  const results: string[] = [];
+  const send = async (event: string, payload: any) => results.push(await handleWebhook(db, gh, event, `d${++n}`, { repository, sender: { login: 'atralice' }, ...payload }));
   await send('pull_request', { action: 'opened', pull_request: { ...merged, state: 'open', merged_at: null, closed_at: null } });
   await send('pull_request_review', { action: 'submitted', pull_request: merged, review: gh.data.reviews![5][0] });
   await send('pull_request', { action: 'closed', pull_request: merged });
@@ -57,14 +59,16 @@ async function deliver(db: Awaited<ReturnType<typeof testDb>>, gh: FakeGitHub) {
   await send('push', { ref: 'refs/heads/claude/80-inbox', after: 'sha6', commits: [{ id: 'sha6', timestamp: '2026-10-04T14:00:00Z', modified: ['web/src/lib/tickets.ts'] }] });
   await send('pull_request', { action: 'opened', pull_request: open });
   await send('issues', { action: 'closed', issue: { number: 79, updated_at: '2026-10-04T12:00:01Z' } });
-  return send;
+  return results;
 }
 
-test('sync - webhooks attach each pull request and commit to its parts; a commit with no PR has no proof', async () => {
+test('sync - only finished work is indexed: a closed PR and pushes to main; a commit with no PR has no proof', async () => {
   const db = await testDb();
   const gh = github();
-  await deliver(db, gh);
+  const results = await deliver(db, gh);
   const id = await repoId(db, REPO);
+  // Opened PRs, reviews, branch pushes and issues are ignored: open work is read live.
+  assert.deepEqual(results, ['ignored', 'ignored', 'indexed', 'indexed', 'indexed', 'ignored', 'ignored', 'ignored']);
 
   const changes = await changesSince(db, id, new Date('2026-10-01'));
   assert.deepEqual(changes.map((c) => [c.kind, c.ref, c.proof, c.subjects]), [
@@ -73,24 +77,25 @@ test('sync - webhooks attach each pull request and commit to its parts; a commit
   ]);
   // Only the default branch counts: the push to a pull request branch added no commit.
   assert.deepEqual((await db.query('SELECT sha, pr FROM appmap.commits ORDER BY sha')).rows, [{ sha: 'h1', pr: null }, { sha: 'm5', pr: 5 }]);
-  // Every delivery is in the event log, as IDs and times; a delivery GitHub sends again counts once.
+  // The open PR #6 is not stored; the merged one has its review, read when it closed.
+  assert.deepEqual((await db.query('SELECT number, state FROM appmap.pull_requests')).rows, [{ number: 5, state: 'merged' }]);
+  assert.deepEqual((await db.query('SELECT pr, state FROM appmap.reviews')).rows, [{ pr: 5, state: 'approved' }]);
+  // Each indexed delivery is in the event log, as IDs and times; a delivery GitHub sends again counts once.
   const kinds = (await db.query<{ kind: string }>('SELECT kind FROM appmap.events ORDER BY id')).rows.map((r) => r.kind);
-  assert.deepEqual(kinds, ['pull_request.opened', 'pull_request_review.submitted', 'pull_request.closed', 'push', 'push', 'push', 'pull_request.opened', 'issues.closed']);
-  assert.equal(await handleWebhook(db, gh, 'issues', 'd8', { repository, action: 'closed', issue: { number: 79 } }), false);
-  assert.equal((await db.query('SELECT count(*)::int AS n FROM appmap.events')).rows[0].n, 8);
+  assert.deepEqual(kinds, ['pull_request.closed', 'push', 'push']);
+  assert.equal(await handleWebhook(db, gh, 'pull_request', 'd3', { repository, action: 'closed', pull_request: merged }), 'duplicate');
+  assert.equal((await db.query('SELECT count(*)::int AS n FROM appmap.events')).rows[0].n, 3);
 });
 
-test('sync - in flight is derived from open pull requests that touch the zones of a feature (D-3)', async () => {
-  const db = await testDb();
-  await deliver(db, github());
-  const id = await repoId(db, REPO);
+test('sync - in flight is derived live from open pull requests that touch the zones of a feature (D-3)', async () => {
+  const open = await openPulls(github(), REPO);
   // #6 changes the Tickets page: the Ticket Prompt feature directly, and every feature in zone web through its zone.
-  assert.deepEqual(await inFlight(db, id, { id: 'ticket-prompt', zones: ['web'] }), [{ number: 6, draft: false, direct: true }]);
-  assert.deepEqual(await inFlight(db, id, { id: 'database', zones: ['web'] }), [{ number: 6, draft: false, direct: false }]);
-  assert.deepEqual(await inFlight(db, id, { id: 'map-check', zones: ['cli', 'core'] }), []);
-  // When #6 merges, the feature is no longer in flight.
-  await db.query(`UPDATE appmap.pull_requests SET state = 'merged' WHERE number = 6`);
-  assert.deepEqual(await inFlight(db, id, { id: 'ticket-prompt', zones: ['web'] }), []);
+  assert.deepEqual(inFlightOf(open, { id: 'ticket-prompt', zones: ['web'] }), [{ number: 6, draft: false, direct: true }]);
+  assert.deepEqual(inFlightOf(open, { id: 'database', zones: ['web'] }), [{ number: 6, draft: false, direct: false }]);
+  assert.deepEqual(inFlightOf(open, { id: 'map-check', zones: ['cli', 'core'] }), []);
+  // When #6 merges, GitHub no longer lists it as open: the feature is no longer in flight.
+  const after = await openPulls(new FakeGitHub({ pulls: [merged, { ...pull(6), merged_at: '2026-10-05T00:00:00Z' }] }), REPO);
+  assert.deepEqual(inFlightOf(after, { id: 'ticket-prompt', zones: ['web'] }), []);
 });
 
 test('sync - a rebuild gives the same index as the webhooks did', async () => {
@@ -109,11 +114,11 @@ test('sync - a delivery that fails to index is indexed when GitHub sends it agai
   const db = await testDb();
   const gh = github();
   const failing = Object.assign(Object.create(Object.getPrototypeOf(gh)), gh, { pullFiles: async () => { throw new Error('GitHub 502'); } });
-  const payload = { repository, action: 'opened', pull_request: open };
+  const payload = { repository, action: 'closed', pull_request: merged };
   await assert.rejects(handleWebhook(db, failing, 'pull_request', 'same-id', payload), /502/);
   assert.equal((await db.query('SELECT count(*)::int AS n FROM appmap.events')).rows[0].n, 0);
   // The redelivery has the same delivery id: it indexes now.
-  assert.equal(await handleWebhook(db, gh, 'pull_request', 'same-id', payload), true);
-  assert.deepEqual((await db.query('SELECT pr FROM appmap.pr_subjects WHERE pr = 6 LIMIT 1')).rows, [{ pr: 6 }]);
-  assert.equal(await handleWebhook(db, gh, 'pull_request', 'same-id', payload), false);
+  assert.equal(await handleWebhook(db, gh, 'pull_request', 'same-id', payload), 'indexed');
+  assert.deepEqual((await db.query('SELECT pr FROM appmap.pr_subjects WHERE pr = 5 LIMIT 1')).rows, [{ pr: 5 }]);
+  assert.equal(await handleWebhook(db, gh, 'pull_request', 'same-id', payload), 'duplicate');
 });

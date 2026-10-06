@@ -5,7 +5,7 @@ import { testDb } from './pglite';
 import { FakeGitHub, ownMap, pull } from './fake-github';
 import { repoId } from '../db/db';
 import { changesSince, handleWebhook } from '../db/sync';
-import { inboxItems } from '../db/inbox';
+import { inboxOf, openPulls } from '../open-pulls';
 import { pullMetrics } from '../db/pulls';
 import { rebuild } from '../db/rebuild';
 import { recordTicketPick } from '../db/appmap-events';
@@ -62,15 +62,13 @@ test('exit test 1b - 1. What changed: a merged PR with its plain summary, and a 
 });
 
 test('exit test 1b - 2. Needs you: a branch proposal shows as a decision card, Antonio decides it in the app, and the answer ends up in git with his name', async () => {
-  const db = await testDb();
   const branch = pull(202, { state: 'open', head: { ref: 'claude/91-search', sha: 'h1' } });
   const maps: Record<string, AppMap> = { h1: await withDecision(proposal) };
-  const gh = new FakeGitHub({ maps, files: { 202: [`.map/decisions/${proposal.uid}.yaml`] } });
-  await handleWebhook(db, gh, 'pull_request', 'd1', { repository, action: 'opened', pull_request: branch });
-  const id = await repoId(db, REPO);
+  const files = { 202: [`.map/decisions/${proposal.uid}.yaml`] };
+  const items = inboxOf(await openPulls(new FakeGitHub({ maps, files, pulls: [branch] }), REPO));
 
-  // The inbox, with no branch opened: a card with both options and their tradeoffs.
-  const inbox = buildBranchInbox(REPO, await inboxItems(db, id), (sha) => maps[sha]);
+  // The inbox, read live, with no branch opened: a card with both options and their tradeoffs.
+  const inbox = buildBranchInbox(REPO, items, (sha) => maps[sha]);
   const needs = buildNeedsYou('antonio', inbox, buildDecisionsView(await ownMap()).all, [], 'antonio');
   const card = needs.branches[0].decisions[0];
   assert.equal(card.id, 'D-91-1');
@@ -81,7 +79,7 @@ test('exit test 1b - 2. Needs you: a branch proposal shows as a decision card, A
   assert.ok(!('error' in answer));
   const review = { body: answerComment(answer as any, proposal, 'Antonio Tralice'), user: { login: BOT, type: 'Bot' } };
   const posted = parseAnswers([review], BOT);
-  const after = buildBranchInbox(REPO, await inboxItems(db, id), (sha) => maps[sha], {}, { 202: posted });
+  const after = buildBranchInbox(REPO, items, (sha) => maps[sha], {}, { 202: posted });
   // It leaves his list, and comes back to him as the developer: send to your agent.
   const dev = buildNeedsYou('antonio', after, [], [], 'antonio');
   assert.equal(dev.branches.length, 0);
@@ -93,8 +91,8 @@ test('exit test 1b - 2. Needs you: a branch proposal shows as a decision card, A
   // The agent writes it on the branch (the after-review prompt), and pushes.
   const answered: Decision = { ...proposal, answer: { value: 'show', by: 'antonio', at: '2026-10-06', why: 'Clients come back after a break.', recorded_by: 'claude' } };
   maps.h2 = await withDecision(answered);
-  await handleWebhook(db, gh, 'pull_request', 'd2', { repository, action: 'synchronize', pull_request: { ...branch, head: { ...branch.head, sha: 'h2' } } });
-  assert.deepEqual(await inboxItems(db, id), []);
+  const pushed = { ...branch, head: { ...branch.head, sha: 'h2' } };
+  assert.deepEqual(inboxOf(await openPulls(new FakeGitHub({ maps, files, pulls: [pushed] }), REPO)), []);
   assert.deepEqual(gateLines(maps.h2), []);
   assert.equal(maps.h2.decisions.at(-1)!.data.answer!.by, 'antonio');
   assert.ok(afterReviewPrompt(REPO, 202, 'claude/91-search', posted).includes('Do not merge.'));
@@ -129,15 +127,14 @@ test('exit test 1b - 4. Rebuild drill: the database is deleted and rebuilt; noth
   const open = pull(211, { state: 'open', head: { ref: 'claude/91-x', sha: 'h1' } });
   const maps: Record<string, AppMap> = { h1: await withDecision(proposal) };
   const gh = new FakeGitHub({ maps, pulls: [merged, open], files: { 211: [`.map/decisions/${proposal.uid}.yaml`] }, reviews: { 210: [{ id: 1, state: 'APPROVED', user: { login: 'atralice' }, submitted_at: '2026-10-05T09:00:00Z' }] } });
-  for (const [i, p] of [merged, open].entries()) await handleWebhook(db, gh, 'pull_request', `d${i}`, { repository, action: p.state === 'open' ? 'opened' : 'closed', pull_request: p });
-  await handleWebhook(db, gh, 'pull_request_review', 'd9', { repository, action: 'submitted', pull_request: merged, review: gh.data.reviews![210][0] });
+  await handleWebhook(db, gh, 'pull_request', 'd1', { repository, action: 'closed', pull_request: merged });
   const id = await repoId(db, REPO);
-  const before = { metrics: await pullMetrics(db, id), inbox: await inboxItems(db, id) };
+  const before = await pullMetrics(db, id);
 
   await rebuild(db, gh, [REPO]);
-  const after = await repoId(db, REPO);
-  assert.deepEqual(await pullMetrics(db, after), before.metrics);
-  assert.deepEqual(await inboxItems(db, after), before.inbox);
+  assert.deepEqual(await pullMetrics(db, await repoId(db, REPO)), before);
+  // The inbox does not depend on the database: it is read live from the open pull requests.
+  assert.deepEqual(inboxOf(await openPulls(gh, REPO)).map((i) => i.decisionId), ['D-91-1']);
   // Answers live in git (the decision files) and on GitHub (AppMap's review comments): the database has no copy to lose.
   const columns = (await db.query<{ column_name: string }>(`SELECT column_name FROM information_schema.columns WHERE table_schema = 'appmap'`)).rows.map((r) => r.column_name);
   assert.ok(!columns.some((c) => /answer|value|why/.test(c)));
