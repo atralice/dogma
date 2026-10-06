@@ -1,8 +1,8 @@
 # Design: the stakeholder's approval on a pull request
 
-**Status:** proposal for review (ticket #92). The build is ticket #96. Sign-in for people not on GitHub is #93.
+**Status:** accepted (ticket #92). The build is ticket #96. Sign-in for people not on GitHub is #93.
 **Spec:** 6b, 7 (approval and merge model, open question 1), 14.7. Product requirements are in the spec; this file is the technical design.
-**Decisions:** D-92-1 (how the merge waits for her) and D-92-2 (what a new push does to her approval). Both are proposals until Antonio answers.
+**Decisions:** D-92-1 (how the merge waits for her: the gate reads her review) and D-92-2 (her approval holds until her parts change). Antonio answered both on 2026-10-06.
 
 ## What the spec asks for
 
