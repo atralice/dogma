@@ -1,12 +1,12 @@
 #!/usr/bin/env node
 
-import { agentsBlock, gateLines, formatCheck, formatDecisions, formatDoctor, formatIndex, formatPack, summarizeByDir, DEFAULT_CLI, SCHEMA_VERSION } from '@appmap/core';
+import { agentsBlock, approvalLines, loadMap, gateLines, formatCheck, formatDecisions, formatDoctor, formatIndex, formatPack, summarizeByDir, DEFAULT_CLI, SCHEMA_VERSION } from '@appmap/core';
 import { validate, pack, check, proof, writeAgentsBlock, hookDecision, decisions, doctor, decisionPrompt, load } from './cli-adapter.js';
 import { VERSION } from './version.js';
 import { serve } from './mcp.js';
 import { DEFAULT_HARNESS, HARNESS_ID, hookPayload, runUsageHook } from './usage.js';
-import { pullApprovalLines } from './approval-gate.js';
 import { DEFAULT_PORT, runningCompanion, startCompanion } from './connect.js';
+import { GitFS, changedFiles } from './git-fs.js';
 
 function printHelp() {
   console.log(`
@@ -22,10 +22,10 @@ Usage:
   map decisions [D-n] [--json]       Open questions and current answers (the head of each chain), or one decision's history
   map decisions --prompt [--for <person id>]
                                      A prompt for any agent: decide the open questions with you, one at a time
-  map gate [--pr <n>]                The merge gate for CI: fails while a decision has a proposal and
-                                     no answer (no open proposal reaches the default branch). With --pr,
-                                     also fails until the stakeholder approved the parts that she decides
-                                     (reads GITHUB_TOKEN, GITHUB_REPOSITORY and APPMAP_APP_LOGIN)
+  map gate [--base <rev>]            The merge gate for CI: fails while a decision has a proposal and
+                                     no answer (no open proposal reaches the default branch). With --base,
+                                     also fails when the changes since <rev> touch the stakeholder's parts
+                                     and have no decision that she decides
   map proof [target]... [--commit <sha>]
                                      A proof bundle template for a change to these parts (none: a map-only change)
   map agents [--write] [--file <path>] [--cli <command>]
@@ -121,21 +121,21 @@ async function main() {
       const { map, current, chain } = await decisions(cwd, rest[0] ?? null);
       console.log(json ? JSON.stringify(chain ?? current, null, 2) : formatDecisions(map, current, chain));
     } else if (command === 'gate') {
-      const pr = takeOption(rest, '--pr');
+      const baseRev = takeOption(rest, '--base');
       const { map, root } = await load(cwd);
       const lines = gateLines(map);
-      if (pr) {
-        const token = process.env.GITHUB_TOKEN;
-        const repo = process.env.GITHUB_REPOSITORY;
-        if (!token || !repo) throw new Error('map gate --pr needs GITHUB_TOKEN and GITHUB_REPOSITORY (owner/repo).');
-        if (!process.env.APPMAP_APP_LOGIN) console.error('Note: APPMAP_APP_LOGIN is not set, so approvals given in AppMap do not count. Set it to the login of the AppMap GitHub App.');
-        lines.push(...(await pullApprovalLines(root, map, Number(pr), { token, repo, api: process.env.GITHUB_API_URL }, process.env.APPMAP_APP_LOGIN)));
+      // With --base, a change in the stakeholder's parts must have a decision that she decides (D-96-2).
+      if (baseRev) {
+        const base = await loadMap(new GitFS(root, baseRev), '.map');
+        // A base map that does not load hides her parts, so the check fails instead of passing.
+        const broken = base.errors.filter(e => e.fatal);
+        if (broken.length) lines.push(`The map at ${baseRev} does not load (${broken[0].file}: ${broken[0].error.split('\n')[0]}). The gate cannot check the parts of the stakeholder. In CI, check out with fetch-depth: 2.`);
+        else lines.push(...approvalLines(base, map, changedFiles(root, baseRev)));
       }
-      if (lines.length === 0) console.log(pr ? '✓ No open proposals, and every approval is in' : '✓ No open proposals');
+      if (lines.length === 0) console.log('✓ No open proposals');
       else {
         for (const line of lines) console.error(line);
-        const approval = pr ? ', and the stakeholder approved the parts that she decides' : '';
-        console.error(`✗ ${lines.length} ${lines.length === 1 ? 'problem' : 'problems'}. The pull request cannot merge until each proposal has an answer${pr ? ',' : ' and'} every map file loads${approval}.`);
+        console.error(`✗ ${lines.length} ${lines.length === 1 ? 'problem' : 'problems'}. The pull request cannot merge until each proposal has an answer${baseRev ? ', each change in the parts of the stakeholder has a decision that she decides,' : ''} and every map file loads.`);
       }
       process.exit(lines.length > 0 ? 1 : 0);
     } else if (command === 'proof') {

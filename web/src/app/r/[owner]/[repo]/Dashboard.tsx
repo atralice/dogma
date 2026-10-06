@@ -8,13 +8,12 @@ import type { ChangeItem } from '@/lib/dashboard';
 import { age } from '@/lib/waiting';
 import { DecisionItem } from './DecisionItem';
 import { BranchAnswerForm, SendToAgent, type AnswerAction } from './BranchAnswer';
-import { ApprovalCard, type ApproveAction } from './ApprovalCard';
 
 const link = { color: 'inherit' } as const;
 const rule = { borderTop: '1px solid color-mix(in srgb, currentColor 12%, transparent)', paddingTop: '12px' } as const;
 
 /** Needs you (spec 5h): what waits on this person, with a count. Each decision is a decision card. */
-function NeedsYou({ owner, repo, view, answer, approve }: { owner: string; repo: string; view: DashboardView['needsYou']; answer?: AnswerAction; approve?: ApproveAction }) {
+function NeedsYou({ owner, repo, view, answer }: { owner: string; repo: string; view: DashboardView['needsYou']; answer?: AnswerAction }) {
   return (
     <Panel style={{ marginBottom: '24px' }}>
       <PanelHeader title="Needs you" meta={view.count} />
@@ -33,15 +32,12 @@ function NeedsYou({ owner, repo, view, answer, approve }: { owner: string; repo:
               ))}
             </section>
           )}
-          {view.approvals.map((a) => (
-            <ApprovalCard key={`approve-${a.pr}`} owner={owner} repo={repo} a={a} approve={approve} />
-          ))}
           {view.handoffs.map((h) => (
-            <section key={`handoff-${h.kind}-${h.pr}`} aria-label={`${h.kind === 'rejection' ? 'Rejection' : 'Answers'} on #${h.pr}`}>
+            <section key={`handoff-${h.pr}`} aria-label={`Answers on #${h.pr}`}>
               <Text variant="label" as="p" style={{ marginBottom: '6px' }}>
                 Send to your agent · <a href={h.url} target="_blank" rel="noreferrer" style={link}>#{h.pr}</a> · {h.branch}
               </Text>
-              {h.lines.map((l) => <Text key={l} as="p">{l}{h.kind === 'rejection' ? ' Send it to your agent.' : ', send to your agent.'}</Text>)}
+              {h.lines.map((l) => <Text key={l} as="p">{l}, send to your agent.</Text>)}
               <div style={{ marginTop: '6px' }}><SendToAgent repo={`${owner}/${repo}`} prompt={h.prompt} /></div>
             </section>
           ))}
@@ -121,12 +117,12 @@ function WhatChanged({ view }: { view: DashboardView['whatChanged'] }) {
 }
 
 /** The developer dashboard: Needs you, then What changed. Nothing while it loads; null (timed out): nothing. */
-export function Dashboard({ owner, repo, dashboard, answer, approve }: { owner: string; repo: string; dashboard: Promise<DashboardView | null>; answer?: AnswerAction; approve?: ApproveAction }) {
+export function Dashboard({ owner, repo, dashboard, answer }: { owner: string; repo: string; dashboard: Promise<DashboardView | null>; answer?: AnswerAction }) {
   const view = use(dashboard);
   if (!view) return null;
   return (
     <>
-      <NeedsYou owner={owner} repo={repo} view={view.needsYou} answer={answer} approve={approve} />
+      <NeedsYou owner={owner} repo={repo} view={view.needsYou} answer={answer} />
       <WhatChanged view={view.whatChanged} />
     </>
   );
