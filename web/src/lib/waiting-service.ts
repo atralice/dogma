@@ -22,7 +22,8 @@ const QUERY = `query($owner: String!, $repo: String!) {
 
 /** The open pull requests with their last commit and latest reviews: one GraphQL call. Read on every view, never cached. */
 async function openPullStates(owner: string, repo: string): Promise<OpenPullState[]> {
-  const res = await github('/graphql', await requirePullsToken(owner, repo), { method: 'POST', cache: 'no-store', body: JSON.stringify({ query: QUERY, variables: { owner, repo } }) });
+  // The query reads each pull request's last commit: it needs the Contents permission too.
+  const res = await github('/graphql', await requirePullsToken(owner, repo, { contents: 'read' }), { method: 'POST', cache: 'no-store', body: JSON.stringify({ query: QUERY, variables: { owner, repo } }) });
   const body = await json(res, 'Failed to read pull requests');
   if (body.errors?.length) throw new Error(`Failed to read pull requests: ${body.errors[0].message}`);
   return body.data.repository.pullRequests.nodes.map((p: any) => ({

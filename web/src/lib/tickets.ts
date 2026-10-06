@@ -79,9 +79,14 @@ export async function openPullsByIssue(owner: string, repo: string, token: strin
   return pullsByIssue(pulls);
 }
 
-/** A token that can read the pull requests of `owner/repo`. Apart from the issues token, so a missing permission hides only the PRs. */
-export async function requirePullsToken(owner: string, repo: string): Promise<string> {
+/**
+ * A token that can read the pull requests of `owner/repo`, and what `also` names. Apart from the issues token, so a missing
+ * permission hides only the PRs.
+ */
+export async function requirePullsToken(owner: string, repo: string, also: Record<string, 'read'> = {}): Promise<string> {
   const repoToken = await requireRepoToken(owner, repo); // the access check
   if (!isAppMode()) return repoToken;
-  return createAppInstallationToken(owner, repo, { pull_requests: 'read', metadata: 'read' });
+  // A GraphQL query that reads more than pull requests needs those permissions too: GitHub answers
+  // "Resource not accessible by integration" for a field the token cannot read.
+  return createAppInstallationToken(owner, repo, { ...also, pull_requests: 'read', metadata: 'read' });
 }
