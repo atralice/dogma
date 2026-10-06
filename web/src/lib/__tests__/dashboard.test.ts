@@ -80,7 +80,7 @@ test('dashboard - an answer posted in AppMap leaves the list of the person and g
   const inbox = [{ pr: 9, branch: 'b', url: 'u', decisions: [posted], afterReview: 'PROMPT' }];
   assert.equal(buildNeedsYou('agos', inbox, [], [], 'antonio').count, 0);
   const dev = buildNeedsYou('antonio', inbox, [], [], 'antonio');
-  assert.deepEqual(dev.handoffs, [{ pr: 9, url: 'u', branch: 'b', prompt: 'PROMPT', lines: ['Agos answered D-9-1'] }]);
+  assert.deepEqual(dev.handoffs, [{ kind: 'answers', pr: 9, url: 'u', branch: 'b', prompt: 'PROMPT', lines: ['Agos answered D-9-1'] }]);
   assert.equal(dev.count, 1);
 });
 

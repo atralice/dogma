@@ -15,6 +15,12 @@ export interface OpenPull {
   draft: boolean;
   branch: string;
   headSha: string;
+  /** The branch that it merges into. */
+  baseRef: string;
+  /** The description, with the plain summary and the proof. */
+  body?: string | null;
+  /** The paths that it changes. */
+  files: string[];
   /** The parts and zones it touches, as map ids. */
   subjects: string[];
   /** The decisions it adds or changes that have no answer (D-21). */
@@ -23,7 +29,7 @@ export interface OpenPull {
   map: AppMap;
 }
 
-const byHead = ttlCache<Pick<OpenPull, 'subjects' | 'inbox' | 'map'>>(500);
+const byHead = ttlCache<Pick<OpenPull, 'files' | 'subjects' | 'inbox' | 'map'>>(500);
 
 export async function openPulls(github: GitHubReader, fullName: string): Promise<OpenPull[]> {
   const pulls = await github.openPulls(fullName);
@@ -31,9 +37,9 @@ export async function openPulls(github: GitHubReader, fullName: string): Promise
     pulls.map(async (p: GitHubPull) => {
       const head = await byHead(`${fullName.toLowerCase()}#${p.number}@${p.head.sha}`, 30 * MINUTE, async () => {
         const [files, map] = await Promise.all([github.pullFiles(fullName, p.number), github.mapAt(fullName, p.head.sha)]);
-        return { subjects: changeSubjects(map, files), inbox: inboxItemsOf(map, files, p), map };
+        return { files, subjects: changeSubjects(map, files), inbox: inboxItemsOf(map, files, p), map };
       });
-      return { number: p.number, title: p.title, draft: !!p.draft, branch: p.head.ref, headSha: p.head.sha, ...head };
+      return { number: p.number, title: p.title, draft: !!p.draft, branch: p.head.ref, headSha: p.head.sha, baseRef: p.base.ref, body: p.body, ...head };
     }),
   );
 }

@@ -11,6 +11,7 @@ import { buildDecisionsView } from './glance';
 import { buildNeedsYou, buildWhatChanged, changeTextQuery, parseChangeTexts, type NeedsYou, type WhatChanged } from './dashboard';
 import type { BranchDecisions } from './branch-inbox';
 import type { WaitingStripView } from './waiting';
+import type { PullApproval } from './pull-approvals';
 
 export interface DashboardView {
   needsYou: NeedsYou;
@@ -58,15 +59,17 @@ export async function loadDashboard(
   login: string | undefined,
   inbox: Promise<BranchDecisions[] | null>,
   waiting: Promise<WaitingStripView | null>,
+  approvals: Promise<PullApproval[] | null> = Promise.resolve(null),
 ): Promise<DashboardView> {
   const personId = personByGithub(map, login)?.id;
-  const [branches, strip, changed] = await Promise.all([
+  const [branches, strip, pending, changed] = await Promise.all([
     inbox,
     waiting,
+    approvals,
     whatChanged(owner, repo, repoToken, map, login).catch((error) => {
       console.warn(`What changed in ${owner}/${repo}: ${(error as Error).message}`);
       return null;
     }),
   ]);
-  return { needsYou: buildNeedsYou(personId, branches, buildDecisionsView(map).all, strip?.items ?? [], map.control.developer), whatChanged: changed };
+  return { needsYou: buildNeedsYou(personId, branches, buildDecisionsView(map).all, strip?.items ?? [], map.control.developer, pending ?? []), whatChanged: changed };
 }

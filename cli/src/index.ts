@@ -5,6 +5,7 @@ import { validate, pack, check, proof, writeAgentsBlock, hookDecision, decisions
 import { VERSION } from './version.js';
 import { serve } from './mcp.js';
 import { DEFAULT_HARNESS, HARNESS_ID, hookPayload, runUsageHook } from './usage.js';
+import { pullApprovalLines } from './approval-gate.js';
 import { DEFAULT_PORT, runningCompanion, startCompanion } from './connect.js';
 
 function printHelp() {
@@ -21,8 +22,10 @@ Usage:
   map decisions [D-n] [--json]       Open questions and current answers (the head of each chain), or one decision's history
   map decisions --prompt [--for <person id>]
                                      A prompt for any agent: decide the open questions with you, one at a time
-  map gate                           The merge gate for CI: fails while a decision has a proposal and
-                                     no answer (no open proposal reaches the default branch)
+  map gate [--pr <n>]                The merge gate for CI: fails while a decision has a proposal and
+                                     no answer (no open proposal reaches the default branch). With --pr,
+                                     also fails until the stakeholder approved the parts that she decides
+                                     (reads GITHUB_TOKEN, GITHUB_REPOSITORY and APPMAP_APP_LOGIN)
   map proof [target]... [--commit <sha>]
                                      A proof bundle template for a change to these parts (none: a map-only change)
   map agents [--write] [--file <path>] [--cli <command>]
@@ -118,12 +121,21 @@ async function main() {
       const { map, current, chain } = await decisions(cwd, rest[0] ?? null);
       console.log(json ? JSON.stringify(chain ?? current, null, 2) : formatDecisions(map, current, chain));
     } else if (command === 'gate') {
-      const { map } = await load(cwd);
+      const pr = takeOption(rest, '--pr');
+      const { map, root } = await load(cwd);
       const lines = gateLines(map);
-      if (lines.length === 0) console.log('✓ No open proposals');
+      if (pr) {
+        const token = process.env.GITHUB_TOKEN;
+        const repo = process.env.GITHUB_REPOSITORY;
+        if (!token || !repo) throw new Error('map gate --pr needs GITHUB_TOKEN and GITHUB_REPOSITORY (owner/repo).');
+        if (!process.env.APPMAP_APP_LOGIN) console.error('Note: APPMAP_APP_LOGIN is not set, so approvals given in AppMap do not count. Set it to the login of the AppMap GitHub App.');
+        lines.push(...(await pullApprovalLines(root, map, Number(pr), { token, repo, api: process.env.GITHUB_API_URL }, process.env.APPMAP_APP_LOGIN)));
+      }
+      if (lines.length === 0) console.log(pr ? '✓ No open proposals, and every approval is in' : '✓ No open proposals');
       else {
         for (const line of lines) console.error(line);
-        console.error(`✗ ${lines.length} ${lines.length === 1 ? 'problem' : 'problems'}. The pull request cannot merge until each proposal has an answer and every map file loads.`);
+        const approval = pr ? ', and the stakeholder approved the parts that she decides' : '';
+        console.error(`✗ ${lines.length} ${lines.length === 1 ? 'problem' : 'problems'}. The pull request cannot merge until each proposal has an answer${pr ? ',' : ' and'} every map file loads${approval}.`);
       }
       process.exit(lines.length > 0 ? 1 : 0);
     } else if (command === 'proof') {
