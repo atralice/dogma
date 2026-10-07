@@ -246,6 +246,20 @@ export const MIGRATIONS: readonly Migration[] = [
       DELETE FROM appmap.events WHERE source = 'plugin';
     `,
   },
+  {
+    id: '010_usage_token_kinds',
+    sql: `
+      -- The four kinds of tokens, each on its own. \`tokens\` is the new tokens: input, output and cache writes. Cache
+      -- reads grow with each request of a long session, far past the work done, so they are kept apart.
+      ALTER TABLE appmap_usage.events ADD COLUMN IF NOT EXISTS input_tokens bigint;
+      ALTER TABLE appmap_usage.events ADD COLUMN IF NOT EXISTS output_tokens bigint;
+      ALTER TABLE appmap_usage.events ADD COLUMN IF NOT EXISTS cache_write_tokens bigint;
+      ALTER TABLE appmap_usage.events ADD COLUMN IF NOT EXISTS cache_read_tokens bigint;
+      -- Events from before the split counted cache reads in \`tokens\`: that number is wrong, so it is cleared. An event
+      -- with the split always has cache_read_tokens, so this never clears one, also when a rebuild runs it again.
+      UPDATE appmap_usage.events SET tokens = NULL WHERE tokens IS NOT NULL AND cache_read_tokens IS NULL;
+    `,
+  },
 ];
 
 // Any number that is the same in every process: two processes that migrate at once take turns.
