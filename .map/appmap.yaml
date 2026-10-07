@@ -25,3 +25,5 @@ audiences:
     title: Developers
   - id: agent
     title: Coding agents
+  - id: stakeholder
+    title: Stakeholders

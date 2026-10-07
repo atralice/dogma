@@ -151,16 +151,19 @@ export interface ChangeRef {
   /** The pull request description has a plain summary. */
   summary: boolean;
   subjects: string[];
+  /** GitHub logins that approved the pull request, in lower case. A commit outside the proof loop has none. */
+  approvers?: string[];
 }
 
 /** Changes on the default branch since `since`, newest first, each with the parts and zones it touched. */
 export async function changesSince(db: Db, repo: number, since: Date, subject?: string): Promise<ChangeRef[]> {
-  const pulls = await db.query<{ number: number; merged_at: Date; author: string | null; has_proof: boolean; has_summary: boolean; subjects: string[] | null }>(
+  const pulls = await db.query<{ number: number; merged_at: Date; author: string | null; has_proof: boolean; has_summary: boolean; subjects: string[] | null; approvers: string[] | null }>(
     `SELECT p.number, p.merged_at, p.author, p.has_proof, p.has_summary,
-            array_remove(array_agg(s.subject ORDER BY s.subject), NULL) AS subjects
+            array_remove(array_agg(s.subject ORDER BY s.subject), NULL) AS subjects,
+            ARRAY(SELECT DISTINCT r.actor FROM appmap.reviews r WHERE r.repo_id = p.repo_id AND r.pr = p.number AND r.state = 'approved' AND r.actor IS NOT NULL ORDER BY r.actor) AS approvers
      FROM appmap.pull_requests p LEFT JOIN appmap.pr_subjects s ON s.repo_id = p.repo_id AND s.pr = p.number
      WHERE p.repo_id = $1 AND p.state = 'merged' AND p.merged_at > $2
-     GROUP BY p.number, p.merged_at, p.author, p.has_proof, p.has_summary`,
+     GROUP BY p.repo_id, p.number, p.merged_at, p.author, p.has_proof, p.has_summary`,
     [repo, since],
   );
   const commits = await db.query<{ sha: string; at: Date; author: string | null; subjects: string[] | null }>(
@@ -171,7 +174,7 @@ export async function changesSince(db: Db, repo: number, since: Date, subject?: 
     [repo, since],
   );
   const all: ChangeRef[] = [
-    ...pulls.rows.map((p) => ({ kind: 'pr' as const, ref: String(p.number), at: new Date(p.merged_at).toISOString(), author: p.author, proof: p.has_proof, summary: p.has_summary, subjects: p.subjects ?? [] })),
+    ...pulls.rows.map((p) => ({ kind: 'pr' as const, ref: String(p.number), at: new Date(p.merged_at).toISOString(), author: p.author, proof: p.has_proof, summary: p.has_summary, subjects: p.subjects ?? [], approvers: p.approvers ?? [] })),
     ...commits.rows.map((c) => ({ kind: 'commit' as const, ref: c.sha, at: new Date(c.at).toISOString(), author: c.author, proof: false, summary: false, subjects: c.subjects ?? [] })),
   ];
   return all.filter((c) => !subject || c.subjects.includes(subject)).sort((a, b) => b.at.localeCompare(a.at));

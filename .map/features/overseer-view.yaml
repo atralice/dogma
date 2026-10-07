@@ -1,0 +1,13 @@
+id: overseer-view
+surface: mission-control
+title: Overseer View
+what: Shows the stakeholder where the app stands, with no code, no diffs and no file paths. At the top, Needs you shows the decisions that wait for her. What changed shows what merged since her last visit, with the parts that each change touched and who approved it. Her decisions shows each decision that she made, with the date and what it covers. Parts and zones shows each part and zone by its plain name, with who decides it and whether it is critical. Always ask shows her items next to the three defaults, which nobody can remove. The stakeholder and the developer can open it. For other persons it is not found.
+reach: Sign in as the stakeholder or the developer, select a repository, then select Overseer.
+entry:
+  - 'web/src/app/r/[owner]/[repo]/overseer'
+  - 'web/src/lib/overseer.ts'
+  - 'web/src/lib/signed-in-person.ts'
+zones: [web]
+tests: [web/e2e/overseer.test.ts]
+audiences: [stakeholder, developer]
+owners: [antonio]

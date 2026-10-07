@@ -3,7 +3,7 @@
 // With --branch, the pages show that git branch's map, its difference from the default branch, and its pull request (through `gh`).
 // With --sync[=N], it runs the GitHub sync on the N newest pull requests (default 30) and the recent commits (rebuild window),
 // through `gh`, into an in-process Postgres (PGlite), and the pages show what the database gives them.
-// Writes web/.preview/r/<owner>/<repo>/{,map,decisions,tickets,control,control/e2e,f/<id>,fl/<id>,ro/<id>,{f,s,z,fl}/<id>/e2e}/index.html at the app's own paths, so the
+// Writes web/.preview/r/<owner>/<repo>/{,map,decisions,tickets,control,control/e2e,overseer,f/<id>,fl/<id>,ro/<id>,{f,s,z,fl}/<id>/e2e}/index.html at the app's own paths, so the
 // header links work. Serve web/.preview (launch config map-preview) and open http://localhost:5180.
 import { build } from 'esbuild';
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'fs';
@@ -28,7 +28,8 @@ import { inboxOf, openPulls as readOpenPulls, type OpenPull } from '@/lib/open-p
 import { repoId } from '@/lib/db/db';
 import { buildBranchInbox, type BranchDecisions } from '@/lib/branch-inbox';
 import { buildWaitingStrip, type OpenPullState, type WaitingStripView } from '@/lib/waiting';
-import { buildNeedsYou, buildWhatChanged, changeTextQuery, parseChangeTexts, type ChangeText } from '@/lib/dashboard';
+import { buildNeedsYou, buildWhatChanged, changeTextQuery, parseChangeTexts, stakeholderNeedsYou, type ChangeText } from '@/lib/dashboard';
+import { buildOverseerView } from '@/lib/overseer';
 import { changesSince } from '@/lib/db/sync';
 import { importedNames } from '@/lib/db/secret-names';
 import { namesDrift } from '@/lib/env-drift';
@@ -266,6 +267,8 @@ async function main() {
     graphs: buildMapGraphs(map),
     decisions: decisionsView,
     control: buildControlView(map),
+    overseer: buildOverseerView(map),
+    overseerDashboard: { ...dashboard, needsYou: stakeholderNeedsYou(dashboard.needsYou) },
     e2e: buildE2EDashboard(map),
     e2eTabs,
     flows,
@@ -301,7 +304,7 @@ async function main() {
 </body>
 </html>`;
   const base = join(outDir, 'r', owner, repo);
-  const pages = [['', 'Product'], ['map', 'Map'], ['decisions', 'Decisions'], ['tickets', 'Tickets'], ['control', 'Control'], ['control/e2e', 'E2E tests'], ['measure', 'Measure']];
+  const pages = [['', 'Product'], ['map', 'Map'], ['decisions', 'Decisions'], ['tickets', 'Tickets'], ['control', 'Control'], ['control/e2e', 'E2E tests'], ['measure', 'Measure'], ['overseer', 'Overseer']];
   for (const [path, view] of Object.entries(e2eTabs)) pages.push([path, `${view.title} · E2E tests`]);
   for (const [path, view] of [...Object.entries(flows), ...Object.entries(roles), ...Object.entries(features)]) pages.push([path, view.title]);
   for (const [dir, title] of pages) {

@@ -12,8 +12,11 @@ import { BranchAnswerForm, SendToAgent, type AnswerAction } from './BranchAnswer
 const link = { color: 'inherit' } as const;
 const rule = { borderTop: '1px solid color-mix(in srgb, currentColor 12%, transparent)', paddingTop: '12px' } as const;
 
-/** Needs you (spec 5h): what waits on this person, with a count. Each decision is a decision card. */
-function NeedsYou({ owner, repo, view, answer }: { owner: string; repo: string; view: DashboardView['needsYou']; answer?: AnswerAction }) {
+/**
+ * Needs you (spec 5h): what waits on this person, with a count. Each decision is a decision card.
+ * `plain` (the stakeholder's view): no links to GitHub and no branch names, so nothing asks her to read code.
+ */
+function NeedsYou({ owner, repo, view, answer, plain }: { owner: string; repo: string; view: DashboardView['needsYou']; answer?: AnswerAction; plain?: boolean }) {
   return (
     <Panel style={{ marginBottom: '24px' }}>
       <PanelHeader title="Needs you" meta={view.count} />
@@ -43,10 +46,14 @@ function NeedsYou({ owner, repo, view, answer }: { owner: string; repo: string; 
           ))}
           {view.branches.map((g) => (
             <section key={g.pr} aria-label={`Decisions on #${g.pr}`}>
-              <Text variant="label" as="p" style={{ marginBottom: '6px' }}>
-                Decide on <a href={g.url} target="_blank" rel="noreferrer" style={link}>#{g.pr}</a>{g.title ? ` · ${g.title}` : ''} ·{' '}
-                <a href={`/r/${owner}/${repo}/decisions?branch=${encodeURIComponent(g.branch)}`} style={link}>{g.branch}</a>
-              </Text>
+              {plain ? (
+                <Text variant="label" as="p" style={{ marginBottom: '6px' }}>Decide on a change in progress{g.title ? ` · ${g.title}` : ''}</Text>
+              ) : (
+                <Text variant="label" as="p" style={{ marginBottom: '6px' }}>
+                  Decide on <a href={g.url} target="_blank" rel="noreferrer" style={link}>#{g.pr}</a>{g.title ? ` · ${g.title}` : ''} ·{' '}
+                  <a href={`/r/${owner}/${repo}/decisions?branch=${encodeURIComponent(g.branch)}`} style={link}>{g.branch}</a>
+                </Text>
+              )}
               {g.decisions.map((d) => (
                 <div key={d.uid}>
                   <DecisionItem d={d} mine defaultOpen />
@@ -58,7 +65,7 @@ function NeedsYou({ owner, repo, view, answer }: { owner: string; repo: string; 
           {view.main.length > 0 && (
             <section aria-label="Open decisions">
               <Text variant="label" as="p" style={{ marginBottom: '6px' }}>
-                Decide · <Link href={`/r/${owner}/${repo}/decisions`} style={link}>Decisions page</Link>
+                Decide{!plain && <> · <Link href={`/r/${owner}/${repo}/decisions`} style={link}>Decisions page</Link></>}
               </Text>
               {view.main.map((d) => <DecisionItem key={d.uid} d={d} mine defaultOpen />)}
             </section>
@@ -69,18 +76,19 @@ function NeedsYou({ owner, repo, view, answer }: { owner: string; repo: string; 
   );
 }
 
-function Change({ c }: { c: ChangeItem }) {
+function Change({ c, plain }: { c: ChangeItem; plain?: boolean }) {
+  const approved = c.approvedBy.length ? `approved by ${c.approvedBy.join(', ')}` : c.kind === 'pr' ? 'no approval recorded' : null;
   return (
     <div style={{ ...rule, display: 'flex', flexDirection: 'column', gap: '4px', paddingBottom: '12px' }}>
       <div style={{ display: 'flex', gap: '8px', alignItems: 'baseline', flexWrap: 'wrap' }}>
-        <a href={c.url} target="_blank" rel="noreferrer" style={link}><Text variant="data">{c.kind === 'pr' ? `#${c.ref}` : c.ref.slice(0, 7)}</Text></a>
+        {!plain && <a href={c.url} target="_blank" rel="noreferrer" style={link}><Text variant="data">{c.kind === 'pr' ? `#${c.ref}` : c.ref.slice(0, 7)}</Text></a>}
         <Text style={{ fontWeight: 600 }}>{c.title}</Text>
-        <Text variant="small" tone="faint">{c.at.slice(0, 10)}{c.author ? ` · ${c.author}` : ''}</Text>
+        <Text variant="small" tone="faint">{c.at.slice(0, 10)}{!plain && c.author ? ` · ${c.author}` : ''}{approved ? ` · ${approved}` : ''}</Text>
         {c.kind === 'commit' ? <Tag tone="crit">no proof attached, no summary</Tag> : !c.proof && <Tag tone="crit">no proof attached</Tag>}
       </div>
       {c.summary ? (
         <Text as="p" style={{ whiteSpace: 'pre-wrap' }}>{c.summary}</Text>
-      ) : c.message ? (
+      ) : c.message && !plain ? (
         <Text as="p" variant="small" tone="muted" style={{ whiteSpace: 'pre-wrap' }}>{c.message}</Text>
       ) : (
         c.kind === 'pr' && <Text variant="small" tone="faint">The pull request has no plain summary.</Text>
@@ -90,7 +98,7 @@ function Change({ c }: { c: ChangeItem }) {
 }
 
 /** What changed (spec 5h): the plain summaries of what merged since the last visit, grouped by feature. */
-function WhatChanged({ view }: { view: DashboardView['whatChanged'] }) {
+function WhatChanged({ view, plain }: { view: DashboardView['whatChanged']; plain?: boolean }) {
   return (
     <Panel style={{ marginBottom: '32px' }}>
       <PanelHeader title="What changed" meta={view?.count} />
@@ -106,7 +114,7 @@ function WhatChanged({ view }: { view: DashboardView['whatChanged'] }) {
             {view.groups.map((g) => (
               <section key={g.key} aria-label={g.title} style={{ marginBottom: '12px' }}>
                 <Text variant="label" as="p" style={{ marginBottom: '6px' }}>{g.title} · {g.items.length}</Text>
-                {g.items.map((c) => <Change key={`${c.kind}:${c.ref}`} c={c} />)}
+                {g.items.map((c) => <Change key={`${c.kind}:${c.ref}`} c={c} plain={plain} />)}
               </section>
             ))}
           </>
@@ -116,14 +124,17 @@ function WhatChanged({ view }: { view: DashboardView['whatChanged'] }) {
   );
 }
 
-/** The developer dashboard: Needs you, then What changed. Nothing while it loads; null (timed out): nothing. */
-export function Dashboard({ owner, repo, dashboard, answer }: { owner: string; repo: string; dashboard: Promise<DashboardView | null>; answer?: AnswerAction }) {
+/**
+ * The developer dashboard: Needs you, then What changed. Nothing while it loads; null (timed out): nothing.
+ * `plain`: the stakeholder's overseer view, with no GitHub links, branch names or commit messages.
+ */
+export function Dashboard({ owner, repo, dashboard, answer, plain }: { owner: string; repo: string; dashboard: Promise<DashboardView | null>; answer?: AnswerAction; plain?: boolean }) {
   const view = use(dashboard);
   if (!view) return null;
   return (
     <>
-      <NeedsYou owner={owner} repo={repo} view={view.needsYou} answer={answer} />
-      <WhatChanged view={view.whatChanged} />
+      <NeedsYou owner={owner} repo={repo} view={view.needsYou} answer={answer} plain={plain} />
+      <WhatChanged view={view.whatChanged} plain={plain} />
     </>
   );
 }

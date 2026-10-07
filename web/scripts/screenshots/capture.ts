@@ -12,7 +12,7 @@ async function main() {
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 1280, height: 1024 }, colorScheme: 'dark' });
   mkdirSync(outDir, { recursive: true });
-  for (const name of ['product', 'map', 'decisions', 'tickets', 'control', 'control/e2e']) {
+  for (const name of ['product', 'map', 'decisions', 'tickets', 'control', 'control/e2e', 'overseer']) {
     const file = `${repo}-${name.replace('/', '-')}.png`;
     await page.goto(`${base}/r/${owner}/${repo}/${name === 'product' ? '' : `${name}/`}`, { waitUntil: 'networkidle' });
     await page.screenshot({ path: join(outDir, file), fullPage: true });

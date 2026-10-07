@@ -11,6 +11,8 @@ import GlanceView from '@/app/r/[owner]/[repo]/GlanceView';
 import MapView from '@/app/r/[owner]/[repo]/map/MapView';
 import DecisionsView from '@/app/r/[owner]/[repo]/decisions/DecisionsView';
 import ControlView from '@/app/r/[owner]/[repo]/control/ControlView';
+import OverseerView from '@/app/r/[owner]/[repo]/overseer/OverseerView';
+import type { OverseerView as OverseerViewModel } from '@/lib/overseer';
 import TicketsView from '@/app/r/[owner]/[repo]/tickets/TicketsView';
 import E2EDashboardView from '@/app/r/[owner]/[repo]/control/e2e/E2EDashboardView';
 import type { E2EDashboard, E2ETabView } from '@/lib/e2e-dashboard';
@@ -44,6 +46,9 @@ type Data = {
   graphs: MapGraphs;
   decisions: DecisionsViewModel;
   control: ControlViewModel;
+  overseer: OverseerViewModel;
+  /** Needs you and What changed for the stakeholder's view. */
+  overseerDashboard: DashboardView;
   e2e: E2EDashboard;
   e2eTabs: Record<string, E2ETabView>;
   /** Pages by path: `fl/<id>`, `ro/<id>`, `f/<id>`. */
@@ -97,6 +102,7 @@ const body =
   : page === '/tickets' ? <TicketsView {...props} tickets={data.tickets} contexts={data.ticketContexts} pulls={data.pulls} events={previewEvents} />
   : page === '/measure' ? <MeasureView m={data.measure} />
   : page === '/control/e2e' ? <E2EDashboardView {...props} e2e={data.e2e} />
+  : page === '/overseer' ? <OverseerView {...props} view={data.overseer} isStakeholder={data.actor?.personId === data.overseer.stakeholder?.id} dashboard={Promise.resolve(data.overseerDashboard)} answer={answerOnBranch} />
   : page === '/control' ? <ControlView {...props} control={data.control} actor={data.actor} today={today} names={data.names ?? undefined} />
   : <GlanceView {...props} glance={data.glance} history={history} activity={activity} waiting={data.waiting ? Promise.resolve(data.waiting) : undefined} dashboard={Promise.resolve(data.dashboard)} answer={answerOnBranch} />;
 
@@ -106,7 +112,7 @@ document.documentElement.style.colorScheme = theme;
 
 createRoot(document.getElementById('root')!).render(
   <ThemeProvider initial={theme}>
-    <RepoHeader owner={data.owner} repo={data.repo} config={data.config} branch={data.branch} />
+    <RepoHeader owner={data.owner} repo={data.repo} config={data.config} branch={data.branch} overseer />
     {body}
   </ThemeProvider>
 );
