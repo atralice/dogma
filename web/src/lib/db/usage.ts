@@ -15,7 +15,12 @@ export interface CheckedUsage {
   session: string;
   at: Date;
   ticket: number | null;
+  /** New tokens: input, output and cache writes. Never the cache reads. */
   tokens: number | null;
+  input: number | null;
+  output: number | null;
+  cacheWrite: number | null;
+  cacheRead: number | null;
   ms: number | null;
 }
 
@@ -44,14 +49,19 @@ export function checkUsage(body: unknown, now: Date = new Date()): CheckedUsage 
     at: fair ? at : now,
     ticket: count(b.ticket, 10_000_000),
     tokens: count(b.tokens, 10_000_000_000),
+    input: count(b.input, 10_000_000_000),
+    output: count(b.output, 10_000_000_000),
+    cacheWrite: count(b.cacheWrite, 10_000_000_000),
+    cacheRead: count(b.cacheRead, 1_000_000_000_000),
     ms: count(b.ms, 30 * 86_400_000),
   };
 }
 
 export async function recordUsage(db: Db, e: CheckedUsage): Promise<void> {
   await db.query(
-    `INSERT INTO appmap_usage.events (harness, repo, folder, session, kind, at, ticket, tokens, ms) VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9)`,
-    [e.harness, e.repo, e.folder, e.session, e.kind, e.at, e.ticket, e.tokens, e.ms],
+    `INSERT INTO appmap_usage.events (harness, repo, folder, session, kind, at, ticket, tokens, input_tokens, output_tokens, cache_write_tokens, cache_read_tokens, ms)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
+    [e.harness, e.repo, e.folder, e.session, e.kind, e.at, e.ticket, e.tokens, e.input, e.output, e.cacheWrite, e.cacheRead, e.ms],
   );
 }
 

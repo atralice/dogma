@@ -246,6 +246,17 @@ export const MIGRATIONS: readonly Migration[] = [
       DELETE FROM appmap.events WHERE source = 'plugin';
     `,
   },
+  {
+    id: '010_usage_token_kinds',
+    sql: `
+      -- The four kinds of tokens, each on its own. \`tokens\` is the new tokens: input, output and cache writes. Cache
+      -- reads grow with each request of a long session, far past the work done, so they are kept apart.
+      ALTER TABLE appmap_usage.events ADD COLUMN IF NOT EXISTS input_tokens bigint;
+      ALTER TABLE appmap_usage.events ADD COLUMN IF NOT EXISTS output_tokens bigint;
+      ALTER TABLE appmap_usage.events ADD COLUMN IF NOT EXISTS cache_write_tokens bigint;
+      ALTER TABLE appmap_usage.events ADD COLUMN IF NOT EXISTS cache_read_tokens bigint;
+    `,
+  },
 ];
 
 // Any number that is the same in every process: two processes that migrate at once take turns.

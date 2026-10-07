@@ -10,8 +10,8 @@ const now = new Date('2026-10-05T20:00:00Z');
 const base = { kind: 'session-start', repo: 'Atralice/AppMap', session: 'a'.repeat(32), at: '2026-10-05T19:00:00Z' };
 
 test('usage - the server keeps ids, counts and times only; anything else is dropped', () => {
-  const e = checkUsage({ ...base, kind: 'session-end', tokens: 1200, ms: 60000, ticket: 43, prompt: 'secret prompt', file: '/etc/passwd' }, now);
-  assert.deepEqual(e, { kind: 'session-end', harness: 'claude-code', repo: 'atralice/appmap', folder: null, session: 'a'.repeat(32), at: new Date(base.at), ticket: 43, tokens: 1200, ms: 60000 });
+  const e = checkUsage({ ...base, kind: 'session-end', tokens: 1200, input: 200, output: 900, cacheWrite: 100, cacheRead: 50_000, ms: 60000, ticket: 43, prompt: 'secret prompt', file: '/etc/passwd' }, now);
+  assert.deepEqual(e, { kind: 'session-end', harness: 'claude-code', repo: 'atralice/appmap', folder: null, session: 'a'.repeat(32), at: new Date(base.at), ticket: 43, tokens: 1200, input: 200, output: 900, cacheWrite: 100, cacheRead: 50_000, ms: 60000 });
   assert.ok(!JSON.stringify(e).includes('secret'));
   assert.deepEqual(checkUsage({ ...base, kind: 'run-agent' }, now), { error: 'Unknown kind.' });
   assert.deepEqual(checkUsage({ ...base, session: 'not a hash' }, now), { error: 'session: a hash.' });
@@ -63,4 +63,11 @@ test('usage - migration 009 moves the plugin events out of appmap.events, by rep
   await migrate(db);
   assert.deepEqual((await db.query(`SELECT source FROM appmap.events`)).rows, [{ source: 'appmap' }]);
   assert.deepEqual((await db.query(`SELECT harness, repo, tokens::int FROM appmap_usage.events`)).rows, [{ harness: 'claude-code', repo: 'atralice/appmap', tokens: 50 }]);
+});
+
+test('usage - the four kinds of tokens are stored each on its own', async () => {
+  const db = await testDb();
+  await recordUsage(db, checkUsage({ ...base, kind: 'stop', tokens: 24, input: 11, output: 9, cacheWrite: 4, cacheRead: 100 }, now) as any);
+  const { rows } = await db.query(`SELECT tokens::int, input_tokens::int, output_tokens::int, cache_write_tokens::int, cache_read_tokens::int FROM appmap_usage.events`);
+  assert.deepEqual(rows, [{ tokens: 24, input_tokens: 11, output_tokens: 9, cache_write_tokens: 4, cache_read_tokens: 100 }]);
 });

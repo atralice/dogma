@@ -17,12 +17,13 @@ const TRANSCRIPT = [
   { type: 'assistant', timestamp: '2026-10-05T19:00:05Z', message: { id: 'm1', usage: { input_tokens: 10, output_tokens: 5, cache_read_input_tokens: 100, cache_creation_input_tokens: 0 } } },
   // The same message again (one line for each content block): it counts once.
   { type: 'assistant', timestamp: '2026-10-05T19:00:06Z', message: { id: 'm1', usage: { input_tokens: 10, output_tokens: 7, cache_read_input_tokens: 100, cache_creation_input_tokens: 0 } } },
-  { type: 'assistant', timestamp: '2026-10-05T19:10:00Z', message: { id: 'm2', usage: { input_tokens: 1, output_tokens: 2 } } },
+  { type: 'assistant', timestamp: '2026-10-05T19:10:00Z', message: { id: 'm2', usage: { input_tokens: 1, output_tokens: 2, cache_creation_input_tokens: 4 } } },
 ].map(l => JSON.stringify(l)).join('\n') + '\nnot json\n';
 
 test('usage - tokens and agent time from the transcript; each message counts once', () => {
-  assert.deepEqual(transcriptUsage(TRANSCRIPT), { tokens: 117 + 3, ms: 10 * 60_000 });
-  assert.deepEqual(transcriptUsage(''), { tokens: 0, ms: 0 });
+  // Cache reads are counted on their own, never in tokens: a long session reads its context again on every request.
+  assert.deepEqual(transcriptUsage(TRANSCRIPT), { tokens: 11 + 9 + 4, input: 11, output: 9, cacheWrite: 4, cacheRead: 100, ms: 10 * 60_000 });
+  assert.deepEqual(transcriptUsage(''), { tokens: 0, input: 0, output: 0, cacheWrite: 0, cacheRead: 0, ms: 0 });
 });
 
 test('usage - hook payloads map to event kinds; other hooks send nothing', () => {
@@ -39,7 +40,7 @@ test('usage - hook payloads map to event kinds; other hooks send nothing', () =>
 
 test('usage - an event has ids, counts and times only: never the prompt, a path or the session id itself', () => {
   const e = buildUsageEvent('session-end', { repo: 'Atralice/AppMap' }, { session_id: 'abc-123', transcript_path: '/home/me/t.jsonl', cwd: '/home/me/repo' }, 'claude/86-usage', TRANSCRIPT, new Date('2026-10-05T19:11:00Z'));
-  assert.deepEqual(e, { kind: 'session-end', repo: 'atralice/appmap', session: sessionHash('abc-123'), at: '2026-10-05T19:11:00.000Z', ticket: 86, tokens: 120, ms: 600_000, harness: 'claude-code' });
+  assert.deepEqual(e, { kind: 'session-end', repo: 'atralice/appmap', session: sessionHash('abc-123'), at: '2026-10-05T19:11:00.000Z', ticket: 86, tokens: 24, input: 11, output: 9, cacheWrite: 4, cacheRead: 100, ms: 600_000, harness: 'claude-code' });
   const text = JSON.stringify(e);
   for (const leak of ['secret', '/home', 'abc-123']) assert.ok(!text.includes(leak), leak);
   assert.equal(usageTarget({}), null);
