@@ -13,6 +13,11 @@ question:
     appmap-opens-pr: AppMap opens the pull request itself, as its App, with the change in control.yaml.
 scope: feature:overseer-view
 raised_in: https://github.com/atralice/appmap/issues/95
+answer:
+  value: issue-with-her-answer
+  by: antonio
+  at: "2026-10-07"
+  recorded_by: claude
 proposed:
   value: issue-with-her-answer
   by: claude
