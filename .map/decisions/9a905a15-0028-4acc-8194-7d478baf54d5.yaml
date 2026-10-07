@@ -11,6 +11,11 @@ question:
     google: The person signs in with a Google account. This needs a Google OAuth app and its settings.
 scope: feature:sign-in
 raised_in: https://github.com/atralice/appmap/issues/93
+answer:
+  value: invite-link
+  by: antonio
+  at: "2026-10-07"
+  recorded_by: claude
 proposed:
   value: invite-link
   by: claude

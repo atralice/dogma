@@ -10,6 +10,11 @@ question:
     readers-invite-people: Each person who can read the repository on GitHub invites any person in people.
 scope: feature:sign-in
 raised_in: https://github.com/atralice/appmap/issues/93
+answer:
+  value: developer-invites-stakeholder
+  by: antonio
+  at: "2026-10-07"
+  recorded_by: claude
 proposed:
   value: developer-invites-stakeholder
   by: claude

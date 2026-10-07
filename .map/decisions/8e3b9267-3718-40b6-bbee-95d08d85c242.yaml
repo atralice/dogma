@@ -14,6 +14,12 @@ question:
     github-only: No invitations. Only persons who can read the repository on GitHub open it. Remove the invitation sign-in.
 scope: feature:sign-in
 raised_in: https://github.com/atralice/appmap/issues/93
+answer:
+  value: private-too
+  by: antonio
+  at: "2026-10-07"
+  recorded_by: claude
+follow_up: https://github.com/atralice/appmap/issues/139
 proposed:
   value: private-too
   by: claude
