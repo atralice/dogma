@@ -17,7 +17,8 @@ export type ControlResult = { ok: true; url: string; issue: number } | { ok: fal
  * writes to the repo. Only the stakeholder of the default branch's map can send.
  */
 export async function sendControlChanges(owner: string, repo: string, edits: unknown[]): Promise<ControlResult> {
-  const token = await requireRepoToken(owner, repo);
+  // An invited stakeholder may run this action (#93).
+  const token = await requireRepoToken(owner, repo, true);
   const { token: user } = await requireUser();
   if (!isAppMode()) return { ok: false, error: 'AppMap sends your changes as its GitHub App. This deployment does not use the App.' };
   const { map } = await loadMapAt(owner, repo, token, await defaultBranchOf(owner, repo, token), null);

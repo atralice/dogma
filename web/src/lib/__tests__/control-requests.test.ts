@@ -65,17 +65,20 @@ test('control requests - the issue records her name and the time, and its prompt
   assert.match(body, /Agos asked for these changes in AppMap on 2026-10-07 10:30 UTC/);
   assert.ok(body.includes(CONTROL_MARKER));
 
-  const issue = { number: 140, title, html_url: 'https://github.com/atralice/appmap/issues/140', body, created_at: AT.toISOString(), user: { type: 'Bot' } };
-  const request = parseControlIssue(issue)!;
+  const issue = { number: 140, title, html_url: 'https://github.com/atralice/appmap/issues/140', body, created_at: AT.toISOString(), user: { type: 'Bot', login: 'appmap-app[bot]' } };
+  const request = parseControlIssue(issue, 'AppMap-App[bot]')!;
   assert.equal(request.issue, 140);
   assert.match(request.prompt, /zone:core \("Core library"\): mark it critical; the developer decides \(it was critical; the stakeholder decides\)/);
   assert.match(request.prompt, /Add an always-ask item: "The change sends an email to a client\."/);
   assert.match(request.prompt, /by: agos and at: 2026-10-07/);
   assert.match(request.prompt, /answer \{ value: "yes", by: agos, at: "2026-10-07"/);
   assert.match(request.prompt, /Use id D-140-1 and raised_in: https:\/\/github.com\/atralice\/appmap\/issues\/140\. The pull request says "Closes #140"\./);
-  // Only issues that AppMap's App opened count: a person cannot open one in her name.
-  assert.equal(parseControlIssue({ ...issue, user: { type: 'User' } }), null);
-  assert.equal(parseControlIssue({ ...issue, body: 'no marker' }), null);
+  // Only issues that AppMap's own App opened count: neither a person nor another bot can open one in her name.
+  assert.equal(parseControlIssue({ ...issue, user: { type: 'User', login: 'appmap-app[bot]' } }, 'appmap-app[bot]'), null);
+  assert.equal(parseControlIssue({ ...issue, user: { type: 'Bot', login: 'github-actions[bot]' } }, 'appmap-app[bot]'), null);
+  assert.equal(parseControlIssue(issue, ''), null);
+  assert.equal(parseControlIssue({ ...issue, body: 'no marker' }, 'appmap-app[bot]'), null);
+  assert.equal(parseControlIssue({ ...issue, body: `${CONTROL_MARKER}\n<!-- /appmap:control-prompt -->` }, 'appmap-app[bot]'), null);
 });
 
 test('control requests - the change the agent writes passes the merge gate only with her answered decision', async () => {
