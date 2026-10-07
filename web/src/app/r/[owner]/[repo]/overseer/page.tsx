@@ -27,13 +27,14 @@ export default async function OverseerPage({ params }: { params: Promise<{ owner
   if (!canOversee(map, me)) notFound();
 
   const waiting = withTimeout(loadWaitingStrip(owner, repo, map, user?.login), 8000, null);
-  const dashboard = withTimeout(loadDashboard(owner, repo, token, map, user?.login, loadBranchInbox(owner, repo), waiting), 10000, null).then(
+  // Answers post to GitHub as the AppMap App, so a person with no GitHub account can answer too (D-96-2: her answers are her approval).
+  const dashboard = withTimeout(loadDashboard(owner, repo, token, map, user, loadBranchInbox(owner, repo), waiting), 10000, null).then(
     (v) => v && { ...v, needsYou: stakeholderNeedsYou(v.needsYou) },
   );
 
   return (
     <div>
-      <RepoHeader owner={owner} repo={repo} config={map.config} branch={branchView} overseer />
+      <RepoHeader owner={owner} repo={repo} config={map.config} branch={branchView} overseer overseerOnly={!!user?.invited} />
       <OverseerView owner={owner} repo={repo} view={buildOverseerView(map)} isStakeholder={me?.id === map.control.stakeholder} dashboard={dashboard} answer={answerOnBranch} />
     </div>
   );

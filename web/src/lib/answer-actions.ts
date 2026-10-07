@@ -1,6 +1,7 @@
 'use server';
 
-import { assigneeFor, personByGithub, personName, reduceMapDecisions } from '@appmap/core';
+import { assigneeFor, personName, reduceMapDecisions } from '@appmap/core';
+import { signedInPerson, visitorKey } from './signed-in-person';
 import { requireRepoToken, requireUser } from './auth';
 import { github, json, repoPath } from './github';
 import { createAppInstallationToken, isAppMode } from './github-app';
@@ -18,7 +19,7 @@ import type { AnswerResult } from '@/app/r/[owner]/[repo]/BranchAnswer';
  * The web app never writes to the repo.
  */
 export async function answerOnBranch(owner: string, repo: string, pr: number, uid: string, input: AnswerInput): Promise<AnswerResult> {
-  // The access check: the signed-in login must be able to read the repo.
+  // The access check: the signed-in person must be able to open the repo.
   await requireRepoToken(owner, repo);
   const { token: user } = await requireUser();
   if (!isAppMode()) return { ok: false, error: 'AppMap posts answers as its GitHub App. This deployment does not use the App.' };
@@ -35,10 +36,10 @@ export async function answerOnBranch(owner: string, repo: string, pr: number, ui
   if (!d || log.supersededBy.has(uid)) return { ok: false, error: 'The branch does not have this question any more. Reload the page.' };
 
   // Only the person who decides answers: an agent proposes, a person answers (D-14).
-  const person = personByGithub(map, user?.login);
+  const person = signedInPerson(map, user);
   const decider = assigneeFor(map, d);
   if (!person || person.agent || person.id !== decider) {
-    return { ok: false, error: `${personName(map, decider)} answers ${d.id}. Your GitHub login is not that person in .map/appmap.yaml.` };
+    return { ok: false, error: `${personName(map, decider)} answers ${d.id}. You are not signed in as that person.` };
   }
   const answer = checkAnswer(d, person.id, input, new Date().toISOString().slice(0, 10));
   if ('error' in answer) return { ok: false, error: answer.error };
@@ -64,7 +65,7 @@ export async function answerOnBranch(owner: string, repo: string, pr: number, ui
   const db = await tryDb();
   if (db) {
     await db
-      .query(`INSERT INTO appmap.audit_log (actor, action, repo_id, ref) VALUES ($1, 'answer', $2, $3)`, [user?.login?.toLowerCase() ?? null, await repoId(db, `${owner}/${repo}`), `${pr}:${uid}`])
+      .query(`INSERT INTO appmap.audit_log (actor, action, repo_id, ref) VALUES ($1, 'answer', $2, $3)`, [visitorKey(user)?.toLowerCase() ?? null, await repoId(db, `${owner}/${repo}`), `${pr}:${uid}`])
       .catch(() => {});
   }
   return { ok: true, url: review.html_url };

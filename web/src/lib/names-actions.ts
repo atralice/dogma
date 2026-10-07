@@ -1,6 +1,6 @@
 'use server';
 
-import { requireRepoToken, requireUser } from './auth';
+import { requireGitHubRepoToken as requireRepoToken, requireUser } from './auth';
 import { appReader } from './db/github-reader';
 import { tryDb } from './db/client';
 import { repoId } from './db/db';

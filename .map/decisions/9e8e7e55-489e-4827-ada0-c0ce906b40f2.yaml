@@ -1,0 +1,38 @@
+uid: 9e8e7e55-489e-4827-ada0-c0ce906b40f2
+id: D-93-3
+title: Who invites and who can be invited
+question:
+  type: choice
+  instructions: Who can make an invitation link for a person with no GitHub account, and for which person?
+  criteria:
+    developer-invites-stakeholder: Only the developer in control.yaml invites, and only the stakeholder in control.yaml.
+    developer-invites-people: Only the developer invites, any person in people who is not an agent.
+    readers-invite-people: Each person who can read the repository on GitHub invites any person in people.
+scope: feature:sign-in
+raised_in: https://github.com/atralice/appmap/issues/93
+proposed:
+  value: developer-invites-stakeholder
+  by: claude
+  at: "2026-10-07"
+  why: >-
+    An invited person sees only the overseer view, and that view is for the stakeholder. One person invites, so it is
+    always clear who let a person in. The audit log keeps who invited whom, and when.
+options:
+  developer-invites-stakeholder:
+    gain: The smallest group of persons who can see the app without GitHub. Each invitation has a clear owner.
+    cost: Other persons in people, such as a second owner, cannot sign in without GitHub.
+    when: Pick it while each app has one stakeholder.
+    example: Antonio invites Agos. Nobody else can be invited.
+    reverse: { cost: easy, why: "The check of who can be invited is one line." }
+  developer-invites-people:
+    gain: Other owners with no GitHub account can see the overseer view.
+    cost: More persons see the app. The overseer view needs a version for persons who are not the stakeholder.
+    when: Pick it when an app has more than one owner with no GitHub account.
+    example: Antonio invites Agos and her business partner.
+    reverse: { cost: easy, why: "Limit the invitation again to the stakeholder." }
+  readers-invite-people:
+    gain: The developer is not needed to invite.
+    cost: Any reader can let persons see the app, and it is less clear who let a person in.
+    when: Pick it when many developers work on the app.
+    example: A contractor with read access invites a client.
+    reverse: { cost: easy, why: "Limit the invitation again to the developer." }

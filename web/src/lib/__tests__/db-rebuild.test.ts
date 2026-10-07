@@ -46,7 +46,7 @@ test('db - every text column holds an id, never text from the code (spec 4d)', a
   const IDS = new Set([
     'full_name', 'login', 'page', 'kind', 'ref', 'source', 'actor', 'sha', 'session', 'delivery', 'state', 'author',
     'head_ref', 'head_sha', 'base_ref', 'action', 'id', 'subject', 'name', 'machine', 'requirement', 'status',
-    'harness', 'repo', 'folder',
+    'harness', 'repo', 'folder', 'person_id', 'invited_by', 'code_hash',
   ]);
   const { rows } = await db.query<{ table_name: string; column_name: string }>(
     `SELECT table_name, column_name FROM information_schema.columns WHERE table_schema IN ('appmap', 'appmap_usage') AND data_type IN ('text', 'character varying', 'json', 'jsonb', 'ARRAY')`,

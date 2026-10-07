@@ -1,6 +1,5 @@
 import 'server-only';
 import type { AppMap } from '@appmap/core';
-import { personByGithub } from '@appmap/core';
 import { github, json } from './github';
 import { createAppInstallationToken, isAppMode } from './github-app';
 import { tryDb } from './db/client';
@@ -11,6 +10,7 @@ import { buildDecisionsView } from './glance';
 import { buildNeedsYou, buildWhatChanged, changeTextQuery, parseChangeTexts, type NeedsYou, type WhatChanged } from './dashboard';
 import type { BranchDecisions } from './branch-inbox';
 import type { WaitingStripView } from './waiting';
+import { signedInPerson, visitorKey, type SessionIdentity } from './signed-in-person';
 
 export interface DashboardView {
   needsYou: NeedsYou;
@@ -27,13 +27,13 @@ async function textToken(owner: string, repo: string, repoToken: string): Promis
   return isAppMode() ? createAppInstallationToken(owner, repo, { contents: 'read', pull_requests: 'read', metadata: 'read' }) : repoToken;
 }
 
-async function whatChanged(owner: string, repo: string, repoToken: string, map: AppMap, login: string | undefined): Promise<WhatChanged | null> {
+async function whatChanged(owner: string, repo: string, repoToken: string, map: AppMap, visitor: string | undefined): Promise<WhatChanged | null> {
   const db = await tryDb();
   if (!db) return null;
   const fullName = `${owner}/${repo}`;
   const id = await repoId(db, fullName);
   const now = new Date();
-  const last = login ? await recordVisit(db, login, id, 'dashboard', now) : null;
+  const last = visitor ? await recordVisit(db, visitor, id, 'dashboard', now) : null;
   const since = last ?? new Date(now.getTime() - FIRST_VISIT_DAYS * 86_400_000);
   const changes = (await changesSince(db, id, since)).slice(0, MAX_CHANGES);
   let texts = {};
@@ -49,21 +49,21 @@ async function whatChanged(owner: string, repo: string, repoToken: string, map: 
   return buildWhatChanged(map, changes, texts, fullName, since, last !== null);
 }
 
-/** Needs you and What changed for the signed-in login. */
+/** Needs you and What changed for the signed-in person (a GitHub login, or an invited person). */
 export async function loadDashboard(
   owner: string,
   repo: string,
   repoToken: string,
   map: AppMap,
-  login: string | undefined,
+  who: SessionIdentity | null | undefined,
   inbox: Promise<BranchDecisions[] | null>,
   waiting: Promise<WaitingStripView | null>,
 ): Promise<DashboardView> {
-  const personId = personByGithub(map, login)?.id;
+  const personId = signedInPerson(map, who)?.id;
   const [branches, strip, changed] = await Promise.all([
     inbox,
     waiting,
-    whatChanged(owner, repo, repoToken, map, login).catch((error) => {
+    whatChanged(owner, repo, repoToken, map, visitorKey(who)).catch((error) => {
       console.warn(`What changed in ${owner}/${repo}: ${(error as Error).message}`);
       return null;
     }),
