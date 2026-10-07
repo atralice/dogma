@@ -7,7 +7,6 @@ import { cookies, headers } from 'next/headers';
 import { notFound, redirect } from 'next/navigation';
 import { cache } from 'react';
 import { canUserRead, createAppInstallationToken, isAppMode, isRepoInInstallation } from './github-app';
-import { github, json, repoPath } from './github';
 import { tryDb } from './db/client';
 import { invitedAccess, isInvitedPersonActive, isInvitedRepo, redeemInvite, type InvitedIdentity } from './invites';
 
@@ -84,14 +83,9 @@ export const requireRepoToken = cache(async (owner: string, repo: string): Promi
   return token.accessToken;
 });
 
-/** True when `owner/repo` is public on GitHub. D-29: a public repository is open to all persons. */
-async function isPublic(owner: string, repo: string, repoToken: string): Promise<boolean> {
-  return !(await json<{ private: boolean }>(await github(repoPath(owner, repo), repoToken), 'Failed to get repo info')).private;
-}
-
 /**
  * A token for a person with no GitHub account (#93): the App installation's, for the one repo of the invitation only,
- * and only on the overseer view. A private repo stays closed to them until D-93-1 is answered (D-29).
+ * and only on the overseer view. A private repo opens too (D-93-1).
  */
 async function invitedRepoToken(invited: InvitedIdentity, owner: string, repo: string): Promise<string> {
   const appMode = isAppMode();
@@ -105,14 +99,12 @@ async function invitedRepoToken(invited: InvitedIdentity, owner: string, repo: s
     sameRepo,
     active,
     inInstallation,
-    isPublic: inInstallation && active ? await isPublic(owner, repo, repoToken) : false,
     owner,
     repo,
     path: (await headers()).get('x-pathname') ?? '',
   });
   if (access.kind === 'not-found') notFound();
   if (access.kind === 'signed-out') redirect('/auth/signin?ended=1');
-  if (access.kind === 'private') redirect('/auth/waiting');
   if (access.kind === 'redirect') redirect(access.to);
   return repoToken;
 }
