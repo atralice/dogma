@@ -19,18 +19,18 @@ import type { AnswerResult } from '@/app/r/[owner]/[repo]/BranchAnswer';
  * The web app never writes to the repo.
  */
 export async function answerOnBranch(owner: string, repo: string, pr: number, uid: string, input: AnswerInput): Promise<AnswerResult> {
-  // The access check: the signed-in person must be able to open the repo.
-  await requireRepoToken(owner, repo);
+  // The access check: the signed-in person must be able to open the repo. An invited stakeholder may answer (#93).
+  await requireRepoToken(owner, repo, true);
   const { token: user } = await requireUser();
   if (!isAppMode()) return { ok: false, error: 'AppMap posts answers as its GitHub App. This deployment does not use the App.' };
   if (!Number.isInteger(pr) || pr <= 0) return { ok: false, error: 'No such pull request.' };
 
   const pull = await json<{ state: string; head: { ref: string; sha: string } }>(
-    await github(`${repoPath(owner, repo)}/pulls/${pr}`, await requirePullsToken(owner, repo), { cache: 'no-store' }),
+    await github(`${repoPath(owner, repo)}/pulls/${pr}`, await requirePullsToken(owner, repo, {}, true), { cache: 'no-store' }),
     'Failed to read the pull request',
   );
   if (pull.state !== 'open') return { ok: false, error: `#${pr} is not open any more.` };
-  const { map } = await loadMapAt(owner, repo, await requireRepoToken(owner, repo), pull.head.ref, pull.head.sha);
+  const { map } = await loadMapAt(owner, repo, await requireRepoToken(owner, repo, true), pull.head.ref, pull.head.sha);
   const log = reduceMapDecisions(map);
   const d = log.byUid.get(uid);
   if (!d || log.supersededBy.has(uid)) return { ok: false, error: 'The branch does not have this question any more. Reload the page.' };
