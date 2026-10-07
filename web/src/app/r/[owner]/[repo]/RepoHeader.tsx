@@ -8,7 +8,8 @@ import type { BranchView } from '@/lib/branch-view';
 import { BranchBar, BranchPicker } from './BranchBar';
 import { ThemeToggle } from '@/app/ThemeToggle';
 
-export function RepoHeader({ owner, repo, config, branch }: { owner: string; repo: string; config?: AppMapConfig; branch?: BranchView }) {
+/** `overseer`: the signed-in person may open the stakeholder's overseer view, so the tab shows. */
+export function RepoHeader({ owner, repo, config, branch, overseer }: { owner: string; repo: string; config?: AppMapConfig; branch?: BranchView; overseer?: boolean }) {
   const pathname = usePathname();
   const basePath = `/r/${owner}/${repo}`;
   
@@ -20,6 +21,7 @@ export function RepoHeader({ owner, repo, config, branch }: { owner: string; rep
     { id: 'tickets', label: 'Tickets', href: `${basePath}/tickets` },
     { id: 'control', label: 'Control', href: `${basePath}/control` },
     { id: 'measure', label: 'Measure', href: `${basePath}/measure` },
+    ...(overseer || pathname.startsWith(`${basePath}/overseer`) ? [{ id: 'overseer', label: 'Overseer', href: `${basePath}/overseer` }] : []),
   ];
   const current =
     pathname === basePath ? 'home'

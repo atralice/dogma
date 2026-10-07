@@ -1,4 +1,4 @@
-import { SUMMARY_END, SUMMARY_START, subjectTitle, type AppMap } from '@appmap/core';
+import { SUMMARY_END, SUMMARY_START, personByGithub, subjectTitle, type AppMap } from '@appmap/core';
 import type { ChangeRef } from './db/sync';
 import type { BranchDecisions } from './branch-inbox';
 import type { DecisionView } from './glance';
@@ -39,6 +39,10 @@ export interface ChangeItem {
   summary: string | null;
   /** A commit outside the proof loop: its full message, marked "no proof attached, no summary". */
   message?: string;
+  /** Who approved the pull request on GitHub: names from the map, else GitHub logins. */
+  approvedBy: string[];
+  /** The parts that the change touched, by title. */
+  parts: string[];
 }
 
 export interface ChangeGroup {
@@ -72,8 +76,11 @@ export function buildWhatChanged(map: AppMap, changes: readonly ChangeRef[], tex
       proof: c.proof,
       summary: c.kind === 'pr' ? extractSummary(text?.body) : null,
       ...(c.kind === 'commit' && text?.body ? { message: text.body } : {}),
+      approvedBy: (c.approvers ?? []).map((login) => personByGithub(map, login)?.name ?? login),
+      parts: [],
     };
     const features = c.subjects.filter((s) => s.startsWith('feature:') && map.features.some((f) => `feature:${f.data.id}` === s));
+    item.parts = features.map((f) => subjectTitle(map, f));
     for (const key of features.length ? features : ['other']) {
       if (!groups.has(key)) groups.set(key, { key, title: key === 'other' ? 'Other changes' : subjectTitle(map, key), items: [] });
       groups.get(key)!.items.push(item);
@@ -153,4 +160,12 @@ export function parseChangeTexts(changes: readonly ChangeRef[], repository: Reco
     out[`${c.kind}:${c.ref}`] = c.kind === 'pr' ? { title: node.title, body: node.body } : { title: node.messageHeadline, body: node.message };
   });
   return out;
+}
+
+/**
+ * Needs you for the stakeholder's overseer view (spec 7): only her decisions. Pull request reviews and hand-offs to an
+ * agent are the developer's work, and they show code, so the view leaves them out.
+ */
+export function stakeholderNeedsYou(n: NeedsYou): NeedsYou {
+  return { ...n, reviews: [], handoffs: [], count: n.count - n.reviews.length - n.handoffs.length };
 }

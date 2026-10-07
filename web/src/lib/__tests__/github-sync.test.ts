@@ -75,6 +75,8 @@ test('sync - only finished work is indexed: a closed PR and pushes to main; a co
     ['commit', 'h1', false, ['zone:ci', 'zone:docs']],
     ['pr', '5', true, ['feature:database', 'surface:mission-control', 'zone:web']],
   ]);
+  // Who approved each pull request, for What changed; a commit outside the proof loop has no approver.
+  assert.deepEqual(changes.map((c) => c.approvers), [undefined, ['atralice']]);
   // Only the default branch counts: the push to a pull request branch added no commit.
   assert.deepEqual((await db.query('SELECT sha, pr FROM appmap.commits ORDER BY sha')).rows, [{ sha: 'h1', pr: null }, { sha: 'm5', pr: 5 }]);
   // The open PR #6 is not stored; the merged one has its review, read when it closed.
