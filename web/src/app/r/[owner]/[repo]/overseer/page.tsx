@@ -13,6 +13,8 @@ import { answerOnBranch } from '@/lib/answer-actions';
 import { RepoHeader } from '../RepoHeader';
 import { MapStatusScreen } from '../MapStatusScreen';
 import OverseerView from './OverseerView';
+import { sendControlChanges } from '@/lib/control-actions';
+import { loadControlRequests } from '@/lib/control-requests-service';
 
 /** The stakeholder's overseer view (spec 7). The stakeholder and the developer can open it; for others it is a 404. */
 export default async function OverseerPage({ params }: { params: Promise<{ owner: string; repo: string }> }) {
@@ -32,10 +34,14 @@ export default async function OverseerPage({ params }: { params: Promise<{ owner
     (v) => v && { ...v, needsYou: stakeholderNeedsYou(v.needsYou) },
   );
 
+  const isStakeholder = me?.id === map.control.stakeholder;
+  // Her own requests that wait for the developer's agent (#95). The developer sees them in Needs you instead.
+  const pending = isStakeholder ? await withTimeout(loadControlRequests(owner, repo), 8000, null) : null;
+
   return (
     <div>
       <RepoHeader owner={owner} repo={repo} config={map.config} branch={branchView} overseer overseerOnly={!!user?.invited} />
-      <OverseerView owner={owner} repo={repo} view={buildOverseerView(map)} isStakeholder={me?.id === map.control.stakeholder} dashboard={dashboard} answer={answerOnBranch} />
+      <OverseerView owner={owner} repo={repo} view={buildOverseerView(map)} isStakeholder={isStakeholder} dashboard={dashboard} answer={answerOnBranch} send={isStakeholder ? sendControlChanges : undefined} pending={pending} />
     </div>
   );
 }
