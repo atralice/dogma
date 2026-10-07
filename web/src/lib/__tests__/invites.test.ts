@@ -20,7 +20,7 @@ test('invites - a link works once, for 7 days, and makes a login identity only i
   assert.ok(!stored.includes(code));
 
   const who = await redeemInvite(db, code, new Date(NOW.getTime() + 60_000));
-  assert.deepEqual({ ...who, userId: typeof who?.userId }, { userId: 'number', personId: 'agos', repo: REPO });
+  assert.deepEqual({ ...who, userId: typeof who?.userId, since: typeof who?.since }, { userId: 'number', personId: 'agos', repo: REPO, since: 'string' });
   assert.equal(await redeemInvite(db, code, NOW), null, 'a used link does not work again');
   assert.equal(await redeemInvite(db, 'made-up', NOW), null);
 
@@ -47,6 +47,14 @@ test('invites - a rebuild ends every invited session: people are invited again (
   await dropAll(db);
   await migrate(db);
   assert.equal(await isInvitedPersonActive(db, who2), false);
+
+  // After a full rebuild the ids start again: the new row of the same person has the old id, but not the old session.
+  await new Promise((r) => setTimeout(r, 5));
+  const fresh = (await redeemInvite(db, await createInvite(db, REPO, 'agos', 'atralice', NOW), NOW))!;
+  assert.equal(fresh.userId, who.userId, 'the test needs the id to repeat');
+  assert.equal(await isInvitedPersonActive(db, fresh), true);
+  assert.equal(await isInvitedPersonActive(db, who), false, 'an old session never matches a row made again');
+  assert.equal(await isInvitedPersonActive(db, { ...fresh, since: undefined as unknown as string }), false);
 });
 
 test('invites - an invited person opens only the invited repo, only the overseer view, also when the repo is private (D-93-1)', () => {
@@ -60,6 +68,10 @@ test('invites - an invited person opens only the invited repo, only the overseer
   assert.deepEqual(invitedAccess({ ...ok, appMode: false }), { kind: 'not-found' });
   assert.deepEqual(invitedAccess({ ...ok, inInstallation: false }), { kind: 'not-found' });
   assert.deepEqual(invitedAccess({ ...ok, active: false }), { kind: 'signed-out' });
+  // A server action is refused unless it allows invited people, whatever path it was posted to.
+  assert.deepEqual(invitedAccess({ ...ok, action: true }), { kind: 'not-found' });
+  assert.deepEqual(invitedAccess({ ...ok, action: true, path: '/' }), { kind: 'not-found' });
+  assert.deepEqual(invitedAccess({ ...ok, action: true, actionAllowed: true }), { kind: 'open' });
   assert.ok(isInvitedRepo({ repo: 'atralice/appmap' }, 'Atralice', 'AppMap'));
   assert.ok(!isInvitedRepo({ repo: 'atralice/appmap' }, 'atralice', 'other'));
 });

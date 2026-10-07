@@ -65,10 +65,11 @@ export const requireUser = cache(async (returnPath?: string) => {
  * A token that can read `owner/repo`: the App installation's, or the user's OAuth token. In App mode the
  * signed-in login must also be able to read the repo on GitHub; if not, the page is a 404, as on GitHub.
  * In OAuth mode GitHub checks the user's own token. Cached per request: a page and its loaders share one check.
+ * `invitedAction`: a server action that an invited person may run (#93). Every other action refuses them.
  */
-export const requireRepoToken = cache(async (owner: string, repo: string): Promise<string> => {
+export const requireRepoToken = cache(async (owner: string, repo: string, invitedAction = false): Promise<string> => {
   const { token } = await requireUser();
-  if (token?.invited) return invitedRepoToken(token.invited, owner, repo);
+  if (token?.invited) return invitedRepoToken(token.invited, owner, repo, invitedAction);
   if (isAppMode()) {
     // A 404 like a repo the login cannot read, so a visitor cannot tell which private repos have the App.
     if (!(await isRepoInInstallation(owner, repo))) {
@@ -87,7 +88,8 @@ export const requireRepoToken = cache(async (owner: string, repo: string): Promi
  * A token for a person with no GitHub account (#93): the App installation's, for the one repo of the invitation only,
  * and only on the overseer view. A private repo opens too (D-93-1).
  */
-async function invitedRepoToken(invited: InvitedIdentity, owner: string, repo: string): Promise<string> {
+async function invitedRepoToken(invited: InvitedIdentity, owner: string, repo: string, actionAllowed: boolean): Promise<string> {
+  const h = await headers();
   const appMode = isAppMode();
   const sameRepo = isInvitedRepo(invited, owner, repo);
   const db = await tryDb();
@@ -101,7 +103,10 @@ async function invitedRepoToken(invited: InvitedIdentity, owner: string, repo: s
     inInstallation,
     owner,
     repo,
-    path: (await headers()).get('x-pathname') ?? '',
+    path: h.get('x-pathname') ?? '',
+    // Next sends this header with every server action, and runs no action without it.
+    action: h.has('next-action'),
+    actionAllowed,
   });
   if (access.kind === 'not-found') notFound();
   if (access.kind === 'signed-out') redirect('/auth/signin?ended=1');

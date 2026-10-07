@@ -1,6 +1,6 @@
 import 'server-only';
 import { github, githubAll, repoPath } from './github';
-import { createAppInstallationToken, isAppMode } from './github-app';
+import { appBotLogin, createAppInstallationToken, isAppMode } from './github-app';
 import { parseControlIssue, type ControlRequest } from './control-requests';
 
 /**
@@ -14,8 +14,8 @@ export async function loadControlRequests(owner: string, repo: string): Promise<
     const token = await createAppInstallationToken(owner, repo, { issues: 'read', metadata: 'read' });
     const probe = await github(`${repoPath(owner, repo)}/issues?state=open&per_page=1`, token, { cache: 'no-store' });
     if (!probe.ok) return null;
-    const issues = await githubAll<any>(`${repoPath(owner, repo)}/issues?state=open&sort=created&direction=asc`, token, 'Failed to read issues');
-    return issues.filter((i) => !i.pull_request).map(parseControlIssue).filter((r): r is ControlRequest => r !== null);
+    const [issues, bot] = await Promise.all([githubAll<any>(`${repoPath(owner, repo)}/issues?state=open&sort=created&direction=asc`, token, 'Failed to read issues'), appBotLogin()]);
+    return issues.filter((i) => !i.pull_request).map((i) => parseControlIssue(i, bot)).filter((r): r is ControlRequest => r !== null);
   } catch (error) {
     console.warn(`Control requests of ${owner}/${repo}: ${(error as Error).message}`);
     return null;

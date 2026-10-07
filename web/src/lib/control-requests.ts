@@ -105,12 +105,21 @@ export function controlPrompt(base: string, issue: number, url: string): string 
   return `${base}\nUse id D-${issue}-1 and raised_in: ${url}. The pull request says "Closes #${issue}".`;
 }
 
-/** A control request from an open issue: only one that AppMap's GitHub App opened, with the marker. Null otherwise. */
-export function parseControlIssue(issue: { number: number; title: string; html_url: string; body?: string | null; created_at: string; user?: { type?: string } | null }): ControlRequest | null {
+/**
+ * A control request from an open issue: only one that AppMap's own GitHub App opened (`appBot`, its `<slug>[bot]` login),
+ * with the marker. Null otherwise: another bot, such as a GitHub Actions workflow, cannot put a prompt in her name.
+ */
+export function parseControlIssue(
+  issue: { number: number; title: string; html_url: string; body?: string | null; created_at: string; user?: { type?: string; login?: string } | null },
+  appBot: string,
+): ControlRequest | null {
   const body = issue.body ?? '';
-  if (issue.user?.type !== 'Bot' || !body.includes(CONTROL_MARKER)) return null;
-  const inner = body.slice(body.indexOf(PROMPT_START) + PROMPT_START.length, body.indexOf(PROMPT_END));
+  if (issue.user?.type !== 'Bot' || !appBot || issue.user.login?.toLowerCase() !== appBot.toLowerCase() || !body.includes(CONTROL_MARKER)) return null;
+  const start = body.indexOf(PROMPT_START);
+  const end = body.indexOf(PROMPT_END);
+  if (start === -1 || end < start) return null;
+  const inner = body.slice(start + PROMPT_START.length, end);
   const prompt = inner.replace(/^\s*```text\s*\n/, '').replace(/\n```\s*$/, '').trim();
-  if (!prompt || body.indexOf(PROMPT_END) === -1) return null;
+  if (!prompt) return null;
   return { issue: issue.number, url: issue.html_url, title: issue.title, at: issue.created_at, prompt: controlPrompt(prompt, issue.number, issue.html_url) };
 }

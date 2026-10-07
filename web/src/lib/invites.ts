@@ -17,9 +17,16 @@ export interface InvitedIdentity {
   personId: string;
   /** `owner/repo` in lower case: the one repo this person can open. */
   repo: string;
+  /**
+   * When the invited person row was made, in microseconds. Ids start again after a full rebuild, so the session also
+   * names its row by this time: a row made again after a rebuild never matches an old session.
+   */
+  since: string;
 }
 
 const hash = (code: string) => createHash('sha256').update(code).digest('hex');
+/** The creation time of an invited person row, in microseconds, as text: the same in every time zone. */
+const SINCE = '(extract(epoch from created_at) * 1000000)::bigint::text';
 
 /** Makes a one-time invitation for `personId` to open `fullName`. Returns the code for the link. */
 export async function createInvite(db: Db, fullName: string, personId: string, invitedBy: string, now = new Date()): Promise<string> {
@@ -46,22 +53,22 @@ export async function redeemInvite(db: Db, code: string, now = new Date()): Prom
   );
   const invite = rows[0];
   if (!invite) return null;
-  const user = await db.query<{ id: string }>(
+  const user = await db.query<{ id: string; since: string }>(
     `INSERT INTO appmap.invited_people (repo_id, person_id, invited_by, last_seen_at) VALUES ($1, $2, $3, $4)
      ON CONFLICT (repo_id, person_id) DO UPDATE SET invited_by = EXCLUDED.invited_by, last_seen_at = EXCLUDED.last_seen_at
-     RETURNING id`,
+     RETURNING id, ${SINCE} AS since`,
     [invite.repo_id, invite.person_id, invite.invited_by, now],
   );
   await db.query(`INSERT INTO appmap.audit_log (actor, action, repo_id, ref) VALUES ($1, 'invite.redeem', $2, $3)`, [`person:${invite.person_id}`, invite.repo_id, invite.person_id]);
-  return { userId: Number(user.rows[0].id), personId: invite.person_id, repo: invite.full_name };
+  return { userId: Number(user.rows[0].id), personId: invite.person_id, repo: invite.full_name, since: user.rows[0].since };
 }
 
 /** True while the invited person row exists: a rebuild, or removing the row, ends every session of that person. */
 export async function isInvitedPersonActive(db: Db, identity: InvitedIdentity, now = new Date()): Promise<boolean> {
   const { rows } = await db.query(
     `UPDATE appmap.invited_people p SET last_seen_at = $4 FROM appmap.repos r
-     WHERE p.id = $1 AND p.person_id = $2 AND r.id = p.repo_id AND r.full_name = $3 RETURNING p.id`,
-    [identity.userId, identity.personId, identity.repo.toLowerCase(), now],
+     WHERE p.id = $1 AND p.person_id = $2 AND r.id = p.repo_id AND r.full_name = $3 AND ${SINCE.replace(/created_at/, 'p.created_at')} = $5 RETURNING p.id`,
+    [identity.userId, identity.personId, identity.repo.toLowerCase(), now, identity.since ?? null],
   );
   return rows.length > 0;
 }
@@ -80,10 +87,16 @@ export type InvitedAccess =
   /** An invited person sees only the overseer view (spec 7): no code, diffs or file paths. */
   | { kind: 'redirect'; to: string };
 
-/** What an invited person gets when they open `path` in `owner/repo`. A private repo opens too (D-93-1). */
-export function invitedAccess(a: { appMode: boolean; sameRepo: boolean; active: boolean; inInstallation: boolean; owner: string; repo: string; path: string }): InvitedAccess {
+/**
+ * What an invited person gets when they open `path` in `owner/repo`. `action`: the request runs a server action. The path
+ * of an action is only where it was posted, not what it does, so an invited person runs only the actions that allow it
+ * (`actionAllowed`: answering a decision, sending control changes). Any other action is refused. A private repo opens too
+ * (D-93-1).
+ */
+export function invitedAccess(a: { appMode: boolean; sameRepo: boolean; active: boolean; inInstallation: boolean; owner: string; repo: string; path: string; action?: boolean; actionAllowed?: boolean }): InvitedAccess {
   if (!a.appMode || !a.sameRepo || !a.inInstallation) return { kind: 'not-found' };
   if (!a.active) return { kind: 'signed-out' };
+  if (a.action && !a.actionAllowed) return { kind: 'not-found' };
   const overseer = `/r/${a.owner}/${a.repo}/overseer`;
   return a.path === overseer || a.path.startsWith(`${overseer}/`) || a.path.startsWith(`${overseer}?`) ? { kind: 'open' } : { kind: 'redirect', to: overseer };
 }
