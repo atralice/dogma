@@ -1,5 +1,6 @@
 'use client';
 
+import { useState } from 'react';
 import { signIn } from 'next-auth/react';
 import { Button, Panel, PanelBody, Text } from '@appmap/ui';
 
@@ -18,6 +19,14 @@ export function SignInCard({
   invite?: string | null;
   notice?: string | null;
 }) {
+  const [failed, setFailed] = useState(false);
+  // No redirect on failure: next-auth would drop the invitation from the address, and the page would lose it.
+  const accept = async () => {
+    const result = await signIn('invite', { code: invite, redirect: false });
+    if (result?.ok && !result.error) window.location.assign('/');
+    else setFailed(true);
+  };
+  const shown = failed ? 'This invitation link does not work. It works once, for 7 days. Ask the developer for a new one.' : notice;
   return (
     <div style={{ maxWidth: '500px', margin: '4rem auto', padding: '0 24px', textAlign: 'center' }}>
       <Panel>
@@ -27,11 +36,11 @@ export function SignInCard({
             <Text variant="body" tone="muted">
               Repo-centric software map for agent-speed teams
             </Text>
-            {notice && <Text as="p" tone="crit">{notice}</Text>}
+            {shown && <Text as="p" tone="crit">{shown}</Text>}
             {invite ? (
               <>
                 <Text as="p">The developer invited you to AppMap. You do not need a GitHub account.</Text>
-                <Button variant="primary" onClick={() => signIn('invite', { code: invite, callbackUrl: '/' })} style={{ width: '100%' }}>
+                <Button variant="primary" onClick={accept} style={{ width: '100%' }}>
                   Accept the invitation and sign in
                 </Button>
                 <Text as="p" variant="small" tone="faint">The link works once. To sign in again later, ask the developer for a new link.</Text>
