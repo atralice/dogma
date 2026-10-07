@@ -62,7 +62,8 @@ test('usage - migration 009 moves the plugin events out of appmap.events, by rep
   await db.query(`INSERT INTO appmap.events (repo_id, source, kind, at, ticket) VALUES ($1, 'appmap', 'ticket-pick', now(), 4)`, [repo]);
   await migrate(db);
   assert.deepEqual((await db.query(`SELECT source FROM appmap.events`)).rows, [{ source: 'appmap' }]);
-  assert.deepEqual((await db.query(`SELECT harness, repo, tokens::int FROM appmap_usage.events`)).rows, [{ harness: 'claude-code', repo: 'atralice/appmap', tokens: 50 }]);
+  // Its token number counted cache reads: migration 010 clears it.
+  assert.deepEqual((await db.query(`SELECT harness, repo, kind, tokens FROM appmap_usage.events`)).rows, [{ harness: 'claude-code', repo: 'atralice/appmap', kind: 'session-end', tokens: null }]);
 });
 
 test('usage - the four kinds of tokens are stored each on its own', async () => {
@@ -70,4 +71,16 @@ test('usage - the four kinds of tokens are stored each on its own', async () => 
   await recordUsage(db, checkUsage({ ...base, kind: 'stop', tokens: 24, input: 11, output: 9, cacheWrite: 4, cacheRead: 100 }, now) as any);
   const { rows } = await db.query(`SELECT tokens::int, input_tokens::int, output_tokens::int, cache_write_tokens::int, cache_read_tokens::int FROM appmap_usage.events`);
   assert.deepEqual(rows, [{ tokens: 24, input_tokens: 11, output_tokens: 9, cache_write_tokens: 4, cache_read_tokens: 100 }]);
+});
+
+test('usage - migration 010 clears the token numbers from before the split, and only those', async () => {
+  const db = await testDb(MIGRATIONS.filter((m) => m.id < '010'));
+  await db.query(`INSERT INTO appmap_usage.events (harness, repo, session, kind, at, tokens, ms) VALUES ('claude-code', 'atralice/appmap', $1, 'stop', now(), 320000000, 60000)`, ['d'.repeat(32)]);
+  await migrate(db);
+  await recordUsage(db, checkUsage({ ...base, kind: 'stop', tokens: 24, input: 11, output: 9, cacheWrite: 4, cacheRead: 100 }, now) as any);
+  // A rebuild runs the migrations again: the new event keeps its number.
+  await dropAll(db);
+  await migrate(db);
+  const { rows } = await db.query(`SELECT tokens::int, ms::int FROM appmap_usage.events ORDER BY id`);
+  assert.deepEqual(rows, [{ tokens: null, ms: 60000 }, { tokens: 24, ms: null }]);
 });
