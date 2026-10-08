@@ -247,7 +247,21 @@ export const MIGRATIONS: readonly Migration[] = [
     `,
   },
   {
-    id: '010_invited_people',
+    id: '010_usage_token_kinds',
+    sql: `
+      -- The four kinds of tokens, each on its own. \`tokens\` is the new tokens: input, output and cache writes. Cache
+      -- reads grow with each request of a long session, far past the work done, so they are kept apart.
+      ALTER TABLE appmap_usage.events ADD COLUMN IF NOT EXISTS input_tokens bigint;
+      ALTER TABLE appmap_usage.events ADD COLUMN IF NOT EXISTS output_tokens bigint;
+      ALTER TABLE appmap_usage.events ADD COLUMN IF NOT EXISTS cache_write_tokens bigint;
+      ALTER TABLE appmap_usage.events ADD COLUMN IF NOT EXISTS cache_read_tokens bigint;
+      -- Events from before the split counted cache reads in \`tokens\`: that number is wrong, so it is cleared. An event
+      -- with the split always has cache_read_tokens, so this never clears one, also when a rebuild runs it again.
+      UPDATE appmap_usage.events SET tokens = NULL WHERE tokens IS NOT NULL AND cache_read_tokens IS NULL;
+    `,
+  },
+  {
+    id: '011_invited_people',
     sql: `
       -- People with no GitHub account who sign in by invitation (spec 4d, #93). A row is a login identity: it lives only
       -- here, never in the repo. person_id names the person in .map/appmap.yaml; repo_id is the one repo the person can

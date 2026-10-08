@@ -6905,6 +6905,7 @@ import { existsSync as existsSync3, readFileSync as readFileSync3 } from "fs";
 import { join as join3 } from "path";
 var USAGE_KINDS = ["session-start", "session-end", "stop", "permission-ask", "control-ask", "control-refuse"];
 var DEFAULT_HARNESS = "claude-code";
+var COUNTS = ["ticket", "tokens", "input", "output", "cacheWrite", "cacheRead", "ms"];
 var HARNESS_ID = /^[a-z0-9][a-z0-9-]{0,31}$/;
 function hookPayload(raw) {
   const pick = (snake, camel) => typeof raw[snake] === "string" ? raw[snake] : typeof raw[camel] === "string" ? raw[camel] : void 0;
@@ -6917,6 +6918,7 @@ function hookPayload(raw) {
     message: pick("message", "message")
   };
 }
+var FIELDS2 = { input: "input_tokens", output: "output_tokens", cacheWrite: "cache_creation_input_tokens", cacheRead: "cache_read_input_tokens" };
 function transcriptUsage(jsonl) {
   const byMessage = /* @__PURE__ */ new Map();
   let first = Infinity;
@@ -6936,11 +6938,14 @@ function transcriptUsage(jsonl) {
     }
     const u = entry.message?.usage;
     if (entry.type === "assistant" && u) {
-      const n = ["input_tokens", "output_tokens", "cache_creation_input_tokens", "cache_read_input_tokens"].reduce((s, k) => s + (Number(u[k]) || 0), 0);
+      const n = { input: 0, output: 0, cacheWrite: 0, cacheRead: 0 };
+      for (const k of Object.keys(FIELDS2)) n[k] = Number(u[FIELDS2[k]]) || 0;
       byMessage.set(entry.message.id ?? entry.uuid ?? String(byMessage.size), n);
     }
   }
-  return { tokens: [...byMessage.values()].reduce((a, b) => a + b, 0), ms: last > first ? last - first : 0 };
+  const sum = (k) => [...byMessage.values()].reduce((a, m) => a + m[k], 0);
+  const [input, output, cacheWrite, cacheRead] = [sum("input"), sum("output"), sum("cacheWrite"), sum("cacheRead")];
+  return { tokens: input + output + cacheWrite, input, output, cacheWrite, cacheRead, ms: last > first ? last - first : 0 };
 }
 var KIND = { SessionStart: "session-start", SessionEnd: "session-end", Stop: "stop", PermissionRequest: "permission-ask" };
 function usageKind(p) {
@@ -6963,7 +6968,7 @@ function buildUsageEvent(kind, place, p, branch, transcript, now = /* @__PURE__ 
     session: sessionHash(p.session_id ?? "unknown"),
     at: now.toISOString(),
     ...ticket !== void 0 && { ticket },
-    ...usage && { tokens: usage.tokens, ms: usage.ms },
+    ...usage,
     harness
   };
 }
@@ -7178,7 +7183,7 @@ async function startCompanion(o) {
         const place = typeof e?.repo === "string" ? { repo: e.repo } : typeof e?.folder === "string" ? { folder: e.folder } : null;
         if (!USAGE_KINDS.includes(e?.kind) || !place || typeof e?.session !== "string") return json2(res, 400, { error: "Bad event." });
         const harness = typeof e.harness === "string" && HARNESS_ID.test(e.harness) ? e.harness : DEFAULT_HARNESS;
-        const event = { kind: e.kind, ...place, session: e.session, at: String(e.at), harness, ...Number.isSafeInteger(e.ticket) && { ticket: e.ticket }, ...Number.isSafeInteger(e.tokens) && { tokens: e.tokens }, ...Number.isSafeInteger(e.ms) && { ms: e.ms } };
+        const event = { kind: e.kind, ...place, session: e.session, at: String(e.at), harness, ...Object.fromEntries(COUNTS.filter((k) => Number.isSafeInteger(e[k])).map((k) => [k, e[k]])) };
         pending.push(event);
         if (pending.length > 1e3) pending.shift();
         const target = usageTarget();
