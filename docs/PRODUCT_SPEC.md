@@ -254,10 +254,10 @@ Deferred (Antonio, 2026-10-08). What we know for when it comes back:
 
 **How it works.**
 - **Grooming prompt.** On the Tickets page, each ticket has a Groom action. It builds a grooming prompt that the developer hands to their own agent. The agent reads the ticket and the map (flows, features, zones, critical marks) and proposes the result in the session.
-- **The result goes back to the ticket.** When the developer agrees, the agent writes the result into the issue (a "Groomed" section in its body) and adds the `important` label if it applies. AppMap reads it from there: the map parts in the result replace the parts that AppMap guesses from the ticket text today.
+- **The result goes back to the ticket.** When the developer agrees, the agent writes the result into the issue body and adds the `important` label if it applies. AppMap reads it from there: the map parts in the result replace the parts that AppMap guesses from the ticket text today.
 - **Refine before handoff.** The developer can edit the grooming result or ask their agent to tighten the goal before the ticket goes to the builder agent.
 - **Nothing stored in AppMap.** Groomed tickets stay in the client's tracker (GitHub issues today). The web app never writes to the tracker: the developer's agent does. AppMap writes nothing to its own database except ticket IDs when the developer picks them.
-- **Shown on Tickets.** A groomed ticket shows a small "groomed" mark. Warnings show only on the open ticket, not in the list.
+- **No "groomed" state in AppMap.** AppMap adds no step and no status that a team must follow. A team marks a ticket ready its own way: a label in GitHub, the Todo status in Linear, or nothing. The Tickets page shows the tracker's own labels as they are. Today that is GitHub labels only. Linear statuses and labels can be shown the same way later, with no change to the rule.
 
 **Grooming is optional.** A developer can skip grooming and hand a ticket straight to their agent. Grooming helps, but isn't required.
 
@@ -746,6 +746,7 @@ Each item gives the current text and a proposed replacement that's true today. P
 
 - **Docs about how the code works.** The code is the documentation. The map only helps agents search it.
 - **A tracker.** Roadmap, tickets and epics stay in the client's own tracker. AppMap holds no tasks (v1's rule stands).
+- **A process.** AppMap helps with common tasks (grooming, a batch prompt, answering decisions). It doesn't add steps or states that a team must follow. It shows the tracker's own labels and statuses, and works the same when a team skips a task (Antonio, 2026-10-08).
 - **Upfront business-rule interviews or decision backfill.** Decisions are captured when real questions come up.
 - **Agents writing reasons or decisions on their own.** One invented reason poisons the layer humans trust.
 - **Secrets anywhere.** Names only, ever: in the map, the database, events and logs.
@@ -848,4 +849,4 @@ Resolved on 2026-10-07, refined on 2026-10-08 (PR #145):
 20. **Usage breakdown (5h):** the usage event needs model, harness and kind-of-work fields, and the database table that holds usage needs the same columns.
 21. **Per-project workflows (5k2):** where the workflow lives in the repo (inside `.map/` or a separate directory), and how AppMap's prompt points agents to it before they start work.
 22. **Decision links (6c):** the decision page route by `uid` with an optional branch, how the web app gets its own address for prompts, and how the CLI prints a decision without one.
-23. **Grooming (5g):** the shape of the "Groomed" section in the issue body, and how the Tickets page reads its map parts.
+23. **Grooming (5g):** where the result sits in the issue body, and how the Tickets page reads its map parts. Later: how Linear statuses and labels show on the Tickets page.
