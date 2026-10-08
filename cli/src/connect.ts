@@ -9,7 +9,7 @@ import { createInterface } from 'readline';
 import { loadMap } from '@appmap/core';
 import { NodeFSAdapter } from './fs-adapter.js';
 import { machineId, runChecks, type CheckResult, type Runner } from './local-checks.js';
-import { DEFAULT_HARNESS, HARNESS_ID, repoName, sendUsage, usageTarget, USAGE_KINDS, type UsageEvent } from './usage.js';
+import { COUNTS, DEFAULT_HARNESS, HARNESS_ID, repoName, sendUsage, usageTarget, USAGE_KINDS, type UsageEvent } from './usage.js';
 import { VERSION } from './version.js';
 
 // `map connect`: the local companion (spec 5j, docs/design/MAP_CONNECT.md). Optional. It binds to 127.0.0.1, accepts
@@ -161,7 +161,7 @@ export async function startCompanion(o: ConnectOptions): Promise<Companion> {
         const place = typeof e?.repo === 'string' ? { repo: e.repo } : typeof e?.folder === 'string' ? { folder: e.folder } : null;
         if (!USAGE_KINDS.includes(e?.kind) || !place || typeof e?.session !== 'string') return json(res, 400, { error: 'Bad event.' });
         const harness = typeof e.harness === 'string' && HARNESS_ID.test(e.harness) ? e.harness : DEFAULT_HARNESS;
-        const event: UsageEvent = { kind: e.kind, ...place, session: e.session, at: String(e.at), harness, ...(Number.isSafeInteger(e.ticket) && { ticket: e.ticket }), ...(Number.isSafeInteger(e.tokens) && { tokens: e.tokens }), ...(Number.isSafeInteger(e.ms) && { ms: e.ms }) };
+        const event: UsageEvent = { kind: e.kind, ...place, session: e.session, at: String(e.at), harness, ...Object.fromEntries(COUNTS.filter((k) => Number.isSafeInteger(e[k])).map((k) => [k, e[k]])) };
         pending.push(event);
         if (pending.length > 1000) pending.shift();
         const target = usageTarget();
