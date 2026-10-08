@@ -12,6 +12,11 @@ question:
     no-rule: No rule. The home lists features that are in no flow under "Not in a flow".
 scope: feature:map-validate
 raised_in: https://github.com/atralice/appmap/pull/145
+answer:
+  value: flow-or-internal
+  by: antonio
+  at: "2026-10-08"
+  recorded_by: claude
 proposed:
   value: flow-or-internal
   by: claude

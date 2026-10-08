@@ -146,7 +146,7 @@ Phase 1 work that isn't done yet continues in parallel. The manual environment r
 What the onboarding skill does:
 
 1. **Draft.** It reads the repo and drafts flows, features and zones with pointers.
-2. **Validate.** It checks that every pointer resolves, every feature is a step of at least one flow or is marked internal (D-145-4, open), and that features are either present in the code or deprecated (being phased out, and hidden). Validate also checks for drift: a feature whose files no longer exist is an error. Code that no feature points to is shown as "not mapped yet," which is a normal gap and not an error.
+2. **Validate.** It checks that every pointer resolves, every feature is a step of at least one flow or is marked internal (D-145-4), and that features are either present in the code or deprecated (being phased out, and hidden). Validate also checks for drift: a feature whose files no longer exist is an error. Code that no feature points to is shown as "not mapped yet," which is a normal gap and not an error.
 3. **Checked versus guessed.** It lists what it verified in code and what it assumed (an idea from a kloss_xyz post). Guesses about the map's structure (is this one feature or two, where does X start, which flow does this feature belong to) become a short list of questions the developer answers or snoozes in the session.
 4. **First round of control** (5b).
 5. **Config block.** It adds a short marked block to `AGENTS.md` or `CLAUDE.md` that points agents to the map, the critical marks, the tooling catalog and the proof loop. It never commits or pushes.
@@ -811,7 +811,7 @@ Resolved on 2026-10-05:
 - **Dogfood:** AppMap on itself. Every exit test runs on AppMap. Bloc is tested later, when the product is stable enough (section 4)
 
 Resolved on 2026-10-07, refined on 2026-10-08 (PR #145):
-- **Flows first:** the repo home shows flows (what users can do, in user words). Features, zones and surfaces are one click deeper. Every feature is a step of at least one flow, or is marked internal (5a, proposal D-145-4).
+- **Flows first:** the repo home shows flows (what users can do, in user words). Features, zones and surfaces are one click deeper. Every feature is a step of at least one flow, or is marked internal (5a, D-145-4).
 - **Decisions stay as they are:** agents record only critical calls as proposals (D-14). About three proposals for each PR is fine. No auto-accepted entries (D-145-3).
 - **Decision links:** every decision named in a prompt, a PR or a page is a link to its page in AppMap. The prompt carries AppMap's address (6c, D-145-2).
 - **Grooming:** a grooming prompt scopes a ticket. The developer's agent writes the result into the ticket (5g).
