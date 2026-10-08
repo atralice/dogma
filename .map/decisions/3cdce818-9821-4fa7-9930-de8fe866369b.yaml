@@ -1,0 +1,46 @@
+uid: 3cdce818-9821-4fa7-9930-de8fe866369b
+id: D-145-4
+title: Features that are not in a flow
+question:
+  type: choice
+  instructions: >-
+    The repo home will show flows first. Some features are not a step of a user flow, for example database,
+    local-preview and component-gallery. What does map validate require of each feature?
+  criteria:
+    flow-or-internal: Each feature is a step of at least one flow, or has internal true. The home lists internal features under "Behind the scenes".
+    one-flow: Each feature is a step of exactly one flow.
+    no-rule: No rule. The home lists features that are in no flow under "Not in a flow".
+scope: feature:map-validate
+raised_in: https://github.com/atralice/appmap/pull/145
+answer:
+  value: flow-or-internal
+  by: antonio
+  at: "2026-10-08"
+  recorded_by: claude
+follow_up: https://github.com/atralice/appmap/issues/148
+proposed:
+  value: flow-or-internal
+  by: claude
+  at: "2026-10-08"
+  why: >-
+    D-38 lets a feature be a step of more than one flow, so one-flow goes against it. A rule makes the onboarding agent
+    put each feature in a flow, and internal tells a person that the feature is not something a user does.
+options:
+  flow-or-internal:
+    gain: Each user-facing feature is in a flow, and the home shows all features.
+    cost: A new optional field internal, and a new error in map validate.
+    when: Pick it when the flow view must cover the whole app.
+    example: database gets internal true. sign-in is a step of Onboarding.
+    reverse: { cost: easy, why: "Remove the check. The field can stay." }
+  one-flow:
+    gain: Each feature has one home.
+    cost: Goes against D-38. Shared features like sign-in must pick one flow.
+    when: Pick it when flows never share steps.
+    example: sign-in is in Onboarding only, not in Answer decisions.
+    reverse: { cost: some-work, why: "Flows that lost a shared step must get it back." }
+  no-rule:
+    gain: No schema change.
+    cost: Features can fall out of the flow view, and nothing warns.
+    when: Pick it when flows are a summary, not a full index.
+    example: theme-toggle is in no flow and shows under "Not in a flow".
+    reverse: { cost: easy, why: "Add the check later." }

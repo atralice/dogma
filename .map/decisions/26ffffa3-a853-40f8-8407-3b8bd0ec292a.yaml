@@ -1,0 +1,43 @@
+uid: 26ffffa3-a853-40f8-8407-3b8bd0ec292a
+id: D-145-3
+title: Calls that are not critical
+question:
+  type: choice
+  instructions: >-
+    An agent makes many calls during work. D-14 says that agents record only critical calls as proposals. The first
+    version of the spec in pull request 145 added auto-accepted entries: non-critical calls written in the decision log,
+    which do not block the merge. Where do non-critical calls go?
+  criteria:
+    pr-description: In the pull request description only. The decision log has only critical calls (D-14). This is the rule today.
+    auto-accepted: In the decision log as auto-accepted entries, which do not block the merge.
+scope: global
+raised_in: https://github.com/atralice/appmap/pull/145
+answer:
+  value: pr-description
+  by: antonio
+  at: "2026-10-08"
+  recorded_by: claude
+  why: About three decisions for each pull request is not bad. Keep it this way for now.
+proposed:
+  value: pr-description
+  by: claude
+  at: "2026-10-08"
+  why: D-14 and the ticket prompt already keep non-critical calls out of the log. The log has one to three proposals for each ticket.
+refused:
+  - value: auto-accepted
+    by: antonio
+    at: "2026-10-08"
+    why: About three decisions for each pull request is not bad. Keep it this way for now.
+options:
+  pr-description:
+    gain: The decision log stays short, and each entry is a call that a person owns.
+    cost: A non-critical call is only in the pull request, not in the map.
+    when: Pick it when the log must stay readable for the stakeholder.
+    example: The agent picks a sort order for a list and writes it in the pull request. It records no decision.
+    reverse: { cost: some-work, why: "Add an entry type, a filter in the gate, and a rule in the prompt." }
+  auto-accepted:
+    gain: Every call is in the map, and a person can reverse it later.
+    cost: Many entries for each pull request. A new entry type, and the gate must skip it.
+    when: Pick it when a team must audit each call of an agent.
+    example: The agent records "sort the list by date" as an auto-accepted entry.
+    reverse: { cost: some-work, why: "Remove the entries and the entry type." }
