@@ -75,3 +75,24 @@ jobs:
           name: e2e-screenshots
           path: web/.e2e/
           if-no-files-found: ignore
+
+  # The merge gate (spec 5b, D-39): on every push to a pull request, a job of its own, so the build and the tests still
+  # run. It is red while a decision has `proposed` and no `answer`, and while a pull request changes a part that the
+  # stakeholder decides and has no decision that she answered (D-96-2). Main does not require it: the developer reads
+  # it and decides the merge. The checkout of a pull request is the merge commit, so its first parent is the base branch:
+  # `--base HEAD^1` reads her parts from the base map and the changes from git. No token needed.
+  open-proposals:
+    name: Open proposals
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      # The committed bundle needs no install. Client repos run `npx -y github:atralice/appmap gate` (D-7).
+      - name: Every proposal has an answer, and changes in the stakeholder's parts have her decisions
+        run: node cli/bin/map.mjs gate ${{ github.event_name == 'pull_request' && '--base HEAD^1' || '' }}
