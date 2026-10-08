@@ -57,8 +57,8 @@ test('invites - a rebuild ends every invited session: people are invited again (
   assert.equal(await isInvitedPersonActive(db, { ...fresh, since: undefined as unknown as string }), false);
 });
 
-test('invites - an invited person opens only the invited repo, only the overseer view, and a private repo stays closed (D-29)', () => {
-  const ok = { appMode: true, sameRepo: true, active: true, inInstallation: true, isPublic: true, owner: 'atralice', repo: 'appmap', path: '/r/atralice/appmap/overseer' };
+test('invites - an invited person opens only the invited repo, only the overseer view, also when the repo is private (D-93-1)', () => {
+  const ok = { appMode: true, sameRepo: true, active: true, inInstallation: true, owner: 'atralice', repo: 'appmap', path: '/r/atralice/appmap/overseer' };
   assert.deepEqual(invitedAccess(ok), { kind: 'open' });
   assert.deepEqual(invitedAccess({ ...ok, path: '/r/atralice/appmap/overseer?x=1' }), { kind: 'open' });
   assert.deepEqual(invitedAccess({ ...ok, path: '/r/atralice/appmap' }), { kind: 'redirect', to: '/r/atralice/appmap/overseer' });
@@ -72,7 +72,6 @@ test('invites - an invited person opens only the invited repo, only the overseer
   assert.deepEqual(invitedAccess({ ...ok, action: true }), { kind: 'not-found' });
   assert.deepEqual(invitedAccess({ ...ok, action: true, path: '/' }), { kind: 'not-found' });
   assert.deepEqual(invitedAccess({ ...ok, action: true, actionAllowed: true }), { kind: 'open' });
-  assert.deepEqual(invitedAccess({ ...ok, isPublic: false }), { kind: 'private' });
   assert.ok(isInvitedRepo({ repo: 'atralice/appmap' }, 'Atralice', 'AppMap'));
   assert.ok(!isInvitedRepo({ repo: 'atralice/appmap' }, 'atralice', 'other'));
 });

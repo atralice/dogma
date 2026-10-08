@@ -84,21 +84,19 @@ export type InvitedAccess =
   | { kind: 'not-found' }
   /** The invited person row is gone (a rebuild, or removed): sign in again with a new invitation. */
   | { kind: 'signed-out' }
-  /** A private repo: D-29 lets only the people who can read it on GitHub open it. D-93-1 asks whether an invitation also does. */
-  | { kind: 'private' }
   /** An invited person sees only the overseer view (spec 7): no code, diffs or file paths. */
   | { kind: 'redirect'; to: string };
 
 /**
  * What an invited person gets when they open `path` in `owner/repo`. `action`: the request runs a server action. The path
  * of an action is only where it was posted, not what it does, so an invited person runs only the actions that allow it
- * (`actionAllowed`: answering a decision, sending control changes). Any other action is refused.
+ * (`actionAllowed`: answering a decision, sending control changes). Any other action is refused. A private repo opens too
+ * (D-93-1).
  */
-export function invitedAccess(a: { appMode: boolean; sameRepo: boolean; active: boolean; inInstallation: boolean; isPublic: boolean; owner: string; repo: string; path: string; action?: boolean; actionAllowed?: boolean }): InvitedAccess {
+export function invitedAccess(a: { appMode: boolean; sameRepo: boolean; active: boolean; inInstallation: boolean; owner: string; repo: string; path: string; action?: boolean; actionAllowed?: boolean }): InvitedAccess {
   if (!a.appMode || !a.sameRepo || !a.inInstallation) return { kind: 'not-found' };
   if (!a.active) return { kind: 'signed-out' };
   if (a.action && !a.actionAllowed) return { kind: 'not-found' };
-  if (!a.isPublic) return { kind: 'private' };
   const overseer = `/r/${a.owner}/${a.repo}/overseer`;
   return a.path === overseer || a.path.startsWith(`${overseer}/`) || a.path.startsWith(`${overseer}?`) ? { kind: 'open' } : { kind: 'redirect', to: overseer };
 }
