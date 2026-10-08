@@ -146,7 +146,7 @@ Phase 1 work that isn't done yet continues in parallel. The manual environment r
 What the onboarding skill does:
 
 1. **Draft.** It reads the repo and drafts flows, features and zones with pointers.
-2. **Validate.** It checks that every pointer resolves, every feature is a step of at least one flow or is marked internal, and that features are either present in the code or deprecated (being phased out, and hidden). Validate also checks for drift: a feature whose files no longer exist is an error. Code that no feature points to is shown as "not mapped yet," which is a normal gap and not an error.
+2. **Validate.** It checks that every pointer resolves, every feature is a step of at least one flow or is marked internal (D-145-4, open), and that features are either present in the code or deprecated (being phased out, and hidden). Validate also checks for drift: a feature whose files no longer exist is an error. Code that no feature points to is shown as "not mapped yet," which is a normal gap and not an error.
 3. **Checked versus guessed.** It lists what it verified in code and what it assumed (an idea from a kloss_xyz post). Guesses about the map's structure (is this one feature or two, where does X start, which flow does this feature belong to) become a short list of questions the developer answers or snoozes in the session.
 4. **First round of control** (5b).
 5. **Config block.** It adds a short marked block to `AGENTS.md` or `CLAUDE.md` that points agents to the map, the critical marks, the tooling catalog and the proof loop. It never commits or pushes.

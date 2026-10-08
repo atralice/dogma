@@ -17,7 +17,6 @@ answer:
   by: antonio
   at: "2026-10-08"
   recorded_by: claude
-  why: Stacked pull requests were hard to manage.
 proposed:
   value: one-branch
   by: claude
