@@ -29,7 +29,7 @@ export default async function RepoPage({ params }: { params: Promise<{ owner: st
   const { token: user } = await requireUser();
   const waiting = withTimeout(loadWaitingStrip(owner, repo, map, user?.login), 8000, null);
   const inbox = loadBranchInbox(owner, repo);
-  const dashboard = withTimeout(loadDashboard(owner, repo, token, map, user?.login, inbox, waiting), 10000, null);
+  const dashboard = withTimeout(loadDashboard(owner, repo, token, map, user, inbox, waiting), 10000, null);
 
   return (
     <div>

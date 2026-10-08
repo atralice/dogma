@@ -14,6 +14,7 @@ import { importedNames } from '@/lib/db/secret-names';
 import { namesDrift } from '@/lib/env-drift';
 import { lastLocalChecks, type LastCheck } from '@/lib/db/local-checks';
 import { saveChecks } from '@/lib/check-actions';
+import { inviteStakeholder } from '@/lib/invite-actions';
 
 export default async function ControlPage({ params }: { params: Promise<{ owner: string; repo: string }> }) {
   const { owner, repo } = await params;
@@ -33,7 +34,7 @@ export default async function ControlPage({ params }: { params: Promise<{ owner:
   return (
     <div>
       <RepoHeader owner={owner} repo={repo} config={map.config} branch={branchView} />
-      <ControlView owner={owner} repo={repo} control={buildControlView(map)} actor={actor} today={new Date().toISOString().slice(0, 10)} names={await loadNames(owner, repo, map.requirements ?? [])} importNames={importActionsNames} localChecks={await loadChecks(owner, repo)} saveChecks={saveChecks} />
+      <ControlView owner={owner} repo={repo} control={buildControlView(map)} actor={actor} today={new Date().toISOString().slice(0, 10)} names={await loadNames(owner, repo, map.requirements ?? [])} importNames={importActionsNames} localChecks={await loadChecks(owner, repo)} saveChecks={saveChecks} invite={person && person.id === map.control.developer ? inviteStakeholder : undefined} />
     </div>
   );
 }

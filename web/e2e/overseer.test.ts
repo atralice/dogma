@@ -37,3 +37,20 @@ test('Overseer: needs you, decisions, every part and zone with who decides, alwa
   assert.doesNotMatch(text, /packages\/core\/src|web\/src\/|cli\/src|\*\*/);
   await page.screenshot({ path: join(outDir, 'overseer.png'), fullPage: true });
 });
+
+test('Overseer: the stakeholder takes a zone back, marks a part critical and adds an always-ask item, then sends them', async () => {
+  await page.goto(`${preview.base}/r/${preview.owner}/${preview.repo}/overseer/`, { waitUntil: 'networkidle' });
+  await page.getByRole('button', { name: 'Take back: Documentation' }).click();
+  await page.getByRole('button', { name: 'Mark critical: Theme Toggle' }).click();
+  await page.getByRole('textbox', { name: 'New always-ask item' }).fill('The change sends an email to a client.');
+  await page.getByRole('button', { name: 'Add', exact: true }).click();
+  const queued = await page.locator('ul[aria-label="Your changes to send"]').innerText();
+  assert.match(queued, /Take back Documentation/);
+  assert.match(queued, /Mark Theme Toggle critical, the developer decides/);
+  assert.match(queued, /Always ask: "The change sends an email to a client\."/);
+  // The defaults have no remove button: nobody can remove them.
+  assert.equal(await page.locator('ul[aria-label="Always ask"] button').count(), 0);
+  await page.screenshot({ path: join(outDir, 'overseer-changes.png'), fullPage: false });
+  await page.getByRole('button', { name: 'Send to the developer' }).click();
+  await page.getByText('The local preview cannot send changes.').waitFor();
+});

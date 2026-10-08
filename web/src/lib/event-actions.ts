@@ -1,6 +1,6 @@
 'use server';
 
-import { requireRepoToken, requireUser } from './auth';
+import { requireGitHubRepoToken as requireRepoToken, requireUser } from './auth';
 import { tryDb } from './db/client';
 import { repoId } from './db/db';
 import { checkPick, recordStepIn, recordTicketPick } from './db/appmap-events';
