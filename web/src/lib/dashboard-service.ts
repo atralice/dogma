@@ -11,6 +11,7 @@ import { buildNeedsYou, buildWhatChanged, changeTextQuery, parseChangeTexts, typ
 import type { BranchDecisions } from './branch-inbox';
 import type { WaitingStripView } from './waiting';
 import { signedInPerson, visitorKey, type SessionIdentity } from './signed-in-person';
+import { loadControlRequests } from './control-requests-service';
 
 export interface DashboardView {
   needsYou: NeedsYou;
@@ -60,13 +61,15 @@ export async function loadDashboard(
   waiting: Promise<WaitingStripView | null>,
 ): Promise<DashboardView> {
   const personId = signedInPerson(map, who)?.id;
-  const [branches, strip, changed] = await Promise.all([
+  const isDeveloper = !!personId && personId === map.control.developer;
+  const [branches, strip, changed, control] = await Promise.all([
     inbox,
     waiting,
     whatChanged(owner, repo, repoToken, map, visitorKey(who)).catch((error) => {
       console.warn(`What changed in ${owner}/${repo}: ${(error as Error).message}`);
       return null;
     }),
+    isDeveloper ? loadControlRequests(owner, repo) : null,
   ]);
-  return { needsYou: buildNeedsYou(personId, branches, buildDecisionsView(map).all, strip?.items ?? [], map.control.developer), whatChanged: changed };
+  return { needsYou: buildNeedsYou(personId, branches, buildDecisionsView(map).all, strip?.items ?? [], map.control.developer, control ?? []), whatChanged: changed };
 }

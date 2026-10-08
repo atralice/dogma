@@ -96,9 +96,9 @@ test('overseer - no code, diffs or file paths anywhere in the view', async () =>
 });
 
 test('overseer - Needs you for her leaves out pull request reviews and hand-offs to an agent', () => {
-  const n = { count: 4, branches: [], main: [{}, {}] as any, reviews: [{}] as any, handoffs: [{}] as any } as NeedsYou;
+  const n = { count: 5, branches: [], main: [{}, {}] as any, reviews: [{}] as any, handoffs: [{}] as any, controlRequests: [{}] as any } as NeedsYou;
   const plain = stakeholderNeedsYou(n);
-  assert.deepEqual([plain.count, plain.reviews.length, plain.handoffs.length, plain.main.length], [2, 0, 0, 2]);
+  assert.deepEqual([plain.count, plain.reviews.length, plain.handoffs.length, plain.controlRequests.length, plain.main.length], [2, 0, 0, 0, 2]);
 });
 
 test('overseer - the stakeholder and the developer can open it; an agent or a stranger cannot', async () => {

@@ -6,6 +6,8 @@ import type { AreaRow, OverseerView as OverseerViewType } from '@/lib/overseer';
 import type { DashboardView } from '@/lib/dashboard-service';
 import { Dashboard } from '../Dashboard';
 import type { AnswerAction } from '../BranchAnswer';
+import type { ControlEdit, ControlRequest } from '@/lib/control-requests';
+import { AddAlwaysAsk, AreaActions, useControlEdits, YourChanges, type SendControl } from './ControlEdits';
 
 // The stakeholder's overseer view (spec 7): what waits on her and what changed, her decisions, every zone and part with
 // who controls it, and her always-ask items. Plain names only: no code, no diffs and no file paths.
@@ -19,11 +21,21 @@ interface Props {
   /** Null: no dashboard (the local preview). */
   dashboard: Promise<DashboardView | null> | null;
   answer?: AnswerAction;
+  /** Set for the stakeholder: send her control changes (#95). */
+  send?: SendControl;
+  /** What she sent that waits for the developer's agent. Null: unknown (no GitHub App). */
+  pending?: ControlRequest[] | null;
 }
 
-function Controller({ row }: { row: AreaRow }) {
+interface Editing {
+  edits: ControlEdit[];
+  queue: (e: ControlEdit) => void;
+}
+
+function Controller({ row, editing }: { row: AreaRow; editing?: Editing }) {
   return (
     <span style={{ display: 'inline-flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+      {editing && <AreaActions row={row} queue={editing.queue} queued={editing.edits.find((e) => e.type === 'mark' && e.key === row.subject)} />}
       {row.critical ? <CriticalMark /> : <Text variant="small" tone="faint">Not critical</Text>}
       <Tag tone={row.decides === 'off-limits' ? 'crit' : row.hers ? 'accent' : 'neutral'}>
         {row.decides === 'off-limits' ? row.controller : `${row.controller} decides`}
@@ -32,17 +44,19 @@ function Controller({ row }: { row: AreaRow }) {
   );
 }
 
-function AreaList({ label, rows }: { label: string; rows: AreaRow[] }) {
+function AreaList({ label, rows, editing }: { label: string; rows: AreaRow[]; editing?: Editing }) {
   return (
     <List aria-label={label}>
       {rows.map((r) => (
-        <ListItem key={r.subject} title={r.title} sub={r.marked} meta={<Controller row={r} />} />
+        <ListItem key={r.subject} title={r.title} sub={r.marked} meta={<Controller row={r} editing={editing} />} />
       ))}
     </List>
   );
 }
 
-export default function OverseerView({ owner, repo, view, isStakeholder, dashboard, answer }: Props) {
+export default function OverseerView({ owner, repo, view, isStakeholder, dashboard, answer, send, pending = null }: Props) {
+  const { edits, queue, remove, clear } = useControlEdits();
+  const editing = isStakeholder && send ? { edits, queue } : undefined;
   const her = view.stakeholder?.name;
   const yours = isStakeholder ? 'Your' : her ? `${her}'s` : "The stakeholder's";
   const kept = [...view.zones, ...view.surfaces, ...view.surfaces.flatMap((s) => s.features)].filter((r) => r.hers).length;
@@ -103,14 +117,14 @@ export default function OverseerView({ owner, repo, view, isStakeholder, dashboa
                 <section key={s.subject} aria-label={s.title}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', gap: '12px', alignItems: 'center', marginBottom: '6px', flexWrap: 'wrap' }}>
                     <Text variant="label" as="h3">{s.title}</Text>
-                    <Controller row={s} />
+                    <Controller row={s} editing={editing} />
                   </div>
-                  <AreaList label={`Parts of ${s.title}`} rows={s.features} />
+                  <AreaList label={`Parts of ${s.title}`} rows={s.features} editing={editing} />
                 </section>
               ))}
               <section aria-label="Zones">
                 <Text variant="label" as="h3" style={{ marginBottom: '6px' }}>Zones</Text>
-                <AreaList label="Zones" rows={view.zones} />
+                <AreaList label="Zones" rows={view.zones} editing={editing} />
               </section>
             </div>
           </PanelBody>
@@ -126,10 +140,20 @@ export default function OverseerView({ owner, repo, view, isStakeholder, dashboa
               {view.alwaysAsk.map((i) => (
                 <ListItem key={i.id} title={i.text} sub={i.added && `Added ${i.added}`} meta={i.isDefault ? <Tag>default · cannot be removed</Tag> : <Tag tone="accent">{isStakeholder ? 'yours' : 'added'}</Tag>} />
               ))}
+              {edits.filter((e) => e.type === 'always-ask').map((e) => (
+                <ListItem key={`queued:${e.text}`} title={e.text} meta={<Text variant="small" tone="accent">queued</Text>} />
+              ))}
             </List>
+            {editing && <AddAlwaysAsk queue={queue} />}
           </PanelBody>
         </Panel>
       </div>
+      {editing && send && (
+        // In view while she scrolls through the parts: the queue and the Send button.
+        <div style={{ position: 'sticky', bottom: 0, paddingTop: '16px' }}>
+          <YourChanges owner={owner} repo={repo} edits={edits} remove={remove} clear={clear} send={send} pending={pending} />
+        </div>
+      )}
     </main>
   );
 }

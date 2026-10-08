@@ -44,6 +44,16 @@ function NeedsYou({ owner, repo, view, answer, plain }: { owner: string; repo: s
               <div style={{ marginTop: '6px' }}><SendToAgent repo={`${owner}/${repo}`} prompt={h.prompt} /></div>
             </section>
           ))}
+          {view.controlRequests.map((c) => (
+            <section key={`control-${c.issue}`} aria-label={`Control changes in #${c.issue}`}>
+              <Text variant="label" as="p" style={{ marginBottom: '6px' }}>
+                Send to your agent · <a href={c.url} target="_blank" rel="noreferrer" style={link}>#{c.issue}</a> · control changes
+              </Text>
+              <Text as="p">{c.title}</Text>
+              <Text variant="small" tone="faint" as="p">Sent in AppMap {age(c.at)} ago. Agents follow it when its pull request merges.</Text>
+              <div style={{ marginTop: '6px' }}><SendToAgent repo={`${owner}/${repo}`} prompt={c.prompt} /></div>
+            </section>
+          ))}
           {view.branches.map((g) => (
             <section key={g.pr} aria-label={`Decisions on #${g.pr}`}>
               {plain ? (
