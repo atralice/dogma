@@ -1,6 +1,6 @@
 'use server';
 
-import { requireRepoToken } from './auth';
+import { requireGitHubRepoToken as requireRepoToken } from './auth';
 import { loadMapFromGitHub } from './map-service';
 import { tryDb } from './db/client';
 import { repoId } from './db/db';

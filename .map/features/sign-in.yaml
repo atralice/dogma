@@ -1,8 +1,15 @@
 id: sign-in
 surface: mission-control
 title: Sign In
-what: Signs you in with GitHub. Any GitHub account can sign in. You see only the repositories that you can read on GitHub.
-reach: Open the web app and select Sign in with GitHub.
-entry: [web/src/lib/auth.ts, web/src/app/auth/signin]
+what: Signs you in with GitHub. Any GitHub account can sign in. You see only the repositories that you can read on GitHub. A stakeholder with no GitHub account signs in with a one-time invitation link from the developer. The developer makes the link on the Control page. The link works once, for 7 days. The invited person opens only the repository of the invitation, and only its Overseer view. D-93-1 lets an invited person open a private repository too. Until ticket 139 is done, the code keeps a private repository closed to an invited person. The database keeps the invited person and a hash of the link, never the link or an email address. A rebuild ends these sessions, and the developer invites the person again.
+reach: Open the web app and select Sign in with GitHub. Or open an invitation link and select Accept the invitation and sign in.
+entry:
+  - web/src/lib/auth.ts
+  - web/src/app/auth/signin
+  - web/src/app/auth/waiting
+  - web/src/lib/invites.ts
+  - web/src/lib/invite-actions.ts
+  - 'web/src/app/r/[owner]/[repo]/control/InviteStakeholder.tsx'
 zones: [web]
+audiences: [developer, stakeholder]
 owners: [antonio]
