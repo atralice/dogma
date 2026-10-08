@@ -403,7 +403,7 @@ Each project defines its own agent rules and prompt templates. They replace the 
 
 **Learning from outcomes (later).** Once measurement (5h) has enough data on rework, step-ins and first-pass rate, AppMap can suggest a change to a template, and a human accepts it. Not now: the data isn't there yet.
 
-**Where they live.** Open: proposal D-145-5. The templates stay in AppMap's code for now, and the project's workflow (above) adds its rules on top. They're never stored in Postgres.
+**Where they live** (D-145-5, Antonio's decision, 2026-10-08). In files in each project's repo, versioned with its code and changed through review. AppMap reads them. They're never stored in Postgres. How a project starts from AppMap's default templates, and how it gets later changes to them, is architect's call (section 14).
 
 **How they're built and shipped.** Workflows are built interactively in Antonio's skill library project and shipped as skills through the AppMap plugin (5k). Plain files in the repo still work without the plugin.
 
@@ -440,7 +440,7 @@ Product requirements only. Architect is designing it (section 14).
 8. With the companion, a click on "Hand to an agent" puts the prompt into the developer's agent tool (the developer presses Enter to run it), and Check all runs locally and shows its result on the Control page with no values.
 9. Names import from GitHub Actions, with drift shown.
 10. No secret value appears in the database, events or logs.
-11. AppMap defines its own agent workflow and prompt templates: single ticket, batch build, involved mode, after review, and grooming. AppMap's prompts point to the project's workflow.
+11. AppMap defines its own agent workflow and prompt templates: single ticket, batch build, involved mode, after review, and grooming. The templates are files in AppMap's own repo, and AppMap builds its prompts from them.
 12. The batch build prompt builds several tickets on one branch with one PR, commits grouped by ticket, and one "Closes #N" for each ticket. Each ticket on the Tickets page shows that PR.
 13. Every prompt is editable before Copy or Hand to an agent.
 14. Every decision that a prompt, a PR description or an AppMap page names is a link to its page in AppMap (6c).
@@ -816,7 +816,7 @@ Resolved on 2026-10-07, refined on 2026-10-08 (PR #145):
 - **Decision links:** every decision named in a prompt, a PR or a page is a link to its page in AppMap. The prompt carries AppMap's address (6c, D-145-2).
 - **Grooming:** a grooming prompt scopes a ticket. The developer's agent writes the result into the ticket (5g).
 - **Batch build:** one branch and one PR for several tickets, commits grouped by ticket. Replaces stacked PRs (5k2, D-145-1).
-- **Refine before handoff:** every prompt is editable before it goes to the agent (5k2). Where templates live is open (D-145-5).
+- **Refine before handoff:** every prompt is editable before it goes to the agent (5k2). Templates live in files in each repo (D-145-5).
 - **Deferred:** environments and ticket stages (5f), learning from outcomes (5k2).
 
 **Remaining:**
@@ -847,6 +847,6 @@ Resolved on 2026-10-07, refined on 2026-10-08 (PR #145):
 18. **Control hook migration (5b):** ASK records a proposal and the agent continues, except on `important` tickets. Update the hook, `map check` output and AGENTS.md.
 19. **Decision ids (6c):** accept `D-{ticket}-{n}` and `raised_in` in validation, the duplicate check and `map decisions` sorting.
 20. **Usage breakdown (5h):** the usage event needs model, harness and kind-of-work fields, and the database table that holds usage needs the same columns.
-21. **Per-project workflows (5k2):** where the workflow lives in the repo (inside `.map/` or a separate directory), and how AppMap's prompt points agents to it before they start work.
+21. **Per-project workflows (5k2):** where the workflow and the template files live in the repo (inside `.map/` or a separate directory), their format and validation, how AppMap reads them, how a project gets AppMap's default templates and later changes to them, and how AppMap's prompt points agents to the workflow before they start work.
 22. **Decision links (6c):** the decision page route by `uid` with an optional branch, how the web app gets its own address for prompts, and how the CLI prints a decision without one.
 23. **Grooming (5g):** where the result sits in the issue body, and how the Tickets page reads its map parts. Later: how Linear statuses and labels show on the Tickets page.

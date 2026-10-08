@@ -11,6 +11,11 @@ question:
     repo-files: In files in the repo of each project, versioned with its code. AppMap reads them.
 scope: feature:ticket-prompt
 raised_in: https://github.com/atralice/appmap/pull/145
+answer:
+  value: repo-files
+  by: antonio
+  at: "2026-10-08"
+  recorded_by: claude
 proposed:
   value: appmap-code
   by: claude
