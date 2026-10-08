@@ -48,6 +48,8 @@ export class FakeGitHub implements GitHubReader {
       maps?: Record<string, AppMap>;
       actions?: ProviderName[];
       firstCommits?: Record<number, string>;
+      /** The commits of each pull request, by sha. */
+      prCommits?: Record<number, string[]>;
     } = {},
   ) {}
   async repos() {
@@ -62,8 +64,9 @@ export class FakeGitHub implements GitHubReader {
   async pullFiles(_: string, n: number) {
     return this.data.files?.[n] ?? [];
   }
-  async pullFirstCommitAt(_: string, n: number) {
-    return this.data.firstCommits?.[n] ?? null;
+  async pullCommits(_: string, n: number) {
+    const first = this.data.firstCommits?.[n];
+    return [...(first ? [{ sha: `first${n}`, at: first }] : []), ...(this.data.prCommits?.[n] ?? []).map((sha) => ({ sha, at: null }))];
   }
   async pullReviews(_: string, n: number) {
     return this.data.reviews?.[n] ?? [];

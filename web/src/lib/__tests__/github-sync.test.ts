@@ -89,6 +89,24 @@ test('sync - only finished work is indexed: a closed PR and pushes to main; a co
   assert.equal((await db.query('SELECT count(*)::int AS n FROM appmap.events')).rows[0].n, 3);
 });
 
+test('sync - a merged pull request links its commits, whichever webhook comes first (#150)', async () => {
+  // GitHub does not know yet which pull request brought b1 and m7: the push alone would mark them "no proof attached".
+  const pr7 = pull(7, { merged_at: '2026-10-07T12:00:00Z', closed_at: '2026-10-07T12:00:00Z', merge_commit_sha: 'm7', body: PROOF_START });
+  const commits = [
+    { sha: 'b1', at: '2026-10-07T10:00:00Z', author: 'atralice', files: ['web/src/lib/db/client.ts'] },
+    { sha: 'm7', at: '2026-10-07T12:00:00Z', author: 'atralice', files: ['web/src/lib/db/client.ts'] },
+  ];
+  const push = { ref: 'refs/heads/main', after: 'm7', commits: commits.map((c) => ({ id: c.sha, timestamp: c.at, author: { username: c.author }, modified: c.files })) };
+  const closed = { action: 'closed', pull_request: pr7 };
+  for (const order of [['push', 'pull_request'], ['pull_request', 'push']]) {
+    const db = await testDb();
+    const gh = new FakeGitHub({ pulls: [pr7], files: { 7: ['web/src/lib/db/client.ts'] }, commits, prCommits: { 7: ['b1'] } });
+    for (const event of order) await handleWebhook(db, gh, event, `${event}-7`, { repository, ...(event === 'push' ? push : closed) });
+    const changes = await changesSince(db, await repoId(db, REPO), new Date('2026-10-01'));
+    assert.deepEqual(changes.map((c) => [c.kind, c.ref]), [['pr', '7']], order.join(' then '));
+  }
+});
+
 test('sync - in flight is derived live from open pull requests that touch the zones of a feature (D-3)', async () => {
   const open = await openPulls(github(), REPO);
   // #6 changes the Tickets page: the Ticket Prompt feature directly, and every feature in zone web through its zone.
