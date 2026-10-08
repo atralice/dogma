@@ -14,6 +14,8 @@ export interface GitHubPull {
   user: { login: string } | null;
   head: { ref: string; sha: string };
   base: { ref: string };
+  /** The commit that the merge put on the base branch: a merge commit, or the squashed or rebased commit. */
+  merge_commit_sha?: string | null;
 }
 
 /** One row of appmap.pull_requests: IDs, flags and times. The body is read for flags, then dropped. */

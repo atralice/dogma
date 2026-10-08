@@ -42,15 +42,34 @@ async function setSubjects(db: Db, table: 'pr_subjects' | 'commit_subjects', key
  */
 export async function indexPull(db: Db, github: GitHubReader, repo: { id: number; fullName: string }, p: GitHubPull): Promise<void> {
   await upsertPull(db, repo.id, pullRow(p, repo.fullName));
-  const [files, map, firstCommit, reviews] = await Promise.all([
+  const [files, map, commits, reviews] = await Promise.all([
     github.pullFiles(repo.fullName, p.number),
     github.mapAt(repo.fullName, p.head.sha),
-    github.pullFirstCommitAt(repo.fullName, p.number),
+    github.pullCommits(repo.fullName, p.number),
     github.pullReviews(repo.fullName, p.number),
   ]);
-  await db.query('UPDATE appmap.pull_requests SET first_commit_at = $3 WHERE repo_id = $1 AND number = $2', [repo.id, p.number, firstCommit]);
+  await db.query('UPDATE appmap.pull_requests SET first_commit_at = $3 WHERE repo_id = $1 AND number = $2', [repo.id, p.number, commits[0]?.at ?? null]);
+  if (p.merged_at) await linkCommits(db, repo.id, p.number, p.merged_at, [...commits, ...(p.merge_commit_sha ? [{ sha: p.merge_commit_sha, at: null }] : [])]);
   await setSubjects(db, 'pr_subjects', 'pr', repo.id, p.number, changeSubjects(map, files));
   for (const r of reviews) await indexReview(db, repo.id, p.number, r);
+}
+
+/**
+ * The commits that a merged pull request brought: its own commits and its merge commit. The push to the default branch
+ * and the "closed" webhook come in either order, and GitHub often does not yet know the pull request of a commit when
+ * the push comes. So the pull request links its commits itself, and they never show as "no proof attached". A commit
+ * of a squashed pull request never reaches the default branch: its row has a pull request, so no page shows it.
+ */
+async function linkCommits(db: Db, repo: number, pr: number, mergedAt: string, commits: ReadonlyArray<{ sha: string; at: string | null }>) {
+  if (!commits.length) return;
+  const shas = commits.map((c) => c.sha);
+  await db.query(
+    `INSERT INTO appmap.commits (repo_id, sha, at, pr)
+     SELECT $1, c.sha, COALESCE(c.at, $3::timestamptz), $2 FROM unnest($4::text[], $5::timestamptz[]) AS c(sha, at)
+     ON CONFLICT (repo_id, sha) DO UPDATE SET pr = EXCLUDED.pr`,
+    [repo, pr, mergedAt, shas, commits.map((c) => c.at)],
+  );
+  await db.query('DELETE FROM appmap.commit_subjects WHERE repo_id = $1 AND sha = ANY($2::text[])', [repo, shas]);
 }
 
 export interface CommitInfo {
@@ -73,12 +92,14 @@ export async function indexCommit(
   files?: readonly string[],
 ): Promise<void> {
   const pulls = await github.commitPulls(repo.fullName, c.sha);
-  const pr = pulls[0] ?? null;
-  await db.query(
+  // GitHub may not know the pull request yet: keep the one that the pull request linked (linkCommits).
+  const { rows } = await db.query<{ pr: number | null }>(
     `INSERT INTO appmap.commits (repo_id, sha, at, author, pr) VALUES ($1, $2, $3, $4, $5)
-     ON CONFLICT (repo_id, sha) DO UPDATE SET at = EXCLUDED.at, author = EXCLUDED.author, pr = EXCLUDED.pr`,
-    [repo.id, c.sha, c.at, c.author?.toLowerCase() ?? null, pr],
+     ON CONFLICT (repo_id, sha) DO UPDATE SET at = EXCLUDED.at, author = EXCLUDED.author, pr = COALESCE(EXCLUDED.pr, appmap.commits.pr)
+     RETURNING pr`,
+    [repo.id, c.sha, c.at, c.author?.toLowerCase() ?? null, pulls[0] ?? null],
   );
+  const pr = rows[0]?.pr ?? null;
   const subjects = pr === null ? changeSubjects(await map(), files ?? (await github.commitFiles(repo.fullName, c.sha))) : [];
   await setSubjects(db, 'commit_subjects', 'sha', repo.id, c.sha, subjects);
 }

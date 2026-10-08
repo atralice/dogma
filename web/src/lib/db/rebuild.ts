@@ -21,8 +21,8 @@ export interface GitHubReader {
   openPulls(fullName: string): Promise<GitHubPull[]>;
   /** The paths a pull request changes. */
   pullFiles(fullName: string, number: number): Promise<string[]>;
-  /** When the first commit of a pull request was made, or null. */
-  pullFirstCommitAt(fullName: string, number: number): Promise<string | null>;
+  /** The commits of a pull request, oldest first, with when each was made. */
+  pullCommits(fullName: string, number: number): Promise<Array<{ sha: string; at: string | null }>>;
   /** The reviews of a pull request. */
   pullReviews(fullName: string, number: number): Promise<ReviewInfo[]>;
   /** The map at a commit. */
