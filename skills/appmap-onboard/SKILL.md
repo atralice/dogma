@@ -253,17 +253,16 @@ If the developer uses Claude Code, do two more things:
 
 The hook starts to work in the next Claude Code session. It does not see edits made through shell commands.
 
-Add the merge gate, for every agent tool. Agents do not stop in a critical area: they record each call as a proposal, and the person who decides answers it before the merge. This CI check makes sure that no open proposal reaches the default branch. It runs when a person submits a review (approve, comment or request changes), not on every push. Write `.github/workflows/decisions-gate.yml`:
+Add the merge gate, for every agent tool. Agents do not stop in a critical area: they record each call as a proposal, and the person who decides answers it before the merge. This CI check shows each open proposal on its pull request. It runs on every push to a pull request, whatever files it changes. Write `.github/workflows/decisions-gate.yml`:
 
 ```yaml
 name: Decisions gate
 on:
-  pull_request_review:
-    types: [submitted]
+  pull_request:
   workflow_dispatch:
 jobs:
   open-proposals:
-    name: No open proposals
+    name: Open proposals
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -272,13 +271,14 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: npx -y github:atralice/appmap gate ${{ github.event_name == 'pull_request_review' && '--base HEAD^1' || '' }}
+      - run: npx -y github:atralice/appmap gate ${{ github.event_name == 'pull_request' && '--base HEAD^1' || '' }}
 ```
 
-On a review, the gate also checks the stakeholder's parts: a pull request that changes them must have a decision that she decides. Her answers are her approval.
+On a pull request, the gate also checks the stakeholder's parts: a pull request that changes them must have a decision that she decides. Her answers are her approval.
 
+- If the repo already has `.github/workflows/decisions-gate.yml` that runs on `pull_request_review` (an older AppMap setup), replace it with the file above. Then tell the developer to remove "No open proposals" from the required status checks of the default branch: `gh api -X DELETE repos/<owner>/<repo>/branches/<default branch>/protection/required_status_checks` removes all required checks, so check first that it is the only one. While that check stays required, each new commit waits for a review.
 - Run `map gate` now. If the map already has proposals with no answer, list them for the developer: the person who decides answers each one before the gate can pass.
-- Tell the developer: review the pull request after its last push (a comment review is enough, also from the author), then merge only when "No open proposals" passes. "Run workflow" is not enough: GitHub does not link a run started by hand to the pull request, so the required check stays missing. Make it a required check in the branch protection of the default branch: a new commit then waits for a review before it can merge.
+- Tell the developer: the check is red while a proposal waits for its answer. Merge when "Open proposals" passes. Do not make it a required check: the developer reads it and decides the merge.
 - A person merges every pull request. Do not turn on auto-merge, and tell the developer not to use it in this repo.
 
 ## Step 7. Connect Mission Control
