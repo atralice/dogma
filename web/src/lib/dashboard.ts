@@ -3,6 +3,7 @@ import type { ChangeRef } from './db/sync';
 import type { BranchDecisions } from './branch-inbox';
 import type { DecisionView } from './glance';
 import type { WaitingItem } from './waiting';
+import type { ControlRequest } from './control-requests';
 
 // The developer dashboard (spec 5h, 6c): Needs you and What changed, in the app only (no email, no Slack). Text comes
 // from GitHub when the page shows it: each pull request's plain summary from its description, written by the agent that
@@ -101,6 +102,8 @@ export interface NeedsYou {
   reviews: WaitingItem[];
   /** For the developer: answers given in AppMap that wait to go to the agent ("Agos answered D-43-1, send to your agent"). */
   handoffs: Handoff[];
+  /** For the developer: control changes that the stakeholder sent in AppMap, waiting to go to the agent (#95). */
+  controlRequests: ControlRequest[];
 }
 
 export interface Handoff {
@@ -118,6 +121,7 @@ export function buildNeedsYou(
   main: readonly DecisionView[],
   reviews: readonly WaitingItem[],
   developerId?: string,
+  controlRequests: readonly ControlRequest[] = [],
 ): NeedsYou {
   const mine = (d: DecisionView) => !!personId && d.assignee?.id === personId;
   // An answer that AppMap posted no longer waits on the person: it waits on the agent.
@@ -134,12 +138,14 @@ export function buildNeedsYou(
             : [],
         )
       : [];
+  const control = personId && personId === developerId ? [...controlRequests] : [];
   return {
-    count: branches.reduce((n, g) => n + g.decisions.length, 0) + onMain.length + prs.length + handoffs.length,
+    count: branches.reduce((n, g) => n + g.decisions.length, 0) + onMain.length + prs.length + handoffs.length + control.length,
     branches,
     main: onMain,
     reviews: prs,
     handoffs,
+    controlRequests: control,
   };
 }
 
@@ -164,8 +170,8 @@ export function parseChangeTexts(changes: readonly ChangeRef[], repository: Reco
 
 /**
  * Needs you for the stakeholder's overseer view (spec 7): only her decisions. Pull request reviews and hand-offs to an
- * agent are the developer's work, and they show code, so the view leaves them out.
+ * agent (answers and control changes) are the developer's work, and they show code, so the view leaves them out.
  */
 export function stakeholderNeedsYou(n: NeedsYou): NeedsYou {
-  return { ...n, reviews: [], handoffs: [], count: n.count - n.reviews.length - n.handoffs.length };
+  return { ...n, reviews: [], handoffs: [], controlRequests: [], count: n.count - n.reviews.length - n.handoffs.length - n.controlRequests.length };
 }

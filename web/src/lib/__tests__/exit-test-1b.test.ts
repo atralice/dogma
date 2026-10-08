@@ -85,15 +85,17 @@ test('exit test 1b - 2. Needs you: a branch proposal shows as a decision card, A
   assert.equal(dev.branches.length, 0);
   assert.deepEqual(dev.handoffs[0].lines, ['Antonio Tralice answered D-91-1']);
   assert.ok(dev.handoffs[0].prompt.includes('answer: { value: "show", by: antonio, at: "2026-10-06", why: "Clients come back after a break."'));
-  // The gate stays red until the agent writes the answer into the decision file.
-  assert.equal(gateLines(maps.h1).length, 1);
+  // The gate stays red until the agent writes the answer into the decision file. Open proposals of the real map (a branch
+  // that records some) are in every line list, so the test counts the lines that the proposal adds.
+  const baseLines = gateLines(await ownMap());
+  assert.deepEqual(gateLines(maps.h1).filter((l) => !baseLines.includes(l)).length, 1);
 
   // The agent writes it on the branch (the after-review prompt), and pushes.
   const answered: Decision = { ...proposal, answer: { value: 'show', by: 'antonio', at: '2026-10-06', why: 'Clients come back after a break.', recorded_by: 'claude' } };
   maps.h2 = await withDecision(answered);
   const pushed = { ...branch, head: { ...branch.head, sha: 'h2' } };
   assert.deepEqual(inboxOf(await openPulls(new FakeGitHub({ maps, files, pulls: [pushed] }), REPO)), []);
-  assert.deepEqual(gateLines(maps.h2), []);
+  assert.deepEqual(gateLines(maps.h2), baseLines);
   assert.equal(maps.h2.decisions.at(-1)!.data.answer!.by, 'antonio');
   assert.ok(afterReviewPrompt(REPO, 202, 'claude/91-search', posted).includes('Do not merge.'));
 });

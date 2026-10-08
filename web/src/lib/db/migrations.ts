@@ -260,6 +260,34 @@ export const MIGRATIONS: readonly Migration[] = [
       UPDATE appmap_usage.events SET tokens = NULL WHERE tokens IS NOT NULL AND cache_read_tokens IS NULL;
     `,
   },
+  {
+    id: '011_invited_people',
+    sql: `
+      -- People with no GitHub account who sign in by invitation (spec 4d, #93). A row is a login identity: it lives only
+      -- here, never in the repo. person_id names the person in .map/appmap.yaml; repo_id is the one repo the person can
+      -- open. A rebuild drops these rows, so people are invited again.
+      CREATE TABLE IF NOT EXISTS appmap.invited_people (
+        id bigserial PRIMARY KEY,
+        repo_id int NOT NULL REFERENCES appmap.repos(id) ON DELETE CASCADE,
+        person_id text NOT NULL,
+        invited_by text NOT NULL,
+        created_at timestamptz NOT NULL DEFAULT now(),
+        last_seen_at timestamptz,
+        UNIQUE (repo_id, person_id)
+      );
+
+      -- One-time invitation links. code_hash is the SHA-256 of the code in the link; the code itself is never stored.
+      CREATE TABLE IF NOT EXISTS appmap.invites (
+        code_hash text PRIMARY KEY,
+        repo_id int NOT NULL REFERENCES appmap.repos(id) ON DELETE CASCADE,
+        person_id text NOT NULL,
+        invited_by text NOT NULL,
+        created_at timestamptz NOT NULL DEFAULT now(),
+        expires_at timestamptz NOT NULL,
+        used_at timestamptz
+      );
+    `,
+  },
 ];
 
 // Any number that is the same in every process: two processes that migrate at once take turns.

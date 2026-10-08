@@ -27,6 +27,7 @@ import { usePendingEdits } from '../usePendingEdits';
 import { PendingChanges } from '../map/MapEdits';
 import { InlineText } from '../InlineText';
 import { ControlTabs } from './ControlTabs';
+import { InviteStakeholder, type InviteAction } from './InviteStakeholder';
 import { ROUTES } from '../E2ETabs';
 
 interface Props {
@@ -41,6 +42,8 @@ interface Props {
   /** The last local check of each requirement (map connect). Null: no database. */
   localChecks?: Record<string, LastCheck> | null;
   saveChecks?: SaveChecks;
+  /** Set for the developer: invite the stakeholder, who has no GitHub account (#93). */
+  invite?: InviteAction;
 }
 
 const CHECK_TONE = { present: 'confirmed', missing: 'crit', 'wrong-version': 'crit', unknown: 'neutral' } as const;
@@ -55,7 +58,7 @@ function PersonValue({ person, missing }: { person?: { name: string; role?: stri
   );
 }
 
-export default function ControlView({ owner, repo, control, actor, today, names, importNames, localChecks, saveChecks }: Props) {
+export default function ControlView({ owner, repo, control, actor, today, names, importNames, localChecks, saveChecks, invite }: Props) {
   const toolStatus = new Map(control.toolGroups.flatMap((g) => g.tools.map((t) => [t.id, t.status] as const)));
   const { edits, add, remove, clear } = usePendingEdits(owner, repo, (e) =>
     e.type === 'tool' && toolStatus.get(e.id) === (e.verdict === 'grant' ? 'granted' : 'missing')
@@ -86,6 +89,7 @@ export default function ControlView({ owner, repo, control, actor, today, names,
           <PanelHeader title="People" />
           <PanelBody>
             <KeyValue items={people} />
+            {invite && control.stakeholder && <InviteStakeholder owner={owner} repo={repo} name={control.stakeholder.name} invite={invite} />}
           </PanelBody>
         </Panel>
 

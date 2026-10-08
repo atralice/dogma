@@ -86,6 +86,8 @@ const activity = Promise.resolve(data.activity);
 const previewEvents = { pick: async () => ({ recorded: false }), stepIn: async () => ({ recorded: false }) };
 // The preview has no GitHub App: an answer cannot be posted from here.
 const answerOnBranch = async () => ({ ok: false as const, error: 'The local preview cannot post answers. Open the web app to answer.' });
+// Nor send control changes: the stakeholder sees the buttons, and Send says why it cannot.
+const sendControl = async () => ({ ok: false as const, error: 'The local preview cannot send changes. Open the web app to send them.' });
 
 const e2eTab = data.e2eTabs[page.slice(1)];
 const flow = data.flows[page.slice(1)];
@@ -102,7 +104,7 @@ const body =
   : page === '/tickets' ? <TicketsView {...props} tickets={data.tickets} contexts={data.ticketContexts} pulls={data.pulls} events={previewEvents} />
   : page === '/measure' ? <MeasureView m={data.measure} />
   : page === '/control/e2e' ? <E2EDashboardView {...props} e2e={data.e2e} />
-  : page === '/overseer' ? <OverseerView {...props} view={data.overseer} isStakeholder={data.actor?.personId === data.overseer.stakeholder?.id} dashboard={Promise.resolve(data.overseerDashboard)} answer={answerOnBranch} />
+  : page === '/overseer' ? <OverseerView {...props} view={data.overseer} isStakeholder /* the preview shows the page as the stakeholder sees it */ dashboard={Promise.resolve(data.overseerDashboard)} answer={answerOnBranch} send={sendControl} pending={null} />
   : page === '/control' ? <ControlView {...props} control={data.control} actor={data.actor} today={today} names={data.names ?? undefined} />
   : <GlanceView {...props} glance={data.glance} history={history} activity={activity} waiting={data.waiting ? Promise.resolve(data.waiting) : undefined} dashboard={Promise.resolve(data.dashboard)} answer={answerOnBranch} />;
 

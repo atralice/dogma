@@ -8,12 +8,15 @@ import type { BranchView } from '@/lib/branch-view';
 import { BranchBar, BranchPicker } from './BranchBar';
 import { ThemeToggle } from '@/app/ThemeToggle';
 
-/** `overseer`: the signed-in person may open the stakeholder's overseer view, so the tab shows. */
-export function RepoHeader({ owner, repo, config, branch, overseer }: { owner: string; repo: string; config?: AppMapConfig; branch?: BranchView; overseer?: boolean }) {
+/**
+ * `overseer`: the signed-in person may open the stakeholder's overseer view, so the tab shows.
+ * `overseerOnly`: a person with no GitHub account (#93) sees only that view, with no branch picker.
+ */
+export function RepoHeader({ owner, repo, config, branch, overseer, overseerOnly }: { owner: string; repo: string; config?: AppMapConfig; branch?: BranchView; overseer?: boolean; overseerOnly?: boolean }) {
   const pathname = usePathname();
   const basePath = `/r/${owner}/${repo}`;
   
-  const tabs = [
+  const allTabs = [
     { id: 'home', label: 'Product', href: basePath },
     { id: 'map', label: 'Map', href: `${basePath}/map` },
     { id: 'implementation', label: 'Implementation', href: `${basePath}/implementation` },
@@ -23,6 +26,7 @@ export function RepoHeader({ owner, repo, config, branch, overseer }: { owner: s
     { id: 'measure', label: 'Measure', href: `${basePath}/measure` },
     ...(overseer || pathname.startsWith(`${basePath}/overseer`) ? [{ id: 'overseer', label: 'Overseer', href: `${basePath}/overseer` }] : []),
   ];
+  const tabs = overseerOnly ? allTabs.filter((t) => t.id === 'overseer') : allTabs;
   const current =
     pathname === basePath ? 'home'
     : pathname.startsWith(`${basePath}/z/`) ? 'implementation'
@@ -39,7 +43,7 @@ export function RepoHeader({ owner, repo, config, branch, overseer }: { owner: s
         <Link href="/" aria-label="All repositories" title="All repositories" style={{ color: 'inherit', textDecoration: 'none' }}>
           <Wordmark />
         </Link>
-        <RepoCrumb repo={appName} branch={branch && <BranchPicker branch={branch} />} title={`${owner}/${repo}`} />
+        <RepoCrumb repo={appName} branch={branch && !overseerOnly && <BranchPicker branch={branch} />} title={`${owner}/${repo}`} />
         {repoPath && <Text variant="small" tone="faint">{repoPath}</Text>}
         <AppBarSpacer />
         <ThemeToggle />
@@ -47,7 +51,7 @@ export function RepoHeader({ owner, repo, config, branch, overseer }: { owner: s
       {config && (
         <NavTabs aria-label="Repo" linkAs={Link} items={tabs} current={current} style={{ paddingInline: '24px' }} />
       )}
-      {branch && <BranchBar owner={owner} repo={repo} branch={branch} />}
+      {branch && !overseerOnly && <BranchBar owner={owner} repo={repo} branch={branch} />}
     </>
   );
 }

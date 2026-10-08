@@ -38,6 +38,8 @@ export interface AreaRow {
   controller: string;
   /** True when the stakeholder controls it. */
   hers: boolean;
+  /** Its own critical mark, or null when it has none (it may still be critical through its surface or zone). */
+  own: Decider | null;
   /** "Marked critical by Agos on 2026-10-05", or "Critical through Core library, marked by Agos on 2026-10-05". */
   marked?: string;
 }
@@ -82,6 +84,7 @@ function area(map: AppMap, subject: string): AreaRow {
     decides: control.decides,
     controller: control.decides === 'off-limits' ? 'Nobody: off limits to agents' : personName(map, id),
     hers: !!stakeholder && control.decides === 'stakeholder',
+    own: control.marks.find((m) => m.subject === subject)?.decides ?? null,
     ...(own && {
       marked: own.subject === subject ? `Marked critical ${attribution(map, own)}` : `Critical through ${subjectTitle(map, own.subject)}, marked ${attribution(map, own)}`,
     }),
