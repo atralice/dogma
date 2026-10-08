@@ -253,7 +253,7 @@ If the developer uses Claude Code, do two more things:
 
 The hook starts to work in the next Claude Code session. It does not see edits made through shell commands.
 
-Add the merge gate, for every agent tool. Agents do not stop in a critical area: they record each call as a proposal, and the person who decides answers it before the merge. This CI check shows each open proposal on its pull request. It runs on every push to a pull request. Write `.github/workflows/decisions-gate.yml`:
+Add the merge gate, for every agent tool. Agents do not stop in a critical area: they record each call as a proposal, and the person who decides answers it before the merge. This CI check shows each open proposal on its pull request. It runs on every push to a pull request, whatever files it changes. Write `.github/workflows/decisions-gate.yml`:
 
 ```yaml
 name: Decisions gate
@@ -276,6 +276,7 @@ jobs:
 
 On a pull request, the gate also checks the stakeholder's parts: a pull request that changes them must have a decision that she decides. Her answers are her approval.
 
+- If the repo already has `.github/workflows/decisions-gate.yml` that runs on `pull_request_review` (an older AppMap setup), replace it with the file above. Then tell the developer to remove "No open proposals" from the required status checks of the default branch: `gh api -X DELETE repos/<owner>/<repo>/branches/<default branch>/protection/required_status_checks` removes all required checks, so check first that it is the only one. While that check stays required, each new commit waits for a review.
 - Run `map gate` now. If the map already has proposals with no answer, list them for the developer: the person who decides answers each one before the gate can pass.
 - Tell the developer: the check is red while a proposal waits for its answer. Merge when "Open proposals" passes. Do not make it a required check: the developer reads it and decides the merge.
 - A person merges every pull request. Do not turn on auto-merge, and tell the developer not to use it in this repo.
