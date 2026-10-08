@@ -23,8 +23,16 @@ export interface UsageEvent {
   at: string;
   /** The ticket of the branch (`claude/43-...` is ticket 43), when the branch name has one. */
   ticket?: number;
-  /** Tokens so far in the session, from the transcript. */
+  /**
+   * New tokens so far in the session, from the transcript: input, output and cache writes. Cache reads are not in it:
+   * a long session reads its cached context again on each request, and that count grows far past the work done.
+   */
   tokens?: number;
+  /** The four kinds of tokens so far, each on its own. Input does not include the cache reads or writes. */
+  input?: number;
+  output?: number;
+  cacheWrite?: number;
+  cacheRead?: number;
   /** Agent time so far in the session: from the first to the last message of the transcript. */
   ms?: number;
   /** The agent harness: `claude-code`, `codex`, `grok-build`... */
@@ -32,6 +40,8 @@ export interface UsageEvent {
 }
 
 export const DEFAULT_HARNESS = 'claude-code';
+/** The counts an event can carry. */
+export const COUNTS = ['ticket', 'tokens', 'input', 'output', 'cacheWrite', 'cacheRead', 'ms'] as const;
 /** A harness id: lower case letters, digits and hyphens. */
 export const HARNESS_ID = /^[a-z0-9][a-z0-9-]{0,31}$/;
 
@@ -58,9 +68,13 @@ export function hookPayload(raw: Record<string, unknown>): HookPayload {
   };
 }
 
+export type TokenCounts = Required<Pick<UsageEvent, 'tokens' | 'input' | 'output' | 'cacheWrite' | 'cacheRead' | 'ms'>>;
+
+const FIELDS = { input: 'input_tokens', output: 'output_tokens', cacheWrite: 'cache_creation_input_tokens', cacheRead: 'cache_read_input_tokens' } as const;
+
 /** Tokens and agent time from a Claude Code transcript (JSONL). Each message counts once, with its last usage. */
-export function transcriptUsage(jsonl: string): { tokens: number; ms: number } {
-  const byMessage = new Map<string, number>();
+export function transcriptUsage(jsonl: string): TokenCounts {
+  const byMessage = new Map<string, Record<keyof typeof FIELDS, number>>();
   let first = Infinity;
   let last = -Infinity;
   for (const line of jsonl.split('\n')) {
@@ -78,11 +92,14 @@ export function transcriptUsage(jsonl: string): { tokens: number; ms: number } {
     }
     const u = entry.message?.usage;
     if (entry.type === 'assistant' && u) {
-      const n = ['input_tokens', 'output_tokens', 'cache_creation_input_tokens', 'cache_read_input_tokens'].reduce((s, k) => s + (Number(u[k]) || 0), 0);
+      const n = { input: 0, output: 0, cacheWrite: 0, cacheRead: 0 };
+      for (const k of Object.keys(FIELDS) as Array<keyof typeof FIELDS>) n[k] = Number(u[FIELDS[k]]) || 0;
       byMessage.set(entry.message.id ?? entry.uuid ?? String(byMessage.size), n);
     }
   }
-  return { tokens: [...byMessage.values()].reduce((a, b) => a + b, 0), ms: last > first ? last - first : 0 };
+  const sum = (k: keyof typeof FIELDS) => [...byMessage.values()].reduce((a, m) => a + m[k], 0);
+  const [input, output, cacheWrite, cacheRead] = [sum('input'), sum('output'), sum('cacheWrite'), sum('cacheRead')];
+  return { tokens: input + output + cacheWrite, input, output, cacheWrite, cacheRead, ms: last > first ? last - first : 0 };
 }
 
 const KIND: Record<string, UsageKind> = { SessionStart: 'session-start', SessionEnd: 'session-end', Stop: 'stop', PermissionRequest: 'permission-ask' };
@@ -116,7 +133,7 @@ export function buildUsageEvent(kind: UsageKind, place: Place, p: HookPayload, b
     session: sessionHash(p.session_id ?? 'unknown'),
     at: now.toISOString(),
     ...(ticket !== undefined && { ticket }),
-    ...(usage && { tokens: usage.tokens, ms: usage.ms }),
+    ...usage,
     harness,
   };
 }
