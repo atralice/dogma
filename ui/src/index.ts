@@ -51,3 +51,6 @@ export * from './components/AppMap/MapArcs.js';
 export * from './components/AppMap/MapPieces.js';
 export * from './components/AppMap/MapControls.js';
 export * from './components/AppMap/geometry.js';
+export * from './components/AppMap/model.js';
+export * from './components/AppMap/layout.js';
+export * from './components/AppMap/AppMap.js';

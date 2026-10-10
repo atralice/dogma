@@ -11,7 +11,7 @@ import GlanceView from '@/app/r/[owner]/[repo]/GlanceView';
 import MapView from '@/app/r/[owner]/[repo]/map/MapView';
 import AppMapView from '@/app/r/[owner]/[repo]/map/AppMapView';
 import { ModulesPanel } from '@/app/r/[owner]/[repo]/implementation/ImplementationView';
-import type { AppMapView as AppMapViewModel } from '@/lib/app-map-view';
+import type { AppMapView as AppMapViewModel } from '@appmap/ui';
 import type { Module } from '@appmap/core';
 import DecisionsView from '@/app/r/[owner]/[repo]/decisions/DecisionsView';
 import ControlView from '@/app/r/[owner]/[repo]/control/ControlView';

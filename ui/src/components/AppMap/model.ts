@@ -1,12 +1,76 @@
-import type { FlowSegment, GraphArc, GraphNode, TechArc, TechnicalSide } from '@appmap/core';
-// A type only: the server builds the view model, and must not load the UI package. Lines and labels are drawn
-// with arcPoints and spreadLabels from @appmap/ui, the same geometry that the gallery uses.
-import type { Box } from '@appmap/ui';
+import type { Point } from '../Map/Map.js';
+import type { ArcControl } from './MapArcs.js';
+import type { Box } from './geometry.js';
 
-export type { Box };
+// The app map as data, and the rules the map follows on the client (docs/design/APP_MAP.md): the view model that the
+// layout makes, what the lantern lights, where an open group puts its parts, how the pointer walks, and the technical
+// layer. Pure and plain JSON: the web app builds a view model from a repo's map, and the gallery builds small ones.
 
-// The client side of the app map page: the shapes of the view model, the geometry of the lines, and what the
-// lantern lights. Types and pure functions only, so the browser bundle does not load the map reader.
+/** A place of the graph, as core's buildGraph gives it. A state is a node with its `screen`. */
+export interface AppMapGraphNode {
+  id: string;
+  kind: 'screen' | 'message' | 'third-party' | 'cli' | 'action' | 'state';
+  title: string;
+  what?: string;
+  screen?: string;
+  states: string[];
+  surface?: string;
+  zone?: string;
+  roles: string[];
+  error: boolean;
+  address?: string;
+  main: boolean;
+  entry: string[];
+  feature?: string;
+  modules: string[];
+  picture?: string;
+  owner?: string;
+  channel?: string;
+}
+
+/** A way between two places, with what the map derives: weight, lock, error. `from` is null for a door. */
+export interface AppMapGraphArc {
+  id: string;
+  from: string | null;
+  to: string;
+  name?: string;
+  control?: ArcControl;
+  weight: number | null;
+  kind: 'move' | 'side-effect' | 'door';
+  error: boolean;
+  lock: string[];
+  inputs: string[];
+  menu: boolean;
+  data?: Record<string, unknown>;
+  via?: string;
+  address?: string;
+  schedule?: string;
+  main?: boolean;
+  singleUse?: boolean;
+}
+
+export interface AppMapTechArc {
+  from: string;
+  to: string;
+  kinds: Array<'uses' | 'reads' | 'writes' | 'calls'>;
+}
+
+/** The technical side of some places: their modules, one step of what those use, and the data they touch. */
+export interface AppMapTechSide {
+  modules: string[];
+  sources: string[];
+  arcs: AppMapTechArc[];
+  links: Array<{ node: string; module: string }>;
+}
+
+/** Between two steps of a flow: the heaviest way, or null when the map has none. */
+export interface AppMapFlowSegment {
+  from: string;
+  to: string;
+  arcs: string[] | null;
+}
+
+export type { Box, Point };
 
 /** The card width of a place, and its height with the name and the address under it. */
 export const CARD_W = 140;
@@ -22,14 +86,14 @@ export const PAD = 64;
 /** Vertical space between two action dots in one column. */
 export const DOT_GAP = 34;
 
-export interface PlacedNode extends GraphNode {
+export interface PlacedNode extends AppMapGraphNode {
   /** Absent for a node that the layout does not place: a state (it is in its closed stack), or the dot of a door. */
   box?: Box;
   /** What the wireframe of the card suggests. */
   wireframe?: 'page' | 'form' | 'list' | 'app';
 }
 
-export interface Band {
+export interface SurfaceBand {
   /** A surface id, or `other` for places that no arc ties to a surface. */
   surface: string;
   title: string;
@@ -52,7 +116,7 @@ export interface FlowLineView {
   id: string;
   title: string;
   steps: string[];
-  segments: FlowSegment[];
+  segments: AppMapFlowSegment[];
 }
 
 /** What the details of a place show: its code, its feature with the control line, and the modules that build it. */
@@ -73,26 +137,21 @@ export interface ViewSource {
 export interface AppMapView {
   details: Record<string, NodeDetails>;
   /** The technical side of each place: its modules, one step of what they use, and the data they touch. */
-  tech: Record<string, TechnicalSide>;
+  tech: Record<string, AppMapTechSide>;
   modules: Array<{ id: string; title: string }>;
   sources: ViewSource[];
   nodes: PlacedNode[];
-  arcs: GraphArc[];
+  arcs: AppMapGraphArc[];
   start: string | null;
   mainDoors: string[];
   surfaceDoors: Record<string, string>;
-  bands: Band[];
+  bands: SurfaceBand[];
   zones: ZoneFrame[];
   width: number;
   height: number;
   flows: FlowLineView[];
   roles: Array<{ id: string; title: string }>;
   surfaces: Array<{ id: string; title: string }>;
-}
-
-export interface Point {
-  x: number;
-  y: number;
 }
 
 /** Positions of a flow drawn as a line: its steps in order, left to right. Places that are not steps are not drawn. */
@@ -120,14 +179,14 @@ export function flowLayout(view: AppMapView, flowId: string): { boxes: Record<st
 }
 
 /** The layers show or hide one kind of thing, whatever the view (brief, Navigation). The technical layer comes with the details. */
-export interface Layers {
+export interface MapLayers {
   errors: boolean;
   sideEffects: boolean;
   menu: boolean;
 }
-export const DEFAULT_LAYERS: Layers = { errors: true, sideEffects: true, menu: false };
+export const DEFAULT_MAP_LAYERS: MapLayers = { errors: true, sideEffects: true, menu: false };
 
-export type Selection = { kind: 'node'; id: string } | { kind: 'arc'; id: string };
+export type MapSelection = { kind: 'node'; id: string } | { kind: 'arc'; id: string };
 
 /** The node that draws `id`: a state is drawn by its screen while its stack is closed. */
 export function drawnBy(view: AppMapView, id: string): string {
@@ -135,7 +194,7 @@ export function drawnBy(view: AppMapView, id: string): string {
 }
 
 /** The nodes that the layers hide: errors when the error layer is off. */
-export function hiddenNodes(view: AppMapView, layers: Layers): Set<string> {
+export function hiddenNodes(view: AppMapView, layers: MapLayers): Set<string> {
   return new Set(layers.errors ? [] : view.nodes.filter(n => n.error).map(n => n.id));
 }
 
@@ -143,7 +202,7 @@ export function hiddenNodes(view: AppMapView, layers: Layers): Set<string> {
  * The arcs drawn between two places: both ends are drawn, and no layer hides them. Doors are icons on their node.
  * A state is drawn by its screen while its stack is closed; `open` lists the open stacks.
  */
-export function drawnArcs(view: AppMapView, layers: Layers, open: ReadonlySet<string> = new Set()): GraphArc[] {
+export function drawnArcs(view: AppMapView, layers: MapLayers, open: ReadonlySet<string> = new Set()): AppMapGraphArc[] {
   const placed = new Set(view.nodes.filter(n => n.box || (n.screen && open.has(n.screen))).map(n => n.id));
   const hidden = hiddenNodes(view, layers);
   const d = (id: string) => drawnWith(view, open, id);
@@ -166,7 +225,7 @@ export function drawnArcs(view: AppMapView, layers: Layers, open: ReadonlySet<st
  * nodes they reach; an action is a closed dot on its arc, so the light goes on through it. An arc: the arc and the
  * two nodes that it joins. Ids are the drawn ones: a state lights its screen.
  */
-export function lanternLight(view: AppMapView, arcs: readonly GraphArc[], selection: Selection, open: ReadonlySet<string> = new Set()): { nodes: Set<string>; arcs: Set<string> } {
+export function lanternLight(view: AppMapView, arcs: readonly AppMapGraphArc[], selection: MapSelection, open: ReadonlySet<string> = new Set()): { nodes: Set<string>; arcs: Set<string> } {
   const drawnBy = (_: AppMapView, id: string) => drawnWith(view, open, id);
   const nodes = new Set<string>();
   const lit = new Set<string>();
@@ -195,7 +254,7 @@ export function lanternLight(view: AppMapView, arcs: readonly GraphArc[], select
 }
 
 /** The pairs of places that several arcs join: each arc gets its own lane, so two controls keep two lines. */
-export function arcLanes(view: AppMapView, arcs: readonly GraphArc[], open: ReadonlySet<string> = new Set()): Map<string, number> {
+export function arcLanes(view: AppMapView, arcs: readonly AppMapGraphArc[], open: ReadonlySet<string> = new Set()): Map<string, number> {
   const drawnBy = (_: AppMapView, id: string) => drawnWith(view, open, id);
   const groups = new Map<string, string[]>();
   for (const a of arcs) {
@@ -209,7 +268,7 @@ export function arcLanes(view: AppMapView, arcs: readonly GraphArc[], open: Read
 
 
 /** A frame drawn around an open group: a stack of states, or an action with its modules. */
-export interface Frame {
+export interface GroupFrame {
   id: string;
   label: string;
   x: number;
@@ -222,7 +281,7 @@ export interface Frame {
  * An open stack: its states sit in a row to the right of the screen, inside a dashed frame. The screen keeps its
  * place. The frame covers what is under it while it is open: the view grows to include that part of the map.
  */
-export function openStack(view: AppMapView, screen: string, box: Box): { boxes: Record<string, Box>; frame: Frame } {
+export function openStack(view: AppMapView, screen: string, box: Box): { boxes: Record<string, Box>; frame: GroupFrame } {
   const n = view.nodes.find(x => x.id === screen)!;
   const boxes: Record<string, Box> = {};
   n.states.forEach((id, i) => {
@@ -252,9 +311,9 @@ export const TECH_W = 196;
 const TECH_H = 46;
 
 /** Every module, source, link and technical arc of `ids`, once each. */
-export function techOf(view: AppMapView, ids: Iterable<string>): TechnicalSide {
+export function techSideOf(view: AppMapView, ids: Iterable<string>): AppMapTechSide {
   const modules = new Set<string>(), sources = new Set<string>();
-  const arcs = new Map<string, TechArc>(), links = new Map<string, { node: string; module: string }>();
+  const arcs = new Map<string, AppMapTechArc>(), links = new Map<string, { node: string; module: string }>();
   for (const id of ids) {
     const t = view.tech[id];
     if (!t) continue;
@@ -271,7 +330,7 @@ export function techOf(view: AppMapView, ids: Iterable<string>): TechnicalSide {
  * run through them) in a lane below, then data sources and third-party services under them (sheet 7). The lanes are
  * layout only. Each box sits near the places it links to, and the boxes of a lane do not overlap.
  */
-export function techLayout(view: AppMapView, side: TechnicalSide, boxOf: (id: string) => Box | undefined): { items: TechItem[]; lanes: Array<{ label: string; y: number; x: number; w: number }> } {
+export function techLayout(view: AppMapView, side: AppMapTechSide, boxOf: (id: string) => Box | undefined): { items: TechItem[]; lanes: Array<{ label: string; y: number; x: number; w: number }> } {
   const places = side.links.map(l => boxOf(l.node)).filter((b): b is Box => !!b);
   if (!places.length && !side.modules.length) return { items: [], lanes: [] };
   const top = Math.min(...places.map(b => b.y));
@@ -297,8 +356,8 @@ export function techLayout(view: AppMapView, side: TechnicalSide, boxOf: (id: st
     const wanted = ids.map(id => ({ id, x: centre(`${key}:${id}`, id) })).sort((a, b) => a.x - b.x || a.id.localeCompare(b.id));
     let floor = -Infinity;
     for (const w of wanted) {
-      const placedFrom = (id: string) => items.filter(i => side.arcs.some(a => a.to === w.id && `module:${a.from}` === i.key)).map(i => i.x + TECH_W / 2);
-      const prefer = w.x < 0 ? (placedFrom(w.id)[0] ?? left + width / 2) : w.x;
+      const placedFrom = () => items.filter(i => side.arcs.some(a => a.to === w.id && `module:${a.from}` === i.key)).map(i => i.x + TECH_W / 2);
+      const prefer = w.x < 0 ? (placedFrom()[0] ?? left + width / 2) : w.x;
       const x = Math.max(prefer - TECH_W / 2, floor + 24);
       floor = x + TECH_W;
       const s = src.get(w.id);
@@ -327,10 +386,10 @@ export const techBox = (i: TechItem): Box => ({ x: i.x, y: i.y, w: TECH_W, h: TE
  * The way the pointer walks from `from` to `to`: one move arc, or move arcs through action dots, none locked for the
  * role. A side effect does not move the pointer. Null when there is no such way.
  */
-export function walk(view: AppMapView, from: string, to: string, role: string): string[] | null {
+export function walkPath(view: AppMapView, from: string, to: string, role: string): string[] | null {
   const kind = new Map(view.nodes.map(n => [n.id, n.kind]));
   const holder = (id: string) => view.nodes.find(n => n.id === id)?.screen ?? id;
-  const ok = (a: GraphArc) => a.from !== null && a.kind === 'move' && !(a.lock.length && !a.lock.includes(role));
+  const ok = (a: AppMapGraphArc) => a.from !== null && a.kind === 'move' && !(a.lock.length && !a.lock.includes(role));
   const found: string[][] = [];
   const go = (at: string, path: string[], seen: Set<string>) => {
     for (const a of view.arcs.filter(x => ok(x) && holder(x.from!) === at)) {
@@ -347,7 +406,7 @@ export function walk(view: AppMapView, from: string, to: string, role: string): 
  * Pull: a lit place that sits far from the selection comes close to it while the selection lasts. The layout does
  * not change: the place goes back when you move on. Returns the boxes to draw instead, by node id.
  */
-export function pulled(selected: Box, lit: Iterable<string>, boxOf: (id: string) => Box | undefined, far = 2.4 * COL): Record<string, Box> {
+export function pullBoxes(selected: Box, lit: Iterable<string>, boxOf: (id: string) => Box | undefined, far = 2.4 * COL): Record<string, Box> {
   const c = { x: selected.x + selected.w / 2, y: selected.y + selected.h / 2 };
   const r = 1.4 * COL;
   const wanted = [...lit]
@@ -369,7 +428,7 @@ export function pulled(selected: Box, lit: Iterable<string>, boxOf: (id: string)
 }
 
 /** An open action: the modules that it runs through in a row under its dot, and the data they touch under them (sheet 4). */
-export function openAction(view: AppMapView, id: string, dot: Box): { items: TechItem[]; frame: Frame } {
+export function openAction(view: AppMapView, id: string, dot: Box): { items: TechItem[]; frame: GroupFrame } {
   const side = view.tech[id] ?? { modules: [], sources: [], arcs: [], links: [] };
   const src = new Map(view.sources.map(x => [x.id, x]));
   const row = (keys: Array<{ key: string; tag: TechItem['tag']; title: string; what?: string }>, y: number) =>
