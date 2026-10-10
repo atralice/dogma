@@ -1,7 +1,7 @@
 {
   "name": "@appmap/ui",
   "version": "0.1.0",
-  "description": "AppMap design system \u2014 tokens, styles and React components.",
+  "description": "AppMap design system — tokens, styles and React components.",
   "type": "module",
   "main": "./dist/index.js",
   "types": "./dist/index.d.ts",
@@ -52,6 +52,7 @@
     "vitest": "^5.0.2"
   },
   "dependencies": {
-    "@stylexjs/stylex": "^0.19.1"
+    "@stylexjs/stylex": "^0.19.1",
+    "@xyflow/react": "12.11.6"
   }
 }

@@ -13,7 +13,8 @@ export default defineConfig({
     sourcemap: true,
     lib: { entry: 'src/index.ts', formats: ['es'], fileName: 'index' },
     rollupOptions: {
-      external: ['react', 'react-dom', 'react/jsx-runtime', '@stylexjs/stylex'],
+      // React Flow is a dependency the consumer installs; its base stylesheet goes into dist/styles.css.
+      external: (id) => ['react', 'react-dom', 'react/jsx-runtime', '@stylexjs/stylex'].includes(id) || (id.startsWith('@xyflow/') && !id.endsWith('.css')),
       // Components use hooks and context, so the whole bundle is a client module. Bundlers drop
       // per-file directives, so the directive goes on the output instead.
       output: { banner: "'use client';" },
