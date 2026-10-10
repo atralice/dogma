@@ -28,8 +28,8 @@ after(async () => {
 const open = (path: string) => page.goto(`${preview.base}/r/${preview.owner}/${preview.repo}/${path}`, { waitUntil: 'networkidle' });
 const shot = (name: string) => page.screenshot({ path: join(outDir, `${name}.png`), fullPage: true });
 
-test('Map: the view switch has surfaces, flows, roles and apps; the flows view groups features in step order', async () => {
-  await open('map/');
+test('Implementation: the view switch has surfaces, flows, roles and apps; the flows view groups features in step order', async () => {
+  await open('implementation/');
   const views = page.getByRole('group', { name: 'Map view' });
   assert.deepEqual(await views.getByRole('button').allInnerTexts(), ['surfaces', 'flows', 'roles', 'apps']);
   assert.equal(await page.getByRole('button', { name: /^Surface Onboarding/ }).count(), 0, 'onboarding is not a surface');

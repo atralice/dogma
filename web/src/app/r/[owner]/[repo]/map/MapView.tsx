@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState } from 'react';
+import { useMemo, useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { MapCanvas, MapEdges, MapLane, MapNode, Panel, PanelBody, PanelHeader, Text, KeyValue, type KeyValueItem, CriticalMark, InlineCode, Button, ModeSwitch, TextLink, OwnerList } from '@appmap/ui';
 import { MAP_VIEWS, NOT_SET, relatedKeys, type GraphNode, type MapGraph, type MapGraphs, type MapViewKind } from '@/lib/map-graph';
@@ -25,6 +25,10 @@ interface Props {
   actor: EditActor | null;
   /** YYYY-MM-DD, for control edits. */
   today: string;
+  /** The heading of the page. The Implementation page shows the lanes when the Map tab shows the app map. */
+  title?: string;
+  /** Shown under the lanes. */
+  children?: ReactNode;
 }
 
 const KIND_LABEL = { surface: 'Surface', feature: 'Feature', module: 'Module' } as const;
@@ -176,7 +180,7 @@ function SummaryPanel({ graph, basePath, onSelect, onAdd }: { graph: MapGraph; b
   );
 }
 
-export default function MapView({ owner, repo, graphs: { views: graphs, details }, initialView = 'surfaces', initialSelected, actor, today }: Props) {
+export default function MapView({ owner, repo, graphs: { views: graphs, details }, initialView = 'surfaces', initialSelected, actor, today, title = 'Map', children }: Props) {
   /** A node with its details: group nodes carry their own, every other node's are shared across views. */
   const withDetail = (n: GraphNode): GraphNode => (n.detail ? n : { ...n, detail: details[n.key] });
   const basePath = `/r/${owner}/${repo}`;
@@ -214,7 +218,7 @@ export default function MapView({ owner, repo, graphs: { views: graphs, details 
   return (
     <main style={{ maxWidth: '1280px', margin: '0 auto', padding: '32px 24px' }}>
       <Text as="h1" variant="title" style={{ marginBottom: '8px' }}>
-        Map
+        {title}
       </Text>
       <Text tone="muted" as="p" style={{ marginBottom: '16px' }}>
         What users see, and the code behind it. ▲ marks a critical part or module; a feature that only uses a critical module shows it when you select it. Modules have dashed borders.
@@ -314,6 +318,7 @@ export default function MapView({ owner, repo, graphs: { views: graphs, details 
           )}
         </aside>
       </div>
+      {children && <div style={{ marginTop: '24px' }}>{children}</div>}
     </main>
   );
 }

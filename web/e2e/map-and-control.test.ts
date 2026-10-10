@@ -5,7 +5,7 @@ import { join, resolve } from 'path';
 import { chromium, type Browser, type Page } from 'playwright';
 import { servePreview } from '../scripts/preview/serve';
 
-// E2E: the Map page, the Control page, its E2E tests tab, and the E2E tests tab of features, surfaces and modules, in the local preview, rendered from this repo's .map/.
+// E2E: the Implementation page (the lanes), the Control page, its E2E tests tab, and the E2E tests tab of features, surfaces and modules, in the local preview, rendered from this repo's .map/.
 // Run `npm run test:e2e --workspace=@appmap/web`. Step screenshots go to web/.e2e (E2E_OUTPUT to change it).
 const outDir = process.env.E2E_OUTPUT || join(resolve(__dirname, '..'), '.e2e');
 let preview: Awaited<ReturnType<typeof servePreview>>;
@@ -27,17 +27,18 @@ after(async () => {
 const open = (path: string) => page.goto(`${preview.base}/r/${preview.owner}/${preview.repo}/${path}`, { waitUntil: 'networkidle' });
 const shot = (name: string) => page.screenshot({ path: join(outDir, `${name}.png`), fullPage: true });
 
-test('Map page: the summary shows e2e coverage, and a feature shows its e2e test files', async () => {
-  await open('map/');
-  await page.getByRole('heading', { name: 'Map', level: 1 }).waitFor();
+test('Implementation: the lanes show e2e coverage in the summary, and a feature shows its e2e test files', async () => {
+  // With an app map, the Map tab shows it, and the lanes of features and modules are on the Implementation page.
+  await open('implementation/');
+  await page.getByRole('heading', { name: 'Implementation', level: 1 }).waitFor();
   const summary = page.locator('aside');
   assert.match(await summary.innerText(), /E2E TESTS|E2E tests/i);
   assert.match(await summary.innerText(), /\d+ of \d+ features have e2e tests\./);
   await shot('map-1-summary');
 
-  await page.getByRole('button', { name: /^Feature Map Page/ }).click();
+  await page.getByRole('button', { name: /^Feature Map Browser/ }).click();
   const panel = await summary.innerText();
-  assert.ok(panel.includes('web/e2e/map-and-control.test.ts'), 'the Map Page feature lists this test file');
+  assert.ok(panel.includes('web/e2e/map-and-control.test.ts'), 'the Map Browser feature, the lanes on Implementation, lists this test file');
   await shot('map-2-feature');
 });
 
@@ -82,7 +83,7 @@ test('Add e2e tests: a critical gap hands a prompt to an agent, and each feature
   assert.ok(main.includes('Add e2e tests'));
   await shot('e2e-2-feature-gap');
 
-  await open('f/map-page/e2e/');
+  await open('f/map-browser/e2e/');
   const files = await page.getByRole('list', { name: 'Test files' }).innerText();
   assert.ok(files.includes('web/e2e/map-and-control.test.ts'));
   assert.match(files, /Also checks .*Control Page/);

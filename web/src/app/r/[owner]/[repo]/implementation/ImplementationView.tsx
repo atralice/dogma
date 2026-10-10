@@ -10,7 +10,8 @@ interface ImplementationViewProps {
   modules: Module[];
 }
 
-export default function ImplementationView({ owner, repo, modules }: ImplementationViewProps) {
+/** Every module of the map, with its paths. */
+export function ModulesPanel({ owner, repo, modules }: ImplementationViewProps) {
   const basePath = `/r/${owner}/${repo}`;
 
   const columns: Column<Module>[] = [
@@ -45,19 +46,14 @@ export default function ImplementationView({ owner, repo, modules }: Implementat
   ];
 
   return (
-    <main style={{ maxWidth: '1200px', margin: '0 auto', padding: '32px 24px' }}>
-      <Text as="h1" variant="title" style={{ marginBottom: '24px' }}>
-        Implementation
-      </Text>
-      <Panel>
-        <PanelHeader title="Modules" meta={modules.length} />
-        <DataTable
-          caption="Modules"
-          columns={columns}
-          rows={modules}
-          getRowKey={(z) => z.id}
-        />
-      </Panel>
-    </main>
+    <Panel>
+      <PanelHeader title="Modules" meta={modules.length} />
+      <DataTable
+        caption="Modules"
+        columns={columns}
+        rows={modules}
+        getRowKey={(z) => z.id}
+      />
+    </Panel>
   );
 }

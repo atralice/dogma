@@ -86,7 +86,7 @@ const s = stylex.create({
   headFaint: { fill: colors.inkFaint },
   dashed: { strokeDasharray: '7 5', strokeLinecap: 'butt' },
   dotted: { strokeDasharray: '0.1 5' },
-  dark: { opacity: 0.18 },
+  dark: { opacity: 0.1 },
   hit: { fill: 'none', stroke: 'transparent', strokeWidth: 14, pointerEvents: 'stroke', cursor: 'pointer' },
 });
 

@@ -3,7 +3,7 @@
 // With --branch, the pages show that git branch's map, its difference from the default branch, and its pull request (through `gh`).
 // With --sync[=N], it runs the GitHub sync on the N newest pull requests (default 30) and the recent commits (rebuild window),
 // through `gh`, into an in-process Postgres (PGlite), and the pages show what the database gives them.
-// Writes web/.preview/r/<owner>/<repo>/{,map,decisions,tickets,control,control/e2e,overseer,f/<id>,fl/<id>,ro/<id>,{f,s,m,fl}/<id>/e2e}/index.html at the app's own paths, so the
+// Writes web/.preview/r/<owner>/<repo>/{,map,implementation,decisions,tickets,control,control/e2e,overseer,f/<id>,fl/<id>,ro/<id>,{f,s,m,fl}/<id>/e2e}/index.html at the app's own paths, so the
 // header links work. Serve web/.preview (launch config map-preview) and open http://localhost:5180.
 import { build } from 'esbuild';
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'fs';
@@ -11,6 +11,7 @@ import { join, resolve } from 'path';
 import { flowsOf, loadMap, personByGithub, type VirtualFS } from '@appmap/core';
 import { execFileSync } from 'child_process';
 import { buildMapGraphs } from '@/lib/map-graph';
+import { buildAppMapView } from '@/lib/app-map';
 import { buildFlowView, buildRoleView, type FlowView, type RoleView } from '@/lib/flows';
 import { buildControlView, buildDecisionsView, buildFeatureView, buildGlance, type FeatureView } from '@/lib/glance';
 import { activityDays, ACTIVITY_WEEKS, buildGlanceHistory, HISTORY_POINTS, treeFS, type ActivityDay, type GlanceHistory, type MapSnapshot } from '@/lib/glance-history';
@@ -265,6 +266,8 @@ async function main() {
     history: await localHistory(map, branchArg ?? 'HEAD'),
     activity: localActivity(branchArg ?? 'HEAD'),
     graphs: buildMapGraphs(map),
+    appMap: map.nodes?.length ? buildAppMapView(map) : null,
+    modules: map.modules.map((m) => m.data),
     decisions: decisionsView,
     control: buildControlView(map),
     overseer: buildOverseerView(map),
@@ -304,7 +307,7 @@ async function main() {
 </body>
 </html>`;
   const base = join(outDir, 'r', owner, repo);
-  const pages = [['', 'Product'], ['map', 'Map'], ['decisions', 'Decisions'], ['tickets', 'Tickets'], ['control', 'Control'], ['control/e2e', 'E2E tests'], ['measure', 'Measure'], ['overseer', 'Overseer']];
+  const pages = [['', 'Product'], ['map', 'Map'], ['implementation', 'Implementation'], ['decisions', 'Decisions'], ['tickets', 'Tickets'], ['control', 'Control'], ['control/e2e', 'E2E tests'], ['measure', 'Measure'], ['overseer', 'Overseer']];
   for (const [path, view] of Object.entries(e2eTabs)) pages.push([path, `${view.title} · E2E tests`]);
   for (const [path, view] of [...Object.entries(flows), ...Object.entries(roles), ...Object.entries(features)]) pages.push([path, view.title]);
   for (const [dir, title] of pages) {

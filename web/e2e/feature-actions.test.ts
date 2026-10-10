@@ -107,7 +107,7 @@ test('Hand to an agent: a ready prompt with the files, critical modules and rule
   await page.getByLabel('Task (optional)').fill('Add a modules view.');
   const text = await showText();
   assert.match(text, /^Work on feature:map-page \(Map Page\) in atralice\/appmap\.\n\nTask: Add a modules view\./);
-  assert.match(text, /Code entry: .*web\/src\/lib\/map-graph\.ts/);
+  assert.match(text, /Code entry: .*web\/src\/lib\/app-map\.ts/);
   assert.match(text, /Critical marks: Core library/);
   assert.match(text, /Rules \(answered decisions\)/);
   await page.getByRole('button', { name: 'Copy prompt' }).click();

@@ -2,7 +2,7 @@ id: edit-as-prompt
 surface: mission-control
 title: Edit as Prompt
 what: Turns edits made in the web app into one prompt. You open the prompt in Claude Code or the Claude desktop app, or copy it to any agent.
-reach: On the Map, Decisions or Control page, make a change, then use Changes.
+reach: On the Implementation, Decisions or Control page, make a change, then use Changes.
 entry:
   - 'web/src/lib/map-edits.ts'
   - 'web/src/app/r/[owner]/[repo]/map/MapEdits.tsx'

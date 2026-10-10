@@ -1,0 +1,105 @@
+import { test } from 'node:test';
+import { strict as assert } from 'node:assert';
+import { join, resolve } from 'path';
+import { existsSync, readFileSync, readdirSync } from 'fs';
+import { loadMap, type VirtualFS } from '@appmap/core';
+import { arcPoints, buildAppMapView, CARD_H, flowLayout, LABEL_H, type Box } from '../app-map';
+
+// The app map page: positions from the main doors, one shape whatever the selection, and flows as lines.
+// It runs on AppMap's own map, the real one, so a change to the map that breaks the layout shows here.
+
+const disk: VirtualFS = {
+  readFile: async (p) => (existsSync(p) ? readFileSync(p, 'utf-8') : null),
+  exists: async (p) => existsSync(p),
+  readDir: async (p) => (existsSync(p) ? readdirSync(p) : []),
+};
+const realMap = () => loadMap(disk, join(resolve(__dirname, '../../../..'), '.map'));
+
+const overlap = (a: Box, b: Box) => {
+  const rect = (x: Box) => (x.shape === 'dot' ? [x.x - 8, x.y - 8, x.x + 8, x.y + 8] : [x.x, x.y, x.x + x.w, x.y + x.h + LABEL_H]);
+  const [a0, a1, a2, a3] = rect(a), [b0, b1, b2, b3] = rect(b);
+  return a0 < b2 && b0 < a2 && a1 < b3 && b1 < a3;
+};
+
+test('app map view - every place has a position, and no two of them overlap', async () => {
+  const view = buildAppMapView(await realMap());
+  const placed = view.nodes.filter((n) => n.box);
+  assert.ok(placed.length > 40, `AppMap has many places, got ${placed.length}`);
+  for (const n of view.nodes) {
+    if (n.kind === 'state') assert.equal(n.box, undefined, `${n.id}: a state is in its closed stack`);
+    else if (n.kind !== 'action') assert.ok(n.box, `${n.id} has a position`);
+  }
+  for (let i = 0; i < placed.length; i++)
+    for (let j = i + 1; j < placed.length; j++) assert.ok(!overlap(placed[i].box!, placed[j].box!), `${placed[i].id} and ${placed[j].id} overlap`);
+  for (const n of placed) assert.ok(n.box!.x >= 0 && n.box!.x <= view.width && n.box!.y >= 0 && n.box!.y <= view.height, `${n.id} is inside the map`);
+});
+
+test('app map view - the main doors are in the first column, and the start opens the map', async () => {
+  const view = buildAppMapView(await realMap());
+  assert.equal(view.start, 'sign-in');
+  const x = (id: string) => view.nodes.find((n) => n.id === id)!.box!.x;
+  const first = Math.min(...view.nodes.filter((n) => n.box?.shape === 'card').map((n) => n.box!.x));
+  for (const id of view.mainDoors.filter((d) => view.nodes.find((n) => n.id === d)!.box?.shape === 'card')) assert.equal(x(id), first, `${id} is a main door`);
+  assert.ok(x('product') > x('repositories'), 'a place sits by how it connects to the doors');
+  assert.ok(x('map') > x('product'), 'a place that only a menu reaches comes after the one with the menu');
+  // An action that only a door goes through is the dot of that door, not a place.
+  assert.equal(view.nodes.find((n) => n.id === 'open-repo')!.box, undefined);
+  assert.equal(view.nodes.find((n) => n.id === 'answer-on-branch')!.box?.shape, 'dot');
+  assert.equal(view.bands[0].surface, 'mission-control', 'the band of the start comes first');
+});
+
+test('app map view - the same map gives the same layout, as plain JSON', async () => {
+  const a = buildAppMapView(await realMap());
+  const b = buildAppMapView(await realMap());
+  assert.equal(JSON.stringify(a), JSON.stringify(b));
+  // Plain data only: no Map, Set or function, which JSON would drop.
+  const plain = (v: unknown): boolean => v === null || typeof v !== 'object' ? typeof v !== 'function' : (Array.isArray(v) || Object.getPrototypeOf(v) === Object.prototype) && Object.values(v).every(plain);
+  assert.ok(plain(a));
+});
+
+test('app map view - a flow is a line of its steps, in order', async () => {
+  const view = buildAppMapView(await realMap());
+  const line = flowLayout(view, 'e2e-review')!;
+  const xs = ['implementation', 'control', 'e2e-dashboard'].map((id) => line.boxes[id].x);
+  assert.deepEqual(xs, [...xs].sort((p, q) => p - q));
+  assert.equal(new Set(['implementation', 'control', 'e2e-dashboard'].map((id) => line.boxes[id].y)).size, 1, 'one line');
+  assert.equal(flowLayout(view, 'nope'), null);
+  const onboarding = view.flows.find((f) => f.id === 'onboarding')!;
+  assert.equal(onboarding.segments[1].arcs, null, 'a step with no way to the next one shows the gap');
+});
+
+test('arc points - forward from side to side, back under both, and two arcs between the same places apart', () => {
+  const a: Box = { x: 0, y: 0, w: 100, h: 60, shape: 'card' };
+  const b: Box = { x: 300, y: 200, w: 100, h: 60, shape: 'card' };
+  assert.deepEqual(arcPoints(a, b), [{ x: 100, y: 30 }, { x: 300, y: 230 }]);
+  const back = arcPoints(b, a);
+  assert.equal(back.length, 3);
+  assert.ok(back[1].y > 260, 'it dips under both');
+  const dot: Box = { x: 200, y: 30, w: 0, h: 0, shape: 'dot' };
+  assert.deepEqual(arcPoints(a, dot), [{ x: 100, y: 30 }, { x: 200, y: 30 }], 'a line ends at the centre of a dot');
+  assert.notDeepEqual(arcPoints(a, b, 1), arcPoints(a, b, -1));
+  const below: Box = { x: 0, y: 400, w: 100, h: 60, shape: 'card' };
+  const down = arcPoints(a, below);
+  assert.equal(down.length, 3);
+  assert.ok(down[1].x > 100, 'a line in one column bows out to the side, past the cards between');
+  assert.equal(CARD_H, 87);
+});
+
+test('lantern - a node lights its arcs and the places they reach, through action dots; an arc lights its two places', async () => {
+  const { drawnArcs, lanternLight, DEFAULT_LAYERS, arcLanes } = await import('../app-map-view');
+  const view = buildAppMapView(await realMap());
+  const arcs = drawnArcs(view, DEFAULT_LAYERS);
+  assert.ok(arcs.every((a) => !a.menu), 'menu arcs are hidden by default');
+  const decisions = lanternLight(view, arcs, { kind: 'node', id: 'decisions' });
+  assert.ok(decisions.nodes.has('answer-on-branch') && decisions.nodes.has('github-pull-request'));
+  assert.ok(decisions.nodes.has('decisions'), 'a state in the closed stack is drawn by its screen');
+  const withMenus = drawnArcs(view, { ...DEFAULT_LAYERS, menu: true });
+  assert.ok(lanternLight(view, withMenus, { kind: 'node', id: 'decisions' }).nodes.has('tickets'), 'with the menu layer, the menu lights too');
+  const noErrors = drawnArcs(view, { ...DEFAULT_LAYERS, errors: false });
+  assert.ok(!noErrors.some((a) => a.error), 'with the error layer off, no error arc is drawn');
+  const arc = arcs.find((a) => a.from === 'repositories')!;
+  assert.deepEqual([...lanternLight(view, arcs, { kind: 'arc', id: arc.id }).nodes].sort(), ['product', 'repositories']);
+  const lanes = arcLanes(view, withMenus);
+  const pair = withMenus.filter((a) => a.from === 'decisions' && a.to === 'answer-on-branch');
+  assert.ok(pair.length === 1 || new Set(pair.map((a) => lanes.get(a.id))).size === pair.length, 'two arcs between the same places get two lanes');
+});

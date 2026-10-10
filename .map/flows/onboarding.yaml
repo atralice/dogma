@@ -7,6 +7,7 @@ steps:
   - node: cli-validate
   - node: cli-agents
   - node: control-hook
+    optional: true
   - node: sign-in
   - node: product
 owners: [antonio]
