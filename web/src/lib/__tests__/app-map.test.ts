@@ -69,13 +69,15 @@ test('app map view - a flow is a line of its steps, in order', async () => {
   assert.equal(onboarding.segments[1].arcs, null, 'a step with no way to the next one shows the gap');
 });
 
-test('arc points - forward from side to side, back under both, and two arcs between the same places apart', () => {
+test('arc points - forward from side to side, back clear of the names under the cards, and two arcs between the same places apart', () => {
   const a: Box = { x: 0, y: 0, w: 100, h: 60, shape: 'card' };
   const b: Box = { x: 300, y: 200, w: 100, h: 60, shape: 'card' };
   assert.deepEqual(arcPoints(a, b), [{ x: 100, y: 30 }, { x: 300, y: 230 }]);
   const back = arcPoints(b, a);
-  assert.equal(back.length, 3);
-  assert.ok(back[1].y > 260, 'it dips under both');
+  assert.deepEqual([back[0].x, back[back.length - 1].x], [300, 100], 'back to another row goes side to side');
+  const level = arcPoints({ ...b, y: 0 }, a);
+  assert.equal(level.length, 3);
+  assert.ok(level[1].y < 0, 'back in one row bows over both');
   const dot: Box = { x: 200, y: 30, w: 0, h: 0, shape: 'dot' };
   assert.deepEqual(arcPoints(a, dot), [{ x: 100, y: 30 }, { x: 200, y: 30 }], 'a line ends at the centre of a dot');
   assert.notDeepEqual(arcPoints(a, b, 1), arcPoints(a, b, -1));
