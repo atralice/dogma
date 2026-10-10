@@ -363,7 +363,7 @@ test('validate - flows: a valid flow passes; steps must name present features in
   assert.ok(has(bad.errors, 'flows/first-week.yaml: id "week-one" does not match filename "first-week"'));
   assert.ok(has(bad.errors, 'flows/first-week.yaml [what]: missing required field'));
   assert.ok(has(bad.errors, 'flows/first-week.yaml [steps[1].feature]: unknown feature "nope"'));
-  assert.ok(has(bad.errors, 'flows/first-week.yaml [steps[2]]: expected { feature: <id> }'));
+  assert.ok(has(bad.errors, 'flows/first-week.yaml [steps[2]]: expected { node: <id> }'));
   assert.ok(has(bad.errors, 'flows/first-week.yaml [steps[3].optional]: expected true or false'));
   assert.ok(has(bad.errors, 'flows/first-week.yaml [owners[0]]: unknown person "ghost"'));
   assert.ok(has(bad.errors, 'flows/empty.yaml [steps]: missing'));

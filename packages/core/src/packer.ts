@@ -1,7 +1,7 @@
 import type { AlwaysAskItem, AppMap, Decision, Feature, Flow, Person, Surface, Tool, Module } from './types.js';
 import { SCHEMA_VERSION } from './types.js';
 import { alwaysAsk, controlFor, person, type EffectiveControl } from './control.js';
-import { featureFlows, featureScopes, flowFeatures, flowsOf } from './flows.js';
+import { featureFlows, featureScopes, flowFeatures, flowNodes, flowsOf } from './flows.js';
 import { reduceMapDecisions } from './decisions.js';
 import { coverageFor, coverageGaps, presentFeatures, type Coverage } from './coverage.js';
 
@@ -38,8 +38,10 @@ export interface FeaturePack extends PackBase {
 export interface FlowPack extends PackBase {
   type: 'flow';
   flow: Flow;
-  /** Present features in step order. A flow is critical when one of its steps is. */
+  /** Present features in step order, through the nodes of its steps. A flow is critical when one of its steps is. */
   steps: Array<{ feature: Feature; optional: boolean; critical: boolean }>;
+  /** The nodes of the app map, in step order (D-42). Empty for a v4 flow. */
+  nodes: Array<{ node: string; optional: boolean }>;
   owners: Person[];
 }
 
@@ -153,7 +155,7 @@ export function pack(map: AppMap, target: string): Pack {
     const flow = map.flows.find(f => f.data.id === id)!.data;
     const steps = flowFeatures(map, flow).map(s => ({ ...s, critical: controlFor(map, `feature:${s.feature.id}`).critical }));
     const related = new Set([subject, ...steps.map(s => `feature:${s.feature.id}`)]);
-    return { type: 'flow', ...base(map, subject, related), flow, steps, owners: people(map, flow.owners) };
+    return { type: 'flow', ...base(map, subject, related), flow, steps, nodes: flowNodes(map, flow), owners: people(map, flow.owners) };
   }
   if (kind === 'surface') {
     const surface = map.surfaces.find(s => s.data.id === id)!.data;
@@ -192,10 +194,16 @@ export function index(map: AppMap): MapIndex {
         }),
       })),
     modules: map.modules.map(z => ({ module: z.data, critical: critical(`module:${z.data.id}`) })),
-    flows: flowsOf(map).map(flow => ({ flow, critical: critical(`flow:${flow.id}`), steps: flowFeatures(map, flow).map(s => s.feature.id) })),
+    flows: flowsOf(map).map(flow => ({ flow, critical: critical(`flow:${flow.id}`), steps: stepIds(map, flow) })),
     alwaysAsk: alwaysAsk(map),
     missingTools: (map.tools.tools ?? []).filter(t => t.status !== 'granted'),
     decisionCount: reduceMapDecisions(map).current.length,
     coverage: { features: shown.length, covered: shown.filter(f => coverageFor(map, `feature:${f.id}`).covered).length, gaps: coverageGaps(map) },
   };
+}
+
+/** The steps of a flow for the index: its nodes (D-42), or its features for a v4 flow. */
+function stepIds(map: AppMap, flow: Flow): string[] {
+  const nodes = flowNodes(map, flow);
+  return nodes.length ? nodes.map(s => s.node) : flowFeatures(map, flow).map(s => s.feature.id);
 }

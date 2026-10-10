@@ -92,7 +92,7 @@ test('flows - core loads .map/flows/*.yaml with the map; a flow file that does n
   const loaded = await loadMap(fs, '.map');
   assert.deepEqual(loaded.flows.map((f) => f.file), ['flows/a.yaml']);
   assert.deepEqual(buildFlowView(loaded, 'a')!.steps.map((s) => s.id), ['signup'], 'a malformed step is skipped in the views');
-  assert.ok(validate(loaded).errors.some((e) => e.includes('flows/a.yaml [steps[1]]: expected { feature: <id> }')));
+  assert.ok(validate(loaded).errors.some((e) => e.includes('flows/a.yaml [steps[1]]: expected { node: <id> }')));
 
   files['.map/flows/broken.yaml'] = 'id: [';
   const broken = await loadMap(fs, '.map');

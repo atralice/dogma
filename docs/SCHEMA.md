@@ -10,8 +10,9 @@
 The map is a code index, not documentation and not a work tracker. It lives in `.map/` in the product repo. It holds:
 
 - **Parts:** surfaces and features, the things a user sees. Each has a plain `reach` and code pointers (`entry`). A feature is the building block. Surfaces, flows, modules and roles group features.
-- **Flows:** paths a user follows to complete a goal, as ordered features that can cross surfaces.
-- **Modules:** areas of the code, as globs, with dependencies.
+- **Flows:** paths a user follows to complete a goal, as ordered nodes of the app map that can cross surfaces (D-42).
+- **Modules:** areas of the code, as globs, with dependencies, and the data sources and services they touch.
+- **The app map:** nodes (screens, messages, third-party pages, CLIs and actions) and the arcs between them, with doors, states, data sources and zones (areas of the map). See [design/APP_MAP.md](design/APP_MAP.md).
 - **Control:** what is critical, who decides it, and the always-ask list. Every call records who made it and when.
 - **Tool catalog:** what agents and the developer can connect to, by name only, and how a change produces proof.
 - **Decisions:** what a person decided or confirmed, with who, when and scope.
@@ -20,29 +21,33 @@ The map stores no work status. A feature is present in the code, or it is deprec
 
 ```
 .map/
-  appmap.yaml          # name, schema_version: 4, people
+  appmap.yaml          # name, schema_version: 5, people, start
   surfaces/<id>.yaml
   features/<id>.yaml
   modules/<id>.yaml
   flows/<id>.yaml
+  nodes/<id>.yaml      # the app map: a node with its arcs, door and states
+  sources/<id>.yaml    # data sources and third-party services
+  zones/<id>.yaml      # areas of the app map
   decisions/<id>.yaml
   control.yaml         # developer, stakeholder, critical marks, always-ask items
   tools.yaml           # tool catalog and proof config
   requirements.yaml    # what a working setup needs, by name only
 ```
 
-Every file under `surfaces/`, `features/`, `modules/`, `flows/` and `decisions/` has an `id` equal to its file name. Missing directories and files read as empty.
+Every file under `surfaces/`, `features/`, `modules/`, `flows/`, `nodes/`, `sources/`, `zones/` and `decisions/` has an `id` equal to its file name (a decision: its `uid`). Missing directories and files read as empty.
 
 ## appmap.yaml
 
 | Field | Required | Notes |
 |---|---|---|
-| `schema_version` | yes | `4` |
+| `schema_version` | yes | `5` |
 | `name` | yes | |
 | `github` | no | `owner/repo` |
 | `description` | no | One sentence, 160 characters at most (longer is a warning) |
 | `apps` | no | `[{id, title}]`: the apps or clients the product has (web, admin, mobile, cli). Parts reference them in `appears_in`. |
 | `audiences` | no | `[{id, title}]`: the roles, the kinds of users of the product (gym member, coach, gym admin). Not the people who decide. Parts reference them in `audiences`. The web app shows them as roles. |
+| `start` | no | The node with a main door where the app map opens. Default: the first main door by title. |
 | `people` | no | `[{id, name, role?, github?, agent?}]`. `github` is the person's GitHub login, so the web app can tell who is signed in. `agent: true` marks a coding agent: it can propose decisions, never make them. Owners and every `by`, `who`, `recorded_by` and `granted_by` field reference these ids. |
 
 Owners are people, not GitHub handles, and never come from CODEOWNERS.
@@ -75,13 +80,13 @@ Owners are people, not GitHub handles, and never come from CODEOWNERS.
 
 ## Flow
 
-A path a user follows to complete a goal, for example onboarding. A flow is an ordered list of features, and it can cross surfaces. Files are `.map/flows/<id>.yaml`.
+A path a user follows to complete a goal, for example onboarding. A flow is an ordered list of nodes of the app map (D-42), and it can cross surfaces. Files are `.map/flows/<id>.yaml`.
 
 | Field | Required | Notes |
 |---|---|---|
 | `id`, `title`, `what` | yes | |
 | `reach` | no | How a user starts the flow. |
-| `steps` | yes | `[{feature, optional?}]`, in the order a user meets them. Each `feature` must exist. `optional: true` marks a step a user can skip. A deprecated feature is a warning; the views skip it. |
+| `steps` | yes | `[{node, optional?}]`, in the order a user meets them. Each `node` is a node id, or `<screen>.<state>`, and must exist. `optional: true` marks a step a user can skip. A v4 step names a `feature`: that is a warning in v5. |
 | `tests` | no | Repo-relative e2e test files that walk the flow, not globs. Each must exist, or it is drift. They check each feature in the flow, so each step counts as covered (D-25). A feature can also list its own tests. |
 | `owners` | no | Person ids. |
 | `deprecated` | no | `true` hides it from views. |
@@ -92,14 +97,14 @@ title: Onboarding
 what: A new member joins from an invite and does the first workout.
 reach: Open the invite link in the email.
 steps:
-  - feature: invite-onboarding
-  - feature: session-auth
-  - { feature: program-follow, optional: true }
-  - feature: workout-day
+  - node: invite-email
+  - node: sign-up
+  - { node: program, optional: true }
+  - node: workout-day
 tests: [e2e/onboarding.spec.ts]
 ```
 
-Flows are part of the core schema (D-30). `loadMap` loads them like the other kinds, and `map validate` checks them: the required fields, the id and the file name, each step names a feature, the test files exist, the owners, credentials, and STE. A feature listed twice in one flow is a warning; the views show it once, at its first step. A step on a deprecated feature is a warning, and the views skip it.
+Flows are part of the core schema (D-30). `loadMap` loads them like the other kinds, and `map validate` checks them: the required fields, the id and the file name, each step names a node, the test files exist, the owners, credentials, and STE. A node listed twice in one flow is a warning. A feature is a step of a flow when a node that names it (`feature:` on the node) is a step: packs, control, coverage and decision scopes read the features of a flow through its nodes.
 
 - `map pack flow:<id>` (or a bare id that is not a feature, surface or module) prints the flow: its steps in order, the owners, control, e2e tests and decisions. A feature pack lists the flows of the feature, with its step.
 - `map pack` with no target lists the present flows and their steps.
@@ -115,10 +120,72 @@ Flows are part of the core schema (D-30). `loadMap` loads them like the other ki
 |---|---|---|
 | `id`, `title` | yes | |
 | `paths` | yes | Repo-relative globs ([picomatch](https://github.com/micromatch/picomatch)). Each must match at least one file, or it is drift. In globs, `[...]` is a character class: escape literal brackets as `\[owner\]`, or use `**`. |
-| `deps` | no | Module ids. |
+| `deps` | no | Module ids: the technical arc "uses". |
+| `reads`, `writes` | no | Ids of data sources (`sources/`, kind data). |
+| `calls` | no | Ids of third-party services (`sources/`, kind service). |
 | `owners` | no | Person ids. |
 
 Code that no module or entry points to is reported as "not mapped yet". That is a normal gap, not an error.
+
+## The app map
+
+The app map is a 2D graph of the app: places (nodes) and the ways between them (arcs). A person enters by a door. The design and the rules are in [design/APP_MAP.md](design/APP_MAP.md); the product brief is [design/app-map/app-map-design-brief.md](design/app-map/app-map-design-brief.md). The map holds no values of a screen.
+
+### Node: `.map/nodes/<id>.yaml`
+
+| Field | Required | Notes |
+|---|---|---|
+| `id`, `title` | yes | No dot in the id: a dot joins a screen and its state. |
+| `kind` | yes | `screen` (a page with an address), `message` (an email, chat message, push or SMS that leads back in), `third-party` (a page that another company owns), `cli` (a terminal surface; each command is an arc), `action` (all that runs when a control is used: a server action, an API endpoint, a webhook receiver, a scheduled job). |
+| `surface` | screen, cli | A surface id. |
+| `zone` | no | An area of the map in the same surface, or none. A node in no zone sits between the zones. |
+| `roles` | no | Audience ids: the users that have this node. None: everyone has it. The only list of roles: doors and arcs read their lock from it. |
+| `error` | no | `true` for a node that shows a failure. A screen with states is never an error. |
+| `entry` | no | The code that builds it. Each path must exist. `map check` names the node for a file under it. |
+| `feature` | no | Its feature. Control, decisions and e2e coverage come from the feature; a node has no marks of its own. |
+| `modules` | no | The modules that build it, or that an action runs through. Default: the feature's. |
+| `picture` | no | A screenshot, repo-relative. |
+| `door` | no | `{address, main?, single_use?, action?}`, or `{schedule}` for a clock door on an action. `address` is the URL, or the command for a CLI; `:id` in it is data the door needs. `action` is the dot of the door: the check of the lock, the fetch, and where a failed check goes. A node with no door is reached only by walking. |
+| `arcs` | no | The arcs that leave this node (below). |
+| `states` | screen | `[{id, title, error?, picture?, arcs?}]`. The screen itself is the default state: good, with the door. A state has no door and no address. Its node id is `<screen>.<state>`. |
+| `owner` | third-party | The company that owns the page. |
+| `channel` | no | message: `email`, `slack`, `push`, `sms`, `github` or `other`. |
+
+### Arc: an item of `arcs`
+
+| Field | Required | Notes |
+|---|---|---|
+| `to` | yes | A node id, or `<screen>.<state>`. A screen alone lands on its default state. |
+| `name` | yes, unless it leaves an action or a third-party page | The text of the control. |
+| `control` | no | `cta` 10, `button` 6, `row` 5, `plain` 4, `strong-link` 3, `link` 2, `faint-link` 1.5: the weight sets the width of the arc. No control: the system starts the arc. |
+| `weight` | no | A weight that is not on the scale. |
+| `kind` | no | `move` (default) or `side-effect`. A side effect leaves from an action. |
+| `inputs` | no | What the arc needs, with no values: this is how the map shows a form. |
+| `menu` | no | `true` on an arc from a menu component. Set by hand: the map cannot infer it. |
+| `data` | no | Open space for facts that come later, such as usage. |
+
+Each control makes its own arc: two controls to one place are two arcs. A branch happens at a node: an arc has one `to`, and an action or a third-party page has one arc for each outcome.
+
+The map derives, and never stores: the kind of an arc (an arc to an error node is an error arc), its lock (the roles of the node it lands on), its width, each door as an arc from outside, the link in a message that goes through the dot of its node's door, and the default main door of each surface. `buildGraph` in core does it, so the CLI and the web app agree.
+
+### Source: `.map/sources/<id>.yaml`
+
+| Field | Required | Notes |
+|---|---|---|
+| `id`, `title` | yes | |
+| `kind` | yes | `data` (a module reads or writes it) or `service` (a module calls it). |
+| `what` | no | |
+| `owner` | no | `ours` or `third-party`. Default: data is ours, a service is a third party's. |
+| `requirement` | no | Its item in `requirements.yaml`. |
+
+### Zone: `.map/zones/<id>.yaml`
+
+An area of the app map: a named group of nodes about one subject, inside one surface. A zone is not code (code is in modules) and it is not a group that opens.
+
+| Field | Required | Notes |
+|---|---|---|
+| `id`, `title`, `surface` | yes | |
+| `what` | no | |
 
 ## Decision
 

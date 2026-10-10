@@ -1,4 +1,4 @@
-import type { AlwaysAskItem, AppMap, CriticalMark, Decider, Feature, Flow, Label, Person, Surface, Module } from './types.js';
+import type { AlwaysAskItem, AppMap, AppNode, CriticalMark, Decider, Feature, Flow, Label, Person, Surface, Module } from './types.js';
 import { entryHas, moduleHas } from './paths.js';
 import { flowFeatures, flowsOf } from './flows.js';
 
@@ -124,6 +124,8 @@ export interface FileCheck {
   surfaces: Surface[];
   /** Present flows that have one of `features` as a step. They give context; they add no marks. */
   flows: Flow[];
+  /** Nodes of the app map whose `entry` holds the file. They give context; a node has no marks of its own. */
+  nodes: AppNode[];
   control: EffectiveControl;
 }
 
@@ -158,11 +160,12 @@ export function checkFiles(map: AppMap, files: readonly string[]): CheckResult {
     ]);
     const featureIds = new Set(inFeatures.map(f => f.id));
     const inFlows = flows.filter(flow => flowFeatures(map, flow).some(s => featureIds.has(s.feature.id)));
-    return { file, modules: inModules, features: inFeatures, surfaces: inSurfaces, flows: inFlows, control: strictest(marksFor(map, subjects)) };
+    const inNodes = (map.nodes ?? []).map(n => n.data).filter(n => entryHas(n, file));
+    return { file, modules: inModules, features: inFeatures, surfaces: inSurfaces, flows: inFlows, nodes: inNodes, control: strictest(marksFor(map, subjects)) };
   });
 
   const worst = strictest(checks.flatMap(c => c.control.marks)).decides;
   const verdict: Verdict = worst === 'off-limits' ? 'refuse' : worst === 'stakeholder' ? 'ask' : 'go';
-  const unmapped = checks.filter(c => c.modules.length === 0 && c.features.length === 0 && c.surfaces.length === 0).map(c => c.file);
+  const unmapped = checks.filter(c => c.modules.length === 0 && c.features.length === 0 && c.surfaces.length === 0 && c.nodes.length === 0).map(c => c.file);
   return { verdict, files: checks, unmapped, alwaysAsk: alwaysAsk(map) };
 }

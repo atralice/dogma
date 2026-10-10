@@ -6,6 +6,9 @@ import type {
   Module,
   Flow,
   Decision,
+  AppNode,
+  Source,
+  Zone,
   Control,
   ToolCatalog,
   RequirementList,
@@ -38,7 +41,7 @@ export async function loadMap(fs: VirtualFS, basePath: string = ''): Promise<App
     errors.push({ file: 'appmap.yaml', error: message(error), fatal: true });
   }
 
-  const empty = { surfaces: [], features: [], modules: [], flows: [], decisions: [], control: {}, tools: {}, requirements: [] };
+  const empty = { surfaces: [], features: [], modules: [], flows: [], decisions: [], nodes: [], sources: [], zones: [], control: {}, tools: {}, requirements: [] };
   if (!config || typeof config !== 'object') {
     if (config !== null) errors.push({ file: 'appmap.yaml', error: 'expected a mapping', fatal: true });
     return { config: { schema_version: 0, name: '' }, ...empty, raw, errors };
@@ -58,7 +61,16 @@ export async function loadMap(fs: VirtualFS, basePath: string = ''): Promise<App
     loadObjectFile<ToolCatalog>(fs, at('tools.yaml'), 'tools.yaml'),
     loadObjectFile<RequirementList>(fs, at('requirements.yaml'), 'requirements.yaml'),
   ]);
-  for (const r of [surfaces, features, modules, flows, decisions]) {
+  // The app map. A v4 map has none, and its zones/ are modules.
+  const none: Loaded<LoadedFile<never>> = { items: [], errors: [] };
+  const [nodes, sources, zones] = v4
+    ? [none, none, none]
+    : await Promise.all([
+        loadYamlDir<AppNode>(fs, at('nodes'), 'nodes'),
+        loadYamlDir<Source>(fs, at('sources'), 'sources'),
+        loadYamlDir<Zone>(fs, at('zones'), 'zones'),
+      ]);
+  for (const r of [surfaces, features, modules, flows, decisions, nodes, sources, zones]) {
     errors.push(...r.errors);
     raw.push(...r.items);
   }
@@ -79,6 +91,9 @@ export async function loadMap(fs: VirtualFS, basePath: string = ''): Promise<App
     modules: modules.items,
     flows: flows.items,
     decisions: decisions.items,
+    nodes: nodes.items,
+    sources: sources.items,
+    zones: zones.items,
     control: control.value,
     tools: tools.value,
     requirements: Array.isArray(requirements.value.requirements) ? requirements.value.requirements : [],

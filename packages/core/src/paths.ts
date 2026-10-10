@@ -1,5 +1,5 @@
 import picomatch from 'picomatch';
-import type { AppMap, Feature, Surface, Module } from './types.js';
+import type { AppMap, Module } from './types.js';
 
 // Pointers are repo-relative. `entry` holds files or directories; module `paths` hold globs.
 
@@ -30,7 +30,7 @@ export function globMatcher(glob: string): (file: string) => boolean {
 }
 
 export const moduleHas = (module: Module, file: string) => (module.paths ?? []).some(g => globMatcher(g)(file));
-export const entryHas = (item: Feature | Surface, file: string) => (item.entry ?? []).some(e => underEntry(file, e));
+export const entryHas = (item: { entry?: unknown }, file: string) => (Array.isArray(item.entry) ? item.entry : []).some(e => typeof e === 'string' && underEntry(file, e));
 
 const CODE_EXT = /\.(tsx?|jsx?|mjs|cjs|py|go|rb|rs|java|kt|swift|php|cs|ex|exs|sql|prisma|graphql|vue|svelte|astro|css|scss|sh)$/;
 const NOT_CODE = /(^|\/)(node_modules|dist|build|\.next|vendor|coverage|__snapshots__|__tests__|__tests)\/|^\.map\/|\.(test|spec)\.[a-z]+$/;
@@ -38,7 +38,7 @@ const NOT_CODE = /(^|\/)(node_modules|dist|build|\.next|vendor|coverage|__snapsh
 /** Code files that no module or entry points to: "not mapped yet". A normal gap, not an error. */
 export function unmappedFiles(map: AppMap, files: readonly string[]): string[] {
   const modules = map.modules.map(z => z.data);
-  const parts: Array<Feature | Surface> = [...map.features.map(f => f.data), ...map.surfaces.map(s => s.data)];
+  const parts: Array<{ entry?: unknown }> = [...map.features.map(f => f.data), ...map.surfaces.map(s => s.data), ...(map.nodes ?? []).map(n => n.data)];
   return files.filter(
     f => CODE_EXT.test(f) && !NOT_CODE.test(f) && !modules.some(z => moduleHas(z, f)) && !parts.some(p => entryHas(p, f))
   );

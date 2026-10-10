@@ -78,7 +78,8 @@ export function formatPack(map: AppMap, pack: Pack): string {
     lines.push(`# ${f.title} (flow:${f.id})${f.deprecated ? ' [deprecated]' : ''}`);
     lines.push(f.what.trim());
     lines.push(`Reach: ${f.reach ?? 'not recorded'}`);
-    lines.push('Steps, in order:');
+    if (pack.nodes.length) lines.push(`Nodes, in order: ${pack.nodes.map(n => (n.optional ? `${n.node} (optional)` : n.node)).join(', ')}`);
+    lines.push(pack.nodes.length ? 'Features of the steps, in order:' : 'Steps, in order:');
     pack.steps.forEach((s, i) => {
       const tags = [s.optional && 'optional', s.critical && 'critical'].filter(Boolean).map(t => ` [${t}]`).join('');
       lines.push(`${i + 1}. ${s.feature.id}: ${s.feature.title}${tags}. Reach: ${s.feature.reach ?? 'not recorded'}`);
@@ -158,6 +159,7 @@ export function formatCheck(map: AppMap, result: CheckResult): string {
       ...c.features.map(f => `feature ${f.id}`),
       ...c.surfaces.map(s => `surface ${s.id}`),
       ...c.flows.map(f => `flow ${f.id}`),
+      ...c.nodes.map(n => `${n.kind} ${n.id}`),
     ];
     const status = c.control.critical ? `critical, ${deciderLabel(map, c.control.decides)}` : 'not critical';
     lines.push(`- ${c.file}: ${where.length ? `${where.join(', ')}. ${status}` : 'not mapped yet'}`);
