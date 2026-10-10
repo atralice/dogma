@@ -1,5 +1,6 @@
 // Small example maps for the gallery, made the way the Map page makes a repo's map: core's buildGraph derives the arcs,
-// the weights, the locks, the doors and the flow lines, and layoutAppMap places them. The gallery imports the graph
+// the weights, the locks, the doors and the flow lines, and layoutAppMap places them. Each example lists only the places
+// it needs: core drops an arc to a place that is not in the example, so the places below can be shared. The gallery imports the graph
 // from core's source, because core's package entry also loads files from disk, which a browser cannot do.
 import { buildGraph, flowLine, technicalSide } from '../../packages/core/src/graph.js';
 import type { AppMap as CoreMap, AppNode, Module, Source } from '../../packages/core/src/types.js';
@@ -188,10 +189,8 @@ export const EXAMPLES = {
   /** A flow: the steps in order, the heaviest way between each two, through the action dots. */
   flow: exampleView({
     surfaces: [SITE, WEB],
-    nodes: [landing, pricing, signUp, createAccount, confirmEmail, stub(dashboard), stub(logIn)],
+    nodes: [landing, signUp, createAccount, confirmEmail, stub(dashboard)],
     flows: [{ id: 'sign-up', title: 'Sign up', steps: ['landing', 'sign-up', 'sign-up.check-email', 'confirm-email', 'dashboard'] }],
-    modules: MODULES,
-    sources: SOURCES,
   }),
   /** Zones: areas of one surface. A place in no zone that leads in sits between them. */
   zone: exampleView({

@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client';
 import * as stylex from '@stylexjs/stylex';
 import './gallery.css';
 import { AppMapSheets } from './appMap.js';
-import { AppMapPage } from './appMapParts.js';
+import { AppMapExample, AppMapPage } from './appMapParts.js';
 import { shared } from '../src/lib/styles.js';
 import { colors, radius, space } from '../src/tokens/tokens.stylex.js';
 import {
@@ -338,17 +338,18 @@ function Gallery() {
       {theme === 'dark' ? 'light' : 'dark'} theme
     </Button>
   );
+  // The app map pages have nothing else on them: the parts page, and one page for each example map.
   if (page === 'app-map') {
+    const example = new URLSearchParams(location.search).get('example');
     return (
       <ThemeRoot theme={theme} xstyle={g.page}>
-        <AppBar>
-          <Wordmark />
-          <AppBarSpacer />
-          {themeButton}
-        </AppBar>
-        <main {...stylex.props(g.main)}>
-          <AppMapPage home={pageHref(null, theme)} />
-        </main>
+        {example ? (
+          <AppMapExample slug={example} />
+        ) : (
+          <main {...stylex.props(g.main)}>
+            <AppMapPage home={pageHref(null, theme)} theme={theme} />
+          </main>
+        )}
       </ThemeRoot>
     );
   }

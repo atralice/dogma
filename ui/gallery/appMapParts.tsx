@@ -5,7 +5,6 @@ import {
   AppMap,
   AppMapNode,
   ArcLabel,
-  Button,
   Checkbox,
   LayersControl,
   MapControlBar,
@@ -27,7 +26,6 @@ import {
   spreadLabels,
   type AppMapNodeKind,
   type AppMapProps,
-  type AppMapView,
   type ArcControl,
   type TechBoxTag,
   type Box,
@@ -35,12 +33,13 @@ import {
   type MapFrameVariant,
   type Wireframe,
 } from '../src/index.js';
+import { shared } from '../src/lib/styles.js';
 import { colors, radius, space } from '../src/tokens/tokens.stylex.js';
 import { EXAMPLES } from './appMapExamples.js';
 
 // The app map page of the gallery. First each smallest part alone, with its own switches and a small canvas; the
 // lines use the geometry of the Map page (arcPoints, spreadLabels). Then the parts put together: example maps drawn
-// by the real AppMap, so they act as the Map page does.
+// by the real AppMap, each on its own page with the map on the whole screen, so they act as the Map page does.
 
 const g = stylex.create({
   grid: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(460px, 1fr))', gap: space.s6, width: '100%' },
@@ -404,74 +403,143 @@ function ControlsPart() {
   );
 }
 
-// ------------------------------------------------------------------- the parts put together, in the real map
+// ------------------------------------------------------------------- the parts put together, each on its own page
 
-const x = stylex.create({
-  page: { display: 'flex', flexDirection: 'column', gap: space.s8 },
-  intro: { display: 'flex', flexDirection: 'column', gap: space.s2, maxWidth: 760 },
-  group: { display: 'flex', flexDirection: 'column', gap: space.s4 },
-  examples: { display: 'flex', flexDirection: 'column', gap: space.s6 },
-  example: { display: 'flex', flexDirection: 'column', gap: space.s3, minWidth: 0 },
-  head: { display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: space.s4, flexWrap: 'wrap' },
-  map: { borderRadius: radius.md, borderWidth: 1, borderStyle: 'solid', borderColor: colors.line, overflow: 'hidden' },
-  try: { margin: 0, paddingLeft: space.s4, display: 'flex', flexDirection: 'column', gap: 2 },
-  back: { alignSelf: 'flex-start' },
-});
-
-interface ExampleProps extends Omit<AppMapProps, 'view' | 'label'> {
+interface ExampleDef extends Omit<AppMapProps, 'view' | 'label'> {
+  id: keyof typeof EXAMPLES;
   title: string;
   note: string;
-  view: AppMapView;
   /** What to do to see the idea of the example. */
   tryIt: string[];
 }
 
-/** One example map: the real AppMap, so a click, a double-click, the pointer, the layers and the zoom work as on the Map page. */
-function Example({ title, note, view, tryIt, height = 500, ...rest }: ExampleProps) {
-  const [run, setRun] = useState(0);
+/** The examples. Each one opens on its own page, with the map on the whole screen, as on the Map page. */
+const EXAMPLE_PAGES: ExampleDef[] = [
+  {
+    id: 'flow',
+    title: 'A flow',
+    note: 'The steps of a flow in order. Between two steps, the heaviest way, through the action dots. A step with no way to the next shows a gap.',
+    initialView: 'flow:sign-up',
+    tryIt: ['Pick Lantern or Whole map in View, then pick the flow again.', 'The gap is where the person opens their inbox: no arc in the map goes there.'],
+  },
+  {
+    id: 'zone',
+    title: 'Zones',
+    note: 'Zones are areas of one surface. The dashboard is in no zone: it sits between the zones, because it leads into both.',
+    initialStep: 1,
+    tryIt: ['Click the name of a zone: its places light, with a copy of each place in no zone that leads in.', 'Zoom in one step to see the screens.'],
+  },
+  {
+    id: 'surfaces',
+    title: 'Surfaces',
+    note: 'Each surface is a band with its own main door. The farthest zoom step shows only the surfaces.',
+    initialView: 'whole',
+    initialStep: 1,
+    tryIt: ['Zoom out to Surfaces, then in again.', 'Select Log in: the lantern lights the dashboard in the next band.'],
+  },
+  {
+    id: 'branch',
+    title: 'A branch at an action',
+    note: 'The action decides where the person goes. With the error layer on, the line forks at the dot; off, it goes straight through.',
+    tryIt: ['Switch Errors off in Layers.', 'Double-click the dot: it opens, with the modules it runs through.'],
+  },
+  {
+    id: 'states',
+    title: 'A screen and its states',
+    note: 'Closed, a screen is a deck with a count. Open, its states sit beside it in a dashed frame, and their arcs come from them.',
+    tryIt: ['Double-click Sign up, or zoom in to Inside.', 'Select a state: the lantern lights where it leads.'],
+  },
+  {
+    id: 'door',
+    title: 'Doors',
+    note: 'A door is an arc from outside: the icon on a card. It is open or locked, a main door, or single use. A clock door starts an action on a schedule. Invoice has the dot of a door check in its data, but the map does not draw that dot yet.',
+    initialView: 'whole',
+    tryIt: ['Select the dashed dot: time starts it, and the lantern lights the email it sends.', 'Open Main doors to go to a door of the map.'],
+  },
+  {
+    id: 'roles',
+    title: 'Roles and locks',
+    note: 'The pointer has one role at a time. An arc to a place of other roles is locked: the walk stops there.',
+    initialRole: 'member',
+    tryIt: ['Select Owner in Layers: Billing settings opens.', 'Click Team: the pointer walks there, and the trail keeps the path.'],
+  },
+  {
+    id: 'message',
+    title: 'A side effect and a message',
+    note: 'The action sends an email: the dotted arc is a side effect, the person does not go there. The person then follows the link in the email to Join, which has a single-use door.',
+    initialView: 'whole',
+    tryIt: ['Switch Side effects off in Layers.', 'Select the email: the lantern lights Join.'],
+  },
+  {
+    id: 'message',
+    title: 'The technical layer',
+    note: 'Under the lit places: the modules they run through, one step of what those use, and the data and services they touch.',
+    initialSelected: 'send-invite',
+    initialLayers: { technical: true },
+    tryIt: ['Select another place: the technical layer follows the light.'],
+  },
+  {
+    id: 'app',
+    title: 'A whole small app',
+    note: 'Every idea above in one map: three surfaces, two zones, two flows, roles, doors, states, messages and a clock door.',
+    tryIt: ['Walk from Landing to an invoice and pay it.', 'Open View and pick Pay an invoice.', 'Press / to search for a place.'],
+  },
+];
+
+const slugOf = (e: ExampleDef) => e.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+
+/** One example on its own page: only the map, on the whole screen, with the address and the shortcuts of the Map page. */
+export function AppMapExample({ slug }: { slug: string }) {
+  const example = EXAMPLE_PAGES.find((e) => slugOf(e) === slug);
+  if (!example) return <Text tone="muted">No example "{slug}".</Text>;
+  const { id, title, note: _note, tryIt: _tryIt, ...props } = example;
+  const q = new URLSearchParams(location.search);
   return (
-    <section aria-label={title} {...stylex.props(x.example)}>
-      <div {...stylex.props(x.head)}>
-        <Text as="h3" variant="heading" xstyle={g.heading}>
-          {title}
-        </Text>
-        <Button size="sm" variant="ghost" onClick={() => setRun(run + 1)}>
-          Reset
-        </Button>
-      </div>
-      <Text variant="small" tone="muted">
-        {note}
-      </Text>
-      <ul {...stylex.props(x.try)}>
-        {tryIt.map((t) => (
-          <li key={t}>
-            <Text variant="small" tone="faint" as="span">
-              {t}
-            </Text>
-          </li>
-        ))}
-      </ul>
-      <AppMap key={run} view={view} label={`Example: ${title}`} height={height} fit xstyle={x.map} {...rest} />
-    </section>
+    <main>
+      <h1 {...stylex.props(shared.visuallyHidden)}>{title}</h1>
+      <AppMap
+        view={EXAMPLES[id]}
+        label={`Example: ${title}`}
+        height="100vh"
+        syncUrl
+        shortcuts
+        {...props}
+        initialSelected={q.get('node') ?? props.initialSelected}
+        initialView={q.get('view') ?? props.initialView}
+      />
+    </main>
   );
 }
 
-export function AppMapPage({ home }: { home: string }) {
+const x = stylex.create({
+  page: { display: 'flex', flexDirection: 'column', gap: space.s8 },
+  intro: { display: 'flex', flexDirection: 'column', gap: space.s2, maxWidth: 760 },
+  links: { display: 'flex', gap: space.s4 },
+  group: { display: 'flex', flexDirection: 'column', gap: space.s4 },
+  try: { margin: 0, paddingLeft: space.s4, display: 'flex', flexDirection: 'column', gap: 2 },
+});
+
+/** The app map page of the gallery: the smallest parts, then a link to the page of each example. */
+export function AppMapPage({ home, theme }: { home: string; theme: 'dark' | 'light' }) {
+  const href = (q: Record<string, string>) => {
+    const p = new URLSearchParams({ page: 'app-map', ...q });
+    if (theme === 'light' && !('theme' in q)) p.set('theme', 'light');
+    return `?${p}`;
+  };
   return (
     <div {...stylex.props(x.page)}>
       <div {...stylex.props(x.intro)}>
-        <TextLink href={home} xstyle={x.back}>
-          ← All components
-        </TextLink>
+        <div {...stylex.props(x.links)}>
+          <TextLink href={home}>← All components</TextLink>
+          <TextLink href={theme === 'light' ? href({}) : href({ theme: 'light' })}>{theme === 'light' ? 'Dark theme' : 'Light theme'}</TextLink>
+        </div>
         <Text as="h1" variant="display">
           The app map, part by part
         </Text>
         <Text tone="muted">
-          First the smallest parts, each alone with its switches. Then the parts put together: each example is the real map
-          of the Map page, on a small invoicing app. Core makes its graph and the design system lays it out, as for a repo.
-        </Text>
-        <Text variant="small" tone="faint">
-          The wheel zooms a map, and a drag moves it. Scroll the page outside the maps.
+          First the smallest parts, each alone with its switches. Then the parts put together: each example opens on its own
+          page as the real map of the Map page, on a small invoicing app. Core makes its graph and the design system lays it
+          out, as for a repo.
         </Text>
       </div>
 
@@ -495,78 +563,26 @@ export function AppMapPage({ home }: { home: string }) {
         <Text as="h2" variant="heading">
           Put together
         </Text>
-        <div {...stylex.props(x.examples)}>
-          <Example
-            title="A flow"
-            note="The steps of a flow in order. Between two steps, the heaviest way, through the action dots. A step with no way to the next shows a gap."
-            view={EXAMPLES.flow}
-            initialView="flow:sign-up"
-            tryIt={['Pick Lantern or Whole map in View, then pick the flow again.', 'The gap is where the person opens their inbox: no arc in the map goes there.']}
-          />
-          <Example
-            title="A zone"
-            note="Zones are areas of one surface. The dashboard is in no zone: it sits between the zones, because it leads into both."
-            view={EXAMPLES.zone}
-            initialStep={1}
-            tryIt={['Click the name of a zone: its places light, with a copy of each place in no zone that leads in.', 'Zoom in one step to see the screens.']}
-          />
-          <Example
-            title="Surfaces"
-            note="Each surface is a band with its own main door. The farthest zoom step shows only the surfaces."
-            view={EXAMPLES.surfaces}
-            initialView="whole"
-            initialStep={1}
-            tryIt={['Zoom out to Surfaces, then in again.', 'Select Log in: the lantern lights the dashboard in the next band.']}
-          />
-          <Example
-            title="A branch at an action"
-            note="The action decides where the person goes. With the error layer on, the line forks at the dot; off, it goes straight through."
-            view={EXAMPLES.branch}
-            tryIt={['Switch Errors off in Layers.', 'Double-click the dot: it opens, with the modules it runs through.']}
-          />
-          <Example
-            title="A screen and its states"
-            note="Closed, a screen is a deck with a count. Open, its states sit beside it in a dashed frame, and their arcs come from them."
-            view={EXAMPLES.states}
-            tryIt={['Double-click Sign up, or zoom in to Inside.', 'Select a state: the lantern lights where it leads.']}
-          />
-          <Example
-            title="Doors"
-            note="A door is an arc from outside: the icon on a card. It is open or locked, a main door, or single use. A clock door starts an action on a schedule. Invoice has the dot of a door check in its data, but the map does not draw that dot yet."
-            view={EXAMPLES.door}
-            initialView="whole"
-            tryIt={['Select the dashed dot: time starts it, and the lantern lights the email it sends.', 'Open Main doors to go to a door of the map.']}
-          />
-          <Example
-            title="Roles and locks"
-            note="The pointer has one role at a time. An arc to a place of other roles is locked: the walk stops there."
-            view={EXAMPLES.roles}
-            initialRole="member"
-            tryIt={['Select Owner in Layers: Billing settings opens.', 'Press an arrow key to walk the pointer.']}
-          />
-          <Example
-            title="A side effect and a message"
-            note="The action sends an email: the dotted arc is a side effect, the person does not go there. The person then follows the link in the email to Join, which has a single-use door."
-            view={EXAMPLES.message}
-            initialView="whole"
-            tryIt={['Switch Side effects off in Layers.', 'Select the email: the lantern lights Join.']}
-          />
-          <Example
-            title="The technical layer"
-            note="Under the lit places: the modules they run through, one step of what those use, and the data and services they touch."
-            view={EXAMPLES.message}
-            initialSelected="send-invite"
-            initialLayers={{ technical: true }}
-            tryIt={['Select another place: the technical layer follows the light.']}
-          />
-          <Example
-            title="A whole small app"
-            note="Every idea above in one map: three surfaces, two zones, two flows, roles, doors, states, messages and a clock door. It opens as the Map page does: at the start, at the screens step."
-            view={EXAMPLES.app}
-            height={620}
-            fit={false}
-            tryIt={['Walk from Landing to an invoice and pay it.', 'Open View and pick Pay an invoice.', 'Zoom out to see the surfaces and the zones.']}
-          />
+        <div {...stylex.props(g.grid)}>
+          {EXAMPLE_PAGES.map((e) => (
+            <section key={slugOf(e)} aria-label={e.title} {...stylex.props(g.card)}>
+              <Text as="h3" variant="heading" xstyle={g.heading}>
+                <TextLink href={href({ example: slugOf(e) })}>{e.title} →</TextLink>
+              </Text>
+              <Text variant="small" tone="muted">
+                {e.note}
+              </Text>
+              <ul {...stylex.props(x.try)}>
+                {e.tryIt.map((t) => (
+                  <li key={t}>
+                    <Text variant="small" tone="faint" as="span">
+                      {t}
+                    </Text>
+                  </li>
+                ))}
+              </ul>
+            </section>
+          ))}
         </div>
       </div>
     </div>
