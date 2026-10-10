@@ -3,6 +3,9 @@ import type { Point } from '../Map/Map.js';
 // The geometry of the app map that the components share with the web app: where a line runs between two places,
 // and where the names of lines go. Pure functions, so the gallery and the map draw parts of the map the same way.
 
+/** About the height of a row of places: a dot that close below or above a card still forks into its side. */
+const ROW_HINT = 175;
+
 export interface Box {
   x: number;
   y: number;
@@ -33,7 +36,7 @@ export function arcPoints(from: Box, to: Box, lane = 0): Point[] {
   }
   // From an action dot back to the card just before it (a branch back to the screen, or to a state in its closed
   // stack): into the lower right side of the card, so the line forks at the dot and crosses nothing.
-  if (from.shape === 'dot' && to.shape === 'card' && from.x > to.x + to.w && from.x - to.x - to.w < 200 && Math.abs(from.y - (to.y + to.h / 2)) < to.h)
+  if (from.shape === 'dot' && to.shape === 'card' && from.x > to.x + to.w && from.x - to.x - to.w < 420 && Math.abs(from.y - (to.y + to.h / 2)) < 4 * ROW_HINT)
     return [{ x: from.x, y: from.y }, { x: to.x + to.w, y: Math.min(to.y + to.h - 8, to.y + to.h * 0.72 + dy) }];
   // Back to another row: leave from the left side and come in from the right side, through the gap between them. It
   // keeps to the lower half of the sides, so its arrow does not sit on the arcs that leave from the middle.
