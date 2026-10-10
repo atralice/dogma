@@ -1,6 +1,13 @@
 # Design: the app map
 
-**Status:** plan for review. Antonio answered the five decisions on 2026-10-10 (section 9). There is no ticket yet: section 10 lists the tickets to open.
+**Status:** built on branch `claude/appmap-map-feature-eac942`, steps 1 to 8, one commit each. Antonio answered the five decisions on 2026-10-10 (section 9). There is no ticket.
+
+What the build changed from this plan:
+- Step 1 came first: with D-40 answered, the later steps use the final words.
+- The E2E review flow starts on Implementation now. Its first step was the Map, and the e2e summary of the lanes moved there with the lanes.
+- A feature step of a flow is an error in v5 (D-42). The loader still reads a v4 flow, for old commits.
+- Pictures stay empty: no node has one yet.
+- A zone is not a decision scope. Nothing asks for it yet.
 **Spec:** [`app-map/app-map-design-brief.md`](app-map/app-map-design-brief.md) (Antonio, 2026-10-10) and its eight sheets. The brief holds the product rules and the rejected ideas. This file is the technical plan: the files, the checks, the page, the drafting method and the order of the work. The brief says the data format is not part of the spec, so the format here is a proposal.
 
 ## What it is
