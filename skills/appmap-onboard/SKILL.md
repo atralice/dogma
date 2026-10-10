@@ -41,38 +41,47 @@ Then write these files.
 - Every part has a `reach`: how a user gets there, in plain words with the labels on screen. Example: "Trainer app, open a client, then Programs."
 - Every feature has an `entry`: the files or directories where it starts in the code. Use the route file or page, the main component, or the server action. Use plain paths, not globs. A path with square brackets (Next.js route folders such as `app/[id]/page.tsx`) must be quoted in YAML, or written as a block list: `entry: ["app/[id]/page.tsx"]`.
 
-**Modules** are areas of the code. Each module has `paths` (globs) and `deps` (the modules it depends on). A zone is something else: an area of the app map (below). Make modules that match how the code is organized, for example one per app section, one per domain library, and one for the database schema.
+**Modules** are areas of the code. Each module has `paths` (globs) and `deps` (the modules it depends on). A zone is something else: an area of the app map (below). In `paths`, square brackets are a character class: for a Next.js `[id]` folder write `app/*/page.tsx` or `app/**`. Make modules that match how the code is organized, for example one per app section, one per domain library, and one for the database schema.
 
 **Apps and audiences (roles)** let people see the map by where things appear and by who sees them. In `appmap.yaml`, declare `apps` (the apps or clients, for example web, admin, mobile, cli) and `audiences` (the roles: the kinds of users of the app, for example gym member, coach, gym admin; not the people who decide). Find them in the route tree, the separate apps of a monorepo, and the roles in the auth code. On each surface, set `appears_in` and `audiences`. Set them on a feature only when it differs from its surface. These are guesses: put them in the checked-versus-guessed list (step 3).
 
 **Flows** are paths that a user follows to complete a goal, for example onboarding or a first payment. A flow is not a surface: it can cross surfaces (an invite email, then the web app). Put each flow in `.map/flows/<id>.yaml`, with the nodes of the app map (below) in the order that a user meets them (D-42). Draft the app map first. Mark a step that a user can skip with `optional: true`. Find flows in the code: redirects after sign-up or sign-in, wizards and multi-step forms, invite links, and emails that link back into the app. Draft only the flows that you can follow in the code. Each flow is a guess: put it in the checked-versus-guessed list (step 3). If an item looks like a surface but is a path across surfaces, make it a flow.
 
-**The app map** shows how a person moves through the app: places (nodes) and the ways between them (arcs). A person enters by a door. Write one file for each node in `.map/nodes/<id>.yaml`. See "The app map" in docs/SCHEMA.md for every field. Read the code in this order:
+**The app map** shows how a person moves through the app: places (nodes) and the ways between them (arcs). A person enters by a door. Write one file for each node in `.map/nodes/<id>.yaml`. The fields are in the reference and the examples below. Read the code in this order:
 
-1. **Doors, from the routes.** Each route with an address is a `screen` with `door: { address }`. A dynamic segment (`[id]`, `:id`) is data that the door needs: keep it in the address. Mark `main: true` on the entries that the product wants: the landing page, the sign-in page, the CLI. A reset link or an invitation link is `single_use: true`. When a layout or middleware checks the session or the role before the page, make that check an `action` node and name it in `door.action`. Its arcs go where a failed check sends the person (the sign-in page, a 404 screen).
-2. **Screens, from what a person sees.** The page component is the screen. A step of a wizard, an empty list, a "check your email" view and an error view of the same page are its `states`. The screen itself is the default state: it is good, and only it has the address. A state with a failure has `error: true`. A screen that differs by role is two screens, not two states. Do not make a state for each value of the data: the map holds no values.
-3. **Arcs, from the controls.** Read each screen for links, buttons, menus and forms (`<Link>`, `href`, `router.push`, form actions, `onClick` that navigates or calls the server). Each control makes its own arc, also when two controls go to the same place. `name` is the text on the control. `control` is from how the control looks: a filled primary button is `cta`, a plain button `button`, a table row or a card `row`, a tab or a select `plain`, a bold link `strong-link`, a text link `link`, a small muted link `faint-link`. The fields of a form are the `inputs` of its submit arc: names only, never values. A control in a navigation bar or a sidebar gets `menu: true`. That is a guess: put it in the checked-versus-guessed list. Back is the browser's: do not write it.
-4. **Actions, from what runs.** A server action, an API handler or a mutation is an `action` node with the modules that it runs through. The arc from the screen goes to the action. The action has one arc for each outcome: a redirect or a next view is a good arc, and an error that the person sees is an arc to an error state or an error screen. Something that the action causes and the person does not go to (an email sent, an issue opened) is `kind: side-effect`. A webhook receiver is an action with `door: { address }`. A scheduled job is an action with `door: { schedule }`.
-5. **Messages.** Each email, chat message, bot comment or push that leads back in is a `message` node with `channel` and the modules that send it. Each link in it is an arc to the node it opens.
-6. **Third-party pages.** An OAuth page, a checkout or a form on another company's site is a `third-party` node with `owner` (the company). It has one arc for each way back: good and error.
-7. **Roles.** Put the audiences that have a node in its `roles`, from the auth checks. No roles: everyone has it. Arcs and doors read their lock from it.
+1. **Doors, from the routes.** Each route with an address is a `screen` with `door: { address }`. Write the path only, as the person sees it, with `:name` for data that the door needs: `/store/:slug/orders/:orderId`, also for a Next.js `[slug]` folder. Two apps can both have `/`: their nodes are in different surfaces. Mark `main: true` on the entries that the product wants: the landing page, the sign-in page, the CLI. A reset link or an invitation link is `single_use: true`. When a layout, a guard or middleware checks the session or the role before the page, or loads its data, make that one `action` node and name it in `door.action`. One action holds every check of the door, also when two run one after the other. Its arcs go where a failed check sends the person (the sign-in page, a 403 or a 404 screen). A route that only sends the person on (a redirect) is an `action` with `door: { address }` and one arc for each place it sends them.
+2. **Screens, from what a person sees.** The page component is the screen. A step of a wizard, an empty list, a "check your email" view, a modal or a drawer of the page, and an error view of the same page are its `states`. The screen itself is the default state: it is good, and only it has the address. A state with a failure has `error: true`. A screen that differs by role is two screens, not two states. A part that shows inside several pages is not a node. Do not make a state for each value of the data: the map holds no values.
+3. **Arcs, from the controls.** Read each screen for links, buttons, menus and forms (`<Link>`, `href`, `router.push`, form actions, `onClick` that navigates or calls the server). Each control makes its own arc, also when two controls go to the same place. `name` is the text on the control, or its label when it is an icon. Pick `control` from how prominent the control is on its screen:
+   - `cta`: the one main call to action of the screen (10). When every button is filled, only the main one is `cta`.
+   - `button`: any other button, also an icon button (6).
+   - `row`: a row of a table or a list, or a card (5).
+   - `plain`: a tab, a select, a checkbox or a toggle (4).
+   - `strong-link`, `link`, `faint-link`: a bold link, a text link, a small muted link (3, 2, 1.5).
+   The fields of a form are the `inputs` of its submit arc: names only, never values. A control in a navigation bar or a sidebar gets `menu: true`; that is a guess for the checked-versus-guessed list. A control that stays on the same screen (an anchor, sorting, filters, pages of a list) makes no arc. The browser's Back is not an arc; a Back button in the app is.
+4. **Actions, from what runs.** A mutation that a control starts (a server action, a POST, PUT or DELETE handler, a client function that calls the server) is an `action` node with the modules that it runs through. The arc from the screen goes to the action. The action has one arc for each outcome that the person sees: a redirect or a next view is a good arc, and an error that the person sees is an arc to an error state or an error screen. A failure that the person does not see (only a log) has no arc. A control whose outcome a check on the page decides (a minimum amount, a missing field) goes to an action too: a branch happens at a node, never on an arc. Something that the action causes and the person does not go to (an email sent, an issue opened) is `kind: side-effect`. An action that only stores something and leaves the person where they are has no arcs. Reading data for a page is not an action: it is part of the door. A webhook receiver is an action with `door: { address }`. A scheduled job is an action with `door: { schedule }`.
+5. **Messages.** Each email, chat message, bot comment, push or SMS that leads back in is a `message` node with `channel` (`email`, `slack`, `push`, `sms`, `github` or `other`, for example WhatsApp) and `modules`: the modules that build it, on the server or in the browser. Each link in it is an arc to the node it opens, with the link text as its name.
+6. **Third-party pages.** An OAuth page, a checkout, a chat app or a form on another company's site that the person passes through is a `third-party` node with `owner` (the company). It has one arc for each way back: good and error. A page with no way back has no arcs. Plain links to social profiles are not part of the map.
+7. **Roles.** Put the audiences that have a node in its `roles`, from the auth checks. A public node has no roles: everyone has it. Arcs and doors read their lock from it.
 8. **Code and features.** Give each node its `entry` (the page, the action, the handler) and its `feature` when one feature holds it. A node with a feature gets control, decisions and e2e coverage from it.
-9. **Modules and sources.** The app map needs modules that are small enough to show what runs behind one action: one for each app section, each domain library and the database schema. Split a large module when you need to, and say so: a control mark on a split module needs the stakeholder again (D-96-1). Add `.map/sources/<id>.yaml` for each data source (`kind: data`, for example the database) and each external API (`kind: service`). On each module, list `reads`, `writes` and `calls` from its imports.
-10. **Zones and the start.** A zone (`.map/zones/<id>.yaml`) is an area of the app map inside one surface, such as everything about tickets. A screen that leads into many zones, such as a search, is in no zone. Set `start` in `appmap.yaml` to the main door where the map opens.
+9. **Modules and sources.** The app map needs modules that are small enough to show what runs behind one action: one for each app section, each domain library, each group of API routes and the database schema. Split a large module when you need to, and say so: a control mark on a split module needs the stakeholder again (D-96-1). Add `.map/sources/<id>.yaml` for each place where data lives (`kind: data`: the database, a bucket) and each external API (`kind: service`). On each module: `deps` lists the modules that it uses, `reads` and `writes` list data sources, and `calls` lists services.
+10. **Zones and the start.** A zone (`.map/zones/<id>.yaml`, with `id`, `title` and `surface`) is an area of the app map inside one surface, such as everything about orders. A screen that leads into many zones, such as a search or a home, is in no zone. Set `start` in `appmap.yaml` to the main door where the map opens.
+11. **Flows.** A step of a flow names a node. A flow can change who acts (a customer orders, then the seller opens the order): the steps stay in the order that the work happens.
 
 Draft every screen and every action that a person can reach. Put the guesses in the checked-versus-guessed list: menu marks, a state that could be a screen, the roles of a node, the zone of a node and the modules that you split.
+
+Reference. A node has `id` (no dot), `kind` (`screen`, `message`, `third-party`, `cli` or `action`), `title`, and these when they apply: `what`, `surface` (needed on a screen and a CLI), `zone`, `roles`, `error`, `entry`, `feature`, `modules`, `door`, `arcs`, `states` (screens only), `owner` (third-party pages), `channel` (messages). A door has `address`, or `schedule` (actions only), and `main`, `single_use`, `action`. An arc has `to` (a node id, or `<screen>.<state>`), `name` (needed unless it leaves an action or a third-party page), `control`, `weight`, `kind` (`move` or `side-effect`; a side effect leaves an action), `inputs` and `menu`. Quote any text that has a comma or `: ` in it.
 
 ```yaml
 # .map/nodes/sign-up.yaml
 id: sign-up
 kind: screen                      # screen | message | third-party | cli | action
-surface: web
-zone: account                     # optional: an area of the app map
+surface: trainer                  # a surface id, not an app id
+zone: account                     # optional: an area of the app map in this surface
 title: Sign up
 roles: [member]                   # optional: audience ids. None: everyone has it
 entry: [src/app/signup/page.tsx]
 feature: signup                   # optional: control, decisions and e2e tests come from it
-door: { address: /signup, main: true }
+door: { address: /signup, main: true, action: check-session }
 arcs:
   - { name: Create account, to: create-account, control: cta, inputs: [Name, Work email, Password] }
   - { name: Log in, to: log-in, control: link }
@@ -86,11 +95,31 @@ states:                           # the screen itself is the default state
 id: create-account
 kind: action
 title: Create account
+entry: [src/app/signup/actions.ts]
 modules: [accounts, email]
 arcs:                             # one arc for each outcome; a branch happens here
   - { to: sign-up.check-email }
   - { to: sign-up.email-in-use }
   - { name: sends the confirm email, to: confirm-email, kind: side-effect }
+```
+
+```yaml
+# .map/nodes/confirm-email.yaml
+id: confirm-email
+kind: message
+channel: email                    # email | slack | push | sms | github | other
+title: "Email: confirm"
+modules: [email]
+arcs:
+  - { name: Confirm my email, to: dashboard, control: cta }
+```
+
+```yaml
+# .map/sources/database.yaml          # .map/zones/account.yaml
+id: database                          # id: account
+kind: data                            # title: Account
+title: Our database                   # surface: trainer
+what: users, sessions and payments
 ```
 
 **People** go in `appmap.yaml`. Owners and every `by` field use a person id, never a GitHub handle. Do not take owners from CODEOWNERS. When you do not know the owner, leave `owners` out: "no owner yet" is a normal state.
@@ -101,7 +130,7 @@ Do not map tests, build configuration or tooling as parts. Modules may overlap. 
 # .map/appmap.yaml
 schema_version: 5
 name: bloc
-github: atralice/gb
+github: atralice/gb             # optional: owner/repo on GitHub
 description: Gym app for trainers and their athletes.   # one sentence, 160 characters at most
 apps:
   - { id: web, title: Web app }
@@ -199,7 +228,7 @@ Tell the developer what you verified in the code and what you assumed. Use two s
 - **Checked:** facts that you confirmed in the code. Example: "Payments starts at src/app/trainer/payments/page.tsx."
 - **Guessed:** decisions about the map's structure that the code does not settle. Example: "Programs and Program editor: one feature or two?" or "Where does onboarding start: the invite page or the sign-up action?"
 
-Turn the guesses into at most seven questions. The developer answers each question or snoozes it. Update the map with the answers, and validate again. Do not ask what the app should do: those are business rules, and they are out of scope here.
+Turn the guesses into at most seven questions: keep the ones that change the most of the map, and leave the rest in the guessed list. The developer answers each question or snoozes it. Update the map with the answers, and validate again. Do not ask what the app should do: those are business rules, and they are out of scope here.
 
 ## Step 4. First round of control
 

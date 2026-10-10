@@ -16,7 +16,8 @@ export function controlLine(map: AppMap, control: EffectiveControl): string {
     return `Critical. ${deciderLabel(map, 'stakeholder')} decides. Do not stop: record each call that you make here as a proposal for them. On an important ticket, stop and ask the developer.`;
   }
   const who = deciderLabel(map, 'developer');
-  return control.critical ? `Critical. ${who} decides and approves from the proof.` : `Not critical. ${who} approves from the proof.`;
+  const Who = who.charAt(0).toUpperCase() + who.slice(1);
+  return control.critical ? `Critical. ${Who} decides and approves from the proof.` : `Not critical. ${Who} approves from the proof.`;
 }
 
 function controlSection(map: AppMap, control: EffectiveControl): string[] {

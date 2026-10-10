@@ -3,7 +3,7 @@ import { strict as assert } from 'node:assert';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { dirname, join } from 'path';
-import { arcHop, buildGraph, flowFeatures, flowLine, flowNodes, formatCheck, oneHop, technicalSide } from '@appmap/core';
+import { arcHop, buildGraph, featureFlows, flowFeatures, flowLine, flowNodes, formatCheck, oneHop, technicalSide } from '@appmap/core';
 import { check, load, validate } from '../cli-adapter.js';
 
 // The app map (docs/design/APP_MAP.md): nodes, arcs, doors, states, sources and map zones, and the graph that core derives.
@@ -218,6 +218,7 @@ test('app map - a flow is a line of nodes, with the heaviest arc between two ste
   assert.equal(line[2].arcs, null, 'no arc from check your email to the email: the map says so');
   assert.deepEqual(line[3].arcs, ['confirm-email>0']);
   assert.deepEqual(flowFeatures(map, flow).map(s => s.feature.id), ['signup'], 'a feature is a step through its nodes');
+  assert.deepEqual(featureFlows(map, 'signup').map(f => [f.step, f.steps]), [[2, 5]], 'a flow of nodes counts its nodes: Sign up is step 2 of 5');
 });
 
 test('app map - the technical side follows what is lit, one step out', async () => {
@@ -248,7 +249,7 @@ const CASES: Array<[string, Record<string, string | null>, string]> = [
   ['a control is on the scale', node('log-in', 'id: log-in\nkind: screen\nsurface: web\ntitle: Log in\ndoor: { address: /login, main: true }\narcs:\n  - { name: Log in, to: dashboard, control: huge }\n'), '[arcs[0].control]: expected one of: cta'],
   ['a clock door is on an action', node('log-in', 'id: log-in\nkind: screen\nsurface: web\ntitle: Log in\ndoor: { schedule: daily, main: true }\n'), 'a clock door opens an action'],
   ['a door has an address or a schedule, not both', node('digest-job', 'id: digest-job\nkind: action\ntitle: Daily digest\ndoor: { schedule: daily, address: /cron }\n'), 'not both'],
-  ['the dot of a door is an action', node('dashboard', 'id: dashboard\nkind: screen\nsurface: web\ntitle: Dashboard\ndoor: { address: /app, action: log-in }\n'), 'the dot of a door is an action'],
+  ['the dot of a door is an action', node('dashboard', 'id: dashboard\nkind: screen\nsurface: web\ntitle: Dashboard\ndoor: { address: /app, action: log-in }\n'), 'door.action names the action that checks the door'],
   ['a screen with states is not an error', node('sign-up', APP['.map/nodes/sign-up.yaml'].replace('title: Sign up\n', 'title: Sign up\nerror: true\n')), 'a screen with states is not an error'],
   ['only a screen has states', node('checkout', APP['.map/nodes/checkout.yaml'] + 'states:\n  - { id: paying, title: Paying }\n'), 'only a screen has states'],
   ['a state has no door', node('sign-up', APP['.map/nodes/sign-up.yaml'].replace('  - { id: check-email, title: check your email }', '  - { id: check-email, title: check your email, door: { address: /check } }')), 'a state has no door'],

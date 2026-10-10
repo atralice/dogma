@@ -72,7 +72,14 @@ export function flowFeatures(map: AppMap, flow: Flow): Array<{ feature: Feature;
 
 /** The present flows a feature is a step of, with its place: "step 2 of 6". */
 export function featureFlows(map: AppMap, featureId: string): Array<{ id: string; title: string; step: number; steps: number; optional: boolean }> {
+  const byNode = nodeFeatures(map);
   return flowsOf(map).flatMap(flow => {
+    // A flow of nodes counts its nodes: "step 2 of 7" is the first node of the feature (D-42).
+    const nodes = flowNodes(map, flow);
+    if (nodes.length) {
+      const i = nodes.findIndex(s => byNode.get(s.node) === featureId);
+      return i === -1 || !flowFeatures(map, flow).some(s => s.feature.id === featureId) ? [] : [{ id: flow.id, title: flow.title, step: i + 1, steps: nodes.length, optional: nodes[i].optional }];
+    }
     const steps = flowFeatures(map, flow);
     const i = steps.findIndex(s => s.feature.id === featureId);
     return i === -1 ? [] : [{ id: flow.id, title: flow.title, step: i + 1, steps: steps.length, optional: steps[i].optional }];

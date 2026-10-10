@@ -228,7 +228,7 @@ export function validate(map: AppMap, options: ValidateOptions = {}): Validation
       for (const id of v) {
         const kind = sourceKinds.get(id);
         if (!kind) err(file, key, `unknown source "${String(id)}" (add it to .map/sources/)`);
-        else if (kind !== want) err(file, key, `"${id}" is a ${kind === 'data' ? 'data source' : 'service'}: a module ${want === 'data' ? 'reads and writes data sources' : 'calls services'}`);
+        else if (kind !== want && SOURCE_KINDS.includes(kind)) err(file, key, `"${id}" is a ${kind === 'data' ? 'data source' : 'service'}: a module ${want === 'data' ? 'reads and writes data sources' : 'calls services'}`);
         if (seen.has(id)) warn(file, key, `"${id}" is listed twice: one arc for each pair`);
         seen.add(id);
       }
@@ -326,7 +326,7 @@ export function validate(map: AppMap, options: ValidateOptions = {}): Validation
         if (hasAddress === hasSchedule) err(file, 'door', 'a door has an address, or a schedule for a clock door, not both');
         if (hasSchedule && kind !== 'action') err(file, 'door.schedule', 'a clock door opens an action that no person starts');
         for (const key of ['main', 'single_use']) if (door[key] !== undefined && typeof door[key] !== 'boolean') err(file, `door.${key}`, 'expected true or false');
-        if (door.action !== undefined && nodeKinds.get(door.action as string) !== 'action') err(file, 'door.action', `"${String(door.action)}" is not an action: the dot of a door is an action`);
+        if (door.action !== undefined && nodeKinds.get(door.action as string) !== 'action') err(file, 'door.action', `"${String(door.action)}" is not an action. door.action names the action that checks the door before the place opens`);
       }
     }
     checkArcs(file, 'arcs', kind, n.arcs);

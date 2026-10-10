@@ -5239,7 +5239,13 @@ function flowFeatures(map2, flow) {
   });
 }
 function featureFlows(map2, featureId) {
+  const byNode = nodeFeatures(map2);
   return flowsOf(map2).flatMap((flow) => {
+    const nodes = flowNodes(map2, flow);
+    if (nodes.length) {
+      const i2 = nodes.findIndex((s) => byNode.get(s.node) === featureId);
+      return i2 === -1 || !flowFeatures(map2, flow).some((s) => s.feature.id === featureId) ? [] : [{ id: flow.id, title: flow.title, step: i2 + 1, steps: nodes.length, optional: nodes[i2].optional }];
+    }
     const steps = flowFeatures(map2, flow);
     const i = steps.findIndex((s) => s.feature.id === featureId);
     return i === -1 ? [] : [{ id: flow.id, title: flow.title, step: i + 1, steps: steps.length, optional: steps[i].optional }];
@@ -5773,7 +5779,7 @@ function validate(map2, options = {}) {
         const kind = sourceKinds.get(id);
         if (!kind)
           err(file, key, `unknown source "${String(id)}" (add it to .map/sources/)`);
-        else if (kind !== want)
+        else if (kind !== want && SOURCE_KINDS.includes(kind))
           err(file, key, `"${id}" is a ${kind === "data" ? "data source" : "service"}: a module ${want === "data" ? "reads and writes data sources" : "calls services"}`);
         if (seen.has(id))
           warn(file, key, `"${id}" is listed twice: one arc for each pair`);
@@ -5924,7 +5930,7 @@ function validate(map2, options = {}) {
           if (door[key] !== void 0 && typeof door[key] !== "boolean")
             err(file, `door.${key}`, "expected true or false");
         if (door.action !== void 0 && nodeKinds.get(door.action) !== "action")
-          err(file, "door.action", `"${String(door.action)}" is not an action: the dot of a door is an action`);
+          err(file, "door.action", `"${String(door.action)}" is not an action. door.action names the action that checks the door before the place opens`);
       }
     }
     checkArcs(file, "arcs", kind, n.arcs);
@@ -6490,7 +6496,8 @@ function controlLine(map2, control) {
     return `Critical. ${deciderLabel(map2, "stakeholder")} decides. Do not stop: record each call that you make here as a proposal for them. On an important ticket, stop and ask the developer.`;
   }
   const who = deciderLabel(map2, "developer");
-  return control.critical ? `Critical. ${who} decides and approves from the proof.` : `Not critical. ${who} approves from the proof.`;
+  const Who = who.charAt(0).toUpperCase() + who.slice(1);
+  return control.critical ? `Critical. ${Who} decides and approves from the proof.` : `Not critical. ${Who} approves from the proof.`;
 }
 function controlSection(map2, control) {
   const lines = ["## Control", controlLine(map2, control)];
