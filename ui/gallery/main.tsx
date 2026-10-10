@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client';
 import * as stylex from '@stylexjs/stylex';
 import './gallery.css';
 import { AppMapSheets } from './appMap.js';
-import { AppMapParts } from './appMapParts.js';
+import { AppMapPage } from './appMapParts.js';
 import { shared } from '../src/lib/styles.js';
 import { colors, radius, space } from '../src/tokens/tokens.stylex.js';
 import {
@@ -296,10 +296,19 @@ function MapDemo() {
   );
 }
 
+/** The gallery has two pages: every component, and the app map parts (`?page=app-map`). A link keeps the theme. */
+const pageHref = (page: string | null, theme: Theme) => {
+  const q = new URLSearchParams();
+  if (page) q.set('page', page);
+  if (theme === 'light') q.set('theme', 'light');
+  return `${location.pathname}${q.size ? `?${q}` : ''}`;
+};
+
 function Gallery() {
   const [theme, setTheme] = useState<Theme>(() =>
     new URLSearchParams(location.search).get('theme') === 'light' ? 'light' : 'dark',
   );
+  const page = new URLSearchParams(location.search).get('page');
   const [mode, setMode] = useState<Mode>('eng');
   const [branch, setBranch] = useState('main');
   const [tab, setTab] = useState('surface');
@@ -324,6 +333,26 @@ function Gallery() {
     return () => window.removeEventListener('keydown', onKey);
   }, []);
 
+  const themeButton = (
+    <Button size="sm" variant="ghost" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>
+      {theme === 'dark' ? 'light' : 'dark'} theme
+    </Button>
+  );
+  if (page === 'app-map') {
+    return (
+      <ThemeRoot theme={theme} xstyle={g.page}>
+        <AppBar>
+          <Wordmark />
+          <AppBarSpacer />
+          {themeButton}
+        </AppBar>
+        <main {...stylex.props(g.main)}>
+          <AppMapPage home={pageHref(null, theme)} />
+        </main>
+      </ThemeRoot>
+    );
+  }
+
   return (
     <ThemeRoot theme={theme} xstyle={g.page}>
       <AppBar>
@@ -333,9 +362,7 @@ function Gallery() {
         <SearchTrigger onClick={() => setModal('palette')} />
         <ModeSwitch value={mode} onChange={setMode} />
         <SyncStatus>synced 4m ago</SyncStatus>
-        <Button size="sm" variant="ghost" onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}>
-          {theme === 'dark' ? 'light' : 'dark'} theme
-        </Button>
+        {themeButton}
       </AppBar>
 
       <main {...stylex.props(g.main)}>
@@ -636,8 +663,8 @@ function Gallery() {
           <AppMapSheets />
         </Section>
 
-        <Section name="App map · parts" note="each piece and each part of the map alone, with its own switches · the lines use the Map page's geometry">
-          <AppMapParts />
+        <Section name="App map · parts" note="its own page: the smallest parts with switches, then flows, zones and a whole app in the real map">
+          <TextLink href={pageHref('app-map', theme)}>Open the app map parts →</TextLink>
         </Section>
 
         <Section name="CommandPalette" note="type, ↑/↓, Enter">

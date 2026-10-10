@@ -62,6 +62,8 @@ export interface AppMapProps extends StyleProps {
   initialZone?: string;
   /** The zoom step to open at: 0 surfaces, 1 zones, 2 screens, 3 inside a screen. Default 2. */
   initialStep?: number;
+  /** Open with the whole map in view, no closer than `initialStep`, instead of centred on the start. For a small map. */
+  fit?: boolean;
   initialLayers?: Partial<MapLayers & { technical: boolean }>;
   initialRole?: string;
   /** Keep the selection and the view in the address, so a link opens the same map. One map on the page only. */
@@ -127,6 +129,7 @@ export function AppMap({
   initialView,
   initialZone,
   initialStep = 2,
+  fit = false,
   initialLayers,
   initialRole,
   syncUrl = false,
@@ -242,11 +245,18 @@ export function AppMap({
     },
     [view, boxOf, d],
   );
-  // A click selects, and the map centres on the selection. A flow fits the width of the screen.
+  // A click selects, and the map centres on the selection. A flow fits the width of the screen. With `fit`, the map
+  // opens with all of it in view, until the person selects something.
+  const opening = useRef(selection);
   useEffect(() => {
     if (line) {
       const scale = Math.min(1, Math.max(MIN_SCALE, (size.w - 64) / width));
       setT({ scale, x: (size.w - width * scale) / 2, y: size.h / 2 - (height / 2) * scale });
+      return;
+    }
+    if (fit && selection === opening.current) {
+      const scale = Math.max(MIN_SCALE, Math.min(STEP_SCALE[Math.min(3, Math.max(0, initialStep))], (size.w - 48) / width, (size.h - 72) / height));
+      setT({ scale, x: (size.w - width * scale) / 2, y: 56 + (size.h - 56 - height * scale) / 2 });
       return;
     }
     const c = centreOf(selection);

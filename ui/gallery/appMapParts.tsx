@@ -2,9 +2,16 @@ import * as stylex from '@stylexjs/stylex';
 import { useState, type ReactNode } from 'react';
 import {
   ActionDot,
+  AppMap,
   AppMapNode,
   ArcLabel,
+  Button,
   Checkbox,
+  LayersControl,
+  MapControlBar,
+  TextLink,
+  ViewSelector,
+  ZoomSteps,
   DoorIcon,
   MapArcs,
   MapCanvas,
@@ -19,16 +26,21 @@ import {
   pointAlong,
   spreadLabels,
   type AppMapNodeKind,
+  type AppMapProps,
+  type AppMapView,
   type ArcControl,
+  type TechBoxTag,
   type Box,
   type MapArc,
   type MapFrameVariant,
   type Wireframe,
 } from '../src/index.js';
 import { colors, radius, space } from '../src/tokens/tokens.stylex.js';
+import { EXAMPLES } from './appMapExamples.js';
 
-// The app map, one piece at a time. Each card is isolated: its own switches, its own small canvas. The lines use the
-// same geometry as the Map page (arcPoints, spreadLabels), so a part here is drawn as the map draws it.
+// The app map page of the gallery. First each smallest part alone, with its own switches and a small canvas; the
+// lines use the geometry of the Map page (arcPoints, spreadLabels). Then the parts put together: example maps drawn
+// by the real AppMap, so they act as the Map page does.
 
 const g = stylex.create({
   grid: { display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(460px, 1fr))', gap: space.s6, width: '100%' },
@@ -74,7 +86,6 @@ function Pick<T extends string>({ label, value, options, onChange }: { label: st
 const Flag = ({ label, on, set }: { label: string; on: boolean; set: (v: boolean) => void }) => <Checkbox label={label} checked={on} onChange={(e) => set(e.target.checked)} />;
 
 const W = 120;
-const H = cardHeight(W);
 const card = (x: number, y: number, w = W): Box => ({ x, y, w, h: cardHeight(w), shape: 'card' });
 const dot = (x: number, y: number): Box => ({ x, y, w: 0, h: 0, shape: 'dot' });
 type Line = { id: string; from: Box; to: Box; lane?: number; weight?: number | null; tone?: MapArc['tone']; dash?: MapArc['dash']; lit?: boolean; name?: string; control?: ArcControl; inputs?: number; sideEffect?: boolean; locked?: boolean; error?: boolean };
@@ -295,203 +306,269 @@ function FramePart() {
   );
 }
 
-// ------------------------------------------------------------------- parts of the map
-
-function BranchPart() {
-  const [errors, setErrors] = useState(true);
-  const s = card(20, 70), d = dot(250, 113), ok = card(320, 20), bad = card(320, 150);
-  const lines: Line[] = [
-    { id: 'login', from: s, to: d, weight: 10, name: 'Log in', control: 'cta', inputs: 2 },
-    { id: 'ok', from: d, to: ok, weight: null },
-    ...(errors ? [{ id: 'bad', from: d, to: bad, weight: null, tone: 'crit' as const, dash: 'dashed' as const }] : []),
-  ];
-  return (
-    <Part title="A branch at an action" note="With the error layer off, the line goes through the dot. On, it forks at the dot." height={260} knobs={<Flag label="Error layer" on={errors} set={setErrors} />}>
-      <Lines lines={lines} width={440} height={260} />
-      <AppMapNode kind="screen" wireframe="form" title="Log in" meta="/login" x={s.x} y={s.y} width={W} door={{ main: true }} label="Log in" />
-      <AppMapNode kind="screen" wireframe="app" title="Dashboard" meta="/app" x={ok.x} y={ok.y} width={W} label="Dashboard" />
-      {errors && <AppMapNode kind="state" wireframe="form" error title="Wrong password" x={bad.x} y={bad.y} width={W} label="Wrong password" />}
-      <ActionDot x={d.x} y={d.y} label="Action Log in" />
-    </Part>
-  );
-}
-
-function StackPart() {
-  const [open, setOpen] = useState(false);
-  const s = card(30, 80);
-  const states = [card(30 + 180, 190), card(30 + 360, 40), card(30 + 360, 190)];
-  const d = dot(300, 80 + H / 2);
-  return (
-    <Part title="A screen and its states" note="Closed, a deck with a count. Open, the states sit beside it in a dashed frame. Double-click the card." width={560} height={300} wide knobs={<Flag label="Open" on={open} set={setOpen} />}>
-      {open && (
-        <>
-          <MapFrame variant="group" label="Sign up · 3 states" x={10} y={6} width={540} height={286} />
-          <Lines
-            lines={[
-              { id: 'c', from: s, to: d, weight: 10, name: 'Create account', control: 'cta', inputs: 3 },
-              { id: 'ok', from: d, to: states[1], weight: null },
-              { id: 'bad', from: d, to: states[2], weight: null, tone: 'crit', dash: 'dashed' },
-            ]}
-            width={560}
-            height={300}
-          />
-          <ActionDot x={d.x} y={d.y} label="Action Create account" />
-          <AppMapNode kind="state" wireframe="form" title="Step 2" meta="no address" x={states[0].x} y={states[0].y} width={W} label="Step 2" />
-          <AppMapNode kind="state" title="check your email" meta="no address" x={states[1].x} y={states[1].y} width={W} label="check your email" />
-          <AppMapNode kind="state" wireframe="form" error title="Email already in use" x={states[2].x} y={states[2].y} width={W} label="Email in use" />
-        </>
-      )}
-      <AppMapNode kind="screen" wireframe="form" title="Sign up" meta="/signup" x={s.x} y={s.y} width={W} door={{}} stack={open ? undefined : 4} label="Sign up" onOpen={() => setOpen(!open)} />
-    </Part>
-  );
-}
-
-function DoorCheckPart() {
-  const [errors, setErrors] = useState(true);
-  const d = dot(200, 120), inv = card(300, 80), login = card(130, 10), notFound = card(130, 175);
-  return (
-    <Part title="A door is an arc from outside" note="Its dot holds the lock check and the fetch. The error layer shows where a failed check goes." width={440} height={280} knobs={<Flag label="Error layer" on={errors} set={setErrors} />}>
-      <MapArcs width={440} height={280} arcs={[{ id: 'outside', points: [{ x: 6, y: 120 }, { x: d.x, y: d.y }], width: 1.6, tone: 'faint', dash: 'dashed', arrow: false }]} />
-      <Lines
-        lines={[
-          { id: 'in', from: d, to: inv, weight: null },
-          ...(errors ? [{ id: 'l', from: d, to: login, weight: null, tone: 'crit' as const, dash: 'dashed' as const }, { id: 'n', from: d, to: notFound, weight: null, tone: 'crit' as const, dash: 'dashed' as const }] : []),
-        ]}
-        width={440}
-        height={280}
-      />
-      <ArcLabel name="/billing/invoices/:id" control="plain" x={80} y={120} label="Door address" />
-      <ActionDot x={d.x} y={d.y} label="Action check the invoice" />
-      <AppMapNode kind="screen" wireframe="app" title="Invoice" meta="/billing/invoices/:id" x={inv.x} y={inv.y} width={W} door={{ locked: true }} label="Invoice" />
-      {errors && <AppMapNode kind="screen" wireframe="form" title="Log in" x={login.x} y={login.y} width={70} label="Log in" />}
-      {errors && <AppMapNode kind="screen" error title="404" x={notFound.x} y={notFound.y} width={70} label="404" />}
-    </Part>
-  );
-}
-
-const ROLES = ['member', 'owner'] as const;
-function LockPart() {
-  const [role, setRole] = useState<(typeof ROLES)[number]>('member');
-  const a = card(30, 60), b = card(290, 60);
-  const locked = role !== 'owner';
-  return (
-    <Part title="A lock comes from the roles of the place" note="Billing has the role owner. The pointer has one role at a time." height={200} knobs={<Pick label="Role" value={role} options={ROLES} onChange={setRole} />}>
-      <Lines lines={[{ id: 'b', from: a, to: b, weight: 6, name: 'Billing', control: 'button', locked, tone: locked ? 'faint' : 'ink', dash: locked ? 'dashed' : 'solid' }]} width={440} height={200} />
-      <AppMapNode kind="screen" wireframe="app" title="Settings" x={a.x} y={a.y} width={W} pointer={<MapPointer role={role} />} label="Settings" />
-      <AppMapNode kind="screen" wireframe="app" title="Billing" meta="roles: owner" x={b.x} y={b.y} width={W} door={{ locked: true }} lit={!locked} label="Billing" />
-    </Part>
-  );
-}
-
-function MessagePart() {
-  const [effects, setEffects] = useState(true);
-  const act = dot(40, 60), mail = card(110, 110), via = dot(290, 110 + H / 2), dash = card(340, 110, 90);
-  return (
-    <Part title="A side effect, and a link in a message" note="The action sends the email: dotted, the person does not go there. The link in it goes through the dot of the door it opens." height={240} knobs={<Flag label="Side effects layer" on={effects} set={setEffects} />}>
-      <Lines
-        lines={[
-          ...(effects ? [{ id: 'se', from: act, to: mail, weight: null, dash: 'dotted' as const, name: 'sends the confirm email', sideEffect: true }] : []),
-          { id: 'link', from: mail, to: via, weight: 10, name: 'Confirm', control: 'cta' },
-          { id: 'door', from: via, to: dash, weight: null },
-        ]}
-        width={440}
-        height={240}
-      />
-      <ActionDot x={act.x} y={act.y} label="Action Create account" />
-      <ActionDot x={via.x} y={via.y} label="Action check the session" />
-      <AppMapNode kind="message" title="Email: confirm" meta="outside the app" x={mail.x} y={mail.y} width={W} label="Email" />
-      <AppMapNode kind="screen" wireframe="app" title="Dashboard" x={dash.x} y={dash.y} width={90} label="Dashboard" />
-    </Part>
-  );
-}
-
-/** A small lantern: click a place to light it, its arcs and the places they reach. The pointer walks a move arc. */
-const MINI = {
-  landing: { box: card(20, 30), title: 'Landing', wireframe: 'page' as Wireframe },
-  pricing: { box: card(20, 200), title: 'Pricing', wireframe: 'page' as Wireframe },
-  signup: { box: card(260, 30), title: 'Sign up', wireframe: 'form' as Wireframe },
-  login: { box: card(260, 200), title: 'Log in', wireframe: 'form' as Wireframe },
-  dashboard: { box: card(500, 115), title: 'Dashboard', wireframe: 'app' as Wireframe },
-};
-type MiniId = keyof typeof MINI;
-const MINI_ARCS: Array<{ id: string; from: MiniId; to: MiniId; name: string; control: ArcControl }> = [
-  { id: 'a1', from: 'landing', to: 'signup', name: 'Start free', control: 'cta' },
-  { id: 'a2', from: 'landing', to: 'pricing', name: 'See pricing', control: 'link' },
-  { id: 'a3', from: 'pricing', to: 'signup', name: 'Choose a plan', control: 'button' },
-  { id: 'a4', from: 'signup', to: 'login', name: 'Log in', control: 'link' },
-  { id: 'a5', from: 'login', to: 'dashboard', name: 'Log in', control: 'cta' },
-  { id: 'a6', from: 'signup', to: 'dashboard', name: 'Create account', control: 'cta' },
-];
-
-function LanternPart() {
-  const [trail, setTrail] = useState<MiniId[]>(['landing']);
-  const [whole, setWhole] = useState(false);
-  const at = trail[trail.length - 1];
-  const out = MINI_ARCS.filter((a) => a.from === at);
-  const lit = new Set<MiniId>([at, ...out.map((a) => a.to)]);
-  const go = (id: MiniId) => (out.some((a) => a.to === id) ? setTrail([...trail, id]) : setTrail([id]));
-  const lines: Line[] = MINI_ARCS.filter((a) => whole || a.from === at).map((a) => ({
-    id: a.id,
-    from: MINI[a.from].box,
-    to: MINI[a.to].box,
-    weight: { cta: 10, button: 6, link: 2 }[a.control as 'cta'] ?? 4,
-    tone: a.from === at && !whole ? 'accent' : 'ink',
-    name: a.name,
-    control: a.control,
-  }));
-  if (trail.length > 1 && !whole) lines.push({ id: 'back', from: MINI[at].box, to: MINI[trail[trail.length - 2]].box, lane: 2, weight: 1.5, dash: 'dotted', name: '← Back', sideEffect: true });
+const ARC_CONTROLS: readonly (ArcControl | 'none')[] = CONTROLS;
+function ArcNamePart() {
+  const [control, setControl] = useState<ArcControl | 'none'>('button');
+  const [inputs, setInputs] = useState('0');
+  const [sideEffect, setSideEffect] = useState(false);
+  const [error, setError] = useState(false);
+  const [locked, setLocked] = useState(false);
+  const [lit, setLit] = useState(true);
+  const [selected, setSelected] = useState(false);
+  const [opened, setOpened] = useState(0);
   return (
     <Part
-      title="The lantern, the pointer and the trail"
-      note="Click a lit place: the pointer walks there, and Back leads to where you came from. Click a dark place to start over."
-      width={680}
-      height={300}
-      wide
+      title="Arc name"
+      note="The name of an arc has the look of its control. A click selects it; a second click opens its details."
+      height={120}
       knobs={
         <>
-          <Flag label="Whole map" on={whole} set={setWhole} />
-          <Text variant="small" tone="muted" as="span">
-            Trail: {trail.map((t) => MINI[t].title).join(' › ')}
-          </Text>
+          <Pick label="Control" value={control} options={ARC_CONTROLS} onChange={setControl} />
+          <Pick label="Inputs" value={inputs} options={['0', '1', '3']} onChange={setInputs} />
+          <Flag label="Side effect" on={sideEffect} set={setSideEffect} />
+          <Flag label="Error" on={error} set={setError} />
+          <Flag label="Locked" on={locked} set={setLocked} />
+          <Flag label="Lit" on={lit} set={setLit} />
         </>
       }
     >
-      <Lines lines={lines} width={680} height={300} />
-      {(Object.keys(MINI) as MiniId[]).map((id) => (
-        <AppMapNode
-          key={id}
-          kind="screen"
-          wireframe={MINI[id].wireframe}
-          title={MINI[id].title}
-          x={MINI[id].box.x}
-          y={MINI[id].box.y}
-          width={W}
-          door={id === 'landing' ? { main: true } : null}
-          lit={whole || lit.has(id)}
-          selected={id === at}
-          pointer={id === at ? <MapPointer role="member" /> : undefined}
-          label={`Screen ${MINI[id].title}`}
-          onSelect={() => go(id)}
-        />
-      ))}
+      <ArcLabel
+        name={control === 'none' ? 'when the email is sent' : 'Create account'}
+        control={control === 'none' ? undefined : control}
+        x={220}
+        y={50}
+        inputs={Number(inputs)}
+        sideEffect={sideEffect}
+        error={error}
+        locked={locked}
+        lit={lit}
+        selected={selected}
+        label="Create account"
+        onSelect={() => setSelected(!selected)}
+        onDetails={() => setOpened(opened + 1)}
+      />
+      {opened > 0 && (
+        <div {...stylex.props(g.at(16, 92))}>
+          <Text variant="small" tone="muted">
+            details opened {opened}×
+          </Text>
+        </div>
+      )}
     </Part>
   );
 }
 
-export function AppMapParts() {
+const TAGS: readonly TechBoxTag[] = ['module', 'ours', 'third-party'];
+function TechBoxPart() {
+  const [tag, setTag] = useState<TechBoxTag>('module');
+  const [lit, setLit] = useState(true);
+  const [selected, setSelected] = useState(false);
+  const text = { module: ['Auth', 'checks the password'], ours: ['Our database', 'accounts, sessions'], 'third-party': ['Stripe', 'takes the payment'] }[tag];
   return (
-    <div {...stylex.props(g.grid)}>
-      <PlacePart />
-      <ArcPart />
-      <DoorPart />
-      <DotPart />
-      <FramePart />
-      <BranchPart />
-      <StackPart />
-      <DoorCheckPart />
-      <LockPart />
-      <MessagePart />
-      <LanternPart />
+    <Part title="Technical box" note="The technical layer: a module, data that is ours, or a service of another company." height={120} knobs={<><Pick label="Tag" value={tag} options={TAGS} onChange={setTag} /><Flag label="Lit" on={lit} set={setLit} /><Flag label="Selected" on={selected} set={setSelected} /></>}>
+      <TechBox tag={tag} title={text[0]} what={text[1]} x={120} y={34} width={200} lit={lit} selected={selected} label={`${tag} ${text[0]}`} onSelect={() => setSelected(!selected)} />
+    </Part>
+  );
+}
+
+const STEPS = ['Surfaces', 'Zones', 'Screens', 'Inside'];
+function ControlsPart() {
+  const [view, setView] = useState('lantern');
+  const [layers, setLayers] = useState({ errors: true, sideEffects: true, menu: false, technical: false });
+  const [role, setRole] = useState('member');
+  const [step, setStep] = useState(2);
+  const names: Record<keyof typeof layers, string> = { errors: 'Errors', sideEffects: 'Side effects', menu: 'Menu arcs', technical: 'Technical' };
+  return (
+    <section aria-label="Controls" {...stylex.props(g.card)}>
+      <Text as="h3" variant="heading" xstyle={g.heading}>
+        Controls
+      </Text>
+      <Text variant="small" tone="muted">
+        The view, the layers with the role, and the zoom steps. Each one works alone here; in the map they drive the map.
+      </Text>
+      <MapControlBar>
+        <ViewSelector value={view} flows={[{ id: 'sign-up', title: 'Sign up' }]} onChange={setView} />
+        <LayersControl
+          layers={(Object.keys(names) as Array<keyof typeof layers>).map((id) => ({ id, label: names[id], on: layers[id] }))}
+          onToggle={(id) => setLayers({ ...layers, [id]: !layers[id as keyof typeof layers] })}
+          roles={[{ id: 'member', title: 'Member' }, { id: 'owner', title: 'Owner' }]}
+          role={role}
+          onRole={setRole}
+        />
+        <ZoomSteps step={step} steps={STEPS} onChange={setStep} />
+      </MapControlBar>
+      <Text variant="small" tone="faint">
+        view {view} · role {role} · {STEPS[step].toLowerCase()} · layers on: {(Object.keys(layers) as Array<keyof typeof layers>).filter((k) => layers[k]).map((k) => names[k].toLowerCase()).join(', ')}
+      </Text>
+    </section>
+  );
+}
+
+// ------------------------------------------------------------------- the parts put together, in the real map
+
+const x = stylex.create({
+  page: { display: 'flex', flexDirection: 'column', gap: space.s8 },
+  intro: { display: 'flex', flexDirection: 'column', gap: space.s2, maxWidth: 760 },
+  group: { display: 'flex', flexDirection: 'column', gap: space.s4 },
+  examples: { display: 'flex', flexDirection: 'column', gap: space.s6 },
+  example: { display: 'flex', flexDirection: 'column', gap: space.s3, minWidth: 0 },
+  head: { display: 'flex', alignItems: 'baseline', justifyContent: 'space-between', gap: space.s4, flexWrap: 'wrap' },
+  map: { borderRadius: radius.md, borderWidth: 1, borderStyle: 'solid', borderColor: colors.line, overflow: 'hidden' },
+  try: { margin: 0, paddingLeft: space.s4, display: 'flex', flexDirection: 'column', gap: 2 },
+  back: { alignSelf: 'flex-start' },
+});
+
+interface ExampleProps extends Omit<AppMapProps, 'view' | 'label'> {
+  title: string;
+  note: string;
+  view: AppMapView;
+  /** What to do to see the idea of the example. */
+  tryIt: string[];
+}
+
+/** One example map: the real AppMap, so a click, a double-click, the pointer, the layers and the zoom work as on the Map page. */
+function Example({ title, note, view, tryIt, height = 500, ...rest }: ExampleProps) {
+  const [run, setRun] = useState(0);
+  return (
+    <section aria-label={title} {...stylex.props(x.example)}>
+      <div {...stylex.props(x.head)}>
+        <Text as="h3" variant="heading" xstyle={g.heading}>
+          {title}
+        </Text>
+        <Button size="sm" variant="ghost" onClick={() => setRun(run + 1)}>
+          Reset
+        </Button>
+      </div>
+      <Text variant="small" tone="muted">
+        {note}
+      </Text>
+      <ul {...stylex.props(x.try)}>
+        {tryIt.map((t) => (
+          <li key={t}>
+            <Text variant="small" tone="faint" as="span">
+              {t}
+            </Text>
+          </li>
+        ))}
+      </ul>
+      <AppMap key={run} view={view} label={`Example: ${title}`} height={height} fit xstyle={x.map} {...rest} />
+    </section>
+  );
+}
+
+export function AppMapPage({ home }: { home: string }) {
+  return (
+    <div {...stylex.props(x.page)}>
+      <div {...stylex.props(x.intro)}>
+        <TextLink href={home} xstyle={x.back}>
+          ← All components
+        </TextLink>
+        <Text as="h1" variant="display">
+          The app map, part by part
+        </Text>
+        <Text tone="muted">
+          First the smallest parts, each alone with its switches. Then the parts put together: each example is the real map
+          of the Map page, on a small invoicing app. Core makes its graph and the design system lays it out, as for a repo.
+        </Text>
+        <Text variant="small" tone="faint">
+          The wheel zooms a map, and a drag moves it. Scroll the page outside the maps.
+        </Text>
+      </div>
+
+      <div {...stylex.props(x.group)}>
+        <Text as="h2" variant="heading">
+          Smallest parts
+        </Text>
+        <div {...stylex.props(g.grid)}>
+          <PlacePart />
+          <DoorPart />
+          <ArcPart />
+          <ArcNamePart />
+          <DotPart />
+          <TechBoxPart />
+          <FramePart />
+          <ControlsPart />
+        </div>
+      </div>
+
+      <div {...stylex.props(x.group)}>
+        <Text as="h2" variant="heading">
+          Put together
+        </Text>
+        <div {...stylex.props(x.examples)}>
+          <Example
+            title="A flow"
+            note="The steps of a flow in order. Between two steps, the heaviest way, through the action dots. A step with no way to the next shows a gap."
+            view={EXAMPLES.flow}
+            initialView="flow:sign-up"
+            tryIt={['Pick Lantern or Whole map in View, then pick the flow again.', 'The gap is where the person opens their inbox: no arc in the map goes there.']}
+          />
+          <Example
+            title="A zone"
+            note="Zones are areas of one surface. The dashboard is in no zone: it sits between the zones, because it leads into both."
+            view={EXAMPLES.zone}
+            initialStep={1}
+            tryIt={['Click the name of a zone: its places light, with a copy of each place in no zone that leads in.', 'Zoom in one step to see the screens.']}
+          />
+          <Example
+            title="Surfaces"
+            note="Each surface is a band with its own main door. The farthest zoom step shows only the surfaces."
+            view={EXAMPLES.surfaces}
+            initialView="whole"
+            initialStep={1}
+            tryIt={['Zoom out to Surfaces, then in again.', 'Select Log in: the lantern lights the dashboard in the next band.']}
+          />
+          <Example
+            title="A branch at an action"
+            note="The action decides where the person goes. With the error layer on, the line forks at the dot; off, it goes straight through."
+            view={EXAMPLES.branch}
+            tryIt={['Switch Errors off in Layers.', 'Double-click the dot: it opens, with the modules it runs through.']}
+          />
+          <Example
+            title="A screen and its states"
+            note="Closed, a screen is a deck with a count. Open, its states sit beside it in a dashed frame, and their arcs come from them."
+            view={EXAMPLES.states}
+            tryIt={['Double-click Sign up, or zoom in to Inside.', 'Select a state: the lantern lights where it leads.']}
+          />
+          <Example
+            title="Doors"
+            note="A door is an arc from outside: the icon on a card. It is open or locked, a main door, or single use. A clock door starts an action on a schedule. Invoice has the dot of a door check in its data, but the map does not draw that dot yet."
+            view={EXAMPLES.door}
+            initialView="whole"
+            tryIt={['Select the dashed dot: time starts it, and the lantern lights the email it sends.', 'Open Main doors to go to a door of the map.']}
+          />
+          <Example
+            title="Roles and locks"
+            note="The pointer has one role at a time. An arc to a place of other roles is locked: the walk stops there."
+            view={EXAMPLES.roles}
+            initialRole="member"
+            tryIt={['Select Owner in Layers: Billing settings opens.', 'Press an arrow key to walk the pointer.']}
+          />
+          <Example
+            title="A side effect and a message"
+            note="The action sends an email: the dotted arc is a side effect, the person does not go there. The person then follows the link in the email to Join, which has a single-use door."
+            view={EXAMPLES.message}
+            initialView="whole"
+            tryIt={['Switch Side effects off in Layers.', 'Select the email: the lantern lights Join.']}
+          />
+          <Example
+            title="The technical layer"
+            note="Under the lit places: the modules they run through, one step of what those use, and the data and services they touch."
+            view={EXAMPLES.message}
+            initialSelected="send-invite"
+            initialLayers={{ technical: true }}
+            tryIt={['Select another place: the technical layer follows the light.']}
+          />
+          <Example
+            title="A whole small app"
+            note="Every idea above in one map: three surfaces, two zones, two flows, roles, doors, states, messages and a clock door. It opens as the Map page does: at the start, at the screens step."
+            view={EXAMPLES.app}
+            height={620}
+            fit={false}
+            tryIt={['Walk from Landing to an invoice and pay it.', 'Open View and pick Pay an invoice.', 'Zoom out to see the surfaces and the zones.']}
+          />
+        </div>
+      </div>
     </div>
   );
 }
