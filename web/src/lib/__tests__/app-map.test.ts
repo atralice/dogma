@@ -35,14 +35,15 @@ test('app map view - every place has a position, and no two of them overlap', as
   for (const n of placed) assert.ok(n.box!.x >= 0 && n.box!.x <= view.width && n.box!.y >= 0 && n.box!.y <= view.height, `${n.id} is inside the map`);
 });
 
-test('app map view - the main doors are in the first column, and the start opens the map', async () => {
+test('app map view - the start is in the first column, and each place sits by its walk from it', async () => {
   const view = buildAppMapView(await realMap());
   assert.equal(view.start, 'sign-in');
   const x = (id: string) => view.nodes.find((n) => n.id === id)!.box!.x;
   const first = Math.min(...view.nodes.filter((n) => n.box?.shape === 'card').map((n) => n.box!.x));
-  for (const id of view.mainDoors.filter((d) => view.nodes.find((n) => n.id === d)!.box?.shape === 'card')) assert.equal(x(id), first, `${id} is a main door`);
+  assert.equal(x('sign-in'), first, 'the start is in the first column');
+  assert.ok(x('repositories') > x('sign-in'), 'a main door that the start leads to sits after it');
   assert.ok(x('product') > x('repositories'), 'a place sits by how it connects to the doors');
-  assert.ok(x('map') > x('product'), 'a place that only a menu reaches comes after the one with the menu');
+  assert.ok(x('map') > x('overseer'), 'a place that only a menu reaches comes after the first one with the menu');
   // An action that only a door goes through is the dot of that door, not a place.
   assert.equal(view.nodes.find((n) => n.id === 'open-repo')!.box, undefined);
   assert.equal(view.nodes.find((n) => n.id === 'answer-on-branch')!.box?.shape, 'dot');
@@ -114,7 +115,8 @@ test('walk, pull, open stacks and the technical layer', async () => {
   assert.equal(v.walkPath(view, 'decisions', 'answer-comment', 'developer'), null, 'a side effect does not move the pointer');
   assert.equal(v.walkPath(view, 'product', 'overseer', 'agent'), null, 'a locked arc does not move the pointer');
   const box = (id: string) => view.nodes.find((n) => n.id === id)!.box!;
-  const pulled = v.pullBoxes(box('product'), ['feature', 'surface', 'decisions'], box);
+  const far = new Set([box('feature'), box('surface')]);
+  const pulled = v.pullBoxes(box('product'), ['feature', 'surface', 'decisions'], box, (b) => far.has(b));
   assert.ok(pulled.feature && !pulled.decisions, 'only far places come close');
   const [a, b] = [pulled.feature, pulled.surface];
   assert.ok(Math.abs(a.y - b.y) > 50 || Math.abs(a.x - b.x) > 100, 'two pulled places do not cover each other');

@@ -26,6 +26,8 @@ const NO_ZONE = '';
 /** Room above the places of a zone for its name (clear of the door icons on the cards), and around them for its frame. */
 const ZONE_HEAD = 50;
 const ZONE_PAD = 20;
+/** Space between two blocks in one column: two zones, or a zone and a place in no zone. */
+const BLOCK_GAP = 48;
 
 const byTitle = (a: { title: string; id: string }, b: { title: string; id: string }) => a.title.localeCompare(b.title) || a.id.localeCompare(b.id);
 
@@ -43,47 +45,40 @@ function wireframeOf(n: AppMapGraphNode, arcs: AppMapGraphArc[]): PlacedNode['wi
 }
 
 /**
- * The column of each place: how far it is from a main door. The ranking walks the arcs that are not menu arcs:
- * a menu joins every screen to every other, so it would put all of them one step from the door. A step into or
- * out of an action counts half, so an action sits between the columns of the places it joins. Menu arcs place
- * only what nothing else reaches; a node with a door of its own starts its own walk.
+ * How far each id is from the starts, walking the edges: the column of a block or of a place (APP_MAP.md, section 6:
+ * layers by distance from the doors). What no walk reaches but `restart` allows starts a walk of its own at 0; the rest
+ * sits one column past the place before it, or at 0.
  */
-function ranks(placed: Set<string>, nodes: Map<string, AppMapGraphNode>, arcs: AppMapGraphArc[], mains: string[]): Map<string, number> {
+function walkRanks(ids: readonly string[], edges: ReadonlyArray<[string, string]>, starts: readonly string[], restart: (id: string) => boolean, menuEdges: ReadonlyArray<[string, string]> = []): Map<string, number> {
   const rank = new Map<string, number>();
-  const edges = (menu: boolean) =>
-    arcs
-      .filter(a => a.from && a.kind !== 'door' && (menu || !a.menu))
-      .map(a => ({ from: holder(nodes, a.from!), to: holder(nodes, a.to) }))
-      .filter(e => e.from !== e.to && placed.has(e.from) && placed.has(e.to));
-  const step = (a: string, b: string) => (nodes.get(a)?.kind === 'action' || nodes.get(b)?.kind === 'action' ? 0.5 : 1);
-  const walk = (starts: string[], useMenu: boolean) => {
-    const list = edges(useMenu);
-    const queue = [...starts];
+  const outOf = (list: ReadonlyArray<[string, string]>) => {
+    const out = new Map<string, string[]>();
+    for (const [a, b] of list) if (a !== b) out.set(a, [...(out.get(a) ?? []), b]);
+    return out;
+  };
+  const plain = outOf(edges), all = outOf([...edges, ...menuEdges]);
+  const walk = (from: string[], out = plain) => {
+    const queue = from.filter(id => ids.includes(id)).sort((a, b) => (rank.get(a) ?? 0) - (rank.get(b) ?? 0));
+    for (const id of queue) if (!rank.has(id)) rank.set(id, 0);
     while (queue.length) {
-      queue.sort((a, b) => rank.get(a)! - rank.get(b)!);
       const at = queue.shift()!;
-      for (const e of list.filter(x => x.from === at)) {
-        const r = rank.get(at)! + step(e.from, e.to);
-        if (!rank.has(e.to) || r < rank.get(e.to)!) {
-          rank.set(e.to, r);
-          queue.push(e.to);
-        }
+      for (const to of out.get(at) ?? []) {
+        if (!ids.includes(to) || rank.has(to)) continue;
+        rank.set(to, rank.get(at)! + 1);
+        queue.push(to);
       }
     }
   };
-  for (const m of mains) if (placed.has(m)) rank.set(m, 0);
-  walk(mains.filter(m => placed.has(m)), false);
-  walk([...rank.keys()], true);
-  // What no walk reaches but has a door of its own (a webhook, a job) starts at the door column.
-  const doors = new Set(arcs.filter(a => a.kind === 'door').map(a => a.to));
-  const unreached = () => [...placed].filter(id => !rank.has(id));
-  const own = unreached().filter(id => doors.has(id));
-  for (const id of own) rank.set(id, 0);
-  walk(own, false);
-  const last = Math.max(0, ...rank.values());
-  for (const id of unreached()) rank.set(id, Math.floor(last) + 1);
-  // A card sits on a whole column, and an action dot between two columns.
-  for (const [id, r] of rank) rank.set(id, nodes.get(id)?.kind === 'action' ? (Number.isInteger(r) ? r + 0.5 : r) : Math.ceil(r));
+  walk([...starts]);
+  // Menu arcs place only what nothing else reaches: a menu joins every screen to every other.
+  walk([...rank.keys()], all);
+  walk(ids.filter(id => !rank.has(id) && restart(id)));
+  walk([...rank.keys()], all);
+  for (let left = ids.filter(id => !rank.has(id)); left.length; left = ids.filter(id => !rank.has(id))) {
+    const before = edges.filter(([a, b]) => b === left[0] && rank.has(a)).map(([a]) => rank.get(a)! + 1);
+    rank.set(left[0], Math.max(0, ...before));
+    walk([left[0]]);
+  }
   return rank;
 }
 
@@ -124,17 +119,6 @@ export function layoutAppMap(input: AppMapInput): AppMapView {
   // A state is in its closed stack. An action that only a door goes through is the dot of that door, not a place.
   const placedIds = graph.nodes.filter(n => n.kind !== 'state' && !(n.kind === 'action' && !into.has(n.id))).map(n => n.id);
   const placed = new Set(placedIds);
-  const rank = ranks(placed, nodes, graph.arcs, graph.mainDoors);
-  // Columns: a gap holds the action dots between two columns, past the names of the arcs into them. A gap whose
-  // names are long is wider, so a name covers neither the card it leaves nor the dot it reaches.
-  const dotRoom = (g: number) => {
-    const into = graph.arcs.filter(a => a.from && rank.get(a.to) === g + 0.5 && nodes.get(a.to)?.kind === 'action' && nodes.get(holder(nodes, a.from))?.kind !== 'action');
-    return Math.max(DOT_AT * (COL - CARD_W), ...into.map(a => nameWidth(a) + 36));
-  };
-  const lastCol = Math.ceil(Math.max(0, ...rank.values()));
-  const colStart = [PAD];
-  for (let g = 0; g < lastCol; g++) colStart.push(colStart[g] + CARD_W + Math.max(COL - CARD_W, dotRoom(g) + (1 - DOT_AT) * (COL - CARD_W)));
-  const colX = (c: number) => colStart[c] ?? PAD + c * COL;
   const surfaceTitles = new Map(input.surfaces.map(s => [s.id, s.title]));
   const startSurface = graph.start ? nodes.get(graph.start)?.surface : undefined;
   const band = bandsOf(placedIds, nodes, graph.arcs, startSurface);
@@ -162,81 +146,116 @@ export function layoutAppMap(input: AppMapInput): AppMapView {
   const zones: ZoneFrame[] = [];
   const zoneSurface = new Map(input.zones.map(z => [z.id, z.surface]));
   const zoneTitles = new Map(input.zones.map(z => [z.id, z.title]));
+  const isAction = (id: string) => nodes.get(id)?.kind === 'action';
+  const arcsFrom = (id: string, menu = false) => graph.arcs.filter(a => a.from && a.menu === menu && a.kind !== 'door' && holder(nodes, a.from) === id && placed.has(holder(nodes, a.to)));
+  /** The places an arc from `id` leads to, through action dots: the walk between two places. */
+  const reach = (id: string, seen = new Set<string>(), menu = false): string[] =>
+    arcsFrom(id, menu).flatMap(a => {
+      const to = holder(nodes, a.to);
+      if (!isAction(to)) return [to];
+      if (seen.has(to)) return [];
+      seen.add(to);
+      return reach(to, seen);
+    });
+  const edgesOf = (menu: boolean): Array<[string, string]> => placedIds.filter(id => !isAction(id)).flatMap(id => [...new Set(reach(id, new Set(), menu))].filter(t => t !== id).map(t => [id, t] as [string, string]));
+  const cardEdges = edgesOf(false), menuCardEdges = edgesOf(true);
+  /** The places before and after an action dot. */
+  const dotEnds = (id: string) => ({
+    before: [...new Set(graph.arcs.filter(a => a.from && !a.menu && holder(nodes, a.to) === id).map(a => holder(nodes, a.from!)).filter(x => placed.has(x) && !isAction(x)))],
+    after: [...new Set(reach(id))],
+  });
+  const gapWidth = (names: number[]) => {
+    const room = Math.max(DOT_AT * (COL - CARD_W), ...names.map(w => w + 36));
+    return { room, width: Math.max(COL - CARD_W, room + (1 - DOT_AT) * (COL - CARD_W)) };
+  };
+  const namesInto = (dots: string[]) => graph.arcs.filter(a => a.from && dots.includes(a.to) && !isAction(holder(nodes, a.from))).map(a => nameWidth(a));
   let top = PAD;
-  const preds = (id: string) => graph.arcs.filter(a => a.from && !a.menu && holder(nodes, a.to) === id).map(a => holder(nodes, a.from!));
-  const succs = (id: string) => graph.arcs.filter(a => a.from && !a.menu && holder(nodes, a.from) === id).map(a => holder(nodes, a.to));
+  // Columns: one walk over every place of the map, from its start, so the surfaces share their columns and an arc from
+  // one surface to the next keeps going right (APP_MAP.md, section 6: layers by distance from the doors). An action dot
+  // sits after the column of the place before it.
+  const allCards = placedIds.filter(id => !isAction(id));
+  const firstStart = [graph.start, ...graph.mainDoors].find(id => id && allCards.includes(id));
+  const col = walkRanks(allCards, cardEdges, firstStart ? [firstStart] : [], id => graph.mainDoors.includes(id), menuCardEdges);
+  const allDots = placedIds.filter(isAction);
+  const dotCol = new Map(allDots.map(id => [id, Math.min(...dotEnds(id).before.map(x => col.get(x) ?? Infinity), Infinity)]));
+  for (const d of allDots) if (!Number.isFinite(dotCol.get(d))) dotCol.set(d, Math.max(0, Math.min(...dotEnds(d).after.map(x => (col.get(x) ?? 1) - 1))));
+  const nCols = Math.max(0, ...col.values()) + 1;
+  const gaps = [...Array(nCols)].map((_, c) => gapWidth(namesInto(allDots.filter(d => dotCol.get(d) === c))));
+  const colX: number[] = [PAD];
+  for (let c = 1; c < nCols; c++) colX.push(colX[c - 1] + CARD_W + gaps[c - 1].width);
+
   for (const b of bandIds) {
     const members = placedIds.filter(id => band.get(id) === b);
-    const cols = [...new Set(members.map(id => rank.get(id)!))].sort((x, y) => x - y);
-    // Order: by title first, then by the mean row of the places before and after it, a few sweeps each way.
-    const order = new Map<number, string[]>(cols.map(c => [c, members.filter(id => rank.get(id) === c).sort((x, y) => byTitle(nodes.get(x)!, nodes.get(y)!))]));
-    const row = new Map<string, number>();
-    const assign = () => order.forEach(list => list.forEach((id, i) => row.set(id, i)));
-    assign();
-    const mean = (ids: string[]) => {
-      const rows = ids.filter(i => row.has(i) && band.get(i) === b).map(i => row.get(i)!);
-      return rows.length ? rows.reduce((s, r) => s + r, 0) / rows.length : undefined;
-    };
-    for (let sweep = 0; sweep < 4; sweep++) {
-      const seq = sweep % 2 === 0 ? cols : [...cols].reverse();
-      for (const c of seq) {
-        const list = order.get(c)!;
-        const key = new Map(list.map((id, i) => [id, mean(sweep % 2 === 0 ? preds(id) : succs(id)) ?? i]));
-        list.sort((x, y) => key.get(x)! - key.get(y)! || byTitle(nodes.get(x)!, nodes.get(y)!));
-        assign();
-      }
-    }
-    // Zones: each zone of the band is a stripe of rows, so its places sit together and its frame holds only them.
-    // Places in no zone take a stripe between the zones: they are the ways into them (brief, Surfaces and zones).
+    const cards = members.filter(id => !isAction(id));
     const zoneOf = (id: string) => {
       const z = nodes.get(id)!.zone;
       return z && zoneSurface.get(z) === b ? z : NO_ZONE;
     };
-    const cards = members.filter(id => nodes.get(id)!.kind !== 'action');
-    const meanCol = (z: string) => {
-      const cs = cards.filter(id => zoneOf(id) === z).map(id => rank.get(id)!);
-      return cs.reduce((s, c) => s + c, 0) / Math.max(1, cs.length);
+    const dots = members.filter(isAction);
+
+    // Groups: a zone is one rectangle over the columns its places use; a place in no zone is a group of one. A group
+    // takes the first rows that are free in all its columns, so zones sit side by side and the map does not grow tall.
+    const groups = [...new Set(cards.map(id => (zoneOf(id) === NO_ZONE ? `node:${id}` : `zone:${zoneOf(id)}`)))].map(key => {
+      const own = cards.filter(id => (zoneOf(id) === NO_ZONE ? `node:${id}` : `zone:${zoneOf(id)}`) === key);
+      const cs = own.map(id => col.get(id)!);
+      const [c0, c1] = [Math.min(...cs), Math.max(...cs)];
+      const rows = Math.max(...[...Array(c1 - c0 + 1)].map((_, k) => own.filter(id => col.get(id) === c0 + k).length));
+      const zone = key.startsWith('zone:');
+      return { key, own, c0, c1, zone, h: (rows - 1) * ROW + CARD_H + LABEL_H + (zone ? ZONE_HEAD + ZONE_PAD : 0) };
+    });
+    const centre = new Map<string, number>();
+    // Order: groups by their first column, then by the height of the places that lead in, as they are placed.
+    const leadIn = (g: (typeof groups)[number]) => {
+      const ys = cardEdges.filter(([x, y]) => g.own.includes(y) && !g.own.includes(x) && centre.has(x)).map(([x]) => centre.get(x)!);
+      return ys.length ? ys.reduce((s, v) => s + v, 0) / ys.length : Infinity;
     };
-    const named = [...new Set(cards.map(zoneOf))].filter(z => z !== NO_ZONE).sort((x, y) => meanCol(x) - meanCol(y) || x.localeCompare(y));
-    const stripes = cards.some(id => zoneOf(id) === NO_ZONE) ? [...named.slice(0, Math.ceil(named.length / 2)), NO_ZONE, ...named.slice(Math.ceil(named.length / 2))] : named;
+    const taken: Array<Array<[number, number]>> = [...Array(nCols)].map(() => []);
+    const free = (g: (typeof groups)[number], y: number) => {
+      for (let c = g.c0; c <= g.c1; c++) for (const [a, z] of taken[c]) if (y < z + BLOCK_GAP && a < y + g.h + BLOCK_GAP) return false;
+      return true;
+    };
     let bottom = top;
-    let y0 = top;
-    for (const z of stripes) {
-      if (z !== NO_ZONE) y0 += ZONE_HEAD;
-      let rows = 0;
-      for (const c of cols) {
-        const list = order.get(c)!.filter(id => nodes.get(id)!.kind !== 'action' && zoneOf(id) === z);
-        const cx = colX(c) + CARD_W / 2;
-        list.forEach((id, i) => boxes.set(id, { x: cx - CARD_W / 2, y: y0 + i * ROW, w: CARD_W, h: CARD_H, shape: 'card' }));
-        rows = Math.max(rows, list.length);
+    for (const rest = [...groups]; rest.length; ) {
+      rest.sort((p, q) => p.c0 - q.c0 || leadIn(p) - leadIn(q) || p.key.localeCompare(q.key));
+      const g = rest.shift()!;
+      // Near the places that lead in, in the first free rows from there.
+      const want = Number.isFinite(leadIn(g)) ? Math.max(top, leadIn(g) - CARD_H / 2 - (g.zone ? ZONE_HEAD : 0)) : top;
+      const candidates = [want, top, ...[...Array(g.c1 - g.c0 + 1)].flatMap((_, k) => taken[g.c0 + k].map(([, z]) => z + BLOCK_GAP))].filter(y => y >= top).sort((p, q) => Math.abs(p - want) - Math.abs(q - want) || p - q);
+      const y = candidates.find(c => free(g, c)) ?? Math.max(top, ...taken.flat().map(([, z]) => z + BLOCK_GAP));
+      for (let c = g.c0; c <= g.c1; c++) taken[c].push([y, y + g.h]);
+      const oy = y + (g.zone ? ZONE_HEAD : 0);
+      for (let c = g.c0; c <= g.c1; c++) {
+        const list = g.own.filter(id => col.get(id) === c).sort((p, q) => {
+          const lead = (id: string) => {
+            const ys = cardEdges.filter(([x, t]) => t === id && centre.has(x)).map(([x]) => centre.get(x)!);
+            return ys.length ? ys.reduce((s, v) => s + v, 0) / ys.length : Infinity;
+          };
+          return lead(p) - lead(q) || byTitle(nodes.get(p)!, nodes.get(q)!);
+        });
+        list.forEach((id, r) => {
+          boxes.set(id, { x: colX[c], y: oy + r * ROW, w: CARD_W, h: CARD_H, shape: 'card' });
+          centre.set(id, oy + r * ROW + CARD_H / 2);
+        });
       }
-      bottom = Math.max(bottom, y0 + (rows - 1) * ROW + CARD_H + LABEL_H);
-      if (z !== NO_ZONE) {
-        const own = cards.filter(id => zoneOf(id) === z).map(id => boxes.get(id)!);
-        const x = Math.min(...own.map(o => o.x)) - ZONE_PAD, right = Math.max(...own.map(o => o.x + o.w)) + ZONE_PAD;
-        zones.push({ id: z, title: zoneTitles.get(z) ?? z, surface: b, x, y: y0 - ZONE_HEAD + 8, w: right - x, h: rows * ROW - ROW + CARD_H + LABEL_H + ZONE_HEAD + ZONE_PAD - 8 });
+      if (g.zone) {
+        const z = g.key.slice(5);
+        const x0 = colX[g.c0] - ZONE_PAD;
+        zones.push({ id: z, title: zoneTitles.get(z) ?? z, surface: b, x: x0, y: y + 8, w: colX[g.c1] + CARD_W + ZONE_PAD - x0, h: g.h - 8 });
       }
-      y0 += rows * ROW + (z !== NO_ZONE ? ZONE_PAD + 16 : 0);
+      bottom = Math.max(bottom, y + g.h);
     }
-    // Action dots: at the mean height of the places they join, then pushed apart in their column.
-    for (const c of cols) {
-      const dots = order.get(c)!.filter(id => nodes.get(id)!.kind === 'action');
-      const cx = colX(Math.floor(c)) + CARD_W + dotRoom(Math.floor(c));
-      const centre = (id: string) => {
-        const ys = [...preds(id), ...succs(id)].map(n => boxes.get(n)).filter((x): x is Box => !!x && x.shape === 'card').map(x => x.y + x.h / 2);
-        return ys.length ? ys.reduce((s, y) => s + y, 0) / ys.length : top + CARD_H / 2;
-      };
-      const wanted = dots.map(id => ({ id, y: centre(id) })).sort((x, y) => x.y - y.y || x.id.localeCompare(y.id));
-      // A dot in a column of cards keeps to the gaps between them.
-      const spans = order.get(c)!.map(id => boxes.get(id)).filter((x): x is Box => !!x && x.shape === 'card').map(x => [x.y - 12, x.y + x.h + LABEL_H + 12]);
-      const free = (y: number) => {
-        for (const [a, z] of spans) if (y > a && y < z) return z + (ROW - CARD_H - LABEL_H - 24) / 2;
-        return y;
-      };
+
+    // Action dots: after the column of the place before them, past the names of the arcs into them, at the mean height
+    // of the places they join, pushed apart.
+    for (let c = 0; c < nCols; c++) {
       let floor = -Infinity;
-      for (const d of wanted) {
-        const y = free(Math.max(d.y, floor + DOT_GAP));
-        boxes.set(d.id, { x: cx, y, w: 0, h: 0, shape: 'dot' });
+      const here = dots.filter(d => dotCol.get(d) === c).map(id => {
+        const ys = [...dotEnds(id).before, ...dotEnds(id).after].map(x => centre.get(x)).filter((v): v is number => v !== undefined);
+        return { id, y: ys.length ? ys.reduce((s, v) => s + v, 0) / ys.length : top + CARD_H / 2 };
+      });
+      for (const d of here.sort((p, q) => p.y - q.y || p.id.localeCompare(q.id))) {
+        const y = Math.max(d.y, floor + DOT_GAP);
+        boxes.set(d.id, { x: colX[c] + CARD_W + gaps[c].room, y, w: 0, h: 0, shape: 'dot' });
         floor = y;
         bottom = Math.max(bottom, y + DOT_GAP);
       }

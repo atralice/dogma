@@ -298,14 +298,8 @@ export function AppMap({
   const pulls = useMemo(() => {
     const out: Record<string, Box> = {};
     const sel = selection.kind === 'node' ? placedBox(d(selection.id)) : undefined;
-    // Far is what would be off the screen with the selection in the middle, at the scale of the zoom step.
-    if (mode === 'lantern' && sel) {
-      const k = STEP_SCALE[Math.max(2, step)];
-      const [cx, cy] = [sel.x + sel.w / 2, sel.y + sel.h / 2];
-      const off = (b: Box) =>
-        b.x < cx - (size.w / 2 - 16) / k || b.x + b.w > cx + (size.w / 2 - 16) / k || b.y < cy - (size.h / 2 - CONTROLS_H) / k || b.y + b.h + LABEL_H > cy + (size.h / 2 - 16) / k;
-      Object.assign(out, pullBoxes(sel, [...hop.nodes].filter((id) => id !== d(selection.id) && !stacks.boxes[id]), placedBox, off));
-    }
+    // Only a place far away comes close: the map keeps one shape, and the centring brings the near ones on screen.
+    if (mode === 'lantern' && sel) Object.assign(out, pullBoxes(sel, [...hop.nodes].filter((id) => id !== d(selection.id) && !stacks.boxes[id]), placedBox));
     // A lit place under an open stack comes out beside it, as a pull does: the frame covers what is under it.
     for (const f of stacks.frames) {
       let y = f.y + 34;
@@ -317,7 +311,7 @@ export function AppMap({
       }
     }
     return out;
-  }, [mode, selection, hop, placedBox, d, stacks, size.w, size.h, step]);
+  }, [mode, selection, hop, placedBox, d, stacks]);
   const boxOf = useCallback((id: string) => pulls[id] ?? placedBox(id), [pulls, placedBox]);
   // The zones step shows the zones of a surface and the places in no zone (brief, Navigation): a zone is an area with a
   // name there, and its places show one step closer. An arc to a place in a zone goes to the zone.
