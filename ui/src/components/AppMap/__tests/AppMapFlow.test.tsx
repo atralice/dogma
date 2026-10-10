@@ -10,7 +10,7 @@ const arc = (from: string, to: string): AppMapGraphArc => ({ id: `${from}>0`, fr
 
 describe('AppMap in a flow', () => {
   beforeAll(() => {
-    vi.stubGlobal('ResizeObserver', class { observe() {} disconnect() {} });
+    vi.stubGlobal('ResizeObserver', class { observe() {} unobserve() {} disconnect() {} });
   });
   afterAll(() => vi.unstubAllGlobals());
 

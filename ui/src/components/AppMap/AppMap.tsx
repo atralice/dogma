@@ -1,12 +1,14 @@
 import * as stylex from '@stylexjs/stylex';
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
+import { Background, BackgroundVariant, ReactFlow, type Node as FlowNode, type NodeProps } from '@xyflow/react';
+import '@xyflow/react/dist/base.css';
+import './appMap.css';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent } from 'react';
 import { shared } from '../../lib/styles.js';
 import { sx, type StyleProps } from '../../lib/sx.js';
 import { Button } from '../Button/Button.js';
 import { colors } from '../../tokens/tokens.stylex.js';
 import { CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandPalette, matches } from '../CommandPalette/CommandPalette.js';
 import { KeyValue, type KeyValueItem } from '../KeyValue/KeyValue.js';
-import { MapCanvas } from '../Map/Map.js';
 import { BareModal, Modal, ModalBody, ModalDescription, ModalHeader, ModalTitle } from '../Modal/Modal.js';
 import { InlineCode } from '../CodeBlock/CodeBlock.js';
 import { Text, TextLink } from '../Text/Text.js';
@@ -14,9 +16,10 @@ import { AppMapNode, PlacePicture } from './AppMapNode.js';
 import { arcPoints, isVertical } from './geometry.js';
 import { ArcLabel, MapArcs, arcWidth, pointAlong, type MapArc } from './MapArcs.js';
 import { LayersControl, MapButton, MapControlBar, MapMenu, ViewSelector, ZoomSteps } from './MapControls.js';
-import { ActionDot, MapFrame, MapPointer, TechBox } from './MapPieces.js';
+import { ActionDot, FrameClose, MapFrame, MapPointer, TechBox } from './MapPieces.js';
 import { useTween } from './useTween.js';
 import {
+  CARD_H,
   CARD_W,
   DEFAULT_MAP_LAYERS,
   LABEL_H,
@@ -102,12 +105,6 @@ function techPoints(p: Box, q: Box) {
   }
   return { points: [{ x: p.x + p.w / 2, y: q.y > p.y ? p.y + p.h : p.y }, { x: q.x + q.w / 2, y: q.y > p.y ? q.y : q.y + q.h }], vertical: true };
 }
-/** The grid is 16px on the map; far out it doubles, so the dots never sit closer than 8px on the screen. */
-const gridSize = (scale: number) => {
-  let size = 16 * scale;
-  while (size < 8) size *= 2;
-  return size;
-};
 
 
 /**
@@ -201,30 +198,15 @@ const s = stylex.create({
   root: { position: 'relative', overflow: 'clip', minHeight: 320 },
   // The map is moved, clicked and double-clicked, not read as text: no text selection on it. The details can be.
   noSelect: { userSelect: 'none', WebkitUserSelect: 'none' },
+  layerBox: (w: number, h: number) => ({ position: 'relative', width: w, height: h }),
   stubCount: { fontSize: 10, lineHeight: '18px', pointerEvents: 'auto', cursor: 'help' },
   surfaceSubtle: { backgroundColor: 'transparent', borderStyle: 'dashed', borderColor: colors.line, borderWidth: 1 },
   picture: { display: 'block', width: '100%', maxHeight: '60vh', objectFit: 'cover', objectPosition: 'top', marginBottom: 16, borderRadius: 8, borderWidth: 1, borderStyle: 'solid', borderColor: colors.line },
   pictureWrap: { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, marginBottom: 16 },
   height: (h: number | string) => ({ height: h }),
   controls: { position: 'absolute', left: 16, top: 12, right: 16, zIndex: 5 },
-  // The dot grid is on the viewport, so it fills the screen and not only the box of the map. It moves with the map.
-  viewport: {
-    position: 'absolute',
-    inset: 0,
-    overflow: 'clip',
-    cursor: 'grab',
-    touchAction: 'none',
-    backgroundColor: colors.canvas,
-    backgroundImage: `radial-gradient(${colors.gridDot} 1px, transparent 1.2px)`,
-    transitionProperty: 'background-position, background-size',
-    transitionDuration: '280ms',
-    transitionTimingFunction: 'ease',
-  },
-  grid: (x: number, y: number, size: number) => ({ backgroundPosition: `${x}px ${y}px`, backgroundSize: `${size}px ${size}px` }),
-  grabbing: { cursor: 'grabbing' },
-  world: { position: 'absolute', left: 0, top: 0, transformOrigin: '0 0', backgroundColor: 'transparent', backgroundImage: 'none', transitionProperty: 'transform', transitionDuration: '280ms', transitionTimingFunction: 'ease' },
-  move: (x: number, y: number, scale: number) => ({ transform: `translate(${x}px, ${y}px) scale(${scale})` }),
-  instant: { transitionProperty: 'none' },
+  // The map fills its box; React Flow draws the dot grid, moves the map and drags its places.
+  viewport: { position: 'absolute', inset: 0, overflow: 'clip', backgroundColor: colors.canvas },
   at: (left: number, top: number) => ({ position: 'absolute', left, top }),
   contents: { display: 'contents' },
   trail: { position: 'absolute', left: 16, bottom: 16, zIndex: 5, display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center', maxWidth: 'calc(100% - 32px)' },
@@ -235,6 +217,11 @@ const s = stylex.create({
   dotted: { borderTopStyle: 'dotted' },
   thin: { borderTopWidth: 1, opacity: 0.6 },
 });
+
+/** One kind of React Flow node for the whole map: it draws what the map gives it. At module scope, so React Flow keeps it. */
+const NODE_TYPES = { el: ({ data }: NodeProps) => <>{(data as { el: ReactNode }).el}</> };
+/** The radius of an action dot. */
+const DOT_R = 8;
 
 /** A small picture of how the map draws a layer. */
 const Sample = ({ look }: { look: 'dashed' | 'dotted' | 'thin' }) => <span {...stylex.props(s.sample, s[look])} />;
@@ -484,7 +471,6 @@ export function AppMap({
 
   // The canvas: a viewport that moves over the map.
   const viewport = useRef<HTMLDivElement>(null);
-  const [dragging, setDragging] = useState(false);
   /** The wheel moves the map: no transition, so the zoom follows the wheel. */
   const [moving, setMoving] = useState(false);
   useEffect(() => {
@@ -565,29 +551,6 @@ export function AppMap({
     else url.searchParams.set('view', mode);
     window.history.replaceState(null, '', url);
   }, [selection, mode, syncUrl]);
-  useEffect(() => {
-    const el = viewport.current;
-    if (!el) return;
-    // The wheel zooms around the pointer, like a map; a pinch on a trackpad does too. Drag to move the map.
-    let still: ReturnType<typeof setTimeout> | undefined;
-    const wheel = (e: WheelEvent) => {
-      e.preventDefault();
-      const r = el.getBoundingClientRect();
-      const [cx, cy] = [e.clientX - r.left, e.clientY - r.top];
-      const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
-      // A pinch sends small steps with Ctrl held: it needs more weight than a wheel.
-      const rate = e.ctrlKey ? 0.01 : 0.0018;
-      setMoving(true);
-      clearTimeout(still);
-      still = setTimeout(() => setMoving(false), 160);
-      setT((o) => {
-        const scale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, o.scale * Math.exp(-dy * rate)));
-        return { scale, x: cx - ((cx - o.x) / o.scale) * scale, y: cy - ((cy - o.y) / o.scale) * scale };
-      });
-    };
-    el.addEventListener('wheel', wheel, { passive: false });
-    return () => el.removeEventListener('wheel', wheel);
-  }, []);
   // / opens the search, unless the person types in a field.
   const searchKey = (e: KeyboardEvent | ReactKeyboardEvent) => {
     const typing = e.target instanceof HTMLElement && e.target.closest('input, textarea, select, [contenteditable]');
@@ -601,40 +564,29 @@ export function AppMap({
     window.addEventListener('keydown', searchKey);
     return () => window.removeEventListener('keydown', searchKey);
   }, [shortcuts]);
-  // Drag the map to move it; drag a place, a dot or an open group to move it on the map. A drag is not a click.
-  const drag = useRef<{ x: number; y: number; ox: number; oy: number; moved: boolean; node?: string } | null>(null);
+  // React Flow pans and zooms the map, and drags a place, a dot or an open group; a drag moves it on the map, with
+  // all it holds (placement rule 3). A drag is not a click.
+  const dragStart = useRef<{ id: string; x: number; y: number; m: { dx: number; dy: number } } | null>(null);
   const dragged = useRef(false);
-  const onPointerDown = (e: ReactPointerEvent) => {
-    if (e.button !== 0) return;
-    const el = e.target as HTMLElement;
-    const node = el.closest('[data-drag]')?.getAttribute('data-drag') ?? undefined;
-    if (!node && el.closest('button')) return;
-    if (node && el.closest('button[aria-label="Close"], button[aria-label="Details"]')) return;
-    const m = node ? (moved[node] ?? { dx: 0, dy: 0 }) : null;
-    drag.current = { x: e.clientX, y: e.clientY, ox: m ? m.dx : t.x, oy: m ? m.dy : t.y, moved: false, node };
-    dragged.current = false;
+  const onNodeDragStart = (_: unknown, node: FlowNode) => {
+    const id = (node.data as { drag?: string }).drag;
+    if (!id) return;
+    dragStart.current = { id, x: node.position.x, y: node.position.y, m: moved[id] ?? { dx: 0, dy: 0 } };
   };
-  const onPointerMove = (e: ReactPointerEvent) => {
-    const dr = drag.current;
-    if (!dr) return;
-    const [dx, dy] = [e.clientX - dr.x, e.clientY - dr.y];
-    if (!dr.moved && Math.hypot(dx, dy) < 4) return;
-    if (!dr.moved) (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
-    dr.moved = true;
+  const onNodeDrag = (_: unknown, node: FlowNode) => {
+    const st = dragStart.current;
+    if (!st) return;
+    const [dx, dy] = [node.position.x - st.x, node.position.y - st.y];
+    if (!dragged.current && Math.hypot(dx, dy) < 4) return;
     dragged.current = true;
-    if (dr.node) {
-      setDraggingNode(true);
-      const id = dr.node;
-      setMoved((m) => ({ ...m, [id]: { dx: dr.ox + dx / t.scale, dy: dr.oy + dy / t.scale } }));
-    } else {
-      setDragging(true);
-      setT((o) => ({ ...o, x: dr.ox + dx, y: dr.oy + dy }));
-    }
+    setDraggingNode(true);
+    setMoved((m) => ({ ...m, [st.id]: { dx: st.m.dx + dx, dy: st.m.dy + dy } }));
   };
-  const onPointerUp = () => {
-    drag.current = null;
-    setDragging(false);
+  const onNodeDragStop = () => {
+    dragStart.current = null;
     setDraggingNode(false);
+    // The click that ends the drag comes now, if at all: the next one is a click again.
+    setTimeout(() => (dragged.current = false), 0);
   };
   // The click that ends a drag selects nothing.
   const onClickCapture = (e: ReactMouseEvent) => {
@@ -874,49 +826,24 @@ export function AppMap({
   const mainDoorItems = view.mainDoors.map((id) => ({ id, label: byId.get(id)?.title ?? id, meta: byId.get(id)?.address }));
   const roleTitle = view.roles.find((r) => r.id === role)?.title ?? role;
 
-  return (
-    <div onKeyDown={shortcuts ? undefined : searchKey} {...sx([s.root, rootHeight !== undefined && s.height(rootHeight), xstyle], className, style)}>
-      <div {...stylex.props(s.controls, s.noSelect)}>
-        <MapControlBar>
-          <ViewSelector value={mode} flows={view.flows} onChange={setMode} />
-          <MapMenu label="Main doors" trigger="Doors" sections={[{ heading: 'Main doors', items: mainDoorItems }]} onChange={enter} />
-          <LayersControl
-            layers={[
-              { id: 'errors', label: 'Errors', on: layers.errors, sample: <Sample look="dashed" /> },
-              { id: 'sideEffects', label: 'Side effects', on: layers.sideEffects, sample: <Sample look="dotted" /> },
-              { id: 'menu', label: 'Menu arcs', on: layers.menu, sample: <Sample look="thin" /> },
-              { id: 'technical', label: 'Technical', on: layers.technical, sample: <InlineCode>{'</>'}</InlineCode> },
-            ]}
-            onToggle={(id) => setLayers((l) => ({ ...l, [id]: !l[id as keyof typeof l] }))}
-            roles={view.roles}
-            role={role}
-            onRole={setRole}
-          />
-          {!line && <ZoomSteps step={step} steps={STEPS} onChange={(n) => zoomTo(n)} />}
-          <MapButton shortcut="/" onClick={() => setSearch('')}>
-            Search
-          </MapButton>
-        </MapControlBar>
-      </div>
-      <div
-        ref={viewport}
-        role="application"
-        aria-label={label}
-        aria-roledescription="map"
-        onPointerDown={onPointerDown}
-        onPointerMove={onPointerMove}
-        onPointerUp={onPointerUp}
-        onPointerCancel={onPointerUp}
-        onClickCapture={onClickCapture}
-        data-view={mode}
-        {...stylex.props(s.viewport, s.noSelect, draggingNode && s.grabbing, s.grid(t.x, t.y, gridSize(t.scale)), dragging && s.grabbing, (dragging || moving) && s.instant)}
-      >
-        <MapCanvas
-          data-map-world
-          width={width}
-          height={height}
-          xstyle={[s.world, s.move(t.x, t.y, t.scale), (dragging || moving) && s.instant]}
-        >
+  // The map on React Flow: each place, dot and open group is a node that a person can drag; the areas, the lines and
+  // the names are layers, one node each over the whole map, that let the hand through except on their own controls.
+  const layer = (id: string, z: number, el: ReactNode): FlowNode => ({
+    id,
+    type: 'el',
+    position: { x: 0, y: 0 },
+    width,
+    height,
+    zIndex: z,
+    draggable: false,
+    className: 'appmap-layer',
+    data: { el },
+  });
+  const flowNodes: FlowNode[] = [
+    layer(
+      'layer:back',
+      0,
+      <div data-map-world {...stylex.props(s.layerBox(width, height))}>
           {/* A surface is an area around its places, at every zoom: plain far out, subtle close up. */}
           {!line &&
             view.bands.map((b) => (
@@ -963,94 +890,128 @@ export function AppMap({
             onSelect={(id) => view.arcs.some((a) => a.id === id) && setSelection({ kind: 'arc', id })}
             onOpen={(id) => view.arcs.some((a) => a.id === id) && setDetails({ kind: 'arc', id })}
           />
-          {[false, true].map((top) => (
-            <span key={String(top)} {...stylex.props(s.contents)}>
-              {top &&
-                placement.frames.map((f) => {
-                  const b = boxOf(f.id) ?? { x: f.x, y: f.y, w: f.w, h: f.h };
-                  const id = f.id.slice(f.id.indexOf(':') + 1);
-                  const isAction = f.id.startsWith('action:');
-                  return (
-                    <MapFrame
-                      key={f.id}
-                      variant="group"
-                      label={f.label}
-                      note={f.note}
-                      x={b.x}
-                      y={b.y}
-                      width={b.w}
-                      height={b.h}
-                      selected={isAction && selection.kind === 'node' && selection.id === id}
-                      drag={id}
-                      onSelect={() => (isAction ? choose(id) : setSelection({ kind: 'node', id }))}
-                      onClose={() => toggleOpen(id)}
-                    />
-                  );
-                })}
-              {top && (
-                <MapArcs
-                  width={width}
-                  height={height}
-                  arcs={topLines}
-                  onSelect={(id) => view.arcs.some((a) => a.id === id) && setSelection({ kind: 'arc', id })}
-                  onOpen={(id) => view.arcs.some((a) => a.id === id) && setDetails({ kind: 'arc', id })}
-                />
-              )}
-              {shown
-                .filter((n) => inGroup(n.id) === top && (step > 0 || view.mainDoors.includes(n.id)) && !underPull(n.id))
-                .map((n) => {
-                  const b = boxOf(n.id)!;
-                  const lit = !light || light.nodes.has(n.id) || inGroup(n.id);
-                  const selected = selection.kind === 'node' && d(selection.id) === n.id;
-                  const label = `${KIND_WORD[n.kind]} ${n.title}${n.error ? ', error' : ''}${n.states.length ? `, ${n.states.length + 1} states` : ''}`;
-                  const door = doorOf(n.id);
-                  if (n.kind === 'action') {
-                    if (openAct(n.id)) return null;
-                    return (
-                      <ActionDot
-                        key={n.id}
-                        x={b.x}
-                        y={b.y}
-                        lit={lit}
-                        selected={selected}
-                        clock={!!door?.schedule}
-                        label={label}
-                        onSelect={() => choose(n.id)}
-                        onOpen={() => toggleOpen(n.id)}
-                        drag={n.id}
-                      />
-                    );
-                  }
-                  // A stack card stands for the state picked inside it: its name, and its arcs.
-                  const face = !open.has(n.id) && faces[n.id] && faces[n.id] !== n.id ? byId.get(faces[n.id]) : undefined;
-                  return (
-                    <AppMapNode
-                      key={n.id}
-                      kind={n.kind}
-                      title={n.title}
-                      meta={face ? `state · ${face.title}` : metaOf(n)}
-                      error={face ? face.error : n.error}
-                      wireframe={n.wireframe}
-                      x={b.x}
-                      y={b.y}
-                      width={CARD_W}
-                      lit={lit}
-                      selected={selected}
-                      door={door ? { locked: door.lock.length > 0, main: door.main, singleUse: door.singleUse, clock: !!door.schedule } : null}
-                      stack={n.states.length && !open.has(n.id) ? n.states.length + 1 : undefined}
-                      pointer={n.id === d(pointer) && !line ? <MapPointer role={roleTitle} /> : undefined}
-                      label={label}
-                      data-node={n.id}
-                      data-drag={n.id}
-                      data-pulled={pulls[n.id] ? 'true' : undefined}
-                      onSelect={() => choose(n.id)}
-                      onOpen={() => openNode(n)}
-                      onDetails={() => setDetails({ kind: 'node', id: n.id })}
-                    />
-                  );
-                })}
-            </span>
-          ))}
+      </div>,
+    ),
+  ];
+  // Open groups: their frames, which a person drags to move the group.
+  for (const f of placement.frames) {
+    const b = boxOf(f.id) ?? { x: f.x, y: f.y, w: f.w, h: f.h, shape: 'card' as const };
+    const id = f.id.slice(f.id.indexOf(':') + 1);
+    const isAction = f.id.startsWith('action:');
+    flowNodes.push({
+      id: `frame:${f.id}`,
+      type: 'el',
+      position: { x: b.x, y: b.y },
+      width: b.w,
+      height: b.h,
+      zIndex: isAction ? 3 : 2,
+      data: {
+        drag: id,
+        el: (
+          <MapFrame
+            variant="group"
+            label={f.label}
+            note={f.note}
+            x={0}
+            y={0}
+            width={b.w}
+            height={b.h}
+            selected={isAction && selection.kind === 'node' && selection.id === id}
+            drag={id}
+            onSelect={() => (isAction ? choose(id) : setSelection({ kind: 'node', id }))}
+            onClose={() => toggleOpen(id)}
+            hideClose
+          />
+        ),
+      },
+    });
+  }
+  flowNodes.push(
+    layer(
+      'layer:top',
+      4,
+      <MapArcs
+        width={width}
+        height={height}
+        arcs={topLines}
+        onSelect={(id) => view.arcs.some((a) => a.id === id) && setSelection({ kind: 'arc', id })}
+        onOpen={(id) => view.arcs.some((a) => a.id === id) && setDetails({ kind: 'arc', id })}
+      />,
+    ),
+  );
+  for (const n of shown) {
+    if (!(step > 0 || view.mainDoors.includes(n.id)) || underPull(n.id)) continue;
+    const b = boxOf(n.id);
+    if (!b) continue;
+    const top = inGroup(n.id);
+    const lit = !light || light.nodes.has(n.id) || top;
+    const selected = selection.kind === 'node' && d(selection.id) === n.id;
+    const label = `${KIND_WORD[n.kind]} ${n.title}${n.error ? ', error' : ''}${n.states.length ? `, ${n.states.length + 1} states` : ''}`;
+    const door = doorOf(n.id);
+    if (n.kind === 'action') {
+      if (openAct(n.id)) continue;
+      flowNodes.push({
+        id: `place:${n.id}`,
+        type: 'el',
+        position: { x: b.x - DOT_R, y: b.y - DOT_R },
+        width: DOT_R * 2,
+        height: DOT_R * 2,
+        zIndex: top ? 5 : 1,
+        data: {
+          drag: n.id,
+          el: <ActionDot x={DOT_R} y={DOT_R} lit={lit} selected={selected} clock={!!door?.schedule} label={label} onSelect={() => choose(n.id)} onOpen={() => toggleOpen(n.id)} drag={n.id} />,
+        },
+      });
+      continue;
+    }
+    // A stack card stands for the state picked inside it: its name, and its arcs.
+    const face = !open.has(n.id) && faces[n.id] && faces[n.id] !== n.id ? byId.get(faces[n.id]) : undefined;
+    flowNodes.push({
+      id: `place:${n.id}`,
+      type: 'el',
+      position: { x: b.x, y: b.y },
+      width: CARD_W,
+      height: CARD_H + LABEL_H,
+      zIndex: top ? 5 : 1,
+      data: {
+        drag: n.id,
+        el: (
+          <AppMapNode
+            kind={n.kind}
+            title={n.title}
+            meta={face ? `state · ${face.title}` : metaOf(n)}
+            error={face ? face.error : n.error}
+            wireframe={n.wireframe}
+            x={0}
+            y={0}
+            width={CARD_W}
+            lit={lit}
+            selected={selected}
+            door={door ? { locked: door.lock.length > 0, main: door.main, singleUse: door.singleUse, clock: !!door.schedule } : null}
+            stack={n.states.length && !open.has(n.id) ? n.states.length + 1 : undefined}
+            pointer={n.id === d(pointer) && !line ? <MapPointer role={roleTitle} /> : undefined}
+            label={label}
+            data-node={n.id}
+            data-drag={n.id}
+            data-pulled={pulls[n.id] ? 'true' : undefined}
+            onSelect={() => choose(n.id)}
+            onOpen={() => openNode(n)}
+            onDetails={() => setDetails({ kind: 'node', id: n.id })}
+          />
+        ),
+      },
+    });
+  }
+  flowNodes.push(
+    layer(
+      'layer:front',
+      6,
+      <>
+          {placement.frames.map((f) => {
+            const b = boxOf(f.id) ?? { x: f.x, y: f.y, w: f.w, h: f.h };
+            const id = f.id.slice(f.id.indexOf(':') + 1);
+            return <FrameClose key={`close:${f.id}`} x={b.x + b.w - 30} y={b.y - 11} label={`Close ${byId.get(id)?.title ?? id}`} onClose={() => toggleOpen(id)} />;
+          })}
           {copies.map((c) => {
             const n = byId.get(c.id)!;
             return (
@@ -1105,7 +1066,65 @@ export function AppMap({
               onDetails={() => setDetails({ kind: 'arc', id: arc.id })}
             />
           ))}
-        </MapCanvas>
+      </>,
+    ),
+  );
+
+  return (
+    <div onKeyDown={shortcuts ? undefined : searchKey} {...sx([s.root, rootHeight !== undefined && s.height(rootHeight), xstyle], className, style)}>
+      <div {...stylex.props(s.controls, s.noSelect)}>
+        <MapControlBar>
+          <ViewSelector value={mode} flows={view.flows} onChange={setMode} />
+          <MapMenu label="Main doors" trigger="Doors" sections={[{ heading: 'Main doors', items: mainDoorItems }]} onChange={enter} />
+          <LayersControl
+            layers={[
+              { id: 'errors', label: 'Errors', on: layers.errors, sample: <Sample look="dashed" /> },
+              { id: 'sideEffects', label: 'Side effects', on: layers.sideEffects, sample: <Sample look="dotted" /> },
+              { id: 'menu', label: 'Menu arcs', on: layers.menu, sample: <Sample look="thin" /> },
+              { id: 'technical', label: 'Technical', on: layers.technical, sample: <InlineCode>{'</>'}</InlineCode> },
+            ]}
+            onToggle={(id) => setLayers((l) => ({ ...l, [id]: !l[id as keyof typeof l] }))}
+            roles={view.roles}
+            role={role}
+            onRole={setRole}
+          />
+          {!line && <ZoomSteps step={step} steps={STEPS} onChange={(n) => zoomTo(n)} />}
+          <MapButton shortcut="/" onClick={() => setSearch('')}>
+            Search
+          </MapButton>
+        </MapControlBar>
+      </div>
+      <div ref={viewport} onClickCapture={onClickCapture} {...stylex.props(s.viewport, s.noSelect)}>
+        {/* React Flow is the application: it takes the name of the map. */}
+        <ReactFlow
+          aria-label={label}
+          aria-roledescription="map"
+          data-view={mode}
+          className={`appmap-flow${moving || draggingNode ? ' appmap-moving' : ''}`}
+          nodes={flowNodes}
+          nodeTypes={NODE_TYPES}
+          viewport={{ x: t.x, y: t.y, zoom: t.scale }}
+          onViewportChange={(v) => setT({ x: v.x, y: v.y, scale: v.zoom })}
+          onMoveStart={(e) => e && setMoving(true)}
+          onMoveEnd={() => setMoving(false)}
+          onNodeDragStart={onNodeDragStart}
+          onNodeDrag={onNodeDrag}
+          onNodeDragStop={onNodeDragStop}
+          minZoom={MIN_SCALE}
+          maxZoom={MAX_SCALE}
+          nodeDragThreshold={4}
+          zoomOnDoubleClick={false}
+          nodesConnectable={false}
+          elementsSelectable={false}
+          nodesFocusable={false}
+          selectionOnDrag={false}
+          deleteKeyCode={null}
+          multiSelectionKeyCode={null}
+          selectionKeyCode={null}
+          proOptions={{ hideAttribution: true }}
+        >
+          <Background variant={BackgroundVariant.Dots} gap={16} size={1.2} color={colors.gridDot} />
+        </ReactFlow>
       </div>
 
       {trail.length > 1 && !line && (

@@ -91,6 +91,7 @@ const s = stylex.create({
   frameLabelInside: { top: 10, backgroundColor: 'transparent' },
   frameLabelSelected: { color: colors.accent },
   frameLive: { pointerEvents: 'auto', cursor: 'grab' },
+  closeAt: (left: number, top: number) => ({ left, top, right: 'auto' }),
   frameNote: { position: 'absolute', left: 16, right: 16, top: 38, color: colors.inkMuted },
   // Over the lines of the map: an arc that bows over a frame must not cover its close button.
   frameClose: {
@@ -245,10 +246,12 @@ export interface MapFrameProps extends StyleProps {
   onClose?: () => void;
   /** The id the map moves when a person drags the frame. */
   drag?: string;
+  /** Draw no close button: the map draws it over its lines (`FrameClose`). A double-click still closes. */
+  hideClose?: boolean;
 }
 
 /** An outline with a name. A zone is an area, not a group: it does not close. */
-export function MapFrame({ variant, label, x, y, width, height, selected, lit = true, onSelect, labelSize, note, onClose, drag, xstyle, className, style }: MapFrameProps) {
+export function MapFrame({ variant, label, x, y, width, height, selected, lit = true, onSelect, labelSize, note, onClose, drag, hideClose, xstyle, className, style }: MapFrameProps) {
   const inside = variant === 'surface' || variant === 'zone' || variant === 'lane';
   const labelStyles = [text.label, s.frameLabel, inside && s.frameLabelInside, selected && s.frameLabelSelected, labelSize !== undefined && s.frameLabelSize(labelSize), labelSize !== undefined && variant === 'surface' && s.frameLabelLeft];
   return (
@@ -266,7 +269,7 @@ export function MapFrame({ variant, label, x, y, width, height, selected, lit = 
       {...sx([s.frame, s.size(x, y, width, height), variant === 'surface' && s.surface, variant === 'zone' && s.zone, variant === 'group' && s.group, variant === 'lane' && s.lane, (!!onClose || !!drag) && s.frameLive, selected && s.frameSelected, !lit && s.dark, xstyle], className, style)}
     >
       {note && <span {...stylex.props(text.small, s.frameNote)}>{note}</span>}
-      {onClose && (
+      {onClose && !hideClose && (
         <button
           type="button"
           aria-label="Close"
@@ -306,5 +309,23 @@ export function MapPointer({ role }: { role: ReactNode }) {
       <span aria-hidden {...stylex.props(s.pointerDot)} />
       {role}
     </span>
+  );
+}
+
+/** The close button of an open group, at the top right of its frame, drawn over the lines of the map. */
+export function FrameClose({ x, y, label = 'Close', onClose }: { x: number; y: number; label?: string; onClose: () => void }) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      title={label}
+      onClick={e => {
+        e.stopPropagation();
+        onClose();
+      }}
+      {...stylex.props(s.frameClose, s.closeAt(x, y), shared.focusRing)}
+    >
+      ×
+    </button>
   );
 }

@@ -7,12 +7,19 @@ import { fileURLToPath } from 'node:url';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const assets = resolve(root, 'dist/assets');
-const css = existsSync(assets) ? readdirSync(assets).filter((f) => f.endsWith('.css')) : [];
-if (css.length === 0) {
-  console.error('expected CSS in dist/assets, found none');
+// StyleX writes into dist/assets when the library imports no stylesheet, else into the CSS file Vite writes for
+// those imports (dist/index.css). Take all of them.
+const dist = resolve(root, 'dist');
+const files = [
+  ...(existsSync(assets) ? readdirSync(assets).filter((f) => f.endsWith('.css')).map((f) => resolve(assets, f)) : []),
+  ...readdirSync(dist).filter((f) => f.endsWith('.css') && f !== 'styles.css').map((f) => resolve(dist, f)),
+];
+if (files.length === 0) {
+  console.error('expected CSS in dist or dist/assets, found none');
   process.exit(1);
 }
-writeFileSync(resolve(root, 'dist/styles.css'), css.sort().map((f) => readFileSync(resolve(assets, f), 'utf-8')).join('\n'));
+writeFileSync(resolve(root, 'dist/styles.css'), files.sort().map((f) => readFileSync(f, 'utf-8')).join('\n'));
+for (const f of files) if (!f.startsWith(assets)) rmSync(f);
 rmSync(assets, { recursive: true, force: true });
 copyFileSync(resolve(root, 'src/tokens/tokens.json'), resolve(root, 'dist/tokens.json'));
 console.log('styles: dist/styles.css');

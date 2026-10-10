@@ -1,0 +1,22 @@
+/* The app map on React Flow: the map moves with an ease when it centres or zooms by a step, and follows the hand
+   at once while a person scrolls, pans or drags. */
+.appmap-flow .react-flow__viewport {
+  transition: transform 280ms ease;
+}
+.appmap-flow.appmap-moving .react-flow__viewport {
+  transition: none;
+}
+/* A layer of the map (the areas, the lines, the names) lets the hand through to the map, except on its own controls. */
+.appmap-flow .react-flow__node.appmap-layer {
+  pointer-events: none;
+}
+.appmap-flow .react-flow__node {
+  cursor: default;
+}
+.appmap-flow .react-flow__node.draggable {
+  cursor: grab;
+}
+/* Its controls take the hand: the names of arcs, zones and surfaces, and the buttons on frames. */
+.appmap-flow .react-flow__node.appmap-layer button {
+  pointer-events: auto;
+}

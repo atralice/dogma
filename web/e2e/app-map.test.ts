@@ -109,7 +109,7 @@ test('Map: a double-click opens a stack in place; the state selected when it clo
   assert.ok(await page.getByText(/Sign in · 5 states/).isVisible());
   await shot('app-map-6-stack');
   await page.getByRole('button', { name: /^State The developer invited you/ }).click();
-  await page.locator('[data-frame="group"][data-drag="sign-in"] > button[aria-label="Close"]').click();
+  await page.getByRole('button', { name: 'Close Sign in' }).click();
   assert.equal(await node('sign-in.invite').count(), 0, 'closed again');
   assert.match(await node('sign-in').innerText(), /state · The developer invited you/, 'the card shows the state selected in it');
   // Accepting the invitation can fail back into Sign in, so the action is in the stack: closed, the card leads on.
