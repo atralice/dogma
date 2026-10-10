@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client';
 import * as stylex from '@stylexjs/stylex';
 import './gallery.css';
 import { AppMapSheets } from './appMap.js';
+import { AppMapParts } from './appMapParts.js';
 import { shared } from '../src/lib/styles.js';
 import { colors, radius, space } from '../src/tokens/tokens.stylex.js';
 import {
@@ -172,6 +173,7 @@ const SECTIONS = [
   'List · Callout · Disclosure · TextLink',
   'Map',
   'App map',
+  'App map · parts',
   'CommandPalette',
   'Modal',
   'Tooltip',
@@ -632,6 +634,10 @@ function Gallery() {
 
         <Section name="App map" note="the building pieces of the app map, as the sheets of the brief · click a node in sheet 6">
           <AppMapSheets />
+        </Section>
+
+        <Section name="App map · parts" note="each piece and each part of the map alone, with its own switches · the lines use the Map page's geometry">
+          <AppMapParts />
         </Section>
 
         <Section name="CommandPalette" note="type, ↑/↓, Enter">

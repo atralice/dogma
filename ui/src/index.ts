@@ -50,3 +50,4 @@ export * from './components/AppMap/AppMapNode.js';
 export * from './components/AppMap/MapArcs.js';
 export * from './components/AppMap/MapPieces.js';
 export * from './components/AppMap/MapControls.js';
+export * from './components/AppMap/geometry.js';

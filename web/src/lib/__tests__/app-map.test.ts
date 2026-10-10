@@ -3,7 +3,8 @@ import { strict as assert } from 'node:assert';
 import { join, resolve } from 'path';
 import { existsSync, readFileSync, readdirSync } from 'fs';
 import { loadMap, type VirtualFS } from '@appmap/core';
-import { arcPoints, buildAppMapView, CARD_H, flowLayout, LABEL_H, type Box } from '../app-map';
+import { arcPoints } from '@appmap/ui';
+import { buildAppMapView, CARD_H, flowLayout, LABEL_H, type Box } from '../app-map';
 
 // The app map page: positions from the main doors, one shape whatever the selection, and flows as lines.
 // It runs on AppMap's own map, the real one, so a change to the map that breaks the layout shows here.

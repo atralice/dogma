@@ -154,3 +154,16 @@ describe('controls', () => {
     expect(onChange).toHaveBeenCalledWith(1);
   });
 });
+
+describe('geometry', () => {
+  it('joins two cards side to side, bows out in one column, and spreads labels apart', async () => {
+    const { arcPoints, spreadLabels } = await import('../geometry.js');
+    const a = { x: 0, y: 0, w: 100, h: 60, shape: 'card' as const };
+    expect(arcPoints(a, { ...a, x: 300 })).toEqual([{ x: 100, y: 30 }, { x: 300, y: 30 }]);
+    const down = arcPoints(a, { ...a, y: 400 });
+    expect(down).toHaveLength(3);
+    expect(down[1].x).toBeGreaterThan(100);
+    const spread = spreadLabels([{ at: { x: 50, y: 50 }, text: 'Start free' }, { at: { x: 50, y: 50 }, text: 'See pricing' }]);
+    expect(spread[1].at.y).toBeGreaterThan(spread[0].at.y);
+  });
+});
