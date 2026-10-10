@@ -12,13 +12,3 @@ arcs:
     inputs:
       - email
       - password
-states:
-  - id: wrong-password
-    title: Wrong password
-    error: true
-    arcs:
-      - name: Try again
-        to: log-in-action
-        control: button
-        inputs:
-          - password

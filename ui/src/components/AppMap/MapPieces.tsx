@@ -110,6 +110,7 @@ const s = stylex.create({
     fontSize: 10.5,
     lineHeight: '16px',
   },
+  pointerBare: { borderWidth: 0, paddingInline: 0, backgroundColor: 'transparent' },
   pointerDot: { width: 7, height: 7, borderRadius: radius.full, backgroundColor: colors.accent },
 });
 
@@ -246,8 +247,9 @@ export function MapFrame({ variant, label, x, y, width, height, selected, lit = 
 
 /** Where the person is: a small dot with the role, under the screen on the line of its name. */
 export function MapPointer({ role }: { role: ReactNode }) {
+  // A map with no roles: the pointer is the dot alone.
   return (
-    <span data-pointer {...stylex.props(s.pointer)}>
+    <span data-pointer {...stylex.props(s.pointer, !role && s.pointerBare)}>
       <span aria-hidden {...stylex.props(s.pointerDot)} />
       {role}
     </span>

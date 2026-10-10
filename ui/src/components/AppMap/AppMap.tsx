@@ -21,7 +21,6 @@ import {
   LABEL_H,
   nameWidth,
   PAD,
-  ROW,
   arcLanes,
   drawnArcs,
   drawnWith,
@@ -165,6 +164,25 @@ function placeNames<T extends { arc: AppMapGraphArc; at: { x: number; y: number 
   });
 }
 
+/**
+ * A straight, level line that would cross a card on its way bows over the cards it crosses, as "sends the email" does
+ * on sheet 7. Other lines keep their points.
+ */
+function overCards(points: Array<{ x: number; y: number }>, cards: Box[]) {
+  if (points.length !== 2) return points;
+  const [p, q] = points;
+  if (Math.abs(q.y - p.y) > Math.abs(q.x - p.x)) return points;
+  const crossed = cards.filter((b) =>
+    [...Array(15)].some((_, i) => {
+      const t = (i + 1) / 16;
+      const [x, y] = [p.x + (q.x - p.x) * t, p.y + (q.y - p.y) * t];
+      return x > b.x - 4 && x < b.x + b.w + 4 && y > b.y - 4 && y < b.y + b.h + LABEL_H;
+    }),
+  );
+  if (!crossed.length) return points;
+  return [p, { x: (p.x + q.x) / 2, y: Math.min(...crossed.map((b) => b.y)) - 34 }, q];
+}
+
 /** The second line under a card: the address, or what the place is when it has none. */
 function metaOf(n: PlacedNode): string | undefined {
   if (n.address) return n.address;
@@ -264,18 +282,43 @@ export function AppMap({
   // The node that draws an id. In a flow, a state that is a step has its own place on the line.
   const d = useCallback((id: string) => (line && id in line.boxes ? id : drawnWith(view, open, id)), [line, view, open]);
   const base = useCallback((id: string): Box | undefined => (line ? line.boxes[id] : byId.get(id)?.box), [line, byId]);
+  const hidden = useMemo(() => hiddenNodes(view, layers), [view, layers]);
+  // An open stack grows the map in place: the places to the right of its states move right, past its frame.
   const stacks = useMemo(() => {
-    const out: { boxes: Record<string, Box>; frames: GroupFrame[] } = { boxes: {}, frames: [] };
-    for (const id of open) {
+    const out: { boxes: Record<string, Box>; frames: GroupFrame[]; shift: Map<string, number> } = { boxes: {}, frames: [], shift: new Map() };
+    const at = (id: string) => {
       const b = base(id);
+      return b && out.shift.has(id) ? { ...b, x: b.x + out.shift.get(id)! } : b;
+    };
+    for (const id of [...open].sort((p, q) => (base(p)?.x ?? 0) - (base(q)?.x ?? 0))) {
+      const b = at(id);
       if (!b || b.shape !== 'card' || !byId.get(id)?.states.length) continue;
-      const s = openStack(view, id, b);
+      const s = openStack(view, id, b, hidden);
       Object.assign(out.boxes, s.boxes);
       out.frames.push(s.frame);
+      const f = s.frame;
+      const under = view.nodes
+        .filter((n) => n.id !== id && !s.boxes[n.id] && n.box?.shape === 'card')
+        .map((n) => ({ id: n.id, b: at(n.id)! }))
+        .filter(({ b: x }) => x.x < f.x + f.w && x.x + x.w > f.x && x.y < f.y + f.h && x.y + x.h > f.y);
+      if (!under.length) continue;
+      const from = Math.min(...under.map((u) => u.b.x));
+      const dx = f.x + f.w + 48 - from;
+      for (const n of view.nodes) {
+        const nb = at(n.id);
+        if (nb && n.id !== id && !s.boxes[n.id] && nb.x >= from - 1) out.shift.set(n.id, (out.shift.get(n.id) ?? 0) + dx);
+      }
     }
     return out;
-  }, [open, base, view, byId]);
-  const placedBox = useCallback((id: string) => stacks.boxes[id] ?? base(id), [stacks, base]);
+  }, [open, base, view, byId, hidden]);
+  const placedBox = useCallback(
+    (id: string) => {
+      if (stacks.boxes[id]) return stacks.boxes[id];
+      const b = base(id);
+      return b && stacks.shift.has(id) ? { ...b, x: b.x + stacks.shift.get(id)! } : b;
+    },
+    [stacks, base],
+  );
 
   const arcs = useMemo<AppMapGraphArc[]>(() => {
     if (!flowId) return drawnArcs(view, layers, open);
@@ -283,7 +326,6 @@ export function AppMap({
     const ids = new Set(flow.segments.flatMap((s) => s.arcs ?? []));
     return view.arcs.filter((a) => ids.has(a.id));
   }, [view, layers, flowId, open]);
-  const hidden = useMemo(() => hiddenNodes(view, layers), [view, layers]);
   // In the whole map, the selection still has its one hop: the technical layer and pull read it.
   const hop = useMemo(() => lanternLight(view, arcs, selection, open), [view, arcs, selection, open]);
   // A focused zone: its places and the arcs between them.
@@ -300,16 +342,6 @@ export function AppMap({
     const sel = selection.kind === 'node' ? placedBox(d(selection.id)) : undefined;
     // Only a place far away comes close: the map keeps one shape, and the centring brings the near ones on screen.
     if (mode === 'lantern' && sel) Object.assign(out, pullBoxes(sel, [...hop.nodes].filter((id) => id !== d(selection.id) && !stacks.boxes[id]), placedBox));
-    // A lit place under an open stack comes out beside it, as a pull does: the frame covers what is under it.
-    for (const f of stacks.frames) {
-      let y = f.y + 34;
-      for (const id of [...hop.nodes].sort()) {
-        const b = out[id] ?? placedBox(id);
-        if (!b || b.shape === 'dot' || stacks.boxes[id] || f.id === `stack:${id}` || b.x > f.x + f.w || b.x + b.w < f.x || b.y > f.y + f.h || b.y + b.h < f.y) continue;
-        out[id] = { ...b, x: f.x + f.w + 56, y };
-        y += ROW;
-      }
-    }
     return out;
   }, [mode, selection, hop, placedBox, d, stacks]);
   const boxOf = useCallback((id: string) => pulls[id] ?? placedBox(id), [pulls, placedBox]);
@@ -507,6 +539,7 @@ export function AppMap({
   // Lines and their names.
   const lines: MapArc[] = [];
   const named: Array<{ arc: AppMapGraphArc; at: { x: number; y: number }; lit: boolean; text: string; points: Array<{ x: number; y: number }> }> = [];
+  const cardBoxes = shown.filter((n) => n.kind !== 'action').map((n) => ({ id: n.id, b: boxOf(n.id)! })).filter((c) => !!c.b);
   const toZones = new Set<string>();
   for (const a of arcs) {
     const [zf, zt] = [zoneBox(d(a.from!)), zoneBox(d(a.to))];
@@ -518,7 +551,7 @@ export function AppMap({
     }
     const [from, to] = [zf ?? boxOf(d(a.from!)), zt ?? boxOf(d(a.to))];
     if (!from || !to) continue;
-    const points = arcPoints(from, to, lanes.get(a.id) ?? 0);
+    const points = overCards(arcPoints(from, to, lanes.get(a.id) ?? 0), cardBoxes.filter((c) => c.id !== d(a.from!) && c.id !== d(a.to)).map((c) => c.b));
     const lit = !light || light.arcs.has(a.id);
     // The lantern draws only what it lights: a dark arc between two far places would float on the map.
     if (!lit && !(selection.kind === 'arc' && selection.id === a.id)) continue;

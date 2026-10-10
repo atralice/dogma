@@ -6,4 +6,4 @@ modules:
   - session
 arcs:
   - to: dashboard
-  - to: log-in.wrong-password
+  - to: wrong-password
