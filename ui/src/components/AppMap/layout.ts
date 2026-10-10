@@ -1,4 +1,4 @@
-import { BAND_GAP, CARD_H, CARD_W, COL, DOT_AT, DOT_GAP, LABEL_H, PAD, ROW, nameWidth, type AppMapGraphArc, type AppMapGraphNode, type AppMapTechSide, type AppMapView, type FlowLineView, type NodeDetails, type PlacedNode, type SurfaceBand, type ViewSource, type ZoneFrame } from './model.js';
+import { BAND_GAP, CARD_H, CARD_W, COL, DOT_AT, DOT_GAP, LABEL_H, PAD, ROW, nameWidth, stackActions, type AppMapGraphArc, type AppMapGraphNode, type AppMapTechSide, type AppMapView, type FlowLineView, type NodeDetails, type PlacedNode, type SurfaceBand, type ViewSource, type ZoneFrame } from './model.js';
 import type { Box } from './geometry.js';
 
 // The layout of the app map (docs/design/APP_MAP.md, section 6): a position for each place of a graph. It is computed
@@ -32,7 +32,9 @@ const BLOCK_GAP = 48;
 const byTitle = (a: { title: string; id: string }, b: { title: string; id: string }) => a.title.localeCompare(b.title) || a.id.localeCompare(b.id);
 
 /** The node that stands for `id` on the map: a state is drawn in the stack of its screen. */
-const holder = (nodes: Map<string, AppMapGraphNode>, id: string) => nodes.get(id)?.screen ?? id;
+const holder = (nodes: Map<string, AppMapGraphNode>, id: string) => nodes.get(id)?.screen ?? holderOf.get(nodes)?.get(id) ?? id;
+/** The actions inside a stack, by the node map of a layout: they are drawn by their screen, as its states are. */
+const holderOf = new WeakMap<Map<string, AppMapGraphNode>, Map<string, string>>();
 
 /** The wireframe a card suggests, from what the code says about the place. A hint only: the map holds no values. */
 function wireframeOf(n: AppMapGraphNode, arcs: AppMapGraphArc[]): PlacedNode['wireframe'] {
@@ -128,7 +130,10 @@ export function layoutAppMap(input: AppMapInput): AppMapView {
   const nodes = new Map(graph.nodes.map(n => [n.id, n]));
   const into = new Set(graph.arcs.map(a => a.to));
   // A state is in its closed stack. An action that only a door goes through is the dot of that door, not a place.
-  const placedIds = graph.nodes.filter(n => n.kind !== 'state' && !(n.kind === 'action' && !into.has(n.id))).map(n => n.id);
+  // An action inside a stack is in the card, as the states are (stackActions).
+  const inStack = stackActions(graph.nodes, graph.arcs);
+  holderOf.set(nodes, inStack);
+  const placedIds = graph.nodes.filter(n => n.kind !== 'state' && !(n.kind === 'action' && !into.has(n.id)) && !inStack.has(n.id)).map(n => n.id);
   const placed = new Set(placedIds);
   const surfaceTitles = new Map(input.surfaces.map(s => [s.id, s.title]));
   const startSurface = graph.start ? nodes.get(graph.start)?.surface : undefined;

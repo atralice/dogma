@@ -30,6 +30,7 @@ import {
   lanternLight,
   openAction,
   openStack,
+  stackActions,
   pullBoxes,
   techBox,
   techLayout,
@@ -200,6 +201,7 @@ const s = stylex.create({
   root: { position: 'relative', overflow: 'clip', minHeight: 320 },
   // The map is moved, clicked and double-clicked, not read as text: no text selection on it. The details can be.
   noSelect: { userSelect: 'none', WebkitUserSelect: 'none' },
+  surfaceSubtle: { backgroundColor: 'transparent', borderStyle: 'dashed', borderColor: colors.line, borderWidth: 1 },
   picture: { display: 'block', width: '100%', maxHeight: '60vh', objectFit: 'cover', objectPosition: 'top', marginBottom: 16, borderRadius: 8, borderWidth: 1, borderStyle: 'solid', borderColor: colors.line },
   pictureWrap: { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, marginBottom: 16 },
   height: (h: number | string) => ({ height: h }),
@@ -333,15 +335,13 @@ export function AppMap({
       if (n.states.length && b.shape === 'card') {
         // The actions between the screen and its own states are inside the stack, level with the screen; an open
         // one takes its room there.
-        const inner = [...new Set(view.arcs.filter((a) => a.from === id).map((a) => a.to))].filter(
-          (x) => byId.get(x)?.kind === 'action' && view.arcs.some((a) => a.from === x && byId.get(a.to)?.screen === id),
-        );
+        const inStack = stackActions(view.nodes, view.arcs);
+        const inner = view.nodes.filter((x) => inStack.get(x.id) === id).map((x) => x.id);
         let after = -Infinity;
-        for (const x of inner) {
-          const db = boxes.get(x);
-          if (!db) continue;
+        for (const [k, x] of inner.entries()) {
           owner.set(x, id);
-          const at = { ...db, x: b.x + b.w + 150, y: b.y + b.h / 2 };
+          const at: Box = { x: b.x + b.w + 150, y: b.y + b.h / 2 + k * 40, w: 0, h: 0, shape: 'dot' };
+          const db = at;
           if (open.has(x) && db.shape === 'dot') {
             const g = openAction(view, x, at);
             boxes.set(x, g.box);
@@ -383,6 +383,17 @@ export function AppMap({
       for (const [k, kb] of boxes) if (k !== id && holds(id, k)) boxes.set(k, { ...kb, x: kb.x + m.dx, y: kb.y + m.dy });
       for (const f of frames) if (holds(id, f.id)) Object.assign(f, { x: f.x + m.dx, y: f.y + m.dy });
       for (const it of items) if (it.owner === id || holds(id, it.owner)) Object.assign(it, { x: it.x + m.dx, y: it.y + m.dy });
+    }
+    // A stack's frame holds what is in it, where it is now: a state or an action moved inside it grows the frame.
+    for (const f of frames) {
+      if (!f.id.startsWith('stack:')) continue;
+      const screen = f.id.slice(6);
+      const inside = [screen, ...[...owner].filter(([k, o]) => o === screen && boxes.has(k)).map(([k]) => k)]
+        .map((k) => boxes.get(k)!)
+        .map((b) => (b.shape === 'dot' ? { x: b.x - 10, y: b.y - 10, w: 20, h: 20 - LABEL_H } : b));
+      const x0 = Math.min(...inside.map((b) => b.x)) - 24, y0 = Math.min(...inside.map((b) => b.y)) - 34;
+      const x1 = Math.max(...inside.map((b) => b.x + b.w)) + 24, y1 = Math.max(...inside.map((b) => b.y + b.h + LABEL_H)) + 24;
+      Object.assign(f, { x: x0, y: y0, w: Math.max(x1 - x0, 360), h: y1 - y0 });
     }
     // A frame inside another draws over it: the stacks first, then the actions.
     frames.sort((p, q) => Number(p.id.startsWith('action:')) - Number(q.id.startsWith('action:')));
@@ -888,31 +899,20 @@ export function AppMap({
           height={height}
           xstyle={[s.world, s.move(t.x, t.y, t.scale), (dragging || moving) && s.instant]}
         >
+          {/* A surface is an area around its places, at every zoom: plain far out, subtle close up. */}
           {!line &&
-            step >= 2 &&
-            view.bands.map((b) => {
-              // The name of a surface sits over its places where they are now: it follows what opens and what moves.
-              const r = around(bandMembers(b));
-              const [x0, y0] = r ? [r.x0, r.y0] : [PAD, b.y];
-              return (
-                <Text key={b.surface} variant="label" as="span" xstyle={s.at(x0, y0 - 40)}>
-                  {b.title}
-                </Text>
-              );
-            })}
-          {!line &&
-            step <= 1 &&
             view.bands.map((b) => (
               <MapFrame
                 key={`surface:${b.surface}`}
                 variant="surface"
                 label={b.title}
-                labelSize={FAR_LABEL / t.scale}
+                labelSize={step <= 1 ? FAR_LABEL / t.scale : undefined}
+                xstyle={step >= 2 && s.surfaceSubtle}
                 {...(() => {
                   const r = around(bandMembers(b));
                   return r ? { x: r.x0 - 40, y: r.y0 - 56, width: r.x1 - r.x0 + 80, height: r.y1 - r.y0 + 80 } : { x: PAD - 40, y: b.y - 56, width: view.width - PAD * 2 + 80, height: b.height + 80 };
                 })()}
-                onSelect={() => zoomTo(1, { x: view.width / 2, y: b.y + b.height / 2 })}
+                onSelect={step <= 1 ? () => zoomTo(1, { x: view.width / 2, y: b.y + b.height / 2 }) : undefined}
               />
             ))}
           {!line &&
@@ -1023,7 +1023,7 @@ export function AppMap({
                       pointer={n.id === d(pointer) && !line ? <MapPointer role={roleTitle} /> : undefined}
                       label={label}
                       data-node={n.id}
-                      data-drag={inStack(n.id) && !open.has(n.id) ? undefined : n.id}
+                      data-drag={n.id}
                       data-pulled={pulls[n.id] ? 'true' : undefined}
                       onSelect={() => choose(n.id)}
                       onOpen={() => openNode(n)}

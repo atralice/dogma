@@ -228,9 +228,11 @@ export function drawnArcs(view: AppMapView, layers: MapLayers, open: ReadonlySet
   for (const n of view.nodes) if (n.states.length) for (const id of [n.id, ...n.states]) stackOf.set(id, n.id);
   const onFace = (id: string) => {
     const st = stackOf.get(id);
-    return !st || open.has(st) || (faces[st] ?? st) === id;
+    // The screen's own arcs always show: the card stays joined to the map. The other states show only as its face.
+    return !st || open.has(st) || id === st || faces[st] === id;
   };
-  const placed = new Set(view.nodes.filter(n => n.box || (n.screen && open.has(n.screen))).map(n => n.id));
+  const inStack = stackActions(view.nodes, view.arcs);
+  const placed = new Set(view.nodes.filter(n => n.box || (n.screen && open.has(n.screen)) || open.has(inStack.get(n.id) ?? '')).map(n => n.id));
   const hidden = hiddenNodes(view, layers);
   const d = (id: string) => drawnWith(view, open, id);
   const kind = new Map(view.nodes.map(n => [n.id, n.kind]));
@@ -345,8 +347,30 @@ export function openStack(view: AppMapView, screen: string, box: Box, hidden: Re
 
 /** The draw id of a node while some stacks are open: a state in an open stack is drawn by itself. */
 export function drawnWith(view: AppMapView, open: ReadonlySet<string>, id: string): string {
-  const screen = view.nodes.find(n => n.id === id)?.screen;
+  const screen = view.nodes.find(n => n.id === id)?.screen ?? stackActions(view.nodes, view.arcs).get(id);
   return screen && !open.has(screen) ? screen : id;
+}
+
+const stackActionCache = new WeakMap<object, Map<string, string>>();
+/**
+ * The actions inside a stack: an action that a screen or its states lead to, and that leads back into a state of that
+ * screen, is part of the stack, with the screen's states (sheet 2). Closed, the card holds it; open, it shows between
+ * the screen and the states. By action id, the screen.
+ */
+export function stackActions(nodes: readonly AppMapGraphNode[], arcs: readonly AppMapGraphArc[]): Map<string, string> {
+  const hit = stackActionCache.get(arcs);
+  if (hit) return hit;
+  const screenOf = new Map<string, string>();
+  for (const n of nodes) if (n.states.length) for (const id of [n.id, ...n.states]) screenOf.set(id, n.id);
+  const kind = new Map(nodes.map(n => [n.id, n.kind]));
+  const out = new Map<string, string>();
+  for (const a of arcs) {
+    if (!a.from || kind.get(a.to) !== 'action') continue;
+    const screen = screenOf.get(a.from);
+    if (screen && arcs.some(b => b.from === a.to && screenOf.get(b.to) === screen && b.to !== screen)) out.set(a.to, screen);
+  }
+  stackActionCache.set(arcs, out);
+  return out;
 }
 
 export interface TechItem {
