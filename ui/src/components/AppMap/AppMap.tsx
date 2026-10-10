@@ -80,14 +80,41 @@ const STEPS = ['Surfaces', 'Zones', 'Screens', 'Inside a screen'];
 const STEP_SCALE = [0.2, 0.45, 0.9, 1.25];
 const stepOf = (scale: number) => (scale < 0.3 ? 0 : scale < 0.62 ? 1 : scale < 1.15 ? 2 : 3);
 const COPY_W = 96;
+/** How long the map waits after a click before it centres: the time of a double-click. */
+const DOUBLE_CLICK_MS = 260;
 const MAX_SCALE = 1.6;
-const TECH_LINE = { width: 1.2, tone: 'faint', arrow: true } as const;
+const TECH_LINE = { width: 1.2, tone: 'faint', arrow: true, vertical: true } as const;
+/** A technical line between two boxes: down from one row to the next, or side to side in one row. */
+function techPoints(p: Box, q: Box) {
+  if (Math.abs(p.y - q.y) < 8) {
+    const [l, r] = p.x < q.x ? [p.x + p.w, q.x] : [p.x, q.x + q.w];
+    return { points: [{ x: l, y: p.y + p.h / 2 }, { x: r, y: q.y + q.h / 2 }], vertical: false };
+  }
+  return { points: [{ x: p.x + p.w / 2, y: q.y > p.y ? p.y + p.h : p.y }, { x: q.x + q.w / 2, y: q.y > p.y ? q.y : q.y + q.h }], vertical: true };
+}
 /** The grid is 16px on the map; far out it doubles, so the dots never sit closer than 8px on the screen. */
 const gridSize = (scale: number) => {
   let size = 16 * scale;
   while (size < 8) size *= 2;
   return size;
 };
+
+/** About how wide the name of an arc draws: its text and its input squares. */
+const nameWidth = (a: AppMapGraphArc) => Math.min(200, 28 + a.name!.length * 7) + Math.min(a.inputs.length, 4) * 8;
+
+/**
+ * Where the name of an arc goes: the middle of its line. A short line from the side of a card keeps the name clear of
+ * the card; when the name is wider than the room before an action dot, it sits over the line, so the dot shows.
+ */
+function nameAt(a: AppMapGraphArc, points: Array<{ x: number; y: number }>, from: Box, to: Box) {
+  const mid = pointAlong(points, 0.5);
+  const [p, q] = [points[0], points[points.length - 1]];
+  if (from.shape !== 'card' || p.x !== from.x + from.w || points.length !== 2 || Math.abs(q.y - p.y) > 12) return mid;
+  const half = nameWidth(a) / 2;
+  const x = Math.max(mid.x, p.x + 8 + half);
+  const room = to.shape === 'dot' ? q.x - 12 : q.x - 8;
+  return x + half <= room ? { x, y: mid.y } : { x, y: mid.y - 20 };
+}
 
 /** The second line under a card: the address, or what the place is when it has none. */
 function metaOf(n: PlacedNode): string | undefined {
@@ -99,14 +126,15 @@ function metaOf(n: PlacedNode): string | undefined {
 }
 
 const s = stylex.create({
-  root: { position: 'relative', overflow: 'hidden', minHeight: 320 },
+  // clip, not hidden: focus on a place near the edge would scroll a hidden box, and the map would jump.
+  root: { position: 'relative', overflow: 'clip', minHeight: 320 },
   height: (h: number | string) => ({ height: h }),
   controls: { position: 'absolute', left: 16, top: 12, right: 16, zIndex: 5 },
   // The dot grid is on the viewport, so it fills the screen and not only the box of the map. It moves with the map.
   viewport: {
     position: 'absolute',
     inset: 0,
-    overflow: 'hidden',
+    overflow: 'clip',
     cursor: 'grab',
     touchAction: 'none',
     backgroundColor: colors.canvas,
@@ -263,6 +291,7 @@ export function AppMap({
     },
     [view, boxOf, d],
   );
+  const shownSelection = useRef(selection);
   // A click selects, and the map centres on the selection. A flow fits the width of the screen.
   useEffect(() => {
     if (line) {
@@ -271,7 +300,14 @@ export function AppMap({
       return;
     }
     const c = centreOf(selection);
-    if (c) setT((old) => ({ ...old, x: size.w / 2 - c.x * old.scale, y: size.h / 2 - c.y * old.scale }));
+    if (!c) return;
+    const centre = () => setT((old) => ({ ...old, x: size.w / 2 - c.x * old.scale, y: size.h / 2 - c.y * old.scale }));
+    // After a new selection, wait out a double-click: if the map moved at once, the second click would miss the place.
+    // A new size or view centres at once.
+    if (shownSelection.current === selection) return centre();
+    shownSelection.current = selection;
+    const timer = setTimeout(centre, DOUBLE_CLICK_MS);
+    return () => clearTimeout(timer);
     // Centre on a new selection only: opening a group or pulling a place does not move the map.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selection, line, size.w, size.h, width, height]);
@@ -398,7 +434,7 @@ export function AppMap({
       label: a.name ? `${a.name}: to ${target?.title ?? a.to}` : `to ${target?.title ?? a.to}`,
     });
     const showName = a.name && (flowId || (mode === 'lantern' && lit) || (selection.kind === 'arc' && selection.id === a.id));
-    if (showName) named.push({ arc: a, at: pointAlong(points, 0.5), lit, text: a.name! });
+    if (showName) named.push({ arc: a, at: nameAt(a, points, from, to), lit, text: a.name! });
   }
   // Back: a dotted arc from where the person is to where they came from.
   const backFrom = trail.length > 1 && !line ? boxOf(d(pointer)) : undefined;
@@ -450,20 +486,13 @@ export function AppMap({
           tone: 'faint',
           dash: 'dotted',
           arrow: false,
+          vertical: true,
         });
     }
     for (const a of tech.side.arcs) {
       const [p, q] = [itemBox(tech.items, `module:${a.from}`), itemBox(tech.items, `module:${a.to}`) ?? itemBox(tech.items, `source:${a.to}`)];
       if (p && q)
-        lines.push({
-          id: `tech:${a.from}>${a.to}`,
-          points: [
-            { x: p.x + p.w / 2, y: p.y + p.h },
-            { x: q.x + q.w / 2, y: q.y },
-          ],
-          ...TECH_LINE,
-          label: a.kinds.join(', '),
-        });
+        lines.push({ id: `tech:${a.from}>${a.to}`, ...TECH_LINE, ...techPoints(p, q), label: a.kinds.join(', ') });
     }
   }
   for (const g of groups) {
@@ -484,15 +513,7 @@ export function AppMap({
     for (const a of side?.arcs ?? []) {
       const [p, q] = [itemBox(g.items, `module:${a.from}`), itemBox(g.items, `module:${a.to}`) ?? itemBox(g.items, `source:${a.to}`)];
       if (p && q)
-        lines.push({
-          id: `open:${g.id}:${a.from}>${a.to}`,
-          points: [
-            { x: p.x + p.w / 2, y: p.y + p.h },
-            { x: q.x + q.w / 2, y: q.y },
-          ],
-          ...TECH_LINE,
-          label: a.kinds.join(', '),
-        });
+        lines.push({ id: `open:${g.id}:${a.from}>${a.to}`, ...TECH_LINE, ...techPoints(p, q), label: a.kinds.join(', ') });
     }
   }
   const labels = spreadLabels(step >= 2 ? named : []);
@@ -543,8 +564,14 @@ export function AppMap({
     const c = at ?? (n === 0 ? { x: width / 2, y: height / 2 } : (centreOf(selection) ?? { x: width / 2, y: height / 2 }));
     setT({ scale, x: size.w / 2 - c.x * scale, y: size.h / 2 - c.y * scale });
   };
-  // An open group covers what is under it: its frame, its lines and its places draw above the rest of the map.
-  const inGroup = (id: string) => !!stacks.boxes[id] || (open.has(id) && !!byId.get(id)?.states.length);
+  // An open group covers what is under it: its frame, its lines and its places draw above the rest of the map. An
+  // action that leads from an open stack into it draws there too, so its dot shows inside the frame.
+  const inStack = (id: string) => !!stacks.boxes[id] || (open.has(id) && !!byId.get(id)?.states.length);
+  const inGroup = (id: string) =>
+    inStack(id) ||
+    (byId.get(id)?.kind === 'action' &&
+      view.arcs.some((a) => a.from === id && inStack(a.to)) &&
+      view.arcs.some((a) => a.to === id && !!a.from && inStack(d(a.from))));
   const groupLine = (l: MapArc) =>
     l.id.startsWith('run:') ||
     l.id.startsWith('open:') ||

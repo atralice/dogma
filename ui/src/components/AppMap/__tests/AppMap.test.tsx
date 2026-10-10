@@ -31,7 +31,9 @@ describe('AppMapNode', () => {
     expect(onOpen).toHaveBeenCalledTimes(1);
     expect(screen.getByLabelText('3 states')).toHaveTextContent('3');
     expect(screen.queryByRole('button', { name: 'Details' })).toBeNull();
-    rerender(<AppMapNode kind="screen" title="Billing" x={0} y={0} label="Screen Billing" selected onSelect={onSelect} onDetails={onDetails} />);
+    rerender(<AppMapNode kind="screen" title="Billing" x={0} y={0} label="Screen Billing" stack={3} selected onSelect={onSelect} onDetails={onDetails} />);
+    // The details icon does not hide the count of states.
+    expect(screen.getByLabelText('3 states')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Details' }));
     expect(onDetails).toHaveBeenCalled();
     expect(card).toHaveAttribute('aria-pressed', 'true');
@@ -163,6 +165,11 @@ describe('geometry', () => {
     const down = arcPoints(a, { ...a, y: 400 });
     expect(down).toHaveLength(3);
     expect(down[1].x).toBeGreaterThan(100);
+    // Back bows over both cards: under a card are its name, its address and the pointer.
+    const back = arcPoints({ ...a, x: 300 }, a);
+    expect(back[0]).toEqual({ x: 350, y: 0 });
+    expect(back[2]).toEqual({ x: 50, y: 0 });
+    expect(back[1].y).toBeLessThan(0);
     const spread = spreadLabels([{ at: { x: 50, y: 50 }, text: 'Start free' }, { at: { x: 50, y: 50 }, text: 'See pricing' }]);
     expect(spread[1].at.y).toBeGreaterThan(spread[0].at.y);
   });

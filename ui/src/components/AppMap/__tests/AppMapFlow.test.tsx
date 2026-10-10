@@ -1,7 +1,7 @@
 import { render } from '@testing-library/react';
 import { AppMap } from '../AppMap.js';
 import { layoutAppMap } from '../layout.js';
-import { CARD_W, PAD, type AppMapGraphArc, type AppMapGraphNode } from '../model.js';
+import { CARD_W, COL, PAD, flowLayout, openStack, type AppMapGraphArc, type AppMapGraphNode } from '../model.js';
 
 const node = (id: string, extra: Partial<AppMapGraphNode> = {}): AppMapGraphNode => ({
   id, kind: 'screen', title: id, states: [], roles: [], error: false, main: false, entry: [], modules: [], surface: 'web', ...extra,
@@ -34,5 +34,52 @@ describe('AppMap in a flow', () => {
     const d = container.querySelector('[data-arc="home>0"] path')!.getAttribute('d')!;
     // The second step starts one card and one gap to the right of the first.
     expect(d.split(' ').slice(-2)[0]).toBe(String(PAD + CARD_W + 180));
+  });
+
+  it('centres a flow line, draws a place once, and leaves room for the name before an action dot', () => {
+    const view = layoutAppMap({
+      nodes: [node('a', { main: true }), node('go', { kind: 'action', surface: undefined }), node('b'), node('c')],
+      arcs: [arc('a', 'go'), { ...arc('go', 'b'), name: undefined, control: undefined, weight: null }, arc('b', 'c'), { ...arc('c', 'b'), id: 'c>1' }],
+      mainDoors: ['a'],
+      surfaceDoors: { web: 'a' },
+      start: 'a',
+      surfaces: [{ id: 'web', title: 'Web' }],
+      zones: [],
+      flows: [{ id: 'f', title: 'F', steps: ['a', 'b', 'c', 'b'], segments: [{ from: 'a', to: 'b', arcs: ['a>0', 'go>0'] }, { from: 'b', to: 'c', arcs: ['b>0'] }, { from: 'c', to: 'b', arcs: ['c>1'] }] }],
+      roles: [],
+      modules: [],
+      sources: [],
+      details: {},
+      tech: {},
+    });
+    const line = flowLayout(view, 'f')!;
+    // b shows one time, at its first step; the line is as wide as its places, with the same margin on each side.
+    expect(line.boxes.b.x).toBeLessThan(line.boxes.c.x);
+    expect(line.width - (line.boxes.c.x + CARD_W)).toBe(line.boxes.a.x);
+    // The dot sits past the room for the name of the arc into it.
+    expect(line.boxes.go.x - (line.boxes.a.x + CARD_W)).toBeGreaterThanOrEqual(200);
+  });
+
+  it('opens a stack as a column one column to the right, so each arc from the dot keeps to its row', () => {
+    const view = layoutAppMap({
+      nodes: [node('s', { main: true, states: ['s.one', 's.two'] }), node('s.one', { kind: 'state', screen: 's' }), node('s.two', { kind: 'state', screen: 's' })],
+      arcs: [],
+      mainDoors: ['s'],
+      surfaceDoors: { web: 's' },
+      start: 's',
+      surfaces: [{ id: 'web', title: 'Web' }],
+      zones: [],
+      flows: [],
+      roles: [],
+      modules: [],
+      sources: [],
+      details: {},
+      tech: {},
+    });
+    const box = view.nodes.find(n => n.id === 's')!.box!;
+    const { boxes } = openStack(view, 's', box);
+    expect(boxes['s.one']).toMatchObject({ x: box.x + COL, y: box.y });
+    expect(boxes['s.two'].x).toBe(box.x + COL);
+    expect(boxes['s.two'].y).toBeGreaterThan(boxes['s.one'].y);
   });
 });

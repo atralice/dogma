@@ -76,8 +76,10 @@ export type { Box, Point };
 export const CARD_W = 140;
 export const CARD_H = Math.round(CARD_W * 0.62);
 export const LABEL_H = 36;
-/** Distance between two columns of places. Action dots sit in the middle, between two columns. */
+/** Distance between two columns of places. */
 export const COL = 320;
+/** Where an action dot sits in the gap between two columns: past the middle, so the name of the arc into it has room. */
+export const DOT_AT = 0.7;
 /** Distance between two rows of places. */
 export const ROW = CARD_H + LABEL_H + 52;
 /** Space between two surfaces, and around the map. */
@@ -293,17 +295,18 @@ export interface GroupFrame {
 }
 
 /**
- * An open stack: its states sit in a row to the right of the screen, inside a dashed frame. The screen keeps its
- * place. The frame covers what is under it while it is open: the view grows to include that part of the map.
+ * An open stack: its states sit one column to the right of the screen, one under the other, inside a dashed frame
+ * (sheet 2). An action dot that leads from the screen to its states sits between, and each arc from it goes to its own
+ * row, so no arc crosses a card. The screen keeps its place. The frame covers what is under it while it is open.
  */
 export function openStack(view: AppMapView, screen: string, box: Box): { boxes: Record<string, Box>; frame: GroupFrame } {
   const n = view.nodes.find(x => x.id === screen)!;
   const boxes: Record<string, Box> = {};
   n.states.forEach((id, i) => {
-    boxes[id] = { x: box.x + (i + 1) * (CARD_W + 72), y: box.y, w: CARD_W, h: CARD_H, shape: 'card' };
+    boxes[id] = { x: box.x + COL, y: box.y + i * ROW, w: CARD_W, h: CARD_H, shape: 'card' };
   });
-  const right = box.x + (n.states.length + 1) * (CARD_W + 72) - 72;
-  return { boxes, frame: { id: `stack:${screen}`, label: `${n.title} · ${n.states.length + 1} states`, x: box.x - 24, y: box.y - 34, w: right - box.x + 48, h: CARD_H + LABEL_H + 58 } };
+  const rows = Math.max(1, n.states.length);
+  return { boxes, frame: { id: `stack:${screen}`, label: `${n.title} · ${n.states.length + 1} states`, x: box.x - 24, y: box.y - 34, w: COL + CARD_W + 48, h: (rows - 1) * ROW + CARD_H + LABEL_H + 58 } };
 }
 
 /** The draw id of a node while some stacks are open: a state in an open stack is drawn by itself. */
@@ -453,11 +456,13 @@ export function openAction(view: AppMapView, id: string, dot: Box): { items: Tec
   const src = new Map(view.sources.map(x => [x.id, x]));
   const row = (keys: Array<{ key: string; tag: TechItem['tag']; title: string; what?: string }>, y: number) =>
     keys.map((k, i) => ({ ...k, x: dot.x - (keys.length * (TECH_W + 24) - 24) / 2 + i * (TECH_W + 24), y }));
-  const modules = row(side.modules.map(m => ({ key: `module:${m}`, tag: 'module' as const, title: view.modules.find(x => x.id === m)?.title ?? m })), dot.y + 56);
-  const sources = row(side.sources.map(x => ({ key: `source:${x}`, tag: src.get(x)?.owner === 'ours' ? ('ours' as const) : ('third-party' as const), title: src.get(x)?.title ?? x, what: src.get(x)?.what })), dot.y + 56 + TECH_H + 48);
+  // The group opens under the names of the places beside the dot, so it covers none of them.
+  const top = dot.y + CARD_H / 2 + LABEL_H + 16;
+  const modules = row(side.modules.map(m => ({ key: `module:${m}`, tag: 'module' as const, title: view.modules.find(x => x.id === m)?.title ?? m })), top + 34);
+  const sources = row(side.sources.map(x => ({ key: `source:${x}`, tag: src.get(x)?.owner === 'ours' ? ('ours' as const) : ('third-party' as const), title: src.get(x)?.title ?? x, what: src.get(x)?.what })), top + 34 + TECH_H + 48);
   const items = [...modules, ...sources];
   const xs = items.length ? items.map(i => i.x) : [dot.x];
   const x0 = Math.min(...xs) - 24, x1 = Math.max(...xs.map(x => x + TECH_W)) + 24;
   const title = view.nodes.find(n => n.id === id)?.title ?? id;
-  return { items, frame: { id: `action:${id}`, label: `Action · ${title}`, x: Math.min(x0, dot.x - 120), y: dot.y + 22, w: Math.max(x1, dot.x + 120) - Math.min(x0, dot.x - 120), h: (sources.length ? 2 : 1) * (TECH_H + 48) + 24 } };
+  return { items, frame: { id: `action:${id}`, label: `Action · ${title}`, x: Math.min(x0, dot.x - 120), y: top, w: Math.max(x1, dot.x + 120) - Math.min(x0, dot.x - 120), h: (sources.length ? 2 : 1) * (TECH_H + 48) + 10 } };
 }

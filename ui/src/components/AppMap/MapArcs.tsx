@@ -27,19 +27,21 @@ export interface MapArc {
   arrow?: boolean;
   /** Read by screen readers and used as the tooltip. */
   label?: string;
+  /** A two-point line leaves and arrives up and down, as the lines of the technical layer do. Default: by its slope. */
+  vertical?: boolean;
 }
 
 /** The stroke width for a weight on the control scale (cta 10 … faint link 1.5). The system starts an arc with no weight. */
 export const arcWidth = (weight: number | null | undefined) => (weight == null ? 2 : Math.round((0.9 + weight * 0.36) * 10) / 10);
 
 /** A smooth path through the points: a horizontal cubic for two points, Catmull-Rom for more. With the end and its direction. */
-export function arcPath(points: readonly Point[]): { d: string; end: Point; angle: number } {
+export function arcPath(points: readonly Point[], vertical = false): { d: string; end: Point; angle: number } {
   const p = points;
   if (p.length < 2) return { d: '', end: p[0] ?? { x: 0, y: 0 }, angle: 0 };
   const [a, b] = [p[0], p[p.length - 1]];
   if (p.length === 2) {
     const dx = b.x - a.x, dy = b.y - a.y;
-    if (Math.abs(dy) > Math.abs(dx) * 1.4) {
+    if (vertical || Math.abs(dy) > Math.abs(dx) * 1.4) {
       const my = (a.y + b.y) / 2;
       return { d: `M${a.x} ${a.y} C${a.x} ${my} ${b.x} ${my} ${b.x} ${b.y}`, end: b, angle: dy >= 0 ? Math.PI / 2 : -Math.PI / 2 };
     }
@@ -108,7 +110,7 @@ export function MapArcs({ arcs, width, height, onSelect, onOpen, xstyle, classNa
   return (
     <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} {...sx([s.svg, xstyle], className, style)}>
       {sorted.map(a => {
-        const { d, end, angle } = arcPath(a.points);
+        const { d, end, angle } = arcPath(a.points, a.vertical);
         const [line, head] = TONE[a.tone ?? 'ink'];
         const size = 6 + a.width * 1.1;
         const tip = `M${end.x} ${end.y} L${end.x - size * Math.cos(angle - 0.45)} ${end.y - size * Math.sin(angle - 0.45)} L${end.x - size * Math.cos(angle + 0.45)} ${end.y - size * Math.sin(angle + 0.45)} Z`;

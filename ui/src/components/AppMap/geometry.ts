@@ -15,7 +15,7 @@ export interface Box {
 
 /**
  * The points of a line from one box to another. A card joins on its sides, a dot at its centre. A line that goes
- * back or stays in its column dips under both boxes. `lane` spreads two arcs between the same boxes apart, so each
+ * back bows over both boxes; one that stays in its column bows out to the right. `lane` spreads two arcs between the same boxes apart, so each
  * control keeps its own arc (brief, rule 1 of arcs).
  */
 export function arcPoints(from: Box, to: Box, lane = 0): Point[] {
@@ -31,11 +31,16 @@ export function arcPoints(from: Box, to: Box, lane = 0): Point[] {
     const s = side(from, a), e = side(to, c);
     return [s, { x: Math.max(s.x, e.x) + 44 + Math.abs(lane) * 14, y: (s.y + e.y) / 2 }, e];
   }
-  // Back: leave from the bottom, dip under both, and come in from the bottom.
-  const bottom = (b: Box, p: Point) => (b.shape === 'dot' ? p : { x: p.x, y: b.y + b.h });
-  const s = bottom(from, a), e = bottom(to, c);
-  const low = Math.max(s.y, e.y) + 46 + Math.abs(lane) * 12;
-  return [s, { x: (s.x + e.x) / 2, y: low }, e];
+  // Back to another row: leave from the left side and come in from the right side, through the gap between them. It
+  // keeps to the lower half of the sides, so its arrow does not sit on the arcs that leave from the middle.
+  if (from.shape === 'card' && to.shape === 'card' && Math.abs(a.y - c.y) > from.h && to.x + to.w < from.x)
+    return [{ x: from.x, y: Math.min(from.y + from.h - 8, a.y + from.h / 5) }, { x: to.x + to.w, y: Math.min(to.y + to.h - 8, c.y + to.h / 5) }];
+  // Back in one row: leave from the top, bow over both, and come in from the top. Under a card are its name, its address and
+  // the pointer, so a line there would cross them (sheet 3 draws Back over the top too).
+  const top = (b: Box, p: Point) => (b.shape === 'dot' ? p : { x: p.x, y: b.y });
+  const s = top(from, a), e = top(to, c);
+  const high = Math.min(s.y, e.y) - 38 - Math.abs(lane) * 12;
+  return [s, { x: (s.x + e.x) / 2, y: high }, e];
 }
 
 /**

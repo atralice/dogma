@@ -1,4 +1,4 @@
-import { BAND_GAP, CARD_H, CARD_W, COL, DOT_GAP, LABEL_H, PAD, ROW, type AppMapGraphArc, type AppMapGraphNode, type AppMapTechSide, type AppMapView, type FlowLineView, type NodeDetails, type PlacedNode, type SurfaceBand, type ViewSource, type ZoneFrame } from './model.js';
+import { BAND_GAP, CARD_H, CARD_W, COL, DOT_AT, DOT_GAP, LABEL_H, PAD, ROW, type AppMapGraphArc, type AppMapGraphNode, type AppMapTechSide, type AppMapView, type FlowLineView, type NodeDetails, type PlacedNode, type SurfaceBand, type ViewSource, type ZoneFrame } from './model.js';
 import type { Box } from './geometry.js';
 
 // The layout of the app map (docs/design/APP_MAP.md, section 6): a position for each place of a graph. It is computed
@@ -128,11 +128,24 @@ export function layoutAppMap(input: AppMapInput): AppMapView {
   const surfaceTitles = new Map(input.surfaces.map(s => [s.id, s.title]));
   const startSurface = graph.start ? nodes.get(graph.start)?.surface : undefined;
   const band = bandsOf(placedIds, nodes, graph.arcs, startSurface);
-  // Bands: the surface of the start first, then the surfaces with a main door, by title, then the rest.
-  const bandIds = [...new Set(band.values())].sort((a, b) => {
+  // Bands: the surface of the start first, then the surfaces with a main door, by title, then the rest. Then each
+  // next band is the one with the most arcs to the bands above it, so the arcs between surfaces stay short.
+  const byKey = [...new Set(band.values())].sort((a, b) => {
     const key = (s: string) => (s === startSurface ? 0 : s === 'other' ? 3 : graph.surfaceDoors[s] ? 1 : 2);
     return key(a) - key(b) || (surfaceTitles.get(a) ?? a).localeCompare(surfaceTitles.get(b) ?? b);
   });
+  const links = (x: string, above: string[]) =>
+    graph.arcs.filter(a => {
+      if (!a.from || a.menu) return false;
+      const [p, q] = [band.get(holder(nodes, a.from)), band.get(holder(nodes, a.to))];
+      return (p === x && q !== undefined && above.includes(q)) || (q === x && p !== undefined && above.includes(p));
+    }).length;
+  const bandIds: string[] = [];
+  for (const rest = [...byKey]; rest.length; ) {
+    const best = rest.reduce((m, x) => (links(x, bandIds) > links(m, bandIds) ? x : m), rest[0]);
+    bandIds.push(best);
+    rest.splice(rest.indexOf(best), 1);
+  }
 
   const boxes = new Map<string, Box>();
   const bands: SurfaceBand[] = [];
@@ -198,7 +211,7 @@ export function layoutAppMap(input: AppMapInput): AppMapView {
     // Action dots: at the mean height of the places they join, then pushed apart in their column.
     for (const c of cols) {
       const dots = order.get(c)!.filter(id => nodes.get(id)!.kind === 'action');
-      const cx = PAD + c * COL + CARD_W / 2;
+      const cx = PAD + Math.floor(c) * COL + CARD_W + DOT_AT * (COL - CARD_W);
       const centre = (id: string) => {
         const ys = [...preds(id), ...succs(id)].map(n => boxes.get(n)).filter((x): x is Box => !!x && x.shape === 'card').map(x => x.y + x.h / 2);
         return ys.length ? ys.reduce((s, y) => s + y, 0) / ys.length : top + CARD_H / 2;
