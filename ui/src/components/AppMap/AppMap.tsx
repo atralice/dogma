@@ -163,10 +163,10 @@ export function AppMap({
     () => (step === 3 && selection.kind === 'node' && byId.get(selection.id)?.states.length ? new Set([...openSet, selection.id]) : openSet),
     [step, openSet, selection, byId],
   );
-  const d = useCallback((id: string) => drawnWith(view, open, id), [view, open]);
-
   // Positions: the map's own, or a flow drawn as a line; then the states of open stacks; then pull, in the lantern.
   const line = useMemo(() => (flowId ? flowLayout(view, flowId) : null), [view, flowId]);
+  // The node that draws an id. In a flow, a state that is a step has its own place on the line.
+  const d = useCallback((id: string) => (line && id in line.boxes ? id : drawnWith(view, open, id)), [line, view, open]);
   const base = useCallback((id: string): Box | undefined => (line ? line.boxes[id] : byId.get(id)?.box), [line, byId]);
   const stacks = useMemo(() => {
     const out: { boxes: Record<string, Box>; frames: GroupFrame[] } = { boxes: {}, frames: [] };
