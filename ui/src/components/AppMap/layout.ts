@@ -47,7 +47,7 @@ function wireframeOf(n: AppMapGraphNode, arcs: AppMapGraphArc[]): PlacedNode['wi
 /**
  * How far each id is from the starts, walking the edges: the column of a block or of a place (APP_MAP.md, section 6:
  * layers by distance from the doors). What no walk reaches but `restart` allows starts a walk of its own at 0; the rest
- * sits one column past the place before it, or at 0.
+ * sits one column before the first place it leads to, or after the place before it.
  */
 function walkRanks(ids: readonly string[], edges: ReadonlyArray<[string, string]>, starts: readonly string[], restart: (id: string) => boolean, menuEdges: ReadonlyArray<[string, string]> = []): Map<string, number> {
   const rank = new Map<string, number>();
@@ -74,10 +74,14 @@ function walkRanks(ids: readonly string[], edges: ReadonlyArray<[string, string]
   walk([...rank.keys()], all);
   walk(ids.filter(id => !rank.has(id) && restart(id)));
   walk([...rank.keys()], all);
+  // A place that no walk reaches sits one column before the first place it leads to, else after what leads to it.
+  const every = [...edges, ...menuEdges];
   for (let left = ids.filter(id => !rank.has(id)); left.length; left = ids.filter(id => !rank.has(id))) {
-    const before = edges.filter(([a, b]) => b === left[0] && rank.has(a)).map(([a]) => rank.get(a)! + 1);
-    rank.set(left[0], Math.max(0, ...before));
-    walk([left[0]]);
+    const id = left.find(x => every.some(([a, b]) => (a === x && rank.has(b)) || (b === x && rank.has(a)))) ?? left[0];
+    const next = every.filter(([a, b]) => a === id && rank.has(b)).map(([, b]) => rank.get(b)! - 1);
+    const before = every.filter(([a, b]) => b === id && rank.has(a)).map(([a]) => rank.get(a)! + 1);
+    rank.set(id, next.length ? Math.max(0, Math.min(...next)) : Math.max(0, ...before));
+    walk([id]);
   }
   return rank;
 }
@@ -96,6 +100,12 @@ function bandsOf(placed: string[], nodes: Map<string, AppMapGraphNode>, arcs: Ap
   for (let pass = 0; pass < 4; pass++) {
     for (const id of placed) {
       if (band.has(id)) continue;
+      // An action dot is on the arc of the control that starts it: it stays in the surface of the place before it.
+      const before = nodes.get(id)?.kind === 'action' ? arcs.filter(a => a.from && !a.menu && holder(nodes, a.to) === id).map(a => band.get(holder(nodes, a.from!))).find(Boolean) : undefined;
+      if (before) {
+        band.set(id, before);
+        continue;
+      }
       const votes = new Map<string, number>();
       for (const a of arcs) {
         if (!a.from || a.menu) continue;
