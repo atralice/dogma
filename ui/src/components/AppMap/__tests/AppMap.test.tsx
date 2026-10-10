@@ -175,6 +175,12 @@ describe('geometry', () => {
     expect(fork).toHaveLength(2);
     expect(fork[1].x).toBe(100);
     expect(fork[1].y).toBeGreaterThan(30);
+    // One under the other: from the bottom of the upper card into the top of the lower one.
+    const { isVertical } = await import('../geometry.js');
+    const under = arcPoints(a, { ...a, x: 60, y: 300 });
+    expect(under[0].y).toBe(60);
+    expect(under[1].y).toBe(300);
+    expect(isVertical(under)).toBe(true);
     const spread = spreadLabels([{ at: { x: 50, y: 50 }, text: 'Start free' }, { at: { x: 50, y: 50 }, text: 'See pricing' }]);
     expect(spread[1].at.y).toBeGreaterThan(spread[0].at.y);
   });

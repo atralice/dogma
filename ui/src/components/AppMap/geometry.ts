@@ -28,6 +28,12 @@ export function arcPoints(from: Box, to: Box, lane = 0): Point[] {
   const exit = from.shape === 'dot' ? a : { x: from.x + from.w, y: a.y };
   const enter = to.shape === 'dot' ? c : { x: to.x, y: c.y };
   if (enter.x - exit.x >= 24) return [exit, enter];
+  // One above the other: leave from the bottom and come in from the top (or the other way), so the line crosses
+  // neither card. It leaves at the right of the bottom edge: the name and the address are under the left of a card.
+  if (from.shape === 'card' && to.shape === 'card' && Math.abs(a.x - c.x) < from.w + 40 && Math.abs(a.x - c.x) >= 24) {
+    if (to.y > from.y + from.h + 40) return vertical([{ x: from.x + from.w - 18 + dy, y: from.y + from.h }, { x: c.x + dy, y: to.y }]);
+    if (to.y + to.h + 40 < from.y) return vertical([{ x: a.x + dy, y: from.y }, { x: to.x + to.w - 18 + dy, y: to.y + to.h }]);
+  }
   // In the same column: bow out to the right, so the line does not cross the cards between the two.
   if (Math.abs(a.x - c.x) < 24) {
     const side = (b: Box, p: Point) => (b.shape === 'dot' ? p : { x: b.x + b.w, y: p.y });
@@ -72,3 +78,11 @@ export function spreadLabels<T extends { at: Point; text: string }>(labels: read
       return { ...l, at: { x: l.at.x, y } };
     });
 }
+
+const verticalRoutes = new WeakSet<readonly Point[]>();
+const vertical = (points: Point[]) => {
+  verticalRoutes.add(points);
+  return points;
+};
+/** A line that arcPoints routes from the bottom of a card to the top of another: it leaves and arrives up and down. */
+export const isVertical = (points: readonly Point[]) => verticalRoutes.has(points);

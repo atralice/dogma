@@ -11,7 +11,7 @@ import { BareModal, Modal, ModalBody, ModalDescription, ModalHeader, ModalTitle 
 import { InlineCode } from '../CodeBlock/CodeBlock.js';
 import { Text, TextLink } from '../Text/Text.js';
 import { AppMapNode, PlacePicture } from './AppMapNode.js';
-import { arcPoints } from './geometry.js';
+import { arcPoints, isVertical } from './geometry.js';
 import { ArcLabel, MapArcs, arcWidth, pointAlong, type MapArc } from './MapArcs.js';
 import { LayersControl, MapButton, MapControlBar, MapMenu, ViewSelector, ZoomSteps } from './MapControls.js';
 import { ActionDot, MapFrame, MapPointer, TechBox } from './MapPieces.js';
@@ -201,6 +201,7 @@ const s = stylex.create({
   root: { position: 'relative', overflow: 'clip', minHeight: 320 },
   // The map is moved, clicked and double-clicked, not read as text: no text selection on it. The details can be.
   noSelect: { userSelect: 'none', WebkitUserSelect: 'none' },
+  stubCount: { fontSize: 10, lineHeight: '18px', pointerEvents: 'auto', cursor: 'help' },
   surfaceSubtle: { backgroundColor: 'transparent', borderStyle: 'dashed', borderColor: colors.line, borderWidth: 1 },
   picture: { display: 'block', width: '100%', maxHeight: '60vh', objectFit: 'cover', objectPosition: 'top', marginBottom: 16, borderRadius: 8, borderWidth: 1, borderStyle: 'solid', borderColor: colors.line },
   pictureWrap: { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, marginBottom: 16 },
@@ -715,6 +716,7 @@ export function AppMap({
     lines.push({
       id: a.id,
       points,
+      vertical: isVertical(points),
       width: a.menu ? 1.2 : arcWidth(a.weight),
       tone: locked(a) || a.menu ? 'faint' : a.error ? 'crit' : own && mode === 'lantern' ? 'accent' : 'ink',
       dash: locked(a) || a.error ? 'dashed' : a.kind === 'side-effect' ? 'dotted' : 'solid',
@@ -724,6 +726,22 @@ export function AppMap({
     });
     const showName = a.name && (flowId || (mode === 'lantern' && lit) || (selection.kind === 'arc' && selection.id === a.id));
     if (showName) named.push({ arc: a, at: nameAt(a, points, from, to), lit, text: a.name!, points });
+  }
+  // A place whose arcs a view or a layer hides is still joined to the map: a faint stub says so, with how many.
+  const hiddenStubs: Array<{ id: string; at: { x: number; y: number }; count: number }> = [];
+  if (!line && step >= 2) {
+    const drawnIds = new Set(lines.map((l) => l.id));
+    const ends = (a: AppMapGraphArc) => [d(a.from!), d(a.to)];
+    for (const n of shown) {
+      if (n.kind === 'action' || zoneBox(n.id)) continue;
+      const mine = view.arcs.filter((a) => a.from && a.kind !== 'door' && ends(a).includes(n.id) && ends(a)[0] !== ends(a)[1]);
+      if (!mine.length || mine.some((a) => drawnIds.has(a.id))) continue;
+      const b = boxOf(n.id);
+      if (!b) continue;
+      const p = { x: b.x + b.w, y: b.y + b.h / 2 };
+      lines.push({ id: `hidden:${n.id}`, points: [p, { x: p.x + 30, y: p.y }], width: 1, tone: 'faint', dash: 'dotted', arrow: false, label: `${mine.length} arcs hidden by the view or the layers` });
+      hiddenStubs.push({ id: n.id, at: { x: p.x + 34, y: p.y }, count: mine.length });
+    }
   }
   // A step with no way to the next in the map: the flow shows the gap.
   if (flowId) {
@@ -1052,6 +1070,11 @@ export function AppMap({
               />
             );
           })}
+          {hiddenStubs.map((h) => (
+            <Text key={`hidden:${h.id}`} variant="small" tone="faint" as="span" title={`${h.count} arcs hidden by the view or the layers`} xstyle={[s.at(h.at.x, h.at.y - 9), s.stubCount]}>
+              +{h.count}
+            </Text>
+          ))}
           {techItems.map((i) => (
             <TechBox
               key={i.key}
