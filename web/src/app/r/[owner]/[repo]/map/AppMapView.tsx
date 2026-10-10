@@ -31,6 +31,7 @@ import {
   Text,
   TextLink,
   ViewSelector,
+  ZoomSteps,
   arcWidth,
   matches,
   pointAlong,
@@ -83,7 +84,12 @@ interface Props {
 }
 
 const KIND_WORD = { screen: 'Screen', state: 'State', message: 'Message', 'third-party': 'Third-party page', cli: 'CLI', action: 'Action' } as const;
-const MIN_SCALE = 0.25;
+const MIN_SCALE = 0.1;
+/** Zoom shows what a thing is made of, in four steps (brief, Navigation). The scale picks the step. */
+const STEPS = ['Surfaces', 'Zones', 'Screens', 'Inside a screen'];
+const STEP_SCALE = [0.2, 0.45, 0.9, 1.25];
+const stepOf = (scale: number) => (scale < 0.3 ? 0 : scale < 0.62 ? 1 : scale < 1.15 ? 2 : 3);
+const COPY_W = 96;
 const MAX_SCALE = 1.6;
 const TECH_LINE = { width: 1.2, tone: 'faint', arrow: true } as const;
 
@@ -109,15 +115,24 @@ export default function AppMapView({ owner, repo, view, initialSelected, initial
   const first = known(initialSelected) ?? start;
   const flowIds = new Set(view.flows.map((f) => `flow:${f.id}`));
   const [mode, setMode] = useState<string>(initialView === 'whole' || (initialView && flowIds.has(initialView)) ? initialView : 'lantern');
-  const [open, setOpen] = useState<Set<string>>(() => new Set());
+  const [openSet, setOpen] = useState<Set<string>>(() => new Set());
   const [selection, setSelection] = useState<Selection>({ kind: 'node', id: drawnWith(view, new Set(), first) });
   const [layers, setLayers] = useState<Layers & { technical: boolean }>({ ...DEFAULT_LAYERS, technical: false });
   const [role, setRole] = useState(view.roles[0]?.id ?? '');
   const [trail, setTrail] = useState<string[]>(() => [drawnWith(view, new Set(), first)]);
   const [details, setDetails] = useState<Selection | null>(null);
   const [search, setSearch] = useState<string | null>(null);
+  const [t, setT] = useState({ x: 0, y: 0, scale: 0.9 });
+  /** A zone that the person selected: its places are lit, with a copy of each place in no zone that leads in or out. */
+  const [zoneFocus, setZoneFocus] = useState<string | null>(null);
   const pointer = trail[trail.length - 1];
   const flowId = mode.startsWith('flow:') ? mode.slice(5) : null;
+  const step = flowId ? 2 : stepOf(t.scale);
+  // Closest: the inside of one screen. A zoom in on a group opens it, as a double-click does.
+  const open = useMemo(
+    () => (step === 3 && selection.kind === 'node' && byId.get(selection.id)?.states.length ? new Set([...openSet, selection.id]) : openSet),
+    [step, openSet, selection, byId],
+  );
   const d = useCallback((id: string) => drawnWith(view, open, id), [view, open]);
 
   // Positions: the map's own, or a flow drawn as a line; then the states of open stacks; then pull, in the lantern.
@@ -145,7 +160,15 @@ export default function AppMapView({ owner, repo, view, initialSelected, initial
   const hidden = useMemo(() => hiddenNodes(view, layers), [view, layers]);
   // In the whole map, the selection still has its one hop: the technical layer and pull read it.
   const hop = useMemo(() => lanternLight(view, arcs, selection, open), [view, arcs, selection, open]);
-  const light = mode === 'lantern' ? hop : null;
+  // A focused zone: its places and the arcs between them.
+  const zoneFrame = zoneFocus ? view.zones.find((z) => z.id === zoneFocus) : undefined;
+  const zoneLight = useMemo(() => {
+    if (!zoneFocus) return null;
+    const nodes = new Set(view.nodes.filter((n) => n.zone === zoneFocus && n.box).map((n) => n.id));
+    const arcIds = new Set(arcs.filter((a) => nodes.has(d(a.from!)) && nodes.has(d(a.to))).map((a) => a.id));
+    return { nodes, arcs: arcIds };
+  }, [zoneFocus, view, arcs, d]);
+  const light = mode === 'lantern' ? (zoneLight ?? hop) : null;
   const pulls = useMemo(() => {
     if (mode !== 'lantern' || selection.kind !== 'node') return {} as Record<string, Box>;
     const sel = placedBox(d(selection.id));
@@ -169,7 +192,6 @@ export default function AppMapView({ owner, repo, view, initialSelected, initial
   // The canvas: a viewport that moves over the map.
   const viewport = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 1200, h: 720 });
-  const [t, setT] = useState({ x: 0, y: 0, scale: 0.9 });
   const [dragging, setDragging] = useState(false);
   useEffect(() => {
     const el = viewport.current;
@@ -263,6 +285,7 @@ export default function AppMapView({ owner, repo, view, initialSelected, initial
 
   /** Select a place. When a move arc leads there from the pointer, the person walks: the pointer moves and the trail grows. */
   const choose = (id: string) => {
+    setZoneFocus(null);
     setSelection({ kind: 'node', id });
     if (id !== pointer && byId.get(id)?.kind !== 'action' && walk(view, pointer, id, role)) setTrail((tr) => [...tr, id]);
   };
@@ -409,7 +432,53 @@ export default function AppMapView({ owner, repo, view, initialSelected, initial
         });
     }
   }
-  const labels = spreadLabels(named);
+  const labels = spreadLabels(step >= 2 ? named : []);
+
+  // Copies: a place in no zone that leads into the focused zone, or that the zone leads to, drawn again at its edge.
+  // It stays one node: a click on a copy selects the place (brief, Surfaces and zones).
+  const copies: Array<{ id: string; box: Box }> = [];
+  if (zoneFrame && zoneLight && step >= 2 && !line) {
+    const near = (side: 'in' | 'out') =>
+      [
+        ...new Set(
+          arcs
+            .filter((a) => !a.menu && (side === 'in' ? zoneLight.nodes.has(d(a.to)) : zoneLight.nodes.has(d(a.from!))))
+            .map((a) => d(side === 'in' ? a.from! : a.to)),
+        ),
+      ]
+        .filter((id) => !zoneLight.nodes.has(id) && byId.get(id)?.box?.shape === 'card' && !byId.get(id)?.zone)
+        .sort();
+    near('in').forEach((id, i) =>
+      copies.push({ id, box: { x: zoneFrame.x - COPY_W - 28, y: zoneFrame.y + 36 + i * 96, w: COPY_W, h: Math.round(COPY_W * 0.62), shape: 'card' } }),
+    );
+    near('out')
+      .filter((id) => !copies.some((c) => c.id === id))
+      .forEach((id, i) =>
+        copies.push({ id, box: { x: zoneFrame.x + zoneFrame.w + 28, y: zoneFrame.y + 36 + i * 96, w: COPY_W, h: Math.round(COPY_W * 0.62), shape: 'card' } }),
+      );
+    for (const c of copies) {
+      for (const a of arcs.filter(
+        (x) => !x.menu && ((d(x.from!) === c.id && zoneLight.nodes.has(d(x.to))) || (d(x.to) === c.id && zoneLight.nodes.has(d(x.from!)))),
+      )) {
+        const [p, q] = d(a.from!) === c.id ? [c.box, boxOf(d(a.to))] : [boxOf(d(a.from!)), c.box];
+        if (p && q)
+          lines.push({
+            id: `copy:${c.id}:${a.id}`,
+            points: arcPoints(p, q),
+            width: arcWidth(a.weight),
+            tone: a.error ? 'crit' : 'ink',
+            dash: a.error ? 'dashed' : 'solid',
+          });
+      }
+    }
+  }
+
+  /** Zoom to a step, centred on a point of the map (default: the selection, or the whole map from far). */
+  const zoomTo = (n: number, at?: { x: number; y: number }) => {
+    const scale = n === 0 ? Math.max(MIN_SCALE, Math.min(STEP_SCALE[1] - 0.05, (size.w - 64) / width, (size.h - 80) / height)) : STEP_SCALE[n];
+    const c = at ?? (n === 0 ? { x: width / 2, y: height / 2 } : (centreOf(selection) ?? { x: width / 2, y: height / 2 }));
+    setT({ scale, x: size.w / 2 - c.x * scale, y: size.h / 2 - c.y * scale });
+  };
   // An open group covers what is under it: its frame, its lines and its places draw above the rest of the map.
   const inGroup = (id: string) => !!stacks.boxes[id] || (open.has(id) && !!byId.get(id)?.states.length);
   const groupLine = (l: MapArc) =>
@@ -448,6 +517,7 @@ export default function AppMapView({ owner, repo, view, initialSelected, initial
             role={role}
             onRole={setRole}
           />
+          {!line && <ZoomSteps step={step} steps={STEPS} onChange={(n) => zoomTo(n)} />}
           <Button size="sm" variant="secondary" onClick={() => setSearch('')} aria-keyshortcuts="/">
             Search
           </Button>
@@ -479,10 +549,43 @@ export default function AppMapView({ owner, repo, view, initialSelected, initial
           }}
         >
           {!line &&
+            step >= 2 &&
             view.bands.map((b) => (
               <Text key={b.surface} variant="label" as="span" style={{ position: 'absolute', left: PAD, top: b.y - 40 }}>
                 {b.title}
               </Text>
+            ))}
+          {!line &&
+            step <= 1 &&
+            view.bands.map((b) => (
+              <MapFrame
+                key={`surface:${b.surface}`}
+                variant="surface"
+                label={b.title}
+                x={PAD - 40}
+                y={b.y - 64}
+                width={view.width - PAD * 2 + 80}
+                height={b.height + 96}
+                onSelect={() => zoomTo(1, { x: view.width / 2, y: b.y + b.height / 2 })}
+              />
+            ))}
+          {!line &&
+            view.zones.map((z) => (
+              <MapFrame
+                key={`zone:${z.id}`}
+                variant="zone"
+                label={z.title}
+                x={z.x}
+                y={z.y}
+                width={z.w}
+                height={z.h}
+                selected={zoneFocus === z.id}
+                lit={!light || zoneFocus === z.id || step < 2 || [...light.nodes].some((id) => byId.get(id)?.zone === z.id)}
+                onSelect={() => {
+                  setZoneFocus(zoneFocus === z.id ? null : z.id);
+                  if (step < 2) zoomTo(2, { x: z.x + z.w / 2, y: z.y + z.h / 2 });
+                }}
+              />
             ))}
           {tech?.lanes.map((l) => (
             <MapFrame key={l.label} variant="lane" label={l.label} x={l.x} y={l.y} width={l.w} height={1} />
@@ -490,7 +593,7 @@ export default function AppMapView({ owner, repo, view, initialSelected, initial
           <MapArcs
             width={width}
             height={height}
-            arcs={baseLines}
+            arcs={step === 0 ? [] : baseLines}
             onSelect={(id) => (id === 'back' ? back() : view.arcs.some((a) => a.id === id) && setSelection({ kind: 'arc', id }))}
             onOpen={(id) => view.arcs.some((a) => a.id === id) && setDetails({ kind: 'arc', id })}
           />
@@ -519,7 +622,7 @@ export default function AppMapView({ owner, repo, view, initialSelected, initial
                 />
               )}
               {shown
-                .filter((n) => inGroup(n.id) === top)
+                .filter((n) => inGroup(n.id) === top && (step > 0 || view.mainDoors.includes(n.id)))
                 .map((n) => {
                   const b = boxOf(n.id)!;
                   const lit = !light || light.nodes.has(n.id) || !!stacks.boxes[n.id];
@@ -568,6 +671,25 @@ export default function AppMapView({ owner, repo, view, initialSelected, initial
                 })}
             </span>
           ))}
+          {copies.map((c) => {
+            const n = byId.get(c.id)!;
+            return (
+              <AppMapNode
+                key={`copy:${c.id}`}
+                kind={n.kind === 'action' ? 'screen' : n.kind}
+                title={n.title}
+                wireframe={n.wireframe}
+                x={c.box.x}
+                y={c.box.y}
+                width={COPY_W}
+                copy
+                selected={selection.kind === 'node' && d(selection.id) === c.id}
+                label={`${KIND_WORD[n.kind]} ${n.title}, a copy`}
+                data-copy-of={c.id}
+                onSelect={() => choose(c.id)}
+              />
+            );
+          })}
           {techItems.map((i) => (
             <TechBox
               key={i.key}

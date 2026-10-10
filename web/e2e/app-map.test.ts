@@ -100,7 +100,7 @@ test('Map: a double-click opens a stack of states, or an action with its modules
   await open('map/?node=sign-in');
   assert.equal(await node('sign-in.invite').count(), 0, 'the stack is closed');
   await page.getByRole('button', { name: /^Screen Sign in/ }).dblclick();
-  await node('sign-in.invite').waitFor();
+  await node('sign-in.invite').waitFor(); // closest: the states of the selected screen
   assert.ok(await page.getByText('Sign in · 5 states').isVisible());
   await shot('app-map-6-stack');
   await page.getByRole('button', { name: /^Screen Sign in/ }).dblclick();
@@ -138,4 +138,37 @@ test('Map: the technical layer shows the modules of what is lit; details, search
   assert.ok((await page.locator('[data-pulled="true"]').count()) > 0, 'a lit place far away comes close');
   await page.getByRole('button', { name: /^Screen Repositories/ }).click();
   assert.equal(await node('feature').getAttribute('data-pulled'), null, 'and goes back when you move on');
+});
+
+test('Map: zoom has four steps; far shows the surfaces and their main doors, closest opens the screen', async () => {
+  await open('map/?node=sign-in');
+  const zoom = page.getByRole('group', { name: 'Zoom' });
+  assert.equal(await zoom.innerText().then((t) => t.includes('Screens')), true, 'it opens at the screens');
+  await zoom.getByRole('button', { name: 'Zoom out' }).click();
+  assert.ok((await page.locator('[data-frame="zone"]').count()) >= 5, 'the zones of a surface');
+  await zoom.getByRole('button', { name: 'Zoom out' }).click();
+  await page.waitForTimeout(350);
+  assert.ok(await zoom.innerText().then((t) => t.includes('Surfaces')));
+  assert.ok((await page.locator('[data-frame="surface"]').count()) >= 4, 'each surface is a frame');
+  assert.ok((await page.locator('[data-node]').count()) <= 5, 'far, only the main doors are drawn');
+  await shot('app-map-9-far');
+
+  await zoom.getByRole('button', { name: 'Zoom in' }).click();
+  await zoom.getByRole('button', { name: 'Zoom in' }).click();
+  await zoom.getByRole('button', { name: 'Zoom in' }).click();
+  assert.ok(await zoom.innerText().then((t) => t.includes('Inside a screen')));
+  await node('sign-in.invite').waitFor(); // closest: the states of the selected screen
+});
+
+test('Map: a zone lights its places, with a copy of each place in no zone that leads in or out', async () => {
+  await open('map/?node=decisions');
+  await page.locator('[data-frame="zone"]').getByRole('button', { name: 'Decisions', exact: true }).click();
+  const copies = await page.locator('[data-copy-of]').evaluateAll((els) => els.map((e) => e.getAttribute('data-copy-of')));
+  assert.ok(copies.includes('product'), 'Product leads into Decisions, and is in no zone');
+  assert.ok(await lit('decisions'));
+  assert.ok(!(await lit('tickets')), 'another zone is dark');
+  await shot('app-map-10-zone');
+  await page.locator('[data-copy-of="product"]').getByRole('button').first().click();
+  assert.equal(await page.locator('[data-copy-of]').count(), 0, 'a click on a copy selects the place itself');
+  assert.equal(await page.getByRole('button', { name: /^Screen Product/ }).getAttribute('aria-pressed'), 'true');
 });

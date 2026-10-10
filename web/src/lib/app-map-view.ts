@@ -42,6 +42,17 @@ export interface Band {
   height: number;
 }
 
+/** The frame of a zone: an area of the map with a name, around its places. It does not close. */
+export interface ZoneFrame {
+  id: string;
+  title: string;
+  surface: string;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
 export interface FlowLineView {
   id: string;
   title: string;
@@ -76,6 +87,7 @@ export interface AppMapView {
   mainDoors: string[];
   surfaceDoors: Record<string, string>;
   bands: Band[];
+  zones: ZoneFrame[];
   width: number;
   height: number;
   flows: FlowLineView[];

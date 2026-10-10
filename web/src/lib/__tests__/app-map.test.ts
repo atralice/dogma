@@ -126,3 +126,21 @@ test('walk, pull, open stacks and the technical layer', async () => {
   const xs = layout.items.filter((i) => i.y === client.y).map((i) => i.x).sort((p, q) => p - q);
   assert.ok(xs.every((x, i) => i === 0 || x - xs[i - 1] >= v.TECH_W), 'the boxes of a lane do not overlap');
 });
+
+test('zones - a zone frame holds the places of its zone and no other, and two frames do not overlap', async () => {
+  const view = buildAppMapView(await realMap());
+  assert.ok(view.zones.length >= 5, `AppMap's Mission Control has zones, got ${view.zones.length}`);
+  const inside = (b: Box, z: { x: number; y: number; w: number; h: number }) => b.x >= z.x && b.x + b.w <= z.x + z.w && b.y >= z.y && b.y + b.h + LABEL_H <= z.y + z.h;
+  const meets = (b: Box, z: { x: number; y: number; w: number; h: number }) => b.x < z.x + z.w && z.x < b.x + b.w && b.y < z.y + z.h && z.y < b.y + b.h + LABEL_H;
+  for (const z of view.zones) {
+    for (const n of view.nodes.filter((x) => x.box?.shape === 'card')) {
+      if (n.zone === z.id) assert.ok(inside(n.box!, z), `${n.id} is inside the frame of ${z.id}`);
+      else assert.ok(!meets(n.box!, z), `${n.id} is not in zone ${z.id}, and stays out of its frame`);
+    }
+  }
+  for (let i = 0; i < view.zones.length; i++)
+    for (let j = i + 1; j < view.zones.length; j++) {
+      const [a, b] = [view.zones[i], view.zones[j]];
+      assert.ok(!(a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h), `${a.id} and ${b.id} overlap`);
+    }
+});

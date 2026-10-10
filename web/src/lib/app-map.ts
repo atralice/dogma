@@ -1,6 +1,6 @@
 import type { AppMap, AppGraph, GraphArc, GraphNode } from '@appmap/core';
 import { buildGraph, controlFor, controlLine, flowLine, flowNodes, flowsOf, technicalSide } from '@appmap/core';
-import { BAND_GAP, CARD_H, CARD_W, COL, DOT_GAP, LABEL_H, PAD, ROW, type AppMapView, type Band, type Box, type NodeDetails, type PlacedNode } from './app-map-view';
+import { BAND_GAP, CARD_H, CARD_W, COL, DOT_GAP, LABEL_H, PAD, ROW, type AppMapView, type Band, type Box, type NodeDetails, type PlacedNode, type ZoneFrame } from './app-map-view';
 
 export * from './app-map-view';
 
@@ -8,6 +8,11 @@ export * from './app-map-view';
 // and the flows as lines. Pure and plain JSON, so the web app, the local preview, the screenshots and the e2e tests
 // read the same data. The layout is computed once from the main doors and never changes with the selection: the map
 // has one shape (brief, "Decided against").
+
+const NO_ZONE = '';
+/** Room above the places of a zone for its name, and around them for its frame. */
+const ZONE_HEAD = 40;
+const ZONE_PAD = 20;
 
 const byTitle = (a: { title: string; id: string }, b: { title: string; id: string }) => a.title.localeCompare(b.title) || a.id.localeCompare(b.id);
 
@@ -118,6 +123,9 @@ export function buildAppMapView(map: AppMap): AppMapView {
 
   const boxes = new Map<string, Box>();
   const bands: Band[] = [];
+  const zones: ZoneFrame[] = [];
+  const zoneSurface = new Map((map.zones ?? []).map(z => [z.data.id, z.data.surface]));
+  const zoneTitles = new Map((map.zones ?? []).map(z => [z.data.id, z.data.title]));
   let top = PAD;
   const preds = (id: string) => graph.arcs.filter(a => a.from && !a.menu && holder(nodes, a.to) === id).map(a => holder(nodes, a.from!));
   const succs = (id: string) => graph.arcs.filter(a => a.from && !a.menu && holder(nodes, a.from) === id).map(a => holder(nodes, a.to));
@@ -142,15 +150,37 @@ export function buildAppMapView(map: AppMap): AppMapView {
         assign();
       }
     }
+    // Zones: each zone of the band is a stripe of rows, so its places sit together and its frame holds only them.
+    // Places in no zone take a stripe between the zones: they are the ways into them (brief, Surfaces and zones).
+    const zoneOf = (id: string) => {
+      const z = nodes.get(id)!.zone;
+      return z && zoneSurface.get(z) === b ? z : NO_ZONE;
+    };
+    const cards = members.filter(id => nodes.get(id)!.kind !== 'action');
+    const meanCol = (z: string) => {
+      const cs = cards.filter(id => zoneOf(id) === z).map(id => rank.get(id)!);
+      return cs.reduce((s, c) => s + c, 0) / Math.max(1, cs.length);
+    };
+    const named = [...new Set(cards.map(zoneOf))].filter(z => z !== NO_ZONE).sort((x, y) => meanCol(x) - meanCol(y) || x.localeCompare(y));
+    const stripes = cards.some(id => zoneOf(id) === NO_ZONE) ? [...named.slice(0, Math.ceil(named.length / 2)), NO_ZONE, ...named.slice(Math.ceil(named.length / 2))] : named;
     let bottom = top;
-    for (const c of cols) {
-      const list = order.get(c)!;
-      const cx = PAD + c * COL + CARD_W / 2;
-      const cards = list.filter(id => nodes.get(id)!.kind !== 'action');
-      cards.forEach((id, i) => {
-        boxes.set(id, { x: cx - CARD_W / 2, y: top + i * ROW, w: CARD_W, h: CARD_H, shape: 'card' });
-        bottom = Math.max(bottom, top + i * ROW + CARD_H + LABEL_H);
-      });
+    let y0 = top;
+    for (const z of stripes) {
+      if (z !== NO_ZONE) y0 += ZONE_HEAD;
+      let rows = 0;
+      for (const c of cols) {
+        const list = order.get(c)!.filter(id => nodes.get(id)!.kind !== 'action' && zoneOf(id) === z);
+        const cx = PAD + c * COL + CARD_W / 2;
+        list.forEach((id, i) => boxes.set(id, { x: cx - CARD_W / 2, y: y0 + i * ROW, w: CARD_W, h: CARD_H, shape: 'card' }));
+        rows = Math.max(rows, list.length);
+      }
+      bottom = Math.max(bottom, y0 + (rows - 1) * ROW + CARD_H + LABEL_H);
+      if (z !== NO_ZONE) {
+        const own = cards.filter(id => zoneOf(id) === z).map(id => boxes.get(id)!);
+        const x = Math.min(...own.map(o => o.x)) - ZONE_PAD, right = Math.max(...own.map(o => o.x + o.w)) + ZONE_PAD;
+        zones.push({ id: z, title: zoneTitles.get(z) ?? z, surface: b, x, y: y0 - ZONE_HEAD + 8, w: right - x, h: rows * ROW - ROW + CARD_H + LABEL_H + ZONE_HEAD + ZONE_PAD - 8 });
+      }
+      y0 += rows * ROW + (z !== NO_ZONE ? ZONE_PAD + 16 : 0);
     }
     // Action dots: at the mean height of the places they join, then pushed apart in their column.
     for (const c of cols) {
@@ -206,6 +236,7 @@ export function buildAppMapView(map: AppMap): AppMapView {
     mainDoors: graph.mainDoors,
     surfaceDoors: graph.surfaceDoors,
     bands,
+    zones,
     width: right + PAD,
     height: top - BAND_GAP + PAD,
     flows: flowsOf(map).map(f => {
