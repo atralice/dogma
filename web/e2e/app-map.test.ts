@@ -36,6 +36,7 @@ test('Map: the lantern opens at the start door, and a click lights the place, it
   assert.equal(await signIn.getAttribute('aria-pressed'), 'true', 'the map opens at its start, the sign-in door');
   assert.ok(await lit('github-oauth'), 'one hop from Sign in: the GitHub sign-in page');
   assert.ok(!(await lit('tickets')), 'the rest keeps its place, dark');
+  assert.equal(await page.locator('g[data-arc][data-lit="false"]').count(), 0, 'the lantern draws only the arcs it lights: no arc floats between dark places');
   assert.ok(await page.getByRole('button', { name: /^Sign in with GitHub: from Sign in/ }).first().isVisible(), 'a lit arc shows its name, in the look of its control');
   await shot('app-map-1-lantern');
 
@@ -174,4 +175,17 @@ test('Map: a zone lights its places, with a copy of each place in no zone that l
   await page.locator('[data-copy-of="product"]').getByRole('button').first().click();
   assert.equal(await page.locator('[data-copy-of]').count(), 0, 'a click on a copy selects the place itself');
   assert.equal(await page.getByRole('button', { name: /^Screen Product/ }).getAttribute('aria-pressed'), 'true');
+});
+
+test('Map: the scroll wheel zooms around the pointer, like a map', async () => {
+  await open('map/?node=decisions');
+  const zoom = page.getByRole('group', { name: 'Zoom' });
+  const box = (await page.locator('[role="application"]').boundingBox())!;
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await page.mouse.wheel(0, 600);
+  await page.waitForTimeout(250);
+  assert.ok(await zoom.innerText().then((t) => t.includes('Zones') || t.includes('Surfaces')), 'scrolling down zooms out');
+  await page.mouse.wheel(0, -900);
+  await page.waitForTimeout(250);
+  assert.ok(await zoom.innerText().then((t) => t.includes('Screens') || t.includes('Inside a screen')), 'scrolling up zooms in');
 });

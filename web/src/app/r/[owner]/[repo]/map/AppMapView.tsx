@@ -70,8 +70,8 @@ import {
 // The app map (docs/design/APP_MAP.md): the places of the app and the ways between them. It opens at a main door,
 // in the lantern: the selected place, its arcs and the places they reach are lit; the rest keeps its place, dark.
 // The pointer is where the person is: a move arc moves it, and the trail keeps the path walked. Double-click opens a
-// stack of states or an action dot in place, or the details of a place or an arc. Drag or scroll to move; Ctrl or ⌘
-// and scroll to scale; / to search.
+// stack of states or an action dot in place, or the details of a place or an arc. Scroll to zoom, drag to move,
+// / to search.
 
 interface Props {
   owner: string;
@@ -193,6 +193,8 @@ export default function AppMapView({ owner, repo, view, initialSelected, initial
   const viewport = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState({ w: 1200, h: 720 });
   const [dragging, setDragging] = useState(false);
+  /** The wheel moves the map: no transition, so the zoom follows the wheel. */
+  const [moving, setMoving] = useState(false);
   useEffect(() => {
     const el = viewport.current;
     if (!el) return;
@@ -237,16 +239,22 @@ export default function AppMapView({ owner, repo, view, initialSelected, initial
   useEffect(() => {
     const el = viewport.current;
     if (!el) return;
+    // The wheel zooms around the pointer, like a map; a pinch on a trackpad does too. Drag to move the map.
+    let still: ReturnType<typeof setTimeout> | undefined;
     const wheel = (e: WheelEvent) => {
       e.preventDefault();
-      if (e.ctrlKey || e.metaKey) {
-        const r = el.getBoundingClientRect();
-        const [cx, cy] = [e.clientX - r.left, e.clientY - r.top];
-        setT((o) => {
-          const scale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, o.scale * Math.exp(-e.deltaY * 0.0025)));
-          return { scale, x: cx - ((cx - o.x) / o.scale) * scale, y: cy - ((cy - o.y) / o.scale) * scale };
-        });
-      } else setT((o) => ({ ...o, x: o.x - e.deltaX, y: o.y - e.deltaY }));
+      const r = el.getBoundingClientRect();
+      const [cx, cy] = [e.clientX - r.left, e.clientY - r.top];
+      const dy = e.deltaMode === 1 ? e.deltaY * 16 : e.deltaY;
+      // A pinch sends small steps with Ctrl held: it needs more weight than a wheel.
+      const rate = e.ctrlKey ? 0.01 : 0.0018;
+      setMoving(true);
+      clearTimeout(still);
+      still = setTimeout(() => setMoving(false), 160);
+      setT((o) => {
+        const scale = Math.min(MAX_SCALE, Math.max(MIN_SCALE, o.scale * Math.exp(-dy * rate)));
+        return { scale, x: cx - ((cx - o.x) / o.scale) * scale, y: cy - ((cy - o.y) / o.scale) * scale };
+      });
     };
     el.addEventListener('wheel', wheel, { passive: false });
     return () => el.removeEventListener('wheel', wheel);
@@ -325,6 +333,8 @@ export default function AppMapView({ owner, repo, view, initialSelected, initial
     if (!from || !to) continue;
     const points = arcPoints(from, to, lanes.get(a.id) ?? 0);
     const lit = !light || light.arcs.has(a.id);
+    // The lantern draws only what it lights: a dark arc between two far places would float on the map.
+    if (!lit && !(selection.kind === 'arc' && selection.id === a.id)) continue;
     const own = (selectedNode !== null && d(a.from!) === selectedNode) || (selection.kind === 'arc' && selection.id === a.id);
     const target = byId.get(d(a.to));
     lines.push({
@@ -548,7 +558,7 @@ export default function AppMapView({ owner, repo, view, initialSelected, initial
             top: 0,
             transformOrigin: '0 0',
             transform: `translate(${t.x}px, ${t.y}px) scale(${t.scale})`,
-            transition: dragging ? 'none' : 'transform 280ms ease',
+            transition: dragging || moving ? 'none' : 'transform 280ms ease',
           }}
         >
           {!line &&
