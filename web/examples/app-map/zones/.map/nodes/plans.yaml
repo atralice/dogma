@@ -1,0 +1,13 @@
+id: plans
+kind: screen
+title: Plans
+surface: web
+zone: billing
+roles:
+  - owner
+door:
+  address: /app/plans
+arcs:
+  - name: Back to invoices
+    to: invoices
+    control: link

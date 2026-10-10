@@ -1,0 +1,9 @@
+id: not-found
+kind: screen
+title: Not found
+surface: web
+error: true
+arcs:
+  - name: Back to the app
+    to: dashboard
+    control: link

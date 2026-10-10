@@ -1,0 +1,11 @@
+id: web-auth
+title: Web sign-in
+paths:
+  - src/web-auth/**
+deps: []
+reads:
+  - database
+writes:
+  - database
+calls:
+  - github-api

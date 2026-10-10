@@ -1,0 +1,6 @@
+id: dashboard
+title: Dashboard
+paths:
+  - src/dashboard/**
+reads:
+  - database

@@ -1,0 +1,11 @@
+id: send-control-changes
+kind: action
+title: Send to the developer
+what: Opens a GitHub issue as the AppMap GitHub App, with the changes and a prompt.
+modules:
+  - web-control
+arcs:
+  - to: overseer.sent
+  - name: opens an issue
+    to: control-change-issue
+    kind: side-effect

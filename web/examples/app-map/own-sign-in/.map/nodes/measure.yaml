@@ -1,0 +1,41 @@
+id: measure
+kind: screen
+surface: mission-control
+zone: measure
+title: Measure
+door:
+  address: /r/:owner/:repo/measure
+arcs:
+  - name: All repositories
+    to: repositories
+    control: faint-link
+    menu: true
+  - name: Product
+    to: product
+    control: plain
+    menu: true
+  - name: Map
+    to: map
+    control: plain
+    menu: true
+  - name: Implementation
+    to: implementation
+    control: plain
+    menu: true
+  - name: Decisions
+    to: decisions
+    control: plain
+    menu: true
+  - name: Tickets
+    to: tickets
+    control: plain
+    menu: true
+  - name: Control
+    to: control
+    control: plain
+    menu: true
+states:
+  - id: no-database
+    title: The measurement page needs the AppMap database
+  - id: collecting
+    title: Collecting data

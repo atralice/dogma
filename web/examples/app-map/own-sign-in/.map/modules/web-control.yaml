@@ -1,0 +1,7 @@
+id: web-control
+title: Web control
+paths:
+  - src/web-control/**
+deps: []
+calls:
+  - github-api

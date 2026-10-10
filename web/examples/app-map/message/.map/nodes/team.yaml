@@ -1,0 +1,16 @@
+id: team
+kind: screen
+title: Team
+surface: web
+roles:
+  - owner
+  - member
+door:
+  address: /app/settings/team
+  main: true
+arcs:
+  - name: Invite
+    to: send-invite
+    control: button
+    inputs:
+      - email

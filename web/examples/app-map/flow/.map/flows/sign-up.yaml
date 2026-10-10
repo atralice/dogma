@@ -1,0 +1,8 @@
+id: sign-up
+title: Sign up
+steps:
+  - node: landing
+  - node: sign-up
+  - node: sign-up.check-email
+  - node: confirm-email
+  - node: dashboard

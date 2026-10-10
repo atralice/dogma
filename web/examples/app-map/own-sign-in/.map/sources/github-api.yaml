@@ -1,0 +1,4 @@
+id: github-api
+kind: service
+title: GitHub API
+what: Maps, pull requests, issues and reviews, through the AppMap GitHub App

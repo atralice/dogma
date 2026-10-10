@@ -1,0 +1,52 @@
+id: flow-page
+kind: screen
+surface: mission-control
+zone: map
+title: Flow
+door:
+  address: /r/:owner/:repo/fl/:flow
+arcs:
+  - name: <feature>
+    to: feature
+    control: link
+  - name: <surface>
+    to: surface
+    control: link
+  - name: <module>
+    to: module
+    control: link
+  - name: <role>
+    to: role
+    control: link
+  - name: All repositories
+    to: repositories
+    control: faint-link
+    menu: true
+  - name: Product
+    to: product
+    control: plain
+    menu: true
+  - name: Map
+    to: map
+    control: plain
+    menu: true
+  - name: Implementation
+    to: implementation
+    control: plain
+    menu: true
+  - name: Decisions
+    to: decisions
+    control: plain
+    menu: true
+  - name: Tickets
+    to: tickets
+    control: plain
+    menu: true
+  - name: Control
+    to: control
+    control: plain
+    menu: true
+  - name: Measure
+    to: measure
+    control: plain
+    menu: true

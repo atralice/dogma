@@ -1,0 +1,15 @@
+id: sign-up
+kind: screen
+title: Sign up
+surface: web
+door:
+  address: /signup
+arcs:
+  - name: Create account
+    to: dashboard
+    control: cta
+    inputs:
+      - name
+      - email
+      - password
+states: []

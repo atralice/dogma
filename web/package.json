@@ -11,6 +11,7 @@
     "test:e2e": "npm run preview:map && node --import tsx --test 'e2e/*.test.ts'",
     "screenshots": "npm run preview:map && node --conditions=import --require ./scripts/test-setup.cjs --import tsx scripts/screenshots/capture.ts",
     "preview:map": "node --conditions=import --require ./scripts/test-setup.cjs --import tsx scripts/preview/map-preview.ts",
+    "preview:examples": "node --conditions=import --require ./scripts/test-setup.cjs --import tsx scripts/preview/examples.ts",
     "db:migrate": "node --require ./scripts/test-setup.cjs --import tsx scripts/db.ts migrate",
     "db:rebuild": "node --require ./scripts/test-setup.cjs --import tsx scripts/db.ts rebuild"
   },

@@ -1,0 +1,6 @@
+id: session
+title: Session
+paths:
+  - src/session/**
+writes:
+  - database

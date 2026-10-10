@@ -1,0 +1,10 @@
+id: pricing
+kind: screen
+title: Pricing
+surface: site
+door:
+  address: /pricing
+arcs:
+  - name: Choose Team
+    to: sign-up
+    control: button

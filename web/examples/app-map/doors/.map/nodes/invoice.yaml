@@ -1,0 +1,13 @@
+id: invoice
+kind: screen
+title: Invoice
+surface: web
+zone: billing
+roles:
+  - member
+  - owner
+door:
+  address: /app/invoices/:id
+  action: open-invoice
+  main: true
+arcs: []

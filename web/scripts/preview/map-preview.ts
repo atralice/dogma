@@ -5,6 +5,7 @@
 // through `gh`, into an in-process Postgres (PGlite), and the pages show what the database gives them.
 // Writes web/.preview/r/<owner>/<repo>/{,map,implementation,decisions,tickets,control,control/e2e,overseer,f/<id>,fl/<id>,ro/<id>,{f,s,m,fl}/<id>/e2e}/index.html at the app's own paths, so the
 // header links work. Serve web/.preview (launch config map-preview) and open http://localhost:5180.
+// With --example, the root address keeps the map it opens (scripts/preview/examples.ts draws the app map examples).
 import { build } from 'esbuild';
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'fs';
 import { join, resolve } from 'path';
@@ -166,7 +167,8 @@ async function main() {
   const actor = person ? { personId: person.id, name: person.name, login } : login ? { name: login, login } : null;
   // Open issues through `gh`, as the Tickets page reads them through the GitHub API. None without `gh`.
   let tickets: Ticket[] | null = null;
-  try {
+  // A map with no GitHub repo (an example) has no issues or pull requests to read.
+  if (map.config.github) try {
     const issues = JSON.parse(
       execFileSync('gh', ['issue', 'list', '--repo', `${owner}/${repo}`, '--state', 'open', '--limit', '100', '--json', 'number,title,url,body,labels,author,assignees,milestone'], {
         encoding: 'utf-8',
@@ -181,7 +183,7 @@ async function main() {
   } catch {}
   // Open pull requests through `gh`, keyed by the issue each one closes. `null` without `gh`.
   let pulls: Record<number, TicketPull> | null = null;
-  try {
+  if (map.config.github) try {
     const prs = JSON.parse(
       execFileSync('gh', ['pr', 'list', '--repo', `${owner}/${repo}`, '--state', 'open', '--limit', '100', '--json', 'number,url,isDraft,closingIssuesReferences'], {
         encoding: 'utf-8',
@@ -314,7 +316,8 @@ async function main() {
     mkdirSync(join(base, dir), { recursive: true });
     writeFileSync(join(base, dir, 'index.html'), html(title));
   }
-  writeFileSync(join(outDir, 'index.html'), `<!DOCTYPE html><meta http-equiv="refresh" content="0; url=/r/${owner}/${repo}/map/">`);
+  // The address of the preview opens the map of the repo it was made for; an example does not take it over.
+  if (!args.includes('--example')) writeFileSync(join(outDir, 'index.html'), `<!DOCTYPE html><meta http-equiv="refresh" content="0; url=/r/${owner}/${repo}/map/">`);
   console.log(`✓ Preview of ${map.config.name} in ${outDir}. Serve it on port 5180 and open http://localhost:5180/r/${owner}/${repo}/map/`);
 }
 

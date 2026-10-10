@@ -1,0 +1,71 @@
+id: overseer
+kind: screen
+surface: mission-control
+zone: overseer
+title: Overseer
+roles:
+  - developer
+  - stakeholder
+door:
+  address: /r/:owner/:repo/overseer
+arcs:
+  - name: Answer
+    to: answer-on-branch
+    control: cta
+    inputs:
+      - Answer
+      - Your reason
+  - name: Mark critical
+    to: overseer.changes
+    control: plain
+  - name: Hand off
+    to: overseer.changes
+    control: plain
+  - name: Add
+    to: overseer.changes
+    control: button
+    inputs:
+      - New always-ask item
+  - name: All repositories
+    to: repositories
+    control: faint-link
+    menu: true
+  - name: Product
+    to: product
+    control: plain
+    menu: true
+  - name: Map
+    to: map
+    control: plain
+    menu: true
+  - name: Implementation
+    to: implementation
+    control: plain
+    menu: true
+  - name: Decisions
+    to: decisions
+    control: plain
+    menu: true
+  - name: Tickets
+    to: tickets
+    control: plain
+    menu: true
+  - name: Control
+    to: control
+    control: plain
+    menu: true
+  - name: Measure
+    to: measure
+    control: plain
+    menu: true
+states:
+  - id: no-stakeholder
+    title: This app has no stakeholder yet
+  - id: changes
+    title: Your changes
+    arcs:
+      - name: Send to the developer
+        to: send-control-changes
+        control: cta
+  - id: sent
+    title: Sent, waiting for the developer

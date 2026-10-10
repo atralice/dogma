@@ -1,0 +1,5 @@
+id: web-map-pages
+title: Web map pages
+paths:
+  - src/web-map-pages/**
+deps: []

@@ -1,0 +1,126 @@
+[
+  {
+    "id": "flow",
+    "slug": "flow",
+    "title": "A flow",
+    "open": "?view=flow:sign-up",
+    "note": "The steps of a flow in order. Between two steps, the heaviest way, through the action dots. A step with no way to the next shows a gap.",
+    "tryIt": [
+      "Pick Lantern or Whole map in View, then pick the flow again.",
+      "The gap is where the person opens their inbox: no arc in the map goes there."
+    ]
+  },
+  {
+    "id": "zone",
+    "slug": "zones",
+    "title": "Zones",
+    "note": "Zones are areas of one surface. The dashboard is in no zone: it sits between the zones, because it leads into both.",
+    "tryIt": [
+      "Zoom out one step: the zones show as areas, with the places in no zone between them.",
+      "Click the name of a zone: its places light, with a copy of each place in no zone that leads in."
+    ]
+  },
+  {
+    "id": "surfaces",
+    "slug": "surfaces",
+    "title": "Surfaces",
+    "open": "?view=whole",
+    "note": "Each surface is a band with its own main door. The farthest zoom step shows only the surfaces.",
+    "tryIt": [
+      "Zoom out to Surfaces, then in again.",
+      "Pick Lantern in View, then select Landing: Sign up and Log in light in the next band."
+    ]
+  },
+  {
+    "id": "branch",
+    "slug": "branch",
+    "title": "A branch at an action",
+    "note": "The action decides where the person goes. With the error layer on, the line forks at the dot; off, it goes straight through.",
+    "tryIt": [
+      "Switch Errors off in Layers.",
+      "Double-click the dot: it opens, with the modules it runs through."
+    ]
+  },
+  {
+    "id": "states",
+    "slug": "states",
+    "title": "A screen and its states",
+    "note": "Closed, a screen is a deck with a count. Open, its states sit beside it in a dashed frame, and their arcs come from them.",
+    "tryIt": [
+      "Double-click Sign up, or zoom in to Inside.",
+      "Select a state: the lantern lights where it leads."
+    ]
+  },
+  {
+    "id": "door",
+    "slug": "doors",
+    "title": "Doors",
+    "open": "?view=whole",
+    "note": "A door is an arc from outside: the icon on a card. It is open or locked, a main door, or single use. A clock door starts an action on a schedule. Invoice has the dot of a door check in its data, but the map does not draw that dot yet.",
+    "tryIt": [
+      "Pick Lantern in View, then select the dashed dot: time starts it, and the lantern lights the email it sends.",
+      "Open Doors to go to a main door of the map."
+    ]
+  },
+  {
+    "id": "roles",
+    "slug": "roles",
+    "title": "Roles and locks",
+    "note": "The pointer has one role at a time. An arc to a place of other roles is locked: the walk stops there.",
+    "tryIt": [
+      "Select Owner in Layers: Billing settings opens.",
+      "Click Team: the pointer walks there, and the trail keeps the path."
+    ]
+  },
+  {
+    "id": "message",
+    "slug": "message",
+    "title": "A side effect and a message",
+    "open": "?view=whole",
+    "note": "The action sends an email: the dotted arc is a side effect, the person does not go there. The person then follows the link in the email to Join, which has a single-use door.",
+    "tryIt": [
+      "Switch Side effects off in Layers.",
+      "Pick Lantern in View, then select the email: the lantern lights Join."
+    ]
+  },
+  {
+    "id": "message",
+    "slug": "technical",
+    "title": "The technical layer",
+    "open": "?node=send-invite",
+    "note": "Under the lit places: the modules they run through, one step of what those use, and the data and services they touch.",
+    "tryIt": [
+      "Switch Technical on in Layers.",
+      "Select another place: the technical layer follows the light."
+    ]
+  },
+  {
+    "id": "app",
+    "slug": "small-app",
+    "title": "A whole small app",
+    "note": "Every idea above in one map: three surfaces, two zones, two flows, roles, doors, states, messages and a clock door.",
+    "tryIt": [
+      "Walk from Landing to an invoice and pay it.",
+      "Open View and pick Pay an invoice.",
+      "Press / to search for a place."
+    ]
+  },
+  {
+    "slug": "own-sign-in",
+    "title": "AppMap's map: Sign in",
+    "note": "A slice of the AppMap map itself, from its real files: Sign in, its five states, the actions it leads through and the places two steps away. This is where the Map page opens.",
+    "tryIt": [
+      "Select a place two steps away, then walk back.",
+      "Double-click Sign in."
+    ]
+  },
+  {
+    "slug": "own-implementation",
+    "title": "AppMap's map: Implementation",
+    "note": "A slice of the AppMap map itself, from its real files: Implementation and the places its many arcs lead to.",
+    "tryIt": [
+      "Select Implementation: count its arcs and read their names."
+    ],
+    "open": "?node=implementation"
+  }
+]

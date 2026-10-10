@@ -1,0 +1,8 @@
+id: accept-invite
+kind: action
+title: Accept the invitation
+modules:
+  - web-auth
+arcs:
+  - to: overseer
+  - to: sign-in.bad-invite

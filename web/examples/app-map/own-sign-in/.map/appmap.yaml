@@ -1,0 +1,11 @@
+schema_version: 5
+name: own-sign-in
+description: 'AppMap''s map: Sign in'
+audiences:
+  - id: developer
+    title: Developers
+  - id: agent
+    title: Coding agents
+  - id: stakeholder
+    title: Stakeholders
+start: sign-in

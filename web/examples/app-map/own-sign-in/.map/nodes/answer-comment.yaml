@@ -1,0 +1,7 @@
+id: answer-comment
+kind: message
+title: Answer comment
+what: A review comment on the pull request. It has no link back to AppMap.
+channel: github
+modules:
+  - web-decisions

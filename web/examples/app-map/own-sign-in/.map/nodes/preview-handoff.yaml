@@ -1,0 +1,10 @@
+id: preview-handoff
+kind: action
+title: Sign in through production
+modules:
+  - web-auth
+door:
+  address: /api/handoff
+arcs:
+  - to: sign-in
+  - to: handoff-finish

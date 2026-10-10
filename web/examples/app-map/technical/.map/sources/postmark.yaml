@@ -1,0 +1,4 @@
+id: postmark
+kind: service
+title: Postmark
+what: sends the email

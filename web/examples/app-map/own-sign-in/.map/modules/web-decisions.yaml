@@ -1,0 +1,7 @@
+id: web-decisions
+title: Web decisions
+paths:
+  - src/web-decisions/**
+deps: []
+calls:
+  - github-api

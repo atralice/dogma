@@ -1,0 +1,6 @@
+id: web-shell
+title: Web shell
+paths:
+  - src/web-shell/**
+deps:
+  - web-github

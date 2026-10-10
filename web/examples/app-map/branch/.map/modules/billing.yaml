@@ -1,0 +1,8 @@
+id: billing
+title: Billing
+paths:
+  - src/billing/**
+reads:
+  - database
+calls:
+  - stripe

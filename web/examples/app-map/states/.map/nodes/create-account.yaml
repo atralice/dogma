@@ -1,0 +1,10 @@
+id: create-account
+kind: action
+title: Create account
+modules:
+  - accounts
+arcs:
+  - to: sign-up.check-email
+  - to: sign-up.email-in-use
+  - to: confirm-email
+    kind: side-effect
