@@ -88,6 +88,8 @@ const s = stylex.create({
     fontWeight: 600,
     textAlign: 'center',
   },
+  // The details icon takes the corner; the count of states moves beside it.
+  countBeside: { right: 16 },
   details: {
     position: 'absolute',
     right: -10,
@@ -325,7 +327,12 @@ export function AppMapNode({
             <DoorIcon {...door} />
           </span>
         )}
-        {selected && onDetails ? (
+        {stack && stack > 1 ? (
+          <span aria-label={`${stack} states`} {...stylex.props(s.count, selected && onDetails && s.countBeside)}>{stack}</span>
+        ) : copy && !(selected && onDetails) ? (
+          <span aria-label="a copy" title="The same node, drawn again" {...stylex.props(s.copy)}>⧉</span>
+        ) : null}
+        {selected && onDetails && (
           <button
             type="button"
             aria-label="Details"
@@ -337,11 +344,7 @@ export function AppMapNode({
           >
             i
           </button>
-        ) : stack && stack > 1 ? (
-          <span aria-label={`${stack} states`} {...stylex.props(s.count)}>{stack}</span>
-        ) : copy ? (
-          <span aria-label="a copy" title="The same node, drawn again" {...stylex.props(s.copy)}>⧉</span>
-        ) : null}
+        )}
       </div>
       <span {...stylex.props(s.labelRow)}>
         <span {...stylex.props(s.title)}>

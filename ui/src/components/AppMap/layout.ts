@@ -23,8 +23,8 @@ export interface AppMapInput {
 }
 
 const NO_ZONE = '';
-/** Room above the places of a zone for its name, and around them for its frame. */
-const ZONE_HEAD = 40;
+/** Room above the places of a zone for its name (clear of the door icons on the cards), and around them for its frame. */
+const ZONE_HEAD = 50;
 const ZONE_PAD = 20;
 
 const byTitle = (a: { title: string; id: string }, b: { title: string; id: string }) => a.title.localeCompare(b.title) || a.id.localeCompare(b.id);

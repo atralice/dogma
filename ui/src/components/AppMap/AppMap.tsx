@@ -3,6 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent a
 import { shared } from '../../lib/styles.js';
 import { sx, type StyleProps } from '../../lib/sx.js';
 import { Button } from '../Button/Button.js';
+import { colors } from '../../tokens/tokens.stylex.js';
 import { CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandPalette, matches } from '../CommandPalette/CommandPalette.js';
 import { KeyValue, type KeyValueItem } from '../KeyValue/KeyValue.js';
 import { MapCanvas } from '../Map/Map.js';
@@ -12,7 +13,7 @@ import { Text, TextLink } from '../Text/Text.js';
 import { AppMapNode } from './AppMapNode.js';
 import { arcPoints, spreadLabels } from './geometry.js';
 import { ArcLabel, MapArcs, arcWidth, pointAlong, type MapArc } from './MapArcs.js';
-import { LayersControl, MapControlBar, MapMenu, ViewSelector, ZoomSteps } from './MapControls.js';
+import { LayersControl, MapButton, MapControlBar, MapMenu, ViewSelector, ZoomSteps } from './MapControls.js';
 import { ActionDot, MapFrame, MapPointer, TechBox } from './MapPieces.js';
 import {
   CARD_W,
@@ -81,6 +82,12 @@ const stepOf = (scale: number) => (scale < 0.3 ? 0 : scale < 0.62 ? 1 : scale < 
 const COPY_W = 96;
 const MAX_SCALE = 1.6;
 const TECH_LINE = { width: 1.2, tone: 'faint', arrow: true } as const;
+/** The grid is 16px on the map; far out it doubles, so the dots never sit closer than 8px on the screen. */
+const gridSize = (scale: number) => {
+  let size = 16 * scale;
+  while (size < 8) size *= 2;
+  return size;
+};
 
 /** The second line under a card: the address, or what the place is when it has none. */
 function metaOf(n: PlacedNode): string | undefined {
@@ -95,9 +102,22 @@ const s = stylex.create({
   root: { position: 'relative', overflow: 'hidden', minHeight: 320 },
   height: (h: number | string) => ({ height: h }),
   controls: { position: 'absolute', left: 16, top: 12, right: 16, zIndex: 5 },
-  viewport: { position: 'absolute', inset: 0, overflow: 'hidden', cursor: 'grab', touchAction: 'none' },
+  // The dot grid is on the viewport, so it fills the screen and not only the box of the map. It moves with the map.
+  viewport: {
+    position: 'absolute',
+    inset: 0,
+    overflow: 'hidden',
+    cursor: 'grab',
+    touchAction: 'none',
+    backgroundColor: colors.canvas,
+    backgroundImage: `radial-gradient(${colors.gridDot} 1px, transparent 1.2px)`,
+    transitionProperty: 'background-position, background-size',
+    transitionDuration: '280ms',
+    transitionTimingFunction: 'ease',
+  },
+  grid: (x: number, y: number, size: number) => ({ backgroundPosition: `${x}px ${y}px`, backgroundSize: `${size}px ${size}px` }),
   grabbing: { cursor: 'grabbing' },
-  world: { position: 'absolute', left: 0, top: 0, transformOrigin: '0 0', transitionProperty: 'transform', transitionDuration: '280ms', transitionTimingFunction: 'ease' },
+  world: { position: 'absolute', left: 0, top: 0, transformOrigin: '0 0', backgroundColor: 'transparent', backgroundImage: 'none', transitionProperty: 'transform', transitionDuration: '280ms', transitionTimingFunction: 'ease' },
   move: (x: number, y: number, scale: number) => ({ transform: `translate(${x}px, ${y}px) scale(${scale})` }),
   instant: { transitionProperty: 'none' },
   at: (left: number, top: number) => ({ position: 'absolute', left, top }),
@@ -146,7 +166,8 @@ export function AppMap({
   const [selection, setSelection] = useState<MapSelection>({ kind: 'node', id: drawnWith(view, new Set(), first) });
   const [layers, setLayers] = useState<MapLayers & { technical: boolean }>({ ...DEFAULT_MAP_LAYERS, technical: false, ...initialLayers });
   const [role, setRole] = useState(initialRole ?? view.roles[0]?.id ?? '');
-  const [trail, setTrail] = useState<string[]>(() => [drawnWith(view, new Set(), first)]);
+  // The pointer stands on a place, never on an action: opened at an action, it starts at the start of the map.
+  const [trail, setTrail] = useState<string[]>(() => [drawnWith(view, new Set(), byId.get(first)?.kind === 'action' ? start : first)]);
   const [details, setDetails] = useState<MapSelection | null>(null);
   const [search, setSearch] = useState<string | null>(null);
   const [t, setT] = useState({ x: 0, y: 0, scale: STEP_SCALE[Math.min(3, Math.max(0, initialStep))] });
@@ -517,7 +538,8 @@ export function AppMap({
 
   /** Zoom to a step, centred on a point of the map (default: the selection, or the whole map from far). */
   const zoomTo = (n: number, at?: { x: number; y: number }) => {
-    const scale = n === 0 ? Math.max(MIN_SCALE, Math.min(STEP_SCALE[1] - 0.05, (size.w - 64) / width, (size.h - 80) / height)) : STEP_SCALE[n];
+    // Far: the whole map fits, and the scale stays under the step of the zones, so the step reads as far.
+    const scale = n === 0 ? Math.max(MIN_SCALE, Math.min(STEP_SCALE[0] + 0.08, (size.w - 64) / width, (size.h - 80) / height)) : STEP_SCALE[n];
     const c = at ?? (n === 0 ? { x: width / 2, y: height / 2 } : (centreOf(selection) ?? { x: width / 2, y: height / 2 }));
     setT({ scale, x: size.w / 2 - c.x * scale, y: size.h / 2 - c.y * scale });
   };
@@ -557,9 +579,9 @@ export function AppMap({
             onRole={setRole}
           />
           {!line && <ZoomSteps step={step} steps={STEPS} onChange={(n) => zoomTo(n)} />}
-          <Button size="sm" variant="secondary" onClick={() => setSearch('')} aria-keyshortcuts="/">
+          <MapButton shortcut="/" onClick={() => setSearch('')}>
             Search
-          </Button>
+          </MapButton>
         </MapControlBar>
       </div>
       <div
@@ -572,7 +594,7 @@ export function AppMap({
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
         data-view={mode}
-        {...stylex.props(s.viewport, dragging && s.grabbing)}
+        {...stylex.props(s.viewport, s.grid(t.x, t.y, gridSize(t.scale)), dragging && s.grabbing, (dragging || moving) && s.instant)}
       >
         <MapCanvas
           data-map-world
@@ -595,13 +617,14 @@ export function AppMap({
                 variant="surface"
                 label={b.title}
                 x={PAD - 40}
-                y={b.y - 64}
+                y={b.y - 56}
                 width={view.width - PAD * 2 + 80}
-                height={b.height + 96}
+                height={b.height + 80}
                 onSelect={() => zoomTo(1, { x: view.width / 2, y: b.y + b.height / 2 })}
               />
             ))}
           {!line &&
+            step > 0 &&
             view.zones.map((z) => (
               <MapFrame
                 key={`zone:${z.id}`}
@@ -805,6 +828,9 @@ export function AppMap({
               const screen = byId.get(id)?.screen;
               if (screen && !open.has(screen)) toggleOpen(screen);
               choose(id);
+              // From far, a place found by name comes into view at the step of the screens.
+              const b = step < 2 ? boxOf(d(id)) : undefined;
+              if (b) zoomTo(2, { x: b.x + b.w / 2, y: b.y + b.h / 2 });
             }
           }}
         >

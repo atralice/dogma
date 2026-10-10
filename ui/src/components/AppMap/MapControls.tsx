@@ -9,6 +9,7 @@ import { colors, fonts, radius, shadows, space } from '../../tokens/tokens.style
 
 const s = stylex.create({
   bar: { display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', gap: space.s2 },
+  kbd: { color: colors.inkFaint, fontFamily: fonts.mono, fontSize: 11 },
   wrap: { position: 'relative' },
   trigger: {
     display: 'inline-flex',
@@ -22,7 +23,6 @@ const s = stylex.create({
     borderStyle: 'solid',
     borderColor: colors.lineStrong,
     backgroundColor: colors.panel,
-    boxShadow: shadows.overlay,
     color: colors.ink,
     fontFamily: fonts.sans,
     fontSize: 13,
@@ -31,7 +31,7 @@ const s = stylex.create({
     cursor: 'pointer',
     whiteSpace: 'nowrap',
   },
-  chevron: { color: colors.inkFaint, fontSize: 10 },
+  chevron: { display: 'block', flexShrink: 0, color: colors.inkMuted },
   count: {
     minWidth: 18,
     height: 18,
@@ -130,7 +130,7 @@ const s = stylex.create({
     whiteSpace: 'nowrap',
   },
   roleOn: { backgroundColor: { default: colors.accent, ':hover': colors.accent }, color: colors.onAccent, fontWeight: 600 },
-  steps: { display: 'inline-flex', alignItems: 'center', gap: 2, height: 30, boxSizing: 'border-box', paddingInline: 2, borderRadius: radius.md, borderWidth: 1, borderStyle: 'solid', borderColor: colors.lineStrong, backgroundColor: colors.panel, boxShadow: shadows.overlay },
+  steps: { display: 'inline-flex', alignItems: 'center', gap: 2, height: 30, boxSizing: 'border-box', paddingInline: 2, borderRadius: radius.md, borderWidth: 1, borderStyle: 'solid', borderColor: colors.lineStrong, backgroundColor: colors.panel },
   stepButton: {
     width: 24,
     height: 24,
@@ -190,7 +190,9 @@ export function MapMenu({ trigger, label, sections, value, onChange, align = 'le
     <div ref={ref} {...sx([s.wrap, xstyle], className, style)}>
       <button type="button" aria-label={label} aria-haspopup="menu" aria-expanded={open} aria-controls={id} onClick={() => setOpen(!open)} {...stylex.props(s.trigger, shared.focusRing)}>
         {trigger}
-        <span aria-hidden {...stylex.props(s.chevron)}>▾</span>
+        <svg aria-hidden width="8" height="5" viewBox="0 0 8 5" {...stylex.props(s.chevron)}>
+          <path d="M1 1l3 3 3-3" fill="none" stroke="currentColor" strokeWidth="1.4" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
       </button>
       {open && (
         <div id={id} role="menu" aria-label={label} {...stylex.props(s.panel, align === 'right' && s.panelRight)}>
@@ -327,6 +329,16 @@ export function ZoomSteps({ step, steps, onChange, xstyle, className, style }: Z
       <span aria-live="polite" {...stylex.props(s.stepName)}>{steps[step]}</span>
       <button type="button" aria-label="Zoom in" disabled={close} onClick={() => onChange(step + 1)} {...stylex.props(s.stepButton, close && s.disabled, shared.focusRing)}>+</button>
     </div>
+  );
+}
+
+/** A plain floating button in the look of the other controls, such as Search. `shortcut` shows its key. */
+export function MapButton({ children, shortcut, onClick, xstyle, className, style }: StyleProps & { children: ReactNode; shortcut?: string; onClick: () => void }) {
+  return (
+    <button type="button" aria-keyshortcuts={shortcut} onClick={onClick} {...sx([s.trigger, shared.focusRing, xstyle], className, style)}>
+      {children}
+      {shortcut && <kbd aria-hidden {...stylex.props(s.kbd)}>{shortcut}</kbd>}
+    </button>
   );
 }
 

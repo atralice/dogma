@@ -154,28 +154,43 @@ export interface AppMapView {
   surfaces: Array<{ id: string; title: string }>;
 }
 
-/** Positions of a flow drawn as a line: its steps in order, left to right. Places that are not steps are not drawn. */
+/** Room on a flow line between two cards, and before each action dot: the name of the arc into a dot sits there. */
+const FLOW_GAP = 180;
+const FLOW_DOT_ROOM = 200;
+
+/**
+ * Positions of a flow drawn as a line: its steps in order, left to right. Places that are not steps are not drawn.
+ * A place shows one time, at its first step (brief, Surfaces and zones): a flow that comes back to it draws the arc back.
+ */
 export function flowLayout(view: AppMapView, flowId: string): { boxes: Record<string, Box>; width: number; height: number } | null {
   const flow = view.flows.find(f => f.id === flowId);
   if (!flow) return null;
   const boxes: Record<string, Box> = {};
   const y = PAD + 40;
-  flow.steps.forEach((id, i) => {
-    const n = view.nodes.find(x => x.id === id);
-    const x = PAD + i * (CARD_W + 180);
+  const steps = [...new Set(flow.steps)];
+  // The action dots on the heaviest way between two steps: each one gets room for the name of the arc into it.
+  const via = (seg: AppMapFlowSegment) =>
+    (seg.arcs ?? []).slice(0, -1).map(id => view.arcs.find(a => a.id === id)?.to).filter((x): x is string => !!x && !steps.includes(x));
+  let x = PAD;
+  steps.forEach((id, i) => {
+    if (i > 0) {
+      const seg = flow.segments.find(sg => sg.from === steps[i - 1] && sg.to === id);
+      const dots = seg ? via(seg).length : 0;
+      x += CARD_W + (dots ? dots * FLOW_DOT_ROOM + 120 : FLOW_GAP);
+    }
+    const n = view.nodes.find(nd => nd.id === id);
     boxes[id] = n?.kind === 'action' ? { x: x + CARD_W / 2, y: y + CARD_H / 2, w: 0, h: 0, shape: 'dot' } : { x, y, w: CARD_W, h: CARD_H, shape: 'card' };
   });
-  // The action dots on the heaviest way between two steps sit between them.
   for (const seg of flow.segments) {
-    const via = (seg.arcs ?? []).slice(0, -1).map(id => view.arcs.find(a => a.id === id)?.to).filter((x): x is string => !!x && !(x in boxes));
     const a = boxes[seg.from], b = boxes[seg.to];
-    via.forEach((id, k) => {
-      const t = (k + 1) / (via.length + 1);
-      const ax = a.shape === 'dot' ? a.x : a.x + a.w, bx = b.shape === 'dot' ? b.x : b.x;
-      boxes[id] = { x: ax + (bx - ax) * t, y: y + CARD_H / 2, w: 0, h: 0, shape: 'dot' };
+    const ax = a.shape === 'dot' ? a.x : a.x + a.w;
+    via(seg).forEach((id, k, all) => {
+      if (id in boxes) return;
+      // Forward: after the room for the name. Back (the flow returns to a place): spread under the line.
+      boxes[id] = b.x > ax ? { x: ax + (k + 1) * FLOW_DOT_ROOM, y: y + CARD_H / 2, w: 0, h: 0, shape: 'dot' } : { x: b.x + b.w + ((ax - b.x - b.w) * (k + 1)) / (all.length + 1), y: y + CARD_H + LABEL_H + 40, w: 0, h: 0, shape: 'dot' };
     });
   }
-  return { boxes, width: PAD * 2 + Math.max(1, flow.steps.length) * (CARD_W + 180), height: y + CARD_H + LABEL_H + PAD };
+  return { boxes, width: x + CARD_W + PAD, height: y + CARD_H + LABEL_H + PAD + 60 };
 }
 
 /** The layers show or hide one kind of thing, whatever the view (brief, Navigation). The technical layer comes with the details. */
@@ -308,6 +323,8 @@ export interface TechItem {
 }
 
 export const TECH_W = 196;
+/** Room on the left of a technical lane for its name. */
+const LANE_NAME_W = 170;
 const TECH_H = 46;
 
 /** Every module, source, link and technical arc of `ids`, once each. */
@@ -370,11 +387,14 @@ export function techLayout(view: AppMapView, side: AppMapTechSide, boxOf: (id: s
   lane(server, 'module', yServer);
   lane(data, 'source', yData);
   lane(services, 'source', yData);
-  // Data on the left of the lane, third parties on the right: one lane each would cross more lines.
+  // Data on the left of the lane, third parties on the right: one lane each would cross more lines. A lane runs under
+  // all that is lit and all its boxes, with room on the left for its name, so the name covers no box and no line.
+  const xs = [...places.flatMap(b => [b.x, b.x + b.w]), ...items.flatMap(i => [i.x, i.x + TECH_W])];
+  const laneX = Math.min(...xs) - LANE_NAME_W, laneW = Math.max(...xs) + 40 - laneX;
   const lanes = [
-    client.length && { label: 'Client', y: yClient - 22, x: left, w: width },
-    server.length && { label: 'Server', y: yServer - 22, x: left, w: width },
-    (data.length || services.length) && { label: data.length && services.length ? 'Data · third parties' : data.length ? 'Data' : 'Third parties', y: yData - 22, x: left, w: width },
+    client.length && { label: 'Client', y: yClient - 22, x: laneX, w: laneW },
+    server.length && { label: 'Server', y: yServer - 22, x: laneX, w: laneW },
+    (data.length || services.length) && { label: data.length && services.length ? 'Data · third parties' : data.length ? 'Data' : 'Third parties', y: yData - 22, x: laneX, w: laneW },
   ].filter((l): l is { label: string; y: number; x: number; w: number } => !!l);
   return { items, lanes };
 }
