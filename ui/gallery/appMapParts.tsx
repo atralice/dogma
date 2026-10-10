@@ -2,7 +2,10 @@ import * as stylex from '@stylexjs/stylex';
 import { useState, type ReactNode } from 'react';
 import {
   ActionDot,
+  AppBar,
+  AppBarSpacer,
   AppMap,
+  Breadcrumb,
   AppMapNode,
   ArcLabel,
   Checkbox,
@@ -10,6 +13,7 @@ import {
   MapControlBar,
   TextLink,
   ViewSelector,
+  Wordmark,
   ZoomSteps,
   DoorIcon,
   MapArcs,
@@ -488,51 +492,101 @@ const EXAMPLE_PAGES: ExampleDef[] = [
 
 const slugOf = (e: ExampleDef) => e.title.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
 
-/** One example on its own page: only the map, on the whole screen, with the address and the shortcuts of the Map page. */
-export function AppMapExample({ slug }: { slug: string }) {
-  const example = EXAMPLE_PAGES.find((e) => slugOf(e) === slug);
-  if (!example) return <Text tone="muted">No example "{slug}".</Text>;
-  const { id, title, note: _note, tryIt: _tryIt, ...props } = example;
+/** The address of the app map page, or of one example on it. It keeps the light theme. */
+export const appMapHref = (theme: 'dark' | 'light', example?: string) => {
+  const p = new URLSearchParams({ page: 'app-map' });
+  if (example) p.set('example', example);
+  if (theme === 'light') p.set('theme', 'light');
+  return `?${p}`;
+};
+
+const e = stylex.create({
+  page: { display: 'grid', gridTemplateRows: 'auto auto minmax(0, 1fr)', height: '100vh' },
+  strip: {
+    display: 'flex',
+    flexWrap: 'wrap',
+    alignItems: 'baseline',
+    columnGap: space.s4,
+    rowGap: 2,
+    paddingBlock: space.s2,
+    paddingInline: space.s4,
+    borderBottomWidth: 1,
+    borderBottomStyle: 'solid',
+    borderBottomColor: colors.line,
+  },
+  main: { minHeight: 0 },
+  pick: { width: 'auto', flexGrow: 0, flexShrink: 0 },
+});
+
+/**
+ * One example on its own page: the gallery bar, one line about the example, and the whole map under them, with the
+ * address and the shortcuts of the Map page.
+ */
+export function AppMapExample({ slug, home, theme, actions }: { slug: string; home: string; theme: 'dark' | 'light'; actions?: ReactNode }) {
+  const example = EXAMPLE_PAGES.find((x) => slugOf(x) === slug);
   const q = new URLSearchParams(location.search);
+  const title = example?.title ?? `No example "${slug}"`;
   return (
-    <main>
-      <h1 {...stylex.props(shared.visuallyHidden)}>{title}</h1>
-      <AppMap
-        view={EXAMPLES[id]}
-        label={`Example: ${title}`}
-        height="100vh"
-        syncUrl
-        shortcuts
-        {...props}
-        initialSelected={q.get('node') ?? props.initialSelected}
-        initialView={q.get('view') ?? props.initialView}
-      />
-    </main>
+    <div {...stylex.props(e.page)}>
+      <AppBar>
+        <Wordmark />
+        <Breadcrumb items={[{ label: 'Components', href: home }, { label: 'App map', href: appMapHref(theme) }]} />
+        <Select
+          aria-label="Example"
+          xstyle={e.pick}
+          value={slug}
+          onChange={(ev) => location.assign(appMapHref(theme, ev.target.value))}
+          options={EXAMPLE_PAGES.map((x) => ({ value: slugOf(x), label: x.title }))}
+        />
+        <AppBarSpacer />
+        {actions}
+      </AppBar>
+      <div {...stylex.props(e.strip)}>
+        <Text variant="small" tone="muted" as="span">
+          {example?.note}
+        </Text>
+        {example?.tryIt.map((t) => (
+          <Text key={t} variant="small" tone="faint" as="span">
+            · {t}
+          </Text>
+        ))}
+      </div>
+      <main {...stylex.props(e.main)}>
+        <h1 {...stylex.props(shared.visuallyHidden)}>{title}</h1>
+        {example && (
+          <AppMap
+            view={EXAMPLES[example.id]}
+            label={`Example: ${title}`}
+            height="100%"
+            syncUrl
+            shortcuts
+            {...omit(example)}
+            initialSelected={q.get('node') ?? example.initialSelected}
+            initialView={q.get('view') ?? example.initialView}
+          />
+        )}
+      </main>
+    </div>
   );
+}
+
+/** The props of the map in an example: all but what the page shows about it. */
+function omit({ id: _id, title: _title, note: _note, tryIt: _tryIt, ...props }: ExampleDef) {
+  return props;
 }
 
 const x = stylex.create({
   page: { display: 'flex', flexDirection: 'column', gap: space.s8 },
   intro: { display: 'flex', flexDirection: 'column', gap: space.s2, maxWidth: 760 },
-  links: { display: 'flex', gap: space.s4 },
   group: { display: 'flex', flexDirection: 'column', gap: space.s4 },
   try: { margin: 0, paddingLeft: space.s4, display: 'flex', flexDirection: 'column', gap: 2 },
 });
 
 /** The app map page of the gallery: the smallest parts, then a link to the page of each example. */
-export function AppMapPage({ home, theme }: { home: string; theme: 'dark' | 'light' }) {
-  const href = (q: Record<string, string>) => {
-    const p = new URLSearchParams({ page: 'app-map', ...q });
-    if (theme === 'light' && !('theme' in q)) p.set('theme', 'light');
-    return `?${p}`;
-  };
+export function AppMapPage({ theme }: { theme: 'dark' | 'light' }) {
   return (
     <div {...stylex.props(x.page)}>
       <div {...stylex.props(x.intro)}>
-        <div {...stylex.props(x.links)}>
-          <TextLink href={home}>← All components</TextLink>
-          <TextLink href={theme === 'light' ? href({}) : href({ theme: 'light' })}>{theme === 'light' ? 'Dark theme' : 'Light theme'}</TextLink>
-        </div>
         <Text as="h1" variant="display">
           The app map, part by part
         </Text>
@@ -567,7 +621,7 @@ export function AppMapPage({ home, theme }: { home: string; theme: 'dark' | 'lig
           {EXAMPLE_PAGES.map((e) => (
             <section key={slugOf(e)} aria-label={e.title} {...stylex.props(g.card)}>
               <Text as="h3" variant="heading" xstyle={g.heading}>
-                <TextLink href={href({ example: slugOf(e) })}>{e.title} →</TextLink>
+                <TextLink href={appMapHref(theme, slugOf(e))}>{e.title} →</TextLink>
               </Text>
               <Text variant="small" tone="muted">
                 {e.note}

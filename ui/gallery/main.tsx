@@ -338,17 +338,25 @@ function Gallery() {
       {theme === 'dark' ? 'light' : 'dark'} theme
     </Button>
   );
-  // The app map pages have nothing else on them: the parts page, and one page for each example map.
+  // The app map pages: the parts page, and one page for each example, where the map fills the screen under the bar.
   if (page === 'app-map') {
     const example = new URLSearchParams(location.search).get('example');
     return (
       <ThemeRoot theme={theme} xstyle={g.page}>
         {example ? (
-          <AppMapExample slug={example} />
+          <AppMapExample slug={example} home={pageHref(null, theme)} theme={theme} actions={themeButton} />
         ) : (
-          <main {...stylex.props(g.main)}>
-            <AppMapPage home={pageHref(null, theme)} theme={theme} />
-          </main>
+          <>
+            <AppBar>
+              <Wordmark />
+              <Breadcrumb items={[{ label: 'Components', href: pageHref(null, theme) }, { label: 'App map' }]} />
+              <AppBarSpacer />
+              {themeButton}
+            </AppBar>
+            <main {...stylex.props(g.main)}>
+              <AppMapPage theme={theme} />
+            </main>
+          </>
         )}
       </ThemeRoot>
     );
