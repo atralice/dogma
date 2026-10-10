@@ -301,13 +301,16 @@ export default function AppMapView({ owner, repo, view, initialSelected, initial
     setTrail((tr) => tr.slice(0, -1));
     setSelection({ kind: 'node', id: prev });
   };
-  const toggleOpen = (id: string) =>
+  const toggleOpen = (id: string) => {
+    // At the closest step the selected screen is open because of the zoom: closing it is a step out.
+    if (step === 3 && selection.kind === 'node' && selection.id === id && !openSet.has(id)) return zoomTo(2);
     setOpen((o) => {
       const next = new Set(o);
       if (next.has(id)) next.delete(id);
       else next.add(id);
       return next;
     });
+  };
   /** Double-click: a dot or a stack opens in place; a place with no group opens its details. */
   const openNode = (n: PlacedNode) => (n.kind === 'action' || n.states.length ? toggleOpen(n.id) : setDetails({ kind: 'node', id: n.id }));
   const locked = (a: GraphArc) => a.lock.length > 0 && !a.lock.includes(role);

@@ -100,7 +100,7 @@ test('Map: a double-click opens a stack of states, or an action with its modules
   await open('map/?node=sign-in');
   assert.equal(await node('sign-in.invite').count(), 0, 'the stack is closed');
   await page.getByRole('button', { name: /^Screen Sign in/ }).dblclick();
-  await node('sign-in.invite').waitFor(); // closest: the states of the selected screen
+  await node('sign-in.invite').waitFor();
   assert.ok(await page.getByText('Sign in · 5 states').isVisible());
   await shot('app-map-6-stack');
   await page.getByRole('button', { name: /^Screen Sign in/ }).dblclick();
@@ -158,6 +158,9 @@ test('Map: zoom has four steps; far shows the surfaces and their main doors, clo
   await zoom.getByRole('button', { name: 'Zoom in' }).click();
   assert.ok(await zoom.innerText().then((t) => t.includes('Inside a screen')));
   await node('sign-in.invite').waitFor(); // closest: the states of the selected screen
+  await page.getByRole('button', { name: /^Screen Sign in/ }).dblclick();
+  assert.ok(await zoom.innerText().then((t) => t.includes('Screens')), 'a double-click on the open screen steps out');
+  assert.equal(await node('sign-in.invite').count(), 0);
 });
 
 test('Map: a zone lights its places, with a copy of each place in no zone that leads in or out', async () => {
