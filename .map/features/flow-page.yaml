@@ -7,6 +7,6 @@ entry:
   - 'web/src/app/r/[owner]/[repo]/fl'
   - 'web/src/app/r/[owner]/[repo]/GroupView.tsx'
   - web/src/lib/flows.ts
-modules: [web, core]
+modules: [web-map-pages, core]
 tests: [web/e2e/flows-and-roles.test.ts]
 owners: [antonio]

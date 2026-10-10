@@ -6,6 +6,6 @@ reach: Select a repository, open a feature, then use Next step.
 entry:
   - 'web/src/app/r/[owner]/[repo]/f/[feature]/FeatureActions.tsx'
   - web/src/lib/feature-actions.ts
-modules: [web]
+modules: [web-map-pages]
 tests: [web/e2e/feature-actions.test.ts]
 owners: [antonio]

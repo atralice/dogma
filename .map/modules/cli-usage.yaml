@@ -1,0 +1,4 @@
+id: cli-usage
+title: CLI usage events
+paths: [cli/src/usage.ts]
+deps: [cli]

@@ -1,0 +1,6 @@
+id: propose-decision
+kind: action
+title: Propose a decision
+entry: [cli/src/propose.ts]
+feature: mcp-server
+modules: [cli, core]

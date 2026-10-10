@@ -1,0 +1,7 @@
+id: import-names
+kind: action
+title: Import names
+what: "Reads the names of GitHub Actions secrets and variables, never their values."
+entry: [web/src/lib/names-actions.ts]
+feature: control-page
+modules: [web-control, web-db]

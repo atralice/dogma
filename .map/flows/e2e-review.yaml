@@ -3,8 +3,8 @@ title: E2E review
 what: A developer finds which parts of the app e2e tests check, and the critical parts with none.
 reach: Select a repository, then select Map.
 steps:
-  - feature: map-page
-  - feature: control-page
-  - feature: e2e-dashboard
+  - node: map
+  - node: control
+  - node: e2e-dashboard
 tests: [web/e2e/map-and-control.test.ts]
 owners: [antonio]

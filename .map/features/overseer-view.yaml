@@ -10,7 +10,7 @@ entry:
   - 'web/src/lib/control-requests.ts'
   - 'web/src/lib/control-requests-service.ts'
   - 'web/src/lib/control-actions.ts'
-modules: [web]
+modules: [web-auth, web-db, web-control, web-overseer]
 tests: [web/e2e/overseer.test.ts]
 audiences: [stakeholder, developer]
 owners: [antonio]

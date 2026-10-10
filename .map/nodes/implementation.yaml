@@ -1,0 +1,17 @@
+id: implementation
+kind: screen
+surface: mission-control
+zone: map
+title: Implementation
+entry: ["web/src/app/r/[owner]/[repo]/implementation"]
+modules: [web-map-pages]
+door: { address: "/r/:owner/:repo/implementation", action: open-repo }
+arcs:
+  - { name: "<module>", to: module, control: row }
+  - { name: All repositories, to: repositories, control: faint-link, menu: true }
+  - { name: Product, to: product, control: plain, menu: true }
+  - { name: Map, to: map, control: plain, menu: true }
+  - { name: Decisions, to: decisions, control: plain, menu: true }
+  - { name: Tickets, to: tickets, control: plain, menu: true }
+  - { name: Control, to: control, control: plain, menu: true }
+  - { name: Measure, to: measure, control: plain, menu: true }

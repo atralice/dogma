@@ -94,7 +94,7 @@ test('db - rebuild drill: PR metrics come back the same; sessions, read state, c
   const DERIVED = ['pull_requests', 'pr_subjects', 'commits', 'commit_subjects', 'reviews'];
   const derived = async () => Object.fromEntries(await Promise.all(DERIVED.map(async (t) => [t, (await snapshot(db, t)).map(({ repo_id, ...r }) => r)])));
   const before = { metrics: await pullMetrics(db, id), derived: await derived() };
-  assert.deepEqual(before.derived.pr_subjects.filter((r: any) => r.pr === 1).map((r: any) => r.subject), ['feature:database', 'module:web', 'surface:mission-control']);
+  assert.deepEqual(before.derived.pr_subjects.filter((r: any) => r.pr === 1).map((r: any) => r.subject), ['feature:database', 'module:web-db', 'surface:mission-control']);
   assert.deepEqual(before.derived.commit_subjects, [{ sha: 'c2', subject: 'module:docs' }]);
   assert.deepEqual(before.metrics, {
     merged: 2,

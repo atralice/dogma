@@ -1,0 +1,5 @@
+id: web-decisions
+title: Web decisions
+paths: ["web/src/app/r/*/*/decisions/**", "web/src/app/r/*/*/BranchAnswer.tsx", "web/src/app/r/*/*/DecisionItem.tsx", web/src/lib/answers.ts, web/src/lib/answer-actions.ts, web/src/lib/branch-inbox.ts]
+deps: [core, ui, web-github]
+calls: [github-api]

@@ -1,0 +1,35 @@
+id: map
+kind: screen
+surface: mission-control
+zone: map
+title: Map
+entry: ["web/src/app/r/[owner]/[repo]/map"]
+feature: map-page
+door: { address: "/r/:owner/:repo/map", action: open-repo }
+arcs:
+  - { name: E2E tests →, to: e2e-dashboard, control: link }
+  - { name: Open feature page →, to: feature, control: link }
+  - { name: Open surface page →, to: surface, control: link }
+  - { name: Open module page →, to: module, control: link }
+  - { name: Open flow page →, to: flow-page, control: link }
+  - { name: Open role page →, to: role, control: link }
+  - { name: Edit, to: map.editing, control: plain }
+  - { name: Add, to: map.changes, control: button, inputs: [The change] }
+  - { name: All repositories, to: repositories, control: faint-link, menu: true }
+  - { name: Product, to: product, control: plain, menu: true }
+  - { name: Implementation, to: implementation, control: plain, menu: true }
+  - { name: Decisions, to: decisions, control: plain, menu: true }
+  - { name: Tickets, to: tickets, control: plain, menu: true }
+  - { name: Control, to: control, control: plain, menu: true }
+  - { name: Measure, to: measure, control: plain, menu: true }
+states:
+  - id: editing
+    title: Edit
+    arcs:
+      - { name: Add to changes, to: map.changes, control: cta, inputs: [Title, What, Reach, Surface, Appears in, Seen by, Control] }
+      - { name: Cancel, to: map, control: plain }
+  - id: changes
+    title: Changes
+    arcs:
+      - { name: Open in Claude Code, to: claude-code, control: cta }
+      - { name: Open in Claude desktop, to: claude-desktop, control: button }

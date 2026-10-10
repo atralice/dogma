@@ -1,0 +1,9 @@
+id: accept-invite
+kind: action
+title: Accept the invitation
+entry: [web/src/lib/invites.ts]
+feature: sign-in
+modules: [web-auth]
+arcs:
+  - { to: overseer }
+  - { to: sign-in.bad-invite }

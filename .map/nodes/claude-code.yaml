@@ -1,0 +1,5 @@
+id: claude-code
+kind: third-party
+title: Claude Code
+what: A deep link opens the prompt in Claude Code. The developer presses Enter to run it.
+owner: Anthropic

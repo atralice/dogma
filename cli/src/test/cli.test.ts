@@ -91,6 +91,9 @@ title: Old export
 what: A CSV export that is being removed.
 deprecated: true
 `,
+  '.map/nodes/roster.yaml': 'id: roster\nkind: screen\nsurface: trainer\ntitle: Roster\nfeature: roster\n',
+  '.map/nodes/payments.yaml': 'id: payments\nkind: screen\nsurface: trainer\ntitle: Payments\nfeature: payments\n',
+  '.map/nodes/old-export.yaml': 'id: old-export\nkind: screen\nsurface: trainer\ntitle: Old export\nfeature: old-export\n',
   '.map/modules/billing.yaml': `id: billing
 title: Billing library
 paths: [src/lib/billing/**]
@@ -351,39 +354,40 @@ test('validate - apps and audiences must be declared in appmap.yaml', async () =
   assert.ok(has(result.errors, 'trainer.yaml [audiences]: unknown audience "Trainer"'));
 });
 
-test('validate - flows: a valid flow passes; steps must name present features in order', async () => {
-  const ok = await validate(variant({ '.map/flows/first-week.yaml': 'id: first-week\ntitle: First week\nwhat: A trainer adds an athlete and gets paid.\nsteps:\n  - feature: roster\n  - { feature: payments, optional: true }\nowners: [antonio]\n' }));
+test('validate - flows: a valid flow passes; steps name nodes in order (D-42)', async () => {
+  const ok = await validate(variant({ '.map/flows/first-week.yaml': 'id: first-week\ntitle: First week\nwhat: A trainer adds an athlete and gets paid.\nsteps:\n  - node: roster\n  - { node: payments, optional: true }\nowners: [antonio]\n' }));
   assert.deepEqual(ok.errors, []);
   const bad = await validate(
     variant({
-      '.map/flows/first-week.yaml': 'id: week-one\ntitle: First week\nsteps:\n  - feature: roster\n  - feature: nope\n  - roster\n  - { feature: old-export, optional: maybe }\n  - feature: roster\nowners: [ghost]\ntests: [e2e/x.spec.ts]\n',
+      '.map/flows/first-week.yaml': 'id: week-one\ntitle: First week\nsteps:\n  - node: roster\n  - node: nope\n  - roster\n  - { node: old-export, optional: maybe }\n  - node: roster\n  - feature: roster\nowners: [ghost]\ntests: [e2e/x.spec.ts]\n',
       '.map/flows/empty.yaml': 'id: empty\ntitle: Empty\nwhat: Nothing yet.\nsteps: []\n',
     })
   );
   assert.ok(has(bad.errors, 'flows/first-week.yaml: id "week-one" does not match filename "first-week"'));
   assert.ok(has(bad.errors, 'flows/first-week.yaml [what]: missing required field'));
-  assert.ok(has(bad.errors, 'flows/first-week.yaml [steps[1].feature]: unknown feature "nope"'));
+  assert.ok(has(bad.errors, 'flows/first-week.yaml [steps[1].node]: unknown node "nope"'));
   assert.ok(has(bad.errors, 'flows/first-week.yaml [steps[2]]: expected { node: <id> }'));
   assert.ok(has(bad.errors, 'flows/first-week.yaml [steps[3].optional]: expected true or false'));
   assert.ok(has(bad.errors, 'flows/first-week.yaml [owners[0]]: unknown person "ghost"'));
   assert.ok(has(bad.errors, 'flows/empty.yaml [steps]: missing'));
-  assert.ok(has(bad.warnings, 'flows/first-week.yaml [steps[3].feature]: feature "old-export" is deprecated'));
-  assert.ok(has(bad.warnings, 'flows/first-week.yaml [steps[4].feature]: feature "roster" is already a step'));
+  assert.ok(has(bad.warnings, 'flows/first-week.yaml [steps[3].node]: the feature of node "old-export" is deprecated'));
+  assert.ok(has(bad.warnings, 'flows/first-week.yaml [steps[4].node]: node "roster" is already a step'));
+  assert.ok(has(bad.errors, 'flows/first-week.yaml [steps[5].feature]: a step names a node of the app map (D-42)'));
   assert.ok(has(bad.errors, 'flows/first-week.yaml [tests]: "e2e/x.spec.ts" does not exist (drift'));
   // A map that does not load reports its own error, not one "unknown feature" per step.
   const broken = await validate(repo({ '.map/appmap.yaml': 'schema_version: 3\nname: old\n', '.map/flows/f.yaml': 'id: f\ntitle: F\nwhat: x\nsteps: [{ feature: a }]\n' }));
   assert.equal(broken.errors.length, 1);
   assert.ok(has(broken.errors, 'schema v3 map'));
-  const secret = await validate(variant({ '.map/flows/s.yaml': 'id: s\ntitle: S\nwhat: x\nreach: ghp_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\nsteps: [{ feature: roster }]\n' }));
+  const secret = await validate(variant({ '.map/flows/s.yaml': 'id: s\ntitle: S\nwhat: x\nreach: ghp_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\nsteps: [{ node: roster }]\n' }));
   assert.ok(has(secret.errors, 'flows/s.yaml [reach]: looks like'));
   // Core loads flows like the other kinds: a flow file that does not parse is a load error.
   const unparsable = await validate(variant({ '.map/flows/x.yaml': 'id: [' }));
   assert.ok(has(unparsable.errors, 'flows/x.yaml:'));
-  const dup = await validate(variant({ '.map/flows/a.yaml': 'id: a\ntitle: A\nwhat: x\nsteps: [{ feature: roster }]\n', '.map/flows/b.yaml': 'id: a\ntitle: B\nwhat: x\nsteps: [{ feature: roster }]\n' }));
+  const dup = await validate(variant({ '.map/flows/a.yaml': 'id: a\ntitle: A\nwhat: x\nsteps: [{ node: roster }]\n', '.map/flows/b.yaml': 'id: a\ntitle: B\nwhat: x\nsteps: [{ node: roster }]\n' }));
   assert.ok(has(dup.errors, 'flows/b.yaml [id]: duplicate id "a"'));
 });
 
-const FIRST_WEEK = { '.map/flows/first-week.yaml': 'id: first-week\ntitle: First week\nwhat: A trainer adds an athlete and gets paid.\nreach: Sign in as a trainer.\nsteps:\n  - feature: roster\n  - { feature: payments, optional: true }\n  - feature: old-export\nowners: [antonio]\n' };
+const FIRST_WEEK = { '.map/flows/first-week.yaml': 'id: first-week\ntitle: First week\nwhat: A trainer adds an athlete and gets paid.\nreach: Sign in as a trainer.\nsteps:\n  - node: roster\n  - { node: payments, optional: true }\n  - node: old-export\nowners: [antonio]\n' };
 
 test('pack - flows: a feature lists its flows; flow:<id> packs its steps; the index lists flows', async () => {
   const root = variant(FIRST_WEEK);
@@ -417,7 +421,7 @@ test('pack - flows: a feature lists its flows; flow:<id> packs its steps; the in
 
 test('flows - e2e tests: a flow lists tests that must exist; each feature in the flow counts as covered (D-25)', async () => {
   // roster has no tests of its own. The flow's test walks roster and payments.
-  const flow = 'id: first-week\ntitle: First week\nwhat: A trainer adds an athlete and gets paid.\nreach: Sign in as a trainer.\nsteps:\n  - feature: roster\n  - { feature: payments, optional: true }\ntests: [e2e/first-week.spec.ts]\n';
+  const flow = 'id: first-week\ntitle: First week\nwhat: A trainer adds an athlete and gets paid.\nreach: Sign in as a trainer.\nsteps:\n  - node: roster\n  - { node: payments, optional: true }\ntests: [e2e/first-week.spec.ts]\n';
   const missing = await validate(variant({ '.map/flows/first-week.yaml': flow }));
   assert.ok(has(missing.errors, 'flows/first-week.yaml [tests]: "e2e/first-week.spec.ts" does not exist (drift'));
   const glob = await validate(variant({ '.map/flows/first-week.yaml': flow.replace('e2e/first-week.spec.ts', 'e2e/*.spec.ts') }));

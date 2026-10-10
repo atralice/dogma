@@ -86,7 +86,7 @@ A path a user follows to complete a goal, for example onboarding. A flow is an o
 |---|---|---|
 | `id`, `title`, `what` | yes | |
 | `reach` | no | How a user starts the flow. |
-| `steps` | yes | `[{node, optional?}]`, in the order a user meets them. Each `node` is a node id, or `<screen>.<state>`, and must exist. `optional: true` marks a step a user can skip. A v4 step names a `feature`: that is a warning in v5. |
+| `steps` | yes | `[{node, optional?}]`, in the order a user meets them. Each `node` is a node id, or `<screen>.<state>`, and must exist. `optional: true` marks a step a user can skip. A v4 step names a `feature`: in v5 that is an error. |
 | `tests` | no | Repo-relative e2e test files that walk the flow, not globs. Each must exist, or it is drift. They check each feature in the flow, so each step counts as covered (D-25). A feature can also list its own tests. |
 | `owners` | no | Person ids. |
 | `deprecated` | no | `true` hides it from views. |

@@ -11,6 +11,6 @@ entry:
   - 'web/src/lib/db/local-checks.ts'
   - 'web/src/app/r/[owner]/[repo]/HandToAgent.tsx'
   - 'web/src/app/r/[owner]/[repo]/control/ConnectPanel.tsx'
-modules: [cli, web]
+modules: [cli-connect, web-db, web-shell, web-control]
 audiences: [developer]
 owners: [antonio]

@@ -1,0 +1,21 @@
+id: sign-in
+kind: screen
+surface: mission-control
+zone: account
+title: Sign in
+entry: [web/src/app/auth/signin]
+feature: sign-in
+door: { address: /auth/signin, main: true }
+arcs:
+  - { name: Sign in with GitHub, to: github-oauth, control: cta }
+states:
+  - id: preview
+    title: Preview deploy
+    arcs:
+      - { name: Sign in with GitHub, to: preview-handoff, control: cta }
+  - id: invite
+    title: The developer invited you
+    arcs:
+      - { name: Accept the invitation and sign in, to: accept-invite, control: cta }
+  - { id: bad-invite, title: This invitation link does not work, error: true }
+  - { id: session-ended, title: Your sign-in ended, error: true }

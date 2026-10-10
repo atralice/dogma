@@ -6,6 +6,6 @@ reach: Select a repository, select Map, then roles. Select a role, then Open rol
 entry:
   - 'web/src/app/r/[owner]/[repo]/ro'
   - 'web/src/app/r/[owner]/[repo]/GroupView.tsx'
-modules: [web, core]
+modules: [web-map-pages, core]
 tests: [web/e2e/flows-and-roles.test.ts]
 owners: [antonio]

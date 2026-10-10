@@ -5213,8 +5213,9 @@ function nodeFeatures(map2) {
 }
 function flowNodes(map2, flow) {
   const ids = /* @__PURE__ */ new Set();
+  const deprecated = new Set(map2.features.filter((f) => f.data.deprecated).map((f) => f.data.id));
   for (const { data: n } of map2.nodes ?? []) {
-    if (!n || typeof n.id !== "string")
+    if (!n || typeof n.id !== "string" || typeof n.feature === "string" && deprecated.has(n.feature))
       continue;
     ids.add(n.id);
     for (const st of Array.isArray(n.states) ? n.states : [])
@@ -5997,6 +5998,9 @@ function validate(map2, options = {}) {
           const id2 = s.node;
           if (!nodeKinds.has(id2))
             err(file, `${field}.node`, `unknown node "${id2}" (a node id, or <screen>.<state>)`);
+          const feature2 = featuresById.get(appNodes.find((n) => n.data.id === id2.split(".")[0])?.data.feature ?? "");
+          if (feature2?.deprecated && flow.deprecated !== true)
+            warn(file, `${field}.node`, `the feature of node "${id2}" is deprecated: remove the step`);
           if (seen.has(id2))
             warn(file, `${field}.node`, `node "${id2}" is already a step of this flow`);
           seen.add(id2);
@@ -6004,7 +6008,8 @@ function validate(map2, options = {}) {
         }
         if (!isText(s.feature))
           return err(file, `${field}.node`, "missing: a step names a node of the app map (D-42)");
-        warn(file, `${field}.feature`, "a step names a node of the app map (D-42): replace the feature with the node of the step");
+        if (config.schema_version !== PREVIOUS_SCHEMA_VERSION)
+          err(file, `${field}.feature`, "a step names a node of the app map (D-42): replace the feature with the node of the step");
         const id = s.feature;
         const feature = featuresById.get(id);
         if (!feature)

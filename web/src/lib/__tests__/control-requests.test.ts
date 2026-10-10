@@ -29,7 +29,7 @@ async function agosMap(): Promise<AppMap> {
 test('control requests - her edits are checked against the map: plain titles, no off-limits, no duplicates', async () => {
   const map = await agosMap();
   const ok = checkControlEdits(map, [
-    { type: 'mark', key: 'module:web', title: 'made up', from: null, decides: 'stakeholder' },
+    { type: 'mark', key: 'module:web-shell', title: 'made up', from: null, decides: 'stakeholder' },
     { type: 'mark', key: 'module:core', title: 'x', from: 'stakeholder', decides: 'developer' },
     { type: 'mark', key: 'feature:sign-in', title: 'x', from: 'developer', decides: null },
     { type: 'mark', key: 'feature:map-pack', title: 'x', from: null, decides: 'developer' },
@@ -37,7 +37,7 @@ test('control requests - her edits are checked against the map: plain titles, no
   ]);
   assert.ok('edits' in ok);
   assert.deepEqual(ok.edits.map(plainEdit), [
-    'Take back Web app',
+    'Take back Web shell',
     'Hand off Core library to the developer',
     'Not critical any more: Sign In',
     'Mark Map Pack critical, the developer decides',
@@ -48,7 +48,7 @@ test('control requests - her edits are checked against the map: plain titles, no
 
   const error = (edits: unknown[]) => ('error' in checkControlEdits(map, edits) ? (checkControlEdits(map, edits) as { error: string }).error : '');
   assert.match(error([{ type: 'mark', key: 'module:ci', decides: 'stakeholder' }]), /off limits/);
-  assert.match(error([{ type: 'mark', key: 'module:web', decides: 'off-limits' }]), /take back, hand off/);
+  assert.match(error([{ type: 'mark', key: 'module:web-shell', decides: 'off-limits' }]), /take back, hand off/);
   assert.match(error([{ type: 'mark', key: 'module:nope', decides: 'stakeholder' }]), /no part or module/);
   assert.match(error([{ type: 'mark', key: 'flow:onboarding', decides: 'stakeholder' }]), /no part or module/);
   assert.match(error([{ type: 'always-ask', text: 'The change touches money: prices, payments, fees, billing or payouts.' }]), /already/);

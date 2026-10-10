@@ -39,11 +39,12 @@ function nodeFeatures(map: AppMap): Map<string, string> {
   return found;
 }
 
-/** The node ids of a flow, in step order (D-42). A step on a node that does not exist is skipped. */
+/** The node ids of a flow, in step order (D-42). A step on a node that does not exist, or whose feature is deprecated, is skipped. */
 export function flowNodes(map: AppMap, flow: Flow): Array<{ node: string; optional: boolean }> {
   const ids = new Set<string>();
+  const deprecated = new Set(map.features.filter(f => f.data.deprecated).map(f => f.data.id));
   for (const { data: n } of map.nodes ?? []) {
-    if (!n || typeof n.id !== 'string') continue;
+    if (!n || typeof n.id !== 'string' || (typeof n.feature === 'string' && deprecated.has(n.feature))) continue;
     ids.add(n.id);
     for (const st of Array.isArray(n.states) ? n.states : []) if (st && typeof st.id === 'string') ids.add(`${n.id}.${st.id}`);
   }

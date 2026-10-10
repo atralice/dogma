@@ -1,0 +1,6 @@
+id: database
+kind: data
+title: AppMap database
+what: "IDs, counts and times only"
+owner: ours
+requirement: postgres

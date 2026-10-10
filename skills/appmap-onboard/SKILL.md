@@ -1,6 +1,6 @@
 ---
 name: appmap-onboard
-description: Set up AppMap in a repo. Drafts the map (parts and modules with code pointers), validates it, lists what was checked and what was guessed, records the first round of control, drafts the tool catalog, and adds the AppMap block to AGENTS.md or CLAUDE.md. Use when the developer asks to set up, onboard or refresh AppMap in a repo.
+description: Set up AppMap in a repo. Drafts the map (parts and modules with code pointers) and the app map (screens, actions and the ways between them), validates it, lists what was checked and what was guessed, records the first round of control, drafts the tool catalog, and adds the AppMap block to AGENTS.md or CLAUDE.md. Use when the developer asks to set up, onboard or refresh AppMap in a repo.
 ---
 
 # AppMap onboarding
@@ -41,11 +41,57 @@ Then write these files.
 - Every part has a `reach`: how a user gets there, in plain words with the labels on screen. Example: "Trainer app, open a client, then Programs."
 - Every feature has an `entry`: the files or directories where it starts in the code. Use the route file or page, the main component, or the server action. Use plain paths, not globs. A path with square brackets (Next.js route folders such as `app/[id]/page.tsx`) must be quoted in YAML, or written as a block list: `entry: ["app/[id]/page.tsx"]`.
 
-**Modules** are areas of the code. Each module has `paths` (globs) and `deps` (the modules it depends on). Make modules that match how the code is organized, for example one per app section, one per domain library, and one for the database schema.
+**Modules** are areas of the code. Each module has `paths` (globs) and `deps` (the modules it depends on). A zone is something else: an area of the app map (below). Make modules that match how the code is organized, for example one per app section, one per domain library, and one for the database schema.
 
 **Apps and audiences (roles)** let people see the map by where things appear and by who sees them. In `appmap.yaml`, declare `apps` (the apps or clients, for example web, admin, mobile, cli) and `audiences` (the roles: the kinds of users of the app, for example gym member, coach, gym admin; not the people who decide). Find them in the route tree, the separate apps of a monorepo, and the roles in the auth code. On each surface, set `appears_in` and `audiences`. Set them on a feature only when it differs from its surface. These are guesses: put them in the checked-versus-guessed list (step 3).
 
-**Flows** are paths that a user follows to complete a goal, for example onboarding or a first payment. A flow is not a surface: it can cross surfaces (an invite email, then the web app). Put each flow in `.map/flows/<id>.yaml`, with its features in the order that a user meets them. Mark a step that a user can skip with `optional: true`. Find flows in the code: redirects after sign-up or sign-in, wizards and multi-step forms, invite links, and emails that link back into the app. Draft only the flows that you can follow in the code. Each flow is a guess: put it in the checked-versus-guessed list (step 3). If an item looks like a surface but is a path across surfaces, make it a flow.
+**Flows** are paths that a user follows to complete a goal, for example onboarding or a first payment. A flow is not a surface: it can cross surfaces (an invite email, then the web app). Put each flow in `.map/flows/<id>.yaml`, with the nodes of the app map (below) in the order that a user meets them (D-42). Draft the app map first. Mark a step that a user can skip with `optional: true`. Find flows in the code: redirects after sign-up or sign-in, wizards and multi-step forms, invite links, and emails that link back into the app. Draft only the flows that you can follow in the code. Each flow is a guess: put it in the checked-versus-guessed list (step 3). If an item looks like a surface but is a path across surfaces, make it a flow.
+
+**The app map** shows how a person moves through the app: places (nodes) and the ways between them (arcs). A person enters by a door. Write one file for each node in `.map/nodes/<id>.yaml`. See "The app map" in docs/SCHEMA.md for every field. Read the code in this order:
+
+1. **Doors, from the routes.** Each route with an address is a `screen` with `door: { address }`. A dynamic segment (`[id]`, `:id`) is data that the door needs: keep it in the address. Mark `main: true` on the entries that the product wants: the landing page, the sign-in page, the CLI. A reset link or an invitation link is `single_use: true`. When a layout or middleware checks the session or the role before the page, make that check an `action` node and name it in `door.action`. Its arcs go where a failed check sends the person (the sign-in page, a 404 screen).
+2. **Screens, from what a person sees.** The page component is the screen. A step of a wizard, an empty list, a "check your email" view and an error view of the same page are its `states`. The screen itself is the default state: it is good, and only it has the address. A state with a failure has `error: true`. A screen that differs by role is two screens, not two states. Do not make a state for each value of the data: the map holds no values.
+3. **Arcs, from the controls.** Read each screen for links, buttons, menus and forms (`<Link>`, `href`, `router.push`, form actions, `onClick` that navigates or calls the server). Each control makes its own arc, also when two controls go to the same place. `name` is the text on the control. `control` is from how the control looks: a filled primary button is `cta`, a plain button `button`, a table row or a card `row`, a tab or a select `plain`, a bold link `strong-link`, a text link `link`, a small muted link `faint-link`. The fields of a form are the `inputs` of its submit arc: names only, never values. A control in a navigation bar or a sidebar gets `menu: true`. That is a guess: put it in the checked-versus-guessed list. Back is the browser's: do not write it.
+4. **Actions, from what runs.** A server action, an API handler or a mutation is an `action` node with the modules that it runs through. The arc from the screen goes to the action. The action has one arc for each outcome: a redirect or a next view is a good arc, and an error that the person sees is an arc to an error state or an error screen. Something that the action causes and the person does not go to (an email sent, an issue opened) is `kind: side-effect`. A webhook receiver is an action with `door: { address }`. A scheduled job is an action with `door: { schedule }`.
+5. **Messages.** Each email, chat message, bot comment or push that leads back in is a `message` node with `channel` and the modules that send it. Each link in it is an arc to the node it opens.
+6. **Third-party pages.** An OAuth page, a checkout or a form on another company's site is a `third-party` node with `owner` (the company). It has one arc for each way back: good and error.
+7. **Roles.** Put the audiences that have a node in its `roles`, from the auth checks. No roles: everyone has it. Arcs and doors read their lock from it.
+8. **Code and features.** Give each node its `entry` (the page, the action, the handler) and its `feature` when one feature holds it. A node with a feature gets control, decisions and e2e coverage from it.
+9. **Modules and sources.** The app map needs modules that are small enough to show what runs behind one action: one for each app section, each domain library and the database schema. Split a large module when you need to, and say so: a control mark on a split module needs the stakeholder again (D-96-1). Add `.map/sources/<id>.yaml` for each data source (`kind: data`, for example the database) and each external API (`kind: service`). On each module, list `reads`, `writes` and `calls` from its imports.
+10. **Zones and the start.** A zone (`.map/zones/<id>.yaml`) is an area of the app map inside one surface, such as everything about tickets. A screen that leads into many zones, such as a search, is in no zone. Set `start` in `appmap.yaml` to the main door where the map opens.
+
+Draft every screen and every action that a person can reach. Put the guesses in the checked-versus-guessed list: menu marks, a state that could be a screen, the roles of a node, the zone of a node and the modules that you split.
+
+```yaml
+# .map/nodes/sign-up.yaml
+id: sign-up
+kind: screen                      # screen | message | third-party | cli | action
+surface: web
+zone: account                     # optional: an area of the app map
+title: Sign up
+roles: [member]                   # optional: audience ids. None: everyone has it
+entry: [src/app/signup/page.tsx]
+feature: signup                   # optional: control, decisions and e2e tests come from it
+door: { address: /signup, main: true }
+arcs:
+  - { name: Create account, to: create-account, control: cta, inputs: [Name, Work email, Password] }
+  - { name: Log in, to: log-in, control: link }
+states:                           # the screen itself is the default state
+  - { id: check-email, title: check your email }
+  - { id: email-in-use, title: Email already in use, error: true }
+```
+
+```yaml
+# .map/nodes/create-account.yaml
+id: create-account
+kind: action
+title: Create account
+modules: [accounts, email]
+arcs:                             # one arc for each outcome; a branch happens here
+  - { to: sign-up.check-email }
+  - { to: sign-up.email-in-use }
+  - { name: sends the confirm email, to: confirm-email, kind: side-effect }
+```
 
 **People** go in `appmap.yaml`. Owners and every `by` field use a person id, never a GitHub handle. Do not take owners from CODEOWNERS. When you do not know the owner, leave `owners` out: "no owner yet" is a normal state.
 
@@ -103,12 +149,12 @@ id: onboarding
 title: Onboarding
 what: A new athlete joins from an invite and does the first workout.
 reach: Open the invite link in the email.
-steps:                            # features, in the order that a user meets them
-  - feature: invite-onboarding
-  - feature: session-auth
-  - feature: program-follow
+steps:                            # nodes of the app map, in the order that a user meets them
+  - node: invite-email
+  - node: accept-invite
+  - node: program
     optional: true                # a user can skip this step
-  - feature: workout-day
+  - node: workout-day
 owners: [antonio]                 # optional
 ```
 
@@ -292,7 +338,7 @@ Mission Control is the AppMap web app, at https://web-production-c47e8.up.railwa
 ## Step 8. Report
 
 Run `map validate` one last time. Then tell the developer:
-- the number of surfaces, features and modules, and the main "not mapped yet" gaps;
+- the number of surfaces, features and modules, and of nodes and main doors in the app map, and the main "not mapped yet" gaps;
 - the checked and guessed lists, with the questions that are still snoozed;
 - the control status: recorded, or open and waiting for the stakeholder;
 - the missing tools checklist;

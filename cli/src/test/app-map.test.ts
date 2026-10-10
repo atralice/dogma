@@ -269,8 +269,7 @@ for (const [rule, over, error] of CASES) {
   });
 }
 
-test('app map - a flow step that names a feature is a warning until its flow names nodes (D-42)', async () => {
+test('app map - a flow step names a node, not a feature (D-42)', async () => {
   const result = await validate(repo(variant({ '.map/flows/join.yaml': 'id: join\ntitle: Join\nwhat: x\nsteps:\n  - feature: signup\n' })));
-  assert.deepEqual(result.errors, []);
-  assert.ok(has(result.warnings, 'a step names a node of the app map (D-42)'));
+  assert.ok(has(result.errors, 'a step names a node of the app map (D-42)'));
 });

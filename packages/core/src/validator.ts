@@ -378,13 +378,15 @@ export function validate(map: AppMap, options: ValidateOptions = {}): Validation
         if (isText(s.node)) {
           const id = s.node as string;
           if (!nodeKinds.has(id)) err(file, `${field}.node`, `unknown node "${id}" (a node id, or <screen>.<state>)`);
+          const feature = featuresById.get(appNodes.find(n => n.data.id === id.split('.')[0])?.data.feature ?? '');
+          if (feature?.deprecated && flow.deprecated !== true) warn(file, `${field}.node`, `the feature of node "${id}" is deprecated: remove the step`);
           if (seen.has(id)) warn(file, `${field}.node`, `node "${id}" is already a step of this flow`);
           seen.add(id);
           return;
         }
         if (!isText(s.feature)) return err(file, `${field}.node`, 'missing: a step names a node of the app map (D-42)');
-        // v4 flows list features. In v5 a step names a node (D-42).
-        warn(file, `${field}.feature`, 'a step names a node of the app map (D-42): replace the feature with the node of the step');
+        // v4 flows list features. In v5 a step names a node (D-42); the loader still reads a v4 flow, for history.
+        if (config.schema_version !== PREVIOUS_SCHEMA_VERSION) err(file, `${field}.feature`, 'a step names a node of the app map (D-42): replace the feature with the node of the step');
         const id = s.feature as string;
         const feature = featuresById.get(id);
         if (!feature) err(file, `${field}.feature`, `unknown feature "${id}"`);

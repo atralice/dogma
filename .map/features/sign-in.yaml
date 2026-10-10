@@ -9,6 +9,6 @@ entry:
   - web/src/lib/invites.ts
   - web/src/lib/invite-actions.ts
   - 'web/src/app/r/[owner]/[repo]/control/InviteStakeholder.tsx'
-modules: [web]
+modules: [web-auth, web-control]
 audiences: [developer, stakeholder]
 owners: [antonio]

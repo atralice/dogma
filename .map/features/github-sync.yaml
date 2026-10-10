@@ -10,6 +10,6 @@ entry:
   - 'web/src/lib/open-pulls.ts'
   - 'web/src/lib/open-pulls-service.ts'
   - 'web/src/app/api/github/webhook'
-modules: [web]
+modules: [web-github, web-db]
 audiences: [developer]
 owners: [antonio]

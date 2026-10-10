@@ -8,6 +8,6 @@ entry:
   - 'web/src/app/r/[owner]/[repo]/f'
   - 'web/src/app/r/[owner]/[repo]/m'
   - 'web/src/app/r/[owner]/[repo]/implementation'
-modules: [web, core]
+modules: [web-map-pages, core]
 tests: [web/e2e/feature-actions.test.ts]
 owners: [antonio]

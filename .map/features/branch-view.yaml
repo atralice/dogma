@@ -9,5 +9,5 @@ entry:
   - 'web/src/lib/branches.ts'
   - 'web/src/lib/map-diff.ts'
   - 'ui/src/components/BranchSwitcher'
-modules: [web, ui]
+modules: [web-github, web-shell, web-map-pages, ui]
 owners: [antonio]

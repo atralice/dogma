@@ -1,0 +1,9 @@
+id: answer-on-branch
+kind: action
+title: Answer on the branch
+what: Posts the answer on the pull request as the AppMap GitHub App.
+entry: [web/src/lib/answer-actions.ts]
+feature: decisions-page
+modules: [web-decisions]
+arcs:
+  - { name: posts the answer, to: answer-comment, kind: side-effect }

@@ -10,5 +10,5 @@ entry:
   - 'web/src/lib/map-history.ts'
   - 'web/src/lib/waiting.ts'
   - 'web/src/lib/waiting-service.ts'
-modules: [web, core]
+modules: [web-github, web-db, web-product, core]
 owners: [antonio]

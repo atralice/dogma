@@ -1,0 +1,14 @@
+id: repositories
+kind: screen
+surface: mission-control
+title: Repositories
+entry: [web/src/app/page.tsx, web/src/app/RepoListClient.tsx]
+modules: [web-shell]
+door: { address: /, main: true, action: check-session }
+arcs:
+  - { name: "<owner>/<repo>", to: product, control: row }
+  - { name: Sign out, to: sign-out, control: button }
+states:
+  - { id: empty, title: No repositories found }
+  - { id: github-unavailable, title: "Couldn't reach GitHub", error: true }
+  - { id: config-error, title: Configuration error, error: true }

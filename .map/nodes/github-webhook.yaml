@@ -1,0 +1,8 @@
+id: github-webhook
+kind: action
+title: GitHub webhook
+what: Records closed pull requests and pushes to the default branch.
+entry: [web/src/app/api/github/webhook/route.ts]
+feature: github-sync
+modules: [web-db]
+door: { address: /api/github/webhook }

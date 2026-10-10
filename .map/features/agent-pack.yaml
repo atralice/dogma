@@ -4,5 +4,5 @@ title: Agent Pack
 what: Copies the pack of a feature as Markdown or JSON, for an agent.
 reach: Open a feature, then select the pack button.
 entry: [web/src/lib/actions.ts]
-modules: [web, core]
+modules: [web-map-pages, core]
 owners: [antonio]

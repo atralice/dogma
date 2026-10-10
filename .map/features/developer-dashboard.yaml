@@ -8,6 +8,6 @@ entry:
   - 'web/src/lib/dashboard-service.ts'
   - 'web/src/lib/db/visits.ts'
   - 'web/src/app/r/[owner]/[repo]/Dashboard.tsx'
-modules: [web]
+modules: [web-db, web-product]
 audiences: [developer]
 owners: [antonio]

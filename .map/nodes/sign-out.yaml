@@ -1,0 +1,9 @@
+id: sign-out
+kind: screen
+surface: mission-control
+zone: account
+title: Sign out
+what: The default sign-out page of NextAuth.
+door: { address: /api/auth/signout }
+arcs:
+  - { name: Sign out, to: sign-in, control: button }

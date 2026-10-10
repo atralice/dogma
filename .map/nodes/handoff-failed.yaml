@@ -1,0 +1,8 @@
+id: handoff-failed
+kind: screen
+surface: mission-control
+zone: account
+title: Sign-in link is invalid
+error: true
+entry: [web/src/app/api/handoff/finish/route.ts]
+feature: preview-sign-in

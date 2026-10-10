@@ -1,0 +1,5 @@
+id: cli-proof
+kind: action
+title: map proof
+feature: proof-template
+modules: [cli, core]

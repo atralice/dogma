@@ -1,0 +1,7 @@
+id: web-db
+title: Web database and sync
+paths: ["web/src/lib/db/**", "web/src/app/api/github/**", "web/src/app/api/usage/**", web/scripts/db.ts, web/src/lib/dashboard-service.ts, web/src/lib/inbox-service.ts, web/src/lib/waiting-service.ts, web/src/lib/control-requests-service.ts]
+deps: [core, web-github]
+reads: [database]
+writes: [database]
+calls: [github-api]

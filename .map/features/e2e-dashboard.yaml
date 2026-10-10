@@ -12,6 +12,6 @@ entry:
   - 'web/src/app/r/[owner]/[repo]/fl/[flow]/e2e'
   - 'web/src/lib/e2e-dashboard.ts'
   - 'web/src/lib/e2e-prompt.ts'
-modules: [web, core]
+modules: [web-map-pages, web-control, core]
 tests: [web/e2e/map-and-control.test.ts]
 owners: [antonio]

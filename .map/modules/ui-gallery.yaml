@@ -1,0 +1,4 @@
+id: ui-gallery
+title: UI gallery
+paths: ["ui/gallery/**", "ui/scripts/**"]
+deps: [ui]

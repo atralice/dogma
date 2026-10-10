@@ -1,0 +1,5 @@
+id: cli-doctor
+kind: action
+title: map doctor
+feature: map-doctor
+modules: [cli, core]

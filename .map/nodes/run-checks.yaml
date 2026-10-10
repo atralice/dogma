@@ -1,0 +1,7 @@
+id: run-checks
+kind: action
+title: Check this machine
+what: "map connect runs the checks of the requirements; AppMap keeps the results."
+entry: [web/src/lib/check-actions.ts]
+feature: map-connect
+modules: [web-control, cli-connect, web-db]
