@@ -45,3 +45,8 @@ export * from './components/Callout/Callout.js';
 export * from './components/PackBudget/PackBudget.js';
 export * from './components/DecisionGate/DecisionGate.js';
 export * from './components/Map/Map.js';
+export * from './components/AppMap/DoorIcon.js';
+export * from './components/AppMap/AppMapNode.js';
+export * from './components/AppMap/MapArcs.js';
+export * from './components/AppMap/MapPieces.js';
+export * from './components/AppMap/MapControls.js';

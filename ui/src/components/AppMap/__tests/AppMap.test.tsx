@@ -1,0 +1,156 @@
+import { fireEvent, render, screen } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { AppMapNode, cardHeight } from '../AppMapNode.js';
+import { DoorIcon, doorLabel } from '../DoorIcon.js';
+import { ArcLabel, arcPath, arcWidth, MapArcs, pointAlong } from '../MapArcs.js';
+import { LayersControl, ViewSelector, ZoomSteps } from '../MapControls.js';
+import { ActionDot, MapFrame, TechBox } from '../MapPieces.js';
+
+describe('DoorIcon', () => {
+  it('says the state of the door in words and in data attributes', () => {
+    render(<DoorIcon main locked singleUse />);
+    const icon = screen.getByRole('img', { name: 'main door, locked, single use' });
+    expect(icon).toHaveAttribute('data-door', 'locked');
+    expect(icon).toHaveAttribute('data-main', 'true');
+    expect(icon).toHaveAttribute('data-single-use', 'true');
+    expect(doorLabel({ clock: true })).toBe('clock door');
+    expect(doorLabel({})).toBe('door, open');
+  });
+});
+
+describe('AppMapNode', () => {
+  it('selects on click, opens on double-click, and shows details only when selected', async () => {
+    const onSelect = vi.fn();
+    const onOpen = vi.fn();
+    const onDetails = vi.fn();
+    const { rerender } = render(<AppMapNode kind="screen" title="Billing" meta="/billing" x={0} y={0} label="Screen Billing" stack={3} onSelect={onSelect} onOpen={onOpen} onDetails={onDetails} />);
+    const card = screen.getByRole('button', { name: 'Screen Billing' });
+    await userEvent.click(card);
+    expect(onSelect).toHaveBeenCalledTimes(1);
+    fireEvent.doubleClick(card);
+    expect(onOpen).toHaveBeenCalledTimes(1);
+    expect(screen.getByLabelText('3 states')).toHaveTextContent('3');
+    expect(screen.queryByRole('button', { name: 'Details' })).toBeNull();
+    rerender(<AppMapNode kind="screen" title="Billing" x={0} y={0} label="Screen Billing" selected onSelect={onSelect} onDetails={onDetails} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Details' }));
+    expect(onDetails).toHaveBeenCalled();
+    expect(card).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('exposes lit or dark and error as data, and says error with no address', () => {
+    render(<AppMapNode kind="state" error title="Card declined" x={0} y={0} label="State Card declined" lit={false} />);
+    const root = screen.getByText('Card declined').closest('[data-kind]')!;
+    expect(root).toHaveAttribute('data-kind', 'state');
+    expect(root).toHaveAttribute('data-lit', 'false');
+    expect(root).toHaveAttribute('data-error', 'true');
+    expect(screen.getByText('error')).toBeInTheDocument();
+    expect(cardHeight(100)).toBe(62);
+  });
+});
+
+describe('arcs', () => {
+  it('gets wider with the weight of the control', () => {
+    expect(arcWidth(10)).toBeGreaterThan(arcWidth(6));
+    expect(arcWidth(6)).toBeGreaterThan(arcWidth(1.5));
+    expect(arcWidth(null)).toBe(2);
+  });
+
+  it('draws two points as a cubic and more as a spline that ends in their direction', () => {
+    expect(arcPath([{ x: 0, y: 0 }, { x: 100, y: 20 }])).toMatchObject({ d: 'M0 0 C50 0 50 20 100 20', angle: 0 });
+    const down = arcPath([{ x: 0, y: 0 }, { x: 10, y: 100 }]);
+    expect(down.angle).toBeCloseTo(Math.PI / 2);
+    const spline = arcPath([{ x: 0, y: 0 }, { x: 50, y: 50 }, { x: 100, y: 50 }]);
+    expect(spline.d.match(/C/g)).toHaveLength(2);
+    expect(spline.angle).toBeCloseTo(0);
+    expect(pointAlong([{ x: 0, y: 0 }, { x: 100, y: 0 }], 0.25)).toEqual({ x: 25, y: 0 });
+  });
+
+  it('selects an arc on its line, and draws its tone and dash as data', async () => {
+    const onSelect = vi.fn();
+    const { container } = render(<MapArcs width={200} height={100} onSelect={onSelect} arcs={[{ id: 'a', points: [{ x: 0, y: 0 }, { x: 100, y: 0 }], width: 3, tone: 'crit', dash: 'dashed' }]} />);
+    const g = container.querySelector('[data-arc="a"]')!;
+    expect(g).toHaveAttribute('data-tone', 'crit');
+    expect(g).toHaveAttribute('data-dash', 'dashed');
+    fireEvent.click(g.querySelectorAll('path')[2]);
+    expect(onSelect).toHaveBeenCalledWith('a');
+  });
+
+  it('labels an arc in the look of its control; a second click on a selected label opens the details', async () => {
+    const onSelect = vi.fn();
+    const onDetails = vi.fn();
+    const { rerender } = render(<ArcLabel name="Create account" control="cta" inputs={3} x={0} y={0} label="Create account" onSelect={onSelect} onDetails={onDetails} />);
+    const label = screen.getByRole('button', { name: 'Create account' });
+    expect(label).toHaveAttribute('data-control', 'cta');
+    await userEvent.click(label);
+    expect(onSelect).toHaveBeenCalled();
+    rerender(<ArcLabel name="Create account" control="cta" x={0} y={0} label="Create account" selected locked onSelect={onSelect} onDetails={onDetails} />);
+    expect(label).toHaveAttribute('data-locked', 'true');
+    await userEvent.click(label);
+    expect(onDetails).toHaveBeenCalled();
+  });
+});
+
+describe('pieces', () => {
+  it('opens an action dot on double-click, and on Shift+Enter', async () => {
+    const onOpen = vi.fn();
+    render(<ActionDot x={0} y={0} label="Action Log in" onOpen={onOpen} />);
+    const dot = screen.getByRole('button', { name: 'Action Log in' });
+    fireEvent.doubleClick(dot);
+    fireEvent.keyDown(dot, { key: 'Enter', shiftKey: true });
+    expect(onOpen).toHaveBeenCalledTimes(2);
+  });
+
+  it('tags a technical box and a frame', () => {
+    render(
+      <>
+        <TechBox tag="third-party" title="Stripe" x={0} y={0} label="Service Stripe" />
+        <MapFrame variant="zone" label="Tickets" x={0} y={0} width={10} height={10} />
+      </>
+    );
+    expect(screen.getByRole('button', { name: 'Service Stripe' })).toHaveTextContent('third party');
+    expect(screen.getByText('Tickets').closest('[data-frame]')).toHaveAttribute('data-frame', 'zone');
+  });
+});
+
+describe('controls', () => {
+  it('lists the lantern, the whole map and every flow', async () => {
+    const onChange = vi.fn();
+    render(<ViewSelector value="lantern" flows={[{ id: 'join', title: 'Join' }]} onChange={onChange} />);
+    await userEvent.click(screen.getByRole('button', { name: 'View' }));
+    expect(screen.getAllByRole('menuitemradio').map(i => i.textContent)).toEqual(['✓Lantern', 'Whole map', 'Join']);
+    await userEvent.click(screen.getByRole('menuitemradio', { name: 'Join' }));
+    expect(onChange).toHaveBeenCalledWith('flow:join');
+    expect(screen.queryByRole('menu')).toBeNull();
+  });
+
+  it('counts the layers that are on, switches one, and picks one role at a time', async () => {
+    const onToggle = vi.fn();
+    const onRole = vi.fn();
+    render(
+      <LayersControl
+        layers={[{ id: 'errors', label: 'Errors', on: true }, { id: 'menu', label: 'Menu arcs', on: false }]}
+        onToggle={onToggle}
+        roles={[{ id: 'member', title: 'Member' }, { id: 'owner', title: 'Owner' }]}
+        role="member"
+        onRole={onRole}
+      />
+    );
+    expect(screen.getByLabelText('1 on')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: /Layers/ }));
+    expect(screen.getByRole('switch', { name: 'Errors' })).toHaveAttribute('aria-checked', 'true');
+    await userEvent.click(screen.getByRole('switch', { name: 'Menu arcs' }));
+    expect(onToggle).toHaveBeenCalledWith('menu');
+    await userEvent.click(screen.getByRole('radio', { name: 'Owner' }));
+    expect(onRole).toHaveBeenCalledWith('owner');
+    await userEvent.keyboard('{Escape}');
+    expect(screen.queryByRole('group', { name: 'Layers' })).toBeNull();
+  });
+
+  it('zooms in steps and stops at both ends', async () => {
+    const onChange = vi.fn();
+    render(<ZoomSteps step={0} steps={['Surfaces', 'Zones']} onChange={onChange} />);
+    expect(screen.getByRole('button', { name: 'Zoom out' })).toBeDisabled();
+    await userEvent.click(screen.getByRole('button', { name: 'Zoom in' }));
+    expect(onChange).toHaveBeenCalledWith(1);
+  });
+});

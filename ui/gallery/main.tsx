@@ -2,6 +2,7 @@ import { StrictMode, useEffect, useState, type ReactNode } from 'react';
 import { createRoot } from 'react-dom/client';
 import * as stylex from '@stylexjs/stylex';
 import './gallery.css';
+import { AppMapSheets } from './appMap.js';
 import { shared } from '../src/lib/styles.js';
 import { colors, radius, space } from '../src/tokens/tokens.stylex.js';
 import {
@@ -170,6 +171,7 @@ const SECTIONS = [
   'PackBudget · CodeBlock · KeyValue',
   'List · Callout · Disclosure · TextLink',
   'Map',
+  'App map',
   'CommandPalette',
   'Modal',
   'Tooltip',
@@ -626,6 +628,10 @@ function Gallery() {
 
         <Section name="Map" note="MapCanvas · MapLane · MapEdges · MapNode — click a feature">
           <MapDemo />
+        </Section>
+
+        <Section name="App map" note="the building pieces of the app map, as the sheets of the brief · click a node in sheet 6">
+          <AppMapSheets />
         </Section>
 
         <Section name="CommandPalette" note="type, ↑/↓, Enter">
