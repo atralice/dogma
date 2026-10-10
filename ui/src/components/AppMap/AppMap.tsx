@@ -188,13 +188,17 @@ function metaOf(n: PlacedNode): string | undefined {
   if (n.address) return n.address;
   if (n.kind === 'third-party') return n.owner ? `third party · ${n.owner}` : 'third party';
   if (n.kind === 'message') return 'outside the app';
-  if (n.kind === 'screen' || n.kind === 'state') return n.error ? undefined : 'no address';
+  // A state says that it is one: it has no address, and it shows inside its screen.
+  if (n.kind === 'state') return n.error ? 'state · error' : 'state · no address';
+  if (n.kind === 'screen') return n.error ? undefined : 'no address';
   return undefined;
 }
 
 const s = stylex.create({
   // clip, not hidden: focus on a place near the edge would scroll a hidden box, and the map would jump.
   root: { position: 'relative', overflow: 'clip', minHeight: 320 },
+  // The map is moved, clicked and double-clicked, not read as text: no text selection on it. The details can be.
+  noSelect: { userSelect: 'none', WebkitUserSelect: 'none' },
   height: (h: number | string) => ({ height: h }),
   controls: { position: 'absolute', left: 16, top: 12, right: 16, zIndex: 5 },
   // The dot grid is on the viewport, so it fills the screen and not only the box of the map. It moves with the map.
@@ -327,7 +331,18 @@ export function AppMap({
     return view.arcs.filter((a) => ids.has(a.id));
   }, [view, layers, flowId, open]);
   // In the whole map, the selection still has its one hop: the technical layer and pull read it.
-  const hop = useMemo(() => lanternLight(view, arcs, selection, open), [view, arcs, selection, open]);
+  // Selecting an open stack's screen lights the whole stack and where each of its states leads; a state lights its own.
+  const hop = useMemo(() => {
+    const own = lanternLight(view, arcs, selection, open);
+    const n = selection.kind === 'node' ? byId.get(selection.id) : undefined;
+    if (!n || !open.has(n.id) || !n.states.length) return own;
+    for (const st of n.states) {
+      const l = lanternLight(view, arcs, { kind: 'node', id: st }, open);
+      l.nodes.forEach((x) => own.nodes.add(x));
+      l.arcs.forEach((x) => own.arcs.add(x));
+    }
+    return own;
+  }, [view, arcs, selection, open, byId]);
   // A focused zone: its places and the arcs between them.
   const zoneFrame = zoneFocus ? view.zones.find((z) => z.id === zoneFocus) : undefined;
   const zoneLight = useMemo(() => {
@@ -506,7 +521,7 @@ export function AppMap({
   const choose = (id: string) => {
     setZoneFocus(null);
     setSelection({ kind: 'node', id });
-    if (id !== pointer && byId.get(id)?.kind !== 'action' && walkPath(view, pointer, id, role)) setTrail((tr) => [...tr, id]);
+    if (id !== pointer && byId.get(id)?.kind !== 'action' && walkPath(view, pointer, id, role, open)) setTrail((tr) => [...tr, id]);
   };
   /** Enter by a door: the pointer starts there, with a new trail. */
   const enter = (id: string) => {
@@ -539,6 +554,14 @@ export function AppMap({
   // Lines and their names.
   const lines: MapArc[] = [];
   const named: Array<{ arc: AppMapGraphArc; at: { x: number; y: number }; lit: boolean; text: string; points: Array<{ x: number; y: number }> }> = [];
+  // An open group covers what is under it: its frame, its lines and its places draw above the rest of the map. An
+  // action that leads from an open stack into it draws there too, so its dot shows inside the frame.
+  const inStack = (id: string) => !!stacks.boxes[id] || (open.has(id) && !!byId.get(id)?.states.length);
+  const inGroup = (id: string) =>
+    inStack(id) ||
+    (byId.get(id)?.kind === 'action' &&
+      view.arcs.some((a) => a.from === id && inStack(a.to)) &&
+      view.arcs.some((a) => a.to === id && !!a.from && inStack(d(a.from))));
   const cardBoxes = shown.filter((n) => n.kind !== 'action').map((n) => ({ id: n.id, b: boxOf(n.id)! })).filter((c) => !!c.b);
   const toZones = new Set<string>();
   for (const a of arcs) {
@@ -552,9 +575,9 @@ export function AppMap({
     const [from, to] = [zf ?? boxOf(d(a.from!)), zt ?? boxOf(d(a.to))];
     if (!from || !to) continue;
     const points = overCards(arcPoints(from, to, lanes.get(a.id) ?? 0), cardBoxes.filter((c) => c.id !== d(a.from!) && c.id !== d(a.to)).map((c) => c.b));
-    const lit = !light || light.arcs.has(a.id);
-    // The lantern draws only what it lights: a dark arc between two far places would float on the map.
-    if (!lit && !(selection.kind === 'arc' && selection.id === a.id)) continue;
+    // The lantern keeps every arc in its place, dark, as it keeps the places: a click changes only what is lit. Inside
+    // an open stack, the ways between the screen, its actions and its states stay lit: the group is what you opened.
+    const lit = !light || light.arcs.has(a.id) || (inGroup(d(a.from!)) && inGroup(d(a.to)));
     const own = (selectedNode !== null && d(a.from!) === selectedNode) || (selection.kind === 'arc' && selection.id === a.id);
     const target = byId.get(d(a.to));
     lines.push({
@@ -698,14 +721,6 @@ export function AppMap({
     const c = at ?? (n === 0 ? { x: width / 2, y: height / 2 } : (centreOf(selection) ?? { x: width / 2, y: height / 2 }));
     setT({ scale, x: size.w / 2 - c.x * scale, y: size.h / 2 - c.y * scale });
   };
-  // An open group covers what is under it: its frame, its lines and its places draw above the rest of the map. An
-  // action that leads from an open stack into it draws there too, so its dot shows inside the frame.
-  const inStack = (id: string) => !!stacks.boxes[id] || (open.has(id) && !!byId.get(id)?.states.length);
-  const inGroup = (id: string) =>
-    inStack(id) ||
-    (byId.get(id)?.kind === 'action' &&
-      view.arcs.some((a) => a.from === id && inStack(a.to)) &&
-      view.arcs.some((a) => a.to === id && !!a.from && inStack(d(a.from))));
   const groupLine = (l: MapArc) =>
     l.id.startsWith('run:') ||
     l.id.startsWith('open:') ||
@@ -730,7 +745,7 @@ export function AppMap({
 
   return (
     <div onKeyDown={shortcuts ? undefined : searchKey} {...sx([s.root, rootHeight !== undefined && s.height(rootHeight), xstyle], className, style)}>
-      <div {...stylex.props(s.controls)}>
+      <div {...stylex.props(s.controls, s.noSelect)}>
         <MapControlBar>
           <ViewSelector value={mode} flows={view.flows} onChange={setMode} />
           <MapMenu label="Main doors" trigger="Doors" sections={[{ heading: 'Main doors', items: mainDoorItems }]} onChange={enter} />
@@ -762,7 +777,7 @@ export function AppMap({
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
         data-view={mode}
-        {...stylex.props(s.viewport, s.grid(t.x, t.y, gridSize(t.scale)), dragging && s.grabbing, (dragging || moving) && s.instant)}
+        {...stylex.props(s.viewport, s.noSelect, s.grid(t.x, t.y, gridSize(t.scale)), dragging && s.grabbing, (dragging || moving) && s.instant)}
       >
         <MapCanvas
           data-map-world
@@ -850,7 +865,7 @@ export function AppMap({
                 .filter((n) => inGroup(n.id) === top && (step > 0 || view.mainDoors.includes(n.id)) && !underPull(n.id))
                 .map((n) => {
                   const b = boxOf(n.id)!;
-                  const lit = !light || light.nodes.has(n.id) || !!stacks.boxes[n.id];
+                  const lit = !light || light.nodes.has(n.id) || inGroup(n.id);
                   const selected = selection.kind === 'node' && d(selection.id) === n.id;
                   const label = `${KIND_WORD[n.kind]} ${n.title}${n.error ? ', error' : ''}${n.states.length ? `, ${n.states.length + 1} states` : ''}`;
                   const door = doorOf(n.id);
@@ -950,7 +965,7 @@ export function AppMap({
       </div>
 
       {trail.length > 1 && !line && (
-        <nav aria-label="Trail" {...stylex.props(s.trail)}>
+        <nav aria-label="Trail" {...stylex.props(s.trail, s.noSelect)}>
           <Text variant="label" as="span">
             Trail
           </Text>

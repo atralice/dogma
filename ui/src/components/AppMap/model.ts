@@ -423,9 +423,10 @@ export const techBox = (i: TechItem): Box => ({ x: i.x, y: i.y, w: TECH_W, h: TE
  * The way the pointer walks from `from` to `to`: one move arc, or move arcs through action dots, none locked for the
  * role. A side effect does not move the pointer. Null when there is no such way.
  */
-export function walkPath(view: AppMapView, from: string, to: string, role: string): string[] | null {
+export function walkPath(view: AppMapView, from: string, to: string, role: string, open: ReadonlySet<string> = new Set()): string[] | null {
   const kind = new Map(view.nodes.map(n => [n.id, n.kind]));
-  const holder = (id: string) => view.nodes.find(n => n.id === id)?.screen ?? id;
+  // A state in an open stack is a place of its own: its arcs leave from it, not from its screen.
+  const holder = (id: string) => drawnWith(view, open, id);
   const ok = (a: AppMapGraphArc) => a.from !== null && a.kind === 'move' && !(a.lock.length && !a.lock.includes(role));
   const found: string[][] = [];
   const go = (at: string, path: string[], seen: Set<string>) => {
