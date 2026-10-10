@@ -148,10 +148,11 @@ const l = stylex.create({
     position: 'absolute',
     transform: 'translate(-50%, -50%)',
     display: 'inline-flex',
+    flexDirection: 'column',
     alignItems: 'center',
-    gap: 6,
+    gap: 0,
     boxSizing: 'border-box',
-    maxWidth: 200,
+    maxWidth: 260,
     paddingBlock: 2,
     paddingInline: space.s2,
     borderRadius: radius.sm,
@@ -182,23 +183,8 @@ const l = stylex.create({
   error: { borderColor: colors.crit },
   selected: { boxShadow: `0 0 0 3px ${colors.accentWash}` },
   dark: { opacity: 0.25 },
-  inputs: { display: 'inline-flex', gap: 2 },
-  square: { width: 6, height: 6, boxSizing: 'border-box', borderWidth: 1.2, borderStyle: 'solid', borderColor: 'currentColor', borderRadius: 1 },
-  info: {
-    width: 14,
-    height: 14,
-    boxSizing: 'border-box',
-    borderRadius: radius.full,
-    borderWidth: 1.2,
-    borderStyle: 'solid',
-    borderColor: 'currentColor',
-    fontFamily: 'Georgia, serif',
-    fontStyle: 'italic',
-    fontWeight: 700,
-    fontSize: 9,
-    lineHeight: '11px',
-    textAlign: 'center',
-  },
+  line: { display: 'inline-flex', alignItems: 'center', gap: 6, minWidth: 0 },
+  needs: { fontSize: 11, lineHeight: '15px', fontWeight: 400, opacity: 0.85 },
 });
 
 export interface ArcLabelProps extends StyleProps {
@@ -207,8 +193,8 @@ export interface ArcLabelProps extends StyleProps {
   control?: ArcControl;
   x: number;
   y: number;
-  /** How many inputs the arc needs: small squares. This is how the map shows a form. */
-  inputs?: number;
+  /** What the arc needs, with no values: this is how the map shows a form. A selected arc lists them under its name. */
+  inputs?: readonly string[];
   /** The pointer's role does not have the node it lands on. */
   locked?: boolean;
   error?: boolean;
@@ -226,7 +212,7 @@ export interface ArcLabelProps extends StyleProps {
 const CONTROL_STYLE = { cta: l.cta, button: l.button, row: l.row, plain: l.plain, 'strong-link': l.strongLink, link: l.link, 'faint-link': l.faintLink } as const;
 
 /** The name of an arc, in the look of its control, at the middle of its line. */
-export function ArcLabel({ name, control, x, y, inputs = 0, locked, error, sideEffect, lit = true, selected, label, onSelect, onOpen, onDetails, xstyle, className, style }: ArcLabelProps) {
+export function ArcLabel({ name, control, x, y, inputs = [], locked, error, sideEffect, lit = true, selected, label, onSelect, onOpen, onDetails, xstyle, className, style }: ArcLabelProps) {
   const look = locked ? l.locked : sideEffect || !control ? l.system : CONTROL_STYLE[control];
   return (
     <button
@@ -247,14 +233,11 @@ export function ArcLabel({ name, control, x, y, inputs = 0, locked, error, sideE
       }}
       {...sx([l.root, l.at(x, y), look, error && !locked && l.error, selected && l.selected, !lit && l.dark, shared.focusRing, xstyle], className, style)}
     >
-      {locked && <span aria-hidden>🔒︎</span>}
-      <span {...stylex.props(l.text)}>{name}</span>
-      {inputs > 0 && (
-        <span aria-hidden {...stylex.props(l.inputs)}>
-          {[...Array(Math.min(inputs, 4))].map((_, i) => <span key={i} {...stylex.props(l.square)} />)}
-        </span>
-      )}
-      {selected && onDetails && <span aria-hidden {...stylex.props(l.info)}>i</span>}
+      <span {...stylex.props(l.line)}>
+        {locked && <span aria-hidden>🔒︎</span>}
+        <span {...stylex.props(l.text)}>{name}</span>
+      </span>
+      {selected && inputs.length > 0 && <span {...stylex.props(l.needs)}>needs {inputs.join(', ')}</span>}
     </button>
   );
 }

@@ -78,7 +78,7 @@ export const CARD_H = Math.round(CARD_W * 0.62);
 export const LABEL_H = 36;
 /** About how wide the name of an arc draws: its text, its input squares and a lock. The layout and the map share it. */
 export const nameWidth = (a: Pick<AppMapGraphArc, 'name' | 'inputs' | 'lock'>) =>
-  a.name ? Math.min(200, 28 + a.name.length * 7 + Math.min(a.inputs.length, 4) * 8 + (a.lock.length ? 18 : 0)) : 0;
+  a.name ? Math.min(200, 28 + a.name.length * 7 + (a.lock.length ? 18 : 0)) : 0;
 /** Distance between two columns of places. */
 export const COL = 320;
 /** Where an action dot sits in the gap between two columns: past the middle, so the name of the arc into it has room. */
@@ -297,6 +297,8 @@ export function arcLanes(view: AppMapView, arcs: readonly AppMapGraphArc[], open
 export interface GroupFrame {
   id: string;
   label: string;
+  /** A line inside the frame: what an empty group says. */
+  note?: string;
   x: number;
   y: number;
   w: number;
@@ -308,14 +310,14 @@ export interface GroupFrame {
  * (sheet 2). An action dot that leads from the screen to its states sits between, and each arc from it goes to its own
  * row, so no arc crosses a card. The screen keeps its place. The frame covers what is under it while it is open.
  */
-export function openStack(view: AppMapView, screen: string, box: Box, hidden: ReadonlySet<string> = new Set()): { boxes: Record<string, Box>; frame: GroupFrame } {
+export function openStack(view: AppMapView, screen: string, box: Box, hidden: ReadonlySet<string> = new Set(), after = -Infinity): { boxes: Record<string, Box>; frame: GroupFrame } {
   const n0 = view.nodes.find(x => x.id === screen)!;
   // A state that a layer hides takes no room in the frame.
   const n = { ...n0, states: n0.states.filter(id => !hidden.has(id)) };
   const boxes: Record<string, Box> = {};
   // Past the action dots that the screen leads to, when a wide gap puts them past one column.
   const dots = view.arcs.filter(a => a.from === screen).map(a => view.nodes.find(x => x.id === a.to)).filter(x => x?.kind === 'action' && x.box).map(x => x!.box!.x);
-  const x = Math.max(box.x + COL, ...dots.filter(d => d < box.x + 2 * COL).map(d => d + 54));
+  const x = Math.max(box.x + COL, after, ...dots.filter(d => d < box.x + 2 * COL).map(d => d + 54));
   n.states.forEach((id, i) => {
     boxes[id] = { x, y: box.y + i * ROW, w: CARD_W, h: CARD_H, shape: 'card' };
   });
@@ -472,19 +474,24 @@ export function pullBoxes(selected: Box, lit: Iterable<string>, boxOf: (id: stri
   return out;
 }
 
-/** An open action: the modules that it runs through in a row under its dot, and the data they touch under them (sheet 4). */
-export function openAction(view: AppMapView, id: string, dot: Box): { items: TechItem[]; frame: GroupFrame } {
+/**
+ * An open action: a box in the place of its dot, with the modules it runs through on the left and the data and
+ * services they touch on the right (sheet 4). The arcs come to the box and leave from it. An action with nothing
+ * mapped inside is a small box that says so.
+ */
+export function openAction(view: AppMapView, id: string, dot: Box): { box: Box; items: TechItem[]; frame: GroupFrame } {
   const side = view.tech[id] ?? { modules: [], sources: [], arcs: [], links: [] };
   const src = new Map(view.sources.map(x => [x.id, x]));
-  const row = (keys: Array<{ key: string; tag: TechItem['tag']; title: string; what?: string }>, y: number) =>
-    keys.map((k, i) => ({ ...k, x: dot.x - (keys.length * (TECH_W + 24) - 24) / 2 + i * (TECH_W + 24), y }));
-  // The group opens under the names of the places beside the dot, so it covers none of them.
-  const top = dot.y + CARD_H / 2 + LABEL_H + 16;
-  const modules = row(side.modules.map(m => ({ key: `module:${m}`, tag: 'module' as const, title: view.modules.find(x => x.id === m)?.title ?? m })), top + 34);
-  const sources = row(side.sources.map(x => ({ key: `source:${x}`, tag: src.get(x)?.owner === 'ours' ? ('ours' as const) : ('third-party' as const), title: src.get(x)?.title ?? x, what: src.get(x)?.what })), top + 34 + TECH_H + 48);
-  const items = [...modules, ...sources];
-  const xs = items.length ? items.map(i => i.x) : [dot.x];
-  const x0 = Math.min(...xs) - 24, x1 = Math.max(...xs.map(x => x + TECH_W)) + 24;
+  const PAD_X = 24, HEAD = 40, GAP = 20, COLS = 72;
+  const modules = side.modules.map((m, i) => ({ key: `module:${m}`, tag: 'module' as const, title: view.modules.find(x => x.id === m)?.title ?? m, x: PAD_X, y: HEAD + i * (TECH_H + GAP) }));
+  const right = PAD_X + (modules.length ? TECH_W + COLS : 0);
+  const sources = side.sources.map((x, i) => ({ key: `source:${x}`, tag: src.get(x)?.owner === 'ours' ? ('ours' as const) : ('third-party' as const), title: src.get(x)?.title ?? x, what: src.get(x)?.what, x: right, y: HEAD + i * (TECH_H + GAP) }));
+  const rows = Math.max(modules.length, sources.length);
+  const empty = rows === 0;
+  const w = empty ? 240 : (sources.length ? right + TECH_W : PAD_X + TECH_W) + PAD_X;
+  const h = empty ? 84 : HEAD + rows * (TECH_H + GAP) - GAP + PAD_X;
+  const box: Box = { x: dot.x - 12, y: dot.y - h / 2, w, h, shape: 'card' };
+  const items = [...modules, ...sources].map(i => ({ ...i, x: box.x + i.x, y: box.y + i.y }));
   const title = view.nodes.find(n => n.id === id)?.title ?? id;
-  return { items, frame: { id: `action:${id}`, label: `Action · ${title}`, x: Math.min(x0, dot.x - 120), y: top, w: Math.max(x1, dot.x + 120) - Math.min(x0, dot.x - 120), h: (sources.length ? 2 : 1) * (TECH_H + 48) + 10 } };
+  return { box, items, frame: { id: `action:${id}`, label: `Action · ${title}`, note: empty ? 'Nothing is mapped inside yet' : undefined, x: box.x, y: box.y, w, h } };
 }

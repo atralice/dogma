@@ -91,7 +91,7 @@ export function AppMapSheets() {
         <AppMapNode kind="third-party" title="Stripe Checkout" meta="third party" x={510} y={40} width={W} label="Third-party page Stripe Checkout" />
         <AppMapNode kind="cli" title="acme (CLI)" meta="login · open" x={670} y={40} width={W} label="CLI acme" door={{ main: true }} />
         <MapArcs width={980} height={250} arcs={[{ id: 'x', points: [{ x: 820, y: 190 }, { x: 960, y: 190 }], width: arcWidth(10) }]} />
-        <ArcLabel name="Log in" control="cta" x={860} y={190} inputs={2} label="Log in" />
+        <ArcLabel name="Log in" control="cta" x={860} y={190} inputs={['email', 'password']} label="Log in" />
         <ActionDot x={915} y={190} label="Action Log in" />
         <TechBox tag="ours" title="Our database" what="users · sessions" x={830} y={40} width={140} label="Data source Our database" />
         <TechBox tag="module" title="auth" what="sign-in and sessions" x={830} y={100} width={140} label="Module auth" />
@@ -110,7 +110,7 @@ export function AppMapSheets() {
           ]}
         />
         <AppMapNode kind="screen" wireframe="form" title="Sign up" meta="/signup" x={270} y={60} width={W} door={{}} label="Screen Sign up" />
-        <ArcLabel name="Create account" control="cta" x={485} y={97} inputs={3} label="Create account" />
+        <ArcLabel name="Create account" control="cta" x={485} y={97} inputs={['name', 'email', 'password']} label="Create account" />
         <ActionDot x={600} y={97} label="Action Create account" />
         <AppMapNode kind="state" title="check your email" meta="no address" x={790} y={50} width={W} label="State check your email" />
         <AppMapNode kind="state" wireframe="form" error title="Email already in use" x={660} y={140} width={W} label="State Email already in use, error" />
@@ -121,7 +121,7 @@ export function AppMapSheets() {
         <ArcLabel name="Start free" control="cta" x={205} y={77} label="Start free, filled button" />
         <ArcLabel name="Continue with Google" control="button" x={205} y={177} label="Continue with Google, button" />
         <ArcLabel name="See pricing" control="link" x={205} y={277} label="See pricing, text link" />
-        <ArcLabel name="Create account" control="cta" inputs={3} x={510} y={64} label="Create account" />
+        <ArcLabel name="Create account" control="cta" inputs={['name', 'email', 'password']} x={510} y={64} label="Create account" />
         <ActionDot x={560} y={64} label="Action Create account" />
         <ArcLabel name="sends the confirm email" sideEffect x={600} y={112} label="sends the confirm email, side effect" />
         <ArcLabel name="Billing" control="button" locked x={840} y={100} label="Billing, locked" />

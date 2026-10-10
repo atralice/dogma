@@ -83,7 +83,7 @@ const Flag = ({ label, on, set }: { label: string; on: boolean; set: (v: boolean
 const W = 120;
 const card = (x: number, y: number, w = W): Box => ({ x, y, w, h: cardHeight(w), shape: 'card' });
 const dot = (x: number, y: number): Box => ({ x, y, w: 0, h: 0, shape: 'dot' });
-type Line = { id: string; from: Box; to: Box; lane?: number; weight?: number | null; tone?: MapArc['tone']; dash?: MapArc['dash']; lit?: boolean; name?: string; control?: ArcControl; inputs?: number; sideEffect?: boolean; locked?: boolean; error?: boolean };
+type Line = { id: string; from: Box; to: Box; lane?: number; weight?: number | null; tone?: MapArc['tone']; dash?: MapArc['dash']; lit?: boolean; name?: string; control?: ArcControl; inputs?: string[]; sideEffect?: boolean; locked?: boolean; error?: boolean };
 
 /** Lines and their labels, drawn as the map draws them. */
 function Lines({ lines, width, height }: { lines: Line[]; width: number; height: number }) {
@@ -166,6 +166,7 @@ function PlacePart() {
 const CONTROLS: readonly (ArcControl | 'none')[] = ['cta', 'button', 'row', 'plain', 'strong-link', 'link', 'faint-link', 'none'];
 const WEIGHT: Record<ArcControl, number> = { cta: 10, button: 6, row: 5, plain: 4, 'strong-link': 3, link: 2, 'faint-link': 1.5 };
 const SHAPES = ['forward', 'same column', 'back'] as const;
+const FIELDS = ['name', 'email', 'password'];
 
 function ArcPart() {
   const [control, setControl] = useState<ArcControl | 'none'>('cta');
@@ -195,7 +196,7 @@ function ArcPart() {
     lit,
     name: i === 0 ? 'Start free' : i === 1 ? 'See pricing' : 'Pricing',
     control: control === 'none' ? undefined : control,
-    inputs: Number(inputs),
+    inputs: FIELDS.slice(0, Number(inputs)),
     sideEffect,
     locked,
     error,
@@ -332,7 +333,7 @@ function ArcNamePart() {
         control={control === 'none' ? undefined : control}
         x={220}
         y={50}
-        inputs={Number(inputs)}
+        inputs={FIELDS.slice(0, Number(inputs))}
         sideEffect={sideEffect}
         error={error}
         locked={locked}

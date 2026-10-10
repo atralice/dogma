@@ -80,7 +80,7 @@ describe('arcs', () => {
   it('labels an arc in the look of its control; a second click on a selected label opens the details', async () => {
     const onSelect = vi.fn();
     const onDetails = vi.fn();
-    const { rerender } = render(<ArcLabel name="Create account" control="cta" inputs={3} x={0} y={0} label="Create account" onSelect={onSelect} onDetails={onDetails} />);
+    const { rerender } = render(<ArcLabel name="Create account" control="cta" inputs={['name', 'email', 'password']} x={0} y={0} label="Create account" onSelect={onSelect} onDetails={onDetails} />);
     const label = screen.getByRole('button', { name: 'Create account' });
     expect(label).toHaveAttribute('data-control', 'cta');
     await userEvent.click(label);

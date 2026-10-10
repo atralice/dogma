@@ -1,5 +1,5 @@
 import * as stylex from '@stylexjs/stylex';
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type PointerEvent as ReactPointerEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { shared } from '../../lib/styles.js';
 import { sx, type StyleProps } from '../../lib/sx.js';
 import { Button } from '../Button/Button.js';
@@ -15,6 +15,7 @@ import { arcPoints } from './geometry.js';
 import { ArcLabel, MapArcs, arcWidth, pointAlong, type MapArc } from './MapArcs.js';
 import { LayersControl, MapButton, MapControlBar, MapMenu, ViewSelector, ZoomSteps } from './MapControls.js';
 import { ActionDot, MapFrame, MapPointer, TechBox } from './MapPieces.js';
+import { useTween } from './useTween.js';
 import {
   CARD_W,
   DEFAULT_MAP_LAYERS,
@@ -287,42 +288,104 @@ export function AppMap({
   const d = useCallback((id: string) => (line && id in line.boxes ? id : drawnWith(view, open, id)), [line, view, open]);
   const base = useCallback((id: string): Box | undefined => (line ? line.boxes[id] : byId.get(id)?.box), [line, byId]);
   const hidden = useMemo(() => hiddenNodes(view, layers), [view, layers]);
-  // An open stack grows the map in place: the places to the right of its states move right, past its frame.
-  const stacks = useMemo(() => {
-    const out: { boxes: Record<string, Box>; frames: GroupFrame[]; shift: Map<string, number> } = { boxes: {}, frames: [], shift: new Map() };
-    const at = (id: string) => {
-      const b = base(id);
-      return b && out.shift.has(id) ? { ...b, x: b.x + out.shift.get(id)! } : b;
+  /** Where a person dragged places to, from where the map puts them. */
+  const [moved, setMoved] = useState<Record<string, { dx: number; dy: number }>>({});
+  // Placement, by rules that every change goes through, so the map makes room and gives it back:
+  // 1. a column whose places a layer hides gives its room back: the columns after it move left;
+  // 2. an open group (a stack of states, or an action) takes the room it needs where it is: what it would cover, and
+  //    all that is right of that, moves right;
+  // 3. a place a person dragged keeps its move, with all that it holds.
+  const placement = useMemo(() => {
+    const boxes = new Map<string, Box>();
+    for (const n of view.nodes) {
+      const b = base(n.id);
+      if (b) boxes.set(n.id, b);
+    }
+    const shiftFrom = (x0: number, dx: number, keep: ReadonlySet<string> = new Set()) => {
+      for (const [id, b] of boxes) if (!keep.has(id) && b.x >= x0 - 1) boxes.set(id, { ...b, x: b.x + dx });
     };
-    for (const id of [...open].sort((p, q) => (base(p)?.x ?? 0) - (base(q)?.x ?? 0))) {
-      const b = at(id);
-      if (!b || b.shape !== 'card' || !byId.get(id)?.states.length) continue;
-      const s = openStack(view, id, b, hidden);
-      Object.assign(out.boxes, s.boxes);
-      out.frames.push(s.frame);
-      const f = s.frame;
-      const under = view.nodes
-        .filter((n) => n.id !== id && !s.boxes[n.id] && n.box?.shape === 'card')
-        .map((n) => ({ id: n.id, b: at(n.id)! }))
-        .filter(({ b: x }) => x.x < f.x + f.w && x.x + x.w > f.x && x.y < f.y + f.h && x.y + x.h > f.y);
-      if (!under.length) continue;
-      const from = Math.min(...under.map((u) => u.b.x));
-      const dx = f.x + f.w + 48 - from;
-      for (const n of view.nodes) {
-        const nb = at(n.id);
-        if (nb && n.id !== id && !s.boxes[n.id] && nb.x >= from - 1) out.shift.set(n.id, (out.shift.get(n.id) ?? 0) + dx);
+    if (!line) {
+      const cards = [...boxes].filter(([, b]) => b.shape === 'card');
+      const cols = [...new Set(cards.map(([, b]) => b.x))].sort((p, q) => q - p);
+      for (const [k, x] of cols.entries()) {
+        const next = cols[k - 1];
+        if (next === undefined || !cards.filter(([, b]) => b.x === x).every(([id]) => hidden.has(id))) continue;
+        shiftFrom(next, x - next);
       }
     }
-    return out;
-  }, [open, base, view, byId, hidden]);
-  const placedBox = useCallback(
-    (id: string) => {
-      if (stacks.boxes[id]) return stacks.boxes[id];
-      const b = base(id);
-      return b && stacks.shift.has(id) ? { ...b, x: b.x + stacks.shift.get(id)! } : b;
-    },
-    [stacks, base],
-  );
+    const frames: GroupFrame[] = [];
+    const items: Array<TechItem & { owner: string }> = [];
+    /** The open group a place, frame or item is part of. */
+    const owner = new Map<string, string>();
+    const makeRoom = (region: Box, keep: ReadonlySet<string>) => {
+      const under = [...boxes].filter(([id, b]) => !keep.has(id) && !hidden.has(id) && b.x < region.x + region.w + 24 && b.x + b.w > region.x - 24 && b.y < region.y + region.h + 24 && b.y + b.h + LABEL_H > region.y - 24);
+      if (!under.length) return;
+      const from = Math.min(...under.map(([, b]) => b.x));
+      shiftFrom(from, region.x + region.w + 56 - from, keep);
+    };
+    // Stacks first, so an action inside a stack opens there; then left to right.
+    const stackFirst = (id: string) => (byId.get(id)?.states.length ? 0 : 1);
+    for (const id of [...open].sort((p, q) => stackFirst(p) - stackFirst(q) || (boxes.get(p)?.x ?? 0) - (boxes.get(q)?.x ?? 0))) {
+      const n = byId.get(id);
+      const b = boxes.get(id);
+      if (!n || !b || hidden.has(id)) continue;
+      if (n.states.length && b.shape === 'card') {
+        // The actions between the screen and its own states are inside the stack; an open one takes its room there.
+        const inner = [...new Set(view.arcs.filter((a) => a.from === id).map((a) => a.to))].filter(
+          (x) => byId.get(x)?.kind === 'action' && view.arcs.some((a) => a.from === x && byId.get(a.to)?.screen === id),
+        );
+        let after = -Infinity;
+        for (const x of inner) {
+          const db = boxes.get(x);
+          if (!db) continue;
+          owner.set(x, id);
+          if (open.has(x) && db.shape === 'dot') {
+            const g = openAction(view, x, { ...db, x: b.x + b.w + 150 });
+            boxes.set(x, g.box);
+            frames.push(g.frame);
+            for (const it of g.items) items.push({ ...it, owner: x });
+            after = Math.max(after, g.box.x + g.box.w + 64);
+          } else if (db.shape === 'dot') boxes.set(x, { ...db, x: b.x + b.w + 150 });
+        }
+        const st = openStack(view, id, b, hidden, after);
+        for (const [sid, sb] of Object.entries(st.boxes)) {
+          boxes.set(sid, sb);
+          owner.set(sid, id);
+        }
+        frames.push(st.frame);
+        makeRoom({ ...st.frame, shape: 'card' }, new Set([id, ...inner, ...Object.keys(st.boxes)]));
+      } else if (n.kind === 'action' && b.shape === 'dot' && !owner.has(id)) {
+        const g = openAction(view, id, b);
+        boxes.set(id, g.box);
+        frames.push(g.frame);
+        for (const it of g.items) items.push({ ...it, owner: id });
+        makeRoom(g.box, new Set([id]));
+        // The room it took moved what it holds: it sits where the room is.
+        const nb = boxes.get(id)!;
+        if (nb.x !== g.box.x) {
+          const dx = nb.x - g.box.x;
+          g.frame.x += dx;
+          for (const it of items) if (it.owner === id) it.x += dx;
+        }
+      }
+    }
+    for (const f of frames) if (!owner.has(f.id)) owner.set(f.id, f.id.slice(f.id.indexOf(':') + 1));
+    const holds = (id: string, k: string): boolean => {
+      for (let o = owner.get(k), n = 0; o && n < 8; o = owner.get(o), n++) if (o === id) return true;
+      return false;
+    };
+    for (const [id, m] of Object.entries(moved)) {
+      const b = boxes.get(id);
+      if (b) boxes.set(id, { ...b, x: b.x + m.dx, y: b.y + m.dy });
+      for (const [k, kb] of boxes) if (k !== id && holds(id, k)) boxes.set(k, { ...kb, x: kb.x + m.dx, y: kb.y + m.dy });
+      for (const f of frames) if (holds(id, f.id)) Object.assign(f, { x: f.x + m.dx, y: f.y + m.dy });
+      for (const it of items) if (it.owner === id || holds(id, it.owner)) Object.assign(it, { x: it.x + m.dx, y: it.y + m.dy });
+    }
+    // A frame inside another draws over it: the stacks first, then the actions.
+    frames.sort((p, q) => Number(p.id.startsWith('action:')) - Number(q.id.startsWith('action:')));
+    return { boxes, frames, items, owner };
+  }, [view, base, line, hidden, open, byId, moved]);
+  const placedBox = useCallback((id: string) => placement.boxes.get(id), [placement]);
 
   const arcs = useMemo<AppMapGraphArc[]>(() => {
     if (!flowId) return drawnArcs(view, layers, open);
@@ -356,10 +419,31 @@ export function AppMap({
     const out: Record<string, Box> = {};
     const sel = selection.kind === 'node' ? placedBox(d(selection.id)) : undefined;
     // Only a place far away comes close: the map keeps one shape, and the centring brings the near ones on screen.
-    if (mode === 'lantern' && sel) Object.assign(out, pullBoxes(sel, [...hop.nodes].filter((id) => id !== d(selection.id) && !stacks.boxes[id]), placedBox));
+    if (mode === 'lantern' && sel) Object.assign(out, pullBoxes(sel, [...hop.nodes].filter((id) => id !== d(selection.id) && !placement.owner.has(id)), placedBox));
     return out;
-  }, [mode, selection, hop, placedBox, d, stacks]);
-  const boxOf = useCallback((id: string) => pulls[id] ?? placedBox(id), [pulls, placedBox]);
+  }, [mode, selection, hop, placedBox, d, placement]);
+  // What the map draws: the placement and the pulls, eased from where things were (useTween).
+  const target = useMemo(() => {
+    const m = new Map<string, Box>();
+    for (const [id, b] of placement.boxes) m.set(id, pulls[id] ?? b);
+    for (const f of placement.frames) m.set(f.id, { x: f.x, y: f.y, w: f.w, h: f.h, shape: 'card' });
+    for (const it of placement.items) m.set(`item:${it.owner}|${it.key}`, { x: it.x, y: it.y, w: 0, h: 0, shape: 'card' });
+    return m;
+  }, [placement, pulls]);
+  const targetBox = useCallback((id: string) => target.get(id), [target]);
+  // A thing that opens grows out of what opened it: a state from its screen, the box of an action from its dot.
+  const origin = useCallback(
+    (id: string) => {
+      const o = id.startsWith('item:') ? id.slice(5, id.indexOf('|')) : (placement.owner.get(id) ?? (id.startsWith('action:') ? id.slice(7) : undefined));
+      const b = o ? base(o) : undefined;
+      return b && (id.startsWith('stack:') ? { ...b, h: b.h + LABEL_H } : b);
+    },
+    [placement, base],
+  );
+  const [draggingNode, setDraggingNode] = useState(false);
+  const drawn = useTween(target, origin, draggingNode);
+  // Before the ease starts, a new thing is where it grows from.
+  const boxOf = useCallback((id: string) => drawn.get(id) ?? (target.has(id) ? (origin(id) ?? target.get(id)) : undefined), [drawn, target, origin]);
   // The zones step shows the zones of a surface and the places in no zone (brief, Navigation): a zone is an area with a
   // name there, and its places show one step closer. An arc to a place in a zone goes to the zone.
   const zoneBox = useCallback(
@@ -371,8 +455,8 @@ export function AppMap({
     [line, step, view, byId],
   );
   const shown = useMemo(
-    () => view.nodes.filter((n) => (line ? n.id in line.boxes : (n.box || stacks.boxes[n.id]) && !hidden.has(n.id) && !zoneBox(n.id))),
-    [view, line, hidden, stacks, zoneBox],
+    () => view.nodes.filter((n) => (line ? n.id in line.boxes : placement.boxes.has(n.id) && (n.box || placement.owner.has(n.id)) && !hidden.has(n.id) && !zoneBox(n.id))),
+    [view, line, hidden, placement, zoneBox],
   );
   const lanes = useMemo(() => arcLanes(view, arcs, open), [view, arcs, open]);
   const width = line ? line.width : view.width;
@@ -394,14 +478,14 @@ export function AppMap({
     (s: MapSelection) => {
       if (s.kind === 'arc') {
         const a = view.arcs.find((x) => x.id === s.id);
-        const [p, q] = [a?.from && boxOf(d(a.from)), a && boxOf(d(a.to))];
+        const [p, q] = [a?.from && targetBox(d(a.from)), a && targetBox(d(a.to))];
         if (p && q) return { x: (p.x + p.w / 2 + q.x + q.w / 2) / 2, y: (p.y + p.h / 2 + q.y + q.h / 2) / 2 };
         return null;
       }
-      const b = boxOf(d(s.id));
+      const b = targetBox(d(s.id));
       return b ? { x: b.x + b.w / 2, y: b.y + b.h / 2 } : null;
     },
-    [view, boxOf, d],
+    [view, targetBox, d],
   );
   const shownSelection = useRef(selection);
   /** The person has selected something since the map opened: the map now follows the selection. */
@@ -416,7 +500,7 @@ export function AppMap({
     const c = centreOf(selection);
     if (!c) return;
     // Centre on the selection, moved as little as it takes for the places the lantern lights to fit on the screen.
-    const lit = mode === 'lantern' && selection.kind === 'node' ? [...hop.nodes].map((id) => boxOf(id)).filter((b): b is Box => !!b) : [];
+    const lit = mode === 'lantern' && selection.kind === 'node' ? [...hop.nodes].map((id) => targetBox(id)).filter((b): b is Box => !!b) : [];
     const centre = () =>
       setT((old) => {
         let { x, y } = c;
@@ -497,24 +581,47 @@ export function AppMap({
     window.addEventListener('keydown', searchKey);
     return () => window.removeEventListener('keydown', searchKey);
   }, [shortcuts]);
-  const drag = useRef<{ x: number; y: number; ox: number; oy: number; moved: boolean } | null>(null);
+  // Drag the map to move it; drag a place, a dot or an open group to move it on the map. A drag is not a click.
+  const drag = useRef<{ x: number; y: number; ox: number; oy: number; moved: boolean; node?: string } | null>(null);
+  const dragged = useRef(false);
   const onPointerDown = (e: ReactPointerEvent) => {
-    if ((e.target as HTMLElement).closest('button')) return;
-    drag.current = { x: e.clientX, y: e.clientY, ox: t.x, oy: t.y, moved: false };
-    (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+    if (e.button !== 0) return;
+    const el = e.target as HTMLElement;
+    const node = el.closest('[data-drag]')?.getAttribute('data-drag') ?? undefined;
+    if (!node && el.closest('button')) return;
+    if (node && el.closest('button[aria-label="Close"], button[aria-label="Details"]')) return;
+    const m = node ? (moved[node] ?? { dx: 0, dy: 0 }) : null;
+    drag.current = { x: e.clientX, y: e.clientY, ox: m ? m.dx : t.x, oy: m ? m.dy : t.y, moved: false, node };
+    dragged.current = false;
   };
   const onPointerMove = (e: ReactPointerEvent) => {
     const dr = drag.current;
     if (!dr) return;
     const [dx, dy] = [e.clientX - dr.x, e.clientY - dr.y];
     if (!dr.moved && Math.hypot(dx, dy) < 4) return;
+    if (!dr.moved) (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
     dr.moved = true;
-    setDragging(true);
-    setT((o) => ({ ...o, x: dr.ox + dx, y: dr.oy + dy }));
+    dragged.current = true;
+    if (dr.node) {
+      setDraggingNode(true);
+      const id = dr.node;
+      setMoved((m) => ({ ...m, [id]: { dx: dr.ox + dx / t.scale, dy: dr.oy + dy / t.scale } }));
+    } else {
+      setDragging(true);
+      setT((o) => ({ ...o, x: dr.ox + dx, y: dr.oy + dy }));
+    }
   };
   const onPointerUp = () => {
     drag.current = null;
     setDragging(false);
+    setDraggingNode(false);
+  };
+  // The click that ends a drag selects nothing.
+  const onClickCapture = (e: ReactMouseEvent) => {
+    if (!dragged.current) return;
+    dragged.current = false;
+    e.stopPropagation();
+    e.preventDefault();
   };
 
   /** Select a place. When a move arc leads there from the pointer, the person walks: the pointer moves and the trail grows. */
@@ -556,9 +663,11 @@ export function AppMap({
   const named: Array<{ arc: AppMapGraphArc; at: { x: number; y: number }; lit: boolean; text: string; points: Array<{ x: number; y: number }> }> = [];
   // An open group covers what is under it: its frame, its lines and its places draw above the rest of the map. An
   // action that leads from an open stack into it draws there too, so its dot shows inside the frame.
-  const inStack = (id: string) => !!stacks.boxes[id] || (open.has(id) && !!byId.get(id)?.states.length);
+  const inStack = (id: string) => placement.owner.has(id) || (open.has(id) && !!byId.get(id)?.states.length);
+  const openAct = (id: string) => open.has(id) && byId.get(id)?.kind === 'action' && placement.boxes.get(id)?.shape === 'card';
   const inGroup = (id: string) =>
     inStack(id) ||
+    openAct(id) ||
     (byId.get(id)?.kind === 'action' &&
       view.arcs.some((a) => a.from === id && inStack(a.to)) &&
       view.arcs.some((a) => a.to === id && !!a.from && inStack(d(a.from))));
@@ -587,7 +696,7 @@ export function AppMap({
       tone: locked(a) || a.menu ? 'faint' : a.error ? 'crit' : own && mode === 'lantern' ? 'accent' : 'ink',
       dash: locked(a) || a.error ? 'dashed' : a.kind === 'side-effect' ? 'dotted' : 'solid',
       lit,
-      arrow: target?.kind !== 'action',
+      arrow: target?.kind !== 'action' || openAct(target.id),
       label: a.name ? `${a.name}: to ${target?.title ?? a.to}` : `to ${target?.title ?? a.to}`,
     });
     const showName = a.name && (flowId || (mode === 'lantern' && lit) || (selection.kind === 'arc' && selection.id === a.id));
@@ -608,15 +717,17 @@ export function AppMap({
     }
   }
 
-  // Open actions: their modules and data, in place. They show with the technical switch off too.
-  const groups = useMemo(() => {
-    const out: Array<{ id: string; items: TechItem[]; frame: GroupFrame }> = [];
-    for (const id of open) {
-      const b = boxOf(id);
-      if (b?.shape === 'dot' && byId.get(id)?.kind === 'action') out.push({ id, ...openAction(view, id, b) });
-    }
-    return out;
-  }, [open, boxOf, byId, view]);
+  // Open actions: their modules and data, in the box that took the place of the dot. They show with the technical
+  // switch off too. Their places are the eased ones.
+  const groups = [...new Set(placement.items.map((i) => i.owner))].map((id) => ({
+    id,
+    items: placement.items
+      .filter((i) => i.owner === id)
+      .map((i) => {
+        const b = boxOf(`item:${id}|${i.key}`);
+        return b ? { ...i, x: b.x, y: b.y } : i;
+      }),
+  }));
   // The technical layer follows what is lit, and no more.
   const tech = useMemo(() => {
     if (!layers.technical) return null;
@@ -654,19 +765,6 @@ export function AppMap({
   }
   for (const g of groups) {
     const side = view.tech[g.id];
-    const dot = boxOf(g.id)!;
-    for (const m of side?.modules ?? []) {
-      const q = itemBox(g.items, `module:${m}`);
-      if (q)
-        lines.push({
-          id: `run:${g.id}>${m}`,
-          points: [
-            { x: dot.x, y: dot.y },
-            { x: q.x + q.w / 2, y: q.y },
-          ],
-          ...TECH_LINE,
-        });
-    }
     for (const a of side?.arcs ?? []) {
       const [p, q] = [itemBox(g.items, `module:${a.from}`), itemBox(g.items, `module:${a.to}`) ?? itemBox(g.items, `source:${a.to}`)];
       if (p && q)
@@ -722,7 +820,6 @@ export function AppMap({
     setT({ scale, x: size.w / 2 - c.x * scale, y: size.h / 2 - c.y * scale });
   };
   const groupLine = (l: MapArc) =>
-    l.id.startsWith('run:') ||
     l.id.startsWith('open:') ||
     (l.id === 'back' && (inGroup(d(pointer)) || inGroup(d(trail[trail.length - 2] ?? '')))) ||
     (() => {
@@ -776,8 +873,9 @@ export function AppMap({
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
+        onClickCapture={onClickCapture}
         data-view={mode}
-        {...stylex.props(s.viewport, s.noSelect, s.grid(t.x, t.y, gridSize(t.scale)), dragging && s.grabbing, (dragging || moving) && s.instant)}
+        {...stylex.props(s.viewport, s.noSelect, draggingNode && s.grabbing, s.grid(t.x, t.y, gridSize(t.scale)), dragging && s.grabbing, (dragging || moving) && s.instant)}
       >
         <MapCanvas
           data-map-world
@@ -840,18 +938,27 @@ export function AppMap({
           {[false, true].map((top) => (
             <span key={String(top)} {...stylex.props(s.contents)}>
               {top &&
-                [...stacks.frames, ...groups.map((g) => g.frame)].map((f) => (
-                  <MapFrame
-                    key={f.id}
-                    variant="group"
-                    label={f.label}
-                    x={f.x}
-                    y={f.y}
-                    width={f.w}
-                    height={f.h}
-                    onSelect={() => toggleOpen(f.id.slice(f.id.indexOf(':') + 1))}
-                  />
-                ))}
+                placement.frames.map((f) => {
+                  const b = boxOf(f.id) ?? { x: f.x, y: f.y, w: f.w, h: f.h };
+                  const id = f.id.slice(f.id.indexOf(':') + 1);
+                  const isAction = f.id.startsWith('action:');
+                  return (
+                    <MapFrame
+                      key={f.id}
+                      variant="group"
+                      label={f.label}
+                      note={f.note}
+                      x={b.x}
+                      y={b.y}
+                      width={b.w}
+                      height={b.h}
+                      selected={isAction && selection.kind === 'node' && selection.id === id}
+                      drag={id}
+                      onSelect={() => (isAction ? choose(id) : setSelection({ kind: 'node', id }))}
+                      onClose={() => toggleOpen(id)}
+                    />
+                  );
+                })}
               {top && (
                 <MapArcs
                   width={width}
@@ -870,6 +977,7 @@ export function AppMap({
                   const label = `${KIND_WORD[n.kind]} ${n.title}${n.error ? ', error' : ''}${n.states.length ? `, ${n.states.length + 1} states` : ''}`;
                   const door = doorOf(n.id);
                   if (n.kind === 'action') {
+                    if (openAct(n.id)) return null;
                     return (
                       <ActionDot
                         key={n.id}
@@ -881,6 +989,7 @@ export function AppMap({
                         label={label}
                         onSelect={() => choose(n.id)}
                         onOpen={() => toggleOpen(n.id)}
+                        drag={n.id}
                       />
                     );
                   }
@@ -902,6 +1011,7 @@ export function AppMap({
                       pointer={n.id === d(pointer) && !line ? <MapPointer role={roleTitle} /> : undefined}
                       label={label}
                       data-node={n.id}
+                      data-drag={inStack(n.id) && !open.has(n.id) ? undefined : n.id}
                       data-pulled={pulls[n.id] ? 'true' : undefined}
                       onSelect={() => choose(n.id)}
                       onOpen={() => openNode(n)}
@@ -948,7 +1058,7 @@ export function AppMap({
               control={arc.control}
               x={at.x}
               y={at.y}
-              inputs={arc.inputs.length}
+              inputs={arc.inputs}
               locked={locked(arc)}
               error={arc.error}
               sideEffect={arc.kind === 'side-effect'}
