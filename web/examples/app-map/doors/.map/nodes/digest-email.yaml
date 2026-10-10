@@ -1,0 +1,6 @@
+id: digest-email
+kind: message
+channel: email
+title: 'Email: weekly digest'
+arcs:
+  - {name: Open, to: landing, control: button}

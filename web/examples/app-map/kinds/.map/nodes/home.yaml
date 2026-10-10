@@ -1,0 +1,10 @@
+id: home
+kind: screen
+surface: web
+title: Home
+door:
+  address: /
+  main: true
+arcs:
+  - {name: Pay, to: stripe-checkout, control: cta}
+  - {name: Invite, to: send-invite, control: button, inputs: [email]}

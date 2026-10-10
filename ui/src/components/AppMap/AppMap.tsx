@@ -357,6 +357,8 @@ export function AppMap({
     [view, boxOf, d],
   );
   const shownSelection = useRef(selection);
+  /** The person has selected something since the map opened: the map now follows the selection. */
+  const followed = useRef(false);
   // A click selects, and the map centres on the selection. A flow fits the width of the screen.
   useEffect(() => {
     if (line) {
@@ -390,11 +392,13 @@ export function AppMap({
     };
     // After a new selection, wait out a double-click: if the map moved at once, the second click would miss the place.
     // A new size or view centres at once.
+    // A map that fits on the screen opens whole, so every place shows; then it follows the selection.
     if (shownSelection.current === selection) {
-      if (!(mode === 'whole' && fitWhole())) centre();
+      if (!((mode === 'whole' || !followed.current) && fitWhole())) centre();
       return;
     }
     shownSelection.current = selection;
+    followed.current = true;
     const timer = setTimeout(centre, DOUBLE_CLICK_MS);
     return () => clearTimeout(timer);
     // Centre on a new selection only: opening a group or pulling a place does not move the map.

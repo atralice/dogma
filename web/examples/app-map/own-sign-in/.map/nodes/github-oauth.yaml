@@ -1,8 +1,0 @@
-id: github-oauth
-kind: third-party
-title: GitHub sign-in
-what: GitHub asks the person to let AppMap read their account.
-owner: GitHub
-arcs:
-  - to: repositories
-  - to: sign-in

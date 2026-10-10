@@ -1,7 +1,0 @@
-id: web-github
-title: Web GitHub reader
-paths:
-  - src/web-github/**
-deps: []
-calls:
-  - github-api

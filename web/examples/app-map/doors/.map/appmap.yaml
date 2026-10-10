@@ -2,8 +2,6 @@ schema_version: 5
 name: doors
 description: Doors
 audiences:
-  - id: member
-    title: Member
-  - id: owner
-    title: Owner
-start: invoice
+  - {id: member, title: Member}
+  - {id: owner, title: Owner}
+start: landing

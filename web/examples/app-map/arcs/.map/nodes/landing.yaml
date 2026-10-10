@@ -1,0 +1,13 @@
+id: landing
+kind: screen
+surface: web
+title: Landing
+door:
+  address: /
+  main: true
+arcs:
+  - {name: Start free, to: sign-up, control: cta}
+  - {name: Watch the demo, to: demo, control: button}
+  - {name: Pricing, to: pricing, control: link}
+  - {name: Log in, to: log-in, control: strong-link}
+  - {name: Terms, to: terms, control: faint-link}

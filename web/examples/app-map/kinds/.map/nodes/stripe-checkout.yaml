@@ -1,0 +1,7 @@
+id: stripe-checkout
+kind: third-party
+owner: Stripe
+title: Stripe Checkout
+arcs:
+  - {to: home}
+  - {to: card-declined}

@@ -1,0 +1,8 @@
+id: new-project
+kind: screen
+surface: web
+title: New project
+door:
+  address: /projects/new
+arcs:
+  - {name: Projects, to: projects, control: plain, menu: true}

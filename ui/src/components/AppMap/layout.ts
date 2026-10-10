@@ -80,7 +80,8 @@ function walkRanks(ids: readonly string[], edges: ReadonlyArray<[string, string]
     const id = left.find(x => every.some(([a, b]) => (a === x && rank.has(b)) || (b === x && rank.has(a)))) ?? left[0];
     const next = every.filter(([a, b]) => a === id && rank.has(b)).map(([, b]) => rank.get(b)! - 1);
     const before = every.filter(([a, b]) => b === id && rank.has(a)).map(([a]) => rank.get(a)! + 1);
-    rank.set(id, next.length ? Math.max(0, Math.min(...next)) : Math.max(0, ...before));
+    // Column 0 is for the doors the map opens at: a place nothing reaches is at least one column in.
+    rank.set(id, next.length ? Math.max(1, Math.min(...next)) : Math.max(1, ...before));
     walk([id]);
   }
   return rank;
@@ -225,6 +226,7 @@ export function layoutAppMap(input: AppMapInput): AppMapView {
       return true;
     };
     let bottom = top;
+    const placedGroups: Array<{ g: (typeof groups)[number]; y: number }> = [];
     for (const rest = [...groups]; rest.length; ) {
       rest.sort((p, q) => p.c0 - q.c0 || leadIn(p) - leadIn(q) || p.key.localeCompare(q.key));
       const g = rest.shift()!;
@@ -253,6 +255,25 @@ export function layoutAppMap(input: AppMapInput): AppMapView {
         zones.push({ id: z, title: zoneTitles.get(z) ?? z, surface: b, x: x0, y: y + 8, w: colX[g.c1] + CARD_W + ZONE_PAD - x0, h: g.h - 8 });
       }
       bottom = Math.max(bottom, y + g.h);
+      placedGroups.push({ g, y });
+    }
+    // A place on its own sits level with the middle of the places it leads to, when that spot is free: right to left,
+    // so a place with many ways out is not at the top of them.
+    for (let c = nCols - 1; c >= 0; c--) {
+      for (const pg of placedGroups.filter(x => x.g.c0 === c && !x.g.zone)) {
+        const id = pg.g.own[0];
+        const ys = cardEdges.filter(([x, y]) => x === id && y !== id && centre.has(y) && (col.get(y) ?? 0) > c).map(([, y]) => centre.get(y)!);
+        if (!ys.length) continue;
+        const want = Math.max(top, ys.reduce((sum, v) => sum + v, 0) / ys.length - CARD_H / 2);
+        if (Math.abs(want - pg.y) < 8) continue;
+        const others = taken[c].filter(([a, z]) => !(a === pg.y && z === pg.y + pg.g.h));
+        if (others.some(([a, z]) => want < z + BLOCK_GAP && a < want + pg.g.h + BLOCK_GAP)) continue;
+        taken[c] = [...others, [want, want + pg.g.h]];
+        pg.y = want;
+        boxes.set(id, { ...boxes.get(id)!, y: want });
+        centre.set(id, want + CARD_H / 2);
+        bottom = Math.max(bottom, want + pg.g.h);
+      }
     }
 
     // Action dots: after the column of the place before them, past the names of the arcs into them, at the mean height
