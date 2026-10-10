@@ -83,3 +83,59 @@ test('Map: one role at a time; an arc to a place the role does not have is locke
   await page.keyboard.press('Escape');
   await shot('app-map-4-role');
 });
+
+test('Map: the pointer walks a move arc, the trail keeps the path, and Back goes to where you came from', async () => {
+  await open('map/?node=repositories');
+  await page.getByRole('button', { name: /^Screen Product/ }).click();
+  assert.equal(await node('product').locator('[data-pointer]').count(), 1, 'the pointer is on Product now');
+  const trail = page.getByRole('navigation', { name: 'Trail' });
+  assert.deepEqual((await trail.getByRole('button').allInnerTexts()).map((t) => t.trim()), ['Repositories', 'Product']);
+  await shot('app-map-5-walk');
+  await page.getByRole('button', { name: 'Back to Repositories' }).click();
+  assert.equal(await node('repositories').locator('[data-pointer]').count(), 1, 'Back moves the pointer back');
+  assert.equal(await trail.count(), 0, 'one place left: no trail');
+});
+
+test('Map: a double-click opens a stack of states, or an action with its modules, in place', async () => {
+  await open('map/?node=sign-in');
+  assert.equal(await node('sign-in.invite').count(), 0, 'the stack is closed');
+  await page.getByRole('button', { name: /^Screen Sign in/ }).dblclick();
+  await node('sign-in.invite').waitFor();
+  assert.ok(await page.getByText('Sign in · 5 states').isVisible());
+  await shot('app-map-6-stack');
+  await page.getByRole('button', { name: /^Screen Sign in/ }).dblclick();
+  assert.equal(await node('sign-in.invite').count(), 0, 'a second double-click closes it');
+
+  await open('map/?node=decisions');
+  await page.getByRole('button', { name: 'Action Answer on the branch' }).dblclick();
+  await page.getByRole('button', { name: 'Module Web decisions' }).waitFor();
+  assert.ok(await page.getByRole('button', { name: 'Third-party service GitHub API' }).isVisible(), 'and the data source it touches');
+  await shot('app-map-7-action');
+});
+
+test('Map: the technical layer shows the modules of what is lit; details, search and pull', async () => {
+  await open('map/?node=tickets');
+  assert.equal(await page.getByRole('button', { name: /^Module / }).count(), 0, 'nothing technical by default');
+  await page.getByRole('button', { name: /^Layers/ }).click();
+  await page.getByRole('switch', { name: 'Technical' }).click();
+  await page.keyboard.press('Escape');
+  assert.ok(await page.getByRole('button', { name: 'Module Web tickets' }).isVisible(), 'the module that builds Tickets');
+  assert.ok((await page.locator('[data-frame="lane"]').allInnerTexts()).some((t) => /client/i.test(t)));
+  await shot('app-map-8-technical');
+
+  await page.getByRole('button', { name: 'Details' }).click();
+  const dialog = page.getByRole('dialog');
+  assert.match(await dialog.innerText(), /\/r\/:owner\/:repo\/tickets[\s\S]*Ticket Prompt/);
+  await page.keyboard.press('Escape');
+
+  await page.keyboard.press('/');
+  await page.getByPlaceholder('Find a place, a flow or a door…').fill('overseer');
+  await page.keyboard.press('Enter');
+  await page.waitForURL(/node=overseer/);
+  assert.equal(await page.getByRole('button', { name: /^Screen Overseer/ }).getAttribute('aria-pressed'), 'true');
+
+  await open('map/?node=product');
+  assert.ok((await page.locator('[data-pulled="true"]').count()) > 0, 'a lit place far away comes close');
+  await page.getByRole('button', { name: /^Screen Repositories/ }).click();
+  assert.equal(await node('feature').getAttribute('data-pulled'), null, 'and goes back when you move on');
+});

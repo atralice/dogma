@@ -1,7 +1,42 @@
 'use client';
 
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type PointerEvent as ReactPointerEvent } from 'react';
-import { ActionDot, AppMapNode, ArcLabel, LayersControl, MapArcs, MapCanvas, MapControlBar, MapMenu, Text, ViewSelector, arcWidth, pointAlong, type MapArc } from '@appmap/ui';
+import {
+  ActionDot,
+  AppMapNode,
+  ArcLabel,
+  BareModal,
+  Button,
+  CommandEmpty,
+  CommandGroup,
+  CommandInput,
+  CommandItem,
+  CommandList,
+  CommandPalette,
+  InlineCode,
+  KeyValue,
+  LayersControl,
+  MapArcs,
+  MapCanvas,
+  MapControlBar,
+  MapFrame,
+  MapMenu,
+  MapPointer,
+  Modal,
+  ModalBody,
+  ModalDescription,
+  ModalHeader,
+  ModalTitle,
+  TechBox,
+  Text,
+  TextLink,
+  ViewSelector,
+  arcWidth,
+  matches,
+  pointAlong,
+  type KeyValueItem,
+  type MapArc,
+} from '@appmap/ui';
 import type { GraphArc } from '@appmap/core';
 import {
   CARD_W,
@@ -10,21 +45,32 @@ import {
   arcLanes,
   arcPoints,
   drawnArcs,
-  drawnBy,
+  drawnWith,
   flowLayout,
   hiddenNodes,
   lanternLight,
+  openAction,
+  openStack,
+  pulled,
   spreadLabels,
+  techBox,
+  techLayout,
+  techOf,
+  walk,
   type AppMapView as View,
   type Box,
+  type Frame,
   type Layers,
   type PlacedNode,
   type Selection,
+  type TechItem,
 } from '@/lib/app-map-view';
 
 // The app map (docs/design/APP_MAP.md): the places of the app and the ways between them. It opens at a main door,
 // in the lantern: the selected place, its arcs and the places they reach are lit; the rest keeps its place, dark.
-// The controls float on the map and stay small. Drag or scroll to move; Ctrl or ⌘ and scroll to scale.
+// The pointer is where the person is: a move arc moves it, and the trail keeps the path walked. Double-click opens a
+// stack of states or an action dot in place, or the details of a place or an arc. Drag or scroll to move; Ctrl or ⌘
+// and scroll to scale; / to search.
 
 interface Props {
   owner: string;
@@ -39,48 +85,86 @@ interface Props {
 const KIND_WORD = { screen: 'Screen', state: 'State', message: 'Message', 'third-party': 'Third-party page', cli: 'CLI', action: 'Action' } as const;
 const MIN_SCALE = 0.25;
 const MAX_SCALE = 1.6;
+const TECH_LINE = { width: 1.2, tone: 'faint', arrow: true } as const;
 
 /** The second line under a card: the address, or what the place is when it has none. */
 function metaOf(n: PlacedNode): string | undefined {
   if (n.address) return n.address;
   if (n.kind === 'third-party') return n.owner ? `third party · ${n.owner}` : 'third party';
   if (n.kind === 'message') return 'outside the app';
-  if (n.kind === 'screen' && !n.error) return 'no address';
+  if (n.kind === 'screen' || n.kind === 'state') return n.error ? undefined : 'no address';
   return undefined;
 }
 
-const sample = (style: CSSProperties) => <span style={{ display: 'block', width: 40, height: 0, borderTopWidth: 2, borderTopStyle: 'solid', borderTopColor: 'currentColor', ...style }} />;
+const sample = (style: CSSProperties) => (
+  <span style={{ display: 'block', width: 40, height: 0, borderTopWidth: 2, borderTopStyle: 'solid', borderTopColor: 'currentColor', ...style }} />
+);
+const hiddenStyle: CSSProperties = { position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)' };
 
 export default function AppMapView({ owner, repo, view, initialSelected, initialView }: Props) {
+  const basePath = `/r/${owner}/${repo}`;
   const byId = useMemo(() => new Map(view.nodes.map((n) => [n.id, n])), [view]);
   const known = (id: string | undefined) => (id && byId.has(id) ? id : undefined);
-  const first = known(initialSelected) ?? view.start ?? view.nodes.find((n) => n.box)?.id ?? '';
+  const start = view.start ?? view.nodes.find((n) => n.box)?.id ?? '';
+  const first = known(initialSelected) ?? start;
   const flowIds = new Set(view.flows.map((f) => `flow:${f.id}`));
   const [mode, setMode] = useState<string>(initialView === 'whole' || (initialView && flowIds.has(initialView)) ? initialView : 'lantern');
-  const [selection, setSelection] = useState<Selection>({ kind: 'node', id: drawnBy(view, first) });
-  const [layers, setLayers] = useState<Layers>(DEFAULT_LAYERS);
+  const [open, setOpen] = useState<Set<string>>(() => new Set());
+  const [selection, setSelection] = useState<Selection>({ kind: 'node', id: drawnWith(view, new Set(), first) });
+  const [layers, setLayers] = useState<Layers & { technical: boolean }>({ ...DEFAULT_LAYERS, technical: false });
   const [role, setRole] = useState(view.roles[0]?.id ?? '');
+  const [trail, setTrail] = useState<string[]>(() => [drawnWith(view, new Set(), first)]);
+  const [details, setDetails] = useState<Selection | null>(null);
+  const [search, setSearch] = useState<string | null>(null);
+  const pointer = trail[trail.length - 1];
   const flowId = mode.startsWith('flow:') ? mode.slice(5) : null;
+  const d = useCallback((id: string) => drawnWith(view, open, id), [view, open]);
 
-  // Positions: the map's own, or a flow drawn as a line.
+  // Positions: the map's own, or a flow drawn as a line; then the states of open stacks; then pull, in the lantern.
   const line = useMemo(() => (flowId ? flowLayout(view, flowId) : null), [view, flowId]);
-  const boxOf = useCallback((id: string): Box | undefined => (line ? line.boxes[id] : byId.get(id)?.box), [line, byId]);
-  const width = line ? line.width : view.width;
-  const height = line ? line.height : view.height;
+  const base = useCallback((id: string): Box | undefined => (line ? line.boxes[id] : byId.get(id)?.box), [line, byId]);
+  const stacks = useMemo(() => {
+    const out: { boxes: Record<string, Box>; frames: Frame[] } = { boxes: {}, frames: [] };
+    for (const id of open) {
+      const b = base(id);
+      if (!b || b.shape !== 'card' || !byId.get(id)?.states.length) continue;
+      const s = openStack(view, id, b);
+      Object.assign(out.boxes, s.boxes);
+      out.frames.push(s.frame);
+    }
+    return out;
+  }, [open, base, view, byId]);
+  const placedBox = useCallback((id: string) => stacks.boxes[id] ?? base(id), [stacks, base]);
 
   const arcs = useMemo<GraphArc[]>(() => {
-    if (!flowId) return drawnArcs(view, layers);
+    if (!flowId) return drawnArcs(view, layers, open);
     const flow = view.flows.find((f) => f.id === flowId)!;
     const ids = new Set(flow.segments.flatMap((s) => s.arcs ?? []));
     return view.arcs.filter((a) => ids.has(a.id));
-  }, [view, layers, flowId]);
+  }, [view, layers, flowId, open]);
   const hidden = useMemo(() => hiddenNodes(view, layers), [view, layers]);
+  // In the whole map, the selection still has its one hop: the technical layer and pull read it.
+  const hop = useMemo(() => lanternLight(view, arcs, selection, open), [view, arcs, selection, open]);
+  const light = mode === 'lantern' ? hop : null;
+  const pulls = useMemo(() => {
+    if (mode !== 'lantern' || selection.kind !== 'node') return {} as Record<string, Box>;
+    const sel = placedBox(d(selection.id));
+    return sel
+      ? pulled(
+          sel,
+          [...hop.nodes].filter((id) => id !== d(selection.id) && !stacks.boxes[id]),
+          placedBox,
+        )
+      : {};
+  }, [mode, selection, hop, placedBox, d, stacks]);
+  const boxOf = useCallback((id: string) => pulls[id] ?? placedBox(id), [pulls, placedBox]);
   const shown = useMemo(
-    () => view.nodes.filter((n) => (line ? n.id in line.boxes : n.box && !hidden.has(n.id))),
-    [view, line, hidden],
+    () => view.nodes.filter((n) => (line ? n.id in line.boxes : (n.box || stacks.boxes[n.id]) && !hidden.has(n.id))),
+    [view, line, hidden, stacks],
   );
-  const light = useMemo(() => (mode === 'lantern' ? lanternLight(view, arcs, selection) : null), [mode, view, arcs, selection]);
-  const lanes = useMemo(() => arcLanes(view, arcs), [view, arcs]);
+  const lanes = useMemo(() => arcLanes(view, arcs, open), [view, arcs, open]);
+  const width = line ? line.width : view.width;
+  const height = line ? line.height : view.height;
 
   // The canvas: a viewport that moves over the map.
   const viewport = useRef<HTMLDivElement>(null);
@@ -94,31 +178,31 @@ export default function AppMapView({ owner, repo, view, initialSelected, initial
     ro.observe(el);
     return () => ro.disconnect();
   }, []);
-  /** The centre of a selection on the map. */
   const centreOf = useCallback(
     (s: Selection) => {
       if (s.kind === 'arc') {
         const a = view.arcs.find((x) => x.id === s.id);
-        const [p, q] = [a?.from && boxOf(drawnBy(view, a.from)), a && boxOf(drawnBy(view, a.to))];
+        const [p, q] = [a?.from && boxOf(d(a.from)), a && boxOf(d(a.to))];
         if (p && q) return { x: (p.x + p.w / 2 + q.x + q.w / 2) / 2, y: (p.y + p.h / 2 + q.y + q.h / 2) / 2 };
         return null;
       }
-      const b = boxOf(drawnBy(view, s.id));
+      const b = boxOf(d(s.id));
       return b ? { x: b.x + b.w / 2, y: b.y + b.h / 2 } : null;
     },
-    [view, boxOf],
+    [view, boxOf, d],
   );
-  // A click selects, and the map centres on the selection. A flow starts at its first step.
+  // A click selects, and the map centres on the selection. A flow fits the width of the screen.
   useEffect(() => {
     if (line) {
-      // A flow fits the width of the screen, so the whole line shows.
       const scale = Math.min(1, Math.max(MIN_SCALE, (size.w - 64) / width));
       setT({ scale, x: (size.w - width * scale) / 2, y: size.h / 2 - (height / 2) * scale });
       return;
     }
     const c = centreOf(selection);
     if (c) setT((old) => ({ ...old, x: size.w / 2 - c.x * old.scale, y: size.h / 2 - c.y * old.scale }));
-  }, [selection, line, size.w, size.h, centreOf, width, height]);
+    // Centre on a new selection only: opening a group or pulling a place does not move the map.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [selection, line, size.w, size.h, width, height]);
   // The address keeps the place and the view, so a link opens the same map.
   useEffect(() => {
     const url = new URL(window.location.href);
@@ -128,7 +212,6 @@ export default function AppMapView({ owner, repo, view, initialSelected, initial
     else url.searchParams.set('view', mode);
     window.history.replaceState(null, '', url);
   }, [selection, mode]);
-
   useEffect(() => {
     const el = viewport.current;
     if (!el) return;
@@ -146,6 +229,18 @@ export default function AppMapView({ owner, repo, view, initialSelected, initial
     el.addEventListener('wheel', wheel, { passive: false });
     return () => el.removeEventListener('wheel', wheel);
   }, []);
+  // / opens the search, unless the person types in a field.
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      const typing = e.target instanceof HTMLElement && e.target.closest('input, textarea, select, [contenteditable]');
+      if (!typing && (e.key === '/' || ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k'))) {
+        e.preventDefault();
+        setSearch('');
+      }
+    };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  }, []);
   const drag = useRef<{ x: number; y: number; ox: number; oy: number; moved: boolean } | null>(null);
   const onPointerDown = (e: ReactPointerEvent) => {
     if ((e.target as HTMLElement).closest('button')) return;
@@ -153,32 +248,59 @@ export default function AppMapView({ owner, repo, view, initialSelected, initial
     (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
   };
   const onPointerMove = (e: ReactPointerEvent) => {
-    const d = drag.current;
-    if (!d) return;
-    const [dx, dy] = [e.clientX - d.x, e.clientY - d.y];
-    if (!d.moved && Math.hypot(dx, dy) < 4) return;
-    d.moved = true;
+    const dr = drag.current;
+    if (!dr) return;
+    const [dx, dy] = [e.clientX - dr.x, e.clientY - dr.y];
+    if (!dr.moved && Math.hypot(dx, dy) < 4) return;
+    dr.moved = true;
     setDragging(true);
-    setT((o) => ({ ...o, x: d.ox + dx, y: d.oy + dy }));
+    setT((o) => ({ ...o, x: dr.ox + dx, y: dr.oy + dy }));
   };
   const onPointerUp = () => {
     drag.current = null;
     setDragging(false);
   };
 
-  const select = (s: Selection) => setSelection(s);
+  /** Select a place. When a move arc leads there from the pointer, the person walks: the pointer moves and the trail grows. */
+  const choose = (id: string) => {
+    setSelection({ kind: 'node', id });
+    if (id !== pointer && byId.get(id)?.kind !== 'action' && walk(view, pointer, id, role)) setTrail((tr) => [...tr, id]);
+  };
+  /** Enter by a door: the pointer starts there, with a new trail. */
+  const enter = (id: string) => {
+    setMode('lantern');
+    setSelection({ kind: 'node', id });
+    setTrail([id]);
+  };
+  const back = () => {
+    if (trail.length < 2) return;
+    const prev = trail[trail.length - 2];
+    setTrail((tr) => tr.slice(0, -1));
+    setSelection({ kind: 'node', id: prev });
+  };
+  const toggleOpen = (id: string) =>
+    setOpen((o) => {
+      const next = new Set(o);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  /** Double-click: a dot or a stack opens in place; a place with no group opens its details. */
+  const openNode = (n: PlacedNode) => (n.kind === 'action' || n.states.length ? toggleOpen(n.id) : setDetails({ kind: 'node', id: n.id }));
   const locked = (a: GraphArc) => a.lock.length > 0 && !a.lock.includes(role);
-  const selectedNode = selection.kind === 'node' ? drawnBy(view, selection.id) : null;
+  const selectedNode = selection.kind === 'node' ? d(selection.id) : null;
+  const nodeTitle = (id: string) => byId.get(id)?.title ?? id;
 
+  // Lines and their names.
   const lines: MapArc[] = [];
   const named: Array<{ arc: GraphArc; at: { x: number; y: number }; lit: boolean; text: string }> = [];
   for (const a of arcs) {
-    const [from, to] = [boxOf(drawnBy(view, a.from!)), boxOf(drawnBy(view, a.to))];
+    const [from, to] = [boxOf(d(a.from!)), boxOf(d(a.to))];
     if (!from || !to) continue;
     const points = arcPoints(from, to, lanes.get(a.id) ?? 0);
     const lit = !light || light.arcs.has(a.id);
-    const own = (selectedNode !== null && drawnBy(view, a.from!) === selectedNode) || (selection.kind === 'arc' && selection.id === a.id);
-    const target = byId.get(drawnBy(view, a.to));
+    const own = (selectedNode !== null && d(a.from!) === selectedNode) || (selection.kind === 'arc' && selection.id === a.id);
+    const target = byId.get(d(a.to));
     lines.push({
       id: a.id,
       points,
@@ -192,6 +314,12 @@ export default function AppMapView({ owner, repo, view, initialSelected, initial
     const showName = a.name && (flowId || (mode === 'lantern' && lit) || (selection.kind === 'arc' && selection.id === a.id));
     if (showName) named.push({ arc: a, at: pointAlong(points, 0.5), lit, text: a.name! });
   }
+  // Back: a dotted arc from where the person is to where they came from.
+  const backFrom = trail.length > 1 && !line ? boxOf(d(pointer)) : undefined;
+  const backTo = trail.length > 1 && !line ? boxOf(d(trail[trail.length - 2])) : undefined;
+  const backPoints = backFrom && backTo ? arcPoints(backFrom, backTo, 2) : null;
+  if (backPoints)
+    lines.push({ id: 'back', points: backPoints, width: 1.6, tone: 'ink', dash: 'dotted', label: `Back to ${nodeTitle(trail[trail.length - 2])}` });
   // A step with no way to the next in the map: the flow shows the gap.
   if (flowId) {
     for (const [i, s] of view.flows.find((f) => f.id === flowId)!.segments.entries()) {
@@ -201,60 +329,141 @@ export default function AppMapView({ owner, repo, view, initialSelected, initial
     }
   }
 
+  // Open actions: their modules and data, in place. They show with the technical switch off too.
+  const groups = useMemo(() => {
+    const out: Array<{ id: string; items: TechItem[]; frame: Frame }> = [];
+    for (const id of open) {
+      const b = boxOf(id);
+      if (b?.shape === 'dot' && byId.get(id)?.kind === 'action') out.push({ id, ...openAction(view, id, b) });
+    }
+    return out;
+  }, [open, boxOf, byId, view]);
+  // The technical layer follows what is lit, and no more.
+  const tech = useMemo(() => {
+    if (!layers.technical) return null;
+    const ids = flowId ? view.flows.find((f) => f.id === flowId)!.steps : [...hop.nodes];
+    const side = techOf(view, ids);
+    return { side, ...techLayout(view, side, boxOf) };
+  }, [layers.technical, flowId, view, hop, boxOf]);
+  const techItems = [...(tech?.items ?? []), ...groups.flatMap((g) => g.items.map((i) => ({ ...i, key: `${g.id}|${i.key}` })))];
+  const itemBox = (items: TechItem[], key: string) => {
+    const i = items.find((x) => x.key === key);
+    return i && techBox(i);
+  };
+  if (tech) {
+    for (const l of tech.side.links) {
+      const [p, q] = [boxOf(d(l.node)), itemBox(tech.items, `module:${l.module}`)];
+      if (p && q)
+        lines.push({
+          id: `link:${l.node}>${l.module}`,
+          points: [
+            { x: p.x + p.w / 2, y: q.y > p.y ? p.y + p.h : p.y },
+            { x: q.x + q.w / 2, y: q.y > p.y ? q.y : q.y + q.h },
+          ],
+          width: 1,
+          tone: 'faint',
+          dash: 'dotted',
+          arrow: false,
+        });
+    }
+    for (const a of tech.side.arcs) {
+      const [p, q] = [itemBox(tech.items, `module:${a.from}`), itemBox(tech.items, `module:${a.to}`) ?? itemBox(tech.items, `source:${a.to}`)];
+      if (p && q)
+        lines.push({
+          id: `tech:${a.from}>${a.to}`,
+          points: [
+            { x: p.x + p.w / 2, y: p.y + p.h },
+            { x: q.x + q.w / 2, y: q.y },
+          ],
+          ...TECH_LINE,
+          label: a.kinds.join(', '),
+        });
+    }
+  }
+  for (const g of groups) {
+    const side = view.tech[g.id];
+    const dot = boxOf(g.id)!;
+    for (const m of side?.modules ?? []) {
+      const q = itemBox(g.items, `module:${m}`);
+      if (q)
+        lines.push({
+          id: `run:${g.id}>${m}`,
+          points: [
+            { x: dot.x, y: dot.y },
+            { x: q.x + q.w / 2, y: q.y },
+          ],
+          ...TECH_LINE,
+        });
+    }
+    for (const a of side?.arcs ?? []) {
+      const [p, q] = [itemBox(g.items, `module:${a.from}`), itemBox(g.items, `module:${a.to}`) ?? itemBox(g.items, `source:${a.to}`)];
+      if (p && q)
+        lines.push({
+          id: `open:${g.id}:${a.from}>${a.to}`,
+          points: [
+            { x: p.x + p.w / 2, y: p.y + p.h },
+            { x: q.x + q.w / 2, y: q.y },
+          ],
+          ...TECH_LINE,
+          label: a.kinds.join(', '),
+        });
+    }
+  }
   const labels = spreadLabels(named);
+  // An open group covers what is under it: its frame, its lines and its places draw above the rest of the map.
+  const inGroup = (id: string) => !!stacks.boxes[id] || (open.has(id) && !!byId.get(id)?.states.length);
+  const groupLine = (l: MapArc) =>
+    l.id.startsWith('run:') ||
+    l.id.startsWith('open:') ||
+    (() => {
+      const a = view.arcs.find((x) => x.id === l.id);
+      return !!a && (inGroup(a.to) || inGroup(a.from ?? ''));
+    })();
+  const topLines = lines.filter(groupLine);
+  const baseLines = lines.filter((l) => !groupLine(l));
+
   const doorOf = (id: string) => view.arcs.find((a) => a.kind === 'door' && a.to === id);
   const mainDoorItems = view.mainDoors.map((id) => ({ id, label: byId.get(id)?.title ?? id, meta: byId.get(id)?.address }));
-  const nodeTitle = (id: string) => byId.get(id)?.title ?? id;
+  const roleTitle = view.roles.find((r) => r.id === role)?.title ?? role;
+  const backAt = backPoints ? pointAlong(backPoints, 0.5) : null;
 
   return (
     <main style={{ position: 'relative', height: 'calc(100vh - 104px)', minHeight: 560 }}>
-      <Text as="h1" variant="title" style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)' }}>
+      <Text as="h1" variant="title" style={hiddenStyle}>
         Map
       </Text>
       <div style={{ position: 'absolute', left: 16, top: 12, right: 16, zIndex: 5 }}>
         <MapControlBar>
           <ViewSelector value={mode} flows={view.flows} onChange={setMode} />
-          <MapMenu
-            label="Main doors"
-            trigger="Doors"
-            sections={[{ heading: 'Main doors', items: mainDoorItems }]}
-            onChange={(id) => {
-              setMode('lantern');
-              select({ kind: 'node', id });
-            }}
-          />
+          <MapMenu label="Main doors" trigger="Doors" sections={[{ heading: 'Main doors', items: mainDoorItems }]} onChange={enter} />
           <LayersControl
             layers={[
               { id: 'errors', label: 'Errors', on: layers.errors, sample: sample({ borderTopStyle: 'dashed' }) },
               { id: 'sideEffects', label: 'Side effects', on: layers.sideEffects, sample: sample({ borderTopStyle: 'dotted' }) },
               { id: 'menu', label: 'Menu arcs', on: layers.menu, sample: sample({ borderTopWidth: 1, opacity: 0.6 }) },
+              { id: 'technical', label: 'Technical', on: layers.technical, sample: <InlineCode>{'</>'}</InlineCode> },
             ]}
-            onToggle={(id) => setLayers((l) => ({ ...l, [id]: !l[id as keyof Layers] }))}
+            onToggle={(id) => setLayers((l) => ({ ...l, [id]: !l[id as keyof typeof l] }))}
             roles={view.roles}
             role={role}
             onRole={setRole}
           />
-          <Text variant="small" tone="faint" style={{ alignSelf: 'center' }}>
-            {selection.kind === 'node' ? `${KIND_WORD[byId.get(selection.id)?.kind ?? 'screen']} · ${nodeTitle(selection.id)}` : `Arc · ${view.arcs.find((a) => a.id === selection.id)?.name ?? ''}`}
-          </Text>
+          <Button size="sm" variant="secondary" onClick={() => setSearch('')} aria-keyshortcuts="/">
+            Search
+          </Button>
         </MapControlBar>
       </div>
       <div
         ref={viewport}
         role="application"
         aria-label={`App map of ${owner}/${repo}`}
+        aria-roledescription="map"
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={onPointerUp}
         onPointerCancel={onPointerUp}
         data-view={mode}
-        style={{
-          position: 'absolute',
-          inset: 0,
-          overflow: 'hidden',
-          cursor: dragging ? 'grabbing' : 'grab',
-          touchAction: 'none',
-        }}
+        style={{ position: 'absolute', inset: 0, overflow: 'hidden', cursor: dragging ? 'grabbing' : 'grab', touchAction: 'none' }}
       >
         <MapCanvas
           data-map-world
@@ -275,37 +484,101 @@ export default function AppMapView({ owner, repo, view, initialSelected, initial
                 {b.title}
               </Text>
             ))}
-          <MapArcs width={width} height={height} arcs={lines} onSelect={(id) => !id.startsWith('gap:') && select({ kind: 'arc', id })} />
-          {shown.map((n) => {
-            const b = boxOf(n.id)!;
-            const lit = !light || light.nodes.has(n.id);
-            const selected = selection.kind === 'node' && drawnBy(view, selection.id) === n.id;
-            const label = `${KIND_WORD[n.kind]} ${n.title}${n.error ? ', error' : ''}${n.states.length ? `, ${n.states.length + 1} states` : ''}`;
-            const door = doorOf(n.id);
-            if (n.kind === 'action') {
-              return <ActionDot key={n.id} x={b.x} y={b.y} lit={lit} selected={selected} clock={!!door?.schedule} label={label} onSelect={() => select({ kind: 'node', id: n.id })} />;
-            }
-            return (
-              <AppMapNode
-                key={n.id}
-                kind={n.kind === 'state' ? 'state' : n.kind}
-                title={n.title}
-                meta={metaOf(n)}
-                error={n.error}
-                wireframe={n.wireframe}
-                x={b.x}
-                y={b.y}
-                width={CARD_W}
-                lit={lit}
-                selected={selected}
-                door={door ? { locked: door.lock.length > 0, main: door.main, singleUse: door.singleUse, clock: !!door.schedule } : null}
-                stack={n.states.length ? n.states.length + 1 : undefined}
-                label={label}
-                data-node={n.id}
-                onSelect={() => select({ kind: 'node', id: n.id })}
-              />
-            );
-          })}
+          {tech?.lanes.map((l) => (
+            <MapFrame key={l.label} variant="lane" label={l.label} x={l.x} y={l.y} width={l.w} height={1} />
+          ))}
+          <MapArcs
+            width={width}
+            height={height}
+            arcs={baseLines}
+            onSelect={(id) => (id === 'back' ? back() : view.arcs.some((a) => a.id === id) && setSelection({ kind: 'arc', id }))}
+            onOpen={(id) => view.arcs.some((a) => a.id === id) && setDetails({ kind: 'arc', id })}
+          />
+          {[false, true].map((top) => (
+            <span key={String(top)} style={{ display: 'contents' }}>
+              {top &&
+                [...stacks.frames, ...groups.map((g) => g.frame)].map((f) => (
+                  <MapFrame
+                    key={f.id}
+                    variant="group"
+                    label={f.label}
+                    x={f.x}
+                    y={f.y}
+                    width={f.w}
+                    height={f.h}
+                    onSelect={() => toggleOpen(f.id.slice(f.id.indexOf(':') + 1))}
+                  />
+                ))}
+              {top && (
+                <MapArcs
+                  width={width}
+                  height={height}
+                  arcs={topLines}
+                  onSelect={(id) => view.arcs.some((a) => a.id === id) && setSelection({ kind: 'arc', id })}
+                  onOpen={(id) => view.arcs.some((a) => a.id === id) && setDetails({ kind: 'arc', id })}
+                />
+              )}
+              {shown
+                .filter((n) => inGroup(n.id) === top)
+                .map((n) => {
+                  const b = boxOf(n.id)!;
+                  const lit = !light || light.nodes.has(n.id) || !!stacks.boxes[n.id];
+                  const selected = selection.kind === 'node' && d(selection.id) === n.id;
+                  const label = `${KIND_WORD[n.kind]} ${n.title}${n.error ? ', error' : ''}${n.states.length ? `, ${n.states.length + 1} states` : ''}`;
+                  const door = doorOf(n.id);
+                  if (n.kind === 'action') {
+                    return (
+                      <ActionDot
+                        key={n.id}
+                        x={b.x}
+                        y={b.y}
+                        lit={lit}
+                        selected={selected}
+                        clock={!!door?.schedule}
+                        label={label}
+                        onSelect={() => choose(n.id)}
+                        onOpen={() => toggleOpen(n.id)}
+                      />
+                    );
+                  }
+                  return (
+                    <AppMapNode
+                      key={n.id}
+                      kind={n.kind}
+                      title={n.title}
+                      meta={metaOf(n)}
+                      error={n.error}
+                      wireframe={n.wireframe}
+                      x={b.x}
+                      y={b.y}
+                      width={CARD_W}
+                      lit={lit}
+                      selected={selected}
+                      door={door ? { locked: door.lock.length > 0, main: door.main, singleUse: door.singleUse, clock: !!door.schedule } : null}
+                      stack={n.states.length && !open.has(n.id) ? n.states.length + 1 : undefined}
+                      pointer={n.id === d(pointer) && !line ? <MapPointer role={roleTitle} /> : undefined}
+                      label={label}
+                      data-node={n.id}
+                      data-pulled={pulls[n.id] ? 'true' : undefined}
+                      onSelect={() => choose(n.id)}
+                      onOpen={() => openNode(n)}
+                      onDetails={() => setDetails({ kind: 'node', id: n.id })}
+                    />
+                  );
+                })}
+            </span>
+          ))}
+          {techItems.map((i) => (
+            <TechBox
+              key={i.key}
+              tag={i.tag}
+              title={i.title}
+              what={i.what}
+              x={i.x}
+              y={i.y}
+              label={`${i.tag === 'module' ? 'Module' : i.tag === 'ours' ? 'Data source' : 'Third-party service'} ${i.title}`}
+            />
+          ))}
           {labels.map(({ arc, at, lit }) => (
             <ArcLabel
               key={arc.id}
@@ -319,16 +592,197 @@ export default function AppMapView({ owner, repo, view, initialSelected, initial
               sideEffect={arc.kind === 'side-effect'}
               lit={lit}
               selected={selection.kind === 'arc' && selection.id === arc.id}
-              label={`${arc.name}: from ${nodeTitle(drawnBy(view, arc.from!))} to ${nodeTitle(arc.to)}${locked(arc) ? ', locked' : ''}`}
-              onSelect={() => select({ kind: 'arc', id: arc.id })}
+              label={`${arc.name}: from ${nodeTitle(d(arc.from!))} to ${nodeTitle(arc.to)}${locked(arc) ? ', locked' : ''}`}
+              onSelect={() => setSelection({ kind: 'arc', id: arc.id })}
+              onOpen={() => setDetails({ kind: 'arc', id: arc.id })}
+              onDetails={() => setDetails({ kind: 'arc', id: arc.id })}
             />
           ))}
+          {backAt && <ArcLabel name="← Back" sideEffect x={backAt.x} y={backAt.y} label={`Back to ${nodeTitle(trail[trail.length - 2])}`} onSelect={back} />}
         </MapCanvas>
       </div>
-      {/* Plain words for screen readers: what is lit now. */}
-      <p aria-live="polite" style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)' }}>
-        {light ? `${light.nodes.size} places lit.` : mode === 'whole' ? 'The whole map is lit.' : `Flow ${flowId}.`}
+
+      {trail.length > 1 && !line && (
+        <nav
+          aria-label="Trail"
+          style={{
+            position: 'absolute',
+            left: 16,
+            bottom: 16,
+            zIndex: 5,
+            display: 'flex',
+            flexWrap: 'wrap',
+            gap: 6,
+            alignItems: 'center',
+            maxWidth: 'calc(100% - 32px)',
+          }}
+        >
+          <Text variant="label" as="span">
+            Trail
+          </Text>
+          {trail.map((id, i) => (
+            <span key={`${id}-${i}`} style={{ display: 'inline-flex', gap: 6, alignItems: 'center' }}>
+              {i > 0 && (
+                <Text variant="small" tone="faint" as="span">
+                  ›
+                </Text>
+              )}
+              <Button
+                size="sm"
+                variant={i === trail.length - 1 ? 'secondary' : 'ghost'}
+                onClick={() => {
+                  setTrail(trail.slice(0, i + 1));
+                  setSelection({ kind: 'node', id });
+                }}
+              >
+                {nodeTitle(id)}
+              </Button>
+            </span>
+          ))}
+        </nav>
+      )}
+
+      <p aria-live="polite" style={hiddenStyle}>
+        {light ? `${light.nodes.size} places lit. You are on ${nodeTitle(pointer)}.` : mode === 'whole' ? 'The whole map is lit.' : `Flow ${flowId}.`}
       </p>
+
+      <Details view={view} basePath={basePath} target={details} onClose={() => setDetails(null)} role={role} />
+
+      <BareModal open={search !== null} onClose={() => setSearch(null)} aria-label="Search the map">
+        <CommandPalette
+          query={search ?? ''}
+          onQueryChange={setSearch}
+          onClose={() => setSearch(null)}
+          onSelect={(value) => {
+            setSearch(null);
+            const i = value.indexOf(':');
+            const [kind, id] = [value.slice(0, i), value.slice(i + 1)];
+            if (kind === 'flow') setMode(`flow:${id}`);
+            else if (kind === 'door') enter(id);
+            else {
+              setMode((m) => (m.startsWith('flow:') ? 'lantern' : m));
+              const screen = byId.get(id)?.screen;
+              if (screen && !open.has(screen)) toggleOpen(screen);
+              choose(id);
+            }
+          }}
+        >
+          <CommandInput placeholder="Find a place, a flow or a door…" autoFocus />
+          <CommandList>
+            <CommandEmpty />
+            <CommandGroup label="Places">
+              {view.nodes
+                .filter((n) => matches(`${n.title} ${n.id}`, search ?? ''))
+                .slice(0, 30)
+                .map((n) => (
+                  <CommandItem key={n.id} value={`node:${n.id}`} icon={n.kind === 'action' ? '•' : n.kind === 'message' ? '✉' : '▭'} meta={KIND_WORD[n.kind]}>
+                    {n.title}
+                  </CommandItem>
+                ))}
+            </CommandGroup>
+            <CommandGroup label="Flows">
+              {view.flows
+                .filter((f) => matches(f.title, search ?? ''))
+                .map((f) => (
+                  <CommandItem key={f.id} value={`flow:${f.id}`} icon="→">
+                    {f.title}
+                  </CommandItem>
+                ))}
+            </CommandGroup>
+            <CommandGroup label="Doors">
+              {view.arcs
+                .filter((a) => a.kind === 'door' && matches(`${a.address ?? a.schedule ?? ''} ${nodeTitle(a.to)}`, search ?? ''))
+                .slice(0, 20)
+                .map((a) => (
+                  <CommandItem key={a.id} value={`door:${a.to}`} icon="⌂" meta={nodeTitle(a.to)}>
+                    {a.address ?? a.schedule ?? nodeTitle(a.to)}
+                  </CommandItem>
+                ))}
+            </CommandGroup>
+          </CommandList>
+        </CommandPalette>
+      </BareModal>
     </main>
+  );
+}
+
+/** The details of a place or an arc. What the details show is not decided yet (brief): these are the facts the map has. */
+function Details({ view, basePath, target, onClose, role }: { view: View; basePath: string; target: Selection | null; onClose: () => void; role: string }) {
+  const title = (id: string) => view.nodes.find((n) => n.id === id)?.title ?? id;
+  const roleTitle = (id: string) => view.roles.find((r) => r.id === id)?.title ?? id;
+  let heading = '';
+  let kind = '';
+  const items: KeyValueItem[] = [];
+  if (target?.kind === 'node') {
+    const n = view.nodes.find((x) => x.id === target.id);
+    const info = view.details[target.id];
+    if (n) {
+      heading = n.title;
+      kind = KIND_WORD[n.kind];
+      if (n.what) items.push({ term: 'What', value: n.what });
+      items.push({
+        term: 'Address',
+        value: n.address ? <InlineCode>{n.address}</InlineCode> : n.kind === 'state' ? `None: a state is reached by walking from ${title(n.screen!)}.` : 'None',
+      });
+      items.push({ term: 'Roles', value: n.roles.length ? n.roles.map(roleTitle).join(', ') : 'Everyone' });
+      items.push({ term: 'Kind', value: n.error ? 'Error: it shows a failure' : 'Good' });
+      if (n.states.length) items.push({ term: 'States', value: [n.title, ...n.states.map(title)].join(' · ') });
+      if (n.owner) items.push({ term: 'Owner', value: n.owner });
+      if (info?.entry.length)
+        items.push({
+          term: 'Code',
+          value: (
+            <span style={{ display: 'inline-flex', flexWrap: 'wrap', gap: 4 }}>
+              {info.entry.map((e) => (
+                <InlineCode key={e}>{e}</InlineCode>
+              ))}
+            </span>
+          ),
+        });
+      if (info?.modules.length)
+        items.push({
+          term: 'Modules',
+          value: (
+            <span style={{ display: 'inline-flex', flexWrap: 'wrap', gap: 8 }}>
+              {info.modules.map((m) => (
+                <TextLink key={m.id} href={`${basePath}/m/${m.id}`}>
+                  {m.title}
+                </TextLink>
+              ))}
+            </span>
+          ),
+        });
+      if (info?.feature) {
+        items.push({ term: 'Feature', value: <TextLink href={`${basePath}/f/${info.feature.id}`}>{info.feature.title} →</TextLink> });
+        items.push({ term: 'Control', value: info.feature.control });
+      }
+    }
+  } else if (target?.kind === 'arc') {
+    const a = view.arcs.find((x) => x.id === target.id);
+    if (a) {
+      heading = a.name ?? `To ${title(a.to)}`;
+      kind = a.kind === 'side-effect' ? 'Side effect' : 'Arc';
+      items.push({ term: 'From', value: a.from ? title(a.from) : 'Outside the map' });
+      items.push({ term: 'To', value: title(a.to) });
+      items.push({ term: 'Control', value: a.control ? `${a.control}${a.weight ? `, weight ${a.weight}` : ''}` : 'None: the system starts it' });
+      if (a.inputs.length) items.push({ term: 'Needs', value: a.inputs.join(', ') });
+      items.push({
+        term: 'Lock',
+        value: a.lock.length ? `${a.lock.map(roleTitle).join(', ')}${a.lock.includes(role) ? '' : ` (locked for ${roleTitle(role)})`}` : 'Open to every role',
+      });
+      if (a.error) items.push({ term: 'Kind', value: 'Error arc: it lands on an error' });
+      if (a.menu) items.push({ term: 'Menu', value: 'Yes: hidden most of the time' });
+    }
+  }
+  return (
+    <Modal open={target !== null && heading !== ''} onClose={onClose} size="md">
+      <ModalHeader>
+        <ModalTitle>{heading}</ModalTitle>
+        <ModalDescription>{kind}</ModalDescription>
+      </ModalHeader>
+      <ModalBody>
+        <KeyValue items={items} />
+      </ModalBody>
+    </Modal>
   );
 }

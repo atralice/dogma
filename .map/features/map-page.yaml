@@ -1,7 +1,7 @@
 id: map-page
 surface: mission-control
 title: Map Page
-what: Shows the app map, the screens and actions of the app and the ways between them. It opens at a main door, in the lantern. The selected place, its arcs and the places they reach are lit, and the rest stays in place, dark. It also shows the whole map, or one flow as a line. Layers show errors, side effects and menu arcs. One role at a time locks the arcs of the other roles.
+what: Shows the app map, the screens and actions of the app and the ways between them. It opens at a main door, in the lantern. The selected place, its arcs and the places they reach are lit, and the rest stays in place, dark. It also shows the whole map, or one flow as a line. Layers show errors, side effects and menu arcs. One role at a time locks the arcs of the other roles. A double-click opens a stack of states, or an action with the modules that it runs through. The pointer walks the arcs, and the trail keeps the path. The technical layer shows the modules of what is lit.
 reach: Select a repository, then select Map.
 entry:
   - 'web/src/app/r/[owner]/[repo]/map/AppMapView.tsx'

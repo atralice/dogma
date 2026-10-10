@@ -1,6 +1,6 @@
 import type { AppMap, AppGraph, GraphArc, GraphNode } from '@appmap/core';
-import { buildGraph, flowLine, flowNodes, flowsOf } from '@appmap/core';
-import { BAND_GAP, CARD_H, CARD_W, COL, DOT_GAP, LABEL_H, PAD, ROW, type AppMapView, type Band, type Box, type PlacedNode } from './app-map-view';
+import { buildGraph, controlFor, controlLine, flowLine, flowNodes, flowsOf, technicalSide } from '@appmap/core';
+import { BAND_GAP, CARD_H, CARD_W, COL, DOT_GAP, LABEL_H, PAD, ROW, type AppMapView, type Band, type Box, type NodeDetails, type PlacedNode } from './app-map-view';
 
 export * from './app-map-view';
 
@@ -181,7 +181,25 @@ export function buildAppMapView(map: AppMap): AppMapView {
 
   const placedNodes: PlacedNode[] = graph.nodes.map(n => ({ ...n, box: boxes.get(n.id), wireframe: wireframeOf(n, graph.arcs) }));
   const right = Math.max(PAD, ...[...boxes.values()].map(b => b.x + b.w));
+  // The details of each place, and its technical side: what the details icon and the technical layer show.
+  const features = new Map(map.features.map(f => [f.data.id, f.data]));
+  const modules = new Map(graph.modules.map(m => [m.id, m]));
+  const details: Record<string, NodeDetails> = {};
+  for (const n of graph.nodes) {
+    const f = n.feature ? features.get(n.feature) : undefined;
+    const control = f ? controlFor(map, `feature:${f.id}`) : undefined;
+    details[n.id] = {
+      entry: n.entry,
+      modules: n.modules.map(id => ({ id, title: modules.get(id)?.title ?? id })),
+      feature: f && control ? { id: f.id, title: f.title, critical: control.critical, control: controlLine(map, control) } : undefined,
+    };
+  }
+  const tech = Object.fromEntries(graph.nodes.map(n => [n.id, technicalSide(graph, [n.id])]));
   return {
+    details,
+    tech,
+    modules: graph.modules.map(m => ({ id: m.id, title: m.title })),
+    sources: graph.sources.map(x => ({ id: x.id, kind: x.kind, title: x.title, what: x.what, owner: x.owner ?? (x.kind === 'data' ? 'ours' : 'third-party') })),
     nodes: placedNodes,
     arcs: graph.arcs,
     start: graph.start,

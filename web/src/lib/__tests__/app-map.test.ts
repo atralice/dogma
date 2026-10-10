@@ -103,3 +103,26 @@ test('lantern - a node lights its arcs and the places they reach, through action
   const pair = withMenus.filter((a) => a.from === 'decisions' && a.to === 'answer-on-branch');
   assert.ok(pair.length === 1 || new Set(pair.map((a) => lanes.get(a.id))).size === pair.length, 'two arcs between the same places get two lanes');
 });
+
+test('walk, pull, open stacks and the technical layer', async () => {
+  const v = await import('../app-map-view');
+  const view = buildAppMapView(await realMap());
+  assert.ok(v.walk(view, 'repositories', 'product', 'developer'), 'a row leads from Repositories to Product');
+  assert.equal(v.walk(view, 'decisions', 'answer-comment', 'developer'), null, 'a side effect does not move the pointer');
+  assert.equal(v.walk(view, 'product', 'overseer', 'agent'), null, 'a locked arc does not move the pointer');
+  const box = (id: string) => view.nodes.find((n) => n.id === id)!.box!;
+  const pulled = v.pulled(box('product'), ['feature', 'surface', 'decisions'], box);
+  assert.ok(pulled.feature && !pulled.decisions, 'only far places come close');
+  const [a, b] = [pulled.feature, pulled.surface];
+  assert.ok(Math.abs(a.y - b.y) > 50 || Math.abs(a.x - b.x) > 100, 'two pulled places do not cover each other');
+  const stack = v.openStack(view, 'sign-in', box('sign-in'));
+  assert.equal(Object.keys(stack.boxes).length, 4);
+  assert.ok(Object.values(stack.boxes).every((s) => s.x > box('sign-in').x), 'the states sit to the right of the screen');
+  const side = v.techOf(view, ['tickets', 'pick-tickets']);
+  assert.ok(side.modules.includes('web-tickets'));
+  const layout = v.techLayout(view, side, box);
+  const client = layout.items.find((i) => i.key === 'module:web-tickets')!;
+  assert.ok(client.y < box('tickets').y, 'a module that builds a screen sits in the client lane, above');
+  const xs = layout.items.filter((i) => i.y === client.y).map((i) => i.x).sort((p, q) => p - q);
+  assert.ok(xs.every((x, i) => i === 0 || x - xs[i - 1] >= v.TECH_W), 'the boxes of a lane do not overlap');
+});
