@@ -56,8 +56,8 @@ export function decisionCardText(map: AppMap, d: Decision): string {
 export const TOOLS: Tool[] = [
   {
     name: 'get_pack',
-    description: 'The compact pack of one part, zone or flow (code pointers, control, always-ask, tools, proof, decisions). With no target: every part and zone, one line each.',
-    inputSchema: { type: 'object', properties: { target: str('feature:<id>, surface:<id>, zone:<id>, flow:<id>, or a bare id. Leave out for the index.') } },
+    description: 'The compact pack of one part, module or flow (code pointers, control, always-ask, tools, proof, decisions). With no target: every part and module, one line each.',
+    inputSchema: { type: 'object', properties: { target: str('feature:<id>, surface:<id>, module:<id>, flow:<id>, or a bare id. Leave out for the index.') } },
     run: ({ target }, { map }) => (target ? formatPack(map, corePack(map, target)) : formatIndex(map, coreIndex(map))),
   },
   {
@@ -81,7 +81,7 @@ export const TOOLS: Tool[] = [
         question: str('The question, complete enough to answer on its own.'),
         type: { type: 'string', enum: ['choice', 'noul', 'score'] },
         criteria: { description: 'choice: { "<option id>": "<description>" }. score: levels, lowest first.' },
-        scope: str('global, or feature:<id>, surface:<id>, zone:<id>, flow:<id>, role:<id>.'),
+        scope: str('global, or feature:<id>, surface:<id>, module:<id>, flow:<id>, role:<id>.'),
         by: str('Your agent id from people in .map/appmap.yaml.'),
         value: { description: 'The option you recommend.' },
         why: str('Why you recommend it.'),
@@ -111,10 +111,10 @@ export const TOOLS: Tool[] = [
   },
   {
     name: 'get_control',
-    description: 'Who decides a path, part or zone, and whether it is critical: the control that applies to it.',
-    inputSchema: { type: 'object', required: ['path'], properties: { path: str('A file path, or a subject such as feature:sign-in or zone:core.') } },
+    description: 'Who decides a path, part or module, and whether it is critical: the control that applies to it.',
+    inputSchema: { type: 'object', required: ['path'], properties: { path: str('A file path, or a subject such as feature:sign-in or module:core.') } },
     run: ({ path }, { map, root, cwd }) => {
-      if (/^(feature|surface|zone|flow|role):/.test(path)) {
+      if (/^(feature|surface|module|flow|role):/.test(path)) {
         const c = controlFor(map, path);
         return `${path}: ${c.critical ? `critical. ${deciderLabel(map, c.decides)} decides.` : `not critical. ${deciderLabel(map, 'developer')} decides.`}${c.marks.length ? ` Marks: ${c.marks.map(m => m.subject).join(', ')}.` : ''}`;
       }
@@ -124,7 +124,7 @@ export const TOOLS: Tool[] = [
   {
     name: 'get_proof_template',
     description: 'The pull request description template for a change to these parts: the plain summary, the proof bundle and the usage summary.',
-    inputSchema: { type: 'object', properties: { targets: { type: 'array', items: { type: 'string' }, description: 'Parts and zones that the change touches. Leave out for a map-only change.' } } },
+    inputSchema: { type: 'object', properties: { targets: { type: 'array', items: { type: 'string' }, description: 'Parts and modules that the change touches. Leave out for a map-only change.' } } },
     run: ({ targets }, { map }) => proofTemplate(map, Array.isArray(targets) ? targets : []),
   },
 ];

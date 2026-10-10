@@ -18,7 +18,7 @@ export interface PackBudgetProps extends Omit<HTMLAttributes<HTMLDivElement>, 'c
   /** Shown as a command line, e.g. `map pack feature:map-pack`. Omit to hide. */
   command?: string;
   budget: number;
-  /** In pack order: feature+surface, decisions, zones+paths, owners+crit. */
+  /** In pack order: feature+surface, decisions, modules+paths, owners+crit. */
   segments: readonly PackSegment[];
 }
 

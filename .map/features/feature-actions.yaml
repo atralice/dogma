@@ -1,11 +1,11 @@
 id: feature-actions
 surface: mission-control
 title: Feature Actions
-what: Gives the next step on a feature page. You ask about the feature, suggest a change, or hand the feature to an agent. Each action carries the feature's files, zones and decisions. When a change goes against a decision, you answer a new decision now or postpone it. You choose the language of answers, and this browser keeps it.
+what: Gives the next step on a feature page. You ask about the feature, suggest a change, or hand the feature to an agent. Each action carries the feature's files, modules and decisions. When a change goes against a decision, you answer a new decision now or postpone it. You choose the language of answers, and this browser keeps it.
 reach: Select a repository, open a feature, then use Next step.
 entry:
   - 'web/src/app/r/[owner]/[repo]/f/[feature]/FeatureActions.tsx'
   - web/src/lib/feature-actions.ts
-zones: [web]
+modules: [web]
 tests: [web/e2e/feature-actions.test.ts]
 owners: [antonio]

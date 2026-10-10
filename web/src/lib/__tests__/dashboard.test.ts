@@ -19,8 +19,8 @@ test('dashboard - the plain summary comes from the PR description, not from the 
 });
 
 const changes: ChangeRef[] = [
-  { kind: 'commit', ref: 'abc1234def', at: '2026-10-05T10:00:00Z', author: 'atralice', proof: false, summary: false, subjects: ['zone:docs'] },
-  { kind: 'pr', ref: '12', at: '2026-10-05T09:00:00Z', author: 'atralice', proof: true, summary: true, subjects: ['feature:ticket-prompt', 'feature:decisions-page', 'zone:web'] },
+  { kind: 'commit', ref: 'abc1234def', at: '2026-10-05T10:00:00Z', author: 'atralice', proof: false, summary: false, subjects: ['module:docs'] },
+  { kind: 'pr', ref: '12', at: '2026-10-05T09:00:00Z', author: 'atralice', proof: true, summary: true, subjects: ['feature:ticket-prompt', 'feature:decisions-page', 'module:web'] },
   { kind: 'pr', ref: '11', at: '2026-10-04T09:00:00Z', author: 'atralice', proof: false, summary: false, subjects: ['feature:ticket-prompt'] },
 ];
 

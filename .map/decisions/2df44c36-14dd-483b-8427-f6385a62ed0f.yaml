@@ -17,7 +17,7 @@ question:
       critical. `map check` then also applies flow marks to the files of its steps.
     developer: >-
       Flows and roles have no control. Their decisions go to the developer, unless the decision has an assignee.
-scope: zone:core
+scope: module:core
 proposed:
   value: inherit-steps
   by: claude

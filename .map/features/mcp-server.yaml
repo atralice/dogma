@@ -6,6 +6,6 @@ reach: Install the AppMap plugin in Claude Code, or run `map mcp` from an MCP cl
 entry:
   - 'cli/src/mcp.ts'
   - 'cli/src/propose.ts'
-zones: [cli]
+modules: [cli]
 audiences: [agent]
 owners: [antonio]

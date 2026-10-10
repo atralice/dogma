@@ -1,8 +1,8 @@
 import { alwaysAsk, answerLabel, attribution, controlFor, person, personName, reduceMapDecisions, subjectTitle, type AppMap, type Decider } from '@appmap/core';
 
-// The stakeholder's overseer view (spec 7, Her web view): her decisions, every zone and part with who controls it,
+// The stakeholder's overseer view (spec 7, Her web view): her decisions, every module and part with who controls it,
 // her always-ask items next to the defaults. Plain names only: no code, no diffs and no file paths (spec 7, AC 2),
-// so a zone shows its title and never its paths, and a part shows its title and never its entry.
+// so a module shows its title and never its paths, and a part shows its title and never its entry.
 
 export interface OverseerPerson {
   id: string;
@@ -22,14 +22,14 @@ export interface HerDecision {
   why?: string;
   /** YYYY-MM-DD */
   at: string;
-  /** "Whole app", or the plain name of the part, zone, flow or role. */
+  /** "Whole app", or the plain name of the part, module, flow or role. */
   scopeTitle: string;
   /** The id of the decision that replaces this one, when a later decision changed it. */
   replacedBy?: string;
 }
 
 export interface AreaRow {
-  /** `zone:core`, `surface:mission-control`, `feature:sign-in`. */
+  /** `module:core`, `surface:mission-control`, `feature:sign-in`. */
   subject: string;
   title: string;
   critical: boolean;
@@ -38,7 +38,7 @@ export interface AreaRow {
   controller: string;
   /** True when the stakeholder controls it. */
   hers: boolean;
-  /** Its own critical mark, or null when it has none (it may still be critical through its surface or zone). */
+  /** Its own critical mark, or null when it has none (it may still be critical through its surface or module). */
   own: Decider | null;
   /** "Marked critical by Agos on 2026-10-05", or "Critical through Core library, marked by Agos on 2026-10-05". */
   marked?: string;
@@ -61,7 +61,7 @@ export interface OverseerView {
   stakeholder?: OverseerPerson;
   developer?: OverseerPerson;
   decisions: HerDecision[];
-  zones: AreaRow[];
+  modules: AreaRow[];
   surfaces: SurfaceArea[];
   alwaysAsk: AlwaysAskRow[];
 }
@@ -122,7 +122,7 @@ export function buildOverseerView(map: AppMap): OverseerView {
     stakeholder: personOf(map, stakeholder),
     developer: personOf(map, developer),
     decisions: decisionsBy(map, stakeholder),
-    zones: map.zones.map((z) => area(map, `zone:${z.data.id}`)).sort(byTitle),
+    modules: map.modules.map((z) => area(map, `module:${z.data.id}`)).sort(byTitle),
     surfaces: map.surfaces
       .map((s) => ({
         ...area(map, `surface:${s.data.id}`),

@@ -8,7 +8,7 @@ question:
     nodes-dir: One directory .map/nodes/ with a kind on each node. Arcs sit on the node they leave from. States sit inside their screen. Sources live in .map/sources/.
     dir-per-kind: One directory for each kind of node, and a directory .map/arcs/.
     one-file: One file .map/app.yaml with every node and arc.
-scope: zone:core
+scope: module:core
 proposed:
   value: nodes-dir
   by: claude

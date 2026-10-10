@@ -1,12 +1,12 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert';
-import type { AppMap, Decision, Feature, Zone } from '@appmap/core';
+import type { AppMap, Decision, Feature, Module } from '@appmap/core';
 import { isBranchName, orderBranches, resolveBranch, summarizeChecks, summarizeReviews } from '../branch-view';
 import { branchDiff, diffMaps } from '../map-diff';
 
 const file = <T>(data: T) => ({ file: 'x.yaml', data });
-const feature = (id: string, extra: Partial<Feature> = {}): Feature => ({ id, surface: 's', title: `F ${id}`, what: 'w', reach: 'r', entry: ['e'], zones: ['web'], ...extra });
-const zone = (id: string, paths = [`${id}/**`]): Zone => ({ id, title: `Z ${id}`, paths });
+const feature = (id: string, extra: Partial<Feature> = {}): Feature => ({ id, surface: 's', title: `F ${id}`, what: 'w', reach: 'r', entry: ['e'], modules: ['web'], ...extra });
+const module = (id: string, paths = [`${id}/**`]): Module => ({ id, title: `Z ${id}`, paths });
 const decision = (n: number, extra: Partial<Decision> = {}): Decision => ({
   uid: `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`,
   id: `D-${n}`,
@@ -16,10 +16,10 @@ const decision = (n: number, extra: Partial<Decision> = {}): Decision => ({
   ...extra,
 });
 const makeMap = (partial: Partial<AppMap> = {}): AppMap => ({
-  config: { schema_version: 4, name: 'T', github: 'o/r', people: [{ id: 'agos', name: 'Agos', role: 'Payments' }] },
+  config: { schema_version: 5, name: 'T', github: 'o/r', people: [{ id: 'agos', name: 'Agos', role: 'Payments' }] },
   surfaces: [],
   features: [],
-  zones: [],
+  modules: [],
   flows: [],
   decisions: [],
   control: {},
@@ -30,22 +30,22 @@ const makeMap = (partial: Partial<AppMap> = {}): AppMap => ({
 });
 
 describe('diffMaps', () => {
-  test('sorts features into added, changed, deprecated and removed, and lists the zones they touch', () => {
+  test('sorts features into added, changed, deprecated and removed, and lists the modules they touch', () => {
     const base = makeMap({
-      features: [feature('same'), feature('edit'), feature('old'), feature('gone', { zones: ['cli'] })].map(file),
-      zones: [zone('web'), zone('cli'), zone('core'), zone('docs')].map(file),
+      features: [feature('same'), feature('edit'), feature('old'), feature('gone', { modules: ['cli'] })].map(file),
+      modules: [module('web'), module('cli'), module('core'), module('docs')].map(file),
     });
     const head = makeMap({
-      features: [feature('same'), feature('edit', { what: 'new words' }), feature('old', { deprecated: true, zones: ['core'] }), feature('new', { zones: ['payments'] })].map(file),
-      zones: [zone('web'), zone('cli'), zone('core'), zone('docs', ['documentation/**']), zone('payments')].map(file),
+      features: [feature('same'), feature('edit', { what: 'new words' }), feature('old', { deprecated: true, modules: ['core'] }), feature('new', { modules: ['payments'] })].map(file),
+      modules: [module('web'), module('cli'), module('core'), module('docs', ['documentation/**']), module('payments')].map(file),
     });
     const diff = diffMaps(base, head);
     assert.deepEqual(diff.features.added.map(f => f.id), ['new']);
     assert.deepEqual(diff.features.changed.map(f => f.id), ['edit']);
     assert.deepEqual(diff.features.deprecated.map(f => f.id), ['old']);
     assert.deepEqual(diff.features.removed.map(f => f.id), ['gone']);
-    assert.deepEqual(diff.zonesTouched.map(z => z.id), ['core', 'docs', 'payments', 'web']);
-    assert.equal(diff.zonesTouched.find(z => z.id === 'payments')?.title, 'Z payments');
+    assert.deepEqual(diff.modulesTouched.map(z => z.id), ['core', 'docs', 'payments', 'web']);
+    assert.equal(diff.modulesTouched.find(z => z.id === 'payments')?.title, 'Z payments');
   });
 
   test('key order in YAML is not a change', () => {
@@ -53,7 +53,7 @@ describe('diffMaps', () => {
     const reordered = Object.fromEntries(Object.entries(f).reverse()) as unknown as Feature;
     const diff = diffMaps(makeMap({ features: [file(f)] }), makeMap({ features: [file(reordered)] }));
     assert.deepEqual(diff.features, { added: [], changed: [], deprecated: [], removed: [] });
-    assert.deepEqual(diff.zonesTouched, []);
+    assert.deepEqual(diff.modulesTouched, []);
   });
 
   test('pending decisions are the ones the branch adds or changes without an answer', () => {

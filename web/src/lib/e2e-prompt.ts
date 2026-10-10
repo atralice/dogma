@@ -57,12 +57,12 @@ function flowSuggestion(map: AppMap, targets: Feature[], subject: string): strin
 }
 
 /**
- * A prompt that asks an agent to add e2e tests for `feature:x`, or for the features of `surface:x` or `zone:x`
+ * A prompt that asks an agent to add e2e tests for `feature:x`, or for the features of `surface:x` or `module:x`
  * that list none. Null for an unknown subject.
  */
 export function buildE2EPrompt(map: AppMap, subject: string): string | null {
   const [kind, id] = subject.split(':', 2);
-  const items = kind === 'feature' ? map.features : kind === 'surface' ? map.surfaces : kind === 'zone' ? map.zones : kind === 'flow' ? map.flows : [];
+  const items = kind === 'feature' ? map.features : kind === 'surface' ? map.surfaces : kind === 'module' ? map.modules : kind === 'flow' ? map.flows : [];
   const item = items.find(i => i.data.id === id)?.data;
   if (!item) return null;
 
@@ -72,7 +72,7 @@ export function buildE2EPrompt(map: AppMap, subject: string): string | null {
   const inFlow = (f: Feature) => featureFlows(map, f.id).some(x => x.id === id);
   const targets =
     kind === 'feature' ? present(map).filter(f => f.data.id === id)
-    : present(map).filter(f => (kind === 'surface' ? f.data.surface === id : kind === 'flow' ? inFlow(f.data) : f.data.zones?.includes(id)) && uncovered(f.data));
+    : present(map).filter(f => (kind === 'surface' ? f.data.surface === id : kind === 'flow' ? inFlow(f.data) : f.data.modules?.includes(id)) && uncovered(f.data));
   const known = knownTests(map);
 
   const lines = [
@@ -83,7 +83,7 @@ export function buildE2EPrompt(map: AppMap, subject: string): string | null {
     '',
   ];
   if (targets.length === 0) {
-    // A surface or zone whose features all have tests, or a zone no feature uses yet.
+    // A surface or module whose features all have tests, or a module no feature uses yet.
     lines.push(
       kind === 'feature' || coverageFor(map, subject).features > 0
         ? "Every feature here already has e2e tests, its own or a flow's. Add tests only where a user path is not checked yet."

@@ -5,6 +5,6 @@ what: Shows the Product, Map, Decisions and Control pages for a map on disk, or 
 reach: Run `npm run preview:map --workspace=@appmap/web`, then open http://localhost:5180.
 entry:
   - 'web/scripts/preview'
-zones: [web]
+modules: [web]
 audiences: [developer]
 owners: [antonio]

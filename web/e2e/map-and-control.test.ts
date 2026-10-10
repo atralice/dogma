@@ -5,7 +5,7 @@ import { join, resolve } from 'path';
 import { chromium, type Browser, type Page } from 'playwright';
 import { servePreview } from '../scripts/preview/serve';
 
-// E2E: the Map page, the Control page, its E2E tests tab, and the E2E tests tab of features, surfaces and zones, in the local preview, rendered from this repo's .map/.
+// E2E: the Map page, the Control page, its E2E tests tab, and the E2E tests tab of features, surfaces and modules, in the local preview, rendered from this repo's .map/.
 // Run `npm run test:e2e --workspace=@appmap/web`. Step screenshots go to web/.e2e (E2E_OUTPUT to change it).
 const outDir = process.env.E2E_OUTPUT || join(resolve(__dirname, '..'), '.e2e');
 let preview: Awaited<ReturnType<typeof servePreview>>;
@@ -59,7 +59,7 @@ test('Control: the overview links to the E2E tests tab, which lists critical par
   const files = await page.getByRole('list', { name: 'Test files' }).innerText();
   assert.ok(files.includes('web/e2e/map-and-control.test.ts'), 'this test file is listed with the features it checks');
   assert.ok(files.includes('E2E Dashboard'));
-  assert.equal(await page.getByRole('table', { name: 'E2E coverage by zone' }).getByRole('row').count() > 1, true);
+  assert.equal(await page.getByRole('table', { name: 'E2E coverage by module' }).getByRole('row').count() > 1, true);
   await shot('control-2-e2e');
 });
 
@@ -91,15 +91,15 @@ test('Add e2e tests: a critical gap hands a prompt to an agent, and each feature
 });
 
 
-test('Surfaces and zones have the same E2E tests tab, with their features and the call to action', async () => {
+test('Surfaces and modules have the same E2E tests tab, with their features and the call to action', async () => {
   await open('control/e2e/');
-  await page.getByRole('table', { name: 'E2E coverage by zone' }).getByRole('link', { name: 'Core library' }).click();
-  await page.waitForURL(/\/z\/core\/e2e\/?$/);
-  assert.equal(await page.getByRole('navigation', { name: 'Zone' }).getByRole('link', { name: /E2E tests/ }).getAttribute('aria-current'), 'page');
-  const features = await page.getByRole('table', { name: 'E2E tests by feature in this zone' }).innerText();
-  assert.ok(features.includes('Map Page') && features.includes('Map Pack'), 'the zone lists its features, with and without tests');
+  await page.getByRole('table', { name: 'E2E coverage by module' }).getByRole('link', { name: 'Core library' }).click();
+  await page.waitForURL(/\/m\/core\/e2e\/?$/);
+  assert.equal(await page.getByRole('navigation', { name: 'Module' }).getByRole('link', { name: /E2E tests/ }).getAttribute('aria-current'), 'page');
+  const features = await page.getByRole('table', { name: 'E2E tests by feature in this module' }).innerText();
+  assert.ok(features.includes('Map Page') && features.includes('Map Pack'), 'the module lists its features, with and without tests');
   assert.match(await page.getByRole('list', { name: 'Test files' }).innerText(), /Checks .*Map Page/);
-  await shot('e2e-4-zone');
+  await shot('e2e-4-module');
 
   await open('s/cli/e2e/');
   assert.equal(await page.getByRole('navigation', { name: 'Surface' }).getByRole('link', { name: /E2E tests/ }).getAttribute('aria-current'), 'page');

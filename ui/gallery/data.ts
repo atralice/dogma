@@ -2,7 +2,7 @@
 // The map stores no work status: a part is present unless deprecated, and deprecated parts are hidden.
 // Critical marks are illustrative: control.yaml has `critical: []` until Antonio confirms the
 // subjects the v3 map marked critical, which are the ones marked here.
-// The zone pulse comes from git history; feature sparklines, coverage and pack sizes are illustrative.
+// The module pulse comes from git history; feature sparklines, coverage and pack sizes are illustrative.
 import type { PersonData } from '../src/index.js';
 
 // Schema v4 (Oct 2026), from .map/appmap.yaml and .map/decisions/. Agos is the stakeholder from docs/SCHEMA.md's example.
@@ -41,34 +41,34 @@ export interface FeatureRow {
   explained: number;
   touched: number;
   total: number;
-  zones: string[];
+  modules: string[];
   week: number[];
 }
 
 export const features: FeatureRow[] = [
-  { id: 'map-validate', title: 'Map Validate', surface: 'cli', reach: 'Run `map validate`.', owners: ['antonio'], critical: true, explained: 0, touched: 1, total: 1, zones: ['cli', 'core'], week: [0, 0, 0, 0, 2, 1, 0] },
-  { id: 'map-pack', title: 'Map Pack', surface: 'cli', reach: 'Run `map pack`, or `map pack <id>`.', owners: ['antonio'], critical: true, explained: 0, touched: 1, total: 1, zones: ['cli', 'core'], week: [0, 0, 0, 0, 2, 0, 0] },
-  { id: 'map-check', title: 'Map Check', surface: 'cli', reach: 'Run `map check <file>...`.', owners: ['antonio'], critical: false, explained: 1, touched: 1, total: 1, zones: ['cli', 'core'], week: [0, 0, 0, 0, 0, 0, 1] },
-  { id: 'agents-block', title: 'Agents Block', surface: 'cli', reach: 'Run `map agents --write`.', owners: ['antonio'], critical: false, explained: 1, touched: 1, total: 1, zones: ['cli', 'core'], week: [0, 0, 0, 0, 0, 0, 1] },
-  { id: 'proof-template', title: 'Proof Template', surface: 'cli', reach: 'Run `map proof <part>...`.', owners: ['antonio'], critical: false, explained: 0, touched: 0, total: 1, zones: ['cli', 'core'], week: [0, 0, 0, 0, 0, 0, 1] },
-  { id: 'repo-glance', title: 'Repo Glance', surface: 'mission-control', reach: 'Sign in, then select a repository.', owners: ['antonio'], critical: false, explained: 1, touched: 2, total: 2, zones: ['web', 'core'], week: [0, 0, 3, 1, 0, 2, 1] },
-  { id: 'map-browser', title: 'Map Browser', surface: 'mission-control', reach: 'Select a repository, then select a surface, a feature or a zone.', owners: ['antonio'], critical: true, explained: 0, touched: 2, total: 2, zones: ['web', 'core'], week: [0, 0, 2, 1, 0, 4, 1] },
-  { id: 'agent-pack', title: 'Agent Pack', surface: 'mission-control', reach: 'Open a feature, then select the pack button.', owners: ['antonio'], critical: true, explained: 0, touched: 1, total: 1, zones: ['web', 'core'], week: [0, 0, 0, 0, 0, 1, 0] },
-  { id: 'sign-in', title: 'Sign In', surface: 'mission-control', reach: 'Open the web app and select Sign in with GitHub.', owners: ['antonio'], critical: true, explained: 1, touched: 1, total: 1, zones: ['web'], week: [1, 0, 0, 0, 0, 0, 0] },
-  { id: 'preview-sign-in', title: 'Preview Sign In', surface: 'mission-control', reach: 'Open a pull request preview and select Sign in with GitHub.', owners: ['antonio'], critical: false, explained: 1, touched: 1, total: 1, zones: ['web'], week: [0, 2, 1, 0, 0, 0, 0] },
-  { id: 'onboard-skill', title: 'Onboarding Skill', surface: 'onboarding', reach: 'Paste the onboarding prompt into an agent in the repo.', owners: ['antonio'], critical: false, explained: 0, touched: 0, total: 1, zones: ['skills'], week: [0, 0, 0, 0, 0, 0, 1] },
+  { id: 'map-validate', title: 'Map Validate', surface: 'cli', reach: 'Run `map validate`.', owners: ['antonio'], critical: true, explained: 0, touched: 1, total: 1, modules: ['cli', 'core'], week: [0, 0, 0, 0, 2, 1, 0] },
+  { id: 'map-pack', title: 'Map Pack', surface: 'cli', reach: 'Run `map pack`, or `map pack <id>`.', owners: ['antonio'], critical: true, explained: 0, touched: 1, total: 1, modules: ['cli', 'core'], week: [0, 0, 0, 0, 2, 0, 0] },
+  { id: 'map-check', title: 'Map Check', surface: 'cli', reach: 'Run `map check <file>...`.', owners: ['antonio'], critical: false, explained: 1, touched: 1, total: 1, modules: ['cli', 'core'], week: [0, 0, 0, 0, 0, 0, 1] },
+  { id: 'agents-block', title: 'Agents Block', surface: 'cli', reach: 'Run `map agents --write`.', owners: ['antonio'], critical: false, explained: 1, touched: 1, total: 1, modules: ['cli', 'core'], week: [0, 0, 0, 0, 0, 0, 1] },
+  { id: 'proof-template', title: 'Proof Template', surface: 'cli', reach: 'Run `map proof <part>...`.', owners: ['antonio'], critical: false, explained: 0, touched: 0, total: 1, modules: ['cli', 'core'], week: [0, 0, 0, 0, 0, 0, 1] },
+  { id: 'repo-glance', title: 'Repo Glance', surface: 'mission-control', reach: 'Sign in, then select a repository.', owners: ['antonio'], critical: false, explained: 1, touched: 2, total: 2, modules: ['web', 'core'], week: [0, 0, 3, 1, 0, 2, 1] },
+  { id: 'map-browser', title: 'Map Browser', surface: 'mission-control', reach: 'Select a repository, then select a surface, a feature or a module.', owners: ['antonio'], critical: true, explained: 0, touched: 2, total: 2, modules: ['web', 'core'], week: [0, 0, 2, 1, 0, 4, 1] },
+  { id: 'agent-pack', title: 'Agent Pack', surface: 'mission-control', reach: 'Open a feature, then select the pack button.', owners: ['antonio'], critical: true, explained: 0, touched: 1, total: 1, modules: ['web', 'core'], week: [0, 0, 0, 0, 0, 1, 0] },
+  { id: 'sign-in', title: 'Sign In', surface: 'mission-control', reach: 'Open the web app and select Sign in with GitHub.', owners: ['antonio'], critical: true, explained: 1, touched: 1, total: 1, modules: ['web'], week: [1, 0, 0, 0, 0, 0, 0] },
+  { id: 'preview-sign-in', title: 'Preview Sign In', surface: 'mission-control', reach: 'Open a pull request preview and select Sign in with GitHub.', owners: ['antonio'], critical: false, explained: 1, touched: 1, total: 1, modules: ['web'], week: [0, 2, 1, 0, 0, 0, 0] },
+  { id: 'onboard-skill', title: 'Onboarding Skill', surface: 'onboarding', reach: 'Paste the onboarding prompt into an agent in the repo.', owners: ['antonio'], critical: false, explained: 0, touched: 0, total: 1, modules: ['skills'], week: [0, 0, 0, 0, 0, 0, 1] },
 ];
 
-export interface ZoneRow {
+export interface ModuleRow {
   id: string;
   title: string;
   paths: string[];
-  /** The real map names no zone owners yet. */
+  /** The real map names no module owners yet. */
   owners: string[];
   critical: boolean;
 }
 
-export const zones: ZoneRow[] = [
+export const modules: ModuleRow[] = [
   { id: 'cli', title: 'CLI package', paths: ['cli/src/**', 'cli/bin/**', 'cli/scripts/**'], owners: [], critical: true },
   { id: 'core', title: 'Core library', paths: ['packages/core/src/**'], owners: [], critical: true },
   { id: 'web', title: 'Web app', paths: ['web/**'], owners: [], critical: true },
@@ -79,7 +79,7 @@ export const zones: ZoneRow[] = [
   { id: 'ci', title: 'CI workflows', paths: ['.github/**'], owners: [], critical: false },
 ];
 
-/** Commits per zone per day, Sep 12 → Sep 25. */
+/** Commits per module per day, Sep 12 → Sep 25. */
 export const pulse = [
   { label: 'cli', counts: [0, 0, 0, 0, 0, 0, 0, 0, 0, 1, 1, 0, 0, 0] },
   { label: 'map-files', counts: [0, 0, 0, 0, 0, 0, 1, 0, 0, 2, 1, 0, 0, 0] },
@@ -90,7 +90,7 @@ export const pulseAxis = ['12', null, null, '15', null, null, '18', null, null, 
 export const packSegments = [
   { label: 'part+reach', tokens: 620 },
   { label: 'decisions', tokens: 540 },
-  { label: 'zones+entry', tokens: 710 },
+  { label: 'modules+entry', tokens: 710 },
   { label: 'owners+control', tokens: 240 },
 ];
 

@@ -1,6 +1,6 @@
 ---
 name: appmap-onboard
-description: Set up AppMap in a repo. Drafts the map (parts and zones with code pointers), validates it, lists what was checked and what was guessed, records the first round of control, drafts the tool catalog, and adds the AppMap block to AGENTS.md or CLAUDE.md. Use when the developer asks to set up, onboard or refresh AppMap in a repo.
+description: Set up AppMap in a repo. Drafts the map (parts and modules with code pointers), validates it, lists what was checked and what was guessed, records the first round of control, drafts the tool catalog, and adds the AppMap block to AGENTS.md or CLAUDE.md. Use when the developer asks to set up, onboard or refresh AppMap in a repo.
 ---
 
 # AppMap onboarding
@@ -9,7 +9,7 @@ You set up AppMap in the repo that you are working in. Onboarding is done when t
 
 ## Rules
 
-- **The code is the documentation.** The map only adds what makes the code fast to search: parts, zones and pointers. Do not describe how code works.
+- **The code is the documentation.** The map only adds what makes the code fast to search: parts, modules and pointers. Do not describe how code works.
 - **Never commit or push.** Leave every change in the working tree for the developer to review.
 - **Never write secret values.** Record environment variables by name only. Do not open `.env` files that hold values. Read `.env.example` and code that reads variables.
 - **Never invent a reason or a decision.** Never record a call for a person who did not make it. A decision or a control record names the person who made it and the date.
@@ -22,7 +22,8 @@ Run map commands with `npx -y github:atralice/appmap <command>`. In this file, `
 
 - No `.map/`: start at step 1.
 - `.map/appmap.yaml` has `schema_version: 3`: read "Migrating from v3" at the end of this file, then do steps 1 to 7. Use the old map as input. Do not trust it: check every pointer against the code.
-- `schema_version: 4`: this is a refresh. Run `map validate`, fix drift, map the new code, and do only the steps that are not complete.
+- `schema_version: 4`: do "Migrating from v4" at the end of this file first. Then it is a refresh.
+- `schema_version: 5`: this is a refresh. Run `map validate`, fix drift, map the new code, and do only the steps that are not complete.
 
 Ask the developer two things now, in one message:
 1. Their name and role.
@@ -40,7 +41,7 @@ Then write these files.
 - Every part has a `reach`: how a user gets there, in plain words with the labels on screen. Example: "Trainer app, open a client, then Programs."
 - Every feature has an `entry`: the files or directories where it starts in the code. Use the route file or page, the main component, or the server action. Use plain paths, not globs. A path with square brackets (Next.js route folders such as `app/[id]/page.tsx`) must be quoted in YAML, or written as a block list: `entry: ["app/[id]/page.tsx"]`.
 
-**Zones** are areas of the code. Each zone has `paths` (globs) and `deps` (the zones it depends on). Make zones that match how the code is organized, for example one per app section, one per domain library, and one for the database schema.
+**Modules** are areas of the code. Each module has `paths` (globs) and `deps` (the modules it depends on). Make modules that match how the code is organized, for example one per app section, one per domain library, and one for the database schema.
 
 **Apps and audiences (roles)** let people see the map by where things appear and by who sees them. In `appmap.yaml`, declare `apps` (the apps or clients, for example web, admin, mobile, cli) and `audiences` (the roles: the kinds of users of the app, for example gym member, coach, gym admin; not the people who decide). Find them in the route tree, the separate apps of a monorepo, and the roles in the auth code. On each surface, set `appears_in` and `audiences`. Set them on a feature only when it differs from its surface. These are guesses: put them in the checked-versus-guessed list (step 3).
 
@@ -48,11 +49,11 @@ Then write these files.
 
 **People** go in `appmap.yaml`. Owners and every `by` field use a person id, never a GitHub handle. Do not take owners from CODEOWNERS. When you do not know the owner, leave `owners` out: "no owner yet" is a normal state.
 
-Do not map tests, build configuration or tooling as parts. Zones may overlap. Test files are not reported as "not mapped yet", so you do not need zones for them. Code that no zone or entry points to shows as "not mapped yet". That is a normal gap, not an error.
+Do not map tests, build configuration or tooling as parts. Modules may overlap. Test files are not reported as "not mapped yet", so you do not need modules for them. Code that no module or entry points to shows as "not mapped yet". That is a normal gap, not an error.
 
 ```yaml
 # .map/appmap.yaml
-schema_version: 4
+schema_version: 5
 name: bloc
 github: atralice/gb
 description: Gym app for trainers and their athletes.   # one sentence, 160 characters at most
@@ -91,7 +92,7 @@ title: Membership payments
 what: Trainers see which athletes paid the gym fee and record new payments.
 reach: Trainer app, then Payments.
 entry: [src/app/trainer/payments, src/lib/payments/cycle.ts]
-zones: [trainer-app, payments, db]
+modules: [trainer-app, payments, db]
 owners: [antonio]                 # optional
 # deprecated: true                # only for a feature that is being removed; it is hidden from views
 ```
@@ -112,7 +113,7 @@ owners: [antonio]                 # optional
 ```
 
 ```yaml
-# .map/zones/payments.yaml
+# .map/modules/payments.yaml
 id: payments
 title: Payments library
 paths: [src/lib/payments/**]
@@ -129,7 +130,7 @@ question:
   type: choice                       # noul (yes/no) | choice | score
   instructions: How long does a membership stay active after its fee is due?
   criteria: { five-days: Five days., none: No grace period. }   # choice: option → text; score: levels, lowest first
-scope: zone:payments                 # global | surface:<id> | feature:<id> | zone:<id> | flow:<id> | role:<id>
+scope: module:payments                 # global | surface:<id> | feature:<id> | module:<id> | flow:<id> | role:<id>
 answer: { value: five-days, by: agos, at: 2026-10-05, why: "…only what the person said…" }
 ```
 
@@ -141,7 +142,7 @@ The map stores no work status. Do not add `status`. A feature is present in the 
 
 Run `map validate`. Fix every error. Errors include missing fields, unknown references, pointers to files that do not exist (drift), and values that look like credentials. Fix warnings when the fix is clear, for example a sentence that is too long.
 
-Read the "Not mapped yet" line. If a large directory is product code, add it to a zone or a part. Leave the rest.
+Read the "Not mapped yet" line. If a large directory is product code, add it to a module or a part. Leave the rest.
 
 Run `map pack` and read the list of parts. A new agent must be able to find the right part from a request in product words. If two parts are hard to tell apart, make their titles and `reach` clearer.
 
@@ -158,7 +159,7 @@ Turn the guesses into at most seven questions. The developer answers each questi
 
 The stakeholder makes these calls. Before agents start, record them.
 
-1. **Propose critical candidates.** From the code, list the parts and zones that look critical: money (prices, payments, billing), sign-in and sessions, user data (personal data, deletion, exports, sharing), permissions, and destructive database migrations. For each candidate, give the evidence (the file) and say that it is a guess.
+1. **Propose critical candidates.** From the code, list the parts and modules that look critical: money (prices, payments, billing), sign-in and sessions, user data (personal data, deletion, exports, sharing), permissions, and destructive database migrations. For each candidate, give the evidence (the file) and say that it is a guess.
 2. **The developer walks the stakeholder through the list.** For each candidate, the stakeholder says whether it is critical. For each critical area, the stakeholder chooses who decides:
    - `stakeholder`: the stakeholder decides. Agents do not stop: they record each call there as a proposal, and the stakeholder answers it before the merge. On an important ticket, agents stop and ask the developer.
    - `developer`: the developer decides and approves from the proof.
@@ -174,12 +175,12 @@ Record only what the developer tells you that the stakeholder said. If the stake
 developer: antonio
 stakeholder: agos
 critical:
-  - subject: zone:payments           # surface:<id>, feature:<id> or zone:<id>
+  - subject: module:payments           # surface:<id>, feature:<id> or module:<id>
     decides: stakeholder             # stakeholder | developer | off-limits
     by: agos
     recorded_by: antonio
     at: 2026-10-05
-  - subject: zone:db
+  - subject: module:db
     decides: developer
     by: agos
     recorded_by: antonio
@@ -192,7 +193,7 @@ always_ask:                          # the stakeholder's own items; the three de
     at: 2026-10-05
 ```
 
-A feature inherits the marks of its surface and its zones. A mark on a shared zone, such as a core library, makes every feature that lists the zone critical. Tell the stakeholder this before they mark a shared zone. Run `map pack <id>` on a critical part and check that the control line is correct. Run `map check <file>` on one file inside the area and one outside it: the first must say ASK (or REFUSE), the second GO.
+A feature inherits the marks of its surface and its modules. A mark on a shared module, such as a core library, makes every feature that lists the module critical. Tell the stakeholder this before they mark a shared module. Run `map pack <id>` on a critical part and check that the control line is correct. Run `map check <file>` on one file inside the area and one outside it: the first must say ASK (or REFUSE), the second GO.
 
 ## Step 5. Tool catalog
 
@@ -291,7 +292,7 @@ Mission Control is the AppMap web app, at https://web-production-c47e8.up.railwa
 ## Step 8. Report
 
 Run `map validate` one last time. Then tell the developer:
-- the number of surfaces, features and zones, and the main "not mapped yet" gaps;
+- the number of surfaces, features and modules, and the main "not mapped yet" gaps;
 - the checked and guessed lists, with the questions that are still snoozed;
 - the control status: recorded, or open and waiting for the stakeholder;
 - the missing tools checklist;
@@ -311,12 +312,21 @@ Write `what`, `reach`, decision text and always-ask items in ASD-STE100 Simplifi
 
 `map validate` warns about long sentences. A person reviews the rest.
 
+## Migrating from v4
+
+v5 calls the areas of the code modules (D-40). A zone is now an area of the app map. Move the map:
+1. `git mv .map/zones .map/modules`.
+2. In each feature, rename `zones:` to `modules:`.
+3. In `control.yaml` and in each decision `scope`, change `zone:<id>` to `module:<id>`. Change nothing else in a decision: it is history.
+4. In map text, say module for an area of the code.
+5. Set `schema_version: 5`. Run `map validate` and `map agents --write`.
+
 ## Migrating from v3
 
-- `appmap.yaml`: set `schema_version: 4`. Remove `modes`. Add `people`.
+- `appmap.yaml`: set `schema_version: 5`. Remove `modes`. Add `people`.
 - Features: remove `status`. `shipped` and `building` become present. Delete `candidate` features: they are not in the code. `deprecated` becomes `deprecated: true`. Remove `depends_on`, `phases`, `linear_links` and `why`. Use `journey` steps to write `reach`. Add `entry`.
 - Surfaces: remove `status`. A `planned` surface is not in the code: delete it.
-- Zones: remove `kind`. A zone with no paths is not code: delete it, or move it to the tool catalog.
+- Modules: remove `kind`. A module with no paths is not code: delete it, or move it to the tool catalog.
 - Owners: change GitHub handles to person ids in `people`. `ownership.yaml` goes away: put owners on the items.
 - `criticality.yaml` goes away. Its marks have no person or date, so do not copy them into `control.yaml`. Use them as candidates in step 4.
 - Decisions: the v4 shape is `what`, `why` (optional), `who`, `when` and `scope`. Keep an old decision only when the developer names the person who made it and the date. Otherwise ask the developer, or drop it.

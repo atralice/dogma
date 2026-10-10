@@ -3,15 +3,15 @@ import { loadRepoView } from '@/lib/repo-view';
 import { mapStatus } from '@/lib/map-status';
 import { RepoHeader } from '../../RepoHeader';
 import { MapStatusScreen } from '../../MapStatusScreen';
-import ZoneView from './ZoneView';
-import { buildZoneView } from '@/lib/glance';
+import ModuleView from './ModuleView';
+import { buildModuleView } from '@/lib/glance';
 
-export default async function ZonePage({ 
+export default async function ModulePage({ 
   params 
 }: { 
-  params: Promise<{ owner: string; repo: string; zone: string }> 
+  params: Promise<{ owner: string; repo: string; module: string }> 
 }) {
-  const { owner, repo, zone: zoneId } = await params;
+  const { owner, repo, module: moduleId } = await params;
   const { map, branchView } = await loadRepoView(owner, repo);
 
   const status = mapStatus(map);
@@ -19,15 +19,15 @@ export default async function ZonePage({
     return <MapStatusScreen owner={owner} repo={repo} status={status} config={map.config} branch={branchView} />;
   }
 
-  const zoneView = buildZoneView(map, zoneId);
-  if (!zoneView) {
+  const moduleView = buildModuleView(map, moduleId);
+  if (!moduleView) {
     return notFound();
   }
 
   return (
     <div>
       <RepoHeader owner={owner} repo={repo} config={map.config} branch={branchView} />
-      <ZoneView owner={owner} repo={repo} zone={zoneView} appName={map.config.name} />
+      <ModuleView owner={owner} repo={repo} module={moduleView} appName={map.config.name} />
     </div>
   );
 }

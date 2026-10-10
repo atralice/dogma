@@ -2,14 +2,14 @@
 
 ## 1. What AppMap is
 AppMap turns one developer into a "one-man software factory". Agents move fast, and the app's owners stay in control without reading code. Source: `docs/PRODUCT_SPEC.md` (approved by Antonio on October 2, 2026).
-- **Three pillars:** onboarding (the code is the docs, and the map adds parts and zones as search hints), tooling, and control (stakeholders mark critical areas and delegate).
+- **Three pillars:** onboarding (the code is the docs, and the map adds parts and modules as search hints), tooling, and control (stakeholders mark critical areas and delegate).
 - **Four pieces:** proof loop, stakeholder inbox, decision capture, trust ramp.
 - **Phase 1 (MVP):** onboarding with the first round of control, a names-only tooling catalog, and the proof loop. Exit test on AppMap itself (Bloc later, when the product is stable): control is recorded and enforced; a fresh agent makes a small change with proof and no paths given; the why test; Antonio would start calling agents.
 - **Phase 2:** stakeholder web app (Spanish, no GitHub) and two-approval merge. Exit test: a stakeholder with no agent passes steps 1–9 on AppMap using only the web app.
 - **Phase 3:** dashboard, GitHub sync, trust ramp.
 
 ## 2. What's built
-- **Schema v4 (Phase 1 subset):** parts with `reach` and `entry`, zones with globs, people as owners, no stored work status (present or `deprecated: true`), `control.yaml` (critical marks, delegation, always-ask, each with who and when), `tools.yaml` (names-only tool catalog and proof config), decisions with who, when and scope. Reference: `docs/SCHEMA.md`.
+- **Schema v4 (Phase 1 subset):** parts with `reach` and `entry`, modules with globs, people as owners, no stored work status (present or `deprecated: true`), `control.yaml` (critical marks, delegation, always-ask, each with who and when), `tools.yaml` (names-only tool catalog and proof config), decisions with who, when and scope. Reference: `docs/SCHEMA.md`.
 - **core:** loader, validator (pointers, drift, "not mapped yet", control, tools, credential check, STE sentence-length warnings), control logic (`controlFor`, `checkFiles`, built-in always-ask defaults), compact pack and index, the AGENTS.md block, the proof bundle template.
 - **cli:** `map validate | pack | check | proof | agents`. It ships as one committed bundle, `cli/bin/map.mjs`, so `npx -y github:atralice/appmap <command>` works with nothing installed. CI fails when the bundle is out of date.
 - **Onboarding skill:** `skills/appmap-onboard/SKILL.md`, loaded with one pasted prompt (README). Steps: draft, validate, checked versus guessed, first round of control, tool catalog, AGENTS.md block, report. Includes the v3 migration.
@@ -17,7 +17,7 @@ AppMap turns one developer into a "one-man software factory". Agents move fast, 
 - **AppMap's own map** is v4. Antonio recorded its first round of control on 2026-10-03 (sign-in, preview sign-in and the core library are kept by the stakeholder) and granted all four tools. `CLAUDE.md` imports the `AGENTS.md` block, and `.claude/settings.json` runs `map hook` before every edit, so Claude Code asks before it changes a kept area.
 - **Decision log:** `supersedes` chains folded by `reduceDecisions`; agents (`people[].agent`) only propose (`status: proposed`). `map decisions`.
 - **Control place:** tool kinds `plugin` and `setup`, `requires`, `map doctor`, `scripts/worktree-init.sh`. The control hook (`map hook` in `.claude/settings.json`) asks before an edit in a kept area.
-- **Web, beyond Phase 1:** a Map page (surfaces → features → zones, with product / app / audience views from `apps`, `audiences`, `appears_in`), a Decisions page (history; confirm or reject proposals), a Control page (people, critical marks, always-ask, tools grouped by kind with Grant/Revoke, proof setup). Every edit becomes a prompt (Open in Claude Code / Claude desktop / Copy); the web app never writes to git. PR previews read maps from their own branch. `npm run preview:map --workspace=@appmap/web` serves the pages from disk.
+- **Web, beyond Phase 1:** a Map page (surfaces → features → modules, with product / app / audience views from `apps`, `audiences`, `appears_in`), a Decisions page (history; confirm or reject proposals), a Control page (people, critical marks, always-ask, tools grouped by kind with Grant/Revoke, proof setup). Every edit becomes a prompt (Open in Claude Code / Claude desktop / Copy); the web app never writes to git. PR previews read maps from their own branch. `npm run preview:map --workspace=@appmap/web` serves the pages from disk.
 - **Dogfood:** AppMap runs on itself. `docs/DOGFOOD.md` logs what that found and fixed.
 - **web:** Next.js 16 app that only reads, adapted to v4 (no status words; control, always-ask and tools on the control page; the empty state shows the onboarding prompt). Auth: GitHub App or OAuth, access follows each person's GitHub read access to the repo (D-29), PR-preview sign-in handoff.
 - **ui:** StyleX components with tests and a gallery. **Railway:** web and ui-gallery services.

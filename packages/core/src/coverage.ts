@@ -3,13 +3,13 @@ import { flowFeatures, flowsOf, scopeFeatures } from './flows.js';
 
 // E2E coverage: a feature lists its e2e test files in `tests`, and a flow lists the tests that walk it. A flow's
 // tests check each feature in the flow (D-25). A feature is covered when it, or a flow it is a step of, lists tests.
-// A surface, zone or flow is covered when at least one of its present features is.
+// A surface, module or flow is covered when at least one of its present features is.
 // AppMap reads no test results: it only shows where the map points.
 
 export interface Coverage {
   /** E2E test files: the feature's own and its flows', or for a group, those of its present features. */
   tests: string[];
-  /** Present features counted: 1 for a feature, or the features of the surface, zone or flow. */
+  /** Present features counted: 1 for a feature, or the features of the surface, module or flow. */
   features: number;
   /** How many of those features have e2e tests, their own or a flow's. */
   covered: number;
@@ -25,12 +25,12 @@ export function presentFeatures(map: AppMap): Feature[] {
   return map.features.map(f => f.data).filter(f => !f.deprecated && surfaces.has(f.surface));
 }
 
-/** True for a present feature, a surface that is not deprecated, or a zone in the map. */
+/** True for a present feature, a surface that is not deprecated, or a module in the map. */
 export function isPresent(map: AppMap, subject: string): boolean {
   const [kind, id] = subject.split(':', 2);
   if (kind === 'feature') return presentFeatures(map).some(f => f.id === id);
   if (kind === 'surface') return presentSurfaces(map).has(id);
-  return kind === 'zone' && map.zones.some(z => z.data.id === id);
+  return kind === 'module' && map.modules.some(z => z.data.id === id);
 }
 const testsOf = (x: { tests?: unknown }) => (Array.isArray(x.tests) ? x.tests.filter((t): t is string => typeof t === 'string') : []);
 
@@ -51,13 +51,13 @@ function testedFlows(map: AppMap): TestedFlow[] {
   return tested;
 }
 
-/** Coverage of `feature:x`, `surface:x`, `zone:x` or `flow:x` (its present steps). An unknown subject has no features. */
+/** Coverage of `feature:x`, `surface:x`, `module:x` or `flow:x` (its present steps). An unknown subject has no features. */
 export function coverageFor(map: AppMap, subject: string): Coverage {
   const [kind, id] = subject.split(':', 2);
   const features =
     kind === 'feature' ? presentFeatures(map).filter(f => f.id === id)
     : kind === 'surface' ? presentFeatures(map).filter(f => f.surface === id)
-    : kind === 'zone' ? presentFeatures(map).filter(f => f.zones?.includes(id))
+    : kind === 'module' ? presentFeatures(map).filter(f => f.modules?.includes(id))
     : kind === 'flow' ? scopeFeatures(map, subject)
     : [];
   const tested = testedFlows(map);
@@ -75,7 +75,7 @@ export function coverageFor(map: AppMap, subject: string): Coverage {
 export const isCovered = (c: Coverage) => c.covered > 0;
 
 /** "e2e/sign-in.spec.ts (flow onboarding)", "2 of 5 features", or "none". */
-export function coverageLine(c: Coverage, kind: 'feature' | 'surface' | 'zone' | 'flow'): string {
+export function coverageLine(c: Coverage, kind: 'feature' | 'surface' | 'module' | 'flow'): string {
   const fromFlows = (t: string) => c.flows.filter(f => f.tests.includes(t)).map(f => f.id);
   if (kind === 'feature') {
     if (!c.tests.length) return 'none';
@@ -87,7 +87,7 @@ export function coverageLine(c: Coverage, kind: 'feature' | 'surface' | 'zone' |
 }
 
 /**
- * A gap: a present subject with its own critical mark (not one it inherits from its surface or zones) and no e2e tests.
+ * A gap: a present subject with its own critical mark (not one it inherits from its surface or modules) and no e2e tests.
  * `map validate`, the gap lists and the E2E tests tabs all use this rule.
  */
 export function isGap(map: AppMap, subject: string): boolean {

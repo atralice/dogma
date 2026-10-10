@@ -1,4 +1,4 @@
-import { controlFor, controlLine, deciderLabel, decisionLine, pack, zoneHas, type AppMap } from '@appmap/core';
+import { controlFor, controlLine, deciderLabel, decisionLine, pack, moduleHas, type AppMap } from '@appmap/core';
 import type { Ticket, TicketContext, TicketPart } from './ticket-prompt';
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -8,8 +8,8 @@ const mentions = (text: string, word: string) => word.length > 2 && new RegExp(`
 const filePaths = (text: string) => [...text.matchAll(/(?:^|[\s`'"(])((?:[\w.@[\]-]+\/)+[\w.@[\]-]+\.\w+)/g)].map(m => m[1].replace(/^\.\//, ''));
 
 /**
- * The parts a ticket names: a feature or surface by `kind:id`, id or title; a zone by `zone:id` or a file path
- * in it. Zone ids alone (web, core, docs) are common words, so they do not count. This is a hint for the
+ * The parts a ticket names: a feature or surface by `kind:id`, id or title; a module by `module:id` or a file path
+ * in it. Module ids alone (web, core, docs) are common words, so they do not count. This is a hint for the
  * agent, not a limit: the prompt tells it to look for other parts.
  */
 export function ticketParts(map: AppMap, ticket: Pick<Ticket, 'title' | 'body'>): string[] {
@@ -19,12 +19,12 @@ export function ticketParts(map: AppMap, ticket: Pick<Ticket, 'title' | 'body'>)
   const paths = filePaths(text);
   const features = map.features.map(f => f.data).filter(f => !f.deprecated && named(f.id, f.title));
   const surfaces = map.surfaces.map(s => s.data).filter(s => !s.deprecated && named(s.id, s.title));
-  const zones = map.zones.map(z => z.data).filter(z => mentions(text, `zone:${z.id}`) || paths.some(p => zoneHas(z, p)));
+  const modules = map.modules.map(z => z.data).filter(z => mentions(text, `module:${z.id}`) || paths.some(p => moduleHas(z, p)));
   return [
     ...features.map(f => `feature:${f.id}`),
     // A surface named only through one of its features adds nothing.
     ...surfaces.filter(s => !features.some(f => f.surface === s.id)).map(s => `surface:${s.id}`),
-    ...zones.filter(z => !features.some(f => f.zones?.includes(z.id))).map(z => `zone:${z.id}`),
+    ...modules.filter(z => !features.some(f => f.modules?.includes(z.id))).map(z => `module:${z.id}`),
   ];
 }
 
@@ -33,7 +33,7 @@ export function ticketContext(map: AppMap, ticket: Pick<Ticket, 'title' | 'body'
   const decisions: Record<string, string> = {};
   for (const subject of ticketParts(map, ticket)) {
     const p = pack(map, subject);
-    const title = p.type === 'feature' ? p.feature.title : p.type === 'surface' ? p.surface.title : p.type === 'zone' ? p.zone.title : p.flow.title;
+    const title = p.type === 'feature' ? p.feature.title : p.type === 'surface' ? p.surface.title : p.type === 'module' ? p.module.title : p.flow.title;
     const control = controlFor(map, subject);
     // The core line says "stop and ask" for a stakeholder part; the prompt's rule 2 replaces it.
     const line = control.decides === 'stakeholder' ? `Critical. ${deciderLabel(map, 'stakeholder')} decides. Follow rule 2 for ASK.` : controlLine(map, control);

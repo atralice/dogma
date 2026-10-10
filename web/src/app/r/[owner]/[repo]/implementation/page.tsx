@@ -17,12 +17,12 @@ export default async function ImplementationPage({
     return <MapStatusScreen owner={owner} repo={repo} status={status} config={map.config} branch={branchView} />;
   }
 
-  const zones = map.zones.map(z => z.data);
+  const modules = map.modules.map(z => z.data);
 
   return (
     <div>
       <RepoHeader owner={owner} repo={repo} config={map.config} branch={branchView} />
-      <ImplementationView owner={owner} repo={repo} zones={zones} />
+      <ImplementationView owner={owner} repo={repo} modules={modules} />
     </div>
   );
 }

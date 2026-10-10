@@ -52,7 +52,7 @@ export function BranchBar({ owner, repo, branch }: { owner: string; repo: string
   if (!diff) return null;
   const base = `/r/${owner}/${repo}`;
   const feature = (id: string) => `${base}/f/${id}`;
-  const empty = !Object.values(diff.features).some(l => l.length) && !diff.zonesTouched.length && !diff.pendingDecisions.length;
+  const empty = !Object.values(diff.features).some(l => l.length) && !diff.modulesTouched.length && !diff.pendingDecisions.length;
   return (
     <section aria-label="Branch changes" style={{ display: 'flex', flexDirection: 'column', gap: '8px', padding: '12px 24px', borderBottom: '1px solid color-mix(in srgb, currentColor 12%, transparent)' }}>
       <Text variant="small">
@@ -63,7 +63,7 @@ export function BranchBar({ owner, repo, branch }: { owner: string; repo: string
       <Items label="Features changed" items={diff.features.changed} tone="accent" href={feature} />
       <Items label="Features deprecated" items={diff.features.deprecated} tone="pending" href={feature} />
       <Items label="Features removed" items={diff.features.removed} tone="crit" />
-      <Items label="Zones touched" items={diff.zonesTouched} tone="neutral" href={id => `${base}/z/${id}`} />
+      <Items label="Modules touched" items={diff.modulesTouched} tone="neutral" href={id => `${base}/m/${id}`} />
       {pull && (
         <Row label="Pull request">
           <a href={pull.url} target="_blank" rel="noreferrer"><Text variant="small">#{pull.number} {pull.title}</Text></a>

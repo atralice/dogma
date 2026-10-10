@@ -87,7 +87,7 @@ const s = stylex.create({
   cellTitleMain: { fontWeight: 500 },
 });
 
-/** The dense, hairline table AppMap uses for features, zones and owners. */
+/** The dense, hairline table AppMap uses for features, modules and owners. */
 export function DataTable<T>({
   columns,
   rows,

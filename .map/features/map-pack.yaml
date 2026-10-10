@@ -1,8 +1,8 @@
 id: map-pack
 surface: cli
 title: Map Pack
-what: Prints a short slice of one part, zone or flow for an agent. A feature slice lists its flows. With no target, it lists all parts, zones and flows.
+what: Prints a short slice of one part, module or flow for an agent. A feature slice lists its flows. With no target, it lists all parts, modules and flows.
 reach: Run `map pack`, `map pack <id>`, or `map pack flow:<id>`.
 entry: [packages/core/src/packer.ts, packages/core/src/formatters.ts, packages/core/src/flows.ts]
-zones: [cli, core]
+modules: [cli, core]
 owners: [antonio]

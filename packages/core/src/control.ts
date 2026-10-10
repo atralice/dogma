@@ -1,5 +1,5 @@
-import type { AlwaysAskItem, AppMap, CriticalMark, Decider, Feature, Flow, Label, Person, Surface, Zone } from './types.js';
-import { entryHas, zoneHas } from './paths.js';
+import type { AlwaysAskItem, AppMap, CriticalMark, Decider, Feature, Flow, Label, Person, Surface, Module } from './types.js';
+import { entryHas, moduleHas } from './paths.js';
 import { flowFeatures, flowsOf } from './flows.js';
 
 /** Always on. The stakeholder can add items but can't remove these. */
@@ -70,13 +70,13 @@ export function strictest(marks: readonly CriticalMark[]): EffectiveControl {
 const marksFor = (map: AppMap, subjects: ReadonlySet<string>) =>
   (map.control.critical ?? []).filter(m => subjects.has(m.subject));
 
-/** The feature, its surface and its zones: the subjects whose marks apply to a feature. */
+/** The feature, its surface and its modules: the subjects whose marks apply to a feature. */
 function featureSubjects(feature: Feature): string[] {
-  return [`feature:${feature.id}`, `surface:${feature.surface}`, ...(feature.zones ?? []).map(z => `zone:${z}`)];
+  return [`feature:${feature.id}`, `surface:${feature.surface}`, ...(feature.modules ?? []).map(z => `module:${z}`)];
 }
 
 /**
- * Control for a part, zone or flow. A feature inherits marks from its surface and its zones.
+ * Control for a part, module or flow. A feature inherits marks from its surface and its modules.
  * A flow has no marks of its own: it inherits the marks of its present steps, so a flow that crosses a critical
  * feature is critical. Roles and unknown subjects read as not critical.
  */
@@ -102,7 +102,7 @@ export const IMPORTANT_TICKET_TEXT = 'The developer wants to be involved in';
 /** How an agent records a call that a person owns: a decision with `proposed` and no `answer`. */
 export const PROPOSAL_STEPS =
   'Record the call as a proposal: add .map/decisions/<uid>.yaml, where <uid> is a new UUID. ' +
-  'Give it uid, id (on a ticket: D-<ticket>-<n>, for example D-43-1 for issue 43, with raised_in: <ticket URL>; with no ticket: the next free D-number), title, question (type, instructions, and criteria with every option, also the ones that you did not choose), and scope (the part or zone). ' +
+  'Give it uid, id (on a ticket: D-<ticket>-<n>, for example D-43-1 for issue 43, with raised_in: <ticket URL>; with no ticket: the next free D-number), title, question (type, instructions, and criteria with every option, also the ones that you did not choose), and scope (the part or module). ' +
   'Add proposed: { value, by: <your agent id from people>, at: <YYYY-MM-DD>, why }: your recommendation and its reason. ' +
   'Add a decision card in options: for each option, <option>: { gain, cost, when (when to pick it), example (in this app, in plain words), reverse: { cost: easy | some-work | hard, why } }. ' +
   'The card explains the options; it is never the reason for a behavior. Do not propose an option that is in refused. ' +
@@ -119,7 +119,7 @@ export const ASK_STEPS =
 
 export interface FileCheck {
   file: string;
-  zones: Zone[];
+  modules: Module[];
   features: Feature[];
   surfaces: Surface[];
   /** Present flows that have one of `features` as a step. They give context; they add no marks. */
@@ -131,38 +131,38 @@ export interface CheckResult {
   /** `refuse`: an off-limits area. `ask`: the stakeholder decides; record each call as a proposal (`ASK_STEPS`). `go`: the developer decides. */
   verdict: Verdict;
   files: FileCheck[];
-  /** Files no zone or entry points to. */
+  /** Files no module or entry points to. */
   unmapped: string[];
   alwaysAsk: AlwaysAskItem[];
 }
 
 /**
- * What an agent must do before changing `files`. Zone marks apply to files in the zone.
+ * What an agent must do before changing `files`. Module marks apply to files in the module.
  * Feature and surface marks apply to files under their `entry`, and a surface's marks also apply to its features' entries.
  */
 export function checkFiles(map: AppMap, files: readonly string[]): CheckResult {
-  const zones = map.zones.map(z => z.data);
+  const modules = map.modules.map(z => z.data);
   const features = map.features.map(f => f.data);
   const surfaces = map.surfaces.map(s => s.data);
   const flows = flowsOf(map);
 
   const checks = files.map((file): FileCheck => {
-    const inZones = zones.filter(z => zoneHas(z, file));
+    const inModules = modules.filter(z => moduleHas(z, file));
     const inFeatures = features.filter(f => entryHas(f, file));
     const surfaceIds = new Set([...surfaces.filter(s => entryHas(s, file)).map(s => s.id), ...inFeatures.map(f => f.surface)]);
     const inSurfaces = surfaces.filter(s => surfaceIds.has(s.id));
     const subjects = new Set([
-      ...inZones.map(z => `zone:${z.id}`),
+      ...inModules.map(z => `module:${z.id}`),
       ...inFeatures.map(f => `feature:${f.id}`),
       ...inSurfaces.map(s => `surface:${s.id}`),
     ]);
     const featureIds = new Set(inFeatures.map(f => f.id));
     const inFlows = flows.filter(flow => flowFeatures(map, flow).some(s => featureIds.has(s.feature.id)));
-    return { file, zones: inZones, features: inFeatures, surfaces: inSurfaces, flows: inFlows, control: strictest(marksFor(map, subjects)) };
+    return { file, modules: inModules, features: inFeatures, surfaces: inSurfaces, flows: inFlows, control: strictest(marksFor(map, subjects)) };
   });
 
   const worst = strictest(checks.flatMap(c => c.control.marks)).decides;
   const verdict: Verdict = worst === 'off-limits' ? 'refuse' : worst === 'stakeholder' ? 'ask' : 'go';
-  const unmapped = checks.filter(c => c.zones.length === 0 && c.features.length === 0 && c.surfaces.length === 0).map(c => c.file);
+  const unmapped = checks.filter(c => c.modules.length === 0 && c.features.length === 0 && c.surfaces.length === 0).map(c => c.file);
   return { verdict, files: checks, unmapped, alwaysAsk: alwaysAsk(map) };
 }

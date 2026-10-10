@@ -5,5 +5,5 @@ what: Shows every component of the design system with its states.
 reach: Run `npm run gallery` in ui, or open the ui-gallery service.
 entry:
   - 'ui/gallery/main.tsx'
-zones: [ui]
+modules: [ui]
 owners: [antonio]

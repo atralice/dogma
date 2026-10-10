@@ -6,8 +6,8 @@ import { RepoHeader } from '../../../RepoHeader';
 import { MapStatusScreen } from '../../../MapStatusScreen';
 import E2ETab from '../../../E2ETab';
 
-export default async function ZoneE2EPage({ params }: { params: Promise<{ owner: string; repo: string; zone: string }> }) {
-  const { owner, repo, zone: id } = await params;
+export default async function ModuleE2EPage({ params }: { params: Promise<{ owner: string; repo: string; module: string }> }) {
+  const { owner, repo, module: id } = await params;
   const { map, branchView } = await loadRepoView(owner, repo);
 
   const status = mapStatus(map);
@@ -16,7 +16,7 @@ export default async function ZoneE2EPage({ params }: { params: Promise<{ owner:
   }
 
   // Hidden when it is deprecated.
-  const view = buildE2ETabView(map, `zone:${id}`);
+  const view = buildE2ETabView(map, `module:${id}`);
   if (!view) return notFound();
 
   return (

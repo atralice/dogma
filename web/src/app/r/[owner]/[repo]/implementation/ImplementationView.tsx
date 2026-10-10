@@ -2,28 +2,28 @@
 
 import Link from 'next/link';
 import { Panel, PanelHeader, DataTable, Text, InlineCode, type Column } from '@appmap/ui';
-import type { Zone } from '@appmap/core';
+import type { Module } from '@appmap/core';
 
 interface ImplementationViewProps {
   owner: string;
   repo: string;
-  zones: Zone[];
+  modules: Module[];
 }
 
-export default function ImplementationView({ owner, repo, zones }: ImplementationViewProps) {
+export default function ImplementationView({ owner, repo, modules }: ImplementationViewProps) {
   const basePath = `/r/${owner}/${repo}`;
 
-  const columns: Column<Zone>[] = [
+  const columns: Column<Module>[] = [
     { 
-      key: 'zone', 
-      header: 'Zone', 
-      render: (z: Zone) => (
+      key: 'module', 
+      header: 'Module', 
+      render: (z: Module) => (
         <div>
-          <Link href={`${basePath}/z/${z.id}`} style={{ textDecoration: 'none', color: 'inherit', fontWeight: 600 }}>
+          <Link href={`${basePath}/m/${z.id}`} style={{ textDecoration: 'none', color: 'inherit', fontWeight: 600 }}>
             {z.title}
           </Link>
           <div style={{ marginTop: '4px' }}>
-            <InlineCode>{`zone:${z.id}`}</InlineCode>
+            <InlineCode>{`module:${z.id}`}</InlineCode>
           </div>
         </div>
       ),
@@ -31,7 +31,7 @@ export default function ImplementationView({ owner, repo, zones }: Implementatio
     {
       key: 'paths',
       header: 'Paths',
-      render: (z: Zone) => (
+      render: (z: Module) => (
         <span style={{ display: 'inline-flex', flexWrap: 'wrap', gap: '4px' }}>
           {z.paths?.slice(0, 3).map((path: string) => (
             <InlineCode key={path}>{path}</InlineCode>
@@ -50,11 +50,11 @@ export default function ImplementationView({ owner, repo, zones }: Implementatio
         Implementation
       </Text>
       <Panel>
-        <PanelHeader title="Zones" meta={zones.length} />
+        <PanelHeader title="Modules" meta={modules.length} />
         <DataTable
-          caption="Zones"
+          caption="Modules"
           columns={columns}
-          rows={zones}
+          rows={modules}
           getRowKey={(z) => z.id}
         />
       </Panel>

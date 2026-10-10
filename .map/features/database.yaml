@@ -6,6 +6,6 @@ reach: Run `npm run db:rebuild --workspace=@appmap/web -- --yes` with DATABASE_U
 entry:
   - 'web/src/lib/db'
   - 'web/scripts/db.ts'
-zones: [web]
+modules: [web]
 audiences: [developer]
 owners: [antonio]

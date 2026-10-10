@@ -8,7 +8,7 @@ question:
     core-whole-split-rest: core stays one module, so its control mark stays as it is. web, cli and ui split into finer modules now.
     split-all: Every zone splits now, and the control marks are recorded again.
     ten-zones: Today's ten zones are the modules of the first pass.
-scope: zone:map-files
+scope: module:map-files
 proposed:
   value: core-whole-split-rest
   by: claude

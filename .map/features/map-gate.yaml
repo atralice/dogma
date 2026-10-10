@@ -8,7 +8,7 @@ entry:
   - packages/core/src/decisions.ts
   - packages/core/src/approvals.ts
   - cli/src/git-fs.ts
-zones: [ci, cli, core]
+modules: [ci, cli, core]
 appears_in: [cli]
 audiences: [developer, agent]
 owners: [antonio]

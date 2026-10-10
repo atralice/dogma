@@ -6,7 +6,7 @@ import { colors, fonts, radius } from '../../tokens/tokens.stylex.js';
 export type TagTone = 'neutral' | 'accent' | 'pending' | 'confirmed' | 'crit';
 
 export interface TagProps extends Omit<HTMLAttributes<HTMLSpanElement>, 'className' | 'style'>, StyleProps {
-  /** `neutral` is an outline for short ids (zones); the others are soft washes carrying meaning. */
+  /** `neutral` is an outline for short ids (modules); the others are soft washes carrying meaning. */
   tone?: TagTone;
 }
 
@@ -48,7 +48,7 @@ const tones = stylex.create({
   crit: { borderColor: 'transparent', backgroundColor: colors.critWash, color: colors.crit },
 });
 
-/** Small mono tag: zone ids, importance flags (`money`, `auth`), decision states. */
+/** Small mono tag: module ids, importance flags (`money`, `auth`), decision states. */
 export function Tag({ tone = 'neutral', xstyle, className, style, ...rest }: TagProps) {
   return <span data-tone={tone} {...rest} {...sx([s.tag, tones[tone], xstyle], className, style)} />;
 }

@@ -2,18 +2,18 @@
 
 import Link from 'next/link';
 import { Panel, PanelBody, PanelHeader, Text, InlineCode, List, ListItem, KeyValue, CriticalMark, OwnerList, type KeyValueItem, Breadcrumb } from '@appmap/ui';
-import type { ZoneView as ZoneViewType } from '@/lib/glance';
+import type { ModuleView as ModuleViewType } from '@/lib/glance';
 import { E2ETests } from '../../E2ETests';
 import { E2ETabs } from '../../E2ETabs';
 
 interface Props {
   owner: string;
   repo: string;
-  zone: ZoneViewType;
+  module: ModuleViewType;
   appName?: string;
 }
 
-export default function ZoneView({ owner, repo, zone, appName }: Props) {
+export default function ModuleView({ owner, repo, module, appName }: Props) {
   const basePath = `/r/${owner}/${repo}`;
   const repoLabel = appName || `${owner}/${repo}`;
 
@@ -22,13 +22,13 @@ export default function ZoneView({ owner, repo, zone, appName }: Props) {
       term: 'Control',
       value: (
         <>
-          {zone.control.critical && <CriticalMark hideLabel />}
-          <Text>{zone.control.line}</Text>
+          {module.control.critical && <CriticalMark hideLabel />}
+          <Text>{module.control.line}</Text>
         </>
       ),
     },
-    { term: 'E2E tests', value: <E2ETests e2e={zone.e2e} /> },
-    { term: 'Owners', value: <OwnerList people={zone.owners} showRoles /> },
+    { term: 'E2E tests', value: <E2ETests e2e={module.e2e} /> },
+    { term: 'Owners', value: <OwnerList people={module.owners} showRoles /> },
   ];
 
   return (
@@ -36,20 +36,20 @@ export default function ZoneView({ owner, repo, zone, appName }: Props) {
       <Breadcrumb
         linkAs={Link}
         style={{ marginBottom: '16px' }}
-        items={[{ label: repoLabel, href: basePath }, { label: 'Implementation', href: `${basePath}/implementation` }, { label: zone.title }]}
+        items={[{ label: repoLabel, href: basePath }, { label: 'Implementation', href: `${basePath}/implementation` }, { label: module.title }]}
       />
 
-      {/* Zone header */}
+      {/* Module header */}
       <div style={{ marginBottom: '16px' }}>
         <Text as="h1" variant="title" style={{ marginBottom: '8px' }}>
-          {zone.title}
+          {module.title}
         </Text>
         <Text as="p" tone="muted" style={{ fontSize: '14px' }}>
-          <InlineCode>{`zone:${zone.id}`}</InlineCode>
+          <InlineCode>{`module:${module.id}`}</InlineCode>
         </Text>
       </div>
 
-      <E2ETabs basePath={basePath} kind="zone" id={zone.id} current="overview" gap={zone.e2e.gap} />
+      <E2ETabs basePath={basePath} kind="module" id={module.id} current="overview" gap={module.e2e.gap} />
 
       {/* Details */}
       <Panel style={{ marginBottom: '24px' }}>
@@ -60,12 +60,12 @@ export default function ZoneView({ owner, repo, zone, appName }: Props) {
       </Panel>
 
       {/* Paths */}
-      {zone.paths.length > 0 && (
+      {module.paths.length > 0 && (
         <Panel style={{ marginBottom: '24px' }}>
-          <PanelHeader title="Paths" meta={zone.paths.length} />
+          <PanelHeader title="Paths" meta={module.paths.length} />
           <PanelBody>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-              {zone.paths.map((path) => (
+              {module.paths.map((path) => (
                 <InlineCode key={path}>{path}</InlineCode>
               ))}
             </div>
@@ -77,16 +77,16 @@ export default function ZoneView({ owner, repo, zone, appName }: Props) {
       <Panel>
         <PanelHeader 
           title="Used by Features" 
-          meta={zone.usedByFeatures.length} 
+          meta={module.usedByFeatures.length} 
         />
-        {zone.usedByFeatures.length === 0 ? (
+        {module.usedByFeatures.length === 0 ? (
           <PanelBody>
-            <Text tone="muted">No features reference this zone.</Text>
+            <Text tone="muted">No features reference this module.</Text>
           </PanelBody>
         ) : (
           <PanelBody>
-            <List aria-label="Features using this zone">
-            {zone.usedByFeatures.map((feature) => (
+            <List aria-label="Features using this module">
+            {module.usedByFeatures.map((feature) => (
               <ListItem
                 key={feature.id}
                 title={feature.title}

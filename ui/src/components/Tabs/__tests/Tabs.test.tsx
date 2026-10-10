@@ -5,7 +5,7 @@ import { NavTabs, Tabs } from '../Tabs.js';
 
 const items = [
   { id: 'surface', label: 'by surface' },
-  { id: 'zone', label: 'by zone' },
+  { id: 'module', label: 'by module' },
   { id: 'owner', label: 'by owner', count: 3 },
 ];
 
@@ -26,7 +26,7 @@ describe('Tabs', () => {
     await userEvent.keyboard('{Home}');
     expect(screen.getByRole('tab', { selected: true })).toHaveTextContent('by surface');
     await userEvent.keyboard('{ArrowRight}');
-    expect(screen.getByRole('tab', { selected: true })).toHaveTextContent('by zone');
+    expect(screen.getByRole('tab', { selected: true })).toHaveTextContent('by module');
   });
 });
 

@@ -132,7 +132,7 @@ export default function DecisionsView({ owner, repo, decisions, actor, today, in
               <PanelHeader title={g.title} meta={g.uids.length} />
               <PanelBody>
                 {g.uids.map((uid) => byUid.get(uid)!).map((d) => (
-                  <DecisionItem key={d.uid} d={d} history={d.history} onAnswer={answer(d.uid)} queued={queued.has(d.uid)} showScope={g.kind !== 'zone' && g.kind !== 'whole'} mine={!!actor?.personId && d.assignee?.id === actor.personId} />
+                  <DecisionItem key={d.uid} d={d} history={d.history} onAnswer={answer(d.uid)} queued={queued.has(d.uid)} showScope={g.kind !== 'module' && g.kind !== 'whole'} mine={!!actor?.personId && d.assignee?.id === actor.personId} />
                 ))}
               </PanelBody>
             </Panel>

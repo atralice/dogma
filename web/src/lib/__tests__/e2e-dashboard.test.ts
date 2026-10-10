@@ -7,40 +7,40 @@ const feature = (id: string, extra: Partial<Feature> = {}): Feature => ({ id, su
 const files = <T extends { id: string }>(dir: string, items: T[]) => items.map(data => ({ file: `${dir}/${data.id}.yaml`, data }));
 const mark = (subject: string) => ({ subject, decides: 'stakeholder' as const, by: 'agos', at: '2026-10-05' });
 
-// Payments and roster share one test file. Invoices has none and is critical. Admin is a critical zone with no features.
+// Payments and roster share one test file. Invoices has none and is critical. Admin is a critical module with no features.
 const map: AppMap = {
-  config: { schema_version: 4, name: 'TestApp', people: [{ id: 'agos', name: 'Agos' }] },
+  config: { schema_version: 5, name: 'TestApp', people: [{ id: 'agos', name: 'Agos' }] },
   surfaces: files('surfaces', [{ id: 'trainer', title: 'Trainer', what: 'Trainers' }]),
   features: files('features', [
-    feature('payments', { zones: ['billing'], tests: ['e2e/trainer.spec.ts'] }),
+    feature('payments', { modules: ['billing'], tests: ['e2e/trainer.spec.ts'] }),
     feature('roster', { tests: ['e2e/trainer.spec.ts', 'e2e/roster.spec.ts'] }),
-    feature('invoices', { zones: ['billing'] }),
+    feature('invoices', { modules: ['billing'] }),
     feature('notes'),
     feature('old', { deprecated: true, tests: ['e2e/old.spec.ts'] }),
   ]),
-  zones: files('zones', [
+  modules: files('modules', [
     { id: 'billing', title: 'Billing', paths: ['src/billing/**'] },
     { id: 'admin', title: 'Admin', paths: ['src/admin/**'] },
   ]),
   flows: [],
   decisions: [],
-  control: { stakeholder: 'agos', critical: [mark('feature:invoices'), mark('zone:billing'), mark('zone:admin')] },
+  control: { stakeholder: 'agos', critical: [mark('feature:invoices'), mark('module:billing'), mark('module:admin')] },
   tools: {},
   raw: [],
   errors: [],
 };
 
-test('e2e dashboard - totals, gaps, coverage by surface and zone, files and features', () => {
+test('e2e dashboard - totals, gaps, coverage by surface and module, files and features', () => {
   const d = buildE2EDashboard(map);
   assert.equal(d.features, 4, 'a deprecated feature does not count');
   assert.equal(d.covered, 2);
   assert.equal(d.tests.length, 2);
   assert.deepStrictEqual(d.gaps, [
     { subject: 'feature:invoices', title: 'Invoices' },
-    { subject: 'zone:admin', title: 'Admin' },
+    { subject: 'module:admin', title: 'Admin' },
   ]);
   assert.deepStrictEqual(d.surfaces, [{ id: 'trainer', title: 'Trainer', features: 4, covered: 2, critical: false }]);
-  assert.deepStrictEqual(d.zones, [
+  assert.deepStrictEqual(d.modules, [
     { id: 'billing', title: 'Billing', features: 2, covered: 1, critical: true },
     { id: 'admin', title: 'Admin', features: 0, covered: 0, critical: true },
   ]);
@@ -49,8 +49,8 @@ test('e2e dashboard - totals, gaps, coverage by surface and zone, files and feat
     { file: 'e2e/trainer.spec.ts', features: [{ id: 'payments', title: 'Payments' }, { id: 'roster', title: 'Roster' }], flows: [] },
   ]);
   // Critical with none first, then the rest with none, then the covered ones; by title in each group.
-  // Payments is critical only through zone billing: not its own gap.
-  assert.deepStrictEqual(d.featureRows.map(f => [f.id, f.critical, f.viaZones, f.tests.length]), [
+  // Payments is critical only through module billing: not its own gap.
+  assert.deepStrictEqual(d.featureRows.map(f => [f.id, f.critical, f.viaModules, f.tests.length]), [
     ['invoices', true, [], 0],
     ['notes', false, [], 0],
     ['payments', false, ['billing'], 1],
@@ -89,6 +89,6 @@ test('e2e dashboard - flows: coverage by flow; a flow test covers each step and 
     features: [{ id: 'invoices', title: 'Invoices' }, { id: 'notes', title: 'Notes' }],
     flows: [{ id: 'month-end', title: 'Month end' }],
   });
-  assert.deepStrictEqual(d.gaps.map(g => g.subject), ['zone:admin'], 'invoices is no longer a gap');
-  assert.deepStrictEqual(d.zones.find(z => z.id === 'billing'), { id: 'billing', title: 'Billing', features: 2, covered: 2, critical: true });
+  assert.deepStrictEqual(d.gaps.map(g => g.subject), ['module:admin'], 'invoices is no longer a gap');
+  assert.deepStrictEqual(d.modules.find(z => z.id === 'billing'), { id: 'billing', title: 'Billing', features: 2, covered: 2, critical: true });
 });

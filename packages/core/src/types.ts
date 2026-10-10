@@ -1,8 +1,10 @@
-// Schema v4 (Phase 1 subset). See docs/SCHEMA.md.
-// The map is a code index: parts (surfaces, features) and zones help agents find code.
+// Schema v5. See docs/SCHEMA.md. v5 renames the areas of the code from zones to modules (D-40).
+// The map is a code index: parts (surfaces, features) and modules help agents find code.
 // Control records who decides what. The tool catalog lists what agents can reach, by name only.
 
-export const SCHEMA_VERSION = 4;
+export const SCHEMA_VERSION = 5;
+/** The schema before modules (D-40). `loadMap` still reads it, so old commits and base maps load; `validate` asks to migrate. */
+export const PREVIOUS_SCHEMA_VERSION = 4;
 
 /** A person who makes calls on the project. Owners and every `by` field reference a person id. */
 export interface Person {
@@ -62,7 +64,7 @@ export interface Feature {
   reach?: string;
   /** Repo-relative files or directories where the feature starts in code. Required unless deprecated. */
   entry?: string[];
-  zones?: string[];
+  modules?: string[];
   /** Repo-relative e2e test files that check this feature. Each must exist. */
   tests?: string[];
   /** App ids. Defaults to the surface's. */
@@ -74,12 +76,12 @@ export interface Feature {
 }
 
 /** An area of the code. */
-export interface Zone {
+export interface Module {
   id: string;
   title: string;
   /** Repo-relative globs. Each must match at least one file. */
   paths: string[];
-  /** Zones this zone depends on. */
+  /** Modules this module depends on. */
   deps?: string[];
   owners?: string[];
 }
@@ -107,7 +109,7 @@ export interface Flow {
 }
 
 /**
- * `global`, or `surface:<id>`, `feature:<id>`, `zone:<id>`, `flow:<id>`, or `role:<id>`.
+ * `global`, or `surface:<id>`, `feature:<id>`, `module:<id>`, `flow:<id>`, or `role:<id>`.
  * A role is an audience id from `audiences` in appmap.yaml.
  */
 export type DecisionScope = string;
@@ -227,7 +229,7 @@ export interface Attribution {
 }
 
 export interface CriticalMark extends Attribution {
-  /** `surface:<id>`, `feature:<id>` or `zone:<id>`. */
+  /** `surface:<id>`, `feature:<id>` or `module:<id>`. */
   subject: string;
   decides: Decider;
 }
@@ -353,7 +355,7 @@ export interface AppMap {
   config: AppMapConfig;
   surfaces: LoadedFile<Surface>[];
   features: LoadedFile<Feature>[];
-  zones: LoadedFile<Zone>[];
+  modules: LoadedFile<Module>[];
   flows: LoadedFile<Flow>[];
   decisions: LoadedFile<Decision>[];
   control: Control;

@@ -11,7 +11,7 @@ entry:
   - 'web/src/lib/answers.ts'
   - 'web/src/lib/answer-actions.ts'
   - 'web/src/app/r/[owner]/[repo]/BranchAnswer.tsx'
-zones: [web, core]
+modules: [web, core]
 owners: [antonio]
 tests:
   - web/e2e/decision-cards.test.ts

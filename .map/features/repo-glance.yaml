@@ -10,5 +10,5 @@ entry:
   - 'web/src/lib/map-history.ts'
   - 'web/src/lib/waiting.ts'
   - 'web/src/lib/waiting-service.ts'
-zones: [web, core]
+modules: [web, core]
 owners: [antonio]

@@ -12,7 +12,7 @@ export interface RepoRef {
   name?: string;
 }
 
-const LEVEL_LABEL = { feature: 'this feature', zone: 'its code zone', surface: 'its surface', flow: 'its flow', role: 'its role', global: 'the whole app' } as const;
+const LEVEL_LABEL = { feature: 'this feature', module: 'its code module', surface: 'its surface', flow: 'its flow', role: 'its role', global: 'the whole app' } as const;
 
 /** One line per decision: rules first (answered), then open questions, which are not rules. */
 function decisionLines(f: FeatureView): string[] {
@@ -33,7 +33,7 @@ function entryLines(f: FeatureView, ref: RepoRef): string[] {
     `How a user gets there: ${f.reach || 'not recorded'}`,
     `Surface: ${f.surfaceTitle}. Flows: ${f.groupings.flows.length ? f.groupings.flows.map(x => `${x.title} (step ${x.step} of ${x.steps})`).join(', ') : 'none'}. Roles: ${list(f.groupings.roles, 'none recorded')}.`,
     `Code entry: ${f.entry.length ? f.entry.join(', ') : 'not recorded'}`,
-    `Code zones: ${list(f.zones, 'none')}`,
+    `Code modules: ${list(f.modules, 'none')}`,
     `Who decides: ${f.control.line}`,
     ...(f.marks.length ? [`Critical marks: ${f.marks.map(m => `${m.title} (${m.decides})`).join('; ')}`] : []),
   ];
@@ -172,7 +172,7 @@ export function changeRequest(f: FeatureView, ref: RepoRef, description: string,
   return { title, body, url: url.length <= ISSUE_URL_LIMIT ? url : undefined, contradicts: against };
 }
 
-/** A ready prompt for the developer's coding agent: the task, the files, the critical zones and the rules. */
+/** A ready prompt for the developer's coding agent: the task, the files, the critical modules and the rules. */
 export function agentPrompt(f: FeatureView, ref: RepoRef, task: string): string {
   const rules = f.decisions.filter(d => d.answer);
   const open = f.decisions.filter(d => !d.answer);

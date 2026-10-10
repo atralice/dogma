@@ -36,9 +36,9 @@ test('sync - the webhook signature is the HMAC of the body with the secret', () 
   assert.equal(verifySignature('s3', body, 'sha1=abc'), false);
 });
 
-test('sync - files map to the zones, features and surfaces they touch', async () => {
+test('sync - files map to the modules, features and surfaces they touch', async () => {
   const map = await ownMap();
-  assert.deepEqual(changeSubjects(map, ['web/src/lib/db/client.ts']), ['feature:database', 'surface:mission-control', 'zone:web']);
+  assert.deepEqual(changeSubjects(map, ['web/src/lib/db/client.ts']), ['feature:database', 'module:web', 'surface:mission-control']);
   assert.deepEqual(changeSubjects(map, ['unmapped/file.txt']), []);
 });
 
@@ -72,8 +72,8 @@ test('sync - only finished work is indexed: a closed PR and pushes to main; a co
 
   const changes = await changesSince(db, id, new Date('2026-10-01'));
   assert.deepEqual(changes.map((c) => [c.kind, c.ref, c.proof, c.subjects]), [
-    ['commit', 'h1', false, ['zone:ci', 'zone:docs']],
-    ['pr', '5', true, ['feature:database', 'surface:mission-control', 'zone:web']],
+    ['commit', 'h1', false, ['module:ci', 'module:docs']],
+    ['pr', '5', true, ['feature:database', 'module:web', 'surface:mission-control']],
   ]);
   // Who approved each pull request, for What changed; a commit outside the proof loop has no approver.
   assert.deepEqual(changes.map((c) => c.approvers), [undefined, ['atralice']]);
@@ -107,15 +107,15 @@ test('sync - a merged pull request links its commits, whichever webhook comes fi
   }
 });
 
-test('sync - in flight is derived live from open pull requests that touch the zones of a feature (D-3)', async () => {
+test('sync - in flight is derived live from open pull requests that touch the modules of a feature (D-3)', async () => {
   const open = await openPulls(github(), REPO);
-  // #6 changes the Tickets page: the Ticket Prompt feature directly, and every feature in zone web through its zone.
-  assert.deepEqual(inFlightOf(open, { id: 'ticket-prompt', zones: ['web'] }), [{ number: 6, draft: false, direct: true }]);
-  assert.deepEqual(inFlightOf(open, { id: 'database', zones: ['web'] }), [{ number: 6, draft: false, direct: false }]);
-  assert.deepEqual(inFlightOf(open, { id: 'map-check', zones: ['cli', 'core'] }), []);
+  // #6 changes the Tickets page: the Ticket Prompt feature directly, and every feature in module web through its module.
+  assert.deepEqual(inFlightOf(open, { id: 'ticket-prompt', modules: ['web'] }), [{ number: 6, draft: false, direct: true }]);
+  assert.deepEqual(inFlightOf(open, { id: 'database', modules: ['web'] }), [{ number: 6, draft: false, direct: false }]);
+  assert.deepEqual(inFlightOf(open, { id: 'map-check', modules: ['cli', 'core'] }), []);
   // When #6 merges, GitHub no longer lists it as open: the feature is no longer in flight.
   const after = await openPulls(new FakeGitHub({ pulls: [merged, { ...pull(6), merged_at: '2026-10-05T00:00:00Z' }] }), REPO);
-  assert.deepEqual(inFlightOf(after, { id: 'ticket-prompt', zones: ['web'] }), []);
+  assert.deepEqual(inFlightOf(after, { id: 'ticket-prompt', modules: ['web'] }), []);
 });
 
 test('sync - a rebuild gives the same index as the webhooks did', async () => {

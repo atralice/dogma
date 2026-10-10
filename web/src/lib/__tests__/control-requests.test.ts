@@ -18,8 +18,8 @@ async function agosMap(): Promise<AppMap> {
       ...map.control,
       stakeholder: 'agos',
       critical: [
-        { subject: 'zone:core', decides: 'stakeholder', by: 'agos', at: '2026-10-05' },
-        { subject: 'zone:ci', decides: 'off-limits', by: 'antonio', at: '2026-10-05' },
+        { subject: 'module:core', decides: 'stakeholder', by: 'agos', at: '2026-10-05' },
+        { subject: 'module:ci', decides: 'off-limits', by: 'antonio', at: '2026-10-05' },
         { subject: 'feature:sign-in', decides: 'developer', by: 'antonio', at: '2026-10-05' },
       ],
     },
@@ -29,8 +29,8 @@ async function agosMap(): Promise<AppMap> {
 test('control requests - her edits are checked against the map: plain titles, no off-limits, no duplicates', async () => {
   const map = await agosMap();
   const ok = checkControlEdits(map, [
-    { type: 'mark', key: 'zone:web', title: 'made up', from: null, decides: 'stakeholder' },
-    { type: 'mark', key: 'zone:core', title: 'x', from: 'stakeholder', decides: 'developer' },
+    { type: 'mark', key: 'module:web', title: 'made up', from: null, decides: 'stakeholder' },
+    { type: 'mark', key: 'module:core', title: 'x', from: 'stakeholder', decides: 'developer' },
     { type: 'mark', key: 'feature:sign-in', title: 'x', from: 'developer', decides: null },
     { type: 'mark', key: 'feature:map-pack', title: 'x', from: null, decides: 'developer' },
     { type: 'always-ask', text: '  The change sends   an email to a client. ' },
@@ -47,19 +47,19 @@ test('control requests - her edits are checked against the map: plain titles, no
   assert.deepEqual(ok.edits.slice(0, 3).map((e) => (e as Extract<ControlEdit, { type: 'mark' }>).from), [null, 'stakeholder', 'developer']);
 
   const error = (edits: unknown[]) => ('error' in checkControlEdits(map, edits) ? (checkControlEdits(map, edits) as { error: string }).error : '');
-  assert.match(error([{ type: 'mark', key: 'zone:ci', decides: 'stakeholder' }]), /off limits/);
-  assert.match(error([{ type: 'mark', key: 'zone:web', decides: 'off-limits' }]), /take back, hand off/);
-  assert.match(error([{ type: 'mark', key: 'zone:nope', decides: 'stakeholder' }]), /no part or zone/);
-  assert.match(error([{ type: 'mark', key: 'flow:onboarding', decides: 'stakeholder' }]), /no part or zone/);
+  assert.match(error([{ type: 'mark', key: 'module:ci', decides: 'stakeholder' }]), /off limits/);
+  assert.match(error([{ type: 'mark', key: 'module:web', decides: 'off-limits' }]), /take back, hand off/);
+  assert.match(error([{ type: 'mark', key: 'module:nope', decides: 'stakeholder' }]), /no part or module/);
+  assert.match(error([{ type: 'mark', key: 'flow:onboarding', decides: 'stakeholder' }]), /no part or module/);
   assert.match(error([{ type: 'always-ask', text: 'The change touches money: prices, payments, fees, billing or payouts.' }]), /already/);
   assert.match(error([{ type: 'always-ask', text: 'x'.repeat(301) }]), /at most/);
-  assert.match(error([{ type: 'mark', key: 'zone:core', decides: 'stakeholder' }]), /already in the map/);
+  assert.match(error([{ type: 'mark', key: 'module:core', decides: 'stakeholder' }]), /already in the map/);
   assert.match(error([]), /no changes/);
 });
 
 test('control requests - the issue records her name and the time, and its prompt makes a decision that she answered', async () => {
   const map = await agosMap();
-  const { edits } = checkControlEdits(map, [{ type: 'mark', key: 'zone:core', decides: 'developer' }, { type: 'always-ask', text: 'The change sends an email to a client.' }]) as { edits: ControlEdit[] };
+  const { edits } = checkControlEdits(map, [{ type: 'mark', key: 'module:core', decides: 'developer' }, { type: 'always-ask', text: 'The change sends an email to a client.' }]) as { edits: ControlEdit[] };
   const { title, body } = controlIssue(map, 'atralice/appmap', edits, AGOS, AT);
   assert.equal(title, 'Agos: Hand off Core library to the developer; Always ask: "The change sends an email to a client."');
   assert.match(body, /Agos asked for these changes in AppMap on 2026-10-07 10:30 UTC/);
@@ -68,7 +68,7 @@ test('control requests - the issue records her name and the time, and its prompt
   const issue = { number: 140, title, html_url: 'https://github.com/atralice/appmap/issues/140', body, created_at: AT.toISOString(), user: { type: 'Bot', login: 'appmap-app[bot]' } };
   const request = parseControlIssue(issue, 'AppMap-App[bot]')!;
   assert.equal(request.issue, 140);
-  assert.match(request.prompt, /zone:core \("Core library"\): mark it critical; the developer decides \(it was critical; the stakeholder decides\)/);
+  assert.match(request.prompt, /module:core \("Core library"\): mark it critical; the developer decides \(it was critical; the stakeholder decides\)/);
   assert.match(request.prompt, /Add an always-ask item: "The change sends an email to a client\."/);
   assert.match(request.prompt, /by: agos and at: 2026-10-07/);
   assert.match(request.prompt, /answer \{ value: "yes", by: agos, at: "2026-10-07"/);
@@ -84,7 +84,7 @@ test('control requests - the issue records her name and the time, and its prompt
 test('control requests - the change the agent writes passes the merge gate only with her answered decision', async () => {
   const base = await agosMap();
   // The agent hands Core library off, as the prompt says.
-  const control = { ...base.control, critical: base.control.critical!.map((m) => (m.subject === 'zone:core' ? { ...m, decides: 'developer' as const, at: '2026-10-07' } : m)) };
+  const control = { ...base.control, critical: base.control.critical!.map((m) => (m.subject === 'module:core' ? { ...m, decides: 'developer' as const, at: '2026-10-07' } : m)) };
   const without = { ...base, control } as AppMap;
   assert.equal(approvalLines(base, without, ['.map/control.yaml']).length, 1, 'a hand-off with no decision of hers fails the gate');
   const hers: Decision = {

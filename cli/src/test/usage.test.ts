@@ -85,9 +85,9 @@ test('usage - map usage and the control hook send events; map usage always exits
   const app = await fakeAppMap();
   const root = mkdtempSync(join(tmpdir(), 'appmap-usage-'));
   const files: Record<string, string> = {
-    '.map/appmap.yaml': 'schema_version: 4\nname: bloc\ngithub: atralice/gb\npeople:\n  - { id: antonio, name: Antonio }\n  - { id: agos, name: Agos }\n',
-    '.map/control.yaml': 'developer: antonio\nstakeholder: agos\ncritical:\n  - { subject: zone:billing, decides: stakeholder, by: agos, at: 2026-10-01 }\n',
-    '.map/zones/billing.yaml': 'id: billing\ntitle: Billing\npaths: [src/billing/**]\n',
+    '.map/appmap.yaml': 'schema_version: 5\nname: bloc\ngithub: atralice/gb\npeople:\n  - { id: antonio, name: Antonio }\n  - { id: agos, name: Agos }\n',
+    '.map/control.yaml': 'developer: antonio\nstakeholder: agos\ncritical:\n  - { subject: module:billing, decides: stakeholder, by: agos, at: 2026-10-01 }\n',
+    '.map/modules/billing.yaml': 'id: billing\ntitle: Billing\npaths: [src/billing/**]\n',
     'src/billing/charge.ts': '',
   };
   for (const [p, c] of Object.entries(files)) {

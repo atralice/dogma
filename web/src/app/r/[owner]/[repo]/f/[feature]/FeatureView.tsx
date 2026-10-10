@@ -122,19 +122,19 @@ export default function FeatureView({ owner, repo, feature, appName, actor = nul
 
       {changes !== undefined && <FeatureChanges owner={owner} repo={repo} changes={changes} />}
 
-      {/* Zones */}
-      {feature.zones.length > 0 && (
+      {/* Modules */}
+      {feature.modules.length > 0 && (
         <Panel style={{ marginBottom: '24px' }}>
-          <PanelHeader title="Zones" meta={feature.zones.length} />
+          <PanelHeader title="Modules" meta={feature.modules.length} />
           <PanelBody>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px' }}>
-              {feature.zones.map((zone) => (
+              {feature.modules.map((module) => (
                 <Link 
-                  key={zone.id} 
-                  href={`${basePath}/z/${zone.id}`}
+                  key={module.id} 
+                  href={`${basePath}/m/${module.id}`}
                   style={{ textDecoration: 'none' }}
                 >
-                  <Tag>{zone.title}</Tag>
+                  <Tag>{module.title}</Tag>
                 </Link>
               ))}
             </div>

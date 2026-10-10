@@ -11,7 +11,7 @@ const fsAt = (repo: string, ref: string) => new GitHubFS({ owner: 'test', repo, 
 describe('GitHubFS', () => {
   it('lists the yaml files of a folder, and directories and files exist', async () => {
     fakeGitRepo('test', 'one', 'c1', {
-      'appmap.yaml': 'schema_version: 4',
+      'appmap.yaml': 'schema_version: 5',
       'surfaces/core.yaml': 'id: core',
       'surfaces/api.yml': 'id: api',
       'surfaces/README.md': 'notes',
@@ -22,7 +22,7 @@ describe('GitHubFS', () => {
     assert.ok(await fs.exists('.map/surfaces'));
     assert.ok(await fs.exists('.map/appmap.yaml'));
     assert.strictEqual(await fs.exists('.map/nonexistent'), false);
-    assert.strictEqual(await fs.readFile('.map/appmap.yaml'), 'schema_version: 4');
+    assert.strictEqual(await fs.readFile('.map/appmap.yaml'), 'schema_version: 5');
     assert.strictEqual(await fs.readFile('.map/missing.yaml'), null);
   });
 

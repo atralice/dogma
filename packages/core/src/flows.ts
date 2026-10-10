@@ -2,7 +2,7 @@ import type { AppMap, Feature, Flow } from './types.js';
 import { labelsFor } from './control.js';
 import { presentFeatures } from './coverage.js';
 
-// Flows and roles group features, beside surfaces and zones (D-30).
+// Flows and roles group features, beside surfaces and modules (D-30).
 // A flow is an ordered path a user follows to a goal, across surfaces: `.map/flows/<id>.yaml`.
 // A role is a kind of user of the mapped app: an audience in appmap.yaml.
 
@@ -66,22 +66,22 @@ export function scopeFeatures(map: AppMap, scope: string): Feature[] {
   return [];
 }
 
-/** The decision scopes that apply to a feature: its own, its surface's, its zones', its flows' and its roles' (D-38). */
+/** The decision scopes that apply to a feature: its own, its surface's, its modules', its flows' and its roles' (D-38). */
 export function featureScopes(map: AppMap, feature: Feature): Set<string> {
   return new Set([
     `feature:${feature.id}`,
     `surface:${feature.surface}`,
-    ...(feature.zones ?? []).map(z => `zone:${z}`),
+    ...(feature.modules ?? []).map(z => `module:${z}`),
     ...featureFlows(map, feature.id).map(f => `flow:${f.id}`),
     ...labelsFor(map, feature, 'audiences').map(l => `role:${l.id}`),
   ]);
 }
 
-/** The title of `surface:x`, `feature:x`, `zone:x`, `flow:x` or `role:x`; the id when it is unknown. */
+/** The title of `surface:x`, `feature:x`, `module:x`, `flow:x` or `role:x`; the id when it is unknown. */
 export function subjectTitle(map: AppMap, subject: string): string {
   if (subject === 'global') return 'Whole app';
   const [kind, id] = subject.split(':', 2);
   if (kind === 'role') return map.config.audiences?.find(a => a.id === id)?.title ?? id;
-  const items = kind === 'feature' ? map.features : kind === 'surface' ? map.surfaces : kind === 'zone' ? map.zones : kind === 'flow' ? map.flows : [];
+  const items = kind === 'feature' ? map.features : kind === 'surface' ? map.surfaces : kind === 'module' ? map.modules : kind === 'flow' ? map.flows : [];
   return items.find(i => i.data.id === id)?.data.title ?? id ?? subject;
 }

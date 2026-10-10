@@ -8,7 +8,7 @@ question:
     npx-github: npx from the GitHub repo.
     npm-package: A published npm package.
     in-prompt: The skill checks the map in the prompt, with no CLI.
-scope: zone:cli
+scope: module:cli
 answer:
   value: npx-github
   by: antonio

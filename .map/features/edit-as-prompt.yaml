@@ -6,5 +6,5 @@ reach: On the Map, Decisions or Control page, make a change, then use Changes.
 entry:
   - 'web/src/lib/map-edits.ts'
   - 'web/src/app/r/[owner]/[repo]/map/MapEdits.tsx'
-zones: [web]
+modules: [web]
 owners: [antonio]

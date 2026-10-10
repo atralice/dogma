@@ -15,7 +15,7 @@ export function pulseLevel(commits: number): PulseLevel {
 }
 
 export interface PulseRow {
-  /** Row label, usually a zone id. */
+  /** Row label, usually a module id. */
   label: string;
   /** Commits per day, oldest first. Every row must have the same length. */
   counts: readonly number[];
@@ -51,7 +51,7 @@ export const pulseFill = stylex.create({
 
 const plural = (n: number) => `${n} commit${n === 1 ? '' : 's'}`;
 
-/** Change pulse heatmap: commits per zone per day. */
+/** Change pulse heatmap: commits per module per day. */
 export function ChangePulse({ rows, axis, cellSize = 22, xstyle, className, style, ...rest }: ChangePulseProps) {
   const days = rows[0]?.counts.length ?? axis?.length ?? 0;
   return (

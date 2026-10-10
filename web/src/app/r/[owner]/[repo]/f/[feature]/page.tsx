@@ -31,7 +31,7 @@ export default async function FeaturePage({
     return notFound();
   }
 
-  const changes = await loadChanges(`${owner}/${repo}`, { id: featureView.id, zones: featureView.zones.map((z) => z.id) });
+  const changes = await loadChanges(`${owner}/${repo}`, { id: featureView.id, modules: featureView.modules.map((z) => z.id) });
   const person = personByGithub(map, token?.login);
   const actor = person ? { personId: person.id, name: person.name } : { name: session.user?.name ?? token?.login ?? 'Someone' };
 
@@ -44,7 +44,7 @@ export default async function FeaturePage({
 }
 
 /** Null when there is no database, or it does not answer: the panel then says how the sync gets there. */
-async function loadChanges(fullName: string, feature: { id: string; zones: string[] }): Promise<FeatureChanges | null> {
+async function loadChanges(fullName: string, feature: { id: string; modules: string[] }): Promise<FeatureChanges | null> {
   const db = await tryDb();
   if (!db) return null;
   try {

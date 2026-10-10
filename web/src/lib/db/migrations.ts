@@ -288,6 +288,21 @@ export const MIGRATIONS: readonly Migration[] = [
       );
     `,
   },
+  {
+    id: '012_module_subjects',
+    sql: `
+      -- Schema v5 calls the areas of the code modules (D-40): the map id zone:web is module:web now. Rename the ids that
+      -- the sync already stored, so What changed and feature pages still find them. Safe to run twice.
+      INSERT INTO appmap.pr_subjects (repo_id, pr, subject)
+        SELECT repo_id, pr, 'module:' || substr(subject, 6) FROM appmap.pr_subjects WHERE subject LIKE 'zone:%'
+        ON CONFLICT DO NOTHING;
+      DELETE FROM appmap.pr_subjects WHERE subject LIKE 'zone:%';
+      INSERT INTO appmap.commit_subjects (repo_id, sha, subject)
+        SELECT repo_id, sha, 'module:' || substr(subject, 6) FROM appmap.commit_subjects WHERE subject LIKE 'zone:%'
+        ON CONFLICT DO NOTHING;
+      DELETE FROM appmap.commit_subjects WHERE subject LIKE 'zone:%';
+    `,
+  },
 ];
 
 // Any number that is the same in every process: two processes that migrate at once take turns.

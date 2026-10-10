@@ -24,7 +24,7 @@ function stakeholderDecides(base: AppMap, d: Decision, trustAssignee: boolean): 
   return d.scope === 'global' || controlFor(base, d.scope).decides === 'stakeholder';
 }
 
-/** The parts and zones in `files` that the stakeholder decides, as map ids (`zone:core`), read from the base map. */
+/** The parts and modules in `files` that the stakeholder decides, as map ids (`module:core`), read from the base map. */
 export function stakeholderSubjects(base: AppMap, files: readonly string[]): string[] {
   const subjects = new Set<string>();
   for (const f of checkFiles(base, files).files) {

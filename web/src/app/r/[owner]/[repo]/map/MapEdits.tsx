@@ -64,7 +64,7 @@ export function EditForm({
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '14px' }}>
       <Field label="Title">{(p) => <TextInput {...p} value={values.title} onChange={set('title')} />}</Field>
-      {node.kind !== 'zone' && (
+      {node.kind !== 'module' && (
         <>
           <Field label="What">{(p) => <TextArea {...p} value={values.what} onChange={set('what')} />}</Field>
           <Field label="Reach">{(p) => <TextInput {...p} value={values.reach} onChange={set('reach')} placeholder="How a user gets there" />}</Field>
@@ -75,7 +75,7 @@ export function EditForm({
           {(p) => <Select {...p} value={values.surface} onChange={set('surface')} options={graph.surfaceOptions.map(s => ({ value: s.id, label: s.title }))} />}
         </Field>
       )}
-      {node.kind !== 'zone' &&
+      {node.kind !== 'module' &&
         ([
           ['appears_in', 'Appears in', graph.labelOptions.apps],
           ['audiences', 'Seen by', graph.labelOptions.audiences],
@@ -93,7 +93,7 @@ export function EditForm({
         ))}
       <Field
         label="Control"
-        hint={d.control.critical && !d.ownMark ? 'It also inherits a mark from its surface or zones. Change that mark on the surface or zone.' : undefined}
+        hint={d.control.critical && !d.ownMark ? 'It also inherits a mark from its surface or modules. Change that mark on the surface or module.' : undefined}
       >
         {(p) => <Select {...p} value={values.control} onChange={set('control')} options={CONTROL_OPTIONS} />}
       </Field>

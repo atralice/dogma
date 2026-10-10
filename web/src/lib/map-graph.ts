@@ -1,17 +1,17 @@
-import type { AppMap, Decider, Feature, Surface, Zone } from '@appmap/core';
+import type { AppMap, Decider, Feature, Surface, Module } from '@appmap/core';
 import { attribution, controlFor, controlLine, deciderLabel, featureScopes, flowFeatures, flowsOf, labelsFor, reduceMapDecisions, subjectTitle } from '@appmap/core';
 import { decisionView, e2eSummary, e2eView, ownerViews, type DecisionView, type E2ESummary, type E2EView, type OwnerView } from './glance';
 import { featureGroupings, type FeatureGroupings } from './flows';
 
-// View model for the Map page: three lanes (groups → features → zones) laid out on a canvas,
+// View model for the Map page: three lanes (groups → features → modules) laid out on a canvas,
 // with what the side panel shows for each node. Deprecated parts are hidden, as everywhere else.
-// Zones are the right lane in every view, and the Implementation page lists them.
+// Modules are the right lane in every view, and the Implementation page lists them.
 
-export type NodeKind = 'surface' | 'feature' | 'zone';
+export type NodeKind = 'surface' | 'feature' | 'module';
 
 /**
  * How the left lane groups features: by surface, by flow (the path a user follows to a goal), by role
- * (the kind of user, the `audiences` in appmap.yaml), or by the app they appear in. Features and zones are the same in every view.
+ * (the kind of user, the `audiences` in appmap.yaml), or by the app they appear in. Features and modules are the same in every view.
  */
 export type MapViewKind = 'surfaces' | 'flows' | 'roles' | 'apps';
 export const MAP_VIEWS: ReadonlyArray<{ id: MapViewKind; label: string }> = [
@@ -34,7 +34,7 @@ export interface NodeDetail {
   reach?: string;
   /** Feature and surface code entry points. */
   entry: string[];
-  /** Zone globs. */
+  /** Module globs. */
   paths: string[];
   /** Empty is normal: no owner yet. */
   owners: OwnerView[];
@@ -61,7 +61,7 @@ export interface NodeDetail {
 }
 
 export interface GraphNode {
-  /** `surface:<id>`, `feature:<id>`, `zone:<id>`, or for groups `flow:<id>`, `role:<id>` and `app:<id>`. */
+  /** `surface:<id>`, `feature:<id>`, `module:<id>`, or for groups `flow:<id>`, `role:<id>` and `app:<id>`. */
   key: string;
   /** Groups (flows, roles, apps) draw as surfaces. */
   kind: NodeKind;
@@ -71,11 +71,11 @@ export interface GraphNode {
   title: string;
   /** The subject shown under the title, for surfaces and features. */
   subject?: string;
-  /** Zones: their first glob. Groups: their feature count. */
+  /** Modules: their first glob. Groups: their feature count. */
   meta?: string;
   critical: boolean;
-  /** Critical only through these shared zones; the canvas marks the zone, not every feature that uses it. */
-  viaZones?: string[];
+  /** Critical only through these shared modules; the canvas marks the module, not every feature that uses it. */
+  viaModules?: string[];
   x: number;
   y: number;
   width: number;
@@ -106,7 +106,7 @@ export interface MapGraph {
     flows: number;
     roles: number;
     features: number;
-    zones: number;
+    modules: number;
     critical: Array<{ key: string; title: string; decides: string }>;
     globalDecisions: DecisionView[];
     e2e: E2ESummary;
@@ -121,16 +121,16 @@ const TOP = 40;
 const COLUMNS = {
   surface: { x: PAD, width: 196 },
   feature: { x: PAD + 196 + 72, width: 236 },
-  zone: { x: PAD + 196 + 72 + 236 + 72, width: 196 },
+  module: { x: PAD + 196 + 72 + 236 + 72, width: 196 },
 };
 
 const byTitle = <T extends { title: string }>(a: T, b: T) => a.title.localeCompare(b.title);
-const ROUTES: Record<NodeKind, string> = { surface: 's', feature: 'f', zone: 'z' };
+const ROUTES: Record<NodeKind, string> = { surface: 's', feature: 'f', module: 'm' };
 const GROUP_OF: Partial<Record<MapViewKind, GroupKind>> = { flows: 'flow', roles: 'role', apps: 'app' };
 /** Group pages, under `/r/<owner>/<repo>`. Apps have none. */
 const GROUP_ROUTE: Partial<Record<GroupKind, string>> = { flow: 'fl', role: 'ro' };
 
-function detail(map: AppMap, kind: NodeKind, item: Surface | Feature | Zone, decisionScopes: Set<string>): NodeDetail {
+function detail(map: AppMap, kind: NodeKind, item: Surface | Feature | Module, decisionScopes: Set<string>): NodeDetail {
   const key = `${kind}:${item.id}`;
   const control = controlFor(map, key);
   return {
@@ -156,7 +156,7 @@ function detail(map: AppMap, kind: NodeKind, item: Surface | Feature | Zone, dec
     ownMark: map.control.critical?.find(m => m.subject === key)?.decides ?? null,
     surfaceId: 'surface' in item ? item.surface : undefined,
     appearsIn: 'appears_in' in item ? item.appears_in : undefined,
-    audiences: kind !== 'zone' ? (item as Surface | Feature).audiences : undefined,
+    audiences: kind !== 'module' ? (item as Surface | Feature).audiences : undefined,
     groupings: kind === 'feature' ? featureGroupings(map, item as Feature) : undefined,
   };
 }
@@ -227,8 +227,8 @@ function groupDetail(map: AppMap, group: Group, kind: GroupKind): NodeDetail {
 export function buildMapGraph(map: AppMap, view: MapViewKind = 'surfaces'): MapGraph {
   const surfaces = map.surfaces.map(s => s.data).filter(s => !s.deprecated).sort(byTitle);
   const surfaceIds = new Set(surfaces.map(s => s.id));
-  const zones = map.zones.map(z => z.data);
-  const zoneIds = new Set(zones.map(z => z.id));
+  const modules = map.modules.map(z => z.data);
+  const moduleIds = new Set(modules.map(z => z.id));
 
   const present = map.features.map(f => f.data).filter(f => !f.deprecated && surfaceIds.has(f.surface)).sort(byTitle);
   const groups = groupsFor(map, view, surfaces, present);
@@ -244,8 +244,8 @@ export function buildMapGraph(map: AppMap, view: MapViewKind = 'surfaces'): MapG
     subject: `feature:${f.id}`,
     ...(() => {
       const marks = controlFor(map, `feature:${f.id}`).marks;
-      const viaZones = marks.length && marks.every(m => m.subject.startsWith('zone:')) ? marks.map(m => m.subject.slice(5)) : undefined;
-      return { critical: marks.length > 0, viaZones };
+      const viaModules = marks.length && marks.every(m => m.subject.startsWith('module:')) ? marks.map(m => m.subject.slice('module:'.length)) : undefined;
+      return { critical: marks.length > 0, viaModules };
     })(),
     ...COLUMNS.feature,
     y: TOP + i * PITCH,
@@ -276,45 +276,45 @@ export function buildMapGraph(map: AppMap, view: MapViewKind = 'surfaces'): MapG
     return { ...base, key: g.key, group: kind, meta, critical: false, detail: d };
   });
 
-  // Zones ordered by the average row of the features that use them, which keeps edges from crossing much.
-  const users = (z: Zone) => features.filter(f => f.zones?.includes(z.id)).map(f => featureY.get(f.id)!);
-  const rank = (z: Zone) => {
+  // Modules ordered by the average row of the features that use them, which keeps edges from crossing much.
+  const users = (z: Module) => features.filter(f => f.modules?.includes(z.id)).map(f => featureY.get(f.id)!);
+  const rank = (z: Module) => {
     const ys = users(z);
     return ys.length ? ys.reduce((a, b) => a + b, 0) / ys.length : Infinity;
   };
-  const orderedZones = [...zones].sort((a, b) => rank(a) - rank(b) || byTitle(a, b));
-  const zoneOffset = Math.max(0, ((features.length - zones.length) * PITCH) / 2);
-  const zoneNodes: GraphNode[] = orderedZones.map((z, i) => ({
-    key: `zone:${z.id}`,
-    kind: 'zone',
+  const orderedModules = [...modules].sort((a, b) => rank(a) - rank(b) || byTitle(a, b));
+  const moduleOffset = Math.max(0, ((features.length - modules.length) * PITCH) / 2);
+  const moduleNodes: GraphNode[] = orderedModules.map((z, i) => ({
+    key: `module:${z.id}`,
+    kind: 'module',
     id: z.id,
     title: z.title,
     meta: z.paths?.[0],
-    critical: controlFor(map, `zone:${z.id}`).critical,
-    ...COLUMNS.zone,
-    y: TOP + zoneOffset + i * PITCH,
-    detail: detail(map, 'zone', z, new Set([`zone:${z.id}`])),
+    critical: controlFor(map, `module:${z.id}`).critical,
+    ...COLUMNS.module,
+    y: TOP + moduleOffset + i * PITCH,
+    detail: detail(map, 'module', z, new Set([`module:${z.id}`])),
   }));
 
-  const nodes = [...groupNodes, ...featureNodes, ...zoneNodes];
+  const nodes = [...groupNodes, ...featureNodes, ...moduleNodes];
   const byKey = new Map(nodes.map(n => [n.key, n]));
   const edge = (from: string, to: string): GraphEdge => ({ from, to, a: anchorOut(byKey.get(from)!), b: anchorIn(byKey.get(to)!) });
   const edges: GraphEdge[] = [
     ...groups.flatMap(g => g.members.map(f => edge(g.key, `feature:${f.id}`))),
-    ...features.flatMap(f => (f.zones ?? []).filter(z => zoneIds.has(z)).map(z => edge(`feature:${f.id}`, `zone:${z}`))),
+    ...features.flatMap(f => (f.modules ?? []).filter(z => moduleIds.has(z)).map(z => edge(`feature:${f.id}`, `module:${z}`))),
   ];
 
   const bottom = Math.max(...nodes.map(n => n.y + NODE_HEIGHT), TOP);
   // Critical marks list surfaces too, in every view: a surface is still part of the map when another view groups by app.
-  const shown = new Set([...surfaces.map(s => `surface:${s.id}`), ...featureNodes.map(n => n.key), ...zoneNodes.map(n => n.key)]);
+  const shown = new Set([...surfaces.map(s => `surface:${s.id}`), ...featureNodes.map(n => n.key), ...moduleNodes.map(n => n.key)]);
   return {
-    width: COLUMNS.zone.x + COLUMNS.zone.width + PAD,
+    width: COLUMNS.module.x + COLUMNS.module.width + PAD,
     height: bottom + PAD,
     lanes: [
       // "Not set" and "In no flow" hold the rest; they are not a group of their own.
       { x: COLUMNS.surface.x, label: `${MAP_VIEWS.find(v => v.id === view)!.label} · ${groupNodes.filter(n => n.id !== NOT_SET).length}` },
       { x: COLUMNS.feature.x, label: `Features · ${featureNodes.length}` },
-      { x: COLUMNS.zone.x, label: `Zones · ${zoneNodes.length}` },
+      { x: COLUMNS.module.x, label: `Modules · ${moduleNodes.length}` },
     ],
     nodes,
     edges,
@@ -325,7 +325,7 @@ export function buildMapGraph(map: AppMap, view: MapViewKind = 'surfaces'): MapG
       flows: flowsOf(map).length,
       roles: (map.config.audiences ?? []).length,
       features: featureNodes.length,
-      zones: zoneNodes.length,
+      modules: moduleNodes.length,
       critical: (map.control.critical ?? [])
         .filter(m => shown.has(m.subject))
         .map(m => ({ key: m.subject, title: subjectTitle(map, m.subject), decides: deciderLabel(map, m.decides) })),
@@ -337,7 +337,7 @@ export function buildMapGraph(map: AppMap, view: MapViewKind = 'surfaces'): MapG
 
 export interface MapGraphs {
   views: Record<MapViewKind, MapGraph>;
-  /** Details of every surface, feature and zone, by key, sent once for all views. Group nodes keep their own. */
+  /** Details of every surface, feature and module, by key, sent once for all views. Group nodes keep their own. */
   details: Record<string, NodeDetail>;
 }
 
@@ -358,8 +358,8 @@ export function buildMapGraphs(map: AppMap): MapGraphs {
 }
 
 /**
- * The node and everything on its path: a surface with its features and their zones, a feature with its surface
- * and zones, a zone with the features that use it and their surfaces.
+ * The node and everything on its path: a surface with its features and their modules, a feature with its surface
+ * and modules, a module with the features that use it and their surfaces.
  */
 export function relatedKeys(graph: MapGraph, key: string): Set<string> {
   const related = new Set([key]);
@@ -367,7 +367,7 @@ export function relatedKeys(graph: MapGraph, key: string): Set<string> {
   // Groups (surfaces, flows, roles, apps) lead to their features, like surfaces.
   const out = (k: string) => graph.edges.filter(e => e.from === k).map(e => e.to);
   const into = (k: string) => graph.edges.filter(e => e.to === k).map(e => e.from);
-  if (kind !== 'feature' && kind !== 'zone') {
+  if (kind !== 'feature' && kind !== 'module') {
     for (const f of out(key)) {
       related.add(f);
       out(f).forEach(z => related.add(z));

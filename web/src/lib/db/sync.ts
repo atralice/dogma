@@ -5,7 +5,7 @@ import { pullRow, upsertPull, type GitHubPull } from './pulls';
 import type { GitHubReader } from './rebuild';
 
 // GitHub sync (spec 5g). The database keeps finished work only: closed pull requests and commits on the default branch,
-// each attached to the parts and zones it touched, as map ids. The GitHub App sends two webhooks: a pull request that
+// each attached to the parts and modules it touched, as map ids. The GitHub App sends two webhooks: a pull request that
 // closes, and a push to the default branch. A commit that no pull request brought is a change outside the proof loop:
 // "no proof attached". Open pull requests (in flight, the decisions inbox) are read live (open-pulls.ts), never stored.
 // Git is evidence, not the source of decisions.
@@ -18,11 +18,11 @@ export function verifySignature(secret: string, body: string, signature: string 
   return got.length === want.length && timingSafeEqual(got, want);
 }
 
-/** The map ids that `files` touch: their zones, the features and surfaces whose entry holds them. Sorted. */
+/** The map ids that `files` touch: their modules, the features and surfaces whose entry holds them. Sorted. */
 export function changeSubjects(map: AppMap, files: readonly string[]): string[] {
   const subjects = new Set<string>();
   for (const f of checkFiles(map, files).files) {
-    for (const z of f.zones) subjects.add(`zone:${z.id}`);
+    for (const z of f.modules) subjects.add(`module:${z.id}`);
     for (const x of f.features) subjects.add(`feature:${x.id}`);
     for (const s of f.surfaces) subjects.add(`surface:${s.id}`);
   }
@@ -37,7 +37,7 @@ async function setSubjects(db: Db, table: 'pr_subjects' | 'commit_subjects', key
 }
 
 /**
- * A closed pull request: its row, the parts and zones it touches (its files at its head commit), when its first commit
+ * A closed pull request: its row, the parts and modules it touches (its files at its head commit), when its first commit
  * was made, and its reviews.
  */
 export async function indexPull(db: Db, github: GitHubReader, repo: { id: number; fullName: string }, p: GitHubPull): Promise<void> {
@@ -80,7 +80,7 @@ export interface CommitInfo {
 
 /**
  * A commit on the default branch. With a pull request it takes that pull request's parts. Without one it is outside
- * the proof loop, and its own files give its parts and zones (`files`, or read from GitHub when not given).
+ * the proof loop, and its own files give its parts and modules (`files`, or read from GitHub when not given).
  */
 export async function indexCommit(
   db: Db,
@@ -176,7 +176,7 @@ export interface ChangeRef {
   approvers?: string[];
 }
 
-/** Changes on the default branch since `since`, newest first, each with the parts and zones it touched. */
+/** Changes on the default branch since `since`, newest first, each with the parts and modules it touched. */
 export async function changesSince(db: Db, repo: number, since: Date, subject?: string): Promise<ChangeRef[]> {
   const pulls = await db.query<{ number: number; merged_at: Date; author: string | null; has_proof: boolean; has_summary: boolean; subjects: string[] | null; approvers: string[] | null }>(
     `SELECT p.number, p.merged_at, p.author, p.has_proof, p.has_summary,

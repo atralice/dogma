@@ -25,16 +25,16 @@ const repo = (files: Files) => {
 };
 
 const mapFiles = (stakeholder = 'agos', extra: Files = {}): Files => ({
-  '.map/appmap.yaml': `schema_version: 4
+  '.map/appmap.yaml': `schema_version: 5
 name: bloc
 people:
   - { id: antonio, name: Antonio, role: Developer, github: atralice }
   - { id: agos, name: Agos, role: Owner }
   - { id: claude, name: Claude, role: Coding agent, agent: true }
 `,
-  '.map/zones/billing.yaml': 'id: billing\ntitle: Billing library\npaths: [src/lib/billing/**]\n',
-  '.map/zones/ui.yaml': 'id: ui\ntitle: UI kit\npaths: [src/ui/**]\n',
-  '.map/control.yaml': `developer: antonio\nstakeholder: ${stakeholder}\ncritical:\n  - { subject: zone:billing, decides: stakeholder, by: agos, at: 2026-10-05 }\n`,
+  '.map/modules/billing.yaml': 'id: billing\ntitle: Billing library\npaths: [src/lib/billing/**]\n',
+  '.map/modules/ui.yaml': 'id: ui\ntitle: UI kit\npaths: [src/ui/**]\n',
+  '.map/control.yaml': `developer: antonio\nstakeholder: ${stakeholder}\ncritical:\n  - { subject: module:billing, decides: stakeholder, by: agos, at: 2026-10-05 }\n`,
   ...extra,
 });
 const mapOf = async (files: Files): Promise<AppMap> => (await load(repo(files))).map;
@@ -45,7 +45,7 @@ const decision = (extra = '') => ({
 id: D-96-4
 title: Fee first
 question: { type: noul, instructions: Do members see the fee before they pay? }
-scope: zone:billing
+scope: module:billing
 raised_in: https://github.com/x/y/issues/96
 proposed: { value: "yes", by: claude, at: "2026-10-07", why: Members asked for it. }
 ${extra}`,
@@ -72,12 +72,12 @@ test('approval - the base map says what her parts are: a branch cannot take cont
   const base = await mapOf(mapFiles());
   const run = async (control: string) => approvalLines(base, await mapOf(mapFiles('agos', { '.map/control.yaml': control })), ['.map/control.yaml', 'src/lib/billing/fees.ts']);
   assert.match((await run('developer: antonio\nstakeholder: agos\ncritical: []\n'))[0], /changes Billing library/);
-  assert.match((await run('developer: antonio\nstakeholder: antonio\ncritical:\n  - { subject: zone:billing, decides: stakeholder, by: agos, at: 2026-10-05 }\n'))[0], /changes Billing library and changes who decides what/);
+  assert.match((await run('developer: antonio\nstakeholder: antonio\ncritical:\n  - { subject: module:billing, decides: stakeholder, by: agos, at: 2026-10-05 }\n'))[0], /changes Billing library and changes who decides what/);
   // Only control.yaml changes: a weaker mark is still her part.
-  const weaker = await mapOf(mapFiles('agos', { '.map/control.yaml': 'developer: antonio\nstakeholder: agos\ncritical:\n  - { subject: zone:billing, decides: developer, by: antonio, at: 2026-10-07 }\n' }));
+  const weaker = await mapOf(mapFiles('agos', { '.map/control.yaml': 'developer: antonio\nstakeholder: agos\ncritical:\n  - { subject: module:billing, decides: developer, by: antonio, at: 2026-10-07 }\n' }));
   assert.match(approvalLines(base, weaker, ['.map/control.yaml'])[0], /changes Billing library/);
   // More control for her does not wait on her.
-  const more = await mapOf(mapFiles('agos', { '.map/control.yaml': 'developer: antonio\nstakeholder: agos\ncritical:\n  - { subject: zone:billing, decides: off-limits, by: agos, at: 2026-10-05 }\n  - { subject: zone:ui, decides: stakeholder, by: antonio, at: 2026-10-07 }\n' }));
+  const more = await mapOf(mapFiles('agos', { '.map/control.yaml': 'developer: antonio\nstakeholder: agos\ncritical:\n  - { subject: module:billing, decides: off-limits, by: agos, at: 2026-10-05 }\n  - { subject: module:ui, decides: stakeholder, by: antonio, at: 2026-10-07 }\n' }));
   assert.deepEqual(approvalLines(base, more, ['.map/control.yaml']), []);
 });
 

@@ -1,13 +1,13 @@
 id: map-browser
 surface: mission-control
 title: Map Browser
-what: Shows each surface, feature and zone on its own page, and the code view by zone. A feature page links to its flows and roles. It lists every related decision by level, also the decisions about its flows and roles. A feature page shows the open pull requests that touch its zones (in flight). With the database, it also shows its recent changes and marks the changes that have no proof.
-reach: Select a repository, then select a surface, a feature or a zone.
+what: Shows each surface, feature and module on its own page, and the code view by module. A feature page links to its flows and roles. It lists every related decision by level, also the decisions about its flows and roles. A feature page shows the open pull requests that touch its modules (in flight). With the database, it also shows its recent changes and marks the changes that have no proof.
+reach: Select a repository, then select a surface, a feature or a module.
 entry:
   - 'web/src/app/r/[owner]/[repo]/s'
   - 'web/src/app/r/[owner]/[repo]/f'
-  - 'web/src/app/r/[owner]/[repo]/z'
+  - 'web/src/app/r/[owner]/[repo]/m'
   - 'web/src/app/r/[owner]/[repo]/implementation'
-zones: [web, core]
+modules: [web, core]
 tests: [web/e2e/feature-actions.test.ts]
 owners: [antonio]

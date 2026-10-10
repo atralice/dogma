@@ -3,7 +3,7 @@ import type {
   AppMapConfig,
   Surface,
   Feature,
-  Zone,
+  Module,
   Flow,
   Decision,
   Control,
@@ -14,6 +14,7 @@ import type {
   AppMap,
   VirtualFS
 } from './types.js';
+import { PREVIOUS_SCHEMA_VERSION } from './types.js';
 
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
@@ -37,17 +38,19 @@ export async function loadMap(fs: VirtualFS, basePath: string = ''): Promise<App
     errors.push({ file: 'appmap.yaml', error: message(error), fatal: true });
   }
 
-  const empty = { surfaces: [], features: [], zones: [], flows: [], decisions: [], control: {}, tools: {}, requirements: [] };
+  const empty = { surfaces: [], features: [], modules: [], flows: [], decisions: [], control: {}, tools: {}, requirements: [] };
   if (!config || typeof config !== 'object') {
     if (config !== null) errors.push({ file: 'appmap.yaml', error: 'expected a mapping', fatal: true });
     return { config: { schema_version: 0, name: '' }, ...empty, raw, errors };
   }
 
+  // A v4 map keeps its areas of the code in zones/. In v5 they are modules, and zones/ holds the areas of the app map (D-40).
+  const v4 = config.schema_version === PREVIOUS_SCHEMA_VERSION;
   // Missing directories and files read as empty. Everything loads in parallel; errors keep file order.
-  const [surfaces, features, zones, flows, decisions, control, tools, requirements] = await Promise.all([
+  const [surfaces, features, modules, flows, decisions, control, tools, requirements] = await Promise.all([
     loadYamlDir<Surface>(fs, at('surfaces'), 'surfaces'),
     loadYamlDir<Feature>(fs, at('features'), 'features'),
-    loadYamlDir<Zone>(fs, at('zones'), 'zones'),
+    v4 ? loadYamlDir<Module>(fs, at('zones'), 'zones') : loadYamlDir<Module>(fs, at('modules'), 'modules'),
     loadYamlDir<Flow>(fs, at('flows'), 'flows'),
     // Decision files are named by uid, so a decision can be renumbered without renaming its file.
     loadYamlDir<Decision>(fs, at('decisions'), 'decisions', 'uid'),
@@ -55,7 +58,7 @@ export async function loadMap(fs: VirtualFS, basePath: string = ''): Promise<App
     loadObjectFile<ToolCatalog>(fs, at('tools.yaml'), 'tools.yaml'),
     loadObjectFile<RequirementList>(fs, at('requirements.yaml'), 'requirements.yaml'),
   ]);
-  for (const r of [surfaces, features, zones, flows, decisions]) {
+  for (const r of [surfaces, features, modules, flows, decisions]) {
     errors.push(...r.errors);
     raw.push(...r.items);
   }
@@ -67,11 +70,13 @@ export async function loadMap(fs: VirtualFS, basePath: string = ''): Promise<App
     if (r.file) raw.push(r.file);
   }
 
+  if (v4) readV4(features.items, control.value, decisions.items);
+
   return {
     config,
     surfaces: surfaces.items,
     features: features.items,
-    zones: zones.items,
+    modules: modules.items,
     flows: flows.items,
     decisions: decisions.items,
     control: control.value,
@@ -126,4 +131,21 @@ async function loadObjectFile<T extends object>(
   } catch (error) {
     return { value: {} as T, file: null, errors: [{ file: fileName, error: message(error), fatal: true }] };
   }
+}
+
+const toModule = (id: unknown) => (typeof id === 'string' && id.startsWith('zone:') ? `module:${id.slice(5)}` : id);
+
+/**
+ * Reads a v4 map with the words of v5, in memory: a feature's `zones` are its `modules`, and `zone:<id>` in control
+ * marks and decision scopes is `module:<id>`. The files do not change. The config keeps `schema_version: 4`, so
+ * `validate` still asks for the migration. The history of a repo, a base map and old pull requests stay readable.
+ */
+function readV4(features: LoadedFile<Feature>[], control: Control, decisions: LoadedFile<Decision>[]) {
+  for (const { data } of features) {
+    const f = data as Feature & { zones?: string[] };
+    if (f.zones !== undefined && f.modules === undefined) f.modules = f.zones;
+    delete f.zones;
+  }
+  for (const m of control.critical ?? []) if (m && typeof m === 'object') m.subject = toModule(m.subject) as string;
+  for (const { data } of decisions) data.scope = toModule(data.scope) as string;
 }

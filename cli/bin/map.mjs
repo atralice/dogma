@@ -1809,7 +1809,8 @@ var require_picomatch2 = __commonJS({
 });
 
 // ../packages/core/dist/types.js
-var SCHEMA_VERSION = 4;
+var SCHEMA_VERSION = 5;
+var PREVIOUS_SCHEMA_VERSION = 4;
 var QUESTION_TYPES = ["noul", "choice", "score"];
 var REVERSE_COSTS = ["easy", "some-work", "hard"];
 var DECIDERS = ["stakeholder", "developer", "off-limits"];
@@ -4905,16 +4906,17 @@ async function loadMap(fs, basePath = "") {
   } catch (error) {
     errors.push({ file: "appmap.yaml", error: message(error), fatal: true });
   }
-  const empty = { surfaces: [], features: [], zones: [], flows: [], decisions: [], control: {}, tools: {}, requirements: [] };
+  const empty = { surfaces: [], features: [], modules: [], flows: [], decisions: [], control: {}, tools: {}, requirements: [] };
   if (!config || typeof config !== "object") {
     if (config !== null)
       errors.push({ file: "appmap.yaml", error: "expected a mapping", fatal: true });
     return { config: { schema_version: 0, name: "" }, ...empty, raw, errors };
   }
-  const [surfaces, features, zones, flows, decisions2, control, tools, requirements] = await Promise.all([
+  const v4 = config.schema_version === PREVIOUS_SCHEMA_VERSION;
+  const [surfaces, features, modules, flows, decisions2, control, tools, requirements] = await Promise.all([
     loadYamlDir(fs, at("surfaces"), "surfaces"),
     loadYamlDir(fs, at("features"), "features"),
-    loadYamlDir(fs, at("zones"), "zones"),
+    v4 ? loadYamlDir(fs, at("zones"), "zones") : loadYamlDir(fs, at("modules"), "modules"),
     loadYamlDir(fs, at("flows"), "flows"),
     // Decision files are named by uid, so a decision can be renumbered without renaming its file.
     loadYamlDir(fs, at("decisions"), "decisions", "uid"),
@@ -4922,7 +4924,7 @@ async function loadMap(fs, basePath = "") {
     loadObjectFile(fs, at("tools.yaml"), "tools.yaml"),
     loadObjectFile(fs, at("requirements.yaml"), "requirements.yaml")
   ]);
-  for (const r of [surfaces, features, zones, flows, decisions2]) {
+  for (const r of [surfaces, features, modules, flows, decisions2]) {
     errors.push(...r.errors);
     raw.push(...r.items);
   }
@@ -4934,11 +4936,13 @@ async function loadMap(fs, basePath = "") {
     if (r.file)
       raw.push(r.file);
   }
+  if (v4)
+    readV4(features.items, control.value, decisions2.items);
   return {
     config,
     surfaces: surfaces.items,
     features: features.items,
-    zones: zones.items,
+    modules: modules.items,
     flows: flows.items,
     decisions: decisions2.items,
     control: control.value,
@@ -4982,6 +4986,20 @@ async function loadObjectFile(fs, filePath, fileName) {
     return { value: {}, file: null, errors: [{ file: fileName, error: message(error), fatal: true }] };
   }
 }
+var toModule = (id) => typeof id === "string" && id.startsWith("zone:") ? `module:${id.slice(5)}` : id;
+function readV4(features, control, decisions2) {
+  for (const { data } of features) {
+    const f = data;
+    if (f.zones !== void 0 && f.modules === void 0)
+      f.modules = f.zones;
+    delete f.zones;
+  }
+  for (const m of control.critical ?? [])
+    if (m && typeof m === "object")
+      m.subject = toModule(m.subject);
+  for (const { data } of decisions2)
+    data.scope = toModule(data.scope);
+}
 
 // ../packages/core/dist/paths.js
 var import_picomatch = __toESM(require_picomatch2(), 1);
@@ -5004,14 +5022,14 @@ function globMatcher(glob) {
   }
   return m;
 }
-var zoneHas = (zone, file) => (zone.paths ?? []).some((g) => globMatcher(g)(file));
+var moduleHas = (module, file) => (module.paths ?? []).some((g) => globMatcher(g)(file));
 var entryHas = (item, file) => (item.entry ?? []).some((e) => underEntry(file, e));
 var CODE_EXT = /\.(tsx?|jsx?|mjs|cjs|py|go|rb|rs|java|kt|swift|php|cs|ex|exs|sql|prisma|graphql|vue|svelte|astro|css|scss|sh)$/;
 var NOT_CODE = /(^|\/)(node_modules|dist|build|\.next|vendor|coverage|__snapshots__|__tests__|__tests)\/|^\.map\/|\.(test|spec)\.[a-z]+$/;
 function unmappedFiles(map2, files) {
-  const zones = map2.zones.map((z) => z.data);
+  const modules = map2.modules.map((z) => z.data);
   const parts = [...map2.features.map((f) => f.data), ...map2.surfaces.map((s) => s.data)];
-  return files.filter((f) => CODE_EXT.test(f) && !NOT_CODE.test(f) && !zones.some((z) => zoneHas(z, f)) && !parts.some((p) => entryHas(p, f)));
+  return files.filter((f) => CODE_EXT.test(f) && !NOT_CODE.test(f) && !modules.some((z) => moduleHas(z, f)) && !parts.some((p) => entryHas(p, f)));
 }
 function summarizeByDir(files) {
   const counts = /* @__PURE__ */ new Map();
@@ -5093,7 +5111,7 @@ function isPresent(map2, subject) {
     return presentFeatures(map2).some((f) => f.id === id);
   if (kind === "surface")
     return presentSurfaces(map2).has(id);
-  return kind === "zone" && map2.zones.some((z) => z.data.id === id);
+  return kind === "module" && map2.modules.some((z) => z.data.id === id);
 }
 var testsOf = (x) => Array.isArray(x.tests) ? x.tests.filter((t) => typeof t === "string") : [];
 var testedCache = /* @__PURE__ */ new WeakMap();
@@ -5107,7 +5125,7 @@ function testedFlows(map2) {
 }
 function coverageFor(map2, subject) {
   const [kind, id] = subject.split(":", 2);
-  const features = kind === "feature" ? presentFeatures(map2).filter((f) => f.id === id) : kind === "surface" ? presentFeatures(map2).filter((f) => f.surface === id) : kind === "zone" ? presentFeatures(map2).filter((f) => f.zones?.includes(id)) : kind === "flow" ? scopeFeatures(map2, subject) : [];
+  const features = kind === "feature" ? presentFeatures(map2).filter((f) => f.id === id) : kind === "surface" ? presentFeatures(map2).filter((f) => f.surface === id) : kind === "module" ? presentFeatures(map2).filter((f) => f.modules?.includes(id)) : kind === "flow" ? scopeFeatures(map2, subject) : [];
   const tested = testedFlows(map2);
   const inFlow = (f) => tested.some((t) => t.steps.has(f.id));
   const flows = tested.filter((t) => kind === "flow" && t.id === id || features.some((f) => t.steps.has(f.id)));
@@ -5189,7 +5207,7 @@ function featureScopes(map2, feature) {
   return /* @__PURE__ */ new Set([
     `feature:${feature.id}`,
     `surface:${feature.surface}`,
-    ...(feature.zones ?? []).map((z) => `zone:${z}`),
+    ...(feature.modules ?? []).map((z) => `module:${z}`),
     ...featureFlows(map2, feature.id).map((f) => `flow:${f.id}`),
     ...labelsFor(map2, feature, "audiences").map((l) => `role:${l.id}`)
   ]);
@@ -5200,7 +5218,7 @@ function subjectTitle(map2, subject) {
   const [kind, id] = subject.split(":", 2);
   if (kind === "role")
     return map2.config.audiences?.find((a) => a.id === id)?.title ?? id;
-  const items = kind === "feature" ? map2.features : kind === "surface" ? map2.surfaces : kind === "zone" ? map2.zones : kind === "flow" ? map2.flows : [];
+  const items = kind === "feature" ? map2.features : kind === "surface" ? map2.surfaces : kind === "module" ? map2.modules : kind === "flow" ? map2.flows : [];
   return items.find((i) => i.data.id === id)?.data.title ?? id ?? subject;
 }
 
@@ -5244,7 +5262,7 @@ function strictest(marks) {
 }
 var marksFor = (map2, subjects) => (map2.control.critical ?? []).filter((m) => subjects.has(m.subject));
 function featureSubjects(feature) {
-  return [`feature:${feature.id}`, `surface:${feature.surface}`, ...(feature.zones ?? []).map((z) => `zone:${z}`)];
+  return [`feature:${feature.id}`, `surface:${feature.surface}`, ...(feature.modules ?? []).map((z) => `module:${z}`)];
 }
 function controlFor(map2, subject) {
   const subjects = /* @__PURE__ */ new Set([subject]);
@@ -5265,30 +5283,30 @@ function controlFor(map2, subject) {
   return strictest(marksFor(map2, subjects));
 }
 var IMPORTANT_TICKET_TEXT = "The developer wants to be involved in";
-var PROPOSAL_STEPS = "Record the call as a proposal: add .map/decisions/<uid>.yaml, where <uid> is a new UUID. Give it uid, id (on a ticket: D-<ticket>-<n>, for example D-43-1 for issue 43, with raised_in: <ticket URL>; with no ticket: the next free D-number), title, question (type, instructions, and criteria with every option, also the ones that you did not choose), and scope (the part or zone). Add proposed: { value, by: <your agent id from people>, at: <YYYY-MM-DD>, why }: your recommendation and its reason. Add a decision card in options: for each option, <option>: { gain, cost, when (when to pick it), example (in this app, in plain words), reverse: { cost: easy | some-work | hard, why } }. The card explains the options; it is never the reason for a behavior. Do not propose an option that is in refused. Do not add an answer: only the person who decides gives it. Then run `map validate`.";
+var PROPOSAL_STEPS = "Record the call as a proposal: add .map/decisions/<uid>.yaml, where <uid> is a new UUID. Give it uid, id (on a ticket: D-<ticket>-<n>, for example D-43-1 for issue 43, with raised_in: <ticket URL>; with no ticket: the next free D-number), title, question (type, instructions, and criteria with every option, also the ones that you did not choose), and scope (the part or module). Add proposed: { value, by: <your agent id from people>, at: <YYYY-MM-DD>, why }: your recommendation and its reason. Add a decision card in options: for each option, <option>: { gain, cost, when (when to pick it), example (in this app, in plain words), reverse: { cost: easy | some-work | hard, why } }. The card explains the options; it is never the reason for a behavior. Do not propose an option that is in refused. Do not add an answer: only the person who decides gives it. Then run `map validate`.";
 var ASK_STEPS = `Do not stop. Make your best call, continue, and record each call that you make in this area. ${PROPOSAL_STEPS} A call that an answered decision already makes needs no proposal. Exception: on an important ticket, stop and ask the developer before the change. Your work prompt then says "${IMPORTANT_TICKET_TEXT} #<ticket>".`;
 function checkFiles(map2, files) {
-  const zones = map2.zones.map((z) => z.data);
+  const modules = map2.modules.map((z) => z.data);
   const features = map2.features.map((f) => f.data);
   const surfaces = map2.surfaces.map((s) => s.data);
   const flows = flowsOf(map2);
   const checks = files.map((file) => {
-    const inZones = zones.filter((z) => zoneHas(z, file));
+    const inModules = modules.filter((z) => moduleHas(z, file));
     const inFeatures = features.filter((f) => entryHas(f, file));
     const surfaceIds = /* @__PURE__ */ new Set([...surfaces.filter((s) => entryHas(s, file)).map((s) => s.id), ...inFeatures.map((f) => f.surface)]);
     const inSurfaces = surfaces.filter((s) => surfaceIds.has(s.id));
     const subjects = /* @__PURE__ */ new Set([
-      ...inZones.map((z) => `zone:${z.id}`),
+      ...inModules.map((z) => `module:${z.id}`),
       ...inFeatures.map((f) => `feature:${f.id}`),
       ...inSurfaces.map((s) => `surface:${s.id}`)
     ]);
     const featureIds = new Set(inFeatures.map((f) => f.id));
     const inFlows = flows.filter((flow) => flowFeatures(map2, flow).some((s) => featureIds.has(s.feature.id)));
-    return { file, zones: inZones, features: inFeatures, surfaces: inSurfaces, flows: inFlows, control: strictest(marksFor(map2, subjects)) };
+    return { file, modules: inModules, features: inFeatures, surfaces: inSurfaces, flows: inFlows, control: strictest(marksFor(map2, subjects)) };
   });
   const worst = strictest(checks.flatMap((c) => c.control.marks)).decides;
   const verdict = worst === "off-limits" ? "refuse" : worst === "stakeholder" ? "ask" : "go";
-  const unmapped = checks.filter((c) => c.zones.length === 0 && c.features.length === 0 && c.surfaces.length === 0).map((c) => c.file);
+  const unmapped = checks.filter((c) => c.modules.length === 0 && c.features.length === 0 && c.surfaces.length === 0).map((c) => c.file);
   return { verdict, files: checks, unmapped, alwaysAsk: alwaysAsk(map2) };
 }
 
@@ -5393,7 +5411,7 @@ function decisionSessionPrompt(repo, questions, person2, date, cli = "map") {
       lines.push(`   Suggested by ${q.proposed.by}: ${label}${q.proposed.why ? ` Their reason: ${q.proposed.why}` : ""}`);
     }
   });
-  lines.push("", "For each question:", `- Read the code it is about first (run \`${cli} pack <scope>\`, then open the entry files). Do not change any code.`, "- Explain in a few plain sentences what the question is about and what each option would mean in this code, with the tradeoffs. Give your recommendation and why, and say what you could not check.", "- Then ask me. I can answer, ask for more context or other options, or skip. Wait for my answer before the next question.", `- Record only the answers that I give. In the decision file, add answer: { value, ${by}, at: ${date} }. Add why only with the reason that I said, in my words. Never answer for me; a skipped question stays open.`, "- If an answer needs a code change, do not change the code. Open a ticket for it (a GitHub issue with `gh issue create`, unless I say the project uses another tracker): put the decision id and the answer in the title, and in the body the answer, what must change, how to check it, and a link to the decision file. Then add follow_up: <ticket URL> to the decision. Tell me the ticket.", "- If I want an option that is not in the list, say so: the question needs a new option first, so change the question in the file, then record the answer.", "", `After the last question, run \`${cli} validate\` and fix every error. Then open a pull request with the answers, the follow-up tickets, and a proof bundle (\`${cli} proof zone:map-files\`).`);
+  lines.push("", "For each question:", `- Read the code it is about first (run \`${cli} pack <scope>\`, then open the entry files). Do not change any code.`, "- Explain in a few plain sentences what the question is about and what each option would mean in this code, with the tradeoffs. Give your recommendation and why, and say what you could not check.", "- Then ask me. I can answer, ask for more context or other options, or skip. Wait for my answer before the next question.", `- Record only the answers that I give. In the decision file, add answer: { value, ${by}, at: ${date} }. Add why only with the reason that I said, in my words. Never answer for me; a skipped question stays open.`, "- If an answer needs a code change, do not change the code. Open a ticket for it (a GitHub issue with `gh issue create`, unless I say the project uses another tracker): put the decision id and the answer in the title, and in the body the answer, what must change, how to check it, and a link to the decision file. Then add follow_up: <ticket URL> to the decision. Tell me the ticket.", "- If I want an option that is not in the list, say so: the question needs a new option first, so change the question in the file, then record the answer.", "", `After the last question, run \`${cli} validate\` and fix every error. Then open a pull request with the answers, the follow-up tickets, and a proof bundle (\`${cli} proof module:map-files\`).`);
   return lines.join("\n");
 }
 function contradictions(map2) {
@@ -5455,14 +5473,15 @@ function formatDoctor(rows) {
 // ../packages/core/dist/validator.js
 var FIELDS = {
   surfaces: ["id", "title", "what", "reach", "entry", "appears_in", "audiences", "owners", "deprecated"],
-  features: ["id", "surface", "title", "what", "reach", "entry", "zones", "tests", "appears_in", "audiences", "owners", "deprecated"],
-  zones: ["id", "title", "paths", "deps", "owners"],
+  features: ["id", "surface", "title", "what", "reach", "entry", "modules", "tests", "appears_in", "audiences", "owners", "deprecated"],
+  modules: ["id", "title", "paths", "deps", "owners"],
   flows: ["id", "title", "what", "reach", "steps", "tests", "owners", "deprecated"],
   decisions: ["uid", "id", "title", "question", "scope", "assignee", "answer", "proposed", "supersedes", "follow_up", "raised_in", "options", "refused"]
 };
 var V3_HINTS = {
   status: "v4 stores no work status: remove it, or set `deprecated: true`",
-  kind: "v4 zones have no kind: remove it",
+  kind: "modules have no kind: remove it",
+  zones: "v5 calls the areas of the code modules: rename zones to modules (D-40)",
   depends_on: "v4 drops feature dependencies: remove it",
   journey: "use `reach` for how a user gets there",
   why: "the map holds no reasons outside decisions: record a decision with who and when",
@@ -5481,10 +5500,12 @@ function validate(map2, options = {}) {
   errors.push(...map2.errors.map((e) => `${e.file}: ${e.error}`));
   const config = map2.config;
   if (config.schema_version === 3) {
-    err("appmap.yaml", "schema_version", 'this is a schema v3 map. Migrate it to v4: see "Migrating from v3" in docs/SCHEMA.md');
+    err("appmap.yaml", "schema_version", 'this is a schema v3 map. Migrate it to v5: see "Migrating from v3" in docs/SCHEMA.md');
     return { errors, warnings, unmapped: [] };
   }
-  if (config.schema_version !== SCHEMA_VERSION) {
+  if (config.schema_version === PREVIOUS_SCHEMA_VERSION) {
+    err("appmap.yaml", "schema_version", 'this is a schema v4 map. Migrate it to v5: areas of the code are modules now (D-40). See "Migrating from v4" in docs/SCHEMA.md');
+  } else if (config.schema_version !== SCHEMA_VERSION) {
     err("appmap.yaml", "schema_version", `expected ${SCHEMA_VERSION}, got ${config.schema_version ?? "nothing"}`);
   }
   if (!isText(config.name))
@@ -5590,20 +5611,20 @@ function validate(map2, options = {}) {
   };
   const surfaceIds = collectIds(map2.surfaces);
   const featureIds = collectIds(map2.features);
-  const zoneIds = collectIds(map2.zones);
+  const moduleIds = collectIds(map2.modules);
   const flowIds = collectIds(map2.flows);
   const subjectError = (subject) => {
-    const m = typeof subject === "string" ? subject.match(/^(surface|feature|zone):(.+)$/) : null;
+    const m = typeof subject === "string" ? subject.match(/^(surface|feature|module):(.+)$/) : null;
     if (!m)
-      return `invalid subject "${String(subject)}", expected surface:<id>, feature:<id> or zone:<id>`;
-    const ids = m[1] === "surface" ? surfaceIds : m[1] === "feature" ? featureIds : zoneIds;
+      return `invalid subject "${String(subject)}", expected surface:<id>, feature:<id> or module:<id>`;
+    const ids = m[1] === "surface" ? surfaceIds : m[1] === "feature" ? featureIds : moduleIds;
     return ids.has(m[2]) ? null : `unknown ${m[1]} "${m[2]}"`;
   };
   const scopeError = (scope) => {
     const m = typeof scope === "string" ? scope.match(/^(flow|role):(.+)$/) : null;
     if (!m) {
       const e = subjectError(scope);
-      return e?.startsWith("invalid subject") ? `invalid scope "${String(scope)}", expected surface:<id>, feature:<id>, zone:<id>, flow:<id> or role:<id>` : e;
+      return e?.startsWith("invalid subject") ? `invalid scope "${String(scope)}", expected surface:<id>, feature:<id>, module:<id>, flow:<id> or role:<id>` : e;
     }
     if (m[1] === "flow")
       return flowIds.has(m[2]) ? null : `unknown flow "${m[2]}"`;
@@ -5640,13 +5661,13 @@ function validate(map2, options = {}) {
       err(file, "reach", "missing: say how a user gets there");
     checkPaths(file, "entry", f.entry, !f.deprecated);
     checkPaths(file, "tests", f.tests, false);
-    if (f.zones !== void 0) {
-      if (!Array.isArray(f.zones))
-        err(file, "zones", "expected a list of zone ids");
+    if (f.modules !== void 0) {
+      if (!Array.isArray(f.modules))
+        err(file, "modules", "expected a list of module ids");
       else
-        for (const z of f.zones)
-          if (!zoneIds.has(z))
-            err(file, "zones", `unknown zone "${z}"`);
+        for (const z of f.modules)
+          if (!moduleIds.has(z))
+            err(file, "modules", `unknown module "${z}"`);
     }
     checkLabels(file, "appears_in", f.appears_in);
     checkLabels(file, "audiences", f.audiences);
@@ -5654,12 +5675,12 @@ function validate(map2, options = {}) {
     checkSte(file, "what", f.what);
     checkSte(file, "reach", f.reach);
   }
-  for (const { file, data: z } of map2.zones) {
-    checkFields("zones", file, z);
+  for (const { file, data: z } of map2.modules) {
+    checkFields("modules", file, z);
     if (!isText(z.title))
       err(file, "title", "missing required field");
     if (!Array.isArray(z.paths) || z.paths.length === 0)
-      err(file, "paths", "missing: list the globs this zone covers");
+      err(file, "paths", "missing: list the globs this module covers");
     else if (files) {
       for (const g of z.paths) {
         if (!files.some(globMatcher(g)))
@@ -5668,11 +5689,11 @@ function validate(map2, options = {}) {
     }
     if (z.deps !== void 0) {
       if (!Array.isArray(z.deps))
-        err(file, "deps", "expected a list of zone ids");
+        err(file, "deps", "expected a list of module ids");
       else
         for (const d of z.deps)
-          if (!zoneIds.has(d))
-            err(file, "deps", `unknown zone "${d}"`);
+          if (!moduleIds.has(d))
+            err(file, "deps", `unknown module "${d}"`);
     }
     checkOwners(file, z.owners);
   }
@@ -5900,7 +5921,7 @@ function validate(map2, options = {}) {
   }
   const ownersOf = (subject) => {
     const [kind, id] = subject.split(":", 2);
-    const items = kind === "surface" ? map2.surfaces : kind === "feature" ? map2.features : map2.zones;
+    const items = kind === "surface" ? map2.surfaces : kind === "feature" ? map2.features : map2.modules;
     return items.find((i) => i.data.id === id)?.data.owners;
   };
   const marked = /* @__PURE__ */ new Set();
@@ -6093,11 +6114,11 @@ function base(map2, subject, related) {
   };
 }
 function resolveSubject(map2, input) {
-  const has = (kind2, id) => (kind2 === "feature" ? map2.features : kind2 === "surface" ? map2.surfaces : kind2 === "zone" ? map2.zones : kind2 === "flow" ? map2.flows : []).some((i2) => i2.data.id === id);
+  const has = (kind2, id) => (kind2 === "feature" ? map2.features : kind2 === "surface" ? map2.surfaces : kind2 === "module" ? map2.modules : kind2 === "flow" ? map2.flows : []).some((i2) => i2.data.id === id);
   const i = input.indexOf(":");
   if (i !== -1)
     return has(input.slice(0, i), input.slice(i + 1)) ? input : null;
-  const kind = ["feature", "surface", "zone", "flow"].find((k) => has(k, input));
+  const kind = ["feature", "surface", "module", "flow"].find((k) => has(k, input));
   return kind ? `${kind}:${input}` : null;
 }
 function pack(map2, target) {
@@ -6109,7 +6130,7 @@ function pack(map2, target) {
   }
   const subject = resolveSubject(map2, target);
   if (!subject)
-    throw new Error(`Not found: ${target}. Run \`map pack\` with no target to list parts and zones.`);
+    throw new Error(`Not found: ${target}. Run \`map pack\` with no target to list parts and modules.`);
   const [kind, id] = subject.split(":", 2);
   if (kind === "feature") {
     const feature = map2.features.find((f) => f.data.id === id).data;
@@ -6119,7 +6140,7 @@ function pack(map2, target) {
       ...base(map2, subject, featureScopes(map2, feature)),
       feature,
       surface: map2.surfaces.find((s) => s.data.id === feature.surface)?.data,
-      zones: map2.zones.map((z) => z.data).filter((z) => feature.zones?.includes(z.id)),
+      modules: map2.modules.map((z) => z.data).filter((z) => feature.modules?.includes(z.id)),
       flows,
       owners: people(map2, feature.owners)
     };
@@ -6136,10 +6157,10 @@ function pack(map2, target) {
     const related2 = /* @__PURE__ */ new Set([subject, ...features2.map((f) => `feature:${f.id}`)]);
     return { type: "surface", ...base(map2, subject, related2), surface, features: features2, owners: people(map2, surface.owners) };
   }
-  const zone = map2.zones.find((z) => z.data.id === id).data;
-  const features = map2.features.map((f) => f.data).filter((f) => f.zones?.includes(id) && !f.deprecated);
+  const module = map2.modules.find((z) => z.data.id === id).data;
+  const features = map2.features.map((f) => f.data).filter((f) => f.modules?.includes(id) && !f.deprecated);
   const related = /* @__PURE__ */ new Set([subject, ...features.map((f) => `feature:${f.id}`)]);
-  return { type: "zone", ...base(map2, subject, related), zone, features, owners: people(map2, zone.owners) };
+  return { type: "module", ...base(map2, subject, related), module, features, owners: people(map2, module.owners) };
 }
 function index(map2) {
   const critical = (subject) => controlFor(map2, subject).critical;
@@ -6155,11 +6176,11 @@ function index(map2) {
       critical: critical(`surface:${surface.id}`),
       features: features.filter((f) => f.surface === surface.id).map((feature) => {
         const marks = controlFor(map2, `feature:${feature.id}`).marks;
-        const viaZones = marks.length && marks.every((m) => m.subject.startsWith("zone:")) ? marks.map((m) => m.subject.slice(5)) : [];
-        return { feature, critical: marks.length > 0, viaZones };
+        const viaModules = marks.length && marks.every((m) => m.subject.startsWith("module:")) ? marks.map((m) => m.subject.slice("module:".length)) : [];
+        return { feature, critical: marks.length > 0, viaModules };
       })
     })),
-    zones: map2.zones.map((z) => ({ zone: z.data, critical: critical(`zone:${z.data.id}`) })),
+    modules: map2.modules.map((z) => ({ module: z.data, critical: critical(`module:${z.data.id}`) })),
     flows: flowsOf(map2).map((flow) => ({ flow, critical: critical(`flow:${flow.id}`), steps: flowFeatures(map2, flow).map((s) => s.feature.id) })),
     alwaysAsk: alwaysAsk(map2),
     missingTools: (map2.tools.tools ?? []).filter((t) => t.status !== "granted"),
@@ -6217,7 +6238,7 @@ function formatPack(map2, pack3) {
     lines.push(f.what.trim());
     lines.push(`Reach: ${f.reach ?? "not recorded"}`);
     lines.push(`Entry: ${(f.entry ?? []).join(", ") || "not recorded"}`);
-    lines.push(`Zones: ${pack3.zones.map((z) => `${z.id} (${z.paths.join(", ")})`).join("; ") || "none"}`);
+    lines.push(`Modules: ${pack3.modules.map((z) => `${z.id} (${z.paths.join(", ")})`).join("; ") || "none"}`);
     const apps = labelsFor(map2, f, "appears_in");
     const audiences = labelsFor(map2, f, "audiences");
     if (apps.length)
@@ -6250,8 +6271,8 @@ function formatPack(map2, pack3) {
     for (const f of pack3.features)
       lines.push(`- ${f.id}: ${f.title}. Reach: ${f.reach ?? "not recorded"}`);
   } else {
-    const z = pack3.zone;
-    lines.push(`# ${z.title} (zone:${z.id})`);
+    const z = pack3.module;
+    lines.push(`# ${z.title} (module:${z.id})`);
     lines.push(`Paths: ${z.paths.join(", ")}`);
     lines.push(`Depends on: ${(z.deps ?? []).join(", ") || "nothing"}`);
     lines.push(`Features: ${pack3.features.map((f) => f.id).join(", ") || "none"}`);
@@ -6279,14 +6300,14 @@ function formatIndex(map2, idx) {
   lines.push("", "## Parts", "Run `map pack <id>` for one part: its code, control, tools and proof.");
   for (const { surface, critical, features } of idx.surfaces) {
     lines.push(`- ${surface.id}: ${surface.title}${mark(critical)}. Reach: ${surface.reach ?? "not recorded"}`);
-    for (const { feature, critical: c2, viaZones } of features) {
-      const label = viaZones.length ? ` [uses critical zone: ${viaZones.join(", ")}]` : mark(c2);
+    for (const { feature, critical: c2, viaModules } of features) {
+      const label = viaModules.length ? ` [uses critical module: ${viaModules.join(", ")}]` : mark(c2);
       lines.push(`  - ${feature.id}: ${feature.title}${label}. Reach: ${feature.reach ?? "not recorded"}`);
     }
   }
-  lines.push("", "## Zones");
-  for (const { zone, critical } of idx.zones)
-    lines.push(`- ${zone.id}: ${zone.title}${mark(critical)} (${zone.paths.join(", ")})`);
+  lines.push("", "## Modules");
+  for (const { module, critical } of idx.modules)
+    lines.push(`- ${module.id}: ${module.title}${mark(critical)} (${module.paths.join(", ")})`);
   if (idx.flows.length) {
     lines.push("", "## Flows", "Paths a user follows to a goal. Run `map pack flow:<id>` for one flow.");
     for (const { flow, critical, steps } of idx.flows) {
@@ -6313,7 +6334,7 @@ function formatCheck(map2, result) {
   const lines = [VERDICT_TEXT[result.verdict], ""];
   for (const c of result.files) {
     const where = [
-      ...c.zones.map((z) => `zone ${z.id}`),
+      ...c.modules.map((z) => `module ${z.id}`),
       ...c.features.map((f) => `feature ${f.id}`),
       ...c.surfaces.map((s) => `surface ${s.id}`),
       ...c.flows.map((f) => `flow ${f.id}`)
@@ -6417,22 +6438,22 @@ function proofTemplate(map2, targets, commit) {
   const subjects = targets.map((t) => {
     const s = resolveSubject(map2, t);
     if (!s)
-      throw new Error(`Not found: ${t}. Run \`map pack\` with no target to list parts and zones.`);
+      throw new Error(`Not found: ${t}. Run \`map pack\` with no target to list parts and modules.`);
     return s;
   });
   const title = (subject) => `${subjectTitle(map2, subject)} (${subject})`;
-  const zones = /* @__PURE__ */ new Set();
+  const modules = /* @__PURE__ */ new Set();
   for (const s of subjects) {
     const [kind, id] = s.split(":", 2);
-    if (kind === "zone")
-      zones.add(id);
+    if (kind === "module")
+      modules.add(id);
     if (kind === "feature")
-      for (const z of map2.features.find((f) => f.data.id === id)?.data.zones ?? [])
-        zones.add(z);
+      for (const z of map2.features.find((f) => f.data.id === id)?.data.modules ?? [])
+        modules.add(z);
     if (kind === "flow")
       for (const f of scopeFeatures(map2, s))
-        for (const z of f.zones ?? [])
-          zones.add(z);
+        for (const z of f.modules ?? [])
+          modules.add(z);
   }
   const control = strictest(subjects.flatMap((s) => controlFor(map2, s).marks));
   const critical = control.decides === "stakeholder" ? `yes. ${deciderLabel(map2, "stakeholder")} decides. The developer gets the stakeholder's call before approval.` : control.decides === "off-limits" ? "yes, off limits. Agents must not make this change." : `${control.critical ? "yes" : "no"}. ${deciderLabel(map2, "developer")} approves from this proof.`;
@@ -6448,7 +6469,7 @@ function proofTemplate(map2, targets, commit) {
     "**Summary:** <What changed, in one or two sentences: the plain summary above, shorter.>",
     "",
     `**Parts:** ${partsLine}`,
-    `**Zones:** ${[...zones].join(", ") || "none"}`,
+    `**Modules:** ${[...modules].join(", ") || "none"}`,
     `**Critical:** ${critical}`,
     "",
     `**Tests:** ${fill(plan.tests, `<which tests ran, and passed or failed> (\`${"how" in plan.tests ? plan.tests.how : ""}\`)`)}`,
@@ -6779,8 +6800,8 @@ function decisionCardText(map2, d) {
 var TOOLS = [
   {
     name: "get_pack",
-    description: "The compact pack of one part, zone or flow (code pointers, control, always-ask, tools, proof, decisions). With no target: every part and zone, one line each.",
-    inputSchema: { type: "object", properties: { target: str2("feature:<id>, surface:<id>, zone:<id>, flow:<id>, or a bare id. Leave out for the index.") } },
+    description: "The compact pack of one part, module or flow (code pointers, control, always-ask, tools, proof, decisions). With no target: every part and module, one line each.",
+    inputSchema: { type: "object", properties: { target: str2("feature:<id>, surface:<id>, module:<id>, flow:<id>, or a bare id. Leave out for the index.") } },
     run: ({ target }, { map: map2 }) => target ? formatPack(map2, pack(map2, target)) : formatIndex(map2, index(map2))
   },
   {
@@ -6803,7 +6824,7 @@ var TOOLS = [
         question: str2("The question, complete enough to answer on its own."),
         type: { type: "string", enum: ["choice", "noul", "score"] },
         criteria: { description: 'choice: { "<option id>": "<description>" }. score: levels, lowest first.' },
-        scope: str2("global, or feature:<id>, surface:<id>, zone:<id>, flow:<id>, role:<id>."),
+        scope: str2("global, or feature:<id>, surface:<id>, module:<id>, flow:<id>, role:<id>."),
         by: str2("Your agent id from people in .map/appmap.yaml."),
         value: { description: "The option you recommend." },
         why: str2("Why you recommend it."),
@@ -6833,10 +6854,10 @@ Fix the file.` : `Wrote ${file}: ${d.id} ${d.title}, proposed: ${answerLabel(d, 
   },
   {
     name: "get_control",
-    description: "Who decides a path, part or zone, and whether it is critical: the control that applies to it.",
-    inputSchema: { type: "object", required: ["path"], properties: { path: str2("A file path, or a subject such as feature:sign-in or zone:core.") } },
+    description: "Who decides a path, part or module, and whether it is critical: the control that applies to it.",
+    inputSchema: { type: "object", required: ["path"], properties: { path: str2("A file path, or a subject such as feature:sign-in or module:core.") } },
     run: ({ path }, { map: map2, root, cwd }) => {
-      if (/^(feature|surface|zone|flow|role):/.test(path)) {
+      if (/^(feature|surface|module|flow|role):/.test(path)) {
         const c = controlFor(map2, path);
         return `${path}: ${c.critical ? `critical. ${deciderLabel(map2, c.decides)} decides.` : `not critical. ${deciderLabel(map2, "developer")} decides.`}${c.marks.length ? ` Marks: ${c.marks.map((m) => m.subject).join(", ")}.` : ""}`;
       }
@@ -6846,7 +6867,7 @@ Fix the file.` : `Wrote ${file}: ${d.id} ${d.title}, proposed: ${answerLabel(d, 
   {
     name: "get_proof_template",
     description: "The pull request description template for a change to these parts: the plain summary, the proof bundle and the usage summary.",
-    inputSchema: { type: "object", properties: { targets: { type: "array", items: { type: "string" }, description: "Parts and zones that the change touches. Leave out for a map-only change." } } },
+    inputSchema: { type: "object", properties: { targets: { type: "array", items: { type: "string" }, description: "Parts and modules that the change touches. Leave out for a map-only change." } } },
     run: ({ targets }, { map: map2 }) => proofTemplate(map2, Array.isArray(targets) ? targets : [])
   }
 ];
@@ -7327,8 +7348,8 @@ AppMap CLI v${VERSION} - Schema v${SCHEMA_VERSION}
 Usage:
   map validate [--json] [--verbose]  Check .map/: fields, pointers, drift, control, tools, credentials
                                      (--verbose lists every file that is not mapped yet)
-  map pack [target] [--json]         One part or zone: code, control, always-ask, tools, proof, decisions
-                                     With no target: every part and zone, one line each
+  map pack [target] [--json]         One part or module: code, control, always-ask, tools, proof, decisions
+                                     With no target: every part and module, one line each
   map check <file>... [--json]       Before a change: GO, ASK (continue and record proposals) or REFUSE
   map doctor [--json]                Which catalog tools are ready on this machine (never prints values)
   map decisions [D-n] [--json]       Open questions and current answers (the head of each chain), or one decision's history
@@ -7357,7 +7378,7 @@ Usage:
   map --version                      Show version
 
 Targets:
-  feature:<id>, surface:<id>, zone:<id>, flow:<id>, or a bare id (feature, then surface, then zone, then flow)
+  feature:<id>, surface:<id>, module:<id>, flow:<id>, or a bare id (feature, then surface, then module, then flow)
 
 Run without installing:
   ${DEFAULT_CLI} <command>
@@ -7400,7 +7421,7 @@ async function main() {
         for (const warning of result.warnings) console.warn(`warning: ${warning}`);
         if (result.unmapped.length > 0) {
           const dirs = summarizeByDir(result.unmapped).slice(0, 8).map(([dir, n]) => `${dir}/ (${n})`);
-          console.log(`Not mapped yet: ${result.unmapped.length} code files that no zone or entry points to: ${dirs.join(", ")}`);
+          console.log(`Not mapped yet: ${result.unmapped.length} code files that no module or entry points to: ${dirs.join(", ")}`);
           if (verbose) for (const f of result.unmapped) console.log(`  ${f}`);
         }
         if (result.errors.length === 0) {

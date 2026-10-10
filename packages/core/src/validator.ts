@@ -1,5 +1,5 @@
 import type { AppMap, Decision } from './types.js';
-import { DECIDERS, ENVIRONMENTS, QUESTION_TYPES, REQUIREMENT_KINDS, REVERSE_COSTS, SCHEMA_VERSION, TOOL_KINDS, TOOL_MODES, TOOL_STATUSES, TOOL_USERS } from './types.js';
+import { DECIDERS, ENVIRONMENTS, PREVIOUS_SCHEMA_VERSION, QUESTION_TYPES, REQUIREMENT_KINDS, REVERSE_COSTS, SCHEMA_VERSION, TOOL_KINDS, TOOL_MODES, TOOL_STATUSES, TOOL_USERS } from './types.js';
 import { DEFAULT_ALWAYS_ASK } from './control.js';
 import { isGap } from './coverage.js';
 import { answerOptions, contradictionErrors, parseDecisionId } from './decisions.js';
@@ -10,7 +10,7 @@ import { steWarnings } from './ste.js';
 export interface ValidationResult {
   errors: string[];
   warnings: string[];
-  /** Code files no zone or entry points to. Empty when no file list was given. */
+  /** Code files no module or entry points to. Empty when no file list was given. */
   unmapped: string[];
 }
 
@@ -22,14 +22,15 @@ export interface ValidateOptions {
 // Fields each kind accepts. Anything else is a warning, with a hint for fields that v3 had.
 const FIELDS: Record<string, readonly string[]> = {
   surfaces: ['id', 'title', 'what', 'reach', 'entry', 'appears_in', 'audiences', 'owners', 'deprecated'],
-  features: ['id', 'surface', 'title', 'what', 'reach', 'entry', 'zones', 'tests', 'appears_in', 'audiences', 'owners', 'deprecated'],
-  zones: ['id', 'title', 'paths', 'deps', 'owners'],
+  features: ['id', 'surface', 'title', 'what', 'reach', 'entry', 'modules', 'tests', 'appears_in', 'audiences', 'owners', 'deprecated'],
+  modules: ['id', 'title', 'paths', 'deps', 'owners'],
   flows: ['id', 'title', 'what', 'reach', 'steps', 'tests', 'owners', 'deprecated'],
   decisions: ['uid', 'id', 'title', 'question', 'scope', 'assignee', 'answer', 'proposed', 'supersedes', 'follow_up', 'raised_in', 'options', 'refused'],
 };
 const V3_HINTS: Record<string, string> = {
   status: 'v4 stores no work status: remove it, or set `deprecated: true`',
-  kind: 'v4 zones have no kind: remove it',
+  kind: 'modules have no kind: remove it',
+  zones: 'v5 calls the areas of the code modules: rename zones to modules (D-40)',
   depends_on: 'v4 drops feature dependencies: remove it',
   journey: 'use `reach` for how a user gets there',
   why: 'the map holds no reasons outside decisions: record a decision with who and when',
@@ -52,10 +53,13 @@ export function validate(map: AppMap, options: ValidateOptions = {}): Validation
 
   const config = map.config;
   if (config.schema_version === 3) {
-    err('appmap.yaml', 'schema_version', 'this is a schema v3 map. Migrate it to v4: see "Migrating from v3" in docs/SCHEMA.md');
+    err('appmap.yaml', 'schema_version', 'this is a schema v3 map. Migrate it to v5: see "Migrating from v3" in docs/SCHEMA.md');
     return { errors, warnings, unmapped: [] };
   }
-  if (config.schema_version !== SCHEMA_VERSION) {
+  if (config.schema_version === PREVIOUS_SCHEMA_VERSION) {
+    // The loader reads a v4 map in v5 words, so the rest of the checks still run and the migration has a full report.
+    err('appmap.yaml', 'schema_version', 'this is a schema v4 map. Migrate it to v5: areas of the code are modules now (D-40). See "Migrating from v4" in docs/SCHEMA.md');
+  } else if (config.schema_version !== SCHEMA_VERSION) {
     err('appmap.yaml', 'schema_version', `expected ${SCHEMA_VERSION}, got ${config.schema_version ?? 'nothing'}`);
   }
   if (!isText(config.name)) err('appmap.yaml', 'name', 'missing required field');
@@ -138,14 +142,14 @@ export function validate(map: AppMap, options: ValidateOptions = {}): Validation
   };
   const surfaceIds = collectIds(map.surfaces);
   const featureIds = collectIds(map.features);
-  const zoneIds = collectIds(map.zones);
+  const moduleIds = collectIds(map.modules);
   const flowIds = collectIds(map.flows);
 
-  /** `surface:x`, `feature:x` or `zone:x` that exists; returns an error message or null. */
+  /** `surface:x`, `feature:x` or `module:x` that exists; returns an error message or null. */
   const subjectError = (subject: unknown): string | null => {
-    const m = typeof subject === 'string' ? subject.match(/^(surface|feature|zone):(.+)$/) : null;
-    if (!m) return `invalid subject "${String(subject)}", expected surface:<id>, feature:<id> or zone:<id>`;
-    const ids = m[1] === 'surface' ? surfaceIds : m[1] === 'feature' ? featureIds : zoneIds;
+    const m = typeof subject === 'string' ? subject.match(/^(surface|feature|module):(.+)$/) : null;
+    if (!m) return `invalid subject "${String(subject)}", expected surface:<id>, feature:<id> or module:<id>`;
+    const ids = m[1] === 'surface' ? surfaceIds : m[1] === 'feature' ? featureIds : moduleIds;
     return ids.has(m[2]) ? null : `unknown ${m[1]} "${m[2]}"`;
   };
   /** A decision scope: a subject, `flow:x` for a flow, or `role:x` for an audience id. Control marks take subjects only. */
@@ -153,7 +157,7 @@ export function validate(map: AppMap, options: ValidateOptions = {}): Validation
     const m = typeof scope === 'string' ? scope.match(/^(flow|role):(.+)$/) : null;
     if (!m) {
       const e = subjectError(scope);
-      return e?.startsWith('invalid subject') ? `invalid scope "${String(scope)}", expected surface:<id>, feature:<id>, zone:<id>, flow:<id> or role:<id>` : e;
+      return e?.startsWith('invalid subject') ? `invalid scope "${String(scope)}", expected surface:<id>, feature:<id>, module:<id>, flow:<id> or role:<id>` : e;
     }
     if (m[1] === 'flow') return flowIds.has(m[2]) ? null : `unknown flow "${m[2]}"`;
     return audienceIds.has(m[2]) ? null : `unknown role "${m[2]}" (a role is an audience id from audiences in appmap.yaml)`;
@@ -182,9 +186,9 @@ export function validate(map: AppMap, options: ValidateOptions = {}): Validation
     if (!f.deprecated && !isText(f.reach)) err(file, 'reach', 'missing: say how a user gets there');
     checkPaths(file, 'entry', f.entry, !f.deprecated);
     checkPaths(file, 'tests', f.tests, false);
-    if (f.zones !== undefined) {
-      if (!Array.isArray(f.zones)) err(file, 'zones', 'expected a list of zone ids');
-      else for (const z of f.zones) if (!zoneIds.has(z)) err(file, 'zones', `unknown zone "${z}"`);
+    if (f.modules !== undefined) {
+      if (!Array.isArray(f.modules)) err(file, 'modules', 'expected a list of module ids');
+      else for (const z of f.modules) if (!moduleIds.has(z)) err(file, 'modules', `unknown module "${z}"`);
     }
     checkLabels(file, 'appears_in', f.appears_in);
     checkLabels(file, 'audiences', f.audiences);
@@ -193,18 +197,18 @@ export function validate(map: AppMap, options: ValidateOptions = {}): Validation
     checkSte(file, 'reach', f.reach);
   }
 
-  for (const { file, data: z } of map.zones) {
-    checkFields('zones', file, z);
+  for (const { file, data: z } of map.modules) {
+    checkFields('modules', file, z);
     if (!isText(z.title)) err(file, 'title', 'missing required field');
-    if (!Array.isArray(z.paths) || z.paths.length === 0) err(file, 'paths', 'missing: list the globs this zone covers');
+    if (!Array.isArray(z.paths) || z.paths.length === 0) err(file, 'paths', 'missing: list the globs this module covers');
     else if (files) {
       for (const g of z.paths) {
         if (!files.some(globMatcher(g))) err(file, 'paths', `"${g}" matches no file (drift: update or remove the pointer)`);
       }
     }
     if (z.deps !== undefined) {
-      if (!Array.isArray(z.deps)) err(file, 'deps', 'expected a list of zone ids');
-      else for (const d of z.deps) if (!zoneIds.has(d)) err(file, 'deps', `unknown zone "${d}"`);
+      if (!Array.isArray(z.deps)) err(file, 'deps', 'expected a list of module ids');
+      else for (const d of z.deps) if (!moduleIds.has(d)) err(file, 'deps', `unknown module "${d}"`);
     }
     checkOwners(file, z.owners);
   }
@@ -376,10 +380,10 @@ export function validate(map: AppMap, options: ValidateOptions = {}): Validation
     checkPerson('control.yaml', 'developer', control.developer);
     checkPerson('control.yaml', 'stakeholder', control.stakeholder, false);
   }
-  /** Owners of an existing `surface:x`, `feature:x` or `zone:x`. */
+  /** Owners of an existing `surface:x`, `feature:x` or `module:x`. */
   const ownersOf = (subject: string): unknown => {
     const [kind, id] = subject.split(':', 2);
-    const items = kind === 'surface' ? map.surfaces : kind === 'feature' ? map.features : map.zones;
+    const items = kind === 'surface' ? map.surfaces : kind === 'feature' ? map.features : map.modules;
     return items.find(i => i.data.id === id)?.data.owners;
   };
   const marked = new Set<string>();

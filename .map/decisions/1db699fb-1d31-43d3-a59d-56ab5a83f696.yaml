@@ -4,7 +4,7 @@ title: CLI bundle committed
 question:
   type: noul
   instructions: Does the CLI ship as one committed file with core bundled in, and does CI fail when that file is out of date?
-scope: zone:cli
+scope: module:cli
 proposed:
   value: "yes"
   by: claude

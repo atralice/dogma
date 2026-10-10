@@ -1,17 +1,17 @@
 id: e2e-dashboard
 surface: mission-control
 title: E2E Dashboard
-what: Shows which features, surfaces, zones and flows have e2e tests, and the critical ones with none. A flow test checks each feature in the flow. Each of them has an E2E tests tab. Add e2e tests gives a prompt for an agent.
-reach: Select a repository, select Control, then select E2E tests. Or open a feature, a surface, a zone or a flow, then select E2E tests.
+what: Shows which features, surfaces, modules and flows have e2e tests, and the critical ones with none. A flow test checks each feature in the flow. Each of them has an E2E tests tab. Add e2e tests gives a prompt for an agent.
+reach: Select a repository, select Control, then select E2E tests. Or open a feature, a surface, a module or a flow, then select E2E tests.
 entry:
   - 'web/src/app/r/[owner]/[repo]/control/e2e'
   - 'web/src/app/r/[owner]/[repo]/E2ETab.tsx'
   - 'web/src/app/r/[owner]/[repo]/f/[feature]/e2e'
   - 'web/src/app/r/[owner]/[repo]/s/[surface]/e2e'
-  - 'web/src/app/r/[owner]/[repo]/z/[zone]/e2e'
+  - 'web/src/app/r/[owner]/[repo]/m/[module]/e2e'
   - 'web/src/app/r/[owner]/[repo]/fl/[flow]/e2e'
   - 'web/src/lib/e2e-dashboard.ts'
   - 'web/src/lib/e2e-prompt.ts'
-zones: [web, core]
+modules: [web, core]
 tests: [web/e2e/map-and-control.test.ts]
 owners: [antonio]

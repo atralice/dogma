@@ -48,7 +48,7 @@ export interface RebuildStep {
 /** The indexes, in the order that they depend on each other. Each later index adds a step here. */
 export const REBUILD_STEPS: RebuildStep[] = [
   {
-    // Each closed pull request: its row, parts and zones, first commit and reviews. Open ones are read live.
+    // Each closed pull request: its row, parts and modules, first commit and reviews. Open ones are read live.
     name: 'pull requests',
     async run(db, github, repo) {
       const closed = (await github.pulls(repo.fullName)).filter((p) => p.state === 'closed');
@@ -57,7 +57,7 @@ export const REBUILD_STEPS: RebuildStep[] = [
     },
   },
   {
-    // Commits on the default branch, and the parts and zones of those outside the proof loop.
+    // Commits on the default branch, and the parts and modules of those outside the proof loop.
     name: 'commits',
     async run(db, github, repo) {
       const since = new Date(Date.now() - COMMIT_WINDOW_DAYS * 86_400_000).toISOString();

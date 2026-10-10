@@ -16,7 +16,7 @@ import { AddAlwaysAsk, EditForm, PendingChanges } from './MapEdits';
 interface Props {
   owner: string;
   repo: string;
-  /** One graph per view (the left lane changes, features and zones stay), plus node details shared by all views. */
+  /** One graph per view (the left lane changes, features and modules stay), plus node details shared by all views. */
   graphs: MapGraphs;
   initialView?: MapViewKind;
   /** Preselected node key, e.g. `feature:map-pack`. */
@@ -27,7 +27,7 @@ interface Props {
   today: string;
 }
 
-const KIND_LABEL = { surface: 'Surface', feature: 'Feature', zone: 'Zone' } as const;
+const KIND_LABEL = { surface: 'Surface', feature: 'Feature', module: 'Module' } as const;
 const GROUP_LABEL = { flow: 'Flow', role: 'Role', app: 'App' } as const;
 const nodeLabel = (n: GraphNode) => (n.group ? GROUP_LABEL[n.group] : KIND_LABEL[n.kind]);
 const VIEW_HINT: Record<MapViewKind, string> = {
@@ -53,7 +53,7 @@ function NodePanel({ node, basePath, onClear, onEdit }: { node: GraphNode; baseP
   const d = node.detail;
   const items: KeyValueItem[] = [];
   if (d.what) items.push({ term: 'What', value: d.what });
-  if (node.kind !== 'zone' && !node.group) items.push({ term: 'Reach', value: d.reach ? <InlineText text={d.reach} /> : <Text tone="muted">No reach recorded</Text> });
+  if (node.kind !== 'module' && !node.group) items.push({ term: 'Reach', value: d.reach ? <InlineText text={d.reach} /> : <Text tone="muted">No reach recorded</Text> });
   if (d.entry.length) items.push({ term: 'Entry', value: d.entry.map((p) => <InlineCode key={p}>{p}</InlineCode>) });
   if (d.paths.length) items.push({ term: 'Paths', value: d.paths.map((p) => <InlineCode key={p}>{p}</InlineCode>) });
   items.push({
@@ -131,10 +131,10 @@ function SummaryPanel({ graph, basePath, onSelect, onAdd }: { graph: MapGraph; b
   const s = graph.summary;
   return (
     <Panel>
-      <PanelHeader title="The map" meta={`${s.surfaces} surfaces · ${s.flows} flows · ${s.roles} roles · ${s.features} features · ${s.zones} zones`} />
+      <PanelHeader title="The map" meta={`${s.surfaces} surfaces · ${s.flows} flows · ${s.roles} roles · ${s.features} features · ${s.modules} modules`} />
       <PanelBody>
         <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-          <Text tone="muted">Select a part or a zone to see its path, who decides it, and its decisions.</Text>
+          <Text tone="muted">Select a part or a module to see its path, who decides it, and its decisions.</Text>
           <div>
             <Text variant="label" as="p" style={{ marginBottom: '8px' }}>Critical</Text>
             {s.critical.length === 0 ? (
@@ -189,7 +189,7 @@ export default function MapView({ owner, repo, graphs: { views: graphs, details 
 
   const [view, setView] = useState<MapViewKind>(initialView);
   const graph = graphs[view];
-  // Only the groups change between views; a selected feature or zone stays selected.
+  // Only the groups change between views; a selected feature or module stays selected.
   const changeView = (next: MapViewKind) => {
     setView(next);
     if (selected && !graphs[next].nodes.some((n) => n.key === selected)) setSelected(null);
@@ -217,7 +217,7 @@ export default function MapView({ owner, repo, graphs: { views: graphs, details 
         Map
       </Text>
       <Text tone="muted" as="p" style={{ marginBottom: '16px' }}>
-        What users see, and the code behind it. ▲ marks a critical part or zone; a feature that only uses a critical zone shows it when you select it. Zones have dashed borders.
+        What users see, and the code behind it. ▲ marks a critical part or module; a feature that only uses a critical module shows it when you select it. Modules have dashed borders.
       </Text>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px', alignItems: 'center', marginBottom: '16px' }}>
         <ModeSwitch<MapViewKind> value={view} onChange={changeView} modes={VIEW_IDS} aria-label="Map view" />
@@ -242,7 +242,7 @@ export default function MapView({ owner, repo, graphs: { views: graphs, details 
             // The ground fills the panel when the graph is narrower than it; wider graphs scroll.
             style={{ minWidth: '100%' }}
             onClick={(e) => e.target === e.currentTarget && setSelected(null)}
-            aria-label="Map of groups, features and zones"
+            aria-label="Map of groups, features and modules"
           >
             {graph.lanes.map((lane) => (
               <MapLane key={lane.label} x={lane.x} y={12}>
@@ -269,7 +269,7 @@ export default function MapView({ owner, repo, graphs: { views: graphs, details 
                 }
                 subject={n.subject}
                 meta={n.meta}
-                critical={n.critical && !n.viaZones}
+                critical={n.critical && !n.viaModules}
                 selected={selected === n.key}
                 dimmed={related ? !related.has(n.key) : false}
                 x={n.x}

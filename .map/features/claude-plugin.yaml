@@ -10,6 +10,6 @@ entry:
   - 'cli/src/usage.ts'
   - 'web/src/app/api/usage'
   - 'web/src/lib/db/usage.ts'
-zones: [plugin, skills, cli, web]
+modules: [plugin, skills, cli, web]
 audiences: [developer, agent]
 owners: [antonio]

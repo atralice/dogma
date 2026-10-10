@@ -288,7 +288,7 @@ export interface CommandItemProps {
   value: string;
   /** The label. Plain text gets the query highlighted. */
   children: ReactNode;
-  /** Mono glyph in the gutter: `◆` feature, `▭` zone. */
+  /** Mono glyph in the gutter: `◆` feature, `▭` module. */
   icon?: ReactNode;
   /** Faint aside after the label, e.g. a `SubjectId`. */
   meta?: ReactNode;

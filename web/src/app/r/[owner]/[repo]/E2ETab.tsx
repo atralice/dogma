@@ -14,19 +14,19 @@ interface Props {
   appName?: string;
 }
 
-const NOUN = { feature: 'feature', surface: 'surface', zone: 'zone', flow: 'flow' } as const;
+const NOUN = { feature: 'feature', surface: 'surface', module: 'module', flow: 'flow' } as const;
 
-/** Feature, Critical and E2E tests columns. On a zone's own tab, "uses critical zone <this zone>" says nothing new: pass it as `zone`. */
-export function featureColumns(basePath: string, zone?: string): Column<E2EFeatureRow>[] {
+/** Feature, Critical and E2E tests columns. On a module's own tab, "uses critical module <this module>" says nothing new: pass it as `module`. */
+export function featureColumns(basePath: string, module?: string): Column<E2EFeatureRow>[] {
   return [
     { key: 'title', header: 'Feature', render: (f) => <TextLink as={Link} href={`${basePath}/f/${f.id}/e2e`}>{f.title}</TextLink> },
     {
       key: 'critical',
       header: 'Critical',
       render: (f) => {
-        const via = f.viaZones.filter((z) => z !== zone);
+        const via = f.viaModules.filter((z) => z !== module);
         return f.critical ? <CriticalMark />
-          : via.length ? <Text variant="small" tone="muted">Uses critical zone {via.join(', ')}</Text>
+          : via.length ? <Text variant="small" tone="muted">Uses critical module {via.join(', ')}</Text>
           : <Text variant="small" tone="faint">—</Text>;
       },
     },
@@ -45,13 +45,13 @@ export function featureColumns(basePath: string, zone?: string): Column<E2EFeatu
   ];
 }
 
-/** The E2E tests tab of a feature, a surface or a zone. */
+/** The E2E tests tab of a feature, a surface or a module. */
 export default function E2ETab({ owner, repo, view, appName }: Props) {
   const basePath = `/r/${owner}/${repo}`;
   const repoCrumb = { label: appName || `${owner}/${repo}`, href: basePath };
   const own = { label: view.title, href: `${basePath}/${ROUTES[view.kind]}/${view.id}` };
   const crumbs =
-    view.kind === 'zone' ? [repoCrumb, { label: 'Implementation', href: `${basePath}/implementation` }, own]
+    view.kind === 'module' ? [repoCrumb, { label: 'Implementation', href: `${basePath}/implementation` }, own]
     : view.kind === 'flow' ? [repoCrumb, { label: 'Flows', href: `${basePath}/map` }, own]
     : view.kind === 'surface' ? [repoCrumb, { label: 'Surfaces', href: `${basePath}#surfaces` }, own]
     : [repoCrumb, { label: 'Surfaces', href: `${basePath}#surfaces` }, { label: view.surface!.title, href: `${basePath}/s/${view.surface!.id}` }, own];
@@ -122,7 +122,7 @@ export default function E2ETab({ owner, repo, view, appName }: Props) {
             ) : (
               <DataTable
                 aria-label={`E2E tests by feature in this ${NOUN[view.kind]}`}
-                columns={featureColumns(basePath, view.kind === 'zone' ? view.id : undefined)}
+                columns={featureColumns(basePath, view.kind === 'module' ? view.id : undefined)}
                 rows={view.features}
                 getRowKey={(f) => f.id}
                 isRowAtRisk={(f) => f.gap}

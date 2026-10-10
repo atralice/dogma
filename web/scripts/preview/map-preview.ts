@@ -3,7 +3,7 @@
 // With --branch, the pages show that git branch's map, its difference from the default branch, and its pull request (through `gh`).
 // With --sync[=N], it runs the GitHub sync on the N newest pull requests (default 30) and the recent commits (rebuild window),
 // through `gh`, into an in-process Postgres (PGlite), and the pages show what the database gives them.
-// Writes web/.preview/r/<owner>/<repo>/{,map,decisions,tickets,control,control/e2e,overseer,f/<id>,fl/<id>,ro/<id>,{f,s,z,fl}/<id>/e2e}/index.html at the app's own paths, so the
+// Writes web/.preview/r/<owner>/<repo>/{,map,decisions,tickets,control,control/e2e,overseer,f/<id>,fl/<id>,ro/<id>,{f,s,m,fl}/<id>/e2e}/index.html at the app's own paths, so the
 // header links work. Serve web/.preview (launch config map-preview) and open http://localhost:5180.
 import { build } from 'esbuild';
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'fs';
@@ -189,11 +189,11 @@ async function main() {
     );
     pulls = pullsByIssue(prs.map((p: any) => ({ ...p, closingIssuesReferences: { nodes: p.closingIssuesReferences } })));
   } catch {}
-  // The E2E tests tab of each present feature, surface, zone and flow, by path (`f/<id>/e2e`). Their overview pages need the
+  // The E2E tests tab of each present feature, surface, module and flow, by path (`f/<id>/e2e`). Their overview pages need the
   // GitHub API or a server action, so the preview has only this tab.
-  const ROUTE = { feature: 'f', surface: 's', zone: 'z', flow: 'fl' } as const;
+  const ROUTE = { feature: 'f', surface: 's', module: 'm', flow: 'fl' } as const;
   const e2eTabs: Record<string, E2ETabView> = {};
-  for (const [kind, items] of [['feature', map.features], ['surface', map.surfaces], ['zone', map.zones], ['flow', map.flows]] as const) {
+  for (const [kind, items] of [['feature', map.features], ['surface', map.surfaces], ['module', map.modules], ['flow', map.flows]] as const) {
     for (const { data } of items) {
       const view = buildE2ETabView(map, `${kind}:${data.id}`);
       if (view) e2eTabs[`${ROUTE[kind]}/${view.id}/e2e`] = view;
@@ -222,7 +222,7 @@ async function main() {
     } catch {}
   }
   const changes: Record<string, FeatureChanges> = {};
-  if (db) for (const [path, f] of Object.entries(features)) changes[path] = await featureChanges(db, `${owner}/${repo}`, { id: f.id, zones: f.zones.map((z) => z.id) }, open);
+  if (db) for (const [path, f] of Object.entries(features)) changes[path] = await featureChanges(db, `${owner}/${repo}`, { id: f.id, modules: f.modules.map((z) => z.id) }, open);
   let inbox: BranchDecisions[] | null = null;
   if (open) {
     const maps = new Map(open.map((p) => [p.headSha, p.map]));

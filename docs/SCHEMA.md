@@ -1,7 +1,7 @@
-# AppMap Schema v4
+# AppMap Schema v5
 
-**Version:** 4 (Phase 1 subset)
-**Date:** 2026-10-03
+**Version:** 5
+**Date:** 2026-10-10. v5 calls the areas of the code modules, and a zone is an area of the app map (D-40).
 
 > For product decisions, see [`PRODUCT_SPEC.md`](PRODUCT_SPEC.md). It is the authoritative source. This file describes what the code reads and checks.
 
@@ -9,9 +9,9 @@
 
 The map is a code index, not documentation and not a work tracker. It lives in `.map/` in the product repo. It holds:
 
-- **Parts:** surfaces and features, the things a user sees. Each has a plain `reach` and code pointers (`entry`). A feature is the building block. Surfaces, flows, zones and roles group features.
+- **Parts:** surfaces and features, the things a user sees. Each has a plain `reach` and code pointers (`entry`). A feature is the building block. Surfaces, flows, modules and roles group features.
 - **Flows:** paths a user follows to complete a goal, as ordered features that can cross surfaces.
-- **Zones:** areas of the code, as globs, with dependencies.
+- **Modules:** areas of the code, as globs, with dependencies.
 - **Control:** what is critical, who decides it, and the always-ask list. Every call records who made it and when.
 - **Tool catalog:** what agents and the developer can connect to, by name only, and how a change produces proof.
 - **Decisions:** what a person decided or confirmed, with who, when and scope.
@@ -23,7 +23,7 @@ The map stores no work status. A feature is present in the code, or it is deprec
   appmap.yaml          # name, schema_version: 4, people
   surfaces/<id>.yaml
   features/<id>.yaml
-  zones/<id>.yaml
+  modules/<id>.yaml
   flows/<id>.yaml
   decisions/<id>.yaml
   control.yaml         # developer, stakeholder, critical marks, always-ask items
@@ -31,7 +31,7 @@ The map stores no work status. A feature is present in the code, or it is deprec
   requirements.yaml    # what a working setup needs, by name only
 ```
 
-Every file under `surfaces/`, `features/`, `zones/`, `flows/` and `decisions/` has an `id` equal to its file name. Missing directories and files read as empty.
+Every file under `surfaces/`, `features/`, `modules/`, `flows/` and `decisions/` has an `id` equal to its file name. Missing directories and files read as empty.
 
 ## appmap.yaml
 
@@ -66,8 +66,8 @@ Owners are people, not GitHub handles, and never come from CODEOWNERS.
 | `id`, `surface`, `title`, `what` | yes | `surface` must exist. |
 | `reach` | yes, unless deprecated | "Trainer app, open a client, then Programs." |
 | `entry` | yes, unless deprecated | Repo-relative files or directories, not globs. Each must exist, or it is drift. Brackets such as `[owner]` are fine. |
-| `zones` | no | Zone ids. |
-| `tests` | no | Repo-relative e2e test files that check the feature, not globs. Each must exist, or it is drift. A feature is also covered when a flow it is a step of lists tests (D-25). A surface or zone is covered when at least one of its features is. AppMap does not run the tests. |
+| `modules` | no | Module ids. |
+| `tests` | no | Repo-relative e2e test files that check the feature, not globs. Each must exist, or it is drift. A feature is also covered when a flow it is a step of lists tests (D-25). A surface or module is covered when at least one of its features is. AppMap does not run the tests. |
 | `appears_in` | no | App ids. Without it, the feature uses its surface's. |
 | `audiences` | no | Audience ids. Without it, the feature uses its surface's. |
 | `owners` | no | Person ids. |
@@ -101,24 +101,24 @@ tests: [e2e/onboarding.spec.ts]
 
 Flows are part of the core schema (D-30). `loadMap` loads them like the other kinds, and `map validate` checks them: the required fields, the id and the file name, each step names a feature, the test files exist, the owners, credentials, and STE. A feature listed twice in one flow is a warning; the views show it once, at its first step. A step on a deprecated feature is a warning, and the views skip it.
 
-- `map pack flow:<id>` (or a bare id that is not a feature, surface or zone) prints the flow: its steps in order, the owners, control, e2e tests and decisions. A feature pack lists the flows of the feature, with its step.
+- `map pack flow:<id>` (or a bare id that is not a feature, surface or module) prints the flow: its steps in order, the owners, control, e2e tests and decisions. A feature pack lists the flows of the feature, with its step.
 - `map pack` with no target lists the present flows and their steps.
 - `map check` names the flows of each file: the flows that have one of the file's features as a step. Flows give context only; they add no marks.
-- A flow has no critical marks of its own. Its control is the strictest mark of its present steps, so a flow that crosses a critical feature is critical. Control marks in `control.yaml` take surfaces, features and zones only.
+- A flow has no critical marks of its own. Its control is the strictest mark of its present steps, so a flow that crosses a critical feature is critical. Control marks in `control.yaml` take surfaces, features and modules only.
 - A decision can have `scope: flow:<id>` or `scope: role:<id>`. A feature pack includes the decisions on its flows and on its roles.
 
-**Roles** are the `audiences` in `appmap.yaml`. The web app shows each grouping as a view of the Map (surfaces, flows, roles, apps; zones are the right lane in every view and the Implementation page), and each flow and role has its own page.
+**Roles** are the `audiences` in `appmap.yaml`. The web app shows each grouping as a view of the Map (surfaces, flows, roles, apps; modules are the right lane in every view and the Implementation page), and each flow and role has its own page.
 
-## Zone
+## Module
 
 | Field | Required | Notes |
 |---|---|---|
 | `id`, `title` | yes | |
 | `paths` | yes | Repo-relative globs ([picomatch](https://github.com/micromatch/picomatch)). Each must match at least one file, or it is drift. In globs, `[...]` is a character class: escape literal brackets as `\[owner\]`, or use `**`. |
-| `deps` | no | Zone ids. |
+| `deps` | no | Module ids. |
 | `owners` | no | Person ids. |
 
-Code that no zone or entry points to is reported as "not mapped yet". That is a normal gap, not an error.
+Code that no module or entry points to is reported as "not mapped yet". That is a normal gap, not an error.
 
 ## Decision
 
@@ -134,7 +134,7 @@ question:
   criteria:                                 # choice: option id → text; score: levels, lowest first; noul: optional text
     pr-branch: Committed on the pull request branch.
     gh-attach: In the pull request description, with screenshots attached by gh --attach.
-scope: global                               # global | surface:<id> | feature:<id> | zone:<id> | flow:<id> | role:<id>
+scope: global                               # global | surface:<id> | feature:<id> | module:<id> | flow:<id> | role:<id>
 assignee: antonio                           # optional; default: whoever decides the scope in control.yaml
 answer:                                     # absent while the question is open
   value: gh-attach                          # "yes"/"no", an option id, or a level (1-based)
@@ -169,7 +169,7 @@ refused:                                    # options a person refused, with the
 - **Contradiction:** a change that goes against an answered decision adds an open question that supersedes it (D-34). `map validate` fails while the head of a chain is open and an earlier decision in it is answered, and `map proof` lists it. To accept the change, the person who decides answers the new decision; otherwise the change is rejected.
 - **People:** `answer.by` must be a person who is not an agent (or `jev`). An agent (`people[].agent: true`) may only set `proposed`. Only the global owner (the stakeholder, or the developer when there is none) answers `global` decisions.
 - **Follow-up:** when an answer needs a code change, the change is tracked work: a ticket (a GitHub issue, or the client's tracker) holds the decision id, the answer, what must change and how to check it. The decision stores only the ticket's URL in `follow_up`. Whether the code follows the answer comes from the ticket being open or closed, never from a stored status. Packs tell agents about the ticket, and the Decisions page shows its state when the GitHub App can read issues (Issues: read).
-- **Scope:** `global`, a surface, feature or zone, a flow (`flow:<id>`), or a role (`role:<id>`, an audience id from `appmap.yaml`). `map validate` reports a scope that names nothing.
+- **Scope:** `global`, a surface, feature or module, a flow (`flow:<id>`), or a role (`role:<id>`, an audience id from `appmap.yaml`). `map validate` reports a scope that names nothing.
 - **Assignment:** an open question waits for `assignee`, or by default for whoever decides its scope: the stakeholder for areas they kept, the developer otherwise. A flow's scope is decided like its steps. A role's scope is the developer's.
 
 ## control.yaml
@@ -178,7 +178,7 @@ refused:                                    # options a person refused, with the
 developer: antonio            # person id; decides everything the stakeholder did not keep
 stakeholder: agos             # person id; optional
 critical:
-  - subject: zone:payments    # surface:<id>, feature:<id> or zone:<id>
+  - subject: module:payments    # surface:<id>, feature:<id> or module:<id>
     decides: stakeholder      # stakeholder | developer | off-limits
     by: agos
     recorded_by: antonio
@@ -191,10 +191,10 @@ always_ask:                   # the stakeholder's own items
     at: 2026-10-05
 ```
 
-- A feature inherits the marks of its surface and its zones. The strictest call wins: `off-limits`, then `stakeholder`, then `developer`. Anything not marked is the developer's.
+- A feature inherits the marks of its surface and its modules. The strictest call wins: `off-limits`, then `stakeholder`, then `developer`. Anything not marked is the developer's.
 - `decides: stakeholder` needs a `stakeholder`.
 - Three always-ask items are built in and can't be removed or redefined: `contradicts-decision`, `money`, `user-data`.
-- `map check <file>...` applies zone marks to files in the zone, and feature and surface marks to files under their `entry`. It answers `GO` (exit 0), `ASK` (exit 2) or `REFUSE` (exit 3), and names the zones, features, surfaces and flows of each file. `map hook` gives the same answer to Claude Code: on REFUSE it blocks the edit (`deny`); on ASK it lets the edit go on and tells the agent to record its calls as proposals (`additionalContext`, and a `systemMessage` for the developer).
+- `map check <file>...` applies module marks to files in the module, and feature and surface marks to files under their `entry`. It answers `GO` (exit 0), `ASK` (exit 2) or `REFUSE` (exit 3), and names the modules, features, surfaces and flows of each file. `map hook` gives the same answer to Claude Code: on REFUSE it blocks the edit (`deny`); on ASK it lets the edit go on and tells the agent to record its calls as proposals (`additionalContext`, and a `systemMessage` for the developer).
 
 ## tools.yaml
 
@@ -248,18 +248,29 @@ requirements:
 
 `map validate` reports errors (exit 1) and warnings (exit 0):
 
-- **Errors:** missing required fields, wrong enum values, unknown references (surface, zone, flow step, person, scope, subject, tool), duplicate ids, an id that does not match its file name, malformed YAML, drift (an `entry` that does not exist, or a zone glob that matches no file), invalid control records, and **any value in any map file that looks like a credential** (known token prefixes, private keys, JWTs, URLs with passwords, `password: …` assignments, long random-looking strings).
+- **Errors:** missing required fields, wrong enum values, unknown references (surface, module, flow step, person, scope, subject, tool), duplicate ids, an id that does not match its file name, malformed YAML, drift (an `entry` that does not exist, or a module glob that matches no file), invalid control records, and **any value in any map file that looks like a credential** (known token prefixes, private keys, JWTs, URLs with passwords, `password: …` assignments, long random-looking strings).
 - **Warnings:** unknown fields (with a hint for v3 fields such as `status` and `kind`), a surface with no `reach`, a description longer than 160 characters, no control recorded yet, a critical area with no owner, a critical area with no e2e tests, and STE sentence length (more than 25 words).
 
 Pointer and drift checks need the repo's file list. The CLI reads it with `git ls-files`, or walks the disk outside git. The web app has no file list and skips these checks.
 
 ## Proof bundle
 
-Every finished change carries a proof bundle in its pull request description, between `<!-- appmap:proof v1 -->` and `<!-- /appmap:proof -->`. `map proof <part>...` prints a template: summary, parts, zones, control, tests, preview, screenshots, what was not verified, and the commit. Screenshots are attached with `gh pr create --attach` or `gh pr comment --attach`. The developer approves with a GitHub review that names the commit, which records who approved which proof.
+Every finished change carries a proof bundle in its pull request description, between `<!-- appmap:proof v1 -->` and `<!-- /appmap:proof -->`. `map proof <part>...` prints a template: summary, parts, modules, control, tests, preview, screenshots, what was not verified, and the commit. Screenshots are attached with `gh pr create --attach` or `gh pr comment --attach`. The developer approves with a GitHub review that names the commit, which records who approved which proof.
 
 The template has two more blocks, also in the pull request description and never in the repo (spec 4d):
 - **Plain summary**, between `<!-- appmap:summary v1 -->` and `<!-- /appmap:summary -->`: what changed, for a person who does not read code, in English for now. The web app reads it from GitHub when it shows a page and stores nothing.
 - **Usage**, between `<!-- appmap:usage v1 -->` and `<!-- /appmap:usage -->`: a table with one row for each agent session: `| Session | Start | End | Tokens | Agent time | Step-ins |`. Times are `YYYY-MM-DDTHH:MMZ`, tokens a whole number or `unknown`, agent time in minutes (`42m`, `1h 5m`). Without the plugin, this is the only usage source (spec 5f).
+
+## Migrating from v4
+
+v5 renames the areas of the code from zones to modules (D-40). In v5, `.map/zones/` holds the areas of the app map, so a v4 map must move. `map validate` reports a v4 map with a pointer here. Until it moves, AppMap still reads it: the loader reads `zones/` as modules and `zone:<id>` as `module:<id>`, in memory, so old commits, base maps and pull requests stay readable.
+
+1. Move `.map/zones/` to `.map/modules/`.
+2. In each feature, rename `zones:` to `modules:`.
+3. In `control.yaml`, change each `subject: zone:<id>` to `module:<id>`.
+4. In each decision, change `scope: zone:<id>` to `module:<id>`. Do not change the question, the answer or the reasons: a decision is history.
+5. In map text (`what`, `reach`), say module for an area of the code.
+6. Set `schema_version: 5` in `appmap.yaml`. Run `map validate`, then `map agents --write` so the AGENTS.md block uses the new word.
 
 ## Migrating from v3
 
@@ -268,7 +279,7 @@ The template has two more blocks, also in the pull request description and never
 - `appmap.yaml`: `schema_version: 4`; remove `modes`; add `people`.
 - Features: remove `status` (`shipped`/`building` are present; delete `candidate`; `deprecated` becomes `deprecated: true`). Remove `depends_on`, `phases`, `linear_links`, `why`, `journey`. Add `reach` and `entry`.
 - Surfaces: remove `status`; delete `planned` surfaces.
-- Zones: remove `kind`; delete zones with no paths.
+- Modules: remove `kind`; delete modules with no paths.
 - `ownership.yaml`: removed. Put person ids in `owners`.
 - `criticality.yaml`: removed. Its marks have no person or date, so they are candidates for the first round of control, not records.
 - Decisions: questions with answers (see Decision). Keep an old decision only when a person and a date can be named.

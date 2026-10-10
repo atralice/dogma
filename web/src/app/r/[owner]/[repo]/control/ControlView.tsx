@@ -122,7 +122,7 @@ export default function ControlView({ owner, repo, control, actor, today, names,
           <PanelBody>
             <Text as="p" tone={control.e2e.gaps.length ? 'crit' : 'muted'} style={{ marginBottom: '8px' }}>
               {control.e2e.gaps.length === 0
-                ? 'Every critical part and zone has e2e tests.'
+                ? 'Every critical part and module has e2e tests.'
                 : `${control.e2e.gaps.length} critical ${control.e2e.gaps.length === 1 ? 'area has' : 'areas have'} no e2e tests: ${control.e2e.gaps.map((g) => g.title).join(', ')}.`}
             </Text>
             <TextLink as={Link} href={`${basePath}/control/e2e`}>Open E2E tests →</TextLink>

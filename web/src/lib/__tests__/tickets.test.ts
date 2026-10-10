@@ -16,13 +16,13 @@ const loadOwnMap = () => loadMap(disk, join(__dirname, '..', '..', '..', '..', '
 const ticket = (number: number, title: string, body = ''): Ticket => ({ number, title, body, url: `https://github.com/atralice/appmap/issues/${number}`, labels: [], author: 'atralice', assignees: [], milestone: null });
 const pick = (t: Ticket, important = false): PickedTicket => ({ ticket: t, context: { parts: [], decisions: {} }, important });
 
-test('tickets - parts come from ids, titles, kind:id and file paths, not from common zone words', async () => {
+test('tickets - parts come from ids, titles, kind:id and file paths, not from common module words', async () => {
   const map = await loadOwnMap();
   assert.deepEqual(ticketParts(map, ticket(1, 'Sign In fails on Safari')), ['feature:sign-in']);
   assert.deepEqual(ticketParts(map, ticket(2, 'Fix map-check output', 'See feature:agent-pack too.')), ['feature:agent-pack', 'feature:map-check']);
-  // "core" and "web" alone are words, not zones; a path in the zone counts.
+  // "core" and "web" alone are words, not modules; a path in the module counts.
   assert.deepEqual(ticketParts(map, ticket(3, 'Speed up the core of the web app')), []);
-  assert.deepEqual(ticketParts(map, ticket(4, 'Bug', 'It breaks in `packages/core/src/loader.ts`.')), ['zone:core']);
+  assert.deepEqual(ticketParts(map, ticket(4, 'Bug', 'It breaks in `packages/core/src/loader.ts`.')), ['module:core']);
   // `kind:id` is a whole word: feature:map-pack does not also name a feature `map`.
   const withMap = { ...map, features: [...map.features, { ...map.features[0], data: { ...map.features[0].data, id: 'map', title: 'Plain' } }] };
   assert.deepEqual(ticketParts(withMap, ticket(5, 'x', 'See feature:map-pack.')), ['feature:map-pack']);
@@ -93,10 +93,10 @@ test('tickets - several tickets stack in the given order, each pull request on t
 
 test('tickets - shared parts and decisions appear once, critical parts first; long bodies are cut', () => {
   const a = { ...pick(ticket(1, 'A', 'x'.repeat(5000))), context: { parts: [{ subject: 'feature:a', title: 'A', control: 'Not critical.', critical: false }], decisions: { u1: 'D-1 One: Yes' } } };
-  const b = { ...pick(ticket(2, 'B')), context: { parts: [{ subject: 'zone:core', title: 'Core', control: 'Critical.', critical: true }], decisions: { u1: 'D-1 One: Yes' } } };
+  const b = { ...pick(ticket(2, 'B')), context: { parts: [{ subject: 'module:core', title: 'Core', control: 'Critical.', critical: true }], decisions: { u1: 'D-1 One: Yes' } } };
   const prompt = buildTicketPrompt('o/r', [a, b]);
   assert.equal(prompt.split('D-1 One: Yes').length, 2);
-  assert.ok(prompt.indexOf('- zone:core') < prompt.indexOf('- feature:a'));
+  assert.ok(prompt.indexOf('- module:core') < prompt.indexOf('- feature:a'));
   assert.ok(prompt.includes('[Cut. Read the full ticket: https://github.com/atralice/appmap/issues/1]'));
 });
 

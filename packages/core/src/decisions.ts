@@ -164,7 +164,7 @@ export function decisionSessionPrompt(
     '- If an answer needs a code change, do not change the code. Open a ticket for it (a GitHub issue with `gh issue create`, unless I say the project uses another tracker): put the decision id and the answer in the title, and in the body the answer, what must change, how to check it, and a link to the decision file. Then add follow_up: <ticket URL> to the decision. Tell me the ticket.',
     '- If I want an option that is not in the list, say so: the question needs a new option first, so change the question in the file, then record the answer.',
     '',
-    `After the last question, run \`${cli} validate\` and fix every error. Then open a pull request with the answers, the follow-up tickets, and a proof bundle (\`${cli} proof zone:map-files\`).`
+    `After the last question, run \`${cli} validate\` and fix every error. Then open a pull request with the answers, the follow-up tickets, and a proof bundle (\`${cli} proof module:map-files\`).`
   );
   return lines.join('\n');
 }

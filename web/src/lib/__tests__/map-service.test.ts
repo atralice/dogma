@@ -17,7 +17,7 @@ function fakeRepo(sha: string) {
     if (path === '/repos/acme/app/git/ref/heads/main') return reply({ object: { sha } });
     if (path === `/repos/acme/app/git/trees/${sha}`) return reply({ tree: [{ path: '.map', type: 'tree', sha: 'm' }] });
     if (path === '/repos/acme/app/git/trees/m?recursive=1') return reply({ truncated: false, tree: [{ path: 'appmap.yaml', type: 'blob', sha: 'b1' }] });
-    if (path === '/repos/acme/app/git/blobs/b1') return reply({ content: Buffer.from('schema_version: 4\nname: app\n').toString('base64') });
+    if (path === '/repos/acme/app/git/blobs/b1') return reply({ content: Buffer.from('schema_version: 5\nname: app\n').toString('base64') });
     return new Response('{}', { status: 404 });
   }) as typeof fetch;
   return calls;

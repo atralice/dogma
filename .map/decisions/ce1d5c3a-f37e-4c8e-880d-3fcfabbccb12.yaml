@@ -15,7 +15,7 @@ question:
     outside-core: >-
       Keep flows out of core. The web app and the CLI read and check .map/flows/ themselves, and pack, check and
       decision scopes do not know flows.
-scope: zone:core
+scope: module:core
 proposed:
   value: core-flows
   by: claude

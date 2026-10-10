@@ -89,7 +89,7 @@ import {
   type Theme,
   Wordmark,
 } from '../src/index.js';
-import { apps, d6, editPrompt, features, ownersOf, packSegments, people, activity, pulse, pulseAxis, surfaces, trends, zones, type FeatureRow } from './data.js';
+import { apps, d6, editPrompt, features, ownersOf, packSegments, people, activity, pulse, pulseAxis, surfaces, trends, modules, type FeatureRow } from './data.js';
 
 const g = stylex.create({
   section: {
@@ -192,8 +192,8 @@ const antonio = people[0];
 const mapPack = features.find((f) => f.id === 'map-pack')!;
 const criticalFeatures = features.filter((f) => f.critical).length;
 const ownedParts = surfaces.filter((s) => s.owners.length > 0).length + features.filter((f) => f.owners.length > 0).length;
-const subjectCount = surfaces.length + features.length + zones.length;
-const unownedZones = zones.filter((z) => z.owners.length === 0).length;
+const subjectCount = surfaces.length + features.length + modules.length;
+const unownedModules = modules.filter((z) => z.owners.length === 0).length;
 /** Fewest owners on any critical feature. */
 const criticalOwnerCounts = features.filter((f) => f.critical).map((f) => f.owners.length);
 const busFactor = criticalOwnerCounts.length > 0 ? Math.min(...criticalOwnerCounts) : null;
@@ -210,7 +210,7 @@ const columns: Column<FeatureRow>[] = [
 
 const paletteSubjects = [
   ...features.map((f) => ({ value: `feature:${f.id}`, label: f.title, icon: '◆', meta: <SubjectId subject={`feature:${f.id}`} /> })),
-  ...zones.map((z) => ({ value: `zone:${z.id}`, label: z.id, icon: '▭', meta: `zone · ${z.paths[0]}` })),
+  ...modules.map((z) => ({ value: `module:${z.id}`, label: z.id, icon: '▭', meta: `module · ${z.paths[0]}` })),
 ];
 const paletteCommands = ['map pack', 'map pack feature:map-pack', 'map check web/src/lib/auth.ts', 'map validate'];
 
@@ -263,12 +263,12 @@ function MapDemo() {
     if (rows.length === 0) return fy(features.length) + surfaces.findIndex((s) => s.id === id) * 52;
     return (rows[0] + rows[rows.length - 1]) / 2;
   };
-  const zoneY = (id: string) => zy(zones.findIndex((z) => z.id === id));
+  const moduleY = (id: string) => zy(modules.findIndex((z) => z.id === id));
   const edges = features.flatMap((f, i) => {
     const hot = f.id === selected;
     return [
       { from: { x: SX + 190, y: surfaceY(f.surface) + H }, to: { x: FX, y: fy(i) + H }, hot },
-      ...f.zones.map((z) => ({ from: { x: FX + 210, y: fy(i) + H }, to: { x: ZX, y: zoneY(z) + H }, hot })),
+      ...f.modules.map((z) => ({ from: { x: FX + 210, y: fy(i) + H }, to: { x: ZX, y: moduleY(z) + H }, hot })),
     ];
   });
   return (
@@ -276,7 +276,7 @@ function MapDemo() {
     <MapCanvas width={W} height={HT} xstyle={g.framed}>
       <MapLane x={SX} y={4}>Surfaces · {surfaces.length}</MapLane>
       <MapLane x={FX} y={4}>Features · {features.length}</MapLane>
-      <MapLane x={ZX} y={4}>Zones · {zones.length}</MapLane>
+      <MapLane x={ZX} y={4}>Modules · {modules.length}</MapLane>
       <MapEdges edges={edges} width={W} height={HT} />
       {surfaces.map((s) => (
         <MapNode key={s.id} kind="surface" title={s.title} subject={`surface:${s.id}`} x={SX} y={surfaceY(s.id)} width={190} dimmed={s.id !== sel.surface} />
@@ -284,8 +284,8 @@ function MapDemo() {
       {features.map((f, i) => (
         <MapNode key={f.id} kind="feature" title={f.title} subject={`feature:${f.id}`} critical={f.critical} x={FX} y={fy(i)} width={210} selected={f.id === selected} dimmed={f.id !== selected} onSelect={() => setSelected(f.id)} />
       ))}
-      {zones.map((z, i) => (
-        <MapNode key={z.id} kind="zone" title={z.id} meta={z.paths[0]} critical={z.critical} x={ZX} y={zy(i)} width={150} dimmed={!sel.zones.includes(z.id)} />
+      {modules.map((z, i) => (
+        <MapNode key={z.id} kind="module" title={z.id} meta={z.paths[0]} critical={z.critical} x={ZX} y={zy(i)} width={150} dimmed={!sel.modules.includes(z.id)} />
       ))}
     </MapCanvas>
     </div>
@@ -422,7 +422,7 @@ function Gallery() {
             onChange={setTab}
             items={[
               { id: 'surface', label: 'by surface' },
-              { id: 'zone', label: 'by zone' },
+              { id: 'module', label: 'by module' },
               { id: 'owner', label: 'by owner', count: 1 },
               { id: 'decisions', label: 'Decisions', count: 3 },
             ]}
@@ -471,8 +471,8 @@ function Gallery() {
 
         <Section name="SubjectId · Tag · CritBadge">
           <SubjectId subject="feature:map-pack" />
-          <SubjectId subject="zone:map-files" href="#" />
-          <SubjectId subject="decision:zone-not-region" />
+          <SubjectId subject="module:map-files" href="#" />
+          <SubjectId subject="decision:module-not-region" />
           <SubjectId subject="global" />
           <Tag>cli</Tag>
           <Tag tone="accent">selected</Tag>
@@ -503,13 +503,13 @@ function Gallery() {
         <Section name="Readout · ReadoutStrip">
           <ReadoutStrip xstyle={g.full}>
             <Readout label="Features" value={features.length} unit={`across ${surfaces.length} surfaces`} description={`${criticalFeatures} marked critical`} segments={[{ value: criticalFeatures, tone: 'crit', label: `${criticalFeatures} critical` }, { value: features.length - criticalFeatures, label: `${features.length - criticalFeatures} other` }]} />
-            <Readout label="Owned" value={ownedParts} unit={`/ ${subjectCount}`} description={`${unownedZones} zones have no owner yet`} segments={[{ value: ownedParts, tone: 'confirmed' }, { value: subjectCount - ownedParts }]} />
+            <Readout label="Owned" value={ownedParts} unit={`/ ${subjectCount}`} description={`${unownedModules} modules have no owner yet`} segments={[{ value: ownedParts, tone: 'confirmed' }, { value: subjectCount - ownedParts }]} />
             <Readout label="Bus factor" value={busFactor ?? '—'} unit={busFactor === null ? undefined : 'min'} tone={busFactor !== null && busFactor <= 1 ? 'crit' : undefined} description={busFactor === null ? 'Nothing marked critical yet' : `${features.filter(atRisk).length} critical features have one owner or none`} segments={[{ value: 1, tone: busFactor !== null && busFactor <= 1 ? 'crit' : 'confirmed' }]} />
             <Readout label="Pack · median" value="2.1k" unit="tok" description="per feature · 8k budget" segments={[{ value: 21, tone: 'accent' }, { value: 79 }]} />
           </ReadoutStrip>
         </Section>
 
-        <Section name="ChangePulse · Sparkline" note="commits per zone · Sep 12–25, from git history">
+        <Section name="ChangePulse · Sparkline" note="commits per module · Sep 12–25, from git history">
           <ChangePulse rows={pulse} axis={pulseAxis} />
           <div {...stylex.props(g.stack)}>
             <PulseLegend />
@@ -531,7 +531,7 @@ function Gallery() {
             <PanelHeader
               title="Features"
               meta={features.length}
-              actions={<Tabs bare value={tab} onChange={setTab} items={[{ id: 'surface', label: 'by surface' }, { id: 'zone', label: 'by zone' }]} />}
+              actions={<Tabs bare value={tab} onChange={setTab} items={[{ id: 'surface', label: 'by surface' }, { id: 'module', label: 'by module' }]} />}
             />
             <div {...stylex.props(g.scrollX)}>
             <DataTable
@@ -564,7 +564,7 @@ function Gallery() {
                 actions={<><Button size="sm" variant="primary">Confirm</Button><Button size="sm">Reject</Button></>}
               />
               <DecisionGate title="Estimate tickets in predicted tokens, not points" status="open" flags={['money']} subject="global" byline="asked by claude-code · 2d" />
-              <DecisionGate title="“Zone” as the term for technical components" status="answered" subject="decision:zone-not-region" byline="answered by Antonio · Sep 21" />
+              <DecisionGate title="“Module” as the term for technical components" status="answered" subject="decision:module-not-region" byline="answered by Antonio · Sep 21" />
               <DecisionGate title="Flow as the primary product object" status="superseded" subject="decision:schema-v1-flow" byline="Sep 18" />
             </DecisionList>
           </Panel>
@@ -579,14 +579,14 @@ function Gallery() {
                 items={[
                   { term: 'surface', value: <SubjectId subject={`surface:${mapPack.surface}`} /> },
                   { term: 'reach', value: mapPack.reach },
-                  { term: 'zones', value: <>{mapPack.zones.map((z) => <Tag key={z}>{z}</Tag>)}</> },
+                  { term: 'modules', value: <>{mapPack.modules.map((z) => <Tag key={z}>{z}</Tag>)}</> },
                   { term: 'owners', value: <OwnerList people={ownersOf(mapPack.owners)} /> },
-                  { term: 'zone:core owners', value: <OwnerList people={ownersOf(zones.find((z) => z.id === 'core')!.owners)} /> },
+                  { term: 'module:core owners', value: <OwnerList people={ownersOf(modules.find((z) => z.id === 'core')!.owners)} /> },
                 ]}
               />
             </PanelBody>
           </Panel>
-          <CodeBlock prompt={null}>{'id: map-pack\nsurface: cli\ntitle: Map Pack\nreach: Run `map pack`, or `map pack <id>`.\nentry: [packages/core/src/packer.ts]\nzones: [cli, core]\nowners: [antonio]'}</CodeBlock>
+          <CodeBlock prompt={null}>{'id: map-pack\nsurface: cli\ntitle: Map Pack\nreach: Run `map pack`, or `map pack <id>`.\nentry: [packages/core/src/packer.ts]\nmodules: [cli, core]\nowners: [antonio]'}</CodeBlock>
         </Section>
 
         <Section name="List · Callout · Disclosure · TextLink" note="sidebar rows · warnings and errors · optional detail">
@@ -610,7 +610,7 @@ function Gallery() {
           </Panel>
           <div {...stylex.props(g.w380)}>
             <Callout tone="pending" title="Validation warnings">
-              <InlineCode>features/map-pack.yaml</InlineCode>: unknown zone <InlineCode>cli-core</InlineCode>
+              <InlineCode>features/map-pack.yaml</InlineCode>: unknown module <InlineCode>cli-core</InlineCode>
             </Callout>
             <Callout tone="crit" title="Configuration error" xstyle={g.stackGap}>
               GITHUB_APP_ID is not set.
@@ -664,7 +664,7 @@ function Gallery() {
           <Modal open={modal === 'inspect'} onClose={() => setModal(null)} size="lg">
             <ModalHeader>
               <ModalTitle>Map Pack</ModalTitle>
-              <ModalDescription>Prints a short slice of one part or zone for an agent. With no target, it lists all parts and zones.</ModalDescription>
+              <ModalDescription>Prints a short slice of one part or module for an agent. With no target, it lists all parts and modules.</ModalDescription>
             </ModalHeader>
             <ModalBody>
               <div {...stylex.props(g.twoCol)}>
@@ -674,7 +674,7 @@ function Gallery() {
                     { term: 'reach', value: mapPack.reach },
                     { term: 'control', value: <CriticalMark /> },
                     { term: 'owners', value: <OwnerList people={[antonio]} showRoles /> },
-                    { term: 'zones', value: <>{mapPack.zones.map((z) => <Tag key={z}>{z}</Tag>)}</> },
+                    { term: 'modules', value: <>{mapPack.modules.map((z) => <Tag key={z}>{z}</Tag>)}</> },
                   ]}
                 />
                 <PackBudget command="map pack feature:map-pack" budget={8000} segments={packSegments} />

@@ -8,7 +8,7 @@ question:
     node-or-feature: A step names a node or a feature. A node step counts for the feature that the node links to.
     nodes-only: A step names a node. Every flow is rewritten with nodes. A feature with no node cannot be a step.
     features-only: A step names a feature. The map draws the nodes of each feature.
-scope: zone:core
+scope: module:core
 proposed:
   value: node-or-feature
   by: claude

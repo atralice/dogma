@@ -11,7 +11,7 @@ critical:
     decides: stakeholder
     by: antonio
     at: 2026-10-03
-  - subject: zone:core
+  - subject: module:core
     decides: stakeholder
     by: antonio
     at: 2026-10-03

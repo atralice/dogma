@@ -1,4 +1,4 @@
-import type { AlwaysAskItem, AppMap, Decision, Feature, Flow, Person, Surface, Tool, Zone } from './types.js';
+import type { AlwaysAskItem, AppMap, Decision, Feature, Flow, Person, Surface, Tool, Module } from './types.js';
 import { SCHEMA_VERSION } from './types.js';
 import { alwaysAsk, controlFor, person, type EffectiveControl } from './control.js';
 import { featureFlows, featureScopes, flowFeatures, flowsOf } from './flows.js';
@@ -21,7 +21,7 @@ interface PackBase {
   tools: Tool[];
   proof: ProofPlan;
   decisions: Decision[];
-  /** E2E tests the map points to for this part or zone. */
+  /** E2E tests the map points to for this part or module. */
   coverage: Coverage;
 }
 
@@ -29,7 +29,7 @@ export interface FeaturePack extends PackBase {
   type: 'feature';
   feature: Feature;
   surface: Surface | undefined;
-  zones: Zone[];
+  modules: Module[];
   /** The present flows the feature is a step of, with its place. */
   flows: Array<{ id: string; title: string; step: number; steps: number; optional: boolean }>;
   owners: Person[];
@@ -50,22 +50,22 @@ export interface SurfacePack extends PackBase {
   owners: Person[];
 }
 
-export interface ZonePack extends PackBase {
-  type: 'zone';
-  zone: Zone;
+export interface ModulePack extends PackBase {
+  type: 'module';
+  module: Module;
   features: Feature[];
   owners: Person[];
 }
 
-export type Pack = FeaturePack | SurfacePack | ZonePack | FlowPack;
+export type Pack = FeaturePack | SurfacePack | ModulePack | FlowPack;
 
 export interface MapIndex {
   type: 'index';
   schema_version: number;
   name: string;
   description?: string;
-  surfaces: Array<{ surface: Surface; critical: boolean; features: Array<{ feature: Feature; critical: boolean; viaZones: string[] }> }>;
-  zones: Array<{ zone: Zone; critical: boolean }>;
+  surfaces: Array<{ surface: Surface; critical: boolean; features: Array<{ feature: Feature; critical: boolean; viaModules: string[] }> }>;
+  modules: Array<{ module: Module; critical: boolean }>;
   /** Present flows, by title, with their present steps. */
   flows: Array<{ flow: Flow; critical: boolean; steps: string[] }>;
   alwaysAsk: AlwaysAskItem[];
@@ -113,15 +113,15 @@ function base(map: AppMap, subject: string, related: ReadonlySet<string>): PackB
   };
 }
 
-/** `feature:x`, `surface:x`, `zone:x`, `flow:x`, or a bare id resolved as feature, then surface, then zone, then flow. */
+/** `feature:x`, `surface:x`, `module:x`, `flow:x`, or a bare id resolved as feature, then surface, then module, then flow. */
 export function resolveSubject(map: AppMap, input: string): string | null {
   const has = (kind: string, id: string) =>
-    (kind === 'feature' ? map.features : kind === 'surface' ? map.surfaces : kind === 'zone' ? map.zones : kind === 'flow' ? map.flows : []).some(
+    (kind === 'feature' ? map.features : kind === 'surface' ? map.surfaces : kind === 'module' ? map.modules : kind === 'flow' ? map.flows : []).some(
       i => i.data.id === id
     );
   const i = input.indexOf(':');
   if (i !== -1) return has(input.slice(0, i), input.slice(i + 1)) ? input : null;
-  const kind = ['feature', 'surface', 'zone', 'flow'].find(k => has(k, input));
+  const kind = ['feature', 'surface', 'module', 'flow'].find(k => has(k, input));
   return kind ? `${kind}:${input}` : null;
 }
 
@@ -133,7 +133,7 @@ export function pack(map: AppMap, target: string): Pack {
   }
 
   const subject = resolveSubject(map, target);
-  if (!subject) throw new Error(`Not found: ${target}. Run \`map pack\` with no target to list parts and zones.`);
+  if (!subject) throw new Error(`Not found: ${target}. Run \`map pack\` with no target to list parts and modules.`);
   const [kind, id] = subject.split(':', 2);
 
   if (kind === 'feature') {
@@ -144,7 +144,7 @@ export function pack(map: AppMap, target: string): Pack {
       ...base(map, subject, featureScopes(map, feature)),
       feature,
       surface: map.surfaces.find(s => s.data.id === feature.surface)?.data,
-      zones: map.zones.map(z => z.data).filter(z => feature.zones?.includes(z.id)),
+      modules: map.modules.map(z => z.data).filter(z => feature.modules?.includes(z.id)),
       flows,
       owners: people(map, feature.owners),
     };
@@ -161,13 +161,13 @@ export function pack(map: AppMap, target: string): Pack {
     const related = new Set([subject, ...features.map(f => `feature:${f.id}`)]);
     return { type: 'surface', ...base(map, subject, related), surface, features, owners: people(map, surface.owners) };
   }
-  const zone = map.zones.find(z => z.data.id === id)!.data;
-  const features = map.features.map(f => f.data).filter(f => f.zones?.includes(id) && !f.deprecated);
+  const module = map.modules.find(z => z.data.id === id)!.data;
+  const features = map.features.map(f => f.data).filter(f => f.modules?.includes(id) && !f.deprecated);
   const related = new Set([subject, ...features.map(f => `feature:${f.id}`)]);
-  return { type: 'zone', ...base(map, subject, related), zone, features, owners: people(map, zone.owners) };
+  return { type: 'module', ...base(map, subject, related), module, features, owners: people(map, module.owners) };
 }
 
-/** Every present part and zone, one line each, so an agent can find the right part from product words. */
+/** Every present part and module, one line each, so an agent can find the right part from product words. */
 export function index(map: AppMap): MapIndex {
   const critical = (subject: string) => controlFor(map, subject).critical;
   const features = map.features.map(f => f.data).filter(f => !f.deprecated);
@@ -186,12 +186,12 @@ export function index(map: AppMap): MapIndex {
         critical: critical(`surface:${surface.id}`),
         features: features.filter(f => f.surface === surface.id).map(feature => {
           const marks = controlFor(map, `feature:${feature.id}`).marks;
-          // Critical only through shared zones: say which, so "kept" and "touches a kept zone" read differently.
-          const viaZones = marks.length && marks.every(m => m.subject.startsWith('zone:')) ? marks.map(m => m.subject.slice(5)) : [];
-          return { feature, critical: marks.length > 0, viaZones };
+          // Critical only through shared modules: say which, so "kept" and "touches a kept module" read differently.
+          const viaModules = marks.length && marks.every(m => m.subject.startsWith('module:')) ? marks.map(m => m.subject.slice('module:'.length)) : [];
+          return { feature, critical: marks.length > 0, viaModules };
         }),
       })),
-    zones: map.zones.map(z => ({ zone: z.data, critical: critical(`zone:${z.data.id}`) })),
+    modules: map.modules.map(z => ({ module: z.data, critical: critical(`module:${z.data.id}`) })),
     flows: flowsOf(map).map(flow => ({ flow, critical: critical(`flow:${flow.id}`), steps: flowFeatures(map, flow).map(s => s.feature.id) })),
     alwaysAsk: alwaysAsk(map),
     missingTools: (map.tools.tools ?? []).filter(t => t.status !== 'granted'),

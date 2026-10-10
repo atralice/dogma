@@ -10,8 +10,8 @@ export interface DiffItem {
 /** What a branch's map changes, compared with the default branch's map. Both come live from git, never from `.map/`. */
 export interface MapDiff {
   features: { added: DiffItem[]; changed: DiffItem[]; deprecated: DiffItem[]; removed: DiffItem[] };
-  /** Zones added, changed or removed, and the zones of features added, changed or deprecated. */
-  zonesTouched: DiffItem[];
+  /** Modules added, changed or removed, and the modules of features added, changed or deprecated. */
+  modulesTouched: DiffItem[];
   /** Decisions the branch adds or changes that still have no answer. */
   pendingDecisions: Array<{ uid: string; id: string; title: string; assignee?: string }>;
 }
@@ -24,7 +24,7 @@ const byId = <T>(files: Array<{ data: T }>, key: (d: T) => string) => new Map(fi
 
 export function diffMaps(base: AppMap, head: AppMap): MapDiff {
   const features: MapDiff['features'] = { added: [], changed: [], deprecated: [], removed: [] };
-  const zonesTouched = new Set<string>();
+  const modulesTouched = new Set<string>();
   const baseFeatures = byId(base.features, f => f.id);
   const headFeatures = byId(head.features, f => f.id);
   for (const [id, f] of headFeatures) {
@@ -34,16 +34,16 @@ export function diffMaps(base: AppMap, head: AppMap): MapDiff {
     else if (f.deprecated && !old.deprecated) features.deprecated.push(item);
     else if (canonical(f) !== canonical(old)) features.changed.push(item);
     else continue;
-    for (const z of [...(f.zones ?? []), ...(old?.zones ?? [])]) zonesTouched.add(z);
+    for (const z of [...(f.modules ?? []), ...(old?.modules ?? [])]) modulesTouched.add(z);
   }
   for (const [id, f] of baseFeatures) if (!headFeatures.has(id)) features.removed.push({ id, title: f.title });
 
-  const baseZones = byId(base.zones, z => z.id);
-  const headZones = byId(head.zones, z => z.id);
-  for (const id of new Set([...baseZones.keys(), ...headZones.keys()])) {
-    if (canonical(baseZones.get(id)) !== canonical(headZones.get(id))) zonesTouched.add(id);
+  const baseModules = byId(base.modules, z => z.id);
+  const headModules = byId(head.modules, z => z.id);
+  for (const id of new Set([...baseModules.keys(), ...headModules.keys()])) {
+    if (canonical(baseModules.get(id)) !== canonical(headModules.get(id))) modulesTouched.add(id);
   }
-  const zoneTitle = (id: string) => headZones.get(id)?.title ?? baseZones.get(id)?.title ?? id;
+  const moduleTitle = (id: string) => headModules.get(id)?.title ?? baseModules.get(id)?.title ?? id;
 
   const baseDecisions = byId(base.decisions, d => d.uid);
   const touched = new Set(head.decisions.filter(d => canonical(d.data) !== canonical(baseDecisions.get(d.data.uid))).map(d => d.data.uid));
@@ -53,7 +53,7 @@ export function diffMaps(base: AppMap, head: AppMap): MapDiff {
 
   return {
     features,
-    zonesTouched: [...zonesTouched].sort().map(id => ({ id, title: zoneTitle(id) })),
+    modulesTouched: [...modulesTouched].sort().map(id => ({ id, title: moduleTitle(id) })),
     pendingDecisions,
   };
 }

@@ -103,7 +103,7 @@ export function buildEditPrompt(repo: string, edits: readonly MapEdit[], actor: 
   }
   lines.push(
     'Change only these things. Keep the meaning of the new text, and rewrite it in ASD-STE100 Simplified Technical English if it needs it.',
-    'Run `map validate` and fix every error. Then open a pull request with a proof bundle: run `map proof zone:map-files` and fill it in.'
+    'Run `map validate` and fix every error. Then open a pull request with a proof bundle: run `map proof module:map-files` and fill it in.'
   );
   return lines.join('\n');
 }

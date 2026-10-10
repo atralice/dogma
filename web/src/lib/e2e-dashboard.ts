@@ -1,18 +1,18 @@
 import type { AppMap } from '@appmap/core';
 import { controlFor, controlLine, coverageFor, flowsOf, index, isGap } from '@appmap/core';
-import { buildFeatureView, buildSurfaceView, buildZoneView, e2eSummary, e2eView, type ControlSummary, type E2ESummary, type E2EView } from './glance';
+import { buildFeatureView, buildSurfaceView, buildModuleView, e2eSummary, e2eView, type ControlSummary, type E2ESummary, type E2EView } from './glance';
 import { buildE2EPrompt, listedTests } from './e2e-prompt';
 import { buildFlowView } from './flows';
 
 // View models for the E2E tests tab under Control (where the map points to e2e tests, and the gaps),
-// and for the E2E tests tab of each feature, surface, zone and flow.
+// and for the E2E tests tab of each feature, surface, module and flow.
 // AppMap reads no test results. It shows only what features and flows list in `tests`. A flow's tests check
 // each feature in the flow (D-25).
 
 export interface E2ECoverageRow {
   id: string;
   title: string;
-  /** Present features of the surface, zone or flow. */
+  /** Present features of the surface, module or flow. */
   features: number;
   /** How many of them have e2e tests, their own or a flow's. */
   covered: number;
@@ -27,11 +27,11 @@ export interface E2EFeatureRow {
   title: string;
   surfaceId: string;
   surfaceTitle: string;
-  zones: string[];
+  modules: string[];
   /** Critical through its own mark or its surface's. */
   critical: boolean;
-  /** Critical only through these shared zones. Not a gap of its own. */
-  viaZones: string[];
+  /** Critical only through these shared modules. Not a gap of its own. */
+  viaModules: string[];
   /** Its own e2e tests and those of the flows it is a step of. */
   tests: string[];
   /** Its own critical mark and no e2e tests: the same rule as `map validate` and the gap list. */
@@ -40,7 +40,7 @@ export interface E2EFeatureRow {
 
 export interface E2EDashboard extends E2ESummary {
   surfaces: E2ECoverageRow[];
-  zones: E2ECoverageRow[];
+  modules: E2ECoverageRow[];
   /** Present flows. */
   flows: E2ECoverageRow[];
   /** Each test file, the features it checks, and the flows that list it. */
@@ -54,9 +54,9 @@ export interface E2EDashboard extends E2ESummary {
 type Ref = { id: string; title: string };
 export type TestFile = { file: string; features: Ref[]; flows: Ref[] };
 
-/** The E2E tests tab of a feature, a surface, a zone or a flow. */
+/** The E2E tests tab of a feature, a surface, a module or a flow. */
 export interface E2ETabView {
-  kind: 'feature' | 'surface' | 'zone' | 'flow';
+  kind: 'feature' | 'surface' | 'module' | 'flow';
   id: string;
   title: string;
   /** Features: their surface, for the breadcrumb. */
@@ -65,7 +65,7 @@ export interface E2ETabView {
   e2e: E2EView;
   /** Each test file, with the features it checks (for a feature, the other features only) and the flows that list it. */
   tests: Array<{ file: string; checks: Ref[]; flows: Ref[] }>;
-  /** Surfaces and zones: their present features, in dashboard order. Flows: their steps, in order. Empty for a feature. */
+  /** Surfaces and modules: their present features, in dashboard order. Flows: their steps, in order. Empty for a feature. */
   features: E2EFeatureRow[];
   /** The "Add e2e tests" agent prompt. */
   prompt: string;
@@ -76,14 +76,14 @@ const marked = (map: AppMap, subject: string) => (map.control.critical ?? []).so
 /** Present features: gaps first, then the rest with no e2e tests, then covered ones; by title. */
 function featureRows(map: AppMap): E2EFeatureRow[] {
   const rows: E2EFeatureRow[] = index(map).surfaces.flatMap(({ surface, features }) =>
-    features.map(({ feature, critical, viaZones }) => ({
+    features.map(({ feature, critical, viaModules }) => ({
       id: feature.id,
       title: feature.title,
       surfaceId: surface.id,
       surfaceTitle: surface.title,
-      zones: feature.zones ?? [],
-      critical: critical && viaZones.length === 0,
-      viaZones,
+      modules: feature.modules ?? [],
+      critical: critical && viaModules.length === 0,
+      viaModules,
       tests: coverageFor(map, `feature:${feature.id}`).tests,
       gap: isGap(map, `feature:${feature.id}`),
     }))
@@ -104,7 +104,7 @@ function testFiles(map: AppMap, rows: readonly E2EFeatureRow[]): TestFile[] {
 
 export function buildE2EDashboard(map: AppMap): E2EDashboard {
   const idx = index(map);
-  const row = (kind: 'surface' | 'zone' | 'flow', id: string, title: string): E2ECoverageRow => {
+  const row = (kind: 'surface' | 'module' | 'flow', id: string, title: string): E2ECoverageRow => {
     const c = coverageFor(map, `${kind}:${id}`);
     return { id, title, features: c.features, covered: c.covered, critical: marked(map, `${kind}:${id}`) };
   };
@@ -117,7 +117,7 @@ export function buildE2EDashboard(map: AppMap): E2EDashboard {
     ...summary,
     gapPrompts: Object.fromEntries(summary.gaps.map(g => [g.subject, buildE2EPrompt(map, g.subject)!])),
     surfaces: idx.surfaces.map(s => row('surface', s.surface.id, s.surface.title)),
-    zones: idx.zones.map(z => row('zone', z.zone.id, z.zone.title)),
+    modules: idx.modules.map(z => row('module', z.module.id, z.module.title)),
     flows: flowsOf(map).map(f => ({ ...row('flow', f.id, f.title), flowTests: listedTests(f) })),
     tests: files,
     featureRows: features,
@@ -131,7 +131,7 @@ export function buildE2ETabView(map: AppMap, subject: string): E2ETabView | null
   const item =
     kind === 'feature' ? buildFeatureView(map, id)
     : kind === 'surface' ? buildSurfaceView(map, id)
-    : kind === 'zone' ? buildZoneView(map, id)
+    : kind === 'module' ? buildModuleView(map, id)
     : kind === 'flow' ? buildFlowView(map, id)
     : null;
   if (!item) return null;
@@ -139,8 +139,8 @@ export function buildE2ETabView(map: AppMap, subject: string): E2ETabView | null
   const rows = featureRows(map);
   const own =
     kind === 'flow' ? (item as { steps: Array<{ id: string }> }).steps.flatMap(s => rows.filter(f => f.id === s.id))
-    : rows.filter(f => (kind === 'feature' ? f.id === id : kind === 'surface' ? f.surfaceId === id : f.zones.includes(id)));
-  // A feature's files can also check features elsewhere; a surface, zone or flow shows the features inside it.
+    : rows.filter(f => (kind === 'feature' ? f.id === id : kind === 'surface' ? f.surfaceId === id : f.modules.includes(id)));
+  // A feature's files can also check features elsewhere; a surface, module or flow shows the features inside it.
   const files = testFiles(map, kind === 'feature' ? rows : own).filter(t => own.some(f => f.tests.includes(t.file)));
   return {
     kind: kind as E2ETabView['kind'],
