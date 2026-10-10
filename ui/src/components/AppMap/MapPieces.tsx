@@ -92,8 +92,10 @@ const s = stylex.create({
   frameLabelSelected: { color: colors.accent },
   frameLive: { pointerEvents: 'auto', cursor: 'grab' },
   frameNote: { position: 'absolute', left: 16, right: 16, top: 38, color: colors.inkMuted },
+  // Over the lines of the map: an arc that bows over a frame must not cover its close button.
   frameClose: {
     position: 'absolute',
+    zIndex: 4,
     right: 8,
     top: -11,
     width: 22,

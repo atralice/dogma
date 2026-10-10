@@ -11,10 +11,10 @@
   {
     "slug": "states",
     "title": "A screen and its states",
-    "note": "A screen with states is a deck with a count. A double-click shows its inside on top: the screen, its states and the actions between them. The state you pick there is what the card stands for on the map, with its arcs.",
+    "note": "A screen with states is a deck with a count. A double-click opens it in place: the screen, its states and the action between them, with their arcs. The state selected when you close it is what the card stands for on the map, with its arcs.",
     "tryIt": [
-      "Double-click Sign up, and pick Email already in use: the card shows it, and its arc to Log in.",
-      "Double-click again and pick Sign up to go back."
+      "Double-click Sign up, select Email already in use, and close the stack: the card shows that state and its arc to Log in.",
+      "Open it again, select Sign up, and close: the card is the screen again."
     ]
   },
   {

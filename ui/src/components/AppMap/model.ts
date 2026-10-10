@@ -228,7 +228,7 @@ export function drawnArcs(view: AppMapView, layers: MapLayers, open: ReadonlySet
   for (const n of view.nodes) if (n.states.length) for (const id of [n.id, ...n.states]) stackOf.set(id, n.id);
   const onFace = (id: string) => {
     const st = stackOf.get(id);
-    return !st || (faces[st] ?? st) === id;
+    return !st || open.has(st) || (faces[st] ?? st) === id;
   };
   const placed = new Set(view.nodes.filter(n => n.box || (n.screen && open.has(n.screen))).map(n => n.id));
   const hidden = hiddenNodes(view, layers);
@@ -340,7 +340,7 @@ export function openStack(view: AppMapView, screen: string, box: Box, hidden: Re
     boxes[id] = { x, y: box.y + i * ROW, w: CARD_W, h: CARD_H, shape: 'card' };
   });
   const rows = Math.max(1, n.states.length);
-  return { boxes, frame: { id: `stack:${screen}`, label: `${n0.title} · ${n0.states.length + 1} states`, x: box.x - 24, y: box.y - 34, w: x - box.x + CARD_W + 48, h: (rows - 1) * ROW + CARD_H + LABEL_H + 58 } };
+  return { boxes, frame: { id: `stack:${screen}`, label: `${n0.title} · ${n0.states.length + 1} states · select one, then close: the card shows it`, x: box.x - 24, y: box.y - 34, w: x - box.x + CARD_W + 48, h: (rows - 1) * ROW + CARD_H + LABEL_H + 58 } };
 }
 
 /** The draw id of a node while some stacks are open: a state in an open stack is drawn by itself. */

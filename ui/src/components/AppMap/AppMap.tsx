@@ -16,7 +16,6 @@ import { ArcLabel, MapArcs, arcWidth, pointAlong, type MapArc } from './MapArcs.
 import { LayersControl, MapButton, MapControlBar, MapMenu, ViewSelector, ZoomSteps } from './MapControls.js';
 import { ActionDot, MapFrame, MapPointer, TechBox } from './MapPieces.js';
 import { useTween } from './useTween.js';
-import { StackInside } from './StackInside.js';
 import {
   CARD_W,
   DEFAULT_MAP_LAYERS,
@@ -30,6 +29,7 @@ import {
   hiddenNodes,
   lanternLight,
   openAction,
+  openStack,
   pullBoxes,
   techBox,
   techLayout,
@@ -277,11 +277,10 @@ export function AppMap({
   const pointer = trail[trail.length - 1];
   const flowId = mode.startsWith('flow:') ? mode.slice(5) : null;
   const step = flowId ? 2 : stepOf(t.scale);
-  // Open actions. A stack does not open in the map: its inside shows on top (`inside`), and the state picked there is
-  // the face of its card (`faces`): the card shows that state and its arcs.
+  // Open stacks and actions. A stack opens in place; the state selected when it closes is the face of its card
+  // (`faces`): closed, the card shows that state and its arcs.
   const open = openSet;
   const [faces, setFaces] = useState<Record<string, string>>({});
-  const [inside, setInside] = useState<string | null>(null);
   // Positions: the map's own, or a flow drawn as a line; then the states of open stacks; then pull, in the lantern.
   const line = useMemo(() => (flowId ? flowLayout(view, flowId) : null), [view, flowId]);
   // The node that draws an id. In a flow, a state that is a step has its own place on the line.
@@ -323,11 +322,40 @@ export function AppMap({
       const from = Math.min(...under.map(([, b]) => b.x));
       shiftFrom(from, region.x + region.w + 56 - from, keep);
     };
-    for (const id of [...open].sort((p, q) => (boxes.get(p)?.x ?? 0) - (boxes.get(q)?.x ?? 0))) {
+    // Stacks first, so an action inside a stack opens there; then left to right.
+    const stackFirst = (id: string) => (byId.get(id)?.states.length ? 0 : 1);
+    for (const id of [...open].sort((p, q) => stackFirst(p) - stackFirst(q) || (boxes.get(p)?.x ?? 0) - (boxes.get(q)?.x ?? 0))) {
       const n = byId.get(id);
       const b = boxes.get(id);
       if (!n || !b || hidden.has(id)) continue;
-      if (n.kind === 'action' && b.shape === 'dot') {
+      if (n.states.length && b.shape === 'card') {
+        // The actions between the screen and its own states are inside the stack, level with the screen; an open
+        // one takes its room there.
+        const inner = [...new Set(view.arcs.filter((a) => a.from === id).map((a) => a.to))].filter(
+          (x) => byId.get(x)?.kind === 'action' && view.arcs.some((a) => a.from === x && byId.get(a.to)?.screen === id),
+        );
+        let after = -Infinity;
+        for (const x of inner) {
+          const db = boxes.get(x);
+          if (!db) continue;
+          owner.set(x, id);
+          const at = { ...db, x: b.x + b.w + 150, y: b.y + b.h / 2 };
+          if (open.has(x) && db.shape === 'dot') {
+            const g = openAction(view, x, at);
+            boxes.set(x, g.box);
+            frames.push(g.frame);
+            for (const it of g.items) items.push({ ...it, owner: x });
+            after = Math.max(after, g.box.x + g.box.w + 64);
+          } else if (db.shape === 'dot') boxes.set(x, at);
+        }
+        const st = openStack(view, id, b, hidden, after);
+        for (const [sid, sb] of Object.entries(st.boxes)) {
+          boxes.set(sid, sb);
+          owner.set(sid, id);
+        }
+        frames.push(st.frame);
+        makeRoom({ ...st.frame, shape: 'card' }, new Set([id, ...inner, ...Object.keys(st.boxes)]));
+      } else if (n.kind === 'action' && b.shape === 'dot' && !owner.has(id)) {
         const g = openAction(view, id, b);
         boxes.set(id, g.box);
         frames.push(g.frame);
@@ -361,7 +389,7 @@ export function AppMap({
   const placedBox = useCallback((id: string) => placement.boxes.get(id), [placement]);
 
   const arcs = useMemo<AppMapGraphArc[]>(() => {
-    if (!flowId) return drawnArcs(view, layers, open, faces);
+    if (!flowId) return drawnArcs(view, layers, open, Object.fromEntries(Object.entries(faces).filter(([k]) => !open.has(k))));
     const flow = view.flows.find((f) => f.id === flowId)!;
     const ids = new Set(flow.segments.flatMap((s) => s.arcs ?? []));
     return view.arcs.filter((a) => ids.has(a.id));
@@ -605,6 +633,12 @@ export function AppMap({
     setSelection({ kind: 'node', id: prev });
   };
   const toggleOpen = (id: string) => {
+    // Closing a stack: the state selected in it is what its card stands for now; the screen itself resets it.
+    const n = byId.get(id);
+    if (n?.states.length && open.has(id) && selection.kind === 'node' && (selection.id === id || n.states.includes(selection.id))) {
+      setFaces((f) => ({ ...f, [id]: selection.id }));
+      setSelection({ kind: 'node', id });
+    }
     setOpen((o) => {
       const next = new Set(o);
       if (next.has(id)) next.delete(id);
@@ -613,11 +647,10 @@ export function AppMap({
     });
   };
   /** Double-click: a dot or a stack opens in place; a place with no group opens its details. */
-  const openNode = (n: PlacedNode) => (n.kind === 'action' ? toggleOpen(n.id) : n.states.length ? setInside(n.id) : setDetails({ kind: 'node', id: n.id }));
+  const openNode = (n: PlacedNode) => (n.kind === 'action' || n.states.length ? toggleOpen(n.id) : setDetails({ kind: 'node', id: n.id }));
   /** Pick a state of a stack: its card shows it, with its arcs, and it is selected. */
   const pickFace = (screen: string, state: string) => {
     setFaces((f) => ({ ...f, [screen]: state }));
-    setInside(null);
     choose(screen);
   };
   const locked = (a: AppMapGraphArc) => a.lock.length > 0 && !a.lock.includes(role);
@@ -669,7 +702,8 @@ export function AppMap({
     if (showName) named.push({ arc: a, at: nameAt(a, points, from, to), lit, text: a.name!, points });
   }
   // Back: a dotted arc from where the person is to where they came from.
-  const backFrom = trail.length > 1 && !line ? boxOf(d(pointer)) : undefined;
+  // No Back when both ends are the same card: a state you walked to inside a stack that is closed now.
+  const backFrom = trail.length > 1 && !line && d(pointer) !== d(trail[trail.length - 2]) ? boxOf(d(pointer)) : undefined;
   const backTo = trail.length > 1 && !line ? boxOf(d(trail[trail.length - 2])) : undefined;
   const backPoints = backFrom && backTo ? arcPoints(backFrom, backTo, 2) : null;
   if (backPoints)
@@ -851,11 +885,21 @@ export function AppMap({
         >
           {!line &&
             step >= 2 &&
-            view.bands.map((b) => (
-              <Text key={b.surface} variant="label" as="span" xstyle={s.at(PAD, b.y - 40)}>
-                {b.title}
-              </Text>
-            ))}
+            view.bands.map((b) => {
+              // The name of a surface sits over its places where they are now: it follows what opens and what moves.
+              const own = view.nodes
+                .filter((n) => n.box && n.box.y >= b.y - 1 && n.box.y <= b.y + b.height + 1 && !hidden.has(n.id))
+                .flatMap((n) => [boxOf(n.id), ...placement.frames.filter((f) => placement.owner.get(f.id) === n.id).map((f) => boxOf(f.id))])
+                .filter((x): x is Box => !!x)
+                .map((x) => (x.shape === 'dot' ? { ...x, x: x.x - 8, y: x.y - 8 } : x));
+              const x0 = own.length ? Math.min(...own.map((x) => x.x)) : PAD;
+              const y0 = own.length ? Math.min(...own.map((x) => x.y)) : b.y;
+              return (
+                <Text key={b.surface} variant="label" as="span" xstyle={s.at(x0, y0 - 40)}>
+                  {b.title}
+                </Text>
+              );
+            })}
           {!line &&
             step <= 1 &&
             view.bands.map((b) => (
@@ -960,7 +1004,7 @@ export function AppMap({
                     );
                   }
                   // A stack card stands for the state picked inside it: its name, and its arcs.
-                  const face = faces[n.id] && faces[n.id] !== n.id ? byId.get(faces[n.id]) : undefined;
+                  const face = !open.has(n.id) && faces[n.id] && faces[n.id] !== n.id ? byId.get(faces[n.id]) : undefined;
                   return (
                     <AppMapNode
                       key={n.id}
@@ -975,7 +1019,7 @@ export function AppMap({
                       lit={lit}
                       selected={selected}
                       door={door ? { locked: door.lock.length > 0, main: door.main, singleUse: door.singleUse, clock: !!door.schedule } : null}
-                      stack={n.states.length ? n.states.length + 1 : undefined}
+                      stack={n.states.length && !open.has(n.id) ? n.states.length + 1 : undefined}
                       pointer={n.id === d(pointer) && !line ? <MapPointer role={roleTitle} /> : undefined}
                       label={label}
                       data-node={n.id}
@@ -1072,10 +1116,6 @@ export function AppMap({
       <p aria-live="polite" {...stylex.props(shared.visuallyHidden)}>
         {light ? `${light.nodes.size} places lit. You are on ${nodeTitle(pointer)}.` : mode === 'whole' ? 'The whole map is lit.' : `Flow ${flowId}.`}
       </p>
-
-      {inside && byId.get(inside) && (
-        <StackInside view={view} screen={inside} face={faces[inside] ?? inside} onPick={(st) => pickFace(inside, st)} onClose={() => setInside(null)} />
-      )}
 
       <Details view={view} hrefs={hrefs} target={details} onClose={() => setDetails(null)} role={role} />
 

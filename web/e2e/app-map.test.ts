@@ -100,16 +100,17 @@ test('Map: the pointer walks a move arc, the trail keeps the path, and Back goes
   assert.equal(await trail.count(), 0, 'one place left: no trail');
 });
 
-test('Map: a double-click shows the inside of a stack on top, and the state picked there is the card on the map; an action opens in place', async () => {
+test('Map: a double-click opens a stack in place; the state selected when it closes is what its card stands for; an action opens in place', async () => {
   await open('map/?node=sign-in');
+  assert.equal(await node('sign-in.invite').count(), 0, 'the stack is closed');
   await page.getByRole('button', { name: /^Screen Sign in/ }).dblclick();
-  const inside = page.getByRole('dialog', { name: 'Inside Sign in' });
-  await inside.waitFor();
-  assert.ok(await inside.getByText('Sign in · 5 states').isVisible());
+  await node('sign-in.invite').waitFor();
+  assert.ok(await page.getByText(/Sign in · 5 states/).isVisible());
   await shot('app-map-6-stack');
-  await inside.getByRole('button', { name: /^State The developer invited you/ }).click();
-  assert.equal(await inside.count(), 0, 'picking a state closes the inside');
-  assert.match(await node('sign-in').innerText(), /state · The developer invited you/, 'the card shows the state it stands for');
+  await page.getByRole('button', { name: /^State The developer invited you/ }).click();
+  await page.locator('[data-frame="group"][data-drag="sign-in"] > button[aria-label="Close"]').click();
+  assert.equal(await node('sign-in.invite').count(), 0, 'closed again');
+  assert.match(await node('sign-in').innerText(), /state · The developer invited you/, 'the card shows the state selected in it');
   assert.ok(await page.getByRole('button', { name: /^Accept the invitation and sign in: from Sign in/ }).count(), 'with the arcs of that state');
 
   await open('map/?node=decisions');
