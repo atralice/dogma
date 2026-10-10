@@ -1,4 +1,4 @@
-import { BAND_GAP, CARD_H, CARD_W, COL, DOT_AT, DOT_GAP, LABEL_H, PAD, ROW, type AppMapGraphArc, type AppMapGraphNode, type AppMapTechSide, type AppMapView, type FlowLineView, type NodeDetails, type PlacedNode, type SurfaceBand, type ViewSource, type ZoneFrame } from './model.js';
+import { BAND_GAP, CARD_H, CARD_W, COL, DOT_AT, DOT_GAP, LABEL_H, PAD, ROW, nameWidth, type AppMapGraphArc, type AppMapGraphNode, type AppMapTechSide, type AppMapView, type FlowLineView, type NodeDetails, type PlacedNode, type SurfaceBand, type ViewSource, type ZoneFrame } from './model.js';
 import type { Box } from './geometry.js';
 
 // The layout of the app map (docs/design/APP_MAP.md, section 6): a position for each place of a graph. It is computed
@@ -125,6 +125,16 @@ export function layoutAppMap(input: AppMapInput): AppMapView {
   const placedIds = graph.nodes.filter(n => n.kind !== 'state' && !(n.kind === 'action' && !into.has(n.id))).map(n => n.id);
   const placed = new Set(placedIds);
   const rank = ranks(placed, nodes, graph.arcs, graph.mainDoors);
+  // Columns: a gap holds the action dots between two columns, past the names of the arcs into them. A gap whose
+  // names are long is wider, so a name covers neither the card it leaves nor the dot it reaches.
+  const dotRoom = (g: number) => {
+    const into = graph.arcs.filter(a => a.from && rank.get(a.to) === g + 0.5 && nodes.get(a.to)?.kind === 'action' && nodes.get(holder(nodes, a.from))?.kind !== 'action');
+    return Math.max(DOT_AT * (COL - CARD_W), ...into.map(a => nameWidth(a) + 36));
+  };
+  const lastCol = Math.ceil(Math.max(0, ...rank.values()));
+  const colStart = [PAD];
+  for (let g = 0; g < lastCol; g++) colStart.push(colStart[g] + CARD_W + Math.max(COL - CARD_W, dotRoom(g) + (1 - DOT_AT) * (COL - CARD_W)));
+  const colX = (c: number) => colStart[c] ?? PAD + c * COL;
   const surfaceTitles = new Map(input.surfaces.map(s => [s.id, s.title]));
   const startSurface = graph.start ? nodes.get(graph.start)?.surface : undefined;
   const band = bandsOf(placedIds, nodes, graph.arcs, startSurface);
@@ -196,7 +206,7 @@ export function layoutAppMap(input: AppMapInput): AppMapView {
       let rows = 0;
       for (const c of cols) {
         const list = order.get(c)!.filter(id => nodes.get(id)!.kind !== 'action' && zoneOf(id) === z);
-        const cx = PAD + c * COL + CARD_W / 2;
+        const cx = colX(c) + CARD_W / 2;
         list.forEach((id, i) => boxes.set(id, { x: cx - CARD_W / 2, y: y0 + i * ROW, w: CARD_W, h: CARD_H, shape: 'card' }));
         rows = Math.max(rows, list.length);
       }
@@ -211,7 +221,7 @@ export function layoutAppMap(input: AppMapInput): AppMapView {
     // Action dots: at the mean height of the places they join, then pushed apart in their column.
     for (const c of cols) {
       const dots = order.get(c)!.filter(id => nodes.get(id)!.kind === 'action');
-      const cx = PAD + Math.floor(c) * COL + CARD_W + DOT_AT * (COL - CARD_W);
+      const cx = colX(Math.floor(c)) + CARD_W + dotRoom(Math.floor(c));
       const centre = (id: string) => {
         const ys = [...preds(id), ...succs(id)].map(n => boxes.get(n)).filter((x): x is Box => !!x && x.shape === 'card').map(x => x.y + x.h / 2);
         return ys.length ? ys.reduce((s, y) => s + y, 0) / ys.length : top + CARD_H / 2;

@@ -11,7 +11,7 @@ import { BareModal, Modal, ModalBody, ModalDescription, ModalHeader, ModalTitle 
 import { InlineCode } from '../CodeBlock/CodeBlock.js';
 import { Text, TextLink } from '../Text/Text.js';
 import { AppMapNode } from './AppMapNode.js';
-import { arcPoints, spreadLabels } from './geometry.js';
+import { arcPoints } from './geometry.js';
 import { ArcLabel, MapArcs, arcWidth, pointAlong, type MapArc } from './MapArcs.js';
 import { LayersControl, MapButton, MapControlBar, MapMenu, ViewSelector, ZoomSteps } from './MapControls.js';
 import { ActionDot, MapFrame, MapPointer, TechBox } from './MapPieces.js';
@@ -19,6 +19,7 @@ import {
   CARD_W,
   DEFAULT_MAP_LAYERS,
   LABEL_H,
+  nameWidth,
   PAD,
   ROW,
   arcLanes,
@@ -107,8 +108,6 @@ const gridSize = (scale: number) => {
   return size;
 };
 
-/** About how wide the name of an arc draws: its text and its input squares. */
-const nameWidth = (a: AppMapGraphArc) => Math.min(200, 28 + a.name!.length * 7) + Math.min(a.inputs.length, 4) * 8;
 
 /**
  * Where the name of an arc goes: the middle of its line. A short line from the side of a card keeps the name clear of
@@ -122,6 +121,48 @@ function nameAt(a: AppMapGraphArc, points: Array<{ x: number; y: number }>, from
   const x = Math.max(mid.x, p.x + 8 + half);
   const room = to.shape === 'dot' ? q.x - 12 : q.x - 8;
   return x + half <= room ? { x, y: mid.y } : { x, y: mid.y - 20 };
+}
+
+type Rect = { x0: number; y0: number; x1: number; y1: number };
+const overlap = (a: Rect, b: Rect) => Math.max(0, Math.min(a.x1, b.x1) - Math.max(a.x0, b.x0)) * Math.max(0, Math.min(a.y1, b.y1) - Math.max(a.y0, b.y0));
+const NAME_H = 24;
+/** Where along its line a name may sit, from the middle out. */
+const SPOTS = [0.5, 0.45, 0.55, 0.4, 0.6, 0.35, 0.65, 0.3, 0.7, 0.25, 0.75, 0.2, 0.8, 0.15, 0.85];
+
+/**
+ * Where the names of arcs go, so that none covers a place, its name, an action dot or another name. Each name tries
+ * spots along its own line, on the line first, then just over, under or beside it, and takes the first clear one; with
+ * none clear, the spot it covers least, lit places counting more than dark ones.
+ */
+function placeNames<T extends { arc: AppMapGraphArc; at: { x: number; y: number }; points: Array<{ x: number; y: number }> }>(
+  named: readonly T[],
+  places: ReadonlyArray<{ box: Box | undefined; lit: boolean }>,
+): T[] {
+  // A card, its door and badges, its deck of states, and the name and address under it.
+  const obstacles = places.flatMap(({ box: b, lit }) => {
+    if (!b) return [];
+    const r = b.shape === 'dot' ? { x0: b.x - 10, y0: b.y - 10, x1: b.x + 10, y1: b.y + 10 } : { x0: b.x - 6, y0: b.y - 14, x1: b.x + b.w + 14, y1: b.y + b.h + LABEL_H + 16 };
+    return [{ r, weight: lit ? 10 : 1 }];
+  });
+  const placed: Rect[] = [];
+  return named.map((n) => {
+    const half = nameWidth(n.arc) / 2;
+    const spots = [n.at, ...SPOTS.map((k) => pointAlong(n.points, k))];
+    let best = { at: n.at, cost: Infinity, r: { x0: 0, y0: 0, x1: 0, y1: 0 } };
+    // On the line first; then just over or under it; then beside it, where a line bows close past the cards.
+    for (const [dx, dy] of [0, 40, 80, -40].flatMap((dx) => [0, -14, 14, -NAME_H, NAME_H, -36, 36].map((dy) => [dx, dy]))) {
+      for (const p of spots) {
+        const at = { x: p.x + dx, y: p.y + dy };
+        const r = { x0: at.x - half, y0: at.y - NAME_H / 2, x1: at.x + half, y1: at.y + NAME_H / 2 };
+        const cost = obstacles.reduce((c, o) => c + overlap(r, o.r) * o.weight, 0) + placed.reduce((c, q) => c + overlap(r, q) * 10, 0);
+        if (cost < best.cost) best = { at, cost, r };
+        if (cost === 0) break;
+      }
+      if (best.cost === 0) break;
+    }
+    placed.push(best.r);
+    return { ...n, at: best.at };
+  });
 }
 
 /** The second line under a card: the address, or what the place is when it has none. */
@@ -578,16 +619,7 @@ export function AppMap({
         lines.push({ id: `open:${g.id}:${a.from}>${a.to}`, ...TECH_LINE, ...techPoints(p, q), label: a.kinds.join(', ') });
     }
   }
-  // A name in the middle of a curved line can land on a place or its name: it slides along its line to a free spot.
-  const places = shown.map((n) => boxOf(n.id)).filter((b): b is Box => !!b).map((b) => (b.shape === 'dot' ? { x: b.x - 9, y: b.y - 9, w: 18, h: 18 } : { x: b.x - 4, y: b.y - 12, w: b.w + 16, h: b.h + LABEL_H + 12 }));
-  for (const n of named) {
-    const w = nameWidth(n.arc) / 2;
-    const free = (p: { x: number; y: number }) => !places.some((b) => p.x + w > b.x && p.x - w < b.x + b.w && p.y + 12 > b.y && p.y - 12 < b.y + b.h);
-    if (free(n.at)) continue;
-    const at = [0.4, 0.6, 0.3, 0.7, 0.2, 0.8].map((k) => pointAlong(n.points, k)).find(free);
-    if (at) n.at = at;
-  }
-  const labels = spreadLabels(step >= 2 ? named : []);
+  const labels = step >= 2 ? placeNames(named, shown.map((n) => ({ box: boxOf(n.id), lit: !light || light.nodes.has(n.id) }))) : [];
 
   // Copies: a place in no zone that leads into the focused zone, or that the zone leads to, drawn again at its edge.
   // It stays one node: a click on a copy selects the place (brief, Surfaces and zones).

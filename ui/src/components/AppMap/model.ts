@@ -76,6 +76,9 @@ export type { Box, Point };
 export const CARD_W = 140;
 export const CARD_H = Math.round(CARD_W * 0.62);
 export const LABEL_H = 36;
+/** About how wide the name of an arc draws: its text, its input squares and a lock. The layout and the map share it. */
+export const nameWidth = (a: Pick<AppMapGraphArc, 'name' | 'inputs' | 'lock'>) =>
+  a.name ? Math.min(200, 28 + a.name.length * 7 + Math.min(a.inputs.length, 4) * 8 + (a.lock.length ? 18 : 0)) : 0;
 /** Distance between two columns of places. */
 export const COL = 320;
 /** Where an action dot sits in the gap between two columns: past the middle, so the name of the arc into it has room. */
@@ -86,7 +89,7 @@ export const ROW = CARD_H + LABEL_H + 52;
 export const BAND_GAP = 96;
 export const PAD = 64;
 /** Vertical space between two action dots in one column. */
-export const DOT_GAP = 34;
+export const DOT_GAP = 42;
 
 export interface PlacedNode extends AppMapGraphNode {
   /** Absent for a node that the layout does not place: a state (it is in its closed stack), or the dot of a door. */
@@ -302,11 +305,14 @@ export interface GroupFrame {
 export function openStack(view: AppMapView, screen: string, box: Box): { boxes: Record<string, Box>; frame: GroupFrame } {
   const n = view.nodes.find(x => x.id === screen)!;
   const boxes: Record<string, Box> = {};
+  // Past the action dots that the screen leads to, when a wide gap puts them past one column.
+  const dots = view.arcs.filter(a => a.from === screen).map(a => view.nodes.find(x => x.id === a.to)).filter(x => x?.kind === 'action' && x.box).map(x => x!.box!.x);
+  const x = Math.max(box.x + COL, ...dots.filter(d => d < box.x + 2 * COL).map(d => d + 54));
   n.states.forEach((id, i) => {
-    boxes[id] = { x: box.x + COL, y: box.y + i * ROW, w: CARD_W, h: CARD_H, shape: 'card' };
+    boxes[id] = { x, y: box.y + i * ROW, w: CARD_W, h: CARD_H, shape: 'card' };
   });
   const rows = Math.max(1, n.states.length);
-  return { boxes, frame: { id: `stack:${screen}`, label: `${n.title} · ${n.states.length + 1} states`, x: box.x - 24, y: box.y - 34, w: COL + CARD_W + 48, h: (rows - 1) * ROW + CARD_H + LABEL_H + 58 } };
+  return { boxes, frame: { id: `stack:${screen}`, label: `${n.title} · ${n.states.length + 1} states`, x: box.x - 24, y: box.y - 34, w: x - box.x + CARD_W + 48, h: (rows - 1) * ROW + CARD_H + LABEL_H + 58 } };
 }
 
 /** The draw id of a node while some stacks are open: a state in an open stack is drawn by itself. */
