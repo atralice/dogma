@@ -427,25 +427,32 @@ export function walkPath(view: AppMapView, from: string, to: string, role: strin
 
 /**
  * Pull: a lit place that sits far from the selection comes close to it while the selection lasts. The layout does
- * not change: the place goes back when you move on. Returns the boxes to draw instead, by node id.
+ * not change: the place goes back when you move on. The pulled places stand in a column to the right of the
+ * selection, one per row, as a one hop does on the map: in the nearest free rows, so they cover no other lit place.
+ * Returns the boxes to draw instead, by node id. `far` is a distance in map units, or a test: the map pulls what
+ * would not be on its screen.
  */
-export function pullBoxes(selected: Box, lit: Iterable<string>, boxOf: (id: string) => Box | undefined, far = 2.4 * COL): Record<string, Box> {
+export function pullBoxes(selected: Box, lit: Iterable<string>, boxOf: (id: string) => Box | undefined, far: number | ((b: Box) => boolean) = 2.4 * COL): Record<string, Box> {
   const c = { x: selected.x + selected.w / 2, y: selected.y + selected.h / 2 };
-  const r = 1.4 * COL;
-  const wanted = [...lit]
-    .map(id => ({ id, b: boxOf(id) }))
-    .filter((x): x is { id: string; b: Box } => !!x.b)
-    .map(x => ({ ...x, d: Math.hypot(x.b.x + x.b.w / 2 - c.x, x.b.y + x.b.h / 2 - c.y), a: Math.atan2(x.b.y + x.b.h / 2 - c.y, x.b.x + x.b.w / 2 - c.x) }))
-    .filter(x => x.d > far)
-    .sort((p, q) => p.a - q.a || p.id.localeCompare(q.id));
-  // On a ring around the selection, on the side where each place is, never closer than a card to the next.
-  const gap = (CARD_H + LABEL_H + 24) / r;
+  const all = [...lit].map(id => ({ id, b: boxOf(id) })).filter((x): x is { id: string; b: Box } => !!x.b);
+  const isFar = typeof far === 'function' ? far : (b: Box) => Math.hypot(b.x + b.w / 2 - c.x, b.y + b.h / 2 - c.y) > far;
+  const wanted = all.filter(x => isFar(x.b)).sort((p, q) => p.b.y - q.b.y || p.b.x - q.b.x || p.id.localeCompare(q.id));
+  if (!wanted.length) return {};
+  const stay = [selected, ...all.filter(x => !isFar(x.b)).map(x => x.b)];
+  const covers = (a: Box, b: Box) => a.x < b.x + Math.max(b.w, 1) + 24 && b.x < a.x + a.w + 24 && a.y < b.y + b.h + LABEL_H + 16 && b.y < a.y + a.h + LABEL_H + 16;
+  const left = selected.shape === 'dot' ? selected.x - CARD_W / 2 : selected.x;
+  // Rows by nearness to the selection: level, below, above, two below, …; columns from the nearest.
+  const slots = [...Array(4)].flatMap((_, k) => [0, 1, -1, 2, -2, 3, -3].map(r => ({ x: left + (k + 1) * COL, r })));
   const out: Record<string, Box> = {};
-  let last = -Infinity;
+  const taken: Box[] = [...stay];
   for (const w of wanted) {
-    const a = Math.max(w.a, last + gap);
-    last = a;
-    out[w.id] = { ...w.b, x: c.x + Math.cos(a) * r - w.b.w / 2, y: c.y + Math.sin(a) * r - w.b.h / 2 };
+    for (const sl of slots) {
+      const b = { ...w.b, x: sl.x, y: c.y - w.b.h / 2 + sl.r * ROW };
+      if (taken.some(t => covers(b, t))) continue;
+      out[w.id] = b;
+      taken.push(b);
+      break;
+    }
   }
   return out;
 }

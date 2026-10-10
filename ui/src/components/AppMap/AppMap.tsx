@@ -18,7 +18,9 @@ import { ActionDot, MapFrame, MapPointer, TechBox } from './MapPieces.js';
 import {
   CARD_W,
   DEFAULT_MAP_LAYERS,
+  LABEL_H,
   PAD,
+  ROW,
   arcLanes,
   drawnArcs,
   drawnWith,
@@ -79,9 +81,15 @@ const MIN_SCALE = 0.1;
 const STEPS = ['Surfaces', 'Zones', 'Screens', 'Inside a screen'];
 const STEP_SCALE = [0.2, 0.45, 0.9, 1.25];
 const stepOf = (scale: number) => (scale < 0.3 ? 0 : scale < 0.62 ? 1 : scale < 1.15 ? 2 : 3);
+/** The smallest scale of each step: below it, `stepOf` reads the step before. */
+const STEP_FLOOR = [MIN_SCALE, 0.3, 0.62, 1.15];
 const COPY_W = 96;
 /** How long the map waits after a click before it centres: the time of a double-click. */
 const DOUBLE_CLICK_MS = 260;
+/** The size on the screen of the names of surfaces and zones when the map is far: the map scales them up. */
+const FAR_LABEL = 12;
+/** The height the floating controls take at the top of the map. */
+const CONTROLS_H = 56;
 const MAX_SCALE = 1.6;
 const TECH_LINE = { width: 1.2, tone: 'faint', arrow: true, vertical: true } as const;
 /** A technical line between two boxes: down from one row to the next, or side to side in one row. */
@@ -199,6 +207,7 @@ export function AppMap({
   const [details, setDetails] = useState<MapSelection | null>(null);
   const [search, setSearch] = useState<string | null>(null);
   const [t, setT] = useState({ x: 0, y: 0, scale: STEP_SCALE[Math.min(3, Math.max(0, initialStep))] });
+  const [size, setSize] = useState({ w: 1200, h: 720 });
   /** A zone that the person selected: its places are lit, with a copy of each place in no zone that leads in or out. */
   const [zoneFocus, setZoneFocus] = useState<string | null>(initialZone ?? null);
   const pointer = trail[trail.length - 1];
@@ -246,20 +255,42 @@ export function AppMap({
   }, [zoneFocus, view, arcs, d]);
   const light = mode === 'lantern' ? (zoneLight ?? hop) : null;
   const pulls = useMemo(() => {
-    if (mode !== 'lantern' || selection.kind !== 'node') return {} as Record<string, Box>;
-    const sel = placedBox(d(selection.id));
-    return sel
-      ? pullBoxes(
-          sel,
-          [...hop.nodes].filter((id) => id !== d(selection.id) && !stacks.boxes[id]),
-          placedBox,
-        )
-      : {};
-  }, [mode, selection, hop, placedBox, d, stacks]);
+    const out: Record<string, Box> = {};
+    const sel = selection.kind === 'node' ? placedBox(d(selection.id)) : undefined;
+    // Far is what would be off the screen with the selection in the middle, at the scale of the zoom step.
+    if (mode === 'lantern' && sel) {
+      const k = STEP_SCALE[Math.max(2, step)];
+      const [cx, cy] = [sel.x + sel.w / 2, sel.y + sel.h / 2];
+      const off = (b: Box) =>
+        b.x < cx - (size.w / 2 - 16) / k || b.x + b.w > cx + (size.w / 2 - 16) / k || b.y < cy - (size.h / 2 - CONTROLS_H) / k || b.y + b.h + LABEL_H > cy + (size.h / 2 - 16) / k;
+      Object.assign(out, pullBoxes(sel, [...hop.nodes].filter((id) => id !== d(selection.id) && !stacks.boxes[id]), placedBox, off));
+    }
+    // A lit place under an open stack comes out beside it, as a pull does: the frame covers what is under it.
+    for (const f of stacks.frames) {
+      let y = f.y + 34;
+      for (const id of [...hop.nodes].sort()) {
+        const b = out[id] ?? placedBox(id);
+        if (!b || b.shape === 'dot' || stacks.boxes[id] || f.id === `stack:${id}` || b.x > f.x + f.w || b.x + b.w < f.x || b.y > f.y + f.h || b.y + b.h < f.y) continue;
+        out[id] = { ...b, x: f.x + f.w + 56, y };
+        y += ROW;
+      }
+    }
+    return out;
+  }, [mode, selection, hop, placedBox, d, stacks, size.w, size.h, step]);
   const boxOf = useCallback((id: string) => pulls[id] ?? placedBox(id), [pulls, placedBox]);
+  // The zones step shows the zones of a surface and the places in no zone (brief, Navigation): a zone is an area with a
+  // name there, and its places show one step closer. An arc to a place in a zone goes to the zone.
+  const zoneBox = useCallback(
+    (id: string): Box | undefined => {
+      if (line || step !== 1) return undefined;
+      const z = view.zones.find((x) => x.id === byId.get(id)?.zone);
+      return z && { x: z.x, y: z.y, w: z.w, h: z.h, shape: 'card' };
+    },
+    [line, step, view, byId],
+  );
   const shown = useMemo(
-    () => view.nodes.filter((n) => (line ? n.id in line.boxes : (n.box || stacks.boxes[n.id]) && !hidden.has(n.id))),
-    [view, line, hidden, stacks],
+    () => view.nodes.filter((n) => (line ? n.id in line.boxes : (n.box || stacks.boxes[n.id]) && !hidden.has(n.id) && !zoneBox(n.id))),
+    [view, line, hidden, stacks, zoneBox],
   );
   const lanes = useMemo(() => arcLanes(view, arcs, open), [view, arcs, open]);
   const width = line ? line.width : view.width;
@@ -267,7 +298,6 @@ export function AppMap({
 
   // The canvas: a viewport that moves over the map.
   const viewport = useRef<HTMLDivElement>(null);
-  const [size, setSize] = useState({ w: 1200, h: 720 });
   const [dragging, setDragging] = useState(false);
   /** The wheel moves the map: no transition, so the zoom follows the wheel. */
   const [moving, setMoving] = useState(false);
@@ -301,16 +331,40 @@ export function AppMap({
     }
     const c = centreOf(selection);
     if (!c) return;
-    const centre = () => setT((old) => ({ ...old, x: size.w / 2 - c.x * old.scale, y: size.h / 2 - c.y * old.scale }));
+    // Centre on the selection, moved as little as it takes for the places the lantern lights to fit on the screen.
+    const lit = mode === 'lantern' && selection.kind === 'node' ? [...hop.nodes].map((id) => boxOf(id)).filter((b): b is Box => !!b) : [];
+    const centre = () =>
+      setT((old) => {
+        let { x, y } = c;
+        if (lit.length) {
+          const [x0, x1] = [Math.min(...lit.map((b) => b.x)) - 40, Math.max(...lit.map((b) => b.x + b.w)) + 40];
+          const [y0, y1] = [Math.min(...lit.map((b) => b.y)) - 40, Math.max(...lit.map((b) => b.y + b.h + LABEL_H)) + 24];
+          const hw = size.w / 2 / old.scale, up = (size.h / 2 - CONTROLS_H) / old.scale, down = size.h / 2 / old.scale;
+          if (x1 - x0 <= 2 * hw) x = Math.min(Math.max(x, x1 - hw), x0 + hw);
+          if (y1 - y0 <= up + down) y = Math.min(Math.max(y, y1 - down), y0 + up);
+        }
+        return { ...old, x: size.w / 2 - x * old.scale, y: size.h / 2 - y * old.scale };
+      });
+    // The whole map fits on the screen when it can at the zoom step it is at, so every place shows.
+    const fitWhole = () => {
+      const n = stepOf(t.scale);
+      const scale = Math.min(STEP_SCALE[n], (size.w - 64) / width, (size.h - CONTROLS_H - 40) / height);
+      if (scale < STEP_FLOOR[n]) return false;
+      setT({ scale, x: (size.w - width * scale) / 2, y: CONTROLS_H + (size.h - CONTROLS_H - height * scale) / 2 });
+      return true;
+    };
     // After a new selection, wait out a double-click: if the map moved at once, the second click would miss the place.
     // A new size or view centres at once.
-    if (shownSelection.current === selection) return centre();
+    if (shownSelection.current === selection) {
+      if (!(mode === 'whole' && fitWhole())) centre();
+      return;
+    }
     shownSelection.current = selection;
     const timer = setTimeout(centre, DOUBLE_CLICK_MS);
     return () => clearTimeout(timer);
     // Centre on a new selection only: opening a group or pulling a place does not move the map.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selection, line, size.w, size.h, width, height]);
+  }, [selection, line, mode, size.w, size.h, width, height]);
   // The address keeps the place and the view, so a link opens the same map.
   useEffect(() => {
     if (!syncUrl) return;
@@ -413,9 +467,17 @@ export function AppMap({
 
   // Lines and their names.
   const lines: MapArc[] = [];
-  const named: Array<{ arc: AppMapGraphArc; at: { x: number; y: number }; lit: boolean; text: string }> = [];
+  const named: Array<{ arc: AppMapGraphArc; at: { x: number; y: number }; lit: boolean; text: string; points: Array<{ x: number; y: number }> }> = [];
+  const toZones = new Set<string>();
   for (const a of arcs) {
-    const [from, to] = [boxOf(d(a.from!)), boxOf(d(a.to))];
+    const [zf, zt] = [zoneBox(d(a.from!)), zoneBox(d(a.to))];
+    if (zf || zt) {
+      // At the zones step: one line from a place to a zone, or between two zones; none inside a zone.
+      const key = [zf ? byId.get(d(a.from!))!.zone : d(a.from!), zt ? byId.get(d(a.to))!.zone : d(a.to)].join('>');
+      if ((zf && zt && zf.x === zt.x && zf.y === zt.y) || toZones.has(key)) continue;
+      toZones.add(key);
+    }
+    const [from, to] = [zf ?? boxOf(d(a.from!)), zt ?? boxOf(d(a.to))];
     if (!from || !to) continue;
     const points = arcPoints(from, to, lanes.get(a.id) ?? 0);
     const lit = !light || light.arcs.has(a.id);
@@ -434,7 +496,7 @@ export function AppMap({
       label: a.name ? `${a.name}: to ${target?.title ?? a.to}` : `to ${target?.title ?? a.to}`,
     });
     const showName = a.name && (flowId || (mode === 'lantern' && lit) || (selection.kind === 'arc' && selection.id === a.id));
-    if (showName) named.push({ arc: a, at: nameAt(a, points, from, to), lit, text: a.name! });
+    if (showName) named.push({ arc: a, at: nameAt(a, points, from, to), lit, text: a.name!, points });
   }
   // Back: a dotted arc from where the person is to where they came from.
   const backFrom = trail.length > 1 && !line ? boxOf(d(pointer)) : undefined;
@@ -516,6 +578,15 @@ export function AppMap({
         lines.push({ id: `open:${g.id}:${a.from}>${a.to}`, ...TECH_LINE, ...techPoints(p, q), label: a.kinds.join(', ') });
     }
   }
+  // A name in the middle of a curved line can land on a place or its name: it slides along its line to a free spot.
+  const places = shown.map((n) => boxOf(n.id)).filter((b): b is Box => !!b).map((b) => (b.shape === 'dot' ? { x: b.x - 9, y: b.y - 9, w: 18, h: 18 } : { x: b.x - 4, y: b.y - 12, w: b.w + 16, h: b.h + LABEL_H + 12 }));
+  for (const n of named) {
+    const w = nameWidth(n.arc) / 2;
+    const free = (p: { x: number; y: number }) => !places.some((b) => p.x + w > b.x && p.x - w < b.x + b.w && p.y + 12 > b.y && p.y - 12 < b.y + b.h);
+    if (free(n.at)) continue;
+    const at = [0.4, 0.6, 0.3, 0.7, 0.2, 0.8].map((k) => pointAlong(n.points, k)).find(free);
+    if (at) n.at = at;
+  }
   const labels = spreadLabels(step >= 2 ? named : []);
 
   // Copies: a place in no zone that leads into the focused zone, or that the zone leads to, drawn again at its edge.
@@ -575,6 +646,7 @@ export function AppMap({
   const groupLine = (l: MapArc) =>
     l.id.startsWith('run:') ||
     l.id.startsWith('open:') ||
+    (l.id === 'back' && (inGroup(d(pointer)) || inGroup(d(trail[trail.length - 2] ?? '')))) ||
     (() => {
       const a = view.arcs.find((x) => x.id === l.id);
       return !!a && (inGroup(a.to) || inGroup(a.from ?? ''));
@@ -582,6 +654,12 @@ export function AppMap({
   const topLines = lines.filter(groupLine);
   const baseLines = lines.filter((l) => !groupLine(l));
 
+  // A dark place under a pulled one hides while the pull lasts, so the two do not show one over the other.
+  const underPull = (id: string) => {
+    const b = boxOf(id);
+    if (!b || !light || light.nodes.has(id) || pulls[id]) return false;
+    return Object.values(pulls).some((p) => p.x < b.x + b.w && b.x < p.x + p.w && p.y < b.y + b.h + LABEL_H && b.y < p.y + p.h + LABEL_H);
+  };
   const doorOf = (id: string) => view.arcs.find((a) => a.kind === 'door' && a.to === id);
   const mainDoorItems = view.mainDoors.map((id) => ({ id, label: byId.get(id)?.title ?? id, meta: byId.get(id)?.address }));
   const roleTitle = view.roles.find((r) => r.id === role)?.title ?? role;
@@ -643,6 +721,7 @@ export function AppMap({
                 key={`surface:${b.surface}`}
                 variant="surface"
                 label={b.title}
+                labelSize={FAR_LABEL / t.scale}
                 x={PAD - 40}
                 y={b.y - 56}
                 width={view.width - PAD * 2 + 80}
@@ -656,7 +735,8 @@ export function AppMap({
               <MapFrame
                 key={`zone:${z.id}`}
                 variant="zone"
-                label={z.title}
+                label={step === 1 ? `${z.title} · ${view.nodes.filter((n) => n.zone === z.id && n.box).length} places` : z.title}
+                labelSize={step === 1 ? FAR_LABEL / t.scale : undefined}
                 x={z.x}
                 y={z.y}
                 width={z.w}
@@ -704,7 +784,7 @@ export function AppMap({
                 />
               )}
               {shown
-                .filter((n) => inGroup(n.id) === top && (step > 0 || view.mainDoors.includes(n.id)))
+                .filter((n) => inGroup(n.id) === top && (step > 0 || view.mainDoors.includes(n.id)) && !underPull(n.id))
                 .map((n) => {
                   const b = boxOf(n.id)!;
                   const lit = !light || light.nodes.has(n.id) || !!stacks.boxes[n.id];

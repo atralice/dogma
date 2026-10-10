@@ -31,10 +31,17 @@ export function arcPoints(from: Box, to: Box, lane = 0): Point[] {
     const s = side(from, a), e = side(to, c);
     return [s, { x: Math.max(s.x, e.x) + 44 + Math.abs(lane) * 14, y: (s.y + e.y) / 2 }, e];
   }
+  // From an action dot back to the card just before it (a branch back to the screen, or to a state in its closed
+  // stack): into the lower right side of the card, so the line forks at the dot and crosses nothing.
+  if (from.shape === 'dot' && to.shape === 'card' && from.x > to.x + to.w && from.x - to.x - to.w < 200 && Math.abs(from.y - (to.y + to.h / 2)) < to.h)
+    return [{ x: from.x, y: from.y }, { x: to.x + to.w, y: Math.min(to.y + to.h - 8, to.y + to.h * 0.72 + dy) }];
   // Back to another row: leave from the left side and come in from the right side, through the gap between them. It
   // keeps to the lower half of the sides, so its arrow does not sit on the arcs that leave from the middle.
-  if (from.shape === 'card' && to.shape === 'card' && Math.abs(a.y - c.y) > from.h && to.x + to.w < from.x)
-    return [{ x: from.x, y: Math.min(from.y + from.h - 8, a.y + from.h / 5) }, { x: to.x + to.w, y: Math.min(to.y + to.h - 8, c.y + to.h / 5) }];
+  if (from.shape === 'card' && Math.abs(a.y - c.y) > from.h && to.x + to.w < from.x)
+    return [
+      { x: from.x, y: Math.min(from.y + from.h - 8, a.y + from.h / 5) },
+      to.shape === 'dot' ? c : { x: to.x + to.w, y: Math.min(to.y + to.h - 8, c.y + to.h / 5) },
+    ];
   // Back in one row: leave from the top, bow over both, and come in from the top. Under a card are its name, its address and
   // the pointer, so a line there would cross them (sheet 3 draws Back over the top too).
   const top = (b: Box, p: Point) => (b.shape === 'dot' ? p : { x: p.x, y: b.y });

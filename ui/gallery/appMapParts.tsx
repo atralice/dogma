@@ -439,7 +439,7 @@ const EXAMPLE_PAGES: ExampleDef[] = [
     note: 'Each surface is a band with its own main door. The farthest zoom step shows only the surfaces.',
     initialView: 'whole',
     initialStep: 1,
-    tryIt: ['Zoom out to Surfaces, then in again.', 'Select Log in: the lantern lights the dashboard in the next band.'],
+    tryIt: ['Zoom out to Surfaces, then in again.', 'Pick Lantern in View, then select Landing: Sign up and Log in light in the next band.'],
   },
   {
     id: 'branch',
@@ -458,7 +458,7 @@ const EXAMPLE_PAGES: ExampleDef[] = [
     title: 'Doors',
     note: 'A door is an arc from outside: the icon on a card. It is open or locked, a main door, or single use. A clock door starts an action on a schedule. Invoice has the dot of a door check in its data, but the map does not draw that dot yet.',
     initialView: 'whole',
-    tryIt: ['Select the dashed dot: time starts it, and the lantern lights the email it sends.', 'Open Main doors to go to a door of the map.'],
+    tryIt: ['Pick Lantern in View, then select the dashed dot: time starts it, and the lantern lights the email it sends.', 'Open Doors to go to a main door of the map.'],
   },
   {
     id: 'roles',
@@ -472,7 +472,7 @@ const EXAMPLE_PAGES: ExampleDef[] = [
     title: 'A side effect and a message',
     note: 'The action sends an email: the dotted arc is a side effect, the person does not go there. The person then follows the link in the email to Join, which has a single-use door.',
     initialView: 'whole',
-    tryIt: ['Switch Side effects off in Layers.', 'Select the email: the lantern lights Join.'],
+    tryIt: ['Switch Side effects off in Layers.', 'Pick Lantern in View, then select the email: the lantern lights Join.'],
   },
   {
     id: 'message',

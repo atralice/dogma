@@ -90,6 +90,9 @@ const s = stylex.create({
   },
   frameLabelInside: { top: 10, backgroundColor: 'transparent' },
   frameLabelSelected: { color: colors.accent },
+  frameLabelSize: (size: number) => ({ fontSize: size, lineHeight: `${Math.round(size * 1.3)}px`, top: size * 0.8 }),
+  // A surface far out: its name stands to the left of the band, where it covers no place.
+  frameLabelLeft: { left: 'auto', right: 'calc(100% + 0.8em)', top: 0, paddingInline: 0, textAlign: 'right' },
   frameButton: { pointerEvents: 'auto', cursor: 'pointer', borderWidth: 0, padding: 0, textAlign: 'left' },
   pointer: {
     display: 'inline-flex',
@@ -209,12 +212,14 @@ export interface MapFrameProps extends StyleProps {
   lit?: boolean;
   /** Makes the label a button: select the surface or the zone. */
   onSelect?: () => void;
+  /** The size of the name, in px of the map: far out, the map passes a larger one so the name stays readable. */
+  labelSize?: number;
 }
 
 /** An outline with a name. A zone is an area, not a group: it does not close. */
-export function MapFrame({ variant, label, x, y, width, height, selected, lit = true, onSelect, xstyle, className, style }: MapFrameProps) {
+export function MapFrame({ variant, label, x, y, width, height, selected, lit = true, onSelect, labelSize, xstyle, className, style }: MapFrameProps) {
   const inside = variant === 'surface' || variant === 'zone' || variant === 'lane';
-  const labelStyles = [text.label, s.frameLabel, inside && s.frameLabelInside, selected && s.frameLabelSelected];
+  const labelStyles = [text.label, s.frameLabel, inside && s.frameLabelInside, selected && s.frameLabelSelected, labelSize !== undefined && s.frameLabelSize(labelSize), labelSize !== undefined && variant === 'surface' && s.frameLabelLeft];
   return (
     <div
       data-frame={variant}

@@ -1,7 +1,7 @@
 import { render } from '@testing-library/react';
 import { AppMap } from '../AppMap.js';
 import { layoutAppMap } from '../layout.js';
-import { CARD_W, COL, PAD, flowLayout, openStack, type AppMapGraphArc, type AppMapGraphNode } from '../model.js';
+import { CARD_W, COL, PAD, flowLayout, openStack, pullBoxes, type AppMapGraphArc, type AppMapGraphNode } from '../model.js';
 
 const node = (id: string, extra: Partial<AppMapGraphNode> = {}): AppMapGraphNode => ({
   id, kind: 'screen', title: id, states: [], roles: [], error: false, main: false, entry: [], modules: [], surface: 'web', ...extra,
@@ -81,5 +81,17 @@ describe('AppMap in a flow', () => {
     expect(boxes['s.one']).toMatchObject({ x: box.x + COL, y: box.y });
     expect(boxes['s.two'].x).toBe(box.x + COL);
     expect(boxes['s.two'].y).toBeGreaterThan(boxes['s.one'].y);
+  });
+
+  it('pulls far places into the nearest free rows of the next column, clear of the places that stay', () => {
+    const card = (x: number, y: number) => ({ x, y, w: CARD_W, h: 87, shape: 'card' as const });
+    const boxes: Record<string, ReturnType<typeof card>> = { sel: card(0, 0), near: card(COL, 0), far1: card(0, 2000), far2: card(COL, 2000) };
+    const out = pullBoxes(boxes.sel, ['near', 'far1', 'far2'], id => boxes[id]);
+    expect(out.near).toBeUndefined();
+    expect(out.far1.x).toBe(COL);
+    expect(out.far2.x).toBe(COL);
+    // Not on the place that stays, and not on each other.
+    for (const b of [out.far1, out.far2]) expect(Math.abs(b.y - boxes.near.y)).toBeGreaterThan(87);
+    expect(Math.abs(out.far1.y - out.far2.y)).toBeGreaterThan(87);
   });
 });

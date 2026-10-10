@@ -170,6 +170,11 @@ describe('geometry', () => {
     expect(back[0]).toEqual({ x: 350, y: 0 });
     expect(back[2]).toEqual({ x: 50, y: 0 });
     expect(back[1].y).toBeLessThan(0);
+    // From a dot back to the card just before it: into its lower right side, so the line forks at the dot.
+    const fork = arcPoints({ x: 230, y: 30, w: 0, h: 0, shape: 'dot' }, a);
+    expect(fork).toHaveLength(2);
+    expect(fork[1].x).toBe(100);
+    expect(fork[1].y).toBeGreaterThan(30);
     const spread = spreadLabels([{ at: { x: 50, y: 50 }, text: 'Start free' }, { at: { x: 50, y: 50 }, text: 'See pricing' }]);
     expect(spread[1].at.y).toBeGreaterThan(spread[0].at.y);
   });
