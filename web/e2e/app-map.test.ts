@@ -29,7 +29,7 @@ const shot = (name: string) => page.screenshot({ path: join(outDir, `${name}.png
 const node = (id: string) => page.locator(`[data-node="${id}"]`);
 const lit = async (id: string) => (await node(id).getAttribute('data-lit')) === 'true';
 
-test('Map: the lantern opens at the start door, and a click lights the place, its arcs and the places they reach', async () => {
+test('Map: the lantern opens at the start door, and a click lights the place, its arcs in and out, and the places at their ends', async () => {
   await open('map/');
   const signIn = page.getByRole('button', { name: /^Screen Sign in/ });
   await signIn.waitFor();
@@ -40,9 +40,12 @@ test('Map: the lantern opens at the start door, and a click lights the place, it
   assert.ok(await page.getByRole('button', { name: /^Sign in with GitHub: from Sign in/ }).first().isVisible(), 'a lit arc shows its name, in the look of its control');
   await shot('app-map-1-lantern');
 
-  await page.getByRole('button', { name: /^Screen Repositories/ }).click();
+  // Repositories is lit but may be past the edge of a small window: the click is what matters here.
+  await page.getByRole('button', { name: /^Screen Repositories/ }).dispatchEvent('click');
+  await page.waitForTimeout(350);
   assert.ok(await lit('product'), 'Repositories leads to the Product page');
-  assert.ok(!(await lit('sign-in')), 'Sign in is dark now');
+  assert.ok(await lit('github-oauth'), 'and GitHub sign-in leads to it: the ways in are lit too');
+  assert.ok(!(await lit('tickets')), 'the rest is dark');
   assert.match(page.url(), /[?&]node=repositories/, 'the address keeps the place');
   await shot('app-map-2-click');
 });
@@ -97,15 +100,17 @@ test('Map: the pointer walks a move arc, the trail keeps the path, and Back goes
   assert.equal(await trail.count(), 0, 'one place left: no trail');
 });
 
-test('Map: a double-click opens a stack of states, or an action with its modules, in place', async () => {
+test('Map: a double-click shows the inside of a stack on top, and the state picked there is the card on the map; an action opens in place', async () => {
   await open('map/?node=sign-in');
-  assert.equal(await node('sign-in.invite').count(), 0, 'the stack is closed');
   await page.getByRole('button', { name: /^Screen Sign in/ }).dblclick();
-  await node('sign-in.invite').waitFor();
-  assert.ok(await page.getByText('Sign in · 5 states').isVisible());
+  const inside = page.getByRole('dialog', { name: 'Inside Sign in' });
+  await inside.waitFor();
+  assert.ok(await inside.getByText('Sign in · 5 states').isVisible());
   await shot('app-map-6-stack');
-  await page.getByRole('button', { name: /^Screen Sign in/ }).dblclick();
-  assert.equal(await node('sign-in.invite').count(), 0, 'a second double-click closes it');
+  await inside.getByRole('button', { name: /^State The developer invited you/ }).click();
+  assert.equal(await inside.count(), 0, 'picking a state closes the inside');
+  assert.match(await node('sign-in').innerText(), /state · The developer invited you/, 'the card shows the state it stands for');
+  assert.ok(await page.getByRole('button', { name: /^Accept the invitation and sign in: from Sign in/ }).count(), 'with the arcs of that state');
 
   await open('map/?node=decisions');
   await page.getByRole('button', { name: 'Action Answer on the branch' }).dblclick();
@@ -141,7 +146,7 @@ test('Map: the technical layer shows the modules of what is lit; details, search
   assert.equal(await node('feature').getAttribute('data-pulled'), null, 'and goes back when you move on');
 });
 
-test('Map: zoom has four steps; far shows the surfaces and their main doors, closest opens the screen', async () => {
+test('Map: zoom has four steps; far shows the surfaces and their main doors', async () => {
   await open('map/?node=sign-in');
   const zoom = page.getByRole('group', { name: 'Zoom' });
   assert.equal(await zoom.innerText().then((t) => t.includes('Screens')), true, 'it opens at the screens');
@@ -158,10 +163,8 @@ test('Map: zoom has four steps; far shows the surfaces and their main doors, clo
   await zoom.getByRole('button', { name: 'Zoom in' }).click();
   await zoom.getByRole('button', { name: 'Zoom in' }).click();
   assert.ok(await zoom.innerText().then((t) => t.includes('Inside a screen')));
-  await node('sign-in.invite').waitFor(); // closest: the states of the selected screen
-  await page.getByRole('button', { name: /^Screen Sign in/ }).dblclick();
-  assert.ok(await zoom.innerText().then((t) => t.includes('Screens')), 'a double-click on the open screen steps out');
-  assert.equal(await node('sign-in.invite').count(), 0);
+  await zoom.getByRole('button', { name: 'Zoom out' }).click();
+  assert.ok(await zoom.innerText().then((t) => t.includes('Screens')), 'and out again');
 });
 
 test('Map: a zone lights its places, with a copy of each place in no zone that leads in or out', async () => {

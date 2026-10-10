@@ -1,7 +1,7 @@
 import { render } from '@testing-library/react';
 import { AppMap } from '../AppMap.js';
 import { layoutAppMap } from '../layout.js';
-import { CARD_W, COL, PAD, flowLayout, openAction, openStack, pullBoxes, type AppMapGraphArc, type AppMapGraphNode } from '../model.js';
+import { CARD_W, COL, DEFAULT_MAP_LAYERS, PAD, drawnArcs, flowLayout, lanternLight, openAction, openStack, pullBoxes, type AppMapGraphArc, type AppMapGraphNode } from '../model.js';
 
 const node = (id: string, extra: Partial<AppMapGraphNode> = {}): AppMapGraphNode => ({
   id, kind: 'screen', title: id, states: [], roles: [], error: false, main: false, entry: [], modules: [], surface: 'web', ...extra,
@@ -117,5 +117,29 @@ describe('AppMap in a flow', () => {
     expect(g.box.x).toBeLessThanOrEqual(dot.x);
     expect(g.box.y + g.box.h / 2).toBe(dot.y);
     expect(g.frame.note).toMatch(/Nothing is mapped/);
+  });
+
+  it('lights the arcs in and out of a place; a stack card shows the arcs of the state it stands for', () => {
+    const view = layoutAppMap({
+      nodes: [node('a', { main: true }), node('s', { states: ['s.err'] }), node('s.err', { kind: 'state', screen: 's', error: true }), node('b'), node('c')],
+      arcs: [arc('a', 's'), arc('s', 'b'), { ...arc('s.err', 'c'), id: 's.err>0' }],
+      mainDoors: ['a'],
+      surfaceDoors: { web: 'a' },
+      start: 'a',
+      surfaces: [{ id: 'web', title: 'Web' }],
+      zones: [],
+      flows: [],
+      roles: [],
+      modules: [],
+      sources: [],
+      details: {},
+      tech: {},
+    });
+    const arcs = drawnArcs(view, DEFAULT_MAP_LAYERS);
+    expect(arcs.map(a => a.id).sort()).toEqual(['a>0', 's>0']);
+    const light = lanternLight(view, arcs, { kind: 'node', id: 's' });
+    expect([...light.nodes].sort()).toEqual(['a', 'b', 's']);
+    const onError = drawnArcs(view, DEFAULT_MAP_LAYERS, new Set(), { s: 's.err' });
+    expect(onError.map(a => a.id)).toEqual(['s.err>0']);
   });
 });

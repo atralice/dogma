@@ -11,10 +11,10 @@
   {
     "slug": "states",
     "title": "A screen and its states",
-    "note": "Closed, a screen is a deck with a count. Open, its states sit beside it in a dashed frame, and their arcs come from them.",
+    "note": "A screen with states is a deck with a count. A double-click shows its inside on top: the screen, its states and the actions between them. The state you pick there is what the card stands for on the map, with its arcs.",
     "tryIt": [
-      "Double-click Sign up, or zoom in to Inside.",
-      "Select a state: the lantern lights where it leads."
+      "Double-click Sign up, and pick Email already in use: the card shows it, and its arc to Log in.",
+      "Double-click again and pick Sign up to go back."
     ]
   },
   {

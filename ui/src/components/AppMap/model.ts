@@ -222,7 +222,14 @@ export function hiddenNodes(view: AppMapView, layers: MapLayers): Set<string> {
  * The arcs drawn between two places: both ends are drawn, and no layer hides them. Doors are icons on their node.
  * A state is drawn by its screen while its stack is closed; `open` lists the open stacks.
  */
-export function drawnArcs(view: AppMapView, layers: MapLayers, open: ReadonlySet<string> = new Set()): AppMapGraphArc[] {
+export function drawnArcs(view: AppMapView, layers: MapLayers, open: ReadonlySet<string> = new Set(), faces: Readonly<Record<string, string>> = {}): AppMapGraphArc[] {
+  // A stack card stands for one of its states, the screen itself by default: it shows the arcs of that state only.
+  const stackOf = new Map<string, string>();
+  for (const n of view.nodes) if (n.states.length) for (const id of [n.id, ...n.states]) stackOf.set(id, n.id);
+  const onFace = (id: string) => {
+    const st = stackOf.get(id);
+    return !st || (faces[st] ?? st) === id;
+  };
   const placed = new Set(view.nodes.filter(n => n.box || (n.screen && open.has(n.screen))).map(n => n.id));
   const hidden = hiddenNodes(view, layers);
   const d = (id: string) => drawnWith(view, open, id);
@@ -236,6 +243,8 @@ export function drawnArcs(view: AppMapView, layers: MapLayers, open: ReadonlySet
       a.from !== null &&
       a.kind !== 'door' &&
       !roundTrip(a) &&
+      onFace(a.from!) &&
+      onFace(a.to) &&
       placed.has(d(a.from)) &&
       placed.has(d(a.to)) &&
       d(a.from) !== d(a.to) &&
@@ -247,8 +256,7 @@ export function drawnArcs(view: AppMapView, layers: MapLayers, open: ReadonlySet
 }
 
 /**
- * What the lantern lights. A node: the node, all arcs from it (and from the states in its closed stack), and the
- * nodes they reach; an action is a closed dot on its arc, so the light goes on through it. An arc: the arc and the
+ * What the lantern lights. A node: the node, all arcs from it and to it, and the nodes at their other ends; an action is a closed dot on its arc, so the light goes on through it. An arc: the arc and the
  * two nodes that it joins. Ids are the drawn ones: a state lights its screen.
  */
 export function lanternLight(view: AppMapView, arcs: readonly AppMapGraphArc[], selection: MapSelection, open: ReadonlySet<string> = new Set()): { nodes: Set<string>; arcs: Set<string> } {
@@ -276,6 +284,16 @@ export function lanternLight(view: AppMapView, arcs: readonly AppMapGraphArc[], 
     }
   };
   walk(start, new Set([start]));
+  // And the ways in: every arc that comes to the place, and where it comes from, back through action dots.
+  const back = (to: string, seen: Set<string>) => {
+    for (const a of arcs.filter(x => drawnBy(view, x.to) === to)) {
+      lit.add(a.id);
+      const from = drawnBy(view, a.from!);
+      nodes.add(from);
+      if (kind.get(from) === 'action' && !seen.has(from)) back(from, new Set([...seen, from]));
+    }
+  };
+  back(start, new Set([start]));
   return { nodes, arcs: lit };
 }
 
