@@ -13,9 +13,11 @@ interface Props {
   initialSelected?: string;
   /** `?view=whole` or `?view=flow:<id>`. Default: the lantern. */
   initialView?: string;
+  /** Where the screenshots of the places are (`picture:` on a node). Default: the files of the repo on GitHub. */
+  pictureBase?: string;
 }
 
-export default function AppMapView({ owner, repo, view, initialSelected, initialView }: Props) {
+export default function AppMapView({ owner, repo, view, initialSelected, initialView, pictureBase }: Props) {
   const base = `/r/${owner}/${repo}`;
   return (
     <main>
@@ -28,7 +30,7 @@ export default function AppMapView({ owner, repo, view, initialSelected, initial
         initialView={initialView}
         syncUrl
         shortcuts
-        hrefs={{ feature: (id) => `${base}/f/${id}`, module: (id) => `${base}/m/${id}` }}
+        hrefs={{ feature: (id) => `${base}/f/${id}`, module: (id) => `${base}/m/${id}`, picture: (path) => `${pictureBase ?? `https://github.com/${owner}/${repo}/raw/HEAD/`}${path}` }}
       />
     </main>
   );

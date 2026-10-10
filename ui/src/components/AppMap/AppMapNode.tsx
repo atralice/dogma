@@ -50,6 +50,7 @@ const s = stylex.create({
     outlineOffset: 3,
   },
   height: (h: number) => ({ height: h }),
+  pictureSize: (w: number) => ({ width: w, maxWidth: '100%', cursor: 'default' }),
   error: { borderColor: colors.crit },
   thirdParty: { borderStyle: 'dashed' },
   cli: { backgroundColor: colors.terminal, borderColor: colors.terminal },
@@ -354,6 +355,20 @@ export function AppMapNode({
         {pointer}
       </span>
       {(meta || error) && <span {...stylex.props(s.meta, error && s.metaError)}>{error && !meta ? 'error' : meta}</span>}
+    </div>
+  );
+}
+
+/** A place drawn large, as its card shows it: what the details show when the place has no screenshot yet. */
+export function PlacePicture({ kind, wireframe = 'page', error, width = 480 }: { kind: AppMapNodeKind; wireframe?: Wireframe; error?: boolean; width?: number }) {
+  return (
+    <div
+      aria-hidden
+      {...stylex.props(s.card, s.height(cardHeight(width)), s.pictureSize(width), error && s.error, kind === 'third-party' && s.thirdParty, kind === 'cli' && s.cli, kind === 'message' && s.message)}
+    >
+      <svg viewBox="0 0 100 62" preserveAspectRatio="none" {...stylex.props(s.svg)}>
+        {kind === 'message' ? <Envelope /> : kind === 'cli' ? <Terminal /> : <ScreenWireframe wireframe={kind === 'third-party' ? 'form' : wireframe} error={error} />}
+      </svg>
     </div>
   );
 }

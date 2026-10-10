@@ -4,6 +4,7 @@ surface: mission-control
 zone: map
 title: Map
 entry: ["web/src/app/r/[owner]/[repo]/map/AppMapView.tsx", "web/src/app/r/[owner]/[repo]/map/page.tsx"]
+picture: docs/screenshots/appmap-map.png
 feature: map-page
 door: { address: "/r/:owner/:repo/map", action: open-repo }
 arcs:

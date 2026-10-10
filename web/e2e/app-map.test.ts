@@ -88,15 +88,16 @@ test('Map: one role at a time; an arc to a place the role does not have is locke
   await shot('app-map-4-role');
 });
 
-test('Map: the pointer walks a move arc, the trail keeps the path, and Back goes to where you came from', async () => {
+test('Map: the pointer walks a move arc, the trail keeps the path, and a step of the trail goes back there', async () => {
   await open('map/?node=repositories');
   await page.getByRole('button', { name: /^Screen Product/ }).click();
   assert.equal(await node('product').locator('[data-pointer]').count(), 1, 'the pointer is on Product now');
   const trail = page.getByRole('navigation', { name: 'Trail' });
   assert.deepEqual((await trail.getByRole('button').allInnerTexts()).map((t) => t.trim()), ['Repositories', 'Product']);
   await shot('app-map-5-walk');
-  await page.getByRole('button', { name: 'Back to Repositories' }).click();
-  assert.equal(await node('repositories').locator('[data-pointer]').count(), 1, 'Back moves the pointer back');
+  assert.equal(await page.getByRole('button', { name: /^Back to/ }).count(), 0, 'no Back arc');
+  await trail.getByRole('button', { name: 'Repositories' }).click();
+  assert.equal(await node('repositories').locator('[data-pointer]').count(), 1, 'the trail moves the pointer back');
   assert.equal(await trail.count(), 0, 'one place left: no trail');
 });
 

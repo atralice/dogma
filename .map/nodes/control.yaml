@@ -4,6 +4,7 @@ surface: mission-control
 zone: control
 title: Control
 entry: ["web/src/app/r/[owner]/[repo]/control/page.tsx", "web/src/app/r/[owner]/[repo]/control/ControlView.tsx"]
+picture: docs/screenshots/appmap-control.png
 feature: control-page
 door: { address: "/r/:owner/:repo/control", action: open-repo }
 arcs:

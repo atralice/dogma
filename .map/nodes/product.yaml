@@ -3,6 +3,7 @@ kind: screen
 surface: mission-control
 title: Product
 entry: ["web/src/app/r/[owner]/[repo]/page.tsx", "web/src/app/r/[owner]/[repo]/GlanceView.tsx", "web/src/app/r/[owner]/[repo]/Dashboard.tsx"]
+picture: docs/screenshots/appmap-product.png
 feature: repo-glance
 door: { address: "/r/:owner/:repo", action: open-repo }
 arcs:

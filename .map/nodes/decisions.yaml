@@ -4,6 +4,7 @@ surface: mission-control
 zone: decisions
 title: Decisions
 entry: ["web/src/app/r/[owner]/[repo]/decisions"]
+picture: docs/screenshots/appmap-decisions.png
 feature: decisions-page
 door: { address: "/r/:owner/:repo/decisions", action: open-repo }
 arcs:

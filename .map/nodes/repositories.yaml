@@ -3,6 +3,7 @@ kind: screen
 surface: mission-control
 title: Repositories
 entry: [web/src/app/page.tsx, web/src/app/RepoListClient.tsx]
+picture: docs/screenshots/appmap-home.png
 modules: [web-shell]
 door: { address: /, main: true, action: check-session }
 arcs:

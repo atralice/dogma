@@ -1,5 +1,5 @@
 import * as stylex from '@stylexjs/stylex';
-import { useCallback, useEffect, useMemo, useRef, useState, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent, type PointerEvent as ReactPointerEvent } from 'react';
 import { shared } from '../../lib/styles.js';
 import { sx, type StyleProps } from '../../lib/sx.js';
 import { Button } from '../Button/Button.js';
@@ -10,7 +10,7 @@ import { MapCanvas } from '../Map/Map.js';
 import { BareModal, Modal, ModalBody, ModalDescription, ModalHeader, ModalTitle } from '../Modal/Modal.js';
 import { InlineCode } from '../CodeBlock/CodeBlock.js';
 import { Text, TextLink } from '../Text/Text.js';
-import { AppMapNode } from './AppMapNode.js';
+import { AppMapNode, PlacePicture } from './AppMapNode.js';
 import { arcPoints } from './geometry.js';
 import { ArcLabel, MapArcs, arcWidth, pointAlong, type MapArc } from './MapArcs.js';
 import { LayersControl, MapButton, MapControlBar, MapMenu, ViewSelector, ZoomSteps } from './MapControls.js';
@@ -73,7 +73,7 @@ export interface AppMapProps extends StyleProps {
   /** / and ⌘K open the search from anywhere on the page. Off: only while the map has the focus. */
   shortcuts?: boolean;
   /** Links in the details. Without them, the details name the feature and the modules with no link. */
-  hrefs?: { feature?: (id: string) => string; module?: (id: string) => string };
+  hrefs?: { feature?: (id: string) => string; module?: (id: string) => string; picture?: (path: string) => string };
 }
 
 const KIND_WORD = { screen: 'Screen', state: 'State', message: 'Message', 'third-party': 'Third-party page', cli: 'CLI', action: 'Action' } as const;
@@ -200,6 +200,8 @@ const s = stylex.create({
   root: { position: 'relative', overflow: 'clip', minHeight: 320 },
   // The map is moved, clicked and double-clicked, not read as text: no text selection on it. The details can be.
   noSelect: { userSelect: 'none', WebkitUserSelect: 'none' },
+  picture: { display: 'block', width: '100%', maxHeight: '60vh', objectFit: 'cover', objectPosition: 'top', marginBottom: 16, borderRadius: 8, borderWidth: 1, borderStyle: 'solid', borderColor: colors.line },
+  pictureWrap: { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, marginBottom: 16 },
   height: (h: number | string) => ({ height: h }),
   controls: { position: 'absolute', left: 16, top: 12, right: 16, zIndex: 5 },
   // The dot grid is on the viewport, so it fills the screen and not only the box of the map. It moves with the map.
@@ -397,7 +399,7 @@ export function AppMap({
   // In the whole map, the selection still has its one hop: the technical layer and pull read it.
   const hop = useMemo(() => lanternLight(view, arcs, selection, open), [view, arcs, selection, open]);
   // A focused zone: its places and the arcs between them.
-  const zoneFrame = zoneFocus ? view.zones.find((z) => z.id === zoneFocus) : undefined;
+  const zoneFocusData = zoneFocus ? view.zones.find((z) => z.id === zoneFocus) : undefined;
   const zoneLight = useMemo(() => {
     if (!zoneFocus) return null;
     const nodes = new Set(view.nodes.filter((n) => n.zone === zoneFocus && n.box).map((n) => n.id));
@@ -434,6 +436,22 @@ export function AppMap({
   const drawn = useTween(target, origin, draggingNode);
   // Before the ease starts, a new thing is where it grows from.
   const boxOf = useCallback((id: string) => drawn.get(id) ?? (target.has(id) ? (origin(id) ?? target.get(id)) : undefined), [drawn, target, origin]);
+  // Zones and surfaces are areas around their places: their frames follow the places as they move, open and close.
+  const around = (ids: string[]) => {
+    const all = ids
+      .flatMap((id) => [boxOf(id), ...placement.frames.filter((f) => placement.owner.get(f.id) === id).map((f) => boxOf(f.id))])
+      .filter((x): x is Box => !!x)
+      .map((x) => (x.shape === 'dot' ? { ...x, x: x.x - 8, y: x.y - 8, w: 16, h: 16 } : { ...x, h: x.h + LABEL_H }));
+    if (!all.length) return null;
+    const [x0, y0] = [Math.min(...all.map((x) => x.x)), Math.min(...all.map((x) => x.y))];
+    return { x0, y0, x1: Math.max(...all.map((x) => x.x + x.w)), y1: Math.max(...all.map((x) => x.y + x.h)) };
+  };
+  const zoneRect = (z: (typeof view.zones)[number]) => {
+    const r = around(view.nodes.filter((n) => !hidden.has(n.id) && (n.zone === z.id || byId.get(placement.owner.get(n.id) ?? '')?.zone === z.id)).map((n) => n.id));
+    return r ? { ...z, x: r.x0 - 20, y: r.y0 - 42, w: r.x1 - r.x0 + 40, h: r.y1 - r.y0 + 54 } : z;
+  };
+  const bandMembers = (b: (typeof view.bands)[number]) =>
+    view.nodes.filter((n) => n.box && n.box.y >= b.y - 1 && n.box.y <= b.y + b.height + 1 && !hidden.has(n.id)).map((n) => n.id);
   // The zones step shows the zones of a surface and the places in no zone (brief, Navigation): a zone is an area with a
   // name there, and its places show one step closer. An arc to a place in a zone goes to the zone.
   const zoneBox = useCallback(
@@ -626,12 +644,7 @@ export function AppMap({
     setSelection({ kind: 'node', id });
     setTrail([id]);
   };
-  const back = () => {
-    if (trail.length < 2) return;
-    const prev = trail[trail.length - 2];
-    setTrail((tr) => tr.slice(0, -1));
-    setSelection({ kind: 'node', id: prev });
-  };
+
   const toggleOpen = (id: string) => {
     // Closing a stack: the state selected in it is what its card stands for now; the screen itself resets it.
     const n = byId.get(id);
@@ -701,13 +714,6 @@ export function AppMap({
     const showName = a.name && (flowId || (mode === 'lantern' && lit) || (selection.kind === 'arc' && selection.id === a.id));
     if (showName) named.push({ arc: a, at: nameAt(a, points, from, to), lit, text: a.name!, points });
   }
-  // Back: a dotted arc from where the person is to where they came from.
-  // No Back when both ends are the same card: a state you walked to inside a stack that is closed now.
-  const backFrom = trail.length > 1 && !line && d(pointer) !== d(trail[trail.length - 2]) ? boxOf(d(pointer)) : undefined;
-  const backTo = trail.length > 1 && !line ? boxOf(d(trail[trail.length - 2])) : undefined;
-  const backPoints = backFrom && backTo ? arcPoints(backFrom, backTo, 2) : null;
-  if (backPoints)
-    lines.push({ id: 'back', points: backPoints, width: 1.6, tone: 'ink', dash: 'dotted', label: `Back to ${nodeTitle(trail[trail.length - 2])}` });
   // A step with no way to the next in the map: the flow shows the gap.
   if (flowId) {
     for (const [i, s] of view.flows.find((f) => f.id === flowId)!.segments.entries()) {
@@ -776,6 +782,7 @@ export function AppMap({
   // Copies: a place in no zone that leads into the focused zone, or that the zone leads to, drawn again at its edge.
   // It stays one node: a click on a copy selects the place (brief, Surfaces and zones).
   const copies: Array<{ id: string; box: Box }> = [];
+  const zoneFrame = zoneFocusData && zoneRect(zoneFocusData);
   if (zoneFrame && zoneLight && step >= 2 && !line) {
     const near = (side: 'in' | 'out') =>
       [
@@ -821,7 +828,6 @@ export function AppMap({
   };
   const groupLine = (l: MapArc) =>
     l.id.startsWith('open:') ||
-    (l.id === 'back' && (inGroup(d(pointer)) || inGroup(d(trail[trail.length - 2] ?? '')))) ||
     (() => {
       const a = view.arcs.find((x) => x.id === l.id);
       return !!a && (inGroup(a.to) || inGroup(a.from ?? ''));
@@ -838,7 +844,6 @@ export function AppMap({
   const doorOf = (id: string) => view.arcs.find((a) => a.kind === 'door' && a.to === id);
   const mainDoorItems = view.mainDoors.map((id) => ({ id, label: byId.get(id)?.title ?? id, meta: byId.get(id)?.address }));
   const roleTitle = view.roles.find((r) => r.id === role)?.title ?? role;
-  const backAt = backPoints ? pointAlong(backPoints, 0.5) : null;
 
   return (
     <div onKeyDown={shortcuts ? undefined : searchKey} {...sx([s.root, rootHeight !== undefined && s.height(rootHeight), xstyle], className, style)}>
@@ -887,13 +892,8 @@ export function AppMap({
             step >= 2 &&
             view.bands.map((b) => {
               // The name of a surface sits over its places where they are now: it follows what opens and what moves.
-              const own = view.nodes
-                .filter((n) => n.box && n.box.y >= b.y - 1 && n.box.y <= b.y + b.height + 1 && !hidden.has(n.id))
-                .flatMap((n) => [boxOf(n.id), ...placement.frames.filter((f) => placement.owner.get(f.id) === n.id).map((f) => boxOf(f.id))])
-                .filter((x): x is Box => !!x)
-                .map((x) => (x.shape === 'dot' ? { ...x, x: x.x - 8, y: x.y - 8 } : x));
-              const x0 = own.length ? Math.min(...own.map((x) => x.x)) : PAD;
-              const y0 = own.length ? Math.min(...own.map((x) => x.y)) : b.y;
+              const r = around(bandMembers(b));
+              const [x0, y0] = r ? [r.x0, r.y0] : [PAD, b.y];
               return (
                 <Text key={b.surface} variant="label" as="span" xstyle={s.at(x0, y0 - 40)}>
                   {b.title}
@@ -908,16 +908,16 @@ export function AppMap({
                 variant="surface"
                 label={b.title}
                 labelSize={FAR_LABEL / t.scale}
-                x={PAD - 40}
-                y={b.y - 56}
-                width={view.width - PAD * 2 + 80}
-                height={b.height + 80}
+                {...(() => {
+                  const r = around(bandMembers(b));
+                  return r ? { x: r.x0 - 40, y: r.y0 - 56, width: r.x1 - r.x0 + 80, height: r.y1 - r.y0 + 80 } : { x: PAD - 40, y: b.y - 56, width: view.width - PAD * 2 + 80, height: b.height + 80 };
+                })()}
                 onSelect={() => zoomTo(1, { x: view.width / 2, y: b.y + b.height / 2 })}
               />
             ))}
           {!line &&
             step > 0 &&
-            view.zones.map((z) => (
+            view.zones.map(zoneRect).map((z) => (
               <MapFrame
                 key={`zone:${z.id}`}
                 variant="zone"
@@ -942,7 +942,7 @@ export function AppMap({
             width={width}
             height={height}
             arcs={step === 0 ? [] : baseLines}
-            onSelect={(id) => (id === 'back' ? back() : view.arcs.some((a) => a.id === id) && setSelection({ kind: 'arc', id }))}
+            onSelect={(id) => view.arcs.some((a) => a.id === id) && setSelection({ kind: 'arc', id })}
             onOpen={(id) => view.arcs.some((a) => a.id === id) && setDetails({ kind: 'arc', id })}
           />
           {[false, true].map((top) => (
@@ -1082,7 +1082,6 @@ export function AppMap({
               onDetails={() => setDetails({ kind: 'arc', id: arc.id })}
             />
           ))}
-          {backAt && <ArcLabel name="← Back" sideEffect x={backAt.x} y={backAt.y} label={`Back to ${nodeTitle(trail[trail.length - 2])}`} onSelect={back} />}
         </MapCanvas>
       </div>
 
@@ -1186,6 +1185,7 @@ function Details({ view, hrefs, target, onClose, role }: { view: AppMapView; hre
   const roleTitle = (id: string) => view.roles.find((r) => r.id === id)?.title ?? id;
   let heading = '';
   let kind = '';
+  let picture: ReactNode = null;
   const items: KeyValueItem[] = [];
   if (target?.kind === 'node') {
     const n = view.nodes.find((x) => x.id === target.id);
@@ -1193,6 +1193,18 @@ function Details({ view, hrefs, target, onClose, role }: { view: AppMapView; hre
     if (n) {
       heading = n.title;
       kind = KIND_WORD[n.kind];
+      // The screen itself: its screenshot when the map has one, else its wireframe, large.
+      picture =
+        n.picture && hrefs?.picture ? (
+          <img src={hrefs.picture(n.picture)} alt={`Screenshot of ${n.title}`} {...stylex.props(s.picture)} />
+        ) : n.kind !== 'action' ? (
+          <span {...stylex.props(s.pictureWrap)}>
+            <PlacePicture kind={n.kind === 'state' ? 'screen' : n.kind} wireframe={n.wireframe ?? view.nodes.find((x) => x.id === n.screen)?.wireframe} error={n.error} />
+            <Text variant="small" tone="muted">
+              No screenshot yet: <InlineCode>picture:</InlineCode> on its node adds one.
+            </Text>
+          </span>
+        ) : null;
       if (n.what) items.push({ term: 'What', value: n.what });
       items.push({
         term: 'Address',
@@ -1253,12 +1265,13 @@ function Details({ view, hrefs, target, onClose, role }: { view: AppMapView; hre
     }
   }
   return (
-    <Modal open={target !== null && heading !== ''} onClose={onClose} size="md">
+    <Modal open={target !== null && heading !== ''} onClose={onClose} size={picture ? 'lg' : 'md'}>
       <ModalHeader>
         <ModalTitle>{heading}</ModalTitle>
         <ModalDescription>{kind}</ModalDescription>
       </ModalHeader>
       <ModalBody>
+        {picture}
         <KeyValue items={items} />
       </ModalBody>
     </Modal>

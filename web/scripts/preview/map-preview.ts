@@ -7,7 +7,7 @@
 // header links work. Serve web/.preview (launch config map-preview) and open http://localhost:5180.
 // With --example, the root address keeps the map it opens (scripts/preview/examples.ts draws the app map examples).
 import { build } from 'esbuild';
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'fs';
 import { join, resolve } from 'path';
 import { flowsOf, loadMap, personByGithub, type VirtualFS } from '@appmap/core';
 import { execFileSync } from 'child_process';
@@ -269,6 +269,7 @@ async function main() {
     activity: localActivity(branchArg ?? 'HEAD'),
     graphs: buildMapGraphs(map),
     appMap: map.nodes?.length ? buildAppMapView(map) : null,
+    pictureBase: '/pictures/',
     modules: map.modules.map((m) => m.data),
     decisions: decisionsView,
     control: buildControlView(map),
@@ -308,6 +309,12 @@ async function main() {
   <script src="/preview.js"></script>
 </body>
 </html>`;
+  // The screenshots of the places (`picture:` on a node), next to the pages, as the Map page links them.
+  for (const n of map.nodes ?? []) for (const pic of [n.data.picture, ...(n.data.states ?? []).map((x) => x.picture)]) {
+    if (!pic || !existsSync(join(target, pic))) continue;
+    mkdirSync(join(outDir, 'pictures', pic, '..'), { recursive: true });
+    copyFileSync(join(target, pic), join(outDir, 'pictures', pic));
+  }
   const base = join(outDir, 'r', owner, repo);
   const pages = [['', 'Product'], ['map', 'Map'], ['implementation', 'Implementation'], ['decisions', 'Decisions'], ['tickets', 'Tickets'], ['control', 'Control'], ['control/e2e', 'E2E tests'], ['measure', 'Measure'], ['overseer', 'Overseer']];
   for (const [path, view] of Object.entries(e2eTabs)) pages.push([path, `${view.title} · E2E tests`]);

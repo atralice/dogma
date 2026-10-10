@@ -4,6 +4,7 @@ surface: mission-control
 zone: tickets
 title: Tickets
 entry: ["web/src/app/r/[owner]/[repo]/tickets"]
+picture: docs/screenshots/appmap-tickets.png
 feature: ticket-prompt
 door: { address: "/r/:owner/:repo/tickets", action: open-repo }
 arcs:

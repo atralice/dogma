@@ -4,6 +4,7 @@ surface: mission-control
 zone: map
 title: Implementation
 entry: ["web/src/app/r/[owner]/[repo]/implementation"]
+picture: docs/screenshots/appmap-implementation.png
 feature: map-browser
 modules: [web-map-pages]
 door: { address: "/r/:owner/:repo/implementation", action: open-repo }
