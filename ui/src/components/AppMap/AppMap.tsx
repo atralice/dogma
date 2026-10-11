@@ -14,7 +14,7 @@ import { InlineCode } from '../CodeBlock/CodeBlock.js';
 import { Text, TextLink } from '../Text/Text.js';
 import { AppMapNode, PlacePicture } from './AppMapNode.js';
 import { arcPoints, isVertical } from './geometry.js';
-import { ArcLabel, MapArcs, arcWidth, pointAlong, type MapArc } from './MapArcs.js';
+import { ArcLabel, MapArcs, arcPath, arcWidth, pointAlong, type MapArc } from './MapArcs.js';
 import { LayersControl, MapButton, MapControlBar, MapMenu, ViewSelector, ZoomSteps } from './MapControls.js';
 import { ActionDot, FrameClose, MapFrame, MapPointer, TechBox } from './MapPieces.js';
 import { useTween } from './useTween.js';
@@ -43,6 +43,7 @@ import {
   type AppMapGraphArc,
   type AppMapView,
   type Box,
+  type Point,
   type GroupFrame,
   type MapLayers,
   type MapSelection,
@@ -97,6 +98,35 @@ const FAR_LABEL = 12;
 /** The height the floating controls take at the top of the map. */
 const CONTROLS_H = 56;
 const MAX_SCALE = 1.6;
+/** A step of a walk: the pointer goes along its arcs, and the camera with it, in this time. */
+const WALK_MS = 700;
+/** On a walk the camera reads the places: it zooms in to this scale at least. */
+const WALK_SCALE = 0.85;
+const easeInOut = (k: number) => (k < 0.5 ? 4 * k ** 3 : 1 - (-2 * k + 2) ** 3 / 2);
+const reduceMotion = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+let probe: SVGPathElement | null = null;
+/** A point at `k` (0 to 1) along lines as the map draws them: on the curve, not on the straight line between points. */
+function alongLines(paths: ReadonlyArray<{ points: readonly Point[]; vertical?: boolean }>, k: number): Point {
+  if (typeof document !== 'undefined' && !probe) probe = document.createElementNS('http://www.w3.org/2000/svg', 'path');
+  const measured = paths.map((p) => {
+    if (!probe?.getTotalLength) return { p, len: Math.hypot(p.points[p.points.length - 1].x - p.points[0].x, p.points[p.points.length - 1].y - p.points[0].y), d: '' };
+    const d = arcPath(p.points, p.vertical).d;
+    probe.setAttribute('d', d);
+    return { p, len: probe.getTotalLength(), d };
+  });
+  let left = measured.reduce((n, m) => n + m.len, 0) * k;
+  for (const m of measured) {
+    if (left <= m.len || m === measured[measured.length - 1]) {
+      const f = m.len ? Math.min(1, left / m.len) : 1;
+      if (!probe?.getTotalLength || !m.d) return pointAlong(m.p.points, f);
+      probe.setAttribute('d', m.d);
+      const q = probe.getPointAtLength(m.len * f);
+      return { x: q.x, y: q.y };
+    }
+    left -= m.len;
+  }
+  return paths[paths.length - 1].points[paths[paths.length - 1].points.length - 1];
+}
 /** The trail keeps the last places that you selected. */
 const TRAIL_MAX = 8;
 const TECH_LINE = { width: 1.2, tone: 'faint', arrow: true, vertical: true } as const;
@@ -196,6 +226,8 @@ function metaOf(n: PlacedNode): string | undefined {
   return undefined;
 }
 
+const appear = stylex.keyframes({ from: { opacity: 0, translate: '0 6px' }, to: { opacity: 1, translate: '0 0' } });
+
 const s = stylex.create({
   // clip, not hidden: focus on a place near the edge would scroll a hidden box, and the map would jump.
   root: { position: 'relative', overflow: 'clip', minHeight: 320 },
@@ -263,6 +295,23 @@ const s = stylex.create({
   forkWayError: { color: colors.crit },
   forkWayLocked: { opacity: 0.5, cursor: 'not-allowed' },
   forkTag: { flexShrink: 0, fontSize: 11, color: colors.inkMuted },
+  forkIn: { animationName: { default: appear, '@media (prefers-reduced-motion: reduce)': 'none' }, animationDuration: '240ms', animationTimingFunction: 'ease-out' },
+  forkKey: { fontSize: 10, color: colors.inkFaint, marginRight: 6, fontVariantNumeric: 'tabular-nums' },
+  // The pointer on its way along an arc.
+  traveller: {
+    position: 'absolute',
+    width: 14,
+    height: 14,
+    marginLeft: -7,
+    marginTop: -7,
+    borderRadius: 7,
+    backgroundColor: colors.accent,
+    outlineWidth: 4,
+    outlineStyle: 'solid',
+    outlineColor: colors.accentWash,
+    pointerEvents: 'none',
+  },
+  walkHint: { fontSize: 11, color: colors.inkFaint, marginLeft: 6 },
   surfaceSubtle: { backgroundColor: 'transparent', borderStyle: 'dashed', borderColor: colors.line, borderWidth: 1 },
   picture: { display: 'block', width: '100%', maxHeight: '60vh', objectFit: 'cover', objectPosition: 'top', marginBottom: 16, borderRadius: 8, borderWidth: 1, borderStyle: 'solid', borderColor: colors.line },
   pictureWrap: { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, marginBottom: 16 },
@@ -333,6 +382,11 @@ export function AppMap({
   /** A walk of the flow: the places the pointer went through, each with the arcs it took there. Only while a person walks. */
   const [walk, setWalk] = useState<Array<{ id: string; arcs: string[] }> | null>(null);
   useEffect(() => setWalk(null), [flowId]);
+  /** The pointer on its way: the arcs it goes along (none for a gap), from where to where, and how far (0 to 1). */
+  const [travel, setTravel] = useState<{ arcs: string[]; from: string; to: string } | null>(null);
+  const [travelK, setTravelK] = useState(1);
+  /** On a walk the camera follows the pointer, until the person moves the map. */
+  const [follow, setFollow] = useState(true);
   const step = flowId ? 2 : stepOf(t.scale);
   // Open stacks and actions. A stack opens in place; the state selected when it closes is the face of its card
   // (`faces`): closed, the card shows that state and its arcs.
@@ -487,13 +541,23 @@ export function AppMap({
   }, [placement]);
   const targetBox = useCallback((id: string) => target.get(id), [target]);
   // A thing that opens grows out of what opened it: a state from its screen, the box of an action from its dot.
+  // On a walk, a detour grows out of the place the pointer came from.
+  const walkPrev = useMemo(() => {
+    const m = new Map<string, string>();
+    for (const [i, w] of (walk ?? []).entries()) {
+      if (i === 0) continue;
+      const act = w.arcs.length > 1 ? view.arcs.find((a) => a.id === w.arcs[0])?.to : undefined;
+      for (const id of [w.id, act]) if (id && !m.has(id)) m.set(id, walk![i - 1].id);
+    }
+    return m;
+  }, [walk, view]);
   const origin = useCallback(
     (id: string) => {
-      const o = id.startsWith('item:') ? id.slice(5, id.indexOf('|')) : (placement.owner.get(id) ?? (id.startsWith('action:') ? id.slice(7) : undefined));
+      const o = id.startsWith('item:') ? id.slice(5, id.indexOf('|')) : (placement.owner.get(id) ?? (id.startsWith('action:') ? id.slice(7) : walkPrev.get(id)));
       const b = o ? base(o) : undefined;
       return b && (id.startsWith('stack:') ? { ...b, h: b.h + LABEL_H } : b);
     },
-    [placement, base],
+    [placement, base, walkPrev],
   );
   const [draggingNode, setDraggingNode] = useState(false);
   const drawn = useTween(target, origin, draggingNode);
@@ -561,8 +625,9 @@ export function AppMap({
   // A click selects. The map moves only to bring a selection that is off the screen on it (search, the trail, a link):
   // a click on a place that you can see moves nothing. A flow fits the width of the screen.
   useEffect(() => {
-    // On a walk, the map follows the pointer as it does a selection, so a detour does not refit the flow.
-    if (line && !(walk && walk.length > 1)) {
+    // A walk has its own camera.
+    if (walk) return;
+    if (line) {
       const scale = Math.min(1, Math.max(MIN_SCALE, (size.w - 64) / width));
       setT({ scale, x: (size.w - width * scale) / 2, y: size.h / 2 - (height / 2) * scale });
       return;
@@ -671,6 +736,7 @@ export function AppMap({
   };
   /** Walk a way: the pointer goes where it lands, and the map shows it. */
   const walkTo = (w: WalkWay) => {
+    if (walkAt && !reduceMotion()) setTravel({ arcs: w.arcs, from: walkAt, to: w.to });
     setWalk((p) => [...(p ?? []), { id: w.to, arcs: w.arcs }]);
     setSelection({ kind: 'node', id: w.to });
   };
@@ -681,9 +747,71 @@ export function AppMap({
   };
   const walkStart = () => {
     if (!flow) return;
+    setFollow(true);
+    setTravel(null);
     setWalk([{ id: flow.steps[0], arcs: [] }]);
     setSelection({ kind: 'node', id: flow.steps[0] });
   };
+  // The pointer goes along the arc of the step it took.
+  useEffect(() => {
+    if (!travel) return;
+    const t0 = performance.now();
+    let raf = 0;
+    const tick = (now: number) => {
+      const k = Math.min(1, (now - t0) / WALK_MS);
+      setTravelK(k);
+      if (k < 1) raf = requestAnimationFrame(tick);
+      else setTravel(null);
+    };
+    setTravelK(0);
+    raf = requestAnimationFrame(tick);
+    // A hidden tab runs no frames: the step still ends.
+    const done = setTimeout(() => setTravel(null), WALK_MS + 150);
+    return () => {
+      cancelAnimationFrame(raf);
+      clearTimeout(done);
+    };
+  }, [travel]);
+  // The camera of a walk: it goes with the pointer, at a scale to read, the pointer left of the centre and its card under it.
+  useEffect(() => {
+    if (!walk || !follow || !walkAt) return;
+    const b = targetBox(walkAt);
+    if (!b) return;
+    setT((old) => {
+      const scale = Math.max(old.scale, WALK_SCALE);
+      return { scale, x: size.w * 0.38 - (b.x + b.w / 2) * scale, y: CONTROLS_H + (size.h - CONTROLS_H) * 0.32 - (b.y + b.h / 2) * scale };
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [walkAt, walk?.length, follow, size.w, size.h]);
+  // The keys of a walk: → or Enter takes the way of the flow, 1 to 9 a way, ← goes back, Escape stops.
+  useEffect(() => {
+    if (!walk) return;
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target instanceof HTMLElement ? e.target : null;
+      if (el?.closest('input, textarea, [contenteditable="true"]') || e.metaKey || e.ctrlKey || e.altKey) return;
+      const open = ways.filter((w) => !w.locked);
+      if (e.key === 'ArrowRight' || (e.key === 'Enter' && !el?.closest('button'))) {
+        const w = open.find((x) => x.flow) ?? (open.length === 1 ? open[0] : undefined);
+        if (w) {
+          e.preventDefault();
+          walkTo(w);
+        }
+      } else if (/^[1-9]$/.test(e.key)) {
+        const w = ways[Number(e.key) - 1];
+        if (w && !w.locked) {
+          e.preventDefault();
+          walkTo(w);
+        }
+      } else if (e.key === 'ArrowLeft') {
+        if (walk.length > 1) {
+          e.preventDefault();
+          walkBack(walk.length - 2);
+        }
+      } else if (e.key === 'Escape') setWalk(null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  });
   /** Enter by a door: a new trail starts there. */
   const enter = (id: string) => {
     setMode('lantern');
@@ -1108,7 +1236,7 @@ export function AppMap({
             label={label}
             data-node={n.id}
             data-drag={n.id}
-            pointer={walkAt === n.id ? <MapPointer role={view.roles.find((r) => r.id === role)?.title} /> : undefined}
+            pointer={walkAt === n.id && !travel ? <MapPointer role={view.roles.find((r) => r.id === role)?.title} /> : undefined}
             onSelect={() => choose(n.id)}
             onOpen={() => openNode(n)}
             onDetails={() => setDetails({ kind: 'node', id: n.id })}
@@ -1151,7 +1279,18 @@ export function AppMap({
               ≡
             </span>
           ))}
+          {travel &&
+            (() => {
+              // The arcs of the step, as drawn; a gap has none, so the pointer goes straight.
+              const drawnLines = travel.arcs.map((id) => lines.find((l) => l.id === id)).filter((l): l is MapArc => !!l);
+              const [p, q] = [boxOf(travel.from), boxOf(travel.to)];
+              const paths = drawnLines.length ? drawnLines : p && q ? [{ points: arcPoints(p, q) }] : [];
+              if (!paths.length) return null;
+              const at = alongLines(paths, easeInOut(travelK));
+              return <span data-traveller {...stylex.props(s.at(at.x, at.y), s.traveller)} />;
+            })()}
           {walkAt &&
+            !travel &&
             (() => {
               const b = boxOf(walkAt);
               if (!b) return null;
@@ -1166,7 +1305,13 @@ export function AppMap({
                       <MapPointer role={view.roles.find((r) => r.id === role)?.title} />
                     </span>
                   )}
-                  <div role="group" aria-label={`Ways out of ${title}`} data-fork={walkAt} {...stylex.props(s.at(at.x, at.y), s.fork(Math.max(1, 1 / t.scale)))}>
+                  <div
+                    key={`${walkAt}:${walk?.length}`}
+                    role="group"
+                    aria-label={`Ways out of ${title}`}
+                    data-fork={walkAt}
+                    {...stylex.props(s.at(at.x, at.y), s.fork(Math.max(1, 1 / t.scale)), s.forkIn)}
+                  >
                     <Text variant="label" as="span">
                       {ways.length > 1
                         ? `What happens at ${title}?`
@@ -1176,7 +1321,7 @@ export function AppMap({
                             ? 'Next'
                             : 'No way on from here in the map'}
                     </Text>
-                    {ways.map((w) => (
+                    {ways.map((w, i) => (
                       <button
                         key={`${w.to}:${w.arcs.join(',')}`}
                         type="button"
@@ -1188,6 +1333,7 @@ export function AppMap({
                         {...stylex.props(s.forkWay, shared.focusRing, w.flow && s.forkWayFlow, w.error && s.forkWayError, w.locked && s.forkWayLocked)}
                       >
                         <span>
+                          {ways.length > 1 && <span {...stylex.props(s.forkKey)}>{i + 1}</span>}
                           {w.name === nodeTitle(w.to) || w.gap ? '' : `${w.name} → `}
                           {nodeTitle(w.to)}
                         </span>
@@ -1284,12 +1430,18 @@ export function AppMap({
           aria-label={label}
           aria-roledescription="map"
           data-view={mode}
-          className={`appmap-flow${moving || draggingNode ? ' appmap-moving' : ''}`}
+          className={`appmap-flow${moving || draggingNode ? ' appmap-moving' : walk && follow ? ' appmap-walking' : ''}`}
           nodes={flowNodes}
           nodeTypes={NODE_TYPES}
           viewport={{ x: t.x, y: t.y, zoom: t.scale }}
           onViewportChange={(v) => setT({ x: v.x, y: v.y, scale: v.zoom })}
-          onMoveStart={(e) => e && setMoving(true)}
+          onMoveStart={(e) => {
+            // A move of the map by the code comes with a stand-in event ({ sync: true }), not a DOM event.
+            if (!(e instanceof Event)) return;
+            setMoving(true);
+            // The person moves the map: the camera of a walk stops following, until Follow.
+            if (walk) setFollow(false);
+          }}
           onMoveEnd={() => setMoving(false)}
           onNodeDragStart={onNodeDragStart}
           onNodeDrag={onNodeDrag}
@@ -1340,6 +1492,12 @@ export function AppMap({
               <Button size="sm" variant="ghost" onClick={() => setWalk(null)}>
                 Stop
               </Button>
+              {!follow && (
+                <Button size="sm" variant="secondary" onClick={() => setFollow(true)}>
+                  Follow
+                </Button>
+              )}
+              <span {...stylex.props(s.walkHint)}>→ the flow · 1–9 a way · ← back</span>
             </>
           )}
         </nav>

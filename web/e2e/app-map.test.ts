@@ -177,6 +177,7 @@ test('Map: the technical layer shows the modules of what is lit; details, search
 
   // A selection moves nothing: the places keep their place, and a place on the screen does not move the map.
   await open('map/?node=product');
+  await page.waitForTimeout(600); // the map eases to where it opens
   const before = await node('feature').boundingBox();
   const map = await page.locator('.react-flow__viewport').getAttribute('style');
   await page.getByRole('button', { name: /^Screen Product/ }).click();
