@@ -8,6 +8,11 @@ question:
     via-in-core: The core graph gives an arc its via again. A door arc has the action of the door. A link in a message has the action of the door of the place it opens.
     derive-in-ui: The core graph stays as it is. The design system reads door.action itself, from the map files that the page already has.
 scope: module:core
+answer:
+  value: via-in-core
+  by: antonio
+  at: "2026-10-11"
+  recorded_by: claude
 proposed:
   value: via-in-core
   by: claude
