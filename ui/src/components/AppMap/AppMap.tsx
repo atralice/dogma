@@ -36,6 +36,9 @@ import {
   stackActions,
   walkLayout,
   walkWays,
+  flowStepAt,
+  lastFlowStep,
+  type WalkStep,
   type WalkWay,
   techBox,
   techLayout,
@@ -379,14 +382,19 @@ export function AppMap({
   /** A zone that the person selected: its places are lit, with a copy of each place in no zone that leads in or out. */
   const [zoneFocus, setZoneFocus] = useState<string | null>(initialZone ?? null);
   const flowId = mode.startsWith('flow:') ? mode.slice(5) : null;
-  /** A walk of the flow: the places the pointer went through, each with the arcs it took there. Only while a person walks. */
-  const [walk, setWalk] = useState<Array<{ id: string; arcs: string[] }> | null>(null);
-  useEffect(() => setWalk(null), [flowId]);
+  /** A walk of the flow: the places the pointer went through, each with the arcs it took there and its step of the flow. Only while a person walks. */
+  const [walk, setWalk] = useState<WalkStep[] | null>(null);
   /** The pointer on its way: the arcs it goes along (none for a gap), from where to where, and how far (0 to 1). */
   const [travel, setTravel] = useState<{ arcs: string[]; from: string; to: string } | null>(null);
   const [travelK, setTravelK] = useState(1);
   /** On a walk the camera follows the pointer, until the person moves the map. */
   const [follow, setFollow] = useState(true);
+  /** End the walk, and the pointer on its way with it. */
+  const stopWalk = () => {
+    setTravel(null);
+    setWalk(null);
+  };
+  useEffect(stopWalk, [flowId]);
   const step = flowId ? 2 : stepOf(t.scale);
   // Open stacks and actions. A stack opens in place; the state selected when it closes is the face of its card
   // (`faces`): closed, the card shows that state and its arcs.
@@ -399,8 +407,12 @@ export function AppMap({
   }, [view, flowId, walk]);
   const flow = flowId ? view.flows.find((f) => f.id === flowId) : undefined;
   const walkAt = walk?.[walk.length - 1]?.id;
+  /** The step of the flow the walk is at, or -1 on a detour. A flow can come back to a place: the step tells the visits apart. */
+  const walkStep = walk?.[walk.length - 1]?.step ?? -1;
   const walked = useMemo(() => new Set(walk?.flatMap((w) => w.arcs) ?? []), [walk]);
-  const ways = useMemo(() => (flow && walkAt ? walkWays(view, flow, walkAt, role) : []), [view, flow, walkAt, role]);
+  const ways = useMemo(() => (flow && walkAt ? walkWays(view, flow, walkAt, role, walkStep) : []), [view, flow, walkAt, role, walkStep]);
+  /** The step of the flow a way lands on, or none when it leaves the flow. */
+  const stepOfWay = (w: WalkWay) => (w.flow ? walkStep + 1 : flow ? flowStepAt(flow.steps, w.to, lastFlowStep(walk)) : undefined);
   // The node that draws an id. In a flow, a state that is a step has its own place on the line.
   const d = useCallback((id: string) => (line && id in line.boxes ? id : drawnWith(view, open, id)), [line, view, open]);
   const base = useCallback((id: string): Box | undefined => (line ? line.boxes[id] : byId.get(id)?.box), [line, byId]);
@@ -737,11 +749,13 @@ export function AppMap({
   /** Walk a way: the pointer goes where it lands, and the map shows it. */
   const walkTo = (w: WalkWay) => {
     if (walkAt && !reduceMotion()) setTravel({ arcs: w.arcs, from: walkAt, to: w.to });
-    setWalk((p) => [...(p ?? []), { id: w.to, arcs: w.arcs }]);
+    const step = stepOfWay(w);
+    setWalk((p) => [...(p ?? []), { id: w.to, arcs: w.arcs, step }]);
     setSelection({ kind: 'node', id: w.to });
   };
   const walkBack = (i: number) => {
     if (!walk) return;
+    setTravel(null);
     setWalk(walk.slice(0, i + 1));
     setSelection({ kind: 'node', id: walk[i].id });
   };
@@ -749,7 +763,7 @@ export function AppMap({
     if (!flow) return;
     setFollow(true);
     setTravel(null);
-    setWalk([{ id: flow.steps[0], arcs: [] }]);
+    setWalk([{ id: flow.steps[0], arcs: [], step: 0 }]);
     setSelection({ kind: 'node', id: flow.steps[0] });
   };
   // The pointer goes along the arc of the step it took.
@@ -789,6 +803,9 @@ export function AppMap({
     const onKey = (e: KeyboardEvent) => {
       const el = e.target instanceof HTMLElement ? e.target : null;
       if (el?.closest('input, textarea, [contenteditable="true"]') || e.metaKey || e.ctrlKey || e.altKey) return;
+      // An open dialog (the details, the search) has the keys: the walk under it does not move, and Escape closes the
+      // dialog only. A key that something else already took is not the walk's either.
+      if (e.defaultPrevented || document.querySelector('dialog[open]')) return;
       const open = ways.filter((w) => !w.locked);
       if (e.key === 'ArrowRight' || (e.key === 'Enter' && !el?.closest('button'))) {
         const w = open.find((x) => x.flow) ?? (open.length === 1 ? open[0] : undefined);
@@ -807,7 +824,7 @@ export function AppMap({
           e.preventDefault();
           walkBack(walk.length - 2);
         }
-      } else if (e.key === 'Escape') setWalk(null);
+      } else if (e.key === 'Escape') stopWalk();
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
@@ -1299,7 +1316,6 @@ export function AppMap({
               if (!b) return null;
               const at = b.shape === 'dot' ? { x: b.x - CARD_W / 2, y: b.y + 40 } : { x: b.x, y: b.y + b.h + LABEL_H + 8 };
               const title = nodeTitle(walkAt);
-              const stepOfFlow = (id: string) => flow?.steps.indexOf(id) ?? -1;
               return (
                 <>
                   {/* A card draws the pointer under its name; a dot has none, so it stands under the dot. */}
@@ -1318,7 +1334,7 @@ export function AppMap({
                     <Text variant="label" as="span">
                       {ways.length > 1
                         ? `What happens at ${title}?`
-                        : walkAt === flow?.steps[flow.steps.length - 1]
+                        : flow && walkStep === flow.steps.length - 1
                           ? `The flow ends here${ways.length ? '. Then:' : ''}`
                           : ways.length
                             ? 'Next'
@@ -1347,8 +1363,8 @@ export function AppMap({
                               ? 'the flow · no arc'
                               : w.flow
                                 ? 'the flow'
-                                : stepOfFlow(w.to) >= 0
-                                  ? `${stepOfFlow(walkAt) < 0 ? 'rejoins at' : stepOfFlow(w.to) > stepOfFlow(walkAt) ? 'skips to' : 'back to'} step ${stepOfFlow(w.to) + 1}`
+                                : stepOfWay(w) !== undefined
+                                  ? `${walkStep < 0 ? 'rejoins at' : stepOfWay(w)! > walkStep ? 'skips to' : 'back to'} step ${stepOfWay(w)! + 1}`
                                   : w.error
                                     ? 'error'
                                     : 'off the flow'}
@@ -1492,7 +1508,7 @@ export function AppMap({
               <Button size="sm" variant="ghost" disabled={walk.length < 2} onClick={() => walkBack(walk.length - 2)}>
                 Back
               </Button>
-              <Button size="sm" variant="ghost" onClick={() => setWalk(null)}>
+              <Button size="sm" variant="ghost" onClick={stopWalk}>
                 Stop
               </Button>
               {!follow && (

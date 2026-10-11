@@ -1,7 +1,7 @@
 import { render } from '@testing-library/react';
 import { AppMap } from '../AppMap.js';
 import { layoutAppMap } from '../layout.js';
-import { CARD_W, COL, DEFAULT_MAP_LAYERS, PAD, drawnArcs, flowLayout, lanternLight, openAction, openStack, walkWays, type AppMapGraphArc, type AppMapGraphNode } from '../model.js';
+import { CARD_W, COL, DEFAULT_MAP_LAYERS, PAD, drawnArcs, flowLayout, flowStepAt, lanternLight, lastFlowStep, openAction, openStack, walkLayout, walkWays, type AppMapGraphArc, type AppMapGraphNode } from '../model.js';
 
 const node = (id: string, extra: Partial<AppMapGraphNode> = {}): AppMapGraphNode => ({
   id, kind: 'screen', title: id, states: [], roles: [], error: false, main: false, entry: [], modules: [], surface: 'web', ...extra,
@@ -157,5 +157,63 @@ describe('walkWays', () => {
     // No arc to the next step: the flow goes on as a gap.
     expect(walkWays(view, flow, 'check', 'member')).toMatchObject([{ to: 'mail', flow: true, gap: true, arcs: [] }]);
     expect(walkWays(view, flow, 'mail', 'member')).toEqual([]);
+  });
+});
+
+describe('a flow that comes back to a place', () => {
+  // a → b → a → c, with an action dot on the way from a to c.
+  const arcAt = (from: string, i: number, to: string): AppMapGraphArc => ({ ...arc(from, to), id: `${from}>${i}` });
+  const view = layoutAppMap({
+    nodes: [node('a', { main: true }), node('b'), node('c'), node('go', { kind: 'action' })],
+    arcs: [arcAt('a', 0, 'b'), arcAt('b', 0, 'a'), arcAt('a', 1, 'go'), arcAt('go', 0, 'c')],
+    mainDoors: ['a'],
+    surfaceDoors: { web: 'a' },
+    start: 'a',
+    surfaces: [{ id: 'web', title: 'Web' }],
+    zones: [],
+    flows: [
+      {
+        id: 'f',
+        title: 'F',
+        steps: ['a', 'b', 'a', 'c'],
+        segments: [
+          { from: 'a', to: 'b', arcs: ['a>0'] },
+          { from: 'b', to: 'a', arcs: ['b>0'] },
+          { from: 'a', to: 'c', arcs: ['a>1', 'go>0'] },
+        ],
+      },
+    ],
+    roles: [],
+    modules: [],
+    sources: [],
+    details: {},
+    tech: {},
+  });
+  const flow = view.flows[0];
+
+  it('tells the visits apart by the step: at the second a, the way of the flow is c, not b again', () => {
+    expect(walkWays(view, flow, 'a', '', 0).find((w) => w.flow)?.to).toBe('b');
+    expect(walkWays(view, flow, 'a', '', 2).find((w) => w.flow)?.to).toBe('c');
+    expect(flowStepAt(flow.steps, 'a', 1)).toBe(2);
+    expect(flowStepAt(flow.steps, 'b', 2)).toBe(1);
+    expect(flowStepAt(flow.steps, 'x', 2)).toBeUndefined();
+    expect(lastFlowStep([{ id: 'a', arcs: [], step: 0 }, { id: 'x', arcs: [] }])).toBe(0);
+  });
+
+  it('puts the dot of a later segment in the room before its place, on no card', () => {
+    const line = flowLayout(view, 'f')!;
+    const dot = line.boxes.go;
+    expect(dot.shape).toBe('dot');
+    expect(dot.x).toBeLessThan(line.boxes.c.x);
+    for (const id of ['a', 'b', 'c']) {
+      const b = line.boxes[id];
+      expect(dot.x >= b.x && dot.x <= b.x + b.w && dot.y >= b.y && dot.y <= b.y + b.h, `the dot is on ${id}`).toBe(false);
+    }
+  });
+
+  it('walks a line with no card to a detour row with a size, not Infinity', () => {
+    const dots = { boxes: { go: { x: 100, y: 100, w: 0, h: 0, shape: 'dot' as const } }, width: 300, height: 300 };
+    const out = walkLayout(view, dots, [{ id: 'go', arcs: [], step: 0 }, { id: 'c', arcs: ['go>0'] }]);
+    expect(Number.isFinite(out.boxes.c.y) && Number.isFinite(out.height)).toBe(true);
   });
 });

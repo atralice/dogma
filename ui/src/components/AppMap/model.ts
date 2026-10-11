@@ -162,6 +162,8 @@ export interface AppMapView {
 /** Room on a flow line between two cards, and before each action dot: the name of the arc into a dot sits there. */
 const FLOW_GAP = 180;
 const FLOW_DOT_ROOM = 200;
+/** Room between the last dot before a card and the card. */
+const FLOW_DOT_LEAD = 120;
 
 /**
  * Positions of a flow drawn as a line: its steps in order, left to right. Places that are not steps are not drawn.
@@ -176,12 +178,17 @@ export function flowLayout(view: AppMapView, flowId: string): { boxes: Record<st
   // The action dots on the heaviest way between two steps: each one gets room for the name of the arc into it.
   const via = (seg: AppMapFlowSegment) =>
     (seg.arcs ?? []).slice(0, -1).map(id => view.arcs.find(a => a.id === id)?.to).filter((x): x is string => !!x && !steps.includes(x));
+  // The segment that brings the line to a place for the first time. A flow can come back to a place, so the step before
+  // a new place is not always the place before it on the line.
+  const first = new Map<string, number>();
+  flow.steps.forEach((id, i) => first.has(id) || first.set(id, i));
+  const into = (id: string) => (first.get(id)! > 0 ? flow.segments[first.get(id)! - 1] : undefined);
   let x = PAD;
   steps.forEach((id, i) => {
     if (i > 0) {
-      const seg = flow.segments.find(sg => sg.from === steps[i - 1] && sg.to === id);
+      const seg = into(id);
       const dots = seg ? via(seg).length : 0;
-      x += CARD_W + (dots ? dots * FLOW_DOT_ROOM + 120 : FLOW_GAP);
+      x += CARD_W + (dots ? dots * FLOW_DOT_ROOM + FLOW_DOT_LEAD : FLOW_GAP);
     }
     const n = view.nodes.find(nd => nd.id === id);
     boxes[id] = n?.kind === 'action' ? { x: x + CARD_W / 2, y: y + CARD_H / 2, w: 0, h: 0, shape: 'dot' } : { x, y, w: CARD_W, h: CARD_H, shape: 'card' };
@@ -189,10 +196,16 @@ export function flowLayout(view: AppMapView, flowId: string): { boxes: Record<st
   for (const seg of flow.segments) {
     const a = boxes[seg.from], b = boxes[seg.to];
     const ax = a.shape === 'dot' ? a.x : a.x + a.w;
+    const bx = b.x;
     via(seg).forEach((id, k, all) => {
       if (id in boxes) return;
-      // Forward: after the room for the name. Back (the flow returns to a place): spread under the line.
-      boxes[id] = b.x > ax ? { x: ax + (k + 1) * FLOW_DOT_ROOM, y: y + CARD_H / 2, w: 0, h: 0, shape: 'dot' } : { x: b.x + b.w + ((ax - b.x - b.w) * (k + 1)) / (all.length + 1), y: y + CARD_H + LABEL_H + 40, w: 0, h: 0, shape: 'dot' };
+      // The segment that brings the line to b: in the room before b, one name each. Any other (the flow comes back to
+      // a place, or skips on to one it showed before): spread under the line between the two.
+      const [lo, hi] = ax < bx ? [ax, bx] : [b.shape === 'dot' ? b.x : b.x + b.w, a.x];
+      boxes[id] =
+        into(seg.to) === seg
+          ? { x: bx - FLOW_DOT_LEAD - (all.length - 1 - k) * FLOW_DOT_ROOM, y: y + CARD_H / 2, w: 0, h: 0, shape: 'dot' }
+          : { x: lo + ((hi - lo) * (k + 1)) / (all.length + 1), y: y + CARD_H + LABEL_H + 40, w: 0, h: 0, shape: 'dot' };
     });
   }
   return { boxes, width: x + CARD_W + PAD, height: y + CARD_H + LABEL_H + PAD + 60 };
@@ -211,12 +224,36 @@ export interface WalkWay {
   locked: boolean;
 }
 
+/** A place a walk went through: the arcs it took there, and the step of the flow it is (none: a detour off the flow). */
+export interface WalkStep {
+  id: string;
+  arcs: string[];
+  step?: number;
+}
+
 /**
- * The ways out of a place on a walk of a flow, the way of the flow first. An arc into an action is a way to each of
- * its outcomes. A side effect, a menu arc and a door move no one, so they are not ways. A step of the flow with no arc
- * to the next step still has the way of the flow, as a gap.
+ * The step of a flow that a walk is at when it lands on `id`, after it last knew step `last`: the first visit after it,
+ * else the latest one before it (the walk went back), else none (the place is off the flow). A flow can come back to a
+ * place, so the place alone does not tell the step.
  */
-export function walkWays(view: AppMapView, flow: FlowLineView, at: string, role: string): WalkWay[] {
+export function flowStepAt(steps: readonly string[], id: string, last: number): number | undefined {
+  for (let j = last + 1; j < steps.length; j++) if (steps[j] === id) return j;
+  for (let j = Math.min(last, steps.length - 1); j >= 0; j--) if (steps[j] === id) return j;
+  return undefined;
+}
+
+/** The last step of the flow that a walk knew, or -1. */
+export function lastFlowStep(walk: ReadonlyArray<WalkStep> | null | undefined): number {
+  for (let i = (walk?.length ?? 0) - 1; i >= 0; i--) if (walk![i].step !== undefined) return walk![i].step!;
+  return -1;
+}
+
+/**
+ * The ways out of a place on a walk of a flow, the way of the flow first. `step` is the step of the flow the walk is at
+ * (-1: off the flow). An arc into an action is a way to each of its outcomes. A side effect, a menu arc and a door move
+ * no one, so they are not ways. A step of the flow with no arc to the next step still has the way of the flow, as a gap.
+ */
+export function walkWays(view: AppMapView, flow: FlowLineView, at: string, role: string, step: number = flow.steps.indexOf(at)): WalkWay[] {
   const nodes = new Map(view.nodes.map(n => [n.id, n]));
   const moves = (from: string) => view.arcs.filter(a => a.from === from && a.kind === 'move' && !a.menu && nodes.has(a.to));
   const shut = (a: AppMapGraphArc) => a.lock.length > 0 && !a.lock.includes(role);
@@ -230,15 +267,14 @@ export function walkWays(view: AppMapView, flow: FlowLineView, at: string, role:
     }
     for (const b of outs) ways.push({ arcs: [a.id, b.id], to: b.to, name: a.name ?? n.title, flow: false, gap: false, error: b.error, locked: shut(a) || shut(b) });
   }
-  const i = flow.steps.indexOf(at);
-  const next = i >= 0 ? flow.steps[i + 1] : undefined;
+  const next = step >= 0 && flow.steps[step] === at ? flow.steps[step + 1] : undefined;
   if (next !== undefined) {
-    const own = ways.find(w => w.to === next);
+    // The way of the flow is the flow's own arcs; when two arcs lead to the next step, not just the first of them.
+    const seg = flow.segments[step];
+    const same = (w: WalkWay) => !!seg?.arcs && w.arcs.length === seg.arcs.length && w.arcs.every((id, k) => id === seg.arcs![k]);
+    const own = ways.find(same) ?? ways.find(w => w.to === next && !w.error && !w.locked) ?? ways.find(w => w.to === next);
     if (own) own.flow = true;
-    else {
-      const seg = flow.segments.find(sg => sg.from === at && sg.to === next);
-      ways.push({ arcs: seg?.arcs ?? [], to: next, name: 'Next step', flow: true, gap: !seg?.arcs, error: false, locked: false });
-    }
+    else ways.push({ arcs: seg?.arcs ?? [], to: next, name: 'Next step', flow: true, gap: !seg?.arcs, error: false, locked: false });
   }
   return ways.sort((p, q) => Number(q.flow) - Number(p.flow) || Number(p.error) - Number(q.error));
 }
@@ -251,10 +287,12 @@ export function walkWays(view: AppMapView, flow: FlowLineView, at: string, role:
 export function walkLayout(
   view: AppMapView,
   line: { boxes: Record<string, Box>; width: number; height: number },
-  walk: ReadonlyArray<{ id: string; arcs: string[] }>,
+  walk: ReadonlyArray<WalkStep>,
 ): { boxes: Record<string, Box>; width: number; height: number } {
   const boxes = { ...line.boxes };
-  const top = Math.min(...Object.values(line.boxes).filter(b => b.shape === 'card').map(b => b.y));
+  // A line of action dots only has no card: its row is where flowLayout puts the cards.
+  const cards = Object.values(line.boxes).filter(b => b.shape === 'card').map(b => b.y);
+  const top = cards.length ? Math.min(...cards) : PAD + 40;
   const row = top + CARD_H + LABEL_H + 120;
   const left = (b: Box) => (b.shape === 'dot' ? b.x - CARD_W / 2 : b.x);
   const free = (x: number) => !Object.values(boxes).some(b => b.shape === 'card' && b.y === row && Math.abs(b.x - x) < CARD_W + 40);
