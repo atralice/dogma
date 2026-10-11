@@ -34,6 +34,7 @@ import {
   openAction,
   openStack,
   stackActions,
+  menuGroups,
   pullBoxes,
   techBox,
   techLayout,
@@ -200,6 +201,38 @@ const s = stylex.create({
   noSelect: { userSelect: 'none', WebkitUserSelect: 'none' },
   layerBox: (w: number, h: number) => ({ position: 'relative', width: w, height: h }),
   stubCount: { fontSize: 10, lineHeight: '18px', pointerEvents: 'auto', cursor: 'help' },
+  // The menu of a surface: drawn once, on the top edge of the surface, where the navigation is in the app.
+  rail: {
+    position: 'absolute',
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: 2,
+    height: 22,
+    paddingInline: 8,
+    transform: 'translate(-50%, -50%)',
+    borderRadius: 11,
+    borderWidth: 1,
+    borderStyle: 'solid',
+    borderColor: colors.line,
+    backgroundColor: colors.canvas,
+    color: colors.inkFaint,
+    fontSize: 11,
+    whiteSpace: 'nowrap',
+    pointerEvents: 'auto',
+  },
+  railTab: {
+    borderWidth: 0,
+    padding: '1px 6px',
+    borderRadius: 8,
+    backgroundColor: { default: 'transparent', ':hover': colors.raised },
+    color: colors.inkMuted,
+    font: 'inherit',
+    cursor: 'pointer',
+  },
+  railTabDark: { color: colors.inkFaint, opacity: 0.6 },
+  railTabSelected: { color: colors.accent },
+  // A place that is an item of the menu: a small mark on its top edge, under the rail.
+  menuMark: { position: 'absolute', transform: 'translate(-50%, -50%)', fontSize: 10, lineHeight: '12px', paddingInline: 3, color: colors.inkFaint, backgroundColor: colors.canvas, pointerEvents: 'auto', cursor: 'help' },
   surfaceSubtle: { backgroundColor: 'transparent', borderStyle: 'dashed', borderColor: colors.line, borderWidth: 1 },
   picture: { display: 'block', width: '100%', maxHeight: '60vh', objectFit: 'cover', objectPosition: 'top', marginBottom: 16, borderRadius: 8, borderWidth: 1, borderStyle: 'solid', borderColor: colors.line },
   pictureWrap: { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, marginBottom: 16 },
@@ -451,6 +484,10 @@ export function AppMap({
   };
   const bandMembers = (b: (typeof view.bands)[number]) =>
     view.nodes.filter((n) => n.box && n.box.y >= b.y - 1 && n.box.y <= b.y + b.height + 1 && !hidden.has(n.id)).map((n) => n.id);
+  const surfaceRect = (b: (typeof view.bands)[number]) => {
+    const r = around(bandMembers(b));
+    return r ? { x: r.x0 - 40, y: r.y0 - 56, w: r.x1 - r.x0 + 80, h: r.y1 - r.y0 + 80 } : { x: PAD - 40, y: b.y - 56, w: view.width - PAD * 2 + 80, h: b.height + 80 };
+  };
   // The zones step shows the zones of a surface and the places in no zone (brief, Navigation): a zone is an area with a
   // name there, and its places show one step closer. An arc to a place in a zone goes to the zone.
   const zoneBox = useCallback(
@@ -679,6 +716,31 @@ export function AppMap({
     const showName = a.name && (flowId || (mode === 'lantern' && lit) || (selection.kind === 'arc' && selection.id === a.id));
     if (showName) named.push({ arc: a, at: nameAt(a, points, from, to), lit, text: a.name!, points });
   }
+  // A menu is on every screen that has it, so its arcs would join everything to everything. The map draws it once: a
+  // rail with an item for each place it leads to, and a mark on each of those places. The main menu of a surface is
+  // on the top edge of the surface, where the navigation is in the app; a smaller one (tabs) is over its places.
+  const menus =
+    line || step < 2
+      ? []
+      : view.bands.flatMap((b) => {
+          const members = new Set(bandMembers(b));
+          const groups = menuGroups(view.arcs.filter((a) => a.menu && a.from && members.has(d(a.from)) && members.has(d(a.to))).map((a) => ({ from: d(a.from!), to: d(a.to) })));
+          const r = surfaceRect(b);
+          return groups
+            .map((g, k) => {
+              const items = shown
+                .filter((n) => g.includes(n.id))
+                .map((n) => ({ id: n.id, title: n.title, box: boxOf(n.id) }))
+                .filter((i): i is { id: string; title: string; box: Box } => !!i.box)
+                .sort((p, q) => p.box.x - q.box.x || p.box.y - q.box.y);
+              const [x0, x1, y0] = [Math.min(...items.map((i) => i.box.x)), Math.max(...items.map((i) => i.box.x + i.box.w)), Math.min(...items.map((i) => i.box.y))];
+              return { key: `${b.surface}:${k}`, title: k === 0 ? b.title : items.map((i) => i.title).join(', '), at: k === 0 ? { x: r.x + r.w / 2, y: r.y } : { x: (x0 + x1) / 2, y: y0 - 24 }, items };
+            })
+            .filter((m) => m.items.length > 1);
+        });
+  const inMenu = new Set(menus.flatMap((m) => m.items.map((i) => i.id)));
+  // The selected place has the menu: its items are a way on, so the rail lights them, with no line.
+  const menuFrom = new Set(selectedNode ? view.arcs.filter((a) => a.menu && a.from && d(a.from) === selectedNode).map((a) => d(a.to)) : []);
   // A place whose arcs a view or a layer hides is still joined to the map: a faint stub says so, with how many.
   const hiddenStubs: Array<{ id: string; at: { x: number; y: number }; count: number }> = [];
   if (!line && step >= 2) {
@@ -686,7 +748,8 @@ export function AppMap({
     const ends = (a: AppMapGraphArc) => [d(a.from!), d(a.to)];
     for (const n of shown) {
       if (n.kind === 'action' || zoneBox(n.id)) continue;
-      const mine = view.arcs.filter((a) => a.from && a.kind !== 'door' && ends(a).includes(n.id) && ends(a)[0] !== ends(a)[1]);
+      // A menu arc is told by the menu rail of its surface, not by a stub.
+      const mine = view.arcs.filter((a) => a.from && a.kind !== 'door' && !(a.menu && inMenu.has(d(a.to))) && ends(a).includes(n.id) && ends(a)[0] !== ends(a)[1]);
       if (!mine.length || mine.some((a) => drawnIds.has(a.id))) continue;
       const b = boxOf(n.id);
       if (!b) continue;
@@ -854,8 +917,8 @@ export function AppMap({
                 labelSize={step <= 1 ? FAR_LABEL / t.scale : undefined}
                 xstyle={step >= 2 && s.surfaceSubtle}
                 {...(() => {
-                  const r = around(bandMembers(b));
-                  return r ? { x: r.x0 - 40, y: r.y0 - 56, width: r.x1 - r.x0 + 80, height: r.y1 - r.y0 + 80 } : { x: PAD - 40, y: b.y - 56, width: view.width - PAD * 2 + 80, height: b.height + 80 };
+                  const r = surfaceRect(b);
+                  return { x: r.x, y: r.y, width: r.w, height: r.h };
                 })()}
                 onSelect={step <= 1 ? () => zoomTo(1, { x: view.width / 2, y: b.y + b.height / 2 }) : undefined}
               />
@@ -1031,6 +1094,34 @@ export function AppMap({
               />
             );
           })}
+          {menus.map((m) => (
+            <nav key={`menu:${m.key}`} aria-label={`Menu of ${m.title}`} data-menu={m.key} {...stylex.props(s.at(m.at.x, m.at.y), s.rail)}>
+              <span aria-hidden title={`The menu of ${m.title}: it is on its screens`}>
+                ≡
+              </span>
+              {m.items.map((i) => (
+                <button
+                  key={i.id}
+                  type="button"
+                  aria-pressed={selection.kind === 'node' && d(selection.id) === i.id}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    choose(i.id);
+                  }}
+                  {...stylex.props(s.railTab, shared.focusRing, !!light && !light.nodes.has(i.id) && !menuFrom.has(i.id) && s.railTabDark, selection.kind === 'node' && d(selection.id) === i.id && s.railTabSelected)}
+                >
+                  {i.title}
+                </button>
+              ))}
+            </nav>
+          ))}
+          {menus.flatMap((m) =>
+            m.items.map((i) => (
+              <span key={`mark:${m.key}:${i.id}`} data-menu-item={i.id} title={`In the menu of ${m.title}`} {...stylex.props(s.at(i.box.x + i.box.w / 2, i.box.y), s.menuMark)}>
+                ≡
+              </span>
+            )),
+          )}
           {hiddenStubs.map((h) => (
             <Text key={`hidden:${h.id}`} variant="small" tone="faint" as="span" title={`${h.count} arcs hidden by the view or the layers`} xstyle={[s.at(h.at.x, h.at.y - 9), s.stubCount]}>
               +{h.count}

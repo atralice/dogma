@@ -70,7 +70,7 @@ arcs:
   - name: Log in
     to: log-in
     control: link
-    menu: true                    # a menu arc: set by hand, hidden most of the time
+    menu: true                    # a menu arc: set by hand. The map draws the menu once, as a rail
 states:                           # the screen itself is the default state: good, with the door. A state has no door
   - id: check-your-email          # its node id is sign-up.check-your-email
     title: check your email
@@ -197,6 +197,7 @@ A node names its zone with `zone: tickets`, or none. A node in no zone sits in t
 | The menu mark is set by hand | the skill proposes it, the developer confirms it (checked versus guessed) |
 | The map does not draw what is obvious (no session: log in; no such id: 404) | inside the action of the door. The skill puts them there |
 | The map shows one role at a time. A locked arc is dashed and grey | renderer |
+| A menu is drawn once, not as arcs: a rail with a tab for each place that it leads to, and a small mark on each of those places. The places that the same screens lead to by menu arcs are one menu. The main menu of a surface is on the top edge of the surface. A smaller menu (tabs) is over its places. A menu of one place stays an arc | renderer |
 | Back is always an arc | renderer: a dotted arc to the place you came from, in the lantern |
 | Dead ends, orphans, arcs that do the same thing | later (brief) |
 
@@ -254,7 +255,7 @@ The same pattern as `web/src/lib/map-graph.ts`: pure functions in `web/src/lib/`
 
 - **`app-map.ts`:** `buildAppMapView(map)` gives the graph from core, the layouts (one for each zoom step), the flows as lines, the roles, the start and the details of each node. It is sent once to the client.
 - **Layout:** hand written, no dependency. For each container (the map, a surface, a zone, a screen): layers by distance from the main doors (longest path from the doors, a main door first), order in a layer by the barycenter of the nodes before it, x by layer, y by order. An action is a small node between two layers. An arc is a cubic curve between ports, and a closed dot sits on its line. The layout comes from the doors once and never changes with the selection (brief: "the map has one shape"). If a real map comes out ugly, the fallback is elkjs for the layered step, and nothing else changes.
-- **Views:** lantern (the selection and one hop lit, the rest dark and in place), whole map (all lit) and flow (a line). Layers: errors (on), side effects (on), menu arcs (off), technical (off). The role is a choice. These are view state on the client. Nothing in the JSON changes.
+- **Views:** lantern (the selection and one hop lit, the rest dark and in place), whole map (all lit) and flow (a line). Layers: errors (on), side effects (on), menu arcs (off: the menu rail shows the menu), technical (off). The role is a choice. These are view state on the client. Nothing in the JSON changes.
 - **Zoom:** four semantic steps, not a continuous scale: the surfaces, the zones of a surface, the screens of a zone, the inside of a screen. The wheel moves between the steps and pans. A zoom in on a group opens it, like a double-click. Steps 2 and 3 need the zones of the map, which step 7 adds.
 - **Interactions:** a click selects and centres. A double-click opens a dot, a stack, or the modal of an arc or of a plain screen. The details icon opens the details. Escape clears. The back arc, the trail and the pointer are client state. Pull (a lit node that sits far comes close) is a transform on that node, not a new layout.
 - **Search:** the `CommandPalette` that exists, over the nodes, the flows and the doors.

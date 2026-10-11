@@ -353,6 +353,23 @@ export function drawnWith(view: AppMapView, open: ReadonlySet<string>, id: strin
 
 const stackActionCache = new WeakMap<object, Map<string, string>>();
 /**
+ * The menus of a map, from its menu arcs: the places that one menu leads to are the places that the same screens lead
+ * to. A screen that has the menu and is in it does not lead to itself, so a place counts as one of the screens that
+ * lead to it. Most used first. A menu of one place is not a menu: its arc stays an arc.
+ */
+export function menuGroups(arcs: ReadonlyArray<{ from: string; to: string }>): string[][] {
+  const by = new Map<string, Set<string>>();
+  for (const a of arcs) if (a.from !== a.to) by.set(a.to, (by.get(a.to) ?? new Set()).add(a.from));
+  const carriers = new Set(arcs.map((a) => a.from));
+  const groups = new Map<string, string[]>();
+  for (const [to, from] of by) {
+    const key = [...from, ...(carriers.has(to) ? [to] : [])].sort().join('\n');
+    groups.set(key, [...(groups.get(key) ?? []), to]);
+  }
+  return [...groups.values()].filter((g) => g.length > 1).sort((p, q) => q.length - p.length);
+}
+
+/**
  * The actions inside a stack: an action that a screen or its states lead to, and that leads back into a state of that
  * screen, is part of the stack, with the screen's states (sheet 2). Closed, the card holds it; open, it shows between
  * the screen and the states. By action id, the screen.

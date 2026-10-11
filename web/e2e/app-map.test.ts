@@ -88,6 +88,17 @@ test('Map: one role at a time; an arc to a place the role does not have is locke
   await shot('app-map-4-role');
 });
 
+test('Map: a menu is drawn once, as a rail of tabs; a tab selects its place', async () => {
+  await open('map/?node=product');
+  const rail = page.getByRole('navigation', { name: 'Menu of Mission Control' });
+  const tabs = (await rail.getByRole('button').allInnerTexts()).map((t) => t.trim());
+  assert.ok(['Product', 'Tickets', 'Decisions'].every((t) => tabs.includes(t)), 'the main menu of the surface');
+  assert.ok(!tabs.includes('Feature · E2E tests'), 'the tabs of a page are a menu of their own');
+  assert.ok(await page.getByRole('navigation', { name: 'Menu of Feature, Feature · E2E tests' }).count());
+  await rail.getByRole('button', { name: 'Tickets', exact: true }).dispatchEvent('click');
+  assert.equal(await page.getByRole('button', { name: /^Screen Tickets/ }).getAttribute('aria-pressed'), 'true');
+});
+
 test('Map: the pointer walks a move arc, the trail keeps the path, and a step of the trail goes back there', async () => {
   await open('map/?node=repositories');
   await page.getByRole('button', { name: /^Screen Product/ }).click();
@@ -125,7 +136,7 @@ test('Map: a double-click opens a stack in place; the state selected when it clo
 
 test('Map: the technical layer shows the modules of what is lit; details, search and pull', async () => {
   await open('map/?node=tickets');
-  assert.equal(await page.getByRole('button', { name: /^Module / }).count(), 0, 'nothing technical by default');
+  assert.equal(await page.getByRole('button', { name: /^Module (?!·)/ }).count(), 0, 'nothing technical by default');
   await page.getByRole('button', { name: /^Layers/ }).click();
   await page.getByRole('switch', { name: 'Technical' }).click();
   await page.keyboard.press('Escape');
