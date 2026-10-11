@@ -231,7 +231,8 @@ async function main() {
     const maps = new Map(open.map((p) => [p.headSha, p.map]));
     inbox = buildBranchInbox(`${owner}/${repo}`, inboxOf(open), (sha) => maps.get(sha), Object.fromEntries(open.flatMap((p) => (p.title ? [[p.number, p.title]] : []))));
   }
-  const waiting = await previewWaiting(map, owner, repo, login, open);
+  // A map with no GitHub repo (an example, local/<name>) has nothing waiting on GitHub: no call that can only fail.
+  const waiting = map.config.github ? await previewWaiting(map, owner, repo, login, open) : null;
   // Needs you and What changed. The preview has no last visit: What changed shows the first-visit window.
   const decisionsView = buildDecisionsView(map);
   let whatChanged = null;
@@ -240,7 +241,7 @@ async function main() {
     const changes = (await changesSince(db, await repoId(db, `${owner}/${repo}`), since)).slice(0, 50);
     let texts: Record<string, ChangeText> = {};
     try {
-      if (changes.length) texts = parseChangeTexts(changes, gh('api', 'graphql', '-f', `query=${changeTextQuery(changes)}`, '-F', `owner=${owner}`, '-F', `repo=${repo}`).data.repository);
+      if (changes.length && map.config.github) texts = parseChangeTexts(changes, gh('api', 'graphql', '-f', `query=${changeTextQuery(changes)}`, '-F', `owner=${owner}`, '-F', `repo=${repo}`).data.repository);
     } catch {}
     whatChanged = buildWhatChanged(map, changes, texts, `${owner}/${repo}`, since, false);
   }
