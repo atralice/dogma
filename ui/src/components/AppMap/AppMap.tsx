@@ -34,7 +34,6 @@ import {
   openAction,
   openStack,
   stackActions,
-  pullBoxes,
   techBox,
   techLayout,
   techSideOf,
@@ -293,7 +292,7 @@ export function AppMap({
   // (`faces`): closed, the card shows that state and its arcs.
   const open = openSet;
   const [faces, setFaces] = useState<Record<string, string>>({});
-  // Positions: the map's own, or a flow drawn as a line; then the states of open stacks; then pull, in the lantern.
+  // Positions: the map's own, or a flow drawn as a line; then the states of open stacks.
   const line = useMemo(() => (flowId ? flowLayout(view, flowId) : null), [view, flowId]);
   // The node that draws an id. In a flow, a state that is a step has its own place on the line.
   const d = useCallback((id: string) => (line && id in line.boxes ? id : drawnWith(view, open, id)), [line, view, open]);
@@ -407,7 +406,6 @@ export function AppMap({
     frames.sort((p, q) => Number(p.id.startsWith('action:')) - Number(q.id.startsWith('action:')));
     return { boxes, frames, items, owner };
   }, [view, base, line, hidden, open, byId, moved]);
-  const placedBox = useCallback((id: string) => placement.boxes.get(id), [placement]);
 
   const arcs = useMemo<AppMapGraphArc[]>(() => {
     if (!flowId) return drawnArcs(view, layers, open, Object.fromEntries(Object.entries(faces).filter(([k]) => !open.has(k))));
@@ -415,7 +413,7 @@ export function AppMap({
     const ids = new Set(flow.segments.flatMap((s) => s.arcs ?? []));
     return view.arcs.filter((a) => ids.has(a.id));
   }, [view, layers, flowId, open, faces]);
-  // In the whole map, the selection still has its one hop: the technical layer and pull read it.
+  // In the whole map, the selection still has its one hop: the technical layer reads it.
   const hop = useMemo(() => lanternLight(view, arcs, selection, open), [view, arcs, selection, open]);
   // A focused zone: its places and the arcs between them.
   const zoneFocusData = zoneFocus ? view.zones.find((z) => z.id === zoneFocus) : undefined;
@@ -426,21 +424,14 @@ export function AppMap({
     return { nodes, arcs: arcIds };
   }, [zoneFocus, view, arcs, d]);
   const light = mode === 'lantern' ? (zoneLight ?? hop) : null;
-  const pulls = useMemo(() => {
-    const out: Record<string, Box> = {};
-    const sel = selection.kind === 'node' ? placedBox(d(selection.id)) : undefined;
-    // Only a place far away comes close: the map keeps one shape, and the centring brings the near ones on screen.
-    if (mode === 'lantern' && sel) Object.assign(out, pullBoxes(sel, [...hop.nodes].filter((id) => id !== d(selection.id) && !placement.owner.has(id)), placedBox));
-    return out;
-  }, [mode, selection, hop, placedBox, d, placement]);
-  // What the map draws: the placement and the pulls, eased from where things were (useTween).
+  // What the map draws: the placement, eased from where things were (useTween). A selection moves no place.
   const target = useMemo(() => {
     const m = new Map<string, Box>();
-    for (const [id, b] of placement.boxes) m.set(id, pulls[id] ?? b);
+    for (const [id, b] of placement.boxes) m.set(id, b);
     for (const f of placement.frames) m.set(f.id, { x: f.x, y: f.y, w: f.w, h: f.h, shape: 'card' });
     for (const it of placement.items) m.set(`item:${it.owner}|${it.key}`, { x: it.x, y: it.y, w: 0, h: 0, shape: 'card' });
     return m;
-  }, [placement, pulls]);
+  }, [placement]);
   const targetBox = useCallback((id: string) => target.get(id), [target]);
   // A thing that opens grows out of what opened it: a state from its screen, the box of an action from its dot.
   const origin = useCallback(
@@ -514,7 +505,8 @@ export function AppMap({
   const shownSelection = useRef(selection);
   /** The person has selected something since the map opened: the map now follows the selection. */
   const followed = useRef(false);
-  // A click selects, and the map centres on the selection. A flow fits the width of the screen.
+  // A click selects. The map moves only to bring a selection that is off the screen on it (search, the trail, a link):
+  // a click on a place that you can see moves nothing. A flow fits the width of the screen.
   useEffect(() => {
     if (line) {
       const scale = Math.min(1, Math.max(MIN_SCALE, (size.w - 64) / width));
@@ -523,19 +515,19 @@ export function AppMap({
     }
     const c = centreOf(selection);
     if (!c) return;
-    // Centre on the selection, moved as little as it takes for the places the lantern lights to fit on the screen.
-    const lit = mode === 'lantern' && selection.kind === 'node' ? [...hop.nodes].map((id) => targetBox(id)).filter((b): b is Box => !!b) : [];
+    const sel = selection.kind === 'node' ? targetBox(d(selection.id)) : undefined;
     const centre = () =>
       setT((old) => {
-        let { x, y } = c;
-        if (lit.length) {
-          const [x0, x1] = [Math.min(...lit.map((b) => b.x)) - 40, Math.max(...lit.map((b) => b.x + b.w)) + 40];
-          const [y0, y1] = [Math.min(...lit.map((b) => b.y)) - 40, Math.max(...lit.map((b) => b.y + b.h + LABEL_H)) + 24];
-          const hw = size.w / 2 / old.scale, up = (size.h / 2 - CONTROLS_H) / old.scale, down = size.h / 2 / old.scale;
-          if (x1 - x0 <= 2 * hw) x = Math.min(Math.max(x, x1 - hw), x0 + hw);
-          if (y1 - y0 <= up + down) y = Math.min(Math.max(y, y1 - down), y0 + up);
-        }
-        return { ...old, x: size.w / 2 - x * old.scale, y: size.h / 2 - y * old.scale };
+        const b = sel ?? { x: c.x, y: c.y, w: 0, h: 0 };
+        const [x0, y0] = [old.x + b.x * old.scale, old.y + b.y * old.scale];
+        const [x1, y1] = [old.x + (b.x + b.w) * old.scale, old.y + (b.y + b.h + (sel ? LABEL_H : 0)) * old.scale];
+        const [left, top, right, bottom] = [24, CONTROLS_H + 24, size.w - 24, size.h - 24];
+        if (x0 >= left && x1 <= right && y0 >= top && y1 <= bottom) return old;
+        // Partly on the screen: moved as little as it takes. Off the screen: centred.
+        if (x1 < 0 || x0 > size.w || y1 < CONTROLS_H || y0 > size.h) return { ...old, x: size.w / 2 - c.x * old.scale, y: size.h / 2 - c.y * old.scale };
+        const dx = x0 < left ? left - x0 : x1 > right ? Math.max(right - x1, left - x0) : 0;
+        const dy = y0 < top ? top - y0 : y1 > bottom ? Math.max(bottom - y1, top - y0) : 0;
+        return { ...old, x: old.x + dx, y: old.y + dy };
       });
     // The whole map fits on the screen when it can at the zoom step it is at, so every place shows.
     const fitWhole = () => {
@@ -556,7 +548,7 @@ export function AppMap({
     followed.current = true;
     const timer = setTimeout(centre, DOUBLE_CLICK_MS);
     return () => clearTimeout(timer);
-    // Centre on a new selection only: opening a group or pulling a place does not move the map.
+    // Centre on a new selection only: opening a group does not move the map.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [selection, line, mode, size.w, size.h, width, height]);
   // The address keeps the place and the view, so a link opens the same map.
@@ -875,12 +867,6 @@ export function AppMap({
   const topLines = lines.filter(groupLine);
   const baseLines = lines.filter((l) => !groupLine(l));
 
-  // A dark place under a pulled one hides while the pull lasts, so the two do not show one over the other.
-  const underPull = (id: string) => {
-    const b = boxOf(id);
-    if (!b || !light || light.nodes.has(id) || pulls[id]) return false;
-    return Object.values(pulls).some((p) => p.x < b.x + b.w && b.x < p.x + p.w && p.y < b.y + b.h + LABEL_H && b.y < p.y + p.h + LABEL_H);
-  };
   const doorOf = (id: string) => view.arcs.find((a) => a.kind === 'door' && a.to === id);
   const mainDoorItems = view.mainDoors.map((id) => ({ id, label: byId.get(id)?.title ?? id, meta: byId.get(id)?.address }));
   const roleTitle = view.roles.find((r) => r.id === role)?.title ?? role;
@@ -999,7 +985,7 @@ export function AppMap({
     ),
   );
   for (const n of shown) {
-    if (!(step > 0 || view.mainDoors.includes(n.id)) || underPull(n.id)) continue;
+    if (!(step > 0 || view.mainDoors.includes(n.id))) continue;
     const b = boxOf(n.id);
     if (!b) continue;
     const top = inGroup(n.id);
@@ -1052,7 +1038,6 @@ export function AppMap({
             label={label}
             data-node={n.id}
             data-drag={n.id}
-            data-pulled={pulls[n.id] ? 'true' : undefined}
             onSelect={() => choose(n.id)}
             onOpen={() => openNode(n)}
             onDetails={() => setDetails({ kind: 'node', id: n.id })}

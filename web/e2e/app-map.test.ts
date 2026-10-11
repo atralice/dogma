@@ -155,10 +155,14 @@ test('Map: the technical layer shows the modules of what is lit; details, search
   await page.waitForURL(/node=overseer/);
   assert.equal(await page.getByRole('button', { name: /^Screen Overseer/ }).getAttribute('aria-pressed'), 'true');
 
+  // A selection moves nothing: the places keep their place, and a place on the screen does not move the map.
   await open('map/?node=product');
-  assert.ok((await page.locator('[data-pulled="true"]').count()) > 0, 'a lit place far away comes close');
-  await page.getByRole('button', { name: /^Screen Repositories/ }).click();
-  assert.equal(await node('feature').getAttribute('data-pulled'), null, 'and goes back when you move on');
+  const before = await node('feature').boundingBox();
+  const map = await page.locator('.react-flow__viewport').getAttribute('style');
+  await page.getByRole('button', { name: /^Screen Product/ }).click();
+  await page.waitForTimeout(600);
+  assert.deepEqual(await node('feature').boundingBox(), before, 'a lit place far away stays where it is');
+  assert.equal(await page.locator('.react-flow__viewport').getAttribute('style'), map, 'the map does not move');
 });
 
 test('Map: zoom has four steps; far shows the surfaces and their main doors', async () => {

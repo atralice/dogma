@@ -165,7 +165,6 @@ A selected node or arc shows a small details icon. A click on the icon opens the
 Also in the lantern:
 
 - **Back arc**: a dotted arc to the place you came from.
-- **Pull**: a lit place that sits far away comes close to the selected node. It goes back when you move on.
 - **Trail**: the path you walked.
 - **Pointer**: a mark that shows where the user is. A move arc moves it. A side-effect arc does not. The pointer has a role, so each lock is open or closed for it.
 - **Search** finds places, flows and doors by name.

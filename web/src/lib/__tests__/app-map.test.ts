@@ -113,11 +113,6 @@ test('walk, pull, open stacks and the technical layer', async () => {
   assert.equal(v.walkPath(view, 'decisions', 'answer-comment', 'developer'), null, 'a side effect does not move the pointer');
   assert.equal(v.walkPath(view, 'product', 'overseer', 'agent'), null, 'a locked arc does not move the pointer');
   const box = (id: string) => view.nodes.find((n) => n.id === id)!.box!;
-  const far = new Set([box('feature'), box('surface')]);
-  const pulled = v.pullBoxes(box('product'), ['feature', 'surface', 'decisions'], box, (b) => far.has(b));
-  assert.ok(pulled.feature && !pulled.decisions, 'only far places come close');
-  const [a, b] = [pulled.feature, pulled.surface];
-  assert.ok(Math.abs(a.y - b.y) > 50 || Math.abs(a.x - b.x) > 100, 'two pulled places do not cover each other');
   const stack = v.openStack(view, 'sign-in', box('sign-in'));
   assert.equal(Object.keys(stack.boxes).length, 4);
   assert.ok(Object.values(stack.boxes).every((s) => s.x > box('sign-in').x), 'the states sit to the right of the screen');
