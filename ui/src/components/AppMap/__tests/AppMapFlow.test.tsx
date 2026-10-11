@@ -1,7 +1,7 @@
 import { render } from '@testing-library/react';
 import { AppMap } from '../AppMap.js';
 import { layoutAppMap } from '../layout.js';
-import { CARD_W, COL, DEFAULT_MAP_LAYERS, PAD, drawnArcs, flowLayout, flowStepAt, lanternLight, lastFlowStep, openAction, openStack, walkLayout, walkWays, type AppMapGraphArc, type AppMapGraphNode } from '../model.js';
+import { CARD_W, COL, DEFAULT_MAP_LAYERS, PAD, checkWays, doorChecks, drawnArcs, flowLayout, flowStepAt, lanternLight, lastFlowStep, openAction, openStack, walkLayout, walkWays, type AppMapGraphArc, type AppMapGraphNode } from '../model.js';
 
 const node = (id: string, extra: Partial<AppMapGraphNode> = {}): AppMapGraphNode => ({
   id, kind: 'screen', title: id, states: [], roles: [], error: false, main: false, entry: [], modules: [], surface: 'web', ...extra,
@@ -215,5 +215,26 @@ describe('a flow that comes back to a place', () => {
     const dots = { boxes: { go: { x: 100, y: 100, w: 0, h: 0, shape: 'dot' as const } }, width: 300, height: 300 };
     const out = walkLayout(view, dots, [{ id: 'go', arcs: [], step: 0 }, { id: 'c', arcs: ['go>0'] }]);
     expect(Number.isFinite(out.boxes.c.y) && Number.isFinite(out.height)).toBe(true);
+  });
+});
+
+describe('the check of a door', () => {
+  it('finds the action a door names, and offers its outcomes after the door opens', () => {
+    const a = (id: string, from: string | null, to: string, more: Partial<AppMapGraphArc> = {}): AppMapGraphArc => ({ ...arc(from ?? 'x', to), id, from, ...more });
+    const view = {
+      nodes: [node('billing', { roles: ['owner'] }), node('check', { kind: 'action', surface: undefined }), node('log-in'), node('no-access', { error: true })],
+      arcs: [
+        a('d', null, 'billing', { kind: 'door', via: 'check', lock: ['owner'] }),
+        a('1', 'check', 'billing'),
+        a('2', 'check', 'log-in', { name: 'No session' }),
+        a('3', 'check', 'no-access', { error: true, name: undefined }),
+      ],
+    } as unknown as Parameters<typeof checkWays>[0];
+    expect([...doorChecks(view)]).toEqual([['billing', 'check']]);
+    expect(checkWays(view, 'billing', 'check', 'member').map(w => [w.to, w.name, w.flow, w.error, w.locked])).toEqual([
+      ['billing', 'The door opens', true, false, true],
+      ['log-in', 'No session', false, false, false],
+      ['no-access', 'no-access', false, true, false],
+    ]);
   });
 });

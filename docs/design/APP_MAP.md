@@ -197,6 +197,7 @@ A node names its zone with `zone: tickets`, or none. A node in no zone sits in t
 | The menu mark is set by hand | the skill proposes it, the developer confirms it (checked versus guessed) |
 | The map does not draw what is obvious (no session: log in; no such id: 404) | inside the action of the door. The skill puts them there |
 | The map shows one role at a time. A locked arc is dashed and grey | renderer |
+| A door with a check (`door.action`) has a dot on its door icon. Each door draws its own copy of the check. A double-click opens it in the place of the card, which moves right: one arc to the place (the door opens) and one to each outcome of the check, with its name. An arc out of a check is never locked: the check decides. A link in a message goes in through the check. A walk of a flow whose first place has a check starts with what the check decides | renderer |
 | A menu arc is never drawn as an arc. It is a faint menu line with the menu icon: one line for two places, half seen, with no arrow and no name, lit or not. Only the lines from the selected place (where its menus lead) show, and one line for a place that has no other line. A place that a drawn arc joins gets no menu line. A line with an arc that is locked for the role is dashed. The menu layer shows or hides the lines | renderer |
 | Back is always an arc | removed for now: the map draws no Back arc. The trail goes back to a place that you selected |
 | Dead ends, orphans, arcs that do the same thing | later (brief) |

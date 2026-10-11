@@ -40,6 +40,8 @@ import {
   flowStepAt,
   lastFlowStep,
   type WalkStep,
+  checkWays,
+  doorChecks,
   type WalkWay,
   techBox,
   techLayout,
@@ -372,6 +374,7 @@ export function AppMap({
   const [zoneFocus, setZoneFocus] = useState<string | null>(null);
   const flowId = mode.startsWith('flow:') ? mode.slice(5) : null;
   /** A walk of the flow: the places the pointer went through, each with the arcs it took there and its step of the flow. Only while a person walks. */
+  // A walk that starts at a door with a check starts at the check (`door`: its action): the first fork is what it decides.
   const [walk, setWalk] = useState<WalkStep[] | null>(null);
   /** The pointer on its way: the arcs it goes along (none for a gap), from where to where, and how far (0 to 1). */
   const [travel, setTravel] = useState<{ arcs: string[]; from: string; to: string } | null>(null);
@@ -386,6 +389,16 @@ export function AppMap({
   useEffect(stopWalk, [flowId]);
   const step = flowId ? 2 : stepOf(t.scale);
   // The state selected in a stack when it closes is the face of its card: closed, the card shows that state and its arcs.
+  // The check of a door: the action it names runs before the place opens. Each door draws its own copy, closed as a dot
+  // on the door; open, in the place of the card, with its outcomes.
+  const checks = useMemo(() => doorChecks(view), [view]);
+  const [checksOpen, setChecksOpen] = useState<Set<string>>(() => new Set());
+  const toggleCheck = (id: string) =>
+    setChecksOpen((o) => {
+      const next = new Set(o);
+      if (!next.delete(id)) next.add(id);
+      return next;
+    });
   const [faces, setFaces] = useState<Record<string, string>>({});
   // Positions: the map's own, or a flow drawn as a line; then the states of open stacks.
   const line = useMemo(() => {
@@ -397,7 +410,11 @@ export function AppMap({
   /** The step of the flow the walk is at, or -1 on a detour. A flow can come back to a place: the step tells the visits apart. */
   const walkStep = walk?.[walk.length - 1]?.step ?? -1;
   const walked = useMemo(() => new Set(walk?.flatMap((w) => w.arcs) ?? []), [walk]);
-  const ways = useMemo(() => (flow && walkAt ? walkWays(view, flow, walkAt, role, walkStep) : []), [view, flow, walkAt, role, walkStep]);
+  const walkDoor = walk?.[walk.length - 1]?.door;
+  const ways = useMemo(
+    () => (!flow || !walkAt ? [] : walkDoor ? checkWays(view, walkAt, walkDoor, role) : walkWays(view, flow, walkAt, role, walkStep)),
+    [view, flow, walkAt, walkDoor, role, walkStep],
+  );
   /** The step of the flow a way lands on, or none when it leaves the flow. */
   const stepOfWay = (w: WalkWay) => (w.flow ? walkStep + 1 : flow ? flowStepAt(flow.steps, w.to, lastFlowStep(walk)) : undefined);
   // The node that draws an id. In a flow, a state that is a step has its own place on the line.
@@ -486,6 +503,20 @@ export function AppMap({
         makeRoom(g.box, new Set([id]));
       }
     }
+    // An open check: a copy of its action in the place of the card, which moves right to make room.
+    for (const id of line ? [] : checksOpen) {
+      const act = checks.get(id);
+      const b = boxes.get(id);
+      if (!act || !b || hidden.has(id)) continue;
+      const g = openAction(view, act, { x: b.x + 12, y: b.y + b.h / 2, w: 0, h: 0, shape: 'dot' });
+      const key = `check:${id}`;
+      boxes.set(key, g.box);
+      owner.set(key, id);
+      // With nothing mapped inside, the box says what the check does.
+      frames.push({ ...g.frame, id: key, label: `Check · ${byId.get(act)?.title ?? act}`, note: g.frame.note && (byId.get(act)?.what ?? g.frame.note) });
+      for (const it of g.items) items.push({ ...it, owner: key });
+      makeRoom(g.box, new Set([key]));
+    }
     for (const f of frames) if (!owner.has(f.id)) owner.set(f.id, f.id.slice(f.id.indexOf(':') + 1));
     const holds = (id: string, k: string): boolean => {
       for (let o = owner.get(k), n = 0; o && n < 8; o = owner.get(o), n++) if (o === id) return true;
@@ -510,15 +541,18 @@ export function AppMap({
       Object.assign(f, { x: x0, y: y0, w: Math.max(x1 - x0, 360), h: y1 - y0 });
     }
     // A frame inside another draws over it: the stacks first, then the actions.
-    frames.sort((p, q) => Number(p.id.startsWith('action:')) - Number(q.id.startsWith('action:')));
+    frames.sort((p, q) => Number(!p.id.startsWith('stack:')) - Number(!q.id.startsWith('stack:')));
     return { boxes, frames, items, owner };
-  }, [view, base, line, hidden, open, byId, moved]);
+  }, [view, base, line, hidden, open, byId, moved, checks, checksOpen]);
 
   const arcs = useMemo<AppMapGraphArc[]>(() => {
     if (!flowId) return drawnArcs(view, layers, open, Object.fromEntries(Object.entries(faces).filter(([k]) => !open.has(k))));
-    const ids = new Set([...flow!.segments.flatMap((s) => s.arcs ?? []), ...walked]);
+    // A walk that starts at a check: its arc into the first place (the door opens) draws from the start.
+    const door = walk?.[0]?.door;
+    const opens = door ? view.arcs.filter((a) => a.from === door && a.to === walk![0].id).map((a) => a.id) : [];
+    const ids = new Set([...flow!.segments.flatMap((s) => s.arcs ?? []), ...walked, ...opens]);
     return view.arcs.filter((a) => ids.has(a.id));
-  }, [view, layers, flowId, flow, open, faces, walked]);
+  }, [view, layers, flowId, flow, open, faces, walked, walk]);
   // In the whole map, the selection still has its one hop: the technical layer reads it.
   const hop = useMemo(() => lanternLight(view, arcs, selection, open), [view, arcs, selection, open]);
   // A focused zone: its places and the arcs between them.
@@ -750,7 +784,9 @@ export function AppMap({
     if (!flow) return;
     setFollow(true);
     setTravel(null);
-    setWalk([{ id: flow.steps[0], arcs: [], step: 0 }]);
+    // A first place with a check: the walk starts at the check, before step 0; the door opens onto step 0.
+    const door = checks.get(flow.steps[0]);
+    setWalk([door ? { id: flow.steps[0], arcs: [], door } : { id: flow.steps[0], arcs: [], step: 0 }]);
     setSelection({ kind: 'node', id: flow.steps[0] });
   };
   // The pointer goes along the arc of the step it took.
@@ -844,7 +880,9 @@ export function AppMap({
     setFaces((f) => ({ ...f, [screen]: state }));
     choose(screen);
   };
-  const locked = (a: AppMapGraphArc) => a.lock.length > 0 && !a.lock.includes(role);
+  // An arc out of the check of a door is never locked: the check is what decides where a person goes.
+  const checkActions = new Set(checks.values());
+  const locked = (a: AppMapGraphArc) => a.lock.length > 0 && !a.lock.includes(role) && !(a.from && checkActions.has(a.from));
   const selectedNode = selection.kind === 'node' ? d(selection.id) : null;
   const nodeTitle = (id: string) => byId.get(id)?.title ?? id;
 
@@ -863,7 +901,12 @@ export function AppMap({
       view.arcs.some((a) => a.to === id && !!a.from && inStack(d(a.from))));
   const cardBoxes = shown.filter((n) => n.kind !== 'action').map((n) => ({ id: n.id, b: boxOf(n.id)! })).filter((c) => !!c.b);
   for (const a of arcs) {
-    const [from, to] = [boxOf(d(a.from!)), boxOf(d(a.to))];
+    // A link in a message goes in through the check of the door (brief, rule 8): to its dot, or to its open box.
+    const through = !line && step >= 2 && a.via && checks.get(d(a.to)) === a.via ? d(a.to) : undefined;
+    const card = boxOf(d(a.to));
+    const checkAt: Box | undefined =
+      through && card ? (checksOpen.has(through) ? boxOf(`check:${through}`) : { x: card.x - 34, y: card.y, w: 0, h: 0, shape: 'dot' }) : undefined;
+    const [from, to] = [boxOf(d(a.from!)), checkAt ?? card];
     if (!from || !to) continue;
     const points = overCards(arcPoints(from, to, lanes.get(a.id) ?? 0), cardBoxes.filter((c) => c.id !== d(a.from!) && c.id !== d(a.to)).map((c) => c.b));
     // The lantern keeps every arc in its place, dark, as it keeps the places: a click changes only what is lit. Inside
@@ -884,6 +927,47 @@ export function AppMap({
     });
     const showName = a.name && (flowId || (mode === 'lantern' && lit) || (selection.kind === 'arc' && selection.id === a.id));
     if (showName) named.push({ arc: a, at: nameAt(a, points, from, to), lit, text: a.name!, points });
+  }
+  // The checks of doors. Closed: a dot with a short line into the door. Open: a line to the place (the door opens) and
+  // one to each place the check sends a person to instead.
+  const closedChecks: Array<{ id: string; act: string; at: Point; lit: boolean }> = [];
+  if (!line && step >= 2) {
+    for (const n of shown) {
+      const act = checks.get(n.id);
+      const b = boxOf(n.id);
+      if (!act || !b || b.shape !== 'card') continue;
+      const lit = !light || light.nodes.has(n.id);
+      const cb = checksOpen.has(n.id) ? boxOf(`check:${n.id}`) : undefined;
+      if (!cb) {
+        closedChecks.push({ id: n.id, act, at: { x: b.x - 34, y: b.y }, lit });
+        lines.push({ id: `checkdoor:${n.id}`, points: [{ x: b.x - 26, y: b.y }, { x: b.x - 13, y: b.y }], width: 1.5, tone: 'ink', lit, arrow: true, label: `Through ${nodeTitle(act)}` });
+        continue;
+      }
+      // Each outcome is its own arc, by the place it lands on: a state of the card itself (No access) is one too, in
+      // a lane of its own beside the door that opens.
+      const outs = view.arcs.filter((a) => a.from === act && a.kind === 'move');
+      const ends = new Map<string, { error: boolean; name?: string; arc?: AppMapGraphArc }>([[n.id, { error: false, name: 'The door opens' }]]);
+      for (const a of outs) if (!ends.has(a.to)) ends.set(a.to, { error: a.error, name: a.name, arc: a });
+      const lanesOf = new Map<string, number>();
+      for (const [target, e] of ends) {
+        const to = d(target);
+        const tb = boxOf(to);
+        if (!tb || hidden.has(target)) continue;
+        const lane = lanesOf.get(to) ?? 0;
+        lanesOf.set(to, lane + 1);
+        const points = overCards(arcPoints(cb, tb, lane), cardBoxes.filter((c) => c.id !== to && c.id !== n.id).map((c) => c.b));
+        lines.push({
+          id: `check:${n.id}>${target}`,
+          points,
+          vertical: isVertical(points),
+          width: 2,
+          tone: e.error ? 'crit' : 'ink',
+          dash: e.error ? 'dashed' : 'solid',
+          label: `${e.name ?? nodeTitle(act)}: to ${nodeTitle(target)}`,
+        });
+        if (e.arc?.name) named.push({ arc: e.arc, at: nameAt(e.arc, points, cb, tb), lit: true, text: e.arc.name, points });
+      }
+    }
   }
   // A menu joins places with a faint line, one for the pair, with the menu icon on it, never with its arcs. A menu is on
   // most screens, so the map draws only the lines from the selected place, and one line for a place that has no other
@@ -1004,7 +1088,7 @@ export function AppMap({
     }
   }
   for (const g of groups) {
-    const side = view.tech[g.id];
+    const side = view.tech[g.id.startsWith('check:') ? (checks.get(g.id.slice(6)) ?? g.id) : g.id];
     for (const a of side?.arcs ?? []) {
       const [p, q] = [itemBox(g.items, `module:${a.from}`), itemBox(g.items, `module:${a.to}`) ?? itemBox(g.items, `source:${a.to}`)];
       if (p && q)
@@ -1060,7 +1144,8 @@ export function AppMap({
     const c = at ?? (n === 0 ? { x: width / 2, y: height / 2 } : (centreOf(selection) ?? { x: width / 2, y: height / 2 }));
     setT({ scale, x: size.w / 2 - c.x * scale, y: size.h / 2 - c.y * scale });
   };
-  const groupLine = (l: MapArc) => l.id.startsWith('open:') || view.arcs.some((a) => a.id === l.id && (inGroup(a.to) || inGroup(a.from ?? '')));
+  const groupLine = (l: MapArc) =>
+    l.id.startsWith('open:') || l.id.startsWith('check:') || view.arcs.some((a) => a.id === l.id && (inGroup(a.to) || inGroup(a.from ?? '')));
   const topLines = lines.filter(groupLine);
   const baseLines = lines.filter((l) => !groupLine(l));
 
@@ -1142,7 +1227,8 @@ export function AppMap({
   for (const f of placement.frames) {
     const b = boxOf(f.id) ?? { x: f.x, y: f.y, w: f.w, h: f.h, shape: 'card' as const };
     const id = f.id.slice(f.id.indexOf(':') + 1);
-    const isAction = f.id.startsWith('action:');
+    const isAction = f.id.startsWith('action:') || f.id.startsWith('check:');
+    const isCheck = f.id.startsWith('check:');
     flowNodes.push({
       id: `frame:${f.id}`,
       type: 'el',
@@ -1163,7 +1249,7 @@ export function AppMap({
             height={b.h}
             selected={isAction && selection.kind === 'node' && selection.id === id}
             onSelect={() => (isAction ? choose(id) : setSelection({ kind: 'node', id }))}
-            onClose={() => toggleOpen(id)}
+            onClose={() => (isCheck ? toggleCheck(id) : toggleOpen(id))}
           />
         ),
       },
@@ -1239,7 +1325,16 @@ export function AppMap({
           {placement.frames.map((f) => {
             const b = boxOf(f.id) ?? { x: f.x, y: f.y, w: f.w, h: f.h };
             const id = f.id.slice(f.id.indexOf(':') + 1);
-            return <FrameClose key={`close:${f.id}`} x={b.x + b.w - 30} y={b.y - 11} label={`Close ${byId.get(id)?.title ?? id}`} onClose={() => toggleOpen(id)} />;
+            const isCheck = f.id.startsWith('check:');
+            return (
+              <FrameClose
+                key={`close:${f.id}`}
+                x={b.x + b.w - 30}
+                y={b.y - 11}
+                label={isCheck ? `Close the check of ${byId.get(id)?.title ?? id}` : `Close ${byId.get(id)?.title ?? id}`}
+                onClose={() => (isCheck ? toggleCheck(id) : toggleOpen(id))}
+              />
+            );
           })}
           {copies.map((c) => {
             const n = byId.get(c.id)!;
@@ -1260,6 +1355,18 @@ export function AppMap({
               />
             );
           })}
+          {closedChecks.map((c) => (
+            <ActionDot
+              key={`check:${c.id}`}
+              x={c.at.x}
+              y={c.at.y}
+              lit={c.lit}
+              label={`Check ${nodeTitle(c.act)}, for ${nodeTitle(c.id)}: double-click to open`}
+              data-check={c.id}
+              onSelect={() => choose(c.id)}
+              onOpen={() => toggleCheck(c.id)}
+            />
+          ))}
           {menuLinks.map((m) => (
             <span key={m.id} data-menu-link={m.ends.join(' ')} data-locked={m.shut || undefined} role="img" aria-label={`Menu: ${m.names.join(', ')}${m.shut ? ', locked' : ''}`} title={`Menu\n${m.names.join('\n')}`} {...stylex.props(s.at(m.at.x, m.at.y), s.menuIcon)}>
               ≡
@@ -1298,9 +1405,11 @@ export function AppMap({
                     {...stylex.props(s.at(at.x, at.y), s.fork(Math.max(1, 1 / t.scale)), s.forkIn)}
                   >
                     <Text variant="label" as="span">
-                      {ways.length > 1
-                        ? `What happens at ${title}?`
-                        : flow && walkStep === flow.steps.length - 1
+                      {walkDoor
+                        ? `Opening ${title}: what does ${nodeTitle(walkDoor)} decide?`
+                        : ways.length > 1
+                          ? `What happens at ${title}?`
+                          : flow && walkStep === flow.steps.length - 1
                           ? `The flow ends here${ways.length ? '. Then:' : ''}`
                           : ways.length
                             ? 'Next'

@@ -77,9 +77,12 @@
     "slug": "doors",
     "title": "Doors",
     "open": "?view=whole",
-    "note": "A door is one icon on a card: open, locked, a main door, or single use. A clock door starts an action on a schedule.",
+    "note": "A door is one icon on a card: open, locked, a main door, or single use. A clock door starts an action on a schedule. A door can have a check, the action that runs before the place opens: a dot on the door. Double-click it to see where the check sends a person instead, such as Log in with no session.",
     "tryIt": [
-      "Find the five doors: Landing, Billing, Reset password, and the dashed dot of the weekly digest.",
+      "Find the five doors: Landing, Billing, Log in, Reset password, and the dashed dot of the weekly digest.",
+      "Double-click the dot on the door of Billing: the check sends a person with no session to Log in, and one who is not an owner to No access.",
+      "Select the Log in action: with next, it goes back to Billing; without, to Landing.",
+      "Pick Open billing from a bookmark in View and walk it: the first fork is what the check decides.",
       "Switch the role to Owner in Layers: the lock on Billing opens."
     ]
   },

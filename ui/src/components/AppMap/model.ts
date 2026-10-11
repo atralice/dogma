@@ -227,6 +227,8 @@ export interface WalkStep {
   id: string;
   arcs: string[];
   step?: number;
+  /** A walk that starts at a door with a check starts at the check: its action. The first fork is what it decides. */
+  door?: string;
 }
 
 /**
@@ -263,7 +265,8 @@ export function walkWays(view: AppMapView, flow: FlowLineView, at: string, role:
       ways.push({ arcs: [a.id], to: a.to, name: a.name ?? n.title, flow: false, gap: false, error: a.error, locked: shut(a) });
       continue;
     }
-    for (const b of outs) ways.push({ arcs: [a.id, b.id], to: b.to, name: a.name ?? n.title, flow: false, gap: false, error: b.error, locked: shut(a) || shut(b) });
+    // The name of the way: the control, then the outcome when it has one ("Log in · Back to the page in next").
+    for (const b of outs) ways.push({ arcs: [a.id, b.id], to: b.to, name: [a.name ?? n.title, b.name].filter(Boolean).join(' · '), flow: false, gap: false, error: b.error, locked: shut(a) || shut(b) });
   }
   const next = step >= 0 && flow.steps[step] === at ? flow.steps[step + 1] : undefined;
   if (next !== undefined) {
@@ -277,10 +280,31 @@ export function walkWays(view: AppMapView, flow: FlowLineView, at: string, role:
   return ways.sort((p, q) => Number(q.flow) - Number(p.flow) || Number(p.error) - Number(q.error));
 }
 
+/** The check of each door that names one: by node id, the action that runs before the place opens (`door.action`). */
+export function doorChecks(view: AppMapView): Map<string, string> {
+  return new Map(view.arcs.filter(a => a.kind === 'door' && a.via).map(a => [a.to, a.via!]));
+}
+
+/**
+ * The ways out of the check of a door, on a walk: the door opens (the place itself, the way of the flow), or one of
+ * the outcomes of the check, such as the log-in page with no session. A role that the door is locked for cannot open it.
+ */
+export function checkWays(view: AppMapView, at: string, action: string, role: string): WalkWay[] {
+  const nodes = new Map(view.nodes.map(n => [n.id, n]));
+  const shut = (lock: string[]) => lock.length > 0 && !lock.includes(role);
+  const door = view.arcs.find(a => a.kind === 'door' && a.to === at);
+  const outs = view.arcs.filter(a => a.from === action && a.kind === 'move' && nodes.has(a.to) && a.to !== at);
+  return [
+    { arcs: view.arcs.filter(a => a.from === action && a.to === at).map(a => a.id), to: at, name: 'The door opens', flow: true, gap: false, error: false, locked: shut(door?.lock ?? []) },
+    // The check decides where a person goes: its outcomes are never locked.
+    ...outs.map(a => ({ arcs: [a.id], to: a.to, name: a.name ?? nodes.get(a.to)!.title, flow: false, gap: false, error: a.error, locked: false })),
+  ];
+}
+
 /**
  * A flow with a walk on it: a place that the walk goes to off the flow is a detour, in a row under the line, under the
  * place it came from (one column on when it comes from a detour). An action that a way goes through sits between its
- * two places. The line itself does not move.
+ * two places, and the check of the first door before the first place. The line itself does not move.
  */
 export function walkLayout(
   view: AppMapView,
@@ -288,6 +312,9 @@ export function walkLayout(
   walk: ReadonlyArray<WalkStep>,
 ): { boxes: Record<string, Box>; width: number; height: number } {
   const boxes = { ...line.boxes };
+  // A walk that starts at a door with a check: the dot of the check stands before the first place.
+  const first = walk[0] && boxes[walk[0].id];
+  if (walk[0]?.door && first && !(walk[0].door in boxes)) boxes[walk[0].door] = { x: first.x - 90, y: first.y + first.h / 2, w: 0, h: 0, shape: 'dot' };
   // A line of action dots only has no card: its row is where flowLayout puts the cards.
   const cards = Object.values(line.boxes).filter(b => b.shape === 'card').map(b => b.y);
   const top = cards.length ? Math.min(...cards) : PAD + 40;

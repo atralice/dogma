@@ -54,6 +54,8 @@ export interface GraphArc {
   lock: string[];
   inputs: string[];
   menu: boolean;
+  /** The action that the arc goes through: the check of a door, or the check of the door that a link in a message opens. The map draws the check. */
+  via?: string;
   /** Doors: the address, or the schedule of a clock door. */
   address?: string;
   schedule?: string;
@@ -141,6 +143,8 @@ export function buildGraph(map: AppMap): AppGraph {
       if (!a || typeof a.to !== 'string' || !byId.has(a.to)) return;
       const to = a.to;
       const target = byId.get(to)!;
+      // A link in a message goes through the check of the door of the node it opens, so the check is drawn one time.
+      const check = byId.get(from)?.kind === 'message' ? files.find(f => f.id === to)?.door?.action : undefined;
       arcs.push({
         id: `${from}>${i}`,
         from,
@@ -153,6 +157,7 @@ export function buildGraph(map: AppMap): AppGraph {
         lock: target.roles,
         inputs: list(a.inputs),
         menu: a.menu === true,
+        via: check && byId.has(check) ? check : undefined,
       });
     });
   };
@@ -174,6 +179,7 @@ export function buildGraph(map: AppMap): AppGraph {
       lock: target.roles,
       inputs: [],
       menu: false,
+      via: d.action && byId.has(d.action) ? d.action : undefined,
       address: d.address,
       schedule: d.schedule,
       main: d.main === true,

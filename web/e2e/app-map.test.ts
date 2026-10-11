@@ -94,6 +94,24 @@ test('Map: a walk of a flow: the pointer starts at the first step, a fork asks w
   assert.equal(await page.locator('[data-pointer]').count(), 0, 'Stop ends the walk');
 });
 
+test('Map: the check of a door is a dot on the door; open, it shows where it sends a person instead; a walk asks it first', async () => {
+  await open('map/?node=map');
+  const dot = page.getByRole('button', { name: /^Check Open a repository, for Map/ });
+  await dot.dblclick();
+  const arcs = await page.locator('g[data-arc^="check:map>"]').evaluateAll((els) => els.map((e) => e.getAttribute('data-arc')));
+  assert.ok(arcs.includes('check:map>map'), 'the door opens: to Map');
+  assert.ok(arcs.includes('check:map>sign-in'), 'no session: to Sign in');
+  await shot('app-map-12-check');
+  await page.getByRole('button', { name: 'Close the check of Map' }).click();
+  assert.equal(await page.locator('g[data-arc^="check:map>"]').count(), 0, 'closed again');
+
+  await open('map/?view=flow:e2e-review');
+  await page.getByRole('button', { name: '▶ Walk this flow' }).click();
+  const fork = page.locator('[data-fork]');
+  assert.match(await fork.innerText(), /Opening Implementation: what does Open a repository decide\?/i);
+  assert.match(await fork.getByRole('button').first().innerText(), /The door opens/i, 'the door opens first: the way of the flow');
+});
+
 test('Map: the error layer hides the places that show a failure', async () => {
   await open('map/?node=repositories');
   assert.equal(await node('handoff-failed').count(), 1);

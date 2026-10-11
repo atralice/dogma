@@ -6,3 +6,12 @@ roles:
   - owner
 door:
   address: /billing
+  action: check-billing
+arcs:
+  - {name: Home, to: landing, control: link}
+states:
+  - id: no-access
+    title: No access
+    error: true
+    arcs:
+      - {name: Home, to: landing, control: link}

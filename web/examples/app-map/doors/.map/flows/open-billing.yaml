@@ -1,0 +1,6 @@
+id: open-billing
+title: Open billing from a bookmark
+what: An owner opens the billing page from a bookmark, and goes home.
+steps:
+  - node: billing
+  - node: landing
