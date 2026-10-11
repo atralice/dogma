@@ -353,26 +353,6 @@ export function drawnWith(view: AppMapView, open: ReadonlySet<string>, id: strin
 
 const stackActionCache = new WeakMap<object, Map<string, string>>();
 /**
- * The menus of a map, from its menu arcs: the places of one menu are the places that mostly the same screens lead to
- * (half or more in common). A screen that has the menu and is in it does not lead to itself, so a place counts as one
- * of the screens that lead to it. Most used first. A menu of one place is not a menu: its arc stays an arc.
- */
-export function menuGroups(arcs: ReadonlyArray<{ from: string; to: string }>): string[][] {
-  const by = new Map<string, Set<string>>();
-  for (const a of arcs) if (a.from !== a.to) by.set(a.to, (by.get(a.to) ?? new Set()).add(a.from));
-  const carriers = new Set(arcs.map((a) => a.from));
-  const places = [...by.keys()];
-  const from = places.map((to) => new Set([...by.get(to)!, ...(carriers.has(to) ? [to] : [])]));
-  const near = (p: Set<string>, q: Set<string>) => [...p].filter((x) => q.has(x)).length * 2 >= new Set([...p, ...q]).size;
-  const group = places.map((_, i) => i);
-  const root = (i: number): number => (group[i] === i ? i : (group[i] = root(group[i])));
-  for (let i = 0; i < places.length; i++) for (let j = i + 1; j < places.length; j++) if (near(from[i], from[j])) group[root(j)] = root(i);
-  const groups = new Map<number, string[]>();
-  places.forEach((to, i) => groups.set(root(i), [...(groups.get(root(i)) ?? []), to]));
-  return [...groups.values()].filter((g) => g.length > 1).sort((p, q) => q.length - p.length);
-}
-
-/**
  * The actions inside a stack: an action that a screen or its states lead to, and that leads back into a state of that
  * screen, is part of the stack, with the screen's states (sheet 2). Closed, the card holds it; open, it shows between
  * the screen and the states. By action id, the screen.

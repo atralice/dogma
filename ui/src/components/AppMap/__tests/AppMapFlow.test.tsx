@@ -1,7 +1,7 @@
 import { render } from '@testing-library/react';
 import { AppMap } from '../AppMap.js';
 import { layoutAppMap } from '../layout.js';
-import { CARD_W, COL, DEFAULT_MAP_LAYERS, PAD, drawnArcs, flowLayout, lanternLight, menuGroups, openAction, openStack, pullBoxes, type AppMapGraphArc, type AppMapGraphNode } from '../model.js';
+import { CARD_W, COL, DEFAULT_MAP_LAYERS, PAD, drawnArcs, flowLayout, lanternLight, openAction, openStack, pullBoxes, type AppMapGraphArc, type AppMapGraphNode } from '../model.js';
 
 const node = (id: string, extra: Partial<AppMapGraphNode> = {}): AppMapGraphNode => ({
   id, kind: 'screen', title: id, states: [], roles: [], error: false, main: false, entry: [], modules: [], surface: 'web', ...extra,
@@ -142,29 +142,5 @@ describe('AppMap in a flow', () => {
     const onError = drawnArcs(view, DEFAULT_MAP_LAYERS, new Set(), { s: 's.err' });
     // The screen's own arcs stay, so the card stays joined to the map; the state adds its own.
     expect(onError.map(a => a.id).sort()).toEqual(['a>0', 's.err>0', 's>0']);
-  });
-});
-
-describe('menuGroups', () => {
-  it('finds one menu per set of screens that lead to its places, and leaves a lone menu arc an arc', () => {
-    const nav = ['home', 'projects', 'settings'];
-    const arcs = [
-      ...nav.flatMap((from) => nav.filter((to) => to !== from).map((to) => ({ from, to }))),
-      // Help is in the menu, and has no menu of its own.
-      ...nav.map((from) => ({ from, to: 'help' })),
-      // Two tabs of one page.
-      { from: 'feature', to: 'feature-tests' },
-      { from: 'feature-tests', to: 'feature' },
-      { from: 'home', to: 'overseer' },
-    ];
-    expect(menuGroups(arcs)).toEqual([['projects', 'settings', 'home', 'help'], ['feature-tests', 'feature']]);
-    // A menu marked on some of its arcs only: still one menu.
-    const sparse = [
-      { from: 'projects', to: 'settings' },
-      { from: 'projects', to: 'help' },
-      { from: 'settings', to: 'projects' },
-      { from: 'new-project', to: 'projects' },
-    ];
-    expect(menuGroups(sparse)).toEqual([['settings', 'help', 'projects']]);
   });
 });

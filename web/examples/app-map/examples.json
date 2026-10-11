@@ -48,11 +48,11 @@
   {
     "slug": "menu",
     "title": "Menu arcs",
-    "note": "A menu is on every screen that has it, so its arcs would join everything to everything. The map draws it once: a rail of tabs on the top edge of the surface, and a small mark on each screen in the menu. The layer shows the arcs, thin.",
+    "note": "A menu is on most screens, so its arcs would join everything to everything. With the menu layer off, a faint line with the menu icon joins two places: only for the selected place, and for a place with no other line.",
     "tryIt": [
-      "Click Help in the rail: the pointer walks there by the menu.",
-      "Select Projects: it has the menu, so the rail lights Help and Settings.",
-      "Switch Menu arcs on in Layers to see the arcs."
+      "Select Projects: faint menu lines go to Help and Settings.",
+      "Hover the menu icon on a line: it lists the menu arcs.",
+      "Switch Menu arcs on in Layers to see the arcs, with their names."
     ]
   },
   {

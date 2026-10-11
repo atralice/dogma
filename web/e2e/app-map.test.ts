@@ -88,15 +88,14 @@ test('Map: one role at a time; an arc to a place the role does not have is locke
   await shot('app-map-4-role');
 });
 
-test('Map: a menu is drawn once, as a rail of tabs; a tab selects its place', async () => {
+test('Map: with the menu layer off, the selected place keeps a faint menu line, with the menu icon, to each place of its menu', async () => {
   await open('map/?node=product');
-  const rail = page.getByRole('navigation', { name: 'Menu of Mission Control' });
-  const tabs = (await rail.getByRole('button').allInnerTexts()).map((t) => t.trim());
-  assert.ok(['Product', 'Tickets', 'Decisions'].every((t) => tabs.includes(t)), 'the main menu of the surface');
-  assert.ok(!tabs.includes('Feature · E2E tests'), 'the tabs of a page are a menu of their own');
-  assert.ok(await page.getByRole('navigation', { name: 'Menu of Feature, Feature · E2E tests' }).count());
-  await rail.getByRole('button', { name: 'Tickets', exact: true }).dispatchEvent('click');
-  assert.equal(await page.getByRole('button', { name: /^Screen Tickets/ }).getAttribute('aria-pressed'), 'true');
+  const links = await page.locator('[data-menu-link]').evaluateAll((els) => els.map((e) => e.getAttribute('data-menu-link')));
+  assert.ok(links.includes('product tickets'), 'Product has the menu: a line to Tickets');
+  assert.ok(links.every((l) => l?.split(' ').includes('product')), 'and no line between two other places that have other lines');
+  await page.getByRole('button', { name: /^Layers/ }).click();
+  await page.getByRole('switch', { name: 'Menu arcs' }).click();
+  assert.equal(await page.locator('[data-menu-link]').count(), 0, 'the layer draws the arcs instead');
 });
 
 test('Map: the pointer walks a move arc, the trail keeps the path, and a step of the trail goes back there', async () => {

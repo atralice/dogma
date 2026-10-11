@@ -59,7 +59,7 @@ An arc joins exactly two nodes. A door is the one exception: it starts outside t
 | Kind | Move: it takes the user to the node. Side effect: it causes something at the node, and the user does not go there. A side effect leaves from an action | Move: "Log in" to the dashboard. Side effect: the action sends the confirm email |
 | Inputs | What the arc needs, with no values. This is how the map shows a form. A click lists the inputs. A double-click opens the technical side, such as the module that validates them | "Create account" needs a name, an email and a password |
 | Lock | Read from the roles of the node that the arc lands on. A role that does not have that node cannot use the arc | Only the owner can use "Upgrade" |
-| Menu mark | Set by hand on the component. Every arc from a marked component is a menu arc. The map draws the menu once, as a rail of tabs on the surface, and hides its arcs most of the time | "Projects" in the sidebar |
+| Menu mark | Set by hand on the component. Every arc from a marked component is a menu arc. Most of the time the map shows only a faint menu line with the menu icon, for the selected place and for a place with no other line | "Projects" in the sidebar |
 | Data | Open space for facts that come later | How often people use the arc |
 
 A control has a weight, from how prominent it is. The width of the arc follows the weight. A first scale:
