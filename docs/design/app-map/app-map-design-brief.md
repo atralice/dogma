@@ -81,7 +81,7 @@ Rules for arcs:
 3. An arc takes the kind of the node it lands on. An arc to a good node is a good arc. An arc to an error node is an error arc.
 4. The states of one screen are joined by arcs, like any other nodes.
 5. When a shared screen leads to screens by user, the arc goes to an action that checks the user. The map shows one role at a time, so this fork is closed and the check is inside the dot.
-6. Back is always an arc from the place you are to the place you came from. It belongs to the browser.
+6. Back belongs to the browser. The map draws no Back arc for now: the trail goes back to a place that you selected.
 7. The menu mark is set by hand, because the map cannot infer it.
 8. A link in a message is one arc from the message to the node. It goes through the dot of the door of that node, so the check is drawn one time.
 
@@ -135,9 +135,9 @@ A flow is an ordered list of nodes, of any length. It is the flow of AppMap, wit
 
 A view selector changes the view. It lists the lantern, the whole map and every flow. You can always go back to the lantern or to the whole map. No icon on a node marks a flow, because a node can be on several flows.
 
-Layers do not depend on the view. A layer shows or hides one kind of thing: errors, menu arcs, side effects, the technical layer. The role is a choice, not a switch: the map shows one role at a time.
+Layers do not depend on the view. A layer shows or hides one kind of thing: errors, menu lines, side effects, the technical layer. The role is a choice, not a switch: the map shows one role at a time.
 
-A click selects. The map centres on the selection and highlights:
+A click selects and highlights. The selection moves no place, and the map moves only to bring the selection on the screen:
 
 - **a node**: the node, all arcs from it, and the nodes that they reach
 - **an arc**: the arc and the two nodes that it joins
@@ -209,7 +209,7 @@ Style: a light canvas with a dot grid, and a dark theme too. One accent colour, 
 **5. Doors.** A door is one icon on the node, and the icon shows the state of the door. Open door: an empty arch. Locked door: a filled arch with a keyhole. Single use is a modifier: a dashed ring on any of these icons. A main door has the same icon on the accent colour. A state has no door. An action that time starts has a clock door. The last piece shows the door as what it is: an arc from outside, with a dot that holds the check and the fetch.
 
 ![Doors: one icon. The glyph is open or locked, the accent colour is a main door, a dashed ring is single use. A clock door is for an action that time starts](sheets/pieces-5-doors.png)
-**6. Light, selection, pointer and controls.** A node is lit or dark. A click on a node lights its arcs and the nodes they reach. A click on an arc lights the arc and its two nodes. The selection shows a small details icon. The pointer is a small dot with the role. It sits under the screen, on the line of the name. The view selector lists the lantern, the whole map and the flows. Layers are a separate control. Closed, it is a button with a count. Open, each layer has a small sample of how the map draws it, and a switch. The roles have icons, and one role shows at a time.
+**6. Light, selection, pointer and controls.** A node is lit or dark. A click on a node lights its arcs and the nodes they reach. A click on an arc lights the arc and its two nodes. The selection shows a small details icon. On a walk of a flow, the pointer is a small dot with the role. It sits under the screen, on the line of the name. The view selector lists the lantern, the whole map and the flows. Layers are a separate control. Closed, it is a button with a count. Open, each layer has a small sample of how the map draws it, and a switch. The roles have icons, and one role shows at a time.
 
 ![Lit and dark, selection of a node and of an arc with the details icon, the pointer under the screen, the view selector with its flows, and the layers control with one role at a time](sheets/pieces-6-selection.png)
 **7. The technical side follows what is lit.** In the first picture a flow is open and the technical switch is on. Only the modules of that flow show: client above, then server, data and third parties under it. A dotted line links a screen to the module that builds it. The action runs through a module, and that module uses another module, reads and writes data, and calls a third party. In the second picture the lantern is on a selected node. The modules of that node and of its one hop show, and the dark nodes show no technical side.

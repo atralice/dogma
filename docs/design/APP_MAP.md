@@ -198,7 +198,7 @@ A node names its zone with `zone: tickets`, or none. A node in no zone sits in t
 | The map does not draw what is obvious (no session: log in; no such id: 404) | inside the action of the door. The skill puts them there |
 | The map shows one role at a time. A locked arc is dashed and grey | renderer |
 | A menu arc is never drawn as an arc. It is a faint menu line with the menu icon: one line for two places, half seen, with no arrow and no name, lit or not. Only the lines from the selected place (where its menus lead) show, and one line for a place that has no other line. A place that a drawn arc joins gets no menu line. A line with an arc that is locked for the role is dashed. The menu layer shows or hides the lines | renderer |
-| Back is always an arc | renderer: a dotted arc to the place you came from, in the lantern |
+| Back is always an arc | removed for now: the map draws no Back arc. The trail goes back to a place that you selected |
 | Dead ends, orphans, arcs that do the same thing | later (brief) |
 
 Everything that the map derives (the kind of an arc, the lock, the weight, the default doors, the stack of a screen, the technical arcs of an action from its modules) lives in one pure function in core, so the CLI, the web app and the preview agree.
@@ -239,10 +239,10 @@ In `ui/`, with StyleX (`.claude/skills/stylex` has the rules), one gallery page 
 |---|---|---|
 | A screen card with a wireframe, the error frame, the envelope, the dashed third-party frame, the terminal card, the action dot, the module and source boxes | `MapScreen`, `MapMessage`, `MapThirdParty`, `MapCli`, `MapDot`, `MapModule`, `MapSource` | 1 |
 | A stack closed (a deck with a count) and open (a dashed outline) | `MapStack` | 2 |
-| An arc: the width from the weight, the name in the look of the control, the input squares, locked (dashed, grey), menu, Back (dotted), side effect (dotted) | `MapArc`, `MapArcLabel` | 3 |
+| An arc: the width from the weight, the name in the look of the control, the input squares, locked (dashed, grey), the menu line (faint, with the menu icon), side effect (dotted) | `MapArc`, `MapArcLabel` | 3 |
 | An action dot closed, forked (error layer on) and open (modules, sources and the arcs between them) | `MapDot`, `MapGroup` | 4 |
 | The door icon: open or locked glyph, accent for a main door, a dashed ring for single use, a clock | `DoorIcon` | 5 |
-| Lit and dark, the selection ring with the details icon, the pointer with the role | states of the node components, `MapPointer`, `DetailsIcon` | 6 |
+| Lit and dark, the selection ring with the details icon, the pointer of a walk with the role | states of the node components, `MapPointer`, `DetailsIcon` | 6 |
 | The view selector (lantern, whole map, flows), the layers control with its samples and switches, the role switch | `ViewSelector`, `LayersControl`, `RoleSwitch` | 6 |
 | The technical lanes (client, server, data, third parties) and the dotted link from a screen to its module | `MapLanes`, `MapArc` | 7 |
 | The surface frame, the zone frame, and the small copy of a node with its mark | `MapFrame`, `MapCopy` | 8 |
@@ -251,7 +251,7 @@ Today's `MapCanvas`, `MapNode`, `MapEdges` and `MapLane` stay, for the lanes vie
 
 ## 6. The web page
 
-The same pattern as `web/src/lib/map-graph.ts`: pure functions in `web/src/lib/`, unit tests, and a client component that gets JSON. The preview, the screenshot tool and the e2e tests all read that JSON, so the proof loop works with no server.
+The same pattern as `web/src/lib/map-graph.ts`: pure functions, unit tests, and a client component that gets JSON. The view model and the layout are in the design system, in the entry `@appmap/ui/app-map`. That entry has no `'use client'`, so the Map page calls them on the server; the components entry is a client module, and Next.js cannot call a function from it on the server. The canvas is React Flow (`@xyflow/react`): it pans, zooms and drags, and the placement stays ours. The preview, the screenshot tool and the e2e tests all read that JSON, so the proof loop works with no server.
 
 - **`app-map.ts`:** `buildAppMapView(map)` gives the graph from core, the layouts (one for each zoom step), the flows as lines, the roles, the start and the details of each node. It is sent once to the client.
 - **Layout:** hand written, no dependency. For each container (the map, a surface, a zone, a screen): layers by distance from the main doors (longest path from the doors, a main door first), order in a layer by the barycenter of the nodes before it, x by layer, y by order. An action is a small node between two layers. An arc is a cubic curve between ports, and a closed dot sits on its line. The layout comes from the doors once and never changes with the selection (brief: "the map has one shape"). If a real map comes out ugly, the fallback is elkjs for the layered step, and nothing else changes.
