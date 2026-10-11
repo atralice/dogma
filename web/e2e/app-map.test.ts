@@ -28,6 +28,11 @@ const open = (path: string) => page.goto(`${preview.base}/r/${preview.owner}/${p
 const shot = (name: string) => page.screenshot({ path: join(outDir, `${name}.png`) });
 const node = (id: string) => page.locator(`[data-node="${id}"]`);
 const lit = async (id: string) => (await node(id).getAttribute('data-lit')) === 'true';
+/** One zoom step out, and the map at rest: what a person does to reach a place past the edge of the window. */
+const zoomOut = async () => {
+  await page.getByRole('button', { name: 'Zoom out' }).click();
+  await page.waitForTimeout(400);
+};
 
 test('Map: the lantern opens at the start door, and a click lights the place, its arcs in and out, and the places at their ends', async () => {
   await open('map/');
@@ -40,8 +45,9 @@ test('Map: the lantern opens at the start door, and a click lights the place, it
   assert.ok(await page.getByRole('button', { name: /^Sign in with GitHub: from Sign in/ }).first().isVisible(), 'a lit arc shows its name, in the look of its control');
   await shot('app-map-1-lantern');
 
-  // Repositories is lit but may be past the edge of a small window: the click is what matters here.
-  await page.getByRole('button', { name: /^Screen Repositories/ }).dispatchEvent('click');
+  // A selection moves nothing, so Repositories can be past the edge of the window: a person zooms out to reach it.
+  await zoomOut();
+  await page.getByRole('button', { name: /^Screen Repositories/ }).click();
   await page.waitForTimeout(350);
   assert.ok(await lit('product'), 'Repositories leads to the Product page');
   assert.ok(await lit('github-oauth'), 'and GitHub sign-in leads to it: the ways in are lit too');
@@ -123,7 +129,8 @@ test('Map: a menu arc is a faint menu line with the menu icon, from the selected
 test('Map: the trail keeps the places that you selected, and a step of the trail goes back there', async () => {
   await open('map/?node=repositories');
   await page.getByRole('button', { name: /^Screen Product/ }).click();
-  await page.getByRole('button', { name: /^Screen Tickets/ }).dispatchEvent('click');
+  await zoomOut();
+  await page.getByRole('button', { name: /^Screen Tickets/ }).click();
   const trail = page.getByRole('navigation', { name: 'Trail' });
   assert.deepEqual((await trail.getByRole('button').allInnerTexts()).map((t) => t.trim()), ['Repositories', 'Product', 'Tickets'], 'any place, with an arc there or not');
   await shot('app-map-5-trail');

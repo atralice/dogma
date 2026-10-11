@@ -43,7 +43,12 @@ test('app map view - the start is in the first column, and each place sits by it
   assert.equal(x('sign-in'), first, 'the start is in the first column');
   assert.ok(x('repositories') > x('sign-in'), 'a main door that the start leads to sits after it');
   assert.ok(x('product') > x('repositories'), 'a place sits by how it connects to the doors');
-  assert.ok(x('map') > x('overseer'), 'a place that only a menu reaches comes after the first one with the menu');
+  // Map is reached by menu arcs only: it sits one column after the nearest place whose menu leads to it.
+  const cols = [...new Set(view.nodes.filter((n) => n.box?.shape === 'card').map((n) => n.box!.x))].sort((p, q) => p - q);
+  const col = (id: string) => cols.indexOf(x(id));
+  const into = view.arcs.filter((a) => a.to === 'map' && a.from && view.nodes.find((n) => n.id === a.from)?.box?.shape === 'card');
+  assert.ok(into.length > 0 && into.every((a) => a.menu), 'only menu arcs lead to Map');
+  assert.equal(col('map'), Math.min(...into.map((a) => col(a.from!))) + 1, 'a place that only a menu reaches sits one column after the nearest place with that menu');
   // An action that only a door goes through is the dot of that door, not a place.
   assert.equal(view.nodes.find((n) => n.id === 'open-repo')!.box, undefined);
   assert.equal(view.nodes.find((n) => n.id === 'answer-on-branch')!.box?.shape, 'dot');
@@ -90,7 +95,7 @@ test('arc points - forward from side to side, back clear of the names under the 
 });
 
 test('lantern - a node lights its arcs and the places they reach, through action dots; an arc lights its two places', async () => {
-  const { drawnArcs, lanternLight, DEFAULT_MAP_LAYERS: DEFAULT_LAYERS, arcLanes } = await import('@appmap/ui/app-map');
+  const { drawnArcs, drawnBy, lanternLight, DEFAULT_MAP_LAYERS: DEFAULT_LAYERS, arcLanes } = await import('@appmap/ui/app-map');
   const view = buildAppMapView(await realMap());
   const arcs = drawnArcs(view, DEFAULT_LAYERS);
   assert.ok(arcs.every((a) => !a.menu), 'a menu arc is never drawn as an arc: the map draws a menu line');
@@ -101,12 +106,19 @@ test('lantern - a node lights its arcs and the places they reach, through action
   assert.ok(!noErrors.some((a) => a.error), 'with the error layer off, no error arc is drawn');
   const arc = arcs.find((a) => a.from === 'repositories')!;
   assert.deepEqual([...lanternLight(view, arcs, { kind: 'arc', id: arc.id }).nodes].sort(), ['product', 'repositories']);
+  // Two arcs between the same two places (two controls that lead there) get two lanes, so both lines show.
+  const groups = new Map<string, string[]>();
+  for (const a of arcs) {
+    const key = `${drawnBy(view, a.from!)}>${drawnBy(view, a.to)}`;
+    groups.set(key, [...(groups.get(key) ?? []), a.id]);
+  }
+  const pairs = [...groups.values()].filter((ids) => ids.length > 1);
+  assert.ok(pairs.length > 0, 'AppMap has places joined by two arcs');
   const lanes = arcLanes(view, arcs);
-  const pair = arcs.filter((a) => a.from === 'decisions' && a.to === 'answer-on-branch');
-  assert.ok(pair.length === 1 || new Set(pair.map((a) => lanes.get(a.id))).size === pair.length, 'two arcs between the same places get two lanes');
+  for (const ids of pairs) assert.equal(new Set(ids.map((id) => lanes.get(id))).size, ids.length, `${ids.join(', ')} get a lane each`);
 });
 
-test('walk, pull, open stacks and the technical layer', async () => {
+test('walk paths, open stacks and the technical layer', async () => {
   const v = await import('@appmap/ui/app-map');
   const view = buildAppMapView(await realMap());
   assert.ok(v.walkPath(view, 'repositories', 'product', 'developer'), 'a row leads from Repositories to Product');
