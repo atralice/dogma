@@ -158,5 +158,13 @@ describe('menuGroups', () => {
       { from: 'home', to: 'overseer' },
     ];
     expect(menuGroups(arcs)).toEqual([['projects', 'settings', 'home', 'help'], ['feature-tests', 'feature']]);
+    // A menu marked on some of its arcs only: still one menu.
+    const sparse = [
+      { from: 'projects', to: 'settings' },
+      { from: 'projects', to: 'help' },
+      { from: 'settings', to: 'projects' },
+      { from: 'new-project', to: 'projects' },
+    ];
+    expect(menuGroups(sparse)).toEqual([['settings', 'help', 'projects']]);
   });
 });
