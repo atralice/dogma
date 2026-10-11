@@ -577,7 +577,8 @@ export function AppMap({
         // The card of the ways under the pointer is part of what must show.
         const fork = selection.kind === 'node' && selection.id === walkAt ? 60 + 40 * Math.max(1, ways.length) : 0;
         const [x1, y1] = [old.x + (b.x + b.w) * old.scale, old.y + (b.y + b.h + (sel ? LABEL_H : 0)) * old.scale + fork];
-        const [left, top, right, bottom] = [24, CONTROLS_H + 24, size.w - 24, size.h - 24];
+        // Clear of the controls on top and of the trail or the walk at the bottom.
+        const [left, top, right, bottom] = [24, CONTROLS_H + 24, size.w - 24, size.h - 64];
         if (x0 >= left && x1 <= right && y0 >= top && y1 <= bottom) return old;
         // Partly on the screen: moved as little as it takes. Off the screen: centred.
         if (x1 < 0 || x0 > size.w || y1 < CONTROLS_H || y0 > size.h) return { ...old, x: size.w / 2 - c.x * old.scale, y: size.h / 2 - c.y * old.scale };
@@ -1198,7 +1199,7 @@ export function AppMap({
                               : w.flow
                                 ? 'the flow'
                                 : stepOfFlow(w.to) >= 0
-                                  ? `${stepOfFlow(w.to) > stepOfFlow(walkAt) ? 'skips' : 'back'} to step ${stepOfFlow(w.to) + 1}`
+                                  ? `${stepOfFlow(walkAt) < 0 ? 'rejoins at' : stepOfFlow(w.to) > stepOfFlow(walkAt) ? 'skips to' : 'back to'} step ${stepOfFlow(w.to) + 1}`
                                   : w.error
                                     ? 'error'
                                     : 'off the flow'}
