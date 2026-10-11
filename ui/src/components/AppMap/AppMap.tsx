@@ -1080,7 +1080,10 @@ export function AppMap({
     height,
     zIndex: z,
     draggable: false,
-    className: 'appmap-layer',
+    // nopan: React Flow adds it only to nodes that can be dragged. Without it, a press on a control of a layer (a way of
+    // a walk, an arc name) starts a pan of the map, and a pan stops the camera of a walk. The layer itself lets the hand
+    // through (appMap.css), so a drag on the map still pans.
+    className: 'appmap-layer nopan',
     data: { el },
   });
   const flowNodes: FlowNode[] = [

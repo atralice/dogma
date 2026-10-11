@@ -80,6 +80,7 @@ test('Map: a walk of a flow: the pointer starts at the first step, a fork asks w
   await shot('app-map-11-walk');
   await fork.getByRole('button').first().click();
   assert.equal(await at(), 'cli-validate', 'the pointer walks the way');
+  assert.equal(await page.getByRole('button', { name: 'Follow' }).count(), 0, 'a click on a way is not a move of the map: the camera still follows');
   const bar = page.getByRole('navigation', { name: 'Walk' });
   await bar.getByRole('button', { name: 'Back' }).click();
   assert.equal(await at(), 'onboard', 'Back goes to the step before');
