@@ -417,8 +417,15 @@ export function AppMap({
   const d = useCallback((id: string) => (line && id in line.boxes ? id : drawnWith(view, open, id)), [line, view, open]);
   const base = useCallback((id: string): Box | undefined => (line ? line.boxes[id] : byId.get(id)?.box), [line, byId]);
   const hidden = useMemo(() => hiddenNodes(view, layers), [view, layers]);
-  /** Where a person dragged places to, from where the map puts them. */
-  const [moved, setMoved] = useState<Record<string, { dx: number; dy: number }>>({});
+  /**
+   * Where a person dragged places to, from where the map puts them. Each layout keeps its own: the map (the lantern
+   * and the whole map share one shape) and each flow line. A place dragged on the map stays on its flow line.
+   */
+  const [movedBy, setMovedBy] = useState<Record<string, Record<string, { dx: number; dy: number }>>>({});
+  const shape = flowId ? `flow:${flowId}` : 'map';
+  const moved = useMemo(() => movedBy[shape] ?? {}, [movedBy, shape]);
+  const setMoved = (f: (m: Record<string, { dx: number; dy: number }>) => Record<string, { dx: number; dy: number }>) =>
+    setMovedBy((all) => ({ ...all, [shape]: f(all[shape] ?? {}) }));
   // Placement, by rules that every change goes through, so the map makes room and gives it back:
   // 1. a column whose places a layer hides gives its room back: the columns after it move left;
   // 2. an open group (a stack of states, or an action) takes the room it needs where it is: what it would cover, and
@@ -459,6 +466,8 @@ export function AppMap({
       const b = boxes.get(id);
       if (!n || !b || hidden.has(id)) continue;
       if (n.states.length && b.shape === 'card') {
+        // A flow line draws its steps only, not the states of a stack: a stack left open on the map stays shut there.
+        if (line) continue;
         // The actions between the screen and its own states are inside the stack, level with the screen; an open
         // one takes its room there.
         const inStack = stackActions(view.nodes, view.arcs);
