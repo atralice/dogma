@@ -208,7 +208,7 @@ Everything that the map derives (the kind of an arc, the lock, the weight, the d
 - **Types:** `Node` (one interface with `kind`), `State`, `Arc`, `Door`, `Source`, the three lists on `Module`, `node` in the place of `feature` on `FlowStep`, `start` on `AppMapConfig`. `featureFlows` and `flowFeatures` read the features through the nodes. `AppMap` gets `nodes` and `sources`. The field lists for the unknown-field warning.
 - **Loader:** two more `loadYamlDir` calls. Nothing else changes.
 - **Validator:** the error and warning rows of the table above. The drift checks use the same file list as the features.
-- **`graph.ts`, new:** `buildGraph(map)` returns the normalized graph: every node (a state as a node with its `screen`), every arc with its derived facts, each door as an arc from outside, the technical nodes and arcs, the main doors and the start. `oneHop(graph, nodeId)` and `flowLine(graph, flow)`. Pure, no layout.
+- **`graph.ts`, new:** `buildGraph(map)` returns the normalized graph: every node (a state as a node with its `screen`), every arc with its derived facts, each door as an arc from outside, the technical nodes and arcs, the main doors and the start. `flowLine(graph, steps)`; the lantern (what one hop lights) is in the design system (`lanternLight`). Pure, no layout.
 - **`map check`:** names the nodes whose `entry` holds the file, next to the features (`screen sign-up`). A node carries no marks of its own: its control comes from its feature.
 - **`map pack`:** no change in this round. A `node:<id>` target can come when an agent needs it.
 - **Tests:** in `cli/src/test/cli.test.ts`, on a temp repo, as today: one valid map with every kind, then one case for each error row.

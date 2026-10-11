@@ -4927,22 +4927,20 @@ async function loadMap(fs, basePath = "") {
     return { config: { schema_version: 0, name: "" }, ...empty, raw, errors };
   }
   const v4 = config.schema_version === PREVIOUS_SCHEMA_VERSION;
-  const [surfaces, features, modules, flows, decisions2, control, tools, requirements] = await Promise.all([
+  const [surfaces, features, modules, flows, decisions2, nodes, sources, zones, control, tools, requirements] = await Promise.all([
     loadYamlDir(fs, at("surfaces"), "surfaces"),
     loadYamlDir(fs, at("features"), "features"),
     v4 ? loadYamlDir(fs, at("zones"), "zones") : loadYamlDir(fs, at("modules"), "modules"),
     loadYamlDir(fs, at("flows"), "flows"),
     // Decision files are named by uid, so a decision can be renumbered without renaming its file.
     loadYamlDir(fs, at("decisions"), "decisions", "uid"),
+    // The app map. A v4 map has no nodes/ and no sources/, and its zones/ are modules.
+    loadYamlDir(fs, at("nodes"), "nodes"),
+    loadYamlDir(fs, at("sources"), "sources"),
+    v4 ? { items: [], errors: [] } : loadYamlDir(fs, at("zones"), "zones"),
     loadObjectFile(fs, at("control.yaml"), "control.yaml"),
     loadObjectFile(fs, at("tools.yaml"), "tools.yaml"),
     loadObjectFile(fs, at("requirements.yaml"), "requirements.yaml")
-  ]);
-  const none = { items: [], errors: [] };
-  const [nodes, sources, zones] = v4 ? [none, none, none] : await Promise.all([
-    loadYamlDir(fs, at("nodes"), "nodes"),
-    loadYamlDir(fs, at("sources"), "sources"),
-    loadYamlDir(fs, at("zones"), "zones")
   ]);
   for (const r of [surfaces, features, modules, flows, decisions2, nodes, sources, zones]) {
     errors.push(...r.errors);
@@ -6475,16 +6473,15 @@ function index(map2) {
       })
     })),
     modules: map2.modules.map((z) => ({ module: z.data, critical: critical(`module:${z.data.id}`) })),
-    flows: flowsOf(map2).map((flow) => ({ flow, critical: critical(`flow:${flow.id}`), steps: stepIds(map2, flow) })),
+    flows: flowsOf(map2).map((flow) => {
+      const nodes = flowNodes(map2, flow);
+      return { flow, critical: critical(`flow:${flow.id}`), steps: nodes.length ? nodes.map((s) => s.node) : flowFeatures(map2, flow).map((s) => s.feature.id) };
+    }),
     alwaysAsk: alwaysAsk(map2),
     missingTools: (map2.tools.tools ?? []).filter((t) => t.status !== "granted"),
     decisionCount: reduceMapDecisions(map2).current.length,
     coverage: { features: shown.length, covered: shown.filter((f) => coverageFor(map2, `feature:${f.id}`).covered).length, gaps: coverageGaps(map2) }
   };
-}
-function stepIds(map2, flow) {
-  const nodes = flowNodes(map2, flow);
-  return nodes.length ? nodes.map((s) => s.node) : flowFeatures(map2, flow).map((s) => s.feature.id);
 }
 
 // ../packages/core/dist/formatters.js

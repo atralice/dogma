@@ -3,7 +3,7 @@ import { strict as assert } from 'node:assert';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { dirname, join } from 'path';
-import { arcHop, buildGraph, featureFlows, flowFeatures, flowLine, flowNodes, formatCheck, oneHop, technicalSide } from '@appmap/core';
+import { buildGraph, featureFlows, flowFeatures, flowLine, flowNodes, formatCheck, technicalSide } from '@appmap/core';
 import { check, load, validate } from '../cli-adapter.js';
 
 // The app map (docs/design/APP_MAP.md): nodes, arcs, doors, states, sources and map zones, and the graph that core derives.
@@ -185,9 +185,8 @@ test('app map - the graph derives weight, lock, error arcs, doors, states and th
   assert.deepEqual(state.modules, ['accounts'], 'a state shares the modules of its screen, from its feature');
   assert.deepEqual(g.nodes.find(n => n.id === 'sign-up')!.states, ['sign-up.check-email', 'sign-up.email-in-use']);
   const door = g.arcs.find(a => a.id === 'door:dashboard')!;
-  assert.deepEqual([door.from, door.kind, door.address, door.via, door.lock], [null, 'door', '/app', 'open-app', ['member', 'owner']]);
+  assert.deepEqual([door.from, door.kind, door.address, door.lock], [null, 'door', '/app', ['member', 'owner']]);
   assert.equal(g.arcs.find(a => a.id === 'door:digest-job')!.schedule, 'every day, 08:00', 'a clock door');
-  assert.equal(arc('confirm-email', 'Confirm').via, 'open-app', 'a link in a message goes through the dot of the door of its node');
   assert.deepEqual(g.mainDoors, ['acme-cli', 'landing', 'log-in']);
   assert.deepEqual(g.surfaceDoors, { cli: 'acme-cli', web: 'landing' });
   assert.equal(g.start, 'landing');
@@ -196,15 +195,6 @@ test('app map - the graph derives weight, lock, error arcs, doors, states and th
     { from: 'accounts', to: 'db', kinds: ['reads', 'writes'] },
     { from: 'email', to: 'mailer', kinds: ['calls'] },
   ]);
-});
-
-test('app map - one hop goes through an action; an arc lights its two nodes', async () => {
-  const { map } = await load(repo(APP));
-  const g = buildGraph(map);
-  assert.deepEqual(oneHop(g, 'sign-up').nodes.sort(), ['confirm-email', 'create-account', 'sign-up', 'sign-up.check-email', 'sign-up.email-in-use']);
-  assert.deepEqual(oneHop(g, 'landing').nodes.sort(), ['landing', 'log-in', 'sign-up']);
-  assert.deepEqual(arcHop(g, 'door:dashboard').nodes, ['dashboard', 'open-app']);
-  assert.deepEqual(arcHop(g, 'landing>0').nodes, ['landing', 'sign-up']);
 });
 
 test('app map - a flow is a line of nodes, with the heaviest arc between two steps', async () => {
@@ -224,11 +214,12 @@ test('app map - a flow is a line of nodes, with the heaviest arc between two ste
 test('app map - the technical side follows what is lit, one step out', async () => {
   const { map } = await load(repo(APP));
   const g = buildGraph(map);
-  const side = technicalSide(g, ['sign-up', 'sign-up.check-email', 'create-account']);
+  const side = technicalSide(g, 'sign-up');
   assert.deepEqual(side.modules.sort(), ['accounts', 'email']);
   assert.deepEqual(side.sources.sort(), ['db', 'mailer']);
-  assert.deepEqual(side.links, [{ node: 'sign-up', module: 'accounts' }, { node: 'create-account', module: 'accounts' }], 'a state shares the link of its screen');
-  assert.deepEqual(technicalSide(g, ['landing']).modules, ['pages'], 'a node with no technical arcs shows only its module');
+  assert.deepEqual(side.links, [{ node: 'sign-up', module: 'accounts' }]);
+  assert.deepEqual(technicalSide(g, 'create-account').links, [{ node: 'create-account', module: 'accounts' }], 'an action gets the modules of its feature');
+  assert.deepEqual(technicalSide(g, 'landing').modules, ['pages'], 'a node with no technical arcs shows only its module');
 });
 
 test('app map - map check names the nodes of a file, and their code is mapped', async () => {

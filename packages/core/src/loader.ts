@@ -50,26 +50,21 @@ export async function loadMap(fs: VirtualFS, basePath: string = ''): Promise<App
   // A v4 map keeps its areas of the code in zones/. In v5 they are modules, and zones/ holds the areas of the app map (D-40).
   const v4 = config.schema_version === PREVIOUS_SCHEMA_VERSION;
   // Missing directories and files read as empty. Everything loads in parallel; errors keep file order.
-  const [surfaces, features, modules, flows, decisions, control, tools, requirements] = await Promise.all([
+  const [surfaces, features, modules, flows, decisions, nodes, sources, zones, control, tools, requirements] = await Promise.all([
     loadYamlDir<Surface>(fs, at('surfaces'), 'surfaces'),
     loadYamlDir<Feature>(fs, at('features'), 'features'),
     v4 ? loadYamlDir<Module>(fs, at('zones'), 'zones') : loadYamlDir<Module>(fs, at('modules'), 'modules'),
     loadYamlDir<Flow>(fs, at('flows'), 'flows'),
     // Decision files are named by uid, so a decision can be renumbered without renaming its file.
     loadYamlDir<Decision>(fs, at('decisions'), 'decisions', 'uid'),
+    // The app map. A v4 map has no nodes/ and no sources/, and its zones/ are modules.
+    loadYamlDir<AppNode>(fs, at('nodes'), 'nodes'),
+    loadYamlDir<Source>(fs, at('sources'), 'sources'),
+    v4 ? { items: [], errors: [] } : loadYamlDir<Zone>(fs, at('zones'), 'zones'),
     loadObjectFile<Control>(fs, at('control.yaml'), 'control.yaml'),
     loadObjectFile<ToolCatalog>(fs, at('tools.yaml'), 'tools.yaml'),
     loadObjectFile<RequirementList>(fs, at('requirements.yaml'), 'requirements.yaml'),
   ]);
-  // The app map. A v4 map has none, and its zones/ are modules.
-  const none: Loaded<LoadedFile<never>> = { items: [], errors: [] };
-  const [nodes, sources, zones] = v4
-    ? [none, none, none]
-    : await Promise.all([
-        loadYamlDir<AppNode>(fs, at('nodes'), 'nodes'),
-        loadYamlDir<Source>(fs, at('sources'), 'sources'),
-        loadYamlDir<Zone>(fs, at('zones'), 'zones'),
-      ]);
   for (const r of [surfaces, features, modules, flows, decisions, nodes, sources, zones]) {
     errors.push(...r.errors);
     raw.push(...r.items);

@@ -194,16 +194,14 @@ export function index(map: AppMap): MapIndex {
         }),
       })),
     modules: map.modules.map(z => ({ module: z.data, critical: critical(`module:${z.data.id}`) })),
-    flows: flowsOf(map).map(flow => ({ flow, critical: critical(`flow:${flow.id}`), steps: stepIds(map, flow) })),
+    flows: flowsOf(map).map(flow => {
+      // The steps for the index: its nodes (D-42), or its features for a v4 flow.
+      const nodes = flowNodes(map, flow);
+      return { flow, critical: critical(`flow:${flow.id}`), steps: nodes.length ? nodes.map(s => s.node) : flowFeatures(map, flow).map(s => s.feature.id) };
+    }),
     alwaysAsk: alwaysAsk(map),
     missingTools: (map.tools.tools ?? []).filter(t => t.status !== 'granted'),
     decisionCount: reduceMapDecisions(map).current.length,
     coverage: { features: shown.length, covered: shown.filter(f => coverageFor(map, `feature:${f.id}`).covered).length, gaps: coverageGaps(map) },
   };
-}
-
-/** The steps of a flow for the index: its nodes (D-42), or its features for a v4 flow. */
-function stepIds(map: AppMap, flow: Flow): string[] {
-  const nodes = flowNodes(map, flow);
-  return nodes.length ? nodes.map(s => s.node) : flowFeatures(map, flow).map(s => s.feature.id);
 }

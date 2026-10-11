@@ -1,4 +1,4 @@
-import type { AppMap, AppNode, Arc, ArcKind, ControlKind, MessageChannel, NodeKind, Source } from './types.js';
+import type { AppMap, AppNode, Arc, ArcKind, ControlKind, NodeKind, Source } from './types.js';
 import { CONTROL_WEIGHTS } from './types.js';
 
 // The app map as one graph (docs/design/APP_MAP.md): every node, every arc with the facts that the map derives, and
@@ -35,7 +35,6 @@ export interface GraphNode {
   picture?: string;
   /** third-party: the company. */
   owner?: string;
-  channel?: MessageChannel;
 }
 
 export interface GraphArc {
@@ -55,9 +54,6 @@ export interface GraphArc {
   lock: string[];
   inputs: string[];
   menu: boolean;
-  data?: Record<string, unknown>;
-  /** The action that the arc goes through: the dot of a door, or the dot of the door of the node that a link in a message opens. */
-  via?: string;
   /** Doors: the address, or the schedule of a clock door. */
   address?: string;
   schedule?: string;
@@ -77,7 +73,6 @@ export interface TechArc {
 export interface GraphModule {
   id: string;
   title: string;
-  paths: string[];
 }
 
 export interface AppGraph {
@@ -96,11 +91,6 @@ export interface AppGraph {
 
 const byTitle = (a: { title: string; id: string }, b: { title: string; id: string }) => a.title.localeCompare(b.title) || a.id.localeCompare(b.id);
 const list = (v: unknown): string[] => (Array.isArray(v) ? v.filter((x): x is string => typeof x === 'string') : []);
-
-/** The node that an arc names: a node id, or `<screen>.<state>`. Undefined when it names nothing. */
-export function resolveTarget(ids: ReadonlySet<string>, to: unknown): string | undefined {
-  return typeof to === 'string' && ids.has(to) ? to : undefined;
-}
 
 /** The arc's weight: its own, else its control's. Null when the system starts it. */
 export function arcWeight(arc: Pick<Arc, 'control' | 'weight'>): number | null {
@@ -136,25 +126,21 @@ export function buildGraph(map: AppMap): AppGraph {
       main: n.door?.main === true,
       picture: n.picture,
       owner: n.owner,
-      channel: n.channel,
     });
     for (const s of states) {
       nodes.push({ id: `${n.id}.${s.id}`, kind: 'state', title: s.title, screen: n.id, states: [], ...base, error: s.error === true, main: false, picture: s.picture });
     }
   }
   const byId = new Map(nodes.map(n => [n.id, n]));
-  const ids = new Set(byId.keys());
 
   const arcs: GraphArc[] = [];
-  const addArcs = (from: string, fromKind: GraphNodeKind, own: unknown) => {
+  const addArcs = (from: string, own: unknown) => {
     if (!Array.isArray(own)) return;
     own.forEach((a: Arc, i: number) => {
-      const to = a && resolveTarget(ids, a.to);
-      if (!to) return;
+      // An arc names a node id, or `<screen>.<state>`. An arc that names nothing is not drawn.
+      if (!a || typeof a.to !== 'string' || !byId.has(a.to)) return;
+      const to = a.to;
       const target = byId.get(to)!;
-      // A link in a message goes through the dot of the door of the node it opens, so the check is drawn one time.
-      const door = target.kind !== 'state' ? files.find(f => f.id === to)?.door : undefined;
-      const via = fromKind === 'message' && door?.action && ids.has(door.action) ? door.action : undefined;
       arcs.push({
         id: `${from}>${i}`,
         from,
@@ -167,14 +153,12 @@ export function buildGraph(map: AppMap): AppGraph {
         lock: target.roles,
         inputs: list(a.inputs),
         menu: a.menu === true,
-        data: a.data,
-        via,
       });
     });
   };
   for (const n of files) {
-    addArcs(n.id, n.kind, n.arcs);
-    for (const s of Array.isArray(n.states) ? n.states : []) if (s && typeof s.id === 'string') addArcs(`${n.id}.${s.id}`, 'state', s.arcs);
+    addArcs(n.id, n.arcs);
+    for (const s of Array.isArray(n.states) ? n.states : []) if (s && typeof s.id === 'string') addArcs(`${n.id}.${s.id}`, s.arcs);
   }
   for (const n of files) {
     const d = n.door;
@@ -190,7 +174,6 @@ export function buildGraph(map: AppMap): AppGraph {
       lock: target.roles,
       inputs: [],
       menu: false,
-      via: d.action && ids.has(d.action) ? d.action : undefined,
       address: d.address,
       schedule: d.schedule,
       main: d.main === true,
@@ -226,7 +209,7 @@ export function buildGraph(map: AppMap): AppGraph {
     mainDoors: mains.map(n => n.id),
     surfaceDoors,
     start,
-    modules: modules.map(m => ({ id: m.id, title: m.title, paths: list(m.paths) })),
+    modules: modules.map(m => ({ id: m.id, title: m.title })),
     sources,
     techArcs: [...tech.values()],
   };
@@ -234,32 +217,6 @@ export function buildGraph(map: AppMap): AppGraph {
 
 /** The arcs that leave `id`, in file order. */
 const arcsFrom = (graph: AppGraph, id: string) => graph.arcs.filter(a => a.from === id);
-
-/**
- * What the lantern lights for a selected node: the node, all arcs from it, and the nodes that they reach. An action
- * is a closed dot on its arc, so the hop goes on through it to the nodes that the action leads to.
- */
-export function oneHop(graph: AppGraph, id: string): { nodes: string[]; arcs: string[] } {
-  const nodes = new Set([id]);
-  const arcs = new Set<string>();
-  const kind = new Map(graph.nodes.map(n => [n.id, n.kind]));
-  const walk = (from: string, seen: Set<string>) => {
-    for (const a of arcsFrom(graph, from)) {
-      arcs.add(a.id);
-      nodes.add(a.to);
-      if (kind.get(a.to) === 'action' && !seen.has(a.to)) walk(a.to, new Set([...seen, a.to]));
-    }
-  };
-  walk(id, new Set([id]));
-  return { nodes: [...nodes], arcs: [...arcs] };
-}
-
-/** What a selected arc lights: the arc and the two nodes that it joins. A door has one node. */
-export function arcHop(graph: AppGraph, arcId: string): { nodes: string[]; arcs: string[] } {
-  const a = graph.arcs.find(x => x.id === arcId);
-  if (!a) return { nodes: [], arcs: [] };
-  return { nodes: [a.from, a.to, a.via].filter((x): x is string => !!x), arcs: [a.id] };
-}
 
 export interface FlowSegment {
   from: string;
@@ -303,20 +260,15 @@ export interface TechnicalSide {
 }
 
 /**
- * The technical side of what is lit, and no more: the modules of `nodeIds`, one step of what those modules use, and
- * the data sources and services that they touch. The map never shows more of the code than of the app.
+ * The technical side of one node, and no more: its modules, one step of what those modules use, and the data sources
+ * and services that they touch. The map never shows more of the code than of the app.
  */
-export function technicalSide(graph: AppGraph, nodeIds: readonly string[]): TechnicalSide {
+export function technicalSide(graph: AppGraph, id: string): TechnicalSide {
   const known = new Set(graph.modules.map(m => m.id));
   const sources = new Set(graph.sources.map(s => s.id));
-  const links: TechnicalSide['links'] = [];
-  const own = new Set<string>();
-  for (const id of nodeIds) {
-    const n = graph.nodes.find(x => x.id === id);
-    // A state shares the link of its screen: draw it once, from the screen.
-    if (!n || (n.kind === 'state' && nodeIds.includes(n.screen!))) continue;
-    for (const m of n.modules) if (known.has(m)) { own.add(m); links.push({ node: id, module: m }); }
-  }
+  const mine = graph.nodes.find(x => x.id === id)?.modules.filter(m => known.has(m)) ?? [];
+  const own = new Set(mine);
+  const links = mine.map(module => ({ node: id, module }));
   const arcs = graph.techArcs.filter(a => own.has(a.from));
   const modules = new Set(own);
   const touched = new Set<string>();

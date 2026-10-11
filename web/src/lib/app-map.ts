@@ -31,9 +31,8 @@ export function buildAppMapView(map: AppMap): AppMapView {
       return { id: f.id, title: f.title, steps, segments: flowLine(graph, steps) };
     }),
     roles: (map.config.audiences ?? []).map(a => ({ id: a.id, title: a.title })),
-    modules: graph.modules.map(m => ({ id: m.id, title: m.title })),
     sources: graph.sources.map(x => ({ id: x.id, kind: x.kind, title: x.title, what: x.what, owner: x.owner ?? (x.kind === 'data' ? 'ours' : 'third-party') })),
     details,
-    tech: Object.fromEntries(graph.nodes.map(n => [n.id, technicalSide(graph, [n.id])])),
+    tech: Object.fromEntries(graph.nodes.map(n => [n.id, technicalSide(graph, n.id)])),
   });
 }
