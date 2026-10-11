@@ -1088,7 +1088,7 @@ export function AppMap({
     }
   }
   for (const g of groups) {
-    const side = view.tech[g.id.startsWith('check:') ? (checks.get(g.id.slice(6)) ?? g.id) : g.id];
+    const side = view.tech[g.id.startsWith('check:') ? checks.get(g.id.slice(6))! : g.id];
     for (const a of side?.arcs ?? []) {
       const [p, q] = [itemBox(g.items, `module:${a.from}`), itemBox(g.items, `module:${a.to}`) ?? itemBox(g.items, `source:${a.to}`)];
       if (p && q)
@@ -1223,12 +1223,13 @@ export function AppMap({
       </div>,
     ),
   ];
+  /** What closes an open group: a check closes its copy, a stack or an action closes itself. */
+  const closeOf = (f: { id: string }) => (f.id.startsWith('check:') ? toggleCheck : toggleOpen);
   // Open groups: their frames, which a person drags to move the group.
   for (const f of placement.frames) {
     const b = boxOf(f.id) ?? { x: f.x, y: f.y, w: f.w, h: f.h, shape: 'card' as const };
     const id = f.id.slice(f.id.indexOf(':') + 1);
     const isAction = f.id.startsWith('action:') || f.id.startsWith('check:');
-    const isCheck = f.id.startsWith('check:');
     flowNodes.push({
       id: `frame:${f.id}`,
       type: 'el',
@@ -1249,7 +1250,7 @@ export function AppMap({
             height={b.h}
             selected={isAction && selection.kind === 'node' && selection.id === id}
             onSelect={() => (isAction ? choose(id) : setSelection({ kind: 'node', id }))}
-            onClose={() => (isCheck ? toggleCheck(id) : toggleOpen(id))}
+            onClose={() => closeOf(f)(id)}
           />
         ),
       },
@@ -1325,14 +1326,13 @@ export function AppMap({
           {placement.frames.map((f) => {
             const b = boxOf(f.id) ?? { x: f.x, y: f.y, w: f.w, h: f.h };
             const id = f.id.slice(f.id.indexOf(':') + 1);
-            const isCheck = f.id.startsWith('check:');
             return (
               <FrameClose
                 key={`close:${f.id}`}
                 x={b.x + b.w - 30}
                 y={b.y - 11}
-                label={isCheck ? `Close the check of ${byId.get(id)?.title ?? id}` : `Close ${byId.get(id)?.title ?? id}`}
-                onClose={() => (isCheck ? toggleCheck(id) : toggleOpen(id))}
+                label={`${f.id.startsWith('check:') ? 'Close the check of' : 'Close'} ${byId.get(id)?.title ?? id}`}
+                onClose={() => closeOf(f)(id)}
               />
             );
           })}
@@ -1362,7 +1362,6 @@ export function AppMap({
               y={c.at.y}
               lit={c.lit}
               label={`Check ${nodeTitle(c.act)}, for ${nodeTitle(c.id)}: double-click to open`}
-              data-check={c.id}
               onSelect={() => choose(c.id)}
               onOpen={() => toggleCheck(c.id)}
             />
