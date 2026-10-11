@@ -1,5 +1,6 @@
 import * as stylex from '@stylexjs/stylex';
 import type { ReactNode } from 'react';
+import { stop } from '../../lib/stop.js';
 import { shared } from '../../lib/styles.js';
 import { sx, type StyleProps } from '../../lib/sx.js';
 import { colors, fonts, radius, space } from '../../tokens/tokens.stylex.js';
@@ -35,8 +36,7 @@ export interface MapArc {
 export const arcWidth = (weight: number | null | undefined) => (weight == null ? 2 : Math.round((0.9 + weight * 0.36) * 10) / 10);
 
 /** A smooth path through the points: a horizontal cubic for two points, Catmull-Rom for more. With the end and its direction. */
-export function arcPath(points: readonly Point[], vertical = false): { d: string; end: Point; angle: number } {
-  const p = points;
+export function arcPath(p: readonly Point[], vertical = false): { d: string; end: Point; angle: number } {
   if (p.length < 2) return { d: '', end: p[0] ?? { x: 0, y: 0 }, angle: 0 };
   const [a, b] = [p[0], p[p.length - 1]];
   if (p.length === 2) {
@@ -122,14 +122,8 @@ export function MapArcs({ arcs, width, height, onSelect, onOpen, xstyle, classNa
             {onSelect && (
               <path
                 d={d}
-                onClick={e => {
-                  e.stopPropagation();
-                  onSelect(a.id);
-                }}
-                onDoubleClick={e => {
-                  e.stopPropagation();
-                  onOpen?.(a.id);
-                }}
+                onClick={stop(() => onSelect(a.id))}
+                onDoubleClick={stop(() => onOpen?.(a.id))}
                 {...stylex.props(s.hit)}
               >
                 {a.label && <title>{a.label}</title>}
@@ -223,15 +217,8 @@ export function ArcLabel({ name, control, x, y, inputs = [], locked, error, side
       data-control={control ?? 'system'}
       data-lit={lit ? 'true' : 'false'}
       data-locked={locked || undefined}
-      onClick={e => {
-        e.stopPropagation();
-        if (selected && onDetails) onDetails();
-        else onSelect?.();
-      }}
-      onDoubleClick={e => {
-        e.stopPropagation();
-        onOpen?.();
-      }}
+      onClick={stop(() => (selected && onDetails ? onDetails() : onSelect?.()))}
+      onDoubleClick={stop(onOpen)}
       {...sx([l.root, l.at(x, y), look, error && !locked && l.error, selected && l.selected, !lit && l.dark, shared.focusRing, xstyle], className, style)}
     >
       <span {...stylex.props(l.line)}>

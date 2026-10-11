@@ -302,7 +302,6 @@ function FramePart() {
   );
 }
 
-const ARC_CONTROLS: readonly (ArcControl | 'none')[] = CONTROLS;
 function ArcNamePart() {
   const [control, setControl] = useState<ArcControl | 'none'>('button');
   const [inputs, setInputs] = useState('0');
@@ -319,7 +318,7 @@ function ArcNamePart() {
       height={120}
       knobs={
         <>
-          <Pick label="Control" value={control} options={ARC_CONTROLS} onChange={setControl} />
+          <Pick label="Control" value={control} options={CONTROLS} onChange={setControl} />
           <Pick label="Inputs" value={inputs} options={['0', '1', '3']} onChange={setInputs} />
           <Flag label="Side effect" on={sideEffect} set={setSideEffect} />
           <Flag label="Error" on={error} set={setError} />

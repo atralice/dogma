@@ -63,7 +63,6 @@ const s = stylex.create({
     backgroundColor: colors.panel,
     boxShadow: shadows.overlay,
   },
-  panelRight: { left: 'auto', right: 0 },
   heading: { display: 'block', paddingInline: space.s3, paddingTop: 6, paddingBottom: 4 },
   divider: { height: 1, marginBlock: 6, backgroundColor: colors.line },
   item: {
@@ -179,11 +178,10 @@ export interface MapMenuProps extends StyleProps {
   sections: ReadonlyArray<{ heading?: string; items: readonly MapMenuItem[] }>;
   value?: string;
   onChange: (id: string) => void;
-  align?: 'left' | 'right';
 }
 
 /** A small floating button that opens a list: the views and the flows, or the main doors. */
-export function MapMenu({ trigger, label, sections, value, onChange, align = 'left', xstyle, className, style }: MapMenuProps) {
+export function MapMenu({ trigger, label, sections, value, onChange, xstyle, className, style }: MapMenuProps) {
   const { open, setOpen, ref } = usePopover();
   const id = useId();
   return (
@@ -195,7 +193,7 @@ export function MapMenu({ trigger, label, sections, value, onChange, align = 'le
         </svg>
       </button>
       {open && (
-        <div id={id} role="menu" aria-label={label} {...stylex.props(s.panel, align === 'right' && s.panelRight)}>
+        <div id={id} role="menu" aria-label={label} {...stylex.props(s.panel)}>
           {sections.map((section, i) => (
             <div key={section.heading ?? i}>
               {i > 0 && <div aria-hidden {...stylex.props(s.divider)} />}

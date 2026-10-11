@@ -1,5 +1,6 @@
 import * as stylex from '@stylexjs/stylex';
 import type { ReactNode } from 'react';
+import { stop } from '../../lib/stop.js';
 import { shared, text } from '../../lib/styles.js';
 import { sx, type StyleProps } from '../../lib/sx.js';
 import { colors, fonts, radius, space } from '../../tokens/tokens.stylex.js';
@@ -149,12 +150,10 @@ export interface ActionDotProps extends StyleProps {
   onSelect?: () => void;
   /** Double-click opens the group: the modules it runs through and the data they touch. */
   onOpen?: () => void;
-  /** The id the map moves when a person drags the dot. */
-  drag?: string;
 }
 
 /** An action, closed: one dot on its arc. A branch that the server decides leaves from here. */
-export function ActionDot({ x, y, lit = true, selected, clock, label, onSelect, onOpen, drag, xstyle, className, style }: ActionDotProps) {
+export function ActionDot({ x, y, lit = true, selected, clock, label, onSelect, onOpen, xstyle, className, style }: ActionDotProps) {
   return (
     <button
       type="button"
@@ -162,16 +161,9 @@ export function ActionDot({ x, y, lit = true, selected, clock, label, onSelect, 
       title={label}
       aria-pressed={selected ?? false}
       data-kind="action"
-      data-drag={drag}
       data-lit={lit ? 'true' : 'false'}
-      onClick={e => {
-        e.stopPropagation();
-        onSelect?.();
-      }}
-      onDoubleClick={e => {
-        e.stopPropagation();
-        onOpen?.();
-      }}
+      onClick={stop(onSelect)}
+      onDoubleClick={stop(onOpen)}
       onKeyDown={e => {
         if (e.key === 'Enter' && e.shiftKey) {
           e.stopPropagation();
@@ -209,10 +201,7 @@ export function TechBox({ tag, title, what, x, y, width = 196, lit = true, selec
       aria-pressed={selected ?? false}
       data-kind={tag === 'module' ? 'module' : 'source'}
       data-lit={lit ? 'true' : 'false'}
-      onClick={e => {
-        e.stopPropagation();
-        onSelect?.();
-      }}
+      onClick={stop(onSelect)}
       {...sx([s.box, s.place(x, y, width), selected && s.boxSelected, !lit && s.dark, shared.focusRing, xstyle], className, style)}
     >
       <span {...stylex.props(s.boxHead)}>
@@ -242,54 +231,26 @@ export interface MapFrameProps extends StyleProps {
   labelSize?: number;
   /** A line inside the frame, such as what an empty group says. */
   note?: ReactNode;
-  /** An open group: a double-click on the frame closes it, and so does its close button. */
+  /** An open group: a double-click on the frame closes it. The map draws its close button over its lines (`FrameClose`). */
   onClose?: () => void;
-  /** The id the map moves when a person drags the frame. */
-  drag?: string;
-  /** Draw no close button: the map draws it over its lines (`FrameClose`). A double-click still closes. */
-  hideClose?: boolean;
 }
 
 /** An outline with a name. A zone is an area, not a group: it does not close. */
-export function MapFrame({ variant, label, x, y, width, height, selected, lit = true, onSelect, labelSize, note, onClose, drag, hideClose, xstyle, className, style }: MapFrameProps) {
+export function MapFrame({ variant, label, x, y, width, height, selected, lit = true, onSelect, labelSize, note, onClose, xstyle, className, style }: MapFrameProps) {
   const inside = variant === 'surface' || variant === 'zone' || variant === 'lane';
   const labelStyles = [text.label, s.frameLabel, inside && s.frameLabelInside, selected && s.frameLabelSelected, labelSize !== undefined && s.frameLabelSize(labelSize), labelSize !== undefined && variant === 'surface' && s.frameLabelLeft];
   return (
     <div
       data-frame={variant}
       data-selected={selected || undefined}
-      data-drag={drag}
-      onDoubleClick={
-        onClose &&
-        (e => {
-          e.stopPropagation();
-          onClose();
-        })
-      }
-      {...sx([s.frame, s.size(x, y, width, height), variant === 'surface' && s.surface, variant === 'zone' && s.zone, variant === 'group' && s.group, variant === 'lane' && s.lane, (!!onClose || !!drag) && s.frameLive, selected && s.frameSelected, !lit && s.dark, xstyle], className, style)}
+      onDoubleClick={onClose && stop(onClose)}
+      {...sx([s.frame, s.size(x, y, width, height), variant === 'surface' && s.surface, variant === 'zone' && s.zone, variant === 'group' && s.group, variant === 'lane' && s.lane, !!onClose && s.frameLive, selected && s.frameSelected, !lit && s.dark, xstyle], className, style)}
     >
       {note && <span {...stylex.props(text.small, s.frameNote)}>{note}</span>}
-      {onClose && !hideClose && (
-        <button
-          type="button"
-          aria-label="Close"
-          title="Close"
-          onClick={e => {
-            e.stopPropagation();
-            onClose();
-          }}
-          {...stylex.props(s.frameClose, shared.focusRing)}
-        >
-          ×
-        </button>
-      )}
       {onSelect ? (
         <button
           type="button"
-          onClick={e => {
-            e.stopPropagation();
-            onSelect();
-          }}
+          onClick={stop(onSelect)}
           {...stylex.props(...labelStyles, s.frameButton, shared.focusRing)}
         >
           {label}
@@ -319,10 +280,7 @@ export function FrameClose({ x, y, label = 'Close', onClose }: { x: number; y: n
       type="button"
       aria-label={label}
       title={label}
-      onClick={e => {
-        e.stopPropagation();
-        onClose();
-      }}
+      onClick={stop(onClose)}
       {...stylex.props(s.frameClose, s.closeAt(x, y), shared.focusRing)}
     >
       ×

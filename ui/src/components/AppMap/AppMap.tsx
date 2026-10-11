@@ -13,7 +13,8 @@ import { BareModal, Modal, ModalBody, ModalDescription, ModalHeader, ModalTitle 
 import { InlineCode } from '../CodeBlock/CodeBlock.js';
 import { Text, TextLink } from '../Text/Text.js';
 import { AppMapNode, PlacePicture } from './AppMapNode.js';
-import { arcPoints, isVertical } from './geometry.js';
+import { arcPoints, isVertical, type Box } from './geometry.js';
+import type { Point } from '../Map/Map.js';
 import { ArcLabel, MapArcs, arcPath, arcWidth, pointAlong, type MapArc } from './MapArcs.js';
 import { LayersControl, MapButton, MapControlBar, MapMenu, ViewSelector, ZoomSteps } from './MapControls.js';
 import { ActionDot, FrameClose, MapFrame, MapPointer, TechBox } from './MapPieces.js';
@@ -45,8 +46,6 @@ import {
   techSideOf,
   type AppMapGraphArc,
   type AppMapView,
-  type Box,
-  type Point,
   type GroupFrame,
   type MapLayers,
   type MapSelection,
@@ -71,12 +70,6 @@ export interface AppMapProps extends StyleProps {
   initialSelected?: string;
   /** `whole`, or `flow:<id>`. Default: the lantern. */
   initialView?: string;
-  /** A zone to light at first, with copies of the places that lead in or out. */
-  initialZone?: string;
-  /** The zoom step to open at: 0 surfaces, 1 zones, 2 screens, 3 inside a screen. Default 2. */
-  initialStep?: number;
-  initialLayers?: Partial<MapLayers & { technical: boolean }>;
-  initialRole?: string;
   /** Keep the selection and the view in the address, so a link opens the same map. One map on the page only. */
   syncUrl?: boolean;
   /** / and ⌘K open the search from anywhere on the page. Off: only while the map has the focus. */
@@ -323,7 +316,6 @@ const s = stylex.create({
   // The map fills its box; React Flow draws the dot grid, moves the map and drags its places.
   viewport: { position: 'absolute', inset: 0, overflow: 'clip', backgroundColor: colors.canvas },
   at: (left: number, top: number) => ({ position: 'absolute', left, top }),
-  contents: { display: 'contents' },
   trail: { position: 'absolute', left: 16, bottom: 16, zIndex: 5, display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center', maxWidth: 'calc(100% - 32px)' },
   crumb: { display: 'inline-flex', gap: 6, alignItems: 'center' },
   wrap: (gap: number) => ({ display: 'inline-flex', flexWrap: 'wrap', gap }),
@@ -352,10 +344,6 @@ export function AppMap({
   label = 'App map',
   initialSelected,
   initialView,
-  initialZone,
-  initialStep = 2,
-  initialLayers,
-  initialRole,
   syncUrl = false,
   shortcuts = false,
   hrefs,
@@ -369,18 +357,19 @@ export function AppMap({
   const first = known(initialSelected) ?? start;
   const flowIds = new Set(view.flows.map((f) => `flow:${f.id}`));
   const [mode, setMode] = useState<string>(initialView === 'whole' || (initialView && flowIds.has(initialView)) ? initialView : 'lantern');
-  const [openSet, setOpen] = useState<Set<string>>(() => new Set());
+  /** Open stacks and actions. A stack opens in place. */
+  const [open, setOpen] = useState<Set<string>>(() => new Set());
   const [selection, setSelection] = useState<MapSelection>({ kind: 'node', id: drawnWith(view, new Set(), first) });
-  const [layers, setLayers] = useState<MapLayers & { technical: boolean }>({ ...DEFAULT_MAP_LAYERS, technical: false, ...initialLayers });
-  const [role, setRole] = useState(initialRole ?? view.roles[0]?.id ?? '');
+  const [layers, setLayers] = useState<MapLayers & { technical: boolean }>({ ...DEFAULT_MAP_LAYERS, technical: false });
+  const [role, setRole] = useState(view.roles[0]?.id ?? '');
   // The trail holds places, never an action: opened at an action, it starts at the start of the map.
   const [trail, setTrail] = useState<string[]>(() => [drawnWith(view, new Set(), byId.get(first)?.kind === 'action' ? start : first)]);
   const [details, setDetails] = useState<MapSelection | null>(null);
   const [search, setSearch] = useState<string | null>(null);
-  const [t, setT] = useState({ x: 0, y: 0, scale: STEP_SCALE[Math.min(3, Math.max(0, initialStep))] });
+  const [t, setT] = useState({ x: 0, y: 0, scale: STEP_SCALE[2] });
   const [size, setSize] = useState({ w: 1200, h: 720 });
   /** A zone that the person selected: its places are lit, with a copy of each place in no zone that leads in or out. */
-  const [zoneFocus, setZoneFocus] = useState<string | null>(initialZone ?? null);
+  const [zoneFocus, setZoneFocus] = useState<string | null>(null);
   const flowId = mode.startsWith('flow:') ? mode.slice(5) : null;
   /** A walk of the flow: the places the pointer went through, each with the arcs it took there and its step of the flow. Only while a person walks. */
   const [walk, setWalk] = useState<WalkStep[] | null>(null);
@@ -396,9 +385,7 @@ export function AppMap({
   };
   useEffect(stopWalk, [flowId]);
   const step = flowId ? 2 : stepOf(t.scale);
-  // Open stacks and actions. A stack opens in place; the state selected when it closes is the face of its card
-  // (`faces`): closed, the card shows that state and its arcs.
-  const open = openSet;
+  // The state selected in a stack when it closes is the face of its card: closed, the card shows that state and its arcs.
   const [faces, setFaces] = useState<Record<string, string>>({});
   // Positions: the map's own, or a flow drawn as a line; then the states of open stacks.
   const line = useMemo(() => {
@@ -476,14 +463,13 @@ export function AppMap({
         for (const [k, x] of inner.entries()) {
           owner.set(x, id);
           const at: Box = { x: b.x + b.w + 150, y: b.y + b.h / 2 + k * 40, w: 0, h: 0, shape: 'dot' };
-          const db = at;
-          if (open.has(x) && db.shape === 'dot') {
+          if (open.has(x)) {
             const g = openAction(view, x, at);
             boxes.set(x, g.box);
             frames.push(g.frame);
             for (const it of g.items) items.push({ ...it, owner: x });
             after = Math.max(after, g.box.x + g.box.w + 64);
-          } else if (db.shape === 'dot') boxes.set(x, at);
+          } else boxes.set(x, at);
         }
         const st = openStack(view, id, b, hidden, after);
         for (const [sid, sb] of Object.entries(st.boxes)) {
@@ -498,13 +484,6 @@ export function AppMap({
         frames.push(g.frame);
         for (const it of g.items) items.push({ ...it, owner: id });
         makeRoom(g.box, new Set([id]));
-        // The room it took moved what it holds: it sits where the room is.
-        const nb = boxes.get(id)!;
-        if (nb.x !== g.box.x) {
-          const dx = nb.x - g.box.x;
-          g.frame.x += dx;
-          for (const it of items) if (it.owner === id) it.x += dx;
-        }
       }
     }
     for (const f of frames) if (!owner.has(f.id)) owner.set(f.id, f.id.slice(f.id.indexOf(':') + 1));
@@ -537,10 +516,9 @@ export function AppMap({
 
   const arcs = useMemo<AppMapGraphArc[]>(() => {
     if (!flowId) return drawnArcs(view, layers, open, Object.fromEntries(Object.entries(faces).filter(([k]) => !open.has(k))));
-    const flow = view.flows.find((f) => f.id === flowId)!;
-    const ids = new Set([...flow.segments.flatMap((s) => s.arcs ?? []), ...walked]);
+    const ids = new Set([...flow!.segments.flatMap((s) => s.arcs ?? []), ...walked]);
     return view.arcs.filter((a) => ids.has(a.id));
-  }, [view, layers, flowId, open, faces, walked]);
+  }, [view, layers, flowId, flow, open, faces, walked]);
   // In the whole map, the selection still has its one hop: the technical layer reads it.
   const hop = useMemo(() => lanternLight(view, arcs, selection, open), [view, arcs, selection, open]);
   // A focused zone: its places and the arcs between them.
@@ -560,7 +538,6 @@ export function AppMap({
     for (const it of placement.items) m.set(`item:${it.owner}|${it.key}`, { x: it.x, y: it.y, w: 0, h: 0, shape: 'card' });
     return m;
   }, [placement]);
-  const targetBox = useCallback((id: string) => target.get(id), [target]);
   // A thing that opens grows out of what opened it: a state from its screen, the box of an action from its dot.
   // On a walk, a detour grows out of the place the pointer came from.
   const walkPrev = useMemo(() => {
@@ -600,11 +577,12 @@ export function AppMap({
     const top = step === 1 ? Math.max(42, (FAR_LABEL / t.scale) * 2.1 + 10) : 42;
     return r ? { ...z, x: r.x0 - 20, y: r.y0 - top, w: r.x1 - r.x0 + 40, h: r.y1 - r.y0 + top + 12 } : z;
   };
-  const bandMembers = (b: (typeof view.bands)[number]) =>
-    view.nodes.filter((n) => n.box && n.box.y >= b.y - 1 && n.box.y <= b.y + b.height + 1 && !hidden.has(n.id)).map((n) => n.id);
+  // A surface holds the places in its band.
   const surfaceRect = (b: (typeof view.bands)[number]) => {
-    const r = around(bandMembers(b));
-    return r ? { x: r.x0 - 40, y: r.y0 - 56, w: r.x1 - r.x0 + 80, h: r.y1 - r.y0 + 80 } : { x: PAD - 40, y: b.y - 56, w: view.width - PAD * 2 + 80, h: b.height + 80 };
+    const r = around(view.nodes.filter((n) => n.box && n.box.y >= b.y - 1 && n.box.y <= b.y + b.height + 1 && !hidden.has(n.id)).map((n) => n.id));
+    return r
+      ? { x: r.x0 - 40, y: r.y0 - 56, width: r.x1 - r.x0 + 80, height: r.y1 - r.y0 + 80 }
+      : { x: PAD - 40, y: b.y - 56, width: view.width - PAD * 2 + 80, height: b.height + 80 };
   };
   // The zones step shows the zones of a surface by their names, large. Their places stay: a place that you can see at a
   // zoom does not go away at it.
@@ -631,14 +609,14 @@ export function AppMap({
     (s: MapSelection) => {
       if (s.kind === 'arc') {
         const a = view.arcs.find((x) => x.id === s.id);
-        const [p, q] = [a?.from && targetBox(d(a.from)), a && targetBox(d(a.to))];
+        const [p, q] = [a?.from && target.get(d(a.from)), a && target.get(d(a.to))];
         if (p && q) return { x: (p.x + p.w / 2 + q.x + q.w / 2) / 2, y: (p.y + p.h / 2 + q.y + q.h / 2) / 2 };
         return null;
       }
-      const b = targetBox(d(s.id));
+      const b = target.get(d(s.id));
       return b ? { x: b.x + b.w / 2, y: b.y + b.h / 2 } : null;
     },
-    [view, targetBox, d],
+    [view, target, d],
   );
   const shownSelection = useRef(selection);
   /** The person has selected something since the map opened: the map now follows the selection. */
@@ -655,7 +633,7 @@ export function AppMap({
     }
     const c = centreOf(selection);
     if (!c) return;
-    const sel = selection.kind === 'node' ? targetBox(d(selection.id)) : undefined;
+    const sel = selection.kind === 'node' ? target.get(d(selection.id)) : undefined;
     const centre = () =>
       setT((old) => {
         const b = sel ?? { x: c.x, y: c.y, w: 0, h: 0 };
@@ -798,7 +776,7 @@ export function AppMap({
   // The camera of a walk: it goes with the pointer, at a scale to read, the pointer left of the centre and its card under it.
   useEffect(() => {
     if (!walk || !follow || !walkAt) return;
-    const b = targetBox(walkAt);
+    const b = target.get(walkAt);
     if (!b) return;
     setT((old) => {
       const scale = Math.max(old.scale, WALK_SCALE);
@@ -815,9 +793,9 @@ export function AppMap({
       // An open dialog (the details, the search) has the keys: the walk under it does not move, and Escape closes the
       // dialog only. A key that something else already took is not the walk's either.
       if (e.defaultPrevented || document.querySelector('dialog[open]')) return;
-      const open = ways.filter((w) => !w.locked);
+      const canTake = ways.filter((w) => !w.locked);
       if (e.key === 'ArrowRight' || (e.key === 'Enter' && !el?.closest('button'))) {
-        const w = open.find((x) => x.flow) ?? (open.length === 1 ? open[0] : undefined);
+        const w = canTake.find((x) => x.flow) ?? (canTake.length === 1 ? canTake[0] : undefined);
         if (w) {
           e.preventDefault();
           walkTo(w);
@@ -973,12 +951,10 @@ export function AppMap({
     }
   }
   // A step with no way to the next in the map: the flow shows the gap.
-  if (flowId) {
-    for (const [i, s] of view.flows.find((f) => f.id === flowId)!.segments.entries()) {
-      if (s.arcs) continue;
-      const [p, q] = [boxOf(s.from), boxOf(s.to)];
-      if (p && q) lines.push({ id: `gap:${i}`, points: arcPoints(p, q), width: 1.2, tone: 'faint', dash: 'dashed', arrow: false, label: 'No arc in the map' });
-    }
+  for (const [i, s] of (flow?.segments ?? []).entries()) {
+    if (s.arcs) continue;
+    const [p, q] = [boxOf(s.from), boxOf(s.to)];
+    if (p && q) lines.push({ id: `gap:${i}`, points: arcPoints(p, q), width: 1.2, tone: 'faint', dash: 'dashed', arrow: false, label: 'No arc in the map' });
   }
 
   // Open actions: their modules and data, in the box that took the place of the dot. They show with the technical
@@ -995,10 +971,10 @@ export function AppMap({
   // The technical layer follows what is lit, and no more.
   const tech = useMemo(() => {
     if (!layers.technical) return null;
-    const ids = flowId ? view.flows.find((f) => f.id === flowId)!.steps : [...hop.nodes];
+    const ids = flowId ? flow!.steps : [...hop.nodes];
     const side = techSideOf(view, ids);
     return { side, ...techLayout(view, side, boxOf) };
-  }, [layers.technical, flowId, view, hop, boxOf]);
+  }, [layers.technical, flowId, flow, view, hop, boxOf]);
   const techItems = [...(tech?.items ?? []), ...groups.flatMap((g) => g.items.map((i) => ({ ...i, key: `${g.id}|${i.key}` })))];
   const itemBox = (items: TechItem[], key: string) => {
     const i = items.find((x) => x.key === key);
@@ -1084,12 +1060,7 @@ export function AppMap({
     const c = at ?? (n === 0 ? { x: width / 2, y: height / 2 } : (centreOf(selection) ?? { x: width / 2, y: height / 2 }));
     setT({ scale, x: size.w / 2 - c.x * scale, y: size.h / 2 - c.y * scale });
   };
-  const groupLine = (l: MapArc) =>
-    l.id.startsWith('open:') ||
-    (() => {
-      const a = view.arcs.find((x) => x.id === l.id);
-      return !!a && (inGroup(a.to) || inGroup(a.from ?? ''));
-    })();
+  const groupLine = (l: MapArc) => l.id.startsWith('open:') || view.arcs.some((a) => a.id === l.id && (inGroup(a.to) || inGroup(a.from ?? '')));
   const topLines = lines.filter(groupLine);
   const baseLines = lines.filter((l) => !groupLine(l));
 
@@ -1098,6 +1069,16 @@ export function AppMap({
 
   // The map on React Flow: each place, dot and open group is a node that a person can drag; the areas, the lines and
   // the names are layers, one node each over the whole map, that let the hand through except on their own controls.
+  // The lines draw in two layers: under the open groups and over them.
+  const arcLayer = (arcs: MapArc[]) => (
+    <MapArcs
+      width={width}
+      height={height}
+      arcs={arcs}
+      onSelect={(id) => view.arcs.some((a) => a.id === id) && setSelection({ kind: 'arc', id })}
+      onOpen={(id) => view.arcs.some((a) => a.id === id) && setDetails({ kind: 'arc', id })}
+    />
+  );
   const layer = (id: string, z: number, el: ReactNode): FlowNode => ({
     id,
     type: 'el',
@@ -1116,7 +1097,7 @@ export function AppMap({
     layer(
       'layer:back',
       0,
-      <div data-map-world {...stylex.props(s.layerBox(width, height))}>
+      <div {...stylex.props(s.layerBox(width, height))}>
           {/* A surface is an area around its places, at every zoom: plain far out, subtle close up. */}
           {!line &&
             view.bands.map((b) => (
@@ -1126,10 +1107,7 @@ export function AppMap({
                 label={b.title}
                 labelSize={step <= 1 ? FAR_LABEL / t.scale : undefined}
                 xstyle={step >= 2 && s.surfaceSubtle}
-                {...(() => {
-                  const r = surfaceRect(b);
-                  return { x: r.x, y: r.y, width: r.w, height: r.h };
-                })()}
+                {...surfaceRect(b)}
                 onSelect={step <= 1 ? () => zoomTo(1, { x: view.width / 2, y: b.y + b.height / 2 }) : undefined}
               />
             ))}
@@ -1156,13 +1134,7 @@ export function AppMap({
           {tech?.lanes.map((l) => (
             <MapFrame key={l.label} variant="lane" label={l.label} x={l.x} y={l.y} width={l.w} height={1} />
           ))}
-          <MapArcs
-            width={width}
-            height={height}
-            arcs={step === 0 ? [] : baseLines}
-            onSelect={(id) => view.arcs.some((a) => a.id === id) && setSelection({ kind: 'arc', id })}
-            onOpen={(id) => view.arcs.some((a) => a.id === id) && setDetails({ kind: 'arc', id })}
-          />
+          {arcLayer(step === 0 ? [] : baseLines)}
       </div>,
     ),
   ];
@@ -1190,28 +1162,14 @@ export function AppMap({
             width={b.w}
             height={b.h}
             selected={isAction && selection.kind === 'node' && selection.id === id}
-            drag={id}
             onSelect={() => (isAction ? choose(id) : setSelection({ kind: 'node', id }))}
             onClose={() => toggleOpen(id)}
-            hideClose
           />
         ),
       },
     });
   }
-  flowNodes.push(
-    layer(
-      'layer:top',
-      4,
-      <MapArcs
-        width={width}
-        height={height}
-        arcs={topLines}
-        onSelect={(id) => view.arcs.some((a) => a.id === id) && setSelection({ kind: 'arc', id })}
-        onOpen={(id) => view.arcs.some((a) => a.id === id) && setDetails({ kind: 'arc', id })}
-      />,
-    ),
-  );
+  flowNodes.push(layer('layer:top', 4, arcLayer(topLines)));
   for (const n of shown) {
     if (!(step > 0 || view.mainDoors.includes(n.id))) continue;
     const b = boxOf(n.id);
@@ -1232,7 +1190,7 @@ export function AppMap({
         zIndex: top ? 5 : 1,
         data: {
           drag: n.id,
-          el: <ActionDot x={DOT_R} y={DOT_R} lit={lit} selected={selected} clock={!!door?.schedule} label={label} onSelect={() => choose(n.id)} onOpen={() => toggleOpen(n.id)} drag={n.id} />,
+          el: <ActionDot x={DOT_R} y={DOT_R} lit={lit} selected={selected} clock={!!door?.schedule} label={label} onSelect={() => choose(n.id)} onOpen={() => toggleOpen(n.id)} />,
         },
       });
       continue;
@@ -1264,7 +1222,6 @@ export function AppMap({
             stack={n.states.length && !open.has(n.id) ? n.states.length + 1 : undefined}
             label={label}
             data-node={n.id}
-            data-drag={n.id}
             pointer={walkAt === n.id && !travel ? <MapPointer role={view.roles.find((r) => r.id === role)?.title} /> : undefined}
             onSelect={() => choose(n.id)}
             onOpen={() => openNode(n)}
@@ -1316,7 +1273,7 @@ export function AppMap({
               const paths = drawnLines.length ? drawnLines : p && q ? [{ points: arcPoints(p, q) }] : [];
               if (!paths.length) return null;
               const at = alongLines(paths, easeInOut(travelK));
-              return <span data-traveller {...stylex.props(s.at(at.x, at.y), s.traveller)} />;
+              return <span {...stylex.props(s.at(at.x, at.y), s.traveller)} />;
             })()}
           {walkAt &&
             !travel &&
@@ -1428,6 +1385,21 @@ export function AppMap({
     ),
   );
 
+  /** The places of a walk or of the trail, each a button that goes back to it. The last one is where you are. */
+  const crumbs = (ids: string[], go: (i: number) => void) =>
+    ids.map((id, i) => (
+      <span key={`${id}-${i}`} {...stylex.props(s.crumb)}>
+        {i > 0 && (
+          <Text variant="small" tone="faint" as="span">
+            ›
+          </Text>
+        )}
+        <Button size="sm" variant={i === ids.length - 1 ? 'secondary' : 'ghost'} onClick={() => go(i)}>
+          {nodeTitle(id)}
+        </Button>
+      </span>
+    ));
+
   return (
     <div onKeyDown={shortcuts ? undefined : searchKey} {...sx([s.root, rootHeight !== undefined && s.height(rootHeight), xstyle], className, style)}>
       <div {...stylex.props(s.controls, s.noSelect)}>
@@ -1504,18 +1476,7 @@ export function AppMap({
               <Text variant="label" as="span">
                 Walk
               </Text>
-              {walk.map((w, i) => (
-                <span key={`${w.id}-${i}`} {...stylex.props(s.crumb)}>
-                  {i > 0 && (
-                    <Text variant="small" tone="faint" as="span">
-                      ›
-                    </Text>
-                  )}
-                  <Button size="sm" variant={i === walk.length - 1 ? 'secondary' : 'ghost'} onClick={() => walkBack(i)}>
-                    {nodeTitle(w.id)}
-                  </Button>
-                </span>
-              ))}
+              {crumbs(walk.map((w) => w.id), walkBack)}
               <Button size="sm" variant="ghost" disabled={walk.length < 2} onClick={() => walkBack(walk.length - 2)}>
                 Back
               </Button>
@@ -1537,25 +1498,10 @@ export function AppMap({
           <Text variant="label" as="span">
             Trail
           </Text>
-          {trail.map((id, i) => (
-            <span key={`${id}-${i}`} {...stylex.props(s.crumb)}>
-              {i > 0 && (
-                <Text variant="small" tone="faint" as="span">
-                  ›
-                </Text>
-              )}
-              <Button
-                size="sm"
-                variant={i === trail.length - 1 ? 'secondary' : 'ghost'}
-                onClick={() => {
-                  setTrail(trail.slice(0, i + 1));
-                  setSelection({ kind: 'node', id });
-                }}
-              >
-                {nodeTitle(id)}
-              </Button>
-            </span>
-          ))}
+          {crumbs(trail, (i) => {
+            setTrail(trail.slice(0, i + 1));
+            setSelection({ kind: 'node', id: trail[i] });
+          })}
         </nav>
       )}
 

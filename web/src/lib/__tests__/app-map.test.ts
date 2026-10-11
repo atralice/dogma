@@ -95,7 +95,7 @@ test('arc points - forward from side to side, back clear of the names under the 
 });
 
 test('lantern - a node lights its arcs and the places they reach, through action dots; an arc lights its two places', async () => {
-  const { drawnArcs, drawnBy, lanternLight, DEFAULT_MAP_LAYERS: DEFAULT_LAYERS, arcLanes } = await import('@appmap/ui/app-map');
+  const { drawnArcs, drawnWith, lanternLight, DEFAULT_MAP_LAYERS: DEFAULT_LAYERS, arcLanes } = await import('@appmap/ui/app-map');
   const view = buildAppMapView(await realMap());
   const arcs = drawnArcs(view, DEFAULT_LAYERS);
   assert.ok(arcs.every((a) => !a.menu), 'a menu arc is never drawn as an arc: the map draws a menu line');
@@ -109,7 +109,7 @@ test('lantern - a node lights its arcs and the places they reach, through action
   // Two arcs between the same two places (two controls that lead there) get two lanes, so both lines show.
   const groups = new Map<string, string[]>();
   for (const a of arcs) {
-    const key = `${drawnBy(view, a.from!)}>${drawnBy(view, a.to)}`;
+    const key = `${drawnWith(view, new Set(), a.from!)}>${drawnWith(view, new Set(), a.to)}`;
     groups.set(key, [...(groups.get(key) ?? []), a.id]);
   }
   const pairs = [...groups.values()].filter((ids) => ids.length > 1);
@@ -118,12 +118,9 @@ test('lantern - a node lights its arcs and the places they reach, through action
   for (const ids of pairs) assert.equal(new Set(ids.map((id) => lanes.get(id))).size, ids.length, `${ids.join(', ')} get a lane each`);
 });
 
-test('walk paths, open stacks and the technical layer', async () => {
+test('open stacks and the technical layer', async () => {
   const v = await import('@appmap/ui/app-map');
   const view = buildAppMapView(await realMap());
-  assert.ok(v.walkPath(view, 'repositories', 'product', 'developer'), 'a row leads from Repositories to Product');
-  assert.equal(v.walkPath(view, 'decisions', 'answer-comment', 'developer'), null, 'a side effect does not move the pointer');
-  assert.equal(v.walkPath(view, 'product', 'overseer', 'agent'), null, 'a locked arc does not move the pointer');
   const box = (id: string) => view.nodes.find((n) => n.id === id)!.box!;
   const stack = v.openStack(view, 'sign-in', box('sign-in'));
   assert.equal(Object.keys(stack.boxes).length, 4);

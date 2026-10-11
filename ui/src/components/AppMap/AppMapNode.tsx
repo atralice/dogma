@@ -1,5 +1,6 @@
 import * as stylex from '@stylexjs/stylex';
-import type { HTMLAttributes, KeyboardEvent, MouseEvent, ReactNode } from 'react';
+import type { HTMLAttributes, ReactNode } from 'react';
+import { stop } from '../../lib/stop.js';
 import { shared } from '../../lib/styles.js';
 import { sx, type StyleProps } from '../../lib/sx.js';
 import { colors, fonts, radius, space } from '../../tokens/tokens.stylex.js';
@@ -11,8 +12,6 @@ import { DoorIcon, type DoorIconProps } from './DoorIcon.js';
 
 /** Height of a card for a given width: the cards keep one shape. */
 export const cardHeight = (width: number) => Math.round(width * 0.62);
-/** Height of the title and the address under a card, so the layout knows the full height of a node. */
-export const NODE_LABEL_HEIGHT = 36;
 
 export type AppMapNodeKind = 'screen' | 'state' | 'message' | 'third-party' | 'cli';
 /** What the wireframe in a screen card suggests. It is a hint, not the values of the screen. */
@@ -140,7 +139,6 @@ const s = stylex.create({
     textOverflow: 'ellipsis',
     whiteSpace: 'nowrap',
   },
-  titleError: { color: colors.ink },
   meta: { fontFamily: fonts.mono, fontSize: 11, lineHeight: '14px', color: colors.inkFaint, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
   metaError: { color: colors.crit },
   // Wireframe strokes and fills.
@@ -282,10 +280,7 @@ export function AppMapNode({
 }: AppMapNodeProps) {
   const h = cardHeight(width);
   const deck = stack && stack > 1 ? Math.min(stack - 1, 2) : 0;
-  const open = (e: MouseEvent | KeyboardEvent) => {
-    e.stopPropagation();
-    onOpen?.();
-  };
+  const open = stop(onOpen);
   return (
     <div
       {...rest}
@@ -303,10 +298,7 @@ export function AppMapNode({
           type="button"
           aria-label={label}
           aria-pressed={selected ?? false}
-          onClick={e => {
-            e.stopPropagation();
-            onSelect?.();
-          }}
+          onClick={stop(onSelect)}
           onDoubleClick={open}
           onKeyDown={e => e.key === 'Enter' && e.shiftKey && open(e)}
           {...stylex.props(
@@ -337,10 +329,7 @@ export function AppMapNode({
           <button
             type="button"
             aria-label="Details"
-            onClick={e => {
-              e.stopPropagation();
-              onDetails();
-            }}
+            onClick={stop(onDetails)}
             {...stylex.props(s.details, shared.focusRing)}
           >
             i

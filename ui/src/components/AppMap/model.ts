@@ -1,4 +1,3 @@
-import type { Point } from '../Map/Map.js';
 import type { ArcControl } from './MapArcs.js';
 import type { Box } from './geometry.js';
 
@@ -70,7 +69,6 @@ export interface AppMapFlowSegment {
   arcs: string[] | null;
 }
 
-export type { Box, Point };
 
 /** The card width of a place, and its height with the name and the address under it. */
 export const CARD_W = 140;
@@ -312,7 +310,7 @@ export function walkLayout(
     const to = boxes[w.id];
     const act = w.arcs.length > 1 ? view.arcs.find(a => a.id === w.arcs[0])?.to : undefined;
     if (act && !(act in boxes) && from && to) {
-      const [ax, bx] = [from.shape === 'dot' ? from.x : from.x + from.w, to.shape === 'dot' ? to.x : to.x];
+      const [ax, bx] = [from.shape === 'dot' ? from.x : from.x + from.w, to.x];
       boxes[act] = { x: (ax + bx) / 2, y: (from.y + from.h / 2 + to.y + to.h / 2) / 2, w: 0, h: 0, shape: 'dot' };
     }
   }
@@ -329,11 +327,6 @@ export interface MapLayers {
 export const DEFAULT_MAP_LAYERS: MapLayers = { errors: true, sideEffects: true, menu: true };
 
 export type MapSelection = { kind: 'node'; id: string } | { kind: 'arc'; id: string };
-
-/** The node that draws `id`: a state is drawn by its screen while its stack is closed. */
-export function drawnBy(view: AppMapView, id: string): string {
-  return view.nodes.find(n => n.id === id)?.screen ?? id;
-}
 
 /** The nodes that the layers hide: errors when the error layer is off. */
 export function hiddenNodes(view: AppMapView, layers: MapLayers): Set<string> {
@@ -384,7 +377,7 @@ export function drawnArcs(view: AppMapView, layers: MapLayers, open: ReadonlySet
  * two nodes that it joins. Ids are the drawn ones: a state lights its screen.
  */
 export function lanternLight(view: AppMapView, arcs: readonly AppMapGraphArc[], selection: MapSelection, open: ReadonlySet<string> = new Set()): { nodes: Set<string>; arcs: Set<string> } {
-  const drawnBy = (_: AppMapView, id: string) => drawnWith(view, open, id);
+  const d = (id: string) => drawnWith(view, open, id);
   const nodes = new Set<string>();
   const lit = new Set<string>();
   const kind = new Map(view.nodes.map(n => [n.id, n.kind]));
@@ -392,41 +385,33 @@ export function lanternLight(view: AppMapView, arcs: readonly AppMapGraphArc[], 
     const a = arcs.find(x => x.id === selection.id);
     if (a) {
       lit.add(a.id);
-      nodes.add(drawnBy(view, a.from!));
-      nodes.add(drawnBy(view, a.to));
+      nodes.add(d(a.from!));
+      nodes.add(d(a.to));
     }
     return { nodes, arcs: lit };
   }
-  const start = drawnBy(view, selection.id);
+  const start = d(selection.id);
   nodes.add(start);
-  const walk = (from: string, seen: Set<string>) => {
-    for (const a of arcs.filter(x => drawnBy(view, x.from!) === from)) {
+  // The ways out (out) or the ways in: each arc at the place, and the place at its other end, on through action dots.
+  const go = (at: string, out: boolean, seen: Set<string>) => {
+    for (const a of arcs.filter(x => d(out ? x.from! : x.to) === at)) {
       lit.add(a.id);
-      const to = drawnBy(view, a.to);
-      nodes.add(to);
-      if (kind.get(to) === 'action' && !seen.has(to)) walk(to, new Set([...seen, to]));
+      const next = d(out ? a.to : a.from!);
+      nodes.add(next);
+      if (kind.get(next) === 'action' && !seen.has(next)) go(next, out, new Set([...seen, next]));
     }
   };
-  walk(start, new Set([start]));
-  // And the ways in: every arc that comes to the place, and where it comes from, back through action dots.
-  const back = (to: string, seen: Set<string>) => {
-    for (const a of arcs.filter(x => drawnBy(view, x.to) === to)) {
-      lit.add(a.id);
-      const from = drawnBy(view, a.from!);
-      nodes.add(from);
-      if (kind.get(from) === 'action' && !seen.has(from)) back(from, new Set([...seen, from]));
-    }
-  };
-  back(start, new Set([start]));
+  go(start, true, new Set([start]));
+  go(start, false, new Set([start]));
   return { nodes, arcs: lit };
 }
 
 /** The pairs of places that several arcs join: each arc gets its own lane, so two controls keep two lines. */
 export function arcLanes(view: AppMapView, arcs: readonly AppMapGraphArc[], open: ReadonlySet<string> = new Set()): Map<string, number> {
-  const drawnBy = (_: AppMapView, id: string) => drawnWith(view, open, id);
+  const d = (id: string) => drawnWith(view, open, id);
   const groups = new Map<string, string[]>();
   for (const a of arcs) {
-    const key = [drawnBy(view, a.from!), drawnBy(view, a.to)].join('>');
+    const key = [d(a.from!), d(a.to)].join('>');
     groups.set(key, [...(groups.get(key) ?? []), a.id]);
   }
   const lanes = new Map<string, number>();
@@ -584,27 +569,6 @@ export function techLayout(view: AppMapView, side: AppMapTechSide, boxOf: (id: s
 
 /** The centre box of a technical item, for its lines. */
 export const techBox = (i: TechItem): Box => ({ x: i.x, y: i.y, w: TECH_W, h: TECH_H, shape: 'card' });
-
-/**
- * The way the pointer walks from `from` to `to`: one move arc, or move arcs through action dots, none locked for the
- * role. A side effect does not move the pointer. Null when there is no such way.
- */
-export function walkPath(view: AppMapView, from: string, to: string, role: string, open: ReadonlySet<string> = new Set()): string[] | null {
-  const kind = new Map(view.nodes.map(n => [n.id, n.kind]));
-  // A state in an open stack is a place of its own: its arcs leave from it, not from its screen.
-  const holder = (id: string) => drawnWith(view, open, id);
-  const ok = (a: AppMapGraphArc) => a.from !== null && a.kind === 'move' && !(a.lock.length && !a.lock.includes(role));
-  const found: string[][] = [];
-  const go = (at: string, path: string[], seen: Set<string>) => {
-    for (const a of view.arcs.filter(x => ok(x) && holder(x.from!) === at)) {
-      const t = holder(a.to);
-      if (t === to || a.to === to) found.push([...path, a.id]);
-      else if (kind.get(t) === 'action' && !seen.has(t)) go(t, [...path, a.id], new Set([...seen, t]));
-    }
-  };
-  go(holder(from), [], new Set([holder(from)]));
-  return found.sort((a, b) => a.length - b.length)[0] ?? null;
-}
 
 /**
  * An open action: a box in the place of its dot, with the modules it runs through on the left and the data and

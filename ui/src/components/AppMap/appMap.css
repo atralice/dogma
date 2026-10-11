@@ -22,12 +22,6 @@
 .appmap-flow .react-flow__node.appmap-layer {
   pointer-events: none;
 }
-.appmap-flow .react-flow__node {
-  cursor: default;
-}
-.appmap-flow .react-flow__node.draggable {
-  cursor: grab;
-}
 /* Its controls take the hand: the names of arcs, zones and surfaces, and the buttons on frames. */
 .appmap-flow .react-flow__node.appmap-layer button {
   pointer-events: auto;

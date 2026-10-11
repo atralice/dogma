@@ -1,7 +1,7 @@
 import { BAND_GAP, CARD_H, CARD_W, COL, DOT_AT, DOT_GAP, LABEL_H, PAD, ROW, nameWidth, stackActions, type AppMapGraphArc, type AppMapGraphNode, type AppMapTechSide, type AppMapView, type FlowLineView, type NodeDetails, type PlacedNode, type SurfaceBand, type ViewSource, type ZoneFrame } from './model.js';
 import type { Box } from './geometry.js';
 
-// The layout of the app map (docs/design/APP_MAP.md, section 6): a position for each place of a graph. It is computed
+// The layout of the app map (docs/design/APP_MAP.md, section 6): a position for each place of a input. It is computed
 // once from the main doors and never changes with the selection: the map has one shape (brief, "Decided against").
 // It reads only the graph and a few lists, so the web app and the gallery lay out a map the same way.
 
@@ -31,10 +31,8 @@ const BLOCK_GAP = 48;
 
 const byTitle = (a: { title: string; id: string }, b: { title: string; id: string }) => a.title.localeCompare(b.title) || a.id.localeCompare(b.id);
 
-/** The node that stands for `id` on the map: a state is drawn in the stack of its screen. */
-const holder = (nodes: Map<string, AppMapGraphNode>, id: string) => nodes.get(id)?.screen ?? holderOf.get(nodes)?.get(id) ?? id;
-/** The actions inside a stack, by the node map of a layout: they are drawn by their screen, as its states are. */
-const holderOf = new WeakMap<Map<string, AppMapGraphNode>, Map<string, string>>();
+/** The mean of the numbers, or `empty` when there are none. */
+const mean = (xs: number[], empty: number) => (xs.length ? xs.reduce((s, v) => s + v, 0) / xs.length : empty);
 
 /** The wireframe a card suggests, from what the code says about the place. A hint only: the map holds no values. */
 function wireframeOf(n: AppMapGraphNode, arcs: AppMapGraphArc[]): PlacedNode['wireframe'] {
@@ -99,7 +97,7 @@ function walkRanks(ids: readonly string[], edges: ReadonlyArray<[string, string]
  * of the surface that most of its arcs lead to or come from, in or out; ties go to the band of the start. A node
  * that no arc ties to a surface goes in `other`.
  */
-function bandsOf(placed: string[], nodes: Map<string, AppMapGraphNode>, arcs: AppMapGraphArc[], first: string | undefined): Map<string, string> {
+function bandsOf(placed: string[], nodes: Map<string, AppMapGraphNode>, arcs: AppMapGraphArc[], first: string | undefined, holder: (id: string) => string): Map<string, string> {
   const band = new Map<string, string>();
   for (const id of placed) {
     const s = nodes.get(id)!.surface;
@@ -109,7 +107,7 @@ function bandsOf(placed: string[], nodes: Map<string, AppMapGraphNode>, arcs: Ap
     for (const id of placed) {
       if (band.has(id)) continue;
       // An action dot is on the arc of the control that starts it: it stays in the surface of the place before it.
-      const before = nodes.get(id)?.kind === 'action' ? arcs.filter(a => a.from && !a.menu && holder(nodes, a.to) === id).map(a => band.get(holder(nodes, a.from!))).find(Boolean) : undefined;
+      const before = nodes.get(id)?.kind === 'action' ? arcs.filter(a => a.from && !a.menu && holder(a.to) === id).map(a => band.get(holder(a.from!))).find(Boolean) : undefined;
       if (before) {
         band.set(id, before);
         continue;
@@ -117,7 +115,7 @@ function bandsOf(placed: string[], nodes: Map<string, AppMapGraphNode>, arcs: Ap
       const votes = new Map<string, number>();
       for (const a of arcs) {
         if (!a.from || a.menu) continue;
-        const [x, y] = [holder(nodes, a.from), holder(nodes, a.to)];
+        const [x, y] = [holder(a.from), holder(a.to)];
         const other = x === id ? y : y === id ? x : null;
         const s = other ? band.get(other) : undefined;
         if (s) votes.set(s, (votes.get(s) ?? 0) + 1);
@@ -131,28 +129,28 @@ function bandsOf(placed: string[], nodes: Map<string, AppMapGraphNode>, arcs: Ap
 }
 
 export function layoutAppMap(input: AppMapInput): AppMapView {
-  const graph = input;
-  const nodes = new Map(graph.nodes.map(n => [n.id, n]));
-  const into = new Set(graph.arcs.map(a => a.to));
+  const nodes = new Map(input.nodes.map(n => [n.id, n]));
+  const into = new Set(input.arcs.map(a => a.to));
   // A state is in its closed stack. An action that only a door goes through is the dot of that door, not a place.
   // An action inside a stack is in the card, as the states are (stackActions).
-  const inStack = stackActions(graph.nodes, graph.arcs);
-  holderOf.set(nodes, inStack);
-  const placedIds = graph.nodes.filter(n => n.kind !== 'state' && !(n.kind === 'action' && !into.has(n.id)) && !inStack.has(n.id)).map(n => n.id);
+  const inStack = stackActions(input.nodes, input.arcs);
+  /** The node that stands for `id` on the map: a state, or an action inside a stack, is drawn by its screen. */
+  const holder = (id: string) => nodes.get(id)?.screen ?? inStack.get(id) ?? id;
+  const placedIds = input.nodes.filter(n => n.kind !== 'state' && !(n.kind === 'action' && !into.has(n.id)) && !inStack.has(n.id)).map(n => n.id);
   const placed = new Set(placedIds);
   const surfaceTitles = new Map(input.surfaces.map(s => [s.id, s.title]));
-  const startSurface = graph.start ? nodes.get(graph.start)?.surface : undefined;
-  const band = bandsOf(placedIds, nodes, graph.arcs, startSurface);
+  const startSurface = input.start ? nodes.get(input.start)?.surface : undefined;
+  const band = bandsOf(placedIds, nodes, input.arcs, startSurface, holder);
   // Bands: the surface of the start first, then the surfaces with a main door, by title, then the rest. Then each
   // next band is the one with the most arcs to the bands above it, so the arcs between surfaces stay short.
   const byKey = [...new Set(band.values())].sort((a, b) => {
-    const key = (s: string) => (s === startSurface ? 0 : s === 'other' ? 3 : graph.surfaceDoors[s] ? 1 : 2);
+    const key = (s: string) => (s === startSurface ? 0 : s === 'other' ? 3 : input.surfaceDoors[s] ? 1 : 2);
     return key(a) - key(b) || (surfaceTitles.get(a) ?? a).localeCompare(surfaceTitles.get(b) ?? b);
   });
   const links = (x: string, above: string[]) =>
-    graph.arcs.filter(a => {
+    input.arcs.filter(a => {
       if (!a.from || a.menu) return false;
-      const [p, q] = [band.get(holder(nodes, a.from)), band.get(holder(nodes, a.to))];
+      const [p, q] = [band.get(holder(a.from)), band.get(holder(a.to))];
       return (p === x && q !== undefined && above.includes(q)) || (q === x && p !== undefined && above.includes(p));
     }).length;
   const bandIds: string[] = [];
@@ -168,11 +166,11 @@ export function layoutAppMap(input: AppMapInput): AppMapView {
   const zoneSurface = new Map(input.zones.map(z => [z.id, z.surface]));
   const zoneTitles = new Map(input.zones.map(z => [z.id, z.title]));
   const isAction = (id: string) => nodes.get(id)?.kind === 'action';
-  const arcsFrom = (id: string, menu = false) => graph.arcs.filter(a => a.from && a.menu === menu && a.kind !== 'door' && holder(nodes, a.from) === id && placed.has(holder(nodes, a.to)));
+  const arcsFrom = (id: string, menu = false) => input.arcs.filter(a => a.from && a.menu === menu && a.kind !== 'door' && holder(a.from) === id && placed.has(holder(a.to)));
   /** The places an arc from `id` leads to, through action dots: the walk between two places. */
   const reach = (id: string, seen = new Set<string>(), menu = false): string[] =>
     arcsFrom(id, menu).flatMap(a => {
-      const to = holder(nodes, a.to);
+      const to = holder(a.to);
       if (!isAction(to)) return [to];
       if (seen.has(to)) return [];
       seen.add(to);
@@ -182,10 +180,10 @@ export function layoutAppMap(input: AppMapInput): AppMapView {
   const cardEdges = edgesOf(false), menuCardEdges = edgesOf(true);
   /** The places that lead to `id`, back through action dots: an action that only another action leads to has them too. */
   const from = (id: string, seen: Set<string>): string[] =>
-    graph.arcs
-      .filter(a => a.from && !a.menu && holder(nodes, a.to) === id)
+    input.arcs
+      .filter(a => a.from && !a.menu && holder(a.to) === id)
       .flatMap(a => {
-        const x = holder(nodes, a.from!);
+        const x = holder(a.from!);
         if (!placed.has(x)) return [];
         if (!isAction(x)) return [x];
         if (seen.has(x)) return [];
@@ -201,14 +199,14 @@ export function layoutAppMap(input: AppMapInput): AppMapView {
     const room = Math.max(DOT_AT * (COL - CARD_W), ...names.map(w => w + 36));
     return { room, width: Math.max(COL - CARD_W, room + (1 - DOT_AT) * (COL - CARD_W)) };
   };
-  const namesInto = (dots: string[]) => graph.arcs.filter(a => a.from && dots.includes(a.to) && !isAction(holder(nodes, a.from))).map(a => nameWidth(a));
+  const namesInto = (dots: string[]) => input.arcs.filter(a => a.from && dots.includes(a.to) && !isAction(holder(a.from))).map(a => nameWidth(a));
   let top = PAD;
   // Columns: one walk over every place of the map, from its start, so the surfaces share their columns and an arc from
   // one surface to the next keeps going right (APP_MAP.md, section 6: layers by distance from the doors). An action dot
   // sits after the column of the place before it.
   const allCards = placedIds.filter(id => !isAction(id));
-  const firstStart = [graph.start, ...graph.mainDoors].find(id => id && allCards.includes(id));
-  const col = walkRanks(allCards, cardEdges, firstStart ? [firstStart] : [], id => graph.mainDoors.includes(id), menuCardEdges);
+  const firstStart = [input.start, ...input.mainDoors].find(id => id && allCards.includes(id));
+  const col = walkRanks(allCards, cardEdges, firstStart ? [firstStart] : [], id => input.mainDoors.includes(id), menuCardEdges);
   const allDots = placedIds.filter(isAction);
   const dotCol = new Map(allDots.map(id => [id, Math.min(...dotEnds(id).before.map(x => col.get(x) ?? Infinity), Infinity)]));
   for (const d of allDots) {
@@ -245,8 +243,7 @@ export function layoutAppMap(input: AppMapInput): AppMapView {
     // Order: groups by their first column, then by the height of the places that lead in, as they are placed.
     const leadIn = (g: (typeof groups)[number]) => {
       const own = new Set(g.own);
-      const ys = cardEdges.filter(([x, y]) => own.has(y) && !own.has(x) && centre.has(x)).map(([x]) => centre.get(x)!);
-      return ys.length ? ys.reduce((s, v) => s + v, 0) / ys.length : Infinity;
+      return mean(cardEdges.filter(([x, y]) => own.has(y) && !own.has(x) && centre.has(x)).map(([x]) => centre.get(x)!), Infinity);
     };
     const taken: Array<Array<[number, number]>> = [...Array(nCols)].map(() => []);
     const free = (g: (typeof groups)[number], y: number) => {
@@ -268,10 +265,7 @@ export function layoutAppMap(input: AppMapInput): AppMapView {
       const oy = y + (g.zone ? ZONE_HEAD : 0);
       for (let c = g.c0; c <= g.c1; c++) {
         const list = g.own.filter(id => col.get(id) === c).sort((p, q) => {
-          const lead = (id: string) => {
-            const ys = cardEdges.filter(([x, t]) => t === id && centre.has(x)).map(([x]) => centre.get(x)!);
-            return ys.length ? ys.reduce((s, v) => s + v, 0) / ys.length : Infinity;
-          };
+          const lead = (id: string) => mean(cardEdges.filter(([x, t]) => t === id && centre.has(x)).map(([x]) => centre.get(x)!), Infinity);
           return lead(p) - lead(q) || byTitle(nodes.get(p)!, nodes.get(q)!);
         });
         list.forEach((id, r) => {
@@ -294,7 +288,7 @@ export function layoutAppMap(input: AppMapInput): AppMapView {
         const id = pg.g.own[0];
         const ys = cardEdges.filter(([x, y]) => x === id && y !== id && centre.has(y) && (col.get(y) ?? 0) > c).map(([, y]) => centre.get(y)!);
         if (!ys.length) continue;
-        const want = Math.max(top, ys.reduce((sum, v) => sum + v, 0) / ys.length - CARD_H / 2);
+        const want = Math.max(top, mean(ys, top) - CARD_H / 2);
         if (Math.abs(want - pg.y) < 8) continue;
         const others = taken[c].filter(([a, z]) => !(a === pg.y && z === pg.y + pg.g.h));
         if (others.some(([a, z]) => want < z + BLOCK_GAP && a < want + pg.g.h + BLOCK_GAP)) continue;
@@ -312,7 +306,7 @@ export function layoutAppMap(input: AppMapInput): AppMapView {
       let floor = -Infinity;
       const here = dots.filter(d => dotCol.get(d) === c).map(id => {
         const ys = [...dotEnds(id).before, ...dotEnds(id).after].map(x => centre.get(x)).filter((v): v is number => v !== undefined);
-        return { id, y: ys.length ? ys.reduce((s, v) => s + v, 0) / ys.length : top + CARD_H / 2 };
+        return { id, y: mean(ys, top + CARD_H / 2) };
       });
       for (const d of here.sort((p, q) => p.y - q.y || p.id.localeCompare(q.id))) {
         const y = Math.max(d.y, floor + DOT_GAP);
@@ -325,7 +319,7 @@ export function layoutAppMap(input: AppMapInput): AppMapView {
     top = bottom + BAND_GAP;
   }
 
-  const placedNodes: PlacedNode[] = graph.nodes.map(n => ({ ...n, box: boxes.get(n.id), wireframe: wireframeOf(n, graph.arcs) }));
+  const placedNodes: PlacedNode[] = input.nodes.map(n => ({ ...n, box: boxes.get(n.id), wireframe: wireframeOf(n, input.arcs) }));
   const right = Math.max(PAD, ...[...boxes.values()].map(b => b.x + b.w));
   return {
     details: input.details,
@@ -333,10 +327,10 @@ export function layoutAppMap(input: AppMapInput): AppMapView {
     modules: input.modules,
     sources: input.sources,
     nodes: placedNodes,
-    arcs: graph.arcs,
-    start: graph.start,
-    mainDoors: graph.mainDoors,
-    surfaceDoors: graph.surfaceDoors,
+    arcs: input.arcs,
+    start: input.start,
+    mainDoors: input.mainDoors,
+    surfaceDoors: input.surfaceDoors,
     bands,
     zones,
     width: right + PAD,

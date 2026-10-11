@@ -12,7 +12,7 @@ export default defineConfig({
     outDir: 'dist',
     emptyOutDir: true,
     sourcemap: true,
-    lib: { entry: { index: 'src/index.ts', 'app-map': 'src/app-map.ts' }, formats: ['es'], fileName: (_format, name) => `${name}.js` },
+    lib: { entry: { index: 'src/index.ts', 'app-map': 'src/app-map.ts' }, formats: ['es'] },
     rollupOptions: {
       // React Flow is a dependency the consumer installs; its base stylesheet goes into dist/styles.css.
       external: (id) => ['react', 'react-dom', 'react/jsx-runtime', '@stylexjs/stylex'].includes(id) || (id.startsWith('@xyflow/') && !id.endsWith('.css')),
