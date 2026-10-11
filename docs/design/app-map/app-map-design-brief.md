@@ -218,7 +218,7 @@ Style: a light canvas with a dot grid, and a dark theme too. One accent colour, 
 ![The technical switch on a flow, and on the lantern: only the modules of what is lit](sheets/pieces-7-technical.png)
 The four lanes in this picture are only layout. They are not zones.
 
-**8. Zoom: what a thing is made of.** Four steps, from far to close. Far, the map shows the surfaces and their main doors. Closer, it shows the zones of one surface, and a screen that is in no zone sits between them. Closer again, it shows the screens of one zone: this is the map of sheets 1 to 7. Closest, it shows the inside of one screen: its states and, with the technical switch on, the modules under it. The last picture shows a node that is in no zone: each zone shows a copy at its edge, and a click on one copy selects them all.
+**8. Zoom: what a thing is made of.** Four steps, from far to close. Far, the map shows the surfaces and their main doors. Closer, it shows the zones of one surface with their names large, and a screen that is in no zone sits between them. The screens of a zone stay, small. Closer again, it shows the screens of one zone: this is the map of sheets 1 to 7. Closest, it shows the inside of one screen: its states and, with the technical switch on, the modules under it. The last picture shows a node that is in no zone: each zone shows a copy at its edge, and a click on one copy selects them all.
 
 ![Four steps of zoom: surfaces, the zones of a surface, the screens of a zone, the inside of a screen. Then a node in no zone, with a copy at the edge of each zone](sheets/pieces-8-zoom.png)
 ## AppMap and this map

@@ -118,7 +118,7 @@
     "title": "Zones",
     "note": "Zones are areas of one surface. The dashboard is in no zone: it sits between the zones, because it leads into both.",
     "tryIt": [
-      "Zoom out one step: the zones show as areas, with the places in no zone between them.",
+      "Zoom out one step: the zones show as areas with large names, their places still in them, and the places in no zone between them.",
       "Click the name of a zone: its places light, with a copy of each place in no zone that leads in."
     ]
   },

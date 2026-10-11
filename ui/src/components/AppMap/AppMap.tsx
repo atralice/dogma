@@ -467,7 +467,9 @@ export function AppMap({
   };
   const zoneRect = (z: (typeof view.zones)[number]) => {
     const r = around(view.nodes.filter((n) => !hidden.has(n.id) && (n.zone === z.id || byId.get(placement.owner.get(n.id) ?? '')?.zone === z.id)).map((n) => n.id));
-    return r ? { ...z, x: r.x0 - 20, y: r.y0 - 42, w: r.x1 - r.x0 + 40, h: r.y1 - r.y0 + 54 } : z;
+    // Room over the places for the name: large at the zones step.
+    const top = step === 1 ? Math.max(42, (FAR_LABEL / t.scale) * 2.1 + 10) : 42;
+    return r ? { ...z, x: r.x0 - 20, y: r.y0 - top, w: r.x1 - r.x0 + 40, h: r.y1 - r.y0 + top + 12 } : z;
   };
   const bandMembers = (b: (typeof view.bands)[number]) =>
     view.nodes.filter((n) => n.box && n.box.y >= b.y - 1 && n.box.y <= b.y + b.height + 1 && !hidden.has(n.id)).map((n) => n.id);
@@ -475,19 +477,11 @@ export function AppMap({
     const r = around(bandMembers(b));
     return r ? { x: r.x0 - 40, y: r.y0 - 56, w: r.x1 - r.x0 + 80, h: r.y1 - r.y0 + 80 } : { x: PAD - 40, y: b.y - 56, w: view.width - PAD * 2 + 80, h: b.height + 80 };
   };
-  // The zones step shows the zones of a surface and the places in no zone (brief, Navigation): a zone is an area with a
-  // name there, and its places show one step closer. An arc to a place in a zone goes to the zone.
-  const zoneBox = useCallback(
-    (id: string): Box | undefined => {
-      if (line || step !== 1) return undefined;
-      const z = view.zones.find((x) => x.id === byId.get(id)?.zone);
-      return z && { x: z.x, y: z.y, w: z.w, h: z.h, shape: 'card' };
-    },
-    [line, step, view, byId],
-  );
+  // The zones step shows the zones of a surface by their names, large. Their places stay: a place that you can see at a
+  // zoom does not go away at it.
   const shown = useMemo(
-    () => view.nodes.filter((n) => (line ? n.id in line.boxes : placement.boxes.has(n.id) && (n.box || placement.owner.has(n.id)) && !hidden.has(n.id) && !zoneBox(n.id))),
-    [view, line, hidden, placement, zoneBox],
+    () => view.nodes.filter((n) => (line ? n.id in line.boxes : placement.boxes.has(n.id) && (n.box || placement.owner.has(n.id)) && !hidden.has(n.id))),
+    [view, line, hidden, placement],
   );
   const lanes = useMemo(() => arcLanes(view, arcs, open), [view, arcs, open]);
   const width = line ? line.width : view.width;
@@ -672,16 +666,8 @@ export function AppMap({
       view.arcs.some((a) => a.from === id && inStack(a.to)) &&
       view.arcs.some((a) => a.to === id && !!a.from && inStack(d(a.from))));
   const cardBoxes = shown.filter((n) => n.kind !== 'action').map((n) => ({ id: n.id, b: boxOf(n.id)! })).filter((c) => !!c.b);
-  const toZones = new Set<string>();
   for (const a of arcs) {
-    const [zf, zt] = [zoneBox(d(a.from!)), zoneBox(d(a.to))];
-    if (zf || zt) {
-      // At the zones step: one line from a place to a zone, or between two zones; none inside a zone.
-      const key = [zf ? byId.get(d(a.from!))!.zone : d(a.from!), zt ? byId.get(d(a.to))!.zone : d(a.to)].join('>');
-      if ((zf && zt && zf.x === zt.x && zf.y === zt.y) || toZones.has(key)) continue;
-      toZones.add(key);
-    }
-    const [from, to] = [zf ?? boxOf(d(a.from!)), zt ?? boxOf(d(a.to))];
+    const [from, to] = [boxOf(d(a.from!)), boxOf(d(a.to))];
     if (!from || !to) continue;
     const points = overCards(arcPoints(from, to, lanes.get(a.id) ?? 0), cardBoxes.filter((c) => c.id !== d(a.from!) && c.id !== d(a.to)).map((c) => c.b));
     // The lantern keeps every arc in its place, dark, as it keeps the places: a click changes only what is lit. Inside
@@ -755,7 +741,7 @@ export function AppMap({
     const drawnIds = new Set(lines.map((l) => l.id));
     const ends = (a: AppMapGraphArc) => [d(a.from!), d(a.to)];
     for (const n of shown) {
-      if (n.kind === 'action' || zoneBox(n.id)) continue;
+      if (n.kind === 'action') continue;
       // A menu arc that a menu line tells is not hidden.
       const mine = view.arcs.filter((a) => a.from && a.kind !== 'door' && !linked.has(a.id) && ends(a).includes(n.id) && ends(a)[0] !== ends(a)[1]);
       if (!mine.length || mine.some((a) => drawnIds.has(a.id)) || menuLinks.some((m) => m.ends.includes(n.id))) continue;
@@ -937,7 +923,7 @@ export function AppMap({
               <MapFrame
                 key={`zone:${z.id}`}
                 variant="zone"
-                label={step === 1 ? `${z.title} · ${view.nodes.filter((n) => n.zone === z.id && n.box).length} places` : z.title}
+                label={z.title}
                 labelSize={step === 1 ? FAR_LABEL / t.scale : undefined}
                 x={z.x}
                 y={z.y}
