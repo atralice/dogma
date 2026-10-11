@@ -48,11 +48,11 @@
   {
     "slug": "menu",
     "title": "Menu arcs",
-    "note": "A menu is on most screens, so its arcs would join everything to everything. With the menu layer off, a faint line with the menu icon joins two places: only for the selected place, and for a place with no other line.",
+    "note": "A menu is on most screens, so its arcs would join everything to everything. The map never draws them: a faint line with the menu icon joins two places, only from the selected place, and for a place with no other line.",
     "tryIt": [
       "Select Projects: faint menu lines go to Help and Settings.",
       "Hover the menu icon on a line: it lists the menu arcs.",
-      "Switch Menu arcs on in Layers to see the arcs, with their names."
+      "Switch Menu lines off in Layers to hide them."
     ]
   },
   {
@@ -62,7 +62,7 @@
     "tryIt": [
       "Select Inbox: faint menu lines join it to the places of its menus.",
       "Select Team: the settings sidebar and the top bar.",
-      "Switch Menu arcs on in Layers to see all of them."
+      "Switch Menu lines off in Layers to hide them."
     ]
   },
   {

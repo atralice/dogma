@@ -93,18 +93,16 @@ test('lantern - a node lights its arcs and the places they reach, through action
   const { drawnArcs, lanternLight, DEFAULT_MAP_LAYERS: DEFAULT_LAYERS, arcLanes } = await import('@appmap/ui');
   const view = buildAppMapView(await realMap());
   const arcs = drawnArcs(view, DEFAULT_LAYERS);
-  assert.ok(arcs.every((a) => !a.menu), 'menu arcs are hidden by default');
+  assert.ok(arcs.every((a) => !a.menu), 'a menu arc is never drawn as an arc: the map draws a menu line');
   const decisions = lanternLight(view, arcs, { kind: 'node', id: 'decisions' });
   assert.ok(decisions.nodes.has('answer-on-branch') && decisions.nodes.has('github-pull-request'));
   assert.ok(decisions.nodes.has('decisions'), 'a state in the closed stack is drawn by its screen');
-  const withMenus = drawnArcs(view, { ...DEFAULT_LAYERS, menu: true });
-  assert.ok(lanternLight(view, withMenus, { kind: 'node', id: 'decisions' }).nodes.has('tickets'), 'with the menu layer, the menu lights too');
   const noErrors = drawnArcs(view, { ...DEFAULT_LAYERS, errors: false });
   assert.ok(!noErrors.some((a) => a.error), 'with the error layer off, no error arc is drawn');
   const arc = arcs.find((a) => a.from === 'repositories')!;
   assert.deepEqual([...lanternLight(view, arcs, { kind: 'arc', id: arc.id }).nodes].sort(), ['product', 'repositories']);
-  const lanes = arcLanes(view, withMenus);
-  const pair = withMenus.filter((a) => a.from === 'decisions' && a.to === 'answer-on-branch');
+  const lanes = arcLanes(view, arcs);
+  const pair = arcs.filter((a) => a.from === 'decisions' && a.to === 'answer-on-branch');
   assert.ok(pair.length === 1 || new Set(pair.map((a) => lanes.get(a.id))).size === pair.length, 'two arcs between the same places get two lanes');
 });
 

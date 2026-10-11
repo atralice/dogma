@@ -689,12 +689,12 @@ export function AppMap({
     const showName = a.name && (flowId || (mode === 'lantern' && lit) || (selection.kind === 'arc' && selection.id === a.id));
     if (showName) named.push({ arc: a, at: nameAt(a, points, from, to), lit, text: a.name!, points });
   }
-  // With the menu layer off, a menu still joins places: a faint line, one for the pair, with the menu icon on it. A menu
-  // is on most screens, so the map draws only the lines from the selected place, and one line for a place that has no
-  // other line, so that it does not look alone. The layer draws the arcs themselves, with their names.
-  const menuLinks: Array<{ id: string; ends: [string, string]; at: { x: number; y: number }; names: string[] }> = [];
+  // A menu joins places with a faint line, one for the pair, with the menu icon on it, never with its arcs. A menu is on
+  // most screens, so the map draws only the lines from the selected place, and one line for a place that has no other
+  // line, so that it does not look alone. The menu layer shows or hides them.
+  const menuLinks: Array<{ id: string; ends: [string, string]; at: { x: number; y: number }; names: string[]; shut: boolean }> = [];
   const linked = new Set<string>();
-  if (!line && step >= 2 && !layers.menu) {
+  if (!line && step >= 2 && layers.menu) {
     const shownIds = new Set(shown.map((n) => n.id));
     const joined = new Set(lines.map((l) => l.id));
     const pairs = new Map<string, AppMapGraphArc[]>();
@@ -730,8 +730,10 @@ export function AppMap({
       const points = overCards(arcPoints(from, to), cardBoxes.filter((c) => c.id !== p && c.id !== q).map((c) => c.b));
       // A menu line looks the same lit or not: it says that two places are joined, never which way to go.
       const id = `menu:${key}`;
-      lines.push({ id, points, vertical: isVertical(points), width: 1, tone: 'menu', dash: 'solid', arrow: false, label: `Menu: ${nodeTitle(p)} and ${nodeTitle(q)}` });
-      menuLinks.push({ id, ends: [p, q], at: pointAlong(points, 0.5), names: [...new Set(as.map((a) => `${nodeTitle(d(a.from!))} → ${a.name ?? nodeTitle(a.to)}`))] });
+      // Locked for the role, as a locked arc is: dashed. The way in is locked; the way back out of it need not be.
+      const shut = as.some(locked);
+      lines.push({ id, points, vertical: isVertical(points), width: 1, tone: 'menu', dash: shut ? 'dashed' : 'solid', arrow: false, label: `Menu: ${nodeTitle(p)} and ${nodeTitle(q)}` });
+      menuLinks.push({ id, ends: [p, q], at: pointAlong(points, 0.5), names: [...new Set(as.map((a) => `${nodeTitle(d(a.from!))} → ${a.name ?? nodeTitle(a.to)}`))], shut });
       for (const a of as) linked.add(a.id);
     }
   }
@@ -1089,7 +1091,7 @@ export function AppMap({
             );
           })}
           {menuLinks.map((m) => (
-            <span key={m.id} data-menu-link={m.ends.join(' ')} role="img" aria-label={`Menu: ${m.names.join(', ')}`} title={`Menu\n${m.names.join('\n')}`} {...stylex.props(s.at(m.at.x, m.at.y), s.menuIcon)}>
+            <span key={m.id} data-menu-link={m.ends.join(' ')} data-locked={m.shut || undefined} role="img" aria-label={`Menu: ${m.names.join(', ')}${m.shut ? ', locked' : ''}`} title={`Menu\n${m.names.join('\n')}`} {...stylex.props(s.at(m.at.x, m.at.y), s.menuIcon)}>
               ≡
             </span>
           ))}
@@ -1142,7 +1144,7 @@ export function AppMap({
             layers={[
               { id: 'errors', label: 'Errors', on: layers.errors, sample: <Sample look="dashed" /> },
               { id: 'sideEffects', label: 'Side effects', on: layers.sideEffects, sample: <Sample look="dotted" /> },
-              { id: 'menu', label: 'Menu arcs', on: layers.menu, sample: <Sample look="thin" /> },
+              { id: 'menu', label: 'Menu lines', on: layers.menu, sample: <Sample look="thin" /> },
               { id: 'technical', label: 'Technical', on: layers.technical, sample: <InlineCode>{'</>'}</InlineCode> },
             ]}
             onToggle={(id) => setLayers((l) => ({ ...l, [id]: !l[id as keyof typeof l] }))}
@@ -1365,7 +1367,7 @@ function Details({ view, hrefs, target, onClose, role }: { view: AppMapView; hre
         value: a.lock.length ? `${a.lock.map(roleTitle).join(', ')}${a.lock.includes(role) ? '' : ` (locked for ${roleTitle(role)})`}` : 'Open to every role',
       });
       if (a.error) items.push({ term: 'Kind', value: 'Error arc: it lands on an error' });
-      if (a.menu) items.push({ term: 'Menu', value: 'Yes: hidden most of the time' });
+      if (a.menu) items.push({ term: 'Menu', value: 'Yes: drawn as a faint menu line' });
     }
   }
   return (

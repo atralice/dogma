@@ -78,24 +78,25 @@ test('Map: the error layer hides the places that show a failure', async () => {
 
 test('Map: one role at a time; an arc to a place the role does not have is locked', async () => {
   await open('map/?node=product');
-  await page.getByRole('button', { name: /^Layers/ }).click();
-  await page.getByRole('switch', { name: 'Menu arcs' }).click();
-  const overseer = page.getByRole('button', { name: /^Overseer: from Product/ });
+  // Product leads to Overseer by its menu: a menu line, locked as an arc is.
+  const overseer = page.locator('[data-menu-link="overseer product"]');
   assert.equal(await overseer.getAttribute('data-locked'), null, 'developers have the Overseer page');
+  await page.getByRole('button', { name: /^Layers/ }).click();
   await page.getByRole('radio', { name: 'Coding agents' }).click();
-  assert.equal(await overseer.getAttribute('data-locked'), 'true', 'agents do not: the arc is locked');
+  assert.equal(await overseer.getAttribute('data-locked'), 'true', 'agents do not: the line is locked');
   await page.keyboard.press('Escape');
   await shot('app-map-4-role');
 });
 
-test('Map: with the menu layer off, the selected place keeps a faint menu line, with the menu icon, to each place of its menu', async () => {
+test('Map: a menu arc is a faint menu line with the menu icon, from the selected place to each place of its menu; the layer hides them', async () => {
   await open('map/?node=product');
   const links = await page.locator('[data-menu-link]').evaluateAll((els) => els.map((e) => e.getAttribute('data-menu-link')));
   assert.ok(links.includes('product tickets'), 'Product has the menu: a line to Tickets');
   assert.ok(links.every((l) => l?.split(' ').includes('product')), 'and no line between two other places that have other lines');
   await page.getByRole('button', { name: /^Layers/ }).click();
-  await page.getByRole('switch', { name: 'Menu arcs' }).click();
-  assert.equal(await page.locator('[data-menu-link]').count(), 0, 'the layer draws the arcs instead');
+  await page.getByRole('switch', { name: 'Menu lines' }).click();
+  assert.equal(await page.locator('[data-menu-link]').count(), 0, 'with the layer off, no menu line');
+  assert.equal(await page.locator('g[data-arc^="menu:"]').count(), 0);
 });
 
 test('Map: the pointer walks a move arc, the trail keeps the path, and a step of the trail goes back there', async () => {

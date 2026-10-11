@@ -202,9 +202,10 @@ export function flowLayout(view: AppMapView, flowId: string): { boxes: Record<st
 export interface MapLayers {
   errors: boolean;
   sideEffects: boolean;
+  /** The faint menu lines. A menu arc is never drawn as an arc: a menu is on most screens, so its arcs join everything. */
   menu: boolean;
 }
-export const DEFAULT_MAP_LAYERS: MapLayers = { errors: true, sideEffects: true, menu: false };
+export const DEFAULT_MAP_LAYERS: MapLayers = { errors: true, sideEffects: true, menu: true };
 
 export type MapSelection = { kind: 'node'; id: string } | { kind: 'arc'; id: string };
 
@@ -252,7 +253,7 @@ export function drawnArcs(view: AppMapView, layers: MapLayers, open: ReadonlySet
       d(a.from) !== d(a.to) &&
       !hidden.has(a.to) &&
       !hidden.has(a.from) &&
-      (layers.menu || !a.menu) &&
+      !a.menu &&
       (layers.sideEffects || a.kind !== 'side-effect'),
   );
 }
