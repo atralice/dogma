@@ -25,7 +25,7 @@ export default async function MapPage({ params, searchParams }: { params: Promis
     return (
       <div>
         <RepoHeader owner={owner} repo={repo} config={map.config} branch={branchView} />
-        <AppMapView owner={owner} repo={repo} view={buildAppMapView(map)} initialSelected={query.node} initialView={query.view} />
+        <AppMapView owner={owner} repo={repo} view={buildAppMapView(map)} branch={branchView.current} initialSelected={query.node} initialView={query.view} />
       </div>
     );
   }

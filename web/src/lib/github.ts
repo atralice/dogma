@@ -20,10 +20,12 @@ export async function github(path: string, token: string, init?: RequestInit, ti
       ...init,
       signal: init?.signal ? AbortSignal.any([init.signal, timeout]) : timeout,
       headers: {
-        Authorization: `Bearer ${token}`,
         Accept: 'application/vnd.github+json',
         'User-Agent': 'AppMap/1.0',
         ...(init?.body ? { 'Content-Type': 'application/json' } : {}),
+        // A caller can ask for another media type (the raw bytes of a file); the token is always ours.
+        ...(init?.headers as Record<string, string> | undefined),
+        Authorization: `Bearer ${token}`,
       },
     });
   } catch (error) {

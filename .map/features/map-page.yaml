@@ -7,6 +7,7 @@ entry:
   - 'web/src/app/r/[owner]/[repo]/map/AppMapView.tsx'
   - 'web/src/app/r/[owner]/[repo]/map/page.tsx'
   - 'web/src/lib/app-map.ts'
+  - 'web/src/app/r/[owner]/[repo]/picture/route.ts'
   - 'ui/src/components/AppMap/AppMap.tsx'
 modules: [web-map-pages, core, ui]
 tests: [web/e2e/app-map.test.ts]
