@@ -270,7 +270,6 @@ async function main() {
     activity: localActivity(branchArg ?? 'HEAD'),
     graphs: buildMapGraphs(map),
     appMap: map.nodes?.length ? buildAppMapView(map) : null,
-    pictureBase: '/pictures/',
     modules: map.modules.map((m) => m.data),
     decisions: decisionsView,
     control: buildControlView(map),

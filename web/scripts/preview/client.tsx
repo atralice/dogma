@@ -50,8 +50,6 @@ type Data = {
   graphs: MapGraphs;
   /** The app map, when the repo has .map/nodes/. */
   appMap: AppMapViewModel | null;
-  /** The screenshots of the places, copied next to the pages. */
-  pictureBase?: string;
   modules: Module[];
   decisions: DecisionsViewModel;
   control: ControlViewModel;
@@ -109,7 +107,7 @@ const body =
   : flow ? <FlowView {...props} flow={flow} appName={data.config.name} />
   : role ? <RoleView {...props} role={role} appName={data.config.name} />
   : feature ? <FeatureView {...props} feature={feature} appName={data.config.name} actor={data.actor} today={today} changes={data.changes?.[page.slice(1)]} />
-  : page === '/map' ? (data.appMap ? <AppMapView {...props} view={data.appMap} pictureBase={data.pictureBase} initialSelected={query.get('node') ?? undefined} initialView={query.get('view') ?? undefined} /> : <MapView {...props} graphs={data.graphs} actor={data.actor} today={today} />)
+  : page === '/map' ? (data.appMap ? <AppMapView {...props} view={data.appMap} pictureBase="/pictures/" initialSelected={query.get('node') ?? undefined} initialView={query.get('view') ?? undefined} /> : <MapView {...props} graphs={data.graphs} actor={data.actor} today={today} />)
   : page === '/implementation' ? <MapView {...props} graphs={data.graphs} actor={data.actor} today={today} title="Implementation"><ModulesPanel {...props} modules={data.modules} /></MapView>
   : page === '/decisions' ? <DecisionsView {...props} decisions={data.decisions} actor={data.actor} today={today} inbox={data.inbox ?? undefined} answerOnBranch={answerOnBranch} />
   : page === '/tickets' ? <TicketsView {...props} tickets={data.tickets} contexts={data.ticketContexts} pulls={data.pulls} events={previewEvents} />

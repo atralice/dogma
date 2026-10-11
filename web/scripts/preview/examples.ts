@@ -11,9 +11,8 @@ interface Example { slug: string; title: string; note: string; tryIt: string[]; 
 const webDir = resolve(__dirname, '..', '..');
 const examplesDir = join(webDir, 'examples', 'app-map');
 const examples: Example[] = JSON.parse(readFileSync(join(examplesDir, 'examples.json'), 'utf-8'));
-const only = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 
-for (const e of examples.filter((x) => !only.length || only.includes(x.slug))) {
+for (const e of examples) {
   execFileSync(process.execPath, ['--conditions=import', '--require', './scripts/test-setup.cjs', '--import', 'tsx', 'scripts/preview/map-preview.ts', join(examplesDir, e.slug), '--example'], { cwd: webDir, stdio: ['ignore', 'ignore', 'inherit'] });
   console.log(`✓ ${e.slug}`);
 }
