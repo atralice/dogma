@@ -1,0 +1,9 @@
+schema_version: 5
+name: workspace
+description: A real app with many screens and menus
+audiences:
+  - id: member
+    title: Member
+  - id: owner
+    title: Owner
+start: home

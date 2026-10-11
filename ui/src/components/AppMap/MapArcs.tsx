@@ -10,8 +10,8 @@ import type { Point } from '../Map/Map.js';
 // of an arc has the look of its control: this is how a person reads which control it is.
 
 
-/** The look of a line. `ink` is a lit arc; `accent` is on the selection; `crit` lands on an error; `faint` is locked or a menu arc. */
-export type ArcTone = 'ink' | 'accent' | 'crit' | 'faint';
+/** The look of a line. `ink` is a lit arc; `accent` is on the selection; `crit` lands on an error; `faint` is locked or a menu arc; `menu` is a menu line, half seen, lit or not. */
+export type ArcTone = 'ink' | 'accent' | 'crit' | 'faint' | 'menu';
 export type ArcDash = 'solid' | 'dashed' | 'dotted';
 
 export interface MapArc {
@@ -82,6 +82,7 @@ const s = stylex.create({
   accent: { stroke: colors.accent },
   crit: { stroke: colors.crit },
   faint: { stroke: colors.inkFaint },
+  menu: { stroke: colors.inkFaint, opacity: 0.35 },
   headInk: { fill: colors.ink },
   headAccent: { fill: colors.accent },
   headCrit: { fill: colors.crit },
@@ -92,7 +93,7 @@ const s = stylex.create({
   hit: { fill: 'none', stroke: 'transparent', strokeWidth: 14, pointerEvents: 'stroke', cursor: 'pointer' },
 });
 
-const TONE = { ink: [s.ink, s.headInk], accent: [s.accent, s.headAccent], crit: [s.crit, s.headCrit], faint: [s.faint, s.headFaint] } as const;
+const TONE = { ink: [s.ink, s.headInk], accent: [s.accent, s.headAccent], crit: [s.crit, s.headCrit], faint: [s.faint, s.headFaint], menu: [s.menu, s.headFaint] } as const;
 
 export interface MapArcsProps extends StyleProps {
   arcs: readonly MapArc[];

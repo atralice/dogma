@@ -197,7 +197,7 @@ A node names its zone with `zone: tickets`, or none. A node in no zone sits in t
 | The menu mark is set by hand | the skill proposes it, the developer confirms it (checked versus guessed) |
 | The map does not draw what is obvious (no session: log in; no such id: 404) | inside the action of the door. The skill puts them there |
 | The map shows one role at a time. A locked arc is dashed and grey | renderer |
-| With the menu layer off, a menu arc is a faint menu line with the menu icon: one line for two places, with no arrow and no name. Only the lines of the selected place show, and one line for a place that has no other line. A place that a drawn arc joins gets no menu line | renderer |
+| With the menu layer off, a menu arc is a faint menu line with the menu icon: one line for two places, half seen, with no arrow and no name, lit or not. Only the lines from the selected place (where its menus lead) show, and one line for a place that has no other line. A place that a drawn arc joins gets no menu line | renderer |
 | Back is always an arc | renderer: a dotted arc to the place you came from, in the lantern |
 | Dead ends, orphans, arcs that do the same thing | later (brief) |
 

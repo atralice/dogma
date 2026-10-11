@@ -56,6 +56,16 @@
     ]
   },
   {
+    "slug": "workspace",
+    "title": "Menus in a real app",
+    "note": "A project tool with a website, sign-in, 22 app screens and four menus: the top bar, the account menu, the project tabs and the settings sidebar. 225 of its 251 arcs are menu arcs.",
+    "tryIt": [
+      "Select Inbox: faint menu lines join it to the places of its menus.",
+      "Select Team: the settings sidebar and the top bar.",
+      "Switch Menu arcs on in Layers to see all of them."
+    ]
+  },
+  {
     "slug": "branch",
     "title": "A branch at an action",
     "note": "The action decides where the person goes. With the error layer on, the line forks at the dot; off, it goes straight through.",

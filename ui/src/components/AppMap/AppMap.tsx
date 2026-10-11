@@ -216,10 +216,10 @@ const s = stylex.create({
     color: colors.inkMuted,
     fontSize: 10,
     lineHeight: 1,
+    opacity: 0.6,
     pointerEvents: 'auto',
     cursor: 'help',
   },
-  menuIconDark: { opacity: 0.45 },
   surfaceSubtle: { backgroundColor: 'transparent', borderStyle: 'dashed', borderColor: colors.line, borderWidth: 1 },
   picture: { display: 'block', width: '100%', maxHeight: '60vh', objectFit: 'cover', objectPosition: 'top', marginBottom: 16, borderRadius: 8, borderWidth: 1, borderStyle: 'solid', borderColor: colors.line },
   pictureWrap: { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, marginBottom: 16 },
@@ -704,9 +704,9 @@ export function AppMap({
     if (showName) named.push({ arc: a, at: nameAt(a, points, from, to), lit, text: a.name!, points });
   }
   // With the menu layer off, a menu still joins places: a faint line, one for the pair, with the menu icon on it. A menu
-  // is on most screens, so the map draws only the lines of the selected place, and one line for a place that has no
+  // is on most screens, so the map draws only the lines from the selected place, and one line for a place that has no
   // other line, so that it does not look alone. The layer draws the arcs themselves, with their names.
-  const menuLinks: Array<{ id: string; ends: [string, string]; at: { x: number; y: number }; names: string[]; lit: boolean }> = [];
+  const menuLinks: Array<{ id: string; ends: [string, string]; at: { x: number; y: number }; names: string[] }> = [];
   const linked = new Set<string>();
   if (!line && step >= 2 && !layers.menu) {
     const shownIds = new Set(shown.map((n) => n.id));
@@ -722,7 +722,8 @@ export function AppMap({
       pairs.set(key, [...(pairs.get(key) ?? []), a]);
     }
     const has = new Set(view.arcs.filter((x) => !x.menu && joined.has(x.id) && x.from).flatMap((x) => [d(x.from!), d(x.to)]));
-    const keep = new Set([...pairs.keys()].filter((k) => !!selectedNode && k.split('|').includes(selectedNode)));
+    // Where the menus of the selected place lead. Not the menus that lead to it: with a menu on every screen, that is all of them.
+    const keep = new Set([...pairs].filter(([, as]) => as.some((a) => d(a.from!) === selectedNode)).map(([k]) => k));
     for (const n of shown) {
       if (has.has(n.id) || [...keep].some((k) => k.split('|').includes(n.id))) continue;
       const b = boxOf(n.id);
@@ -741,10 +742,10 @@ export function AppMap({
       // Drawn left to right, or top to bottom: the line has no direction.
       const [from, to] = bp.x < bq.x || (bp.x === bq.x && bp.y < bq.y) ? [bp, bq] : [bq, bp];
       const points = overCards(arcPoints(from, to), cardBoxes.filter((c) => c.id !== p && c.id !== q).map((c) => c.b));
-      const lit = !light || selectedNode === p || selectedNode === q;
+      // A menu line looks the same lit or not: it says that two places are joined, never which way to go.
       const id = `menu:${key}`;
-      lines.push({ id, points, vertical: isVertical(points), width: 1, tone: 'faint', dash: 'solid', lit, arrow: false, label: `Menu: ${nodeTitle(p)} and ${nodeTitle(q)}` });
-      menuLinks.push({ id, ends: [p, q], at: pointAlong(points, 0.5), names: [...new Set(as.map((a) => `${nodeTitle(d(a.from!))} → ${a.name ?? nodeTitle(a.to)}`))], lit });
+      lines.push({ id, points, vertical: isVertical(points), width: 1, tone: 'menu', dash: 'solid', arrow: false, label: `Menu: ${nodeTitle(p)} and ${nodeTitle(q)}` });
+      menuLinks.push({ id, ends: [p, q], at: pointAlong(points, 0.5), names: [...new Set(as.map((a) => `${nodeTitle(d(a.from!))} → ${a.name ?? nodeTitle(a.to)}`))] });
       for (const a of as) linked.add(a.id);
     }
   }
@@ -1102,7 +1103,7 @@ export function AppMap({
             );
           })}
           {menuLinks.map((m) => (
-            <span key={m.id} data-menu-link={m.ends.join(' ')} role="img" aria-label={`Menu: ${m.names.join(', ')}`} title={`Menu\n${m.names.join('\n')}`} {...stylex.props(s.at(m.at.x, m.at.y), s.menuIcon, !m.lit && s.menuIconDark)}>
+            <span key={m.id} data-menu-link={m.ends.join(' ')} role="img" aria-label={`Menu: ${m.names.join(', ')}`} title={`Menu\n${m.names.join('\n')}`} {...stylex.props(s.at(m.at.x, m.at.y), s.menuIcon)}>
               ≡
             </span>
           ))}

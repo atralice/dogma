@@ -1,0 +1,18 @@
+id: pricing
+kind: screen
+title: Pricing
+surface: site
+door:
+  address: /pricing
+arcs:
+  - name: Start free
+    to: sign-up
+    control: cta
+  - name: Home
+    to: home
+    control: plain
+    menu: true
+  - name: Customers
+    to: customers
+    control: plain
+    menu: true
