@@ -1,0 +1,46 @@
+import { layoutAppMap, type AppMapInput } from '../layout.js';
+import type { AppMapGraphArc, AppMapGraphNode } from '../model.js';
+
+const node = (id: string, extra: Partial<AppMapGraphNode> = {}): AppMapGraphNode => ({
+  id, kind: 'screen', title: id, states: [], roles: [], error: false, main: false, entry: [], modules: [], surface: 'web', ...extra,
+});
+let n = 0;
+const arc = (from: string, to: string, extra: Partial<AppMapGraphArc> = {}): AppMapGraphArc => ({
+  id: `${from}>${n++}`, from, to, name: 'Go', control: 'link', weight: 2, kind: 'move', error: false, lock: [], inputs: [], menu: false, ...extra,
+});
+const map = (nodes: AppMapGraphNode[], arcs: AppMapGraphArc[]): AppMapInput => ({
+  nodes, arcs, mainDoors: [nodes[0].id], surfaceDoors: { web: nodes[0].id }, start: nodes[0].id,
+  surfaces: [{ id: 'web', title: 'Web' }], zones: [], flows: [], roles: [], modules: [], sources: [], details: {}, tech: {},
+});
+const x = (view: ReturnType<typeof layoutAppMap>, id: string) => view.nodes.find((p) => p.id === id)!.box!.x;
+
+describe('layoutAppMap', () => {
+  it('gives a place its shortest walk from the start, also when a menu arc found it first from far away', () => {
+    // a → b → c → d plain; a menu → m; m → n plain; d menu → n. n is two steps from a (a, m, n), not four.
+    const view = layoutAppMap(
+      map(
+        ['a', 'b', 'c', 'd', 'm', 'n'].map((id, i) => node(id, { main: i === 0 })),
+        [arc('a', 'b'), arc('b', 'c'), arc('c', 'd'), arc('a', 'm', { menu: true }), arc('m', 'n'), arc('d', 'n', { menu: true })],
+      ),
+    );
+    expect(x(view, 'n')).toBe(x(view, 'c'));
+    expect(x(view, 'm')).toBe(x(view, 'b'));
+  });
+
+  it('places an action that only another action leads to, between its places', () => {
+    // a → x (action) → y (action) → b.
+    const view = layoutAppMap(
+      map([node('a', { main: true }), node('x', { kind: 'action' }), node('y', { kind: 'action' }), node('b')], [arc('a', 'x'), arc('x', 'y'), arc('y', 'b')]),
+    );
+    const y = view.nodes.find((p) => p.id === 'y')!.box;
+    expect(y).toBeDefined();
+    expect(y!.x).toBeGreaterThan(x(view, 'a'));
+    expect(y!.x).toBeLessThan(x(view, 'b'));
+  });
+
+  it('places an action that leads to nothing that is placed', () => {
+    const view = layoutAppMap(map([node('a', { main: true }), node('x', { kind: 'action' }), node('y', { kind: 'action' })], [arc('a', 'x'), arc('x', 'y')]));
+    const y = view.nodes.find((p) => p.id === 'y')!.box;
+    expect(y && Number.isFinite(y.x) && Number.isFinite(y.y)).toBe(true);
+  });
+});

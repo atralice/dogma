@@ -59,13 +59,18 @@ function walkRanks(ids: readonly string[], edges: ReadonlyArray<[string, string]
     return out;
   };
   const plain = outOf(edges), all = outOf([...edges, ...menuEdges]);
+  const known = new Set(ids);
   const walk = (from: string[], out = plain) => {
-    const queue = from.filter(id => ids.includes(id)).sort((a, b) => (rank.get(a) ?? 0) - (rank.get(b) ?? 0));
+    const queue = from.filter(id => known.has(id));
     for (const id of queue) if (!rank.has(id)) rank.set(id, 0);
     while (queue.length) {
-      const at = queue.shift()!;
+      // The nearest first, also among places a new walk finds: a walk that starts from places in different columns
+      // gives each place its shortest distance, not the distance from whichever start came first.
+      let k = 0;
+      for (let j = 1; j < queue.length; j++) if (rank.get(queue[j])! < rank.get(queue[k])!) k = j;
+      const at = queue.splice(k, 1)[0];
       for (const to of out.get(at) ?? []) {
-        if (!ids.includes(to) || rank.has(to)) continue;
+        if (!known.has(to) || rank.has(to)) continue;
         rank.set(to, rank.get(at)! + 1);
         queue.push(to);
       }
@@ -78,7 +83,7 @@ function walkRanks(ids: readonly string[], edges: ReadonlyArray<[string, string]
   walk([...rank.keys()], all);
   // A place that no walk reaches sits one column before the first place it leads to, else after what leads to it.
   const every = [...edges, ...menuEdges];
-  for (let left = ids.filter(id => !rank.has(id)); left.length; left = ids.filter(id => !rank.has(id))) {
+  for (let left = ids.filter(id => !rank.has(id)); left.length; left = left.filter(id => !rank.has(id))) {
     const id = left.find(x => every.some(([a, b]) => (a === x && rank.has(b)) || (b === x && rank.has(a)))) ?? left[0];
     const next = every.filter(([a, b]) => a === id && rank.has(b)).map(([, b]) => rank.get(b)! - 1);
     const before = every.filter(([a, b]) => b === id && rank.has(a)).map(([a]) => rank.get(a)! + 1);
@@ -175,9 +180,21 @@ export function layoutAppMap(input: AppMapInput): AppMapView {
     });
   const edgesOf = (menu: boolean): Array<[string, string]> => placedIds.filter(id => !isAction(id)).flatMap(id => [...new Set(reach(id, new Set(), menu))].filter(t => t !== id).map(t => [id, t] as [string, string]));
   const cardEdges = edgesOf(false), menuCardEdges = edgesOf(true);
+  /** The places that lead to `id`, back through action dots: an action that only another action leads to has them too. */
+  const from = (id: string, seen: Set<string>): string[] =>
+    graph.arcs
+      .filter(a => a.from && !a.menu && holder(nodes, a.to) === id)
+      .flatMap(a => {
+        const x = holder(nodes, a.from!);
+        if (!placed.has(x)) return [];
+        if (!isAction(x)) return [x];
+        if (seen.has(x)) return [];
+        seen.add(x);
+        return from(x, seen);
+      });
   /** The places before and after an action dot. */
   const dotEnds = (id: string) => ({
-    before: [...new Set(graph.arcs.filter(a => a.from && !a.menu && holder(nodes, a.to) === id).map(a => holder(nodes, a.from!)).filter(x => placed.has(x) && !isAction(x)))],
+    before: [...new Set(from(id, new Set([id])))],
     after: [...new Set(reach(id))],
   });
   const gapWidth = (names: number[]) => {
@@ -194,7 +211,12 @@ export function layoutAppMap(input: AppMapInput): AppMapView {
   const col = walkRanks(allCards, cardEdges, firstStart ? [firstStart] : [], id => graph.mainDoors.includes(id), menuCardEdges);
   const allDots = placedIds.filter(isAction);
   const dotCol = new Map(allDots.map(id => [id, Math.min(...dotEnds(id).before.map(x => col.get(x) ?? Infinity), Infinity)]));
-  for (const d of allDots) if (!Number.isFinite(dotCol.get(d))) dotCol.set(d, Math.max(0, Math.min(...dotEnds(d).after.map(x => (col.get(x) ?? 1) - 1))));
+  for (const d of allDots) {
+    if (Number.isFinite(dotCol.get(d))) continue;
+    // Nothing placed before it: one column before what it leads to; nothing on either side: the first column.
+    const c = Math.min(...dotEnds(d).after.map(x => (col.get(x) ?? 1) - 1));
+    dotCol.set(d, Number.isFinite(c) ? Math.max(0, c) : 0);
+  }
   const nCols = Math.max(0, ...col.values()) + 1;
   const gaps = [...Array(nCols)].map((_, c) => gapWidth(namesInto(allDots.filter(d => dotCol.get(d) === c))));
   const colX: number[] = [PAD];
@@ -222,7 +244,8 @@ export function layoutAppMap(input: AppMapInput): AppMapView {
     const centre = new Map<string, number>();
     // Order: groups by their first column, then by the height of the places that lead in, as they are placed.
     const leadIn = (g: (typeof groups)[number]) => {
-      const ys = cardEdges.filter(([x, y]) => g.own.includes(y) && !g.own.includes(x) && centre.has(x)).map(([x]) => centre.get(x)!);
+      const own = new Set(g.own);
+      const ys = cardEdges.filter(([x, y]) => own.has(y) && !own.has(x) && centre.has(x)).map(([x]) => centre.get(x)!);
       return ys.length ? ys.reduce((s, v) => s + v, 0) / ys.length : Infinity;
     };
     const taken: Array<Array<[number, number]>> = [...Array(nCols)].map(() => []);
@@ -233,10 +256,12 @@ export function layoutAppMap(input: AppMapInput): AppMapView {
     let bottom = top;
     const placedGroups: Array<{ g: (typeof groups)[number]; y: number }> = [];
     for (const rest = [...groups]; rest.length; ) {
-      rest.sort((p, q) => p.c0 - q.c0 || leadIn(p) - leadIn(q) || p.key.localeCompare(q.key));
+      // The lead-in of each group once per pass, not in the comparator: it reads every arc.
+      const lead = new Map(rest.map(g => [g.key, leadIn(g)]));
+      rest.sort((p, q) => p.c0 - q.c0 || lead.get(p.key)! - lead.get(q.key)! || p.key.localeCompare(q.key));
       const g = rest.shift()!;
       // Near the places that lead in, in the first free rows from there.
-      const want = Number.isFinite(leadIn(g)) ? Math.max(top, leadIn(g) - CARD_H / 2 - (g.zone ? ZONE_HEAD : 0)) : top;
+      const want = Number.isFinite(lead.get(g.key)!) ? Math.max(top, lead.get(g.key)! - CARD_H / 2 - (g.zone ? ZONE_HEAD : 0)) : top;
       const candidates = [want, top, ...[...Array(g.c1 - g.c0 + 1)].flatMap((_, k) => taken[g.c0 + k].map(([, z]) => z + BLOCK_GAP))].filter(y => y >= top).sort((p, q) => Math.abs(p - want) - Math.abs(q - want) || p - q);
       const y = candidates.find(c => free(g, c)) ?? Math.max(top, ...taken.flat().map(([, z]) => z + BLOCK_GAP));
       for (let c = g.c0; c <= g.c1; c++) taken[c].push([y, y + g.h]);
