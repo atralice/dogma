@@ -1,10 +1,11 @@
 import type { AppMap } from '@appmap/core';
 import { buildGraph, controlFor, controlLine, flowLine, flowNodes, flowsOf, technicalSide } from '@appmap/core';
-import { layoutAppMap, type AppMapView, type NodeDetails } from '@appmap/ui';
+// The app-map entry of the design system: pure functions with no 'use client', so this server code can call them.
+import { layoutAppMap, type AppMapView, type NodeDetails } from '@appmap/ui/app-map';
 
 // The view model of the Map page (docs/design/APP_MAP.md, section 6). Core makes the graph of the map, this file adds
-// what only a repo's map has (the control line of each feature), and the design system lays it out. The gallery lays
-// out its small example maps with the same layoutAppMap, so a part of the map looks the same in both.
+// what only a repo's map has (the control line of each feature), and the design system lays it out. The local preview
+// builds the example maps under web/examples/app-map with this same function.
 
 export function buildAppMapView(map: AppMap): AppMapView {
   const graph = buildGraph(map);

@@ -3,7 +3,7 @@ import { strict as assert } from 'node:assert';
 import { join, resolve } from 'path';
 import { existsSync, readFileSync, readdirSync } from 'fs';
 import { loadMap, type VirtualFS } from '@appmap/core';
-import { arcPoints, CARD_H, flowLayout, LABEL_H, type Box } from '@appmap/ui';
+import { arcPoints, CARD_H, flowLayout, LABEL_H, type Box } from '@appmap/ui/app-map';
 import { buildAppMapView } from '../app-map';
 
 // The app map page: positions from the main doors, one shape whatever the selection, and flows as lines.
@@ -90,7 +90,7 @@ test('arc points - forward from side to side, back clear of the names under the 
 });
 
 test('lantern - a node lights its arcs and the places they reach, through action dots; an arc lights its two places', async () => {
-  const { drawnArcs, lanternLight, DEFAULT_MAP_LAYERS: DEFAULT_LAYERS, arcLanes } = await import('@appmap/ui');
+  const { drawnArcs, lanternLight, DEFAULT_MAP_LAYERS: DEFAULT_LAYERS, arcLanes } = await import('@appmap/ui/app-map');
   const view = buildAppMapView(await realMap());
   const arcs = drawnArcs(view, DEFAULT_LAYERS);
   assert.ok(arcs.every((a) => !a.menu), 'a menu arc is never drawn as an arc: the map draws a menu line');
@@ -107,7 +107,7 @@ test('lantern - a node lights its arcs and the places they reach, through action
 });
 
 test('walk, pull, open stacks and the technical layer', async () => {
-  const v = await import('@appmap/ui');
+  const v = await import('@appmap/ui/app-map');
   const view = buildAppMapView(await realMap());
   assert.ok(v.walkPath(view, 'repositories', 'product', 'developer'), 'a row leads from Repositories to Product');
   assert.equal(v.walkPath(view, 'decisions', 'answer-comment', 'developer'), null, 'a side effect does not move the pointer');
@@ -141,4 +141,15 @@ test('zones - a zone frame holds the places of its zone and no other, and two fr
       const [a, b] = [view.zones[i], view.zones[j]];
       assert.ok(!(a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h), `${a.id} and ${b.id} overlap`);
     }
+});
+
+test('app map view - the layout entry of the design system is not a client module, so the Map page can call it on the server', () => {
+  // Next.js turns every export of a 'use client' module into a reference that throws when a server calls it.
+  const entry = readFileSync(require.resolve('@appmap/ui/app-map'), 'utf-8');
+  assert.doesNotMatch(entry.slice(0, 40), /use client/);
+  for (const chunk of entry.matchAll(/from "\.\/([^"]+)"/g)) {
+    const shared = readFileSync(join(require.resolve('@appmap/ui/app-map'), '..', chunk[1]), 'utf-8');
+    assert.doesNotMatch(shared.slice(0, 40), /use client/, `${chunk[1]} is shared with the components`);
+    assert.doesNotMatch(shared, /from "react/, `${chunk[1]} imports React`);
+  }
 });
