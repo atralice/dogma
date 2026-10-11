@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type
 import { shared } from '../../lib/styles.js';
 import { sx, type StyleProps } from '../../lib/sx.js';
 import { Button } from '../Button/Button.js';
-import { colors } from '../../tokens/tokens.stylex.js';
+import { colors, shadows } from '../../tokens/tokens.stylex.js';
 import { CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandPalette, matches } from '../CommandPalette/CommandPalette.js';
 import { KeyValue, type KeyValueItem } from '../KeyValue/KeyValue.js';
 import { BareModal, Modal, ModalBody, ModalDescription, ModalHeader, ModalTitle } from '../Modal/Modal.js';
@@ -271,7 +271,7 @@ const s = stylex.create({
     borderStyle: 'solid',
     borderColor: colors.lineStrong,
     backgroundColor: colors.panel,
-    boxShadow: '0 6px 20px rgba(0,0,0,0.12)',
+    boxShadow: shadows.overlay,
     pointerEvents: 'auto',
     transformOrigin: 'top left',
     transform: `scale(${scale})`,
@@ -1449,7 +1449,9 @@ export function AppMap({
           aria-label={label}
           aria-roledescription="map"
           data-view={mode}
-          className={`appmap-flow${moving || draggingNode ? ' appmap-moving' : walk && follow ? ' appmap-walking' : ''}`}
+          className="appmap-flow"
+          // How the map moves (appMap.css): with the hand at once, with the pointer of a walk slowly, else with a short ease.
+          data-motion={moving || draggingNode ? 'moving' : walk && follow ? 'walking' : undefined}
           nodes={flowNodes}
           nodeTypes={NODE_TYPES}
           viewport={{ x: t.x, y: t.y, zoom: t.scale }}
