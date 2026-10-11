@@ -30,3 +30,8 @@ options:
     reverse:
       cost: easy
       why: The parts can go in a later change.
+answer:
+  value: remove-now
+  by: antonio
+  at: "2026-10-11"
+  recorded_by: claude
