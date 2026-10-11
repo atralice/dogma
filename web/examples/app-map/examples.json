@@ -39,10 +39,9 @@
   {
     "slug": "roles",
     "title": "Roles and locks",
-    "note": "The pointer has one role at a time. An arc to a place of other roles is locked: the walk stops there.",
+    "note": "The map shows one role at a time, picked in Layers. An arc to a place of other roles is locked: dashed and grey.",
     "tryIt": [
-      "Select Owner in Layers: Billing settings opens.",
-      "Click Team: the pointer walks there, and the trail keeps the path."
+      "Select Owner in Layers: the arc to Billing settings opens."
     ]
   },
   {
@@ -86,11 +85,11 @@
   },
   {
     "slug": "walk",
-    "title": "Walk with the pointer",
-    "note": "A click on a place that an arc leads to walks the pointer there. The trail keeps the path, and Back is a dotted arc to where you came from.",
+    "title": "The trail",
+    "note": "Each place that you select joins the trail, at the bottom left. A step of the trail selects that place again.",
     "tryIt": [
       "Click Thread, then Compose.",
-      "Click Back, or a step of the trail."
+      "Click Inbox in the trail."
     ]
   },
   {
@@ -137,7 +136,7 @@
     "title": "All together: a small app",
     "note": "Every piece above in one map, to see them together: three surfaces, two zones, two flows, roles, doors, states, messages and a clock door.",
     "tryIt": [
-      "Walk from Landing to an invoice and pay it.",
+      "Follow the arcs from Landing to an invoice and pay it.",
       "Open View and pick Pay an invoice."
     ]
   }

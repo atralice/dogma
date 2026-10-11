@@ -99,16 +99,16 @@ test('Map: a menu arc is a faint menu line with the menu icon, from the selected
   assert.equal(await page.locator('g[data-arc^="menu:"]').count(), 0);
 });
 
-test('Map: the pointer walks a move arc, the trail keeps the path, and a step of the trail goes back there', async () => {
+test('Map: the trail keeps the places that you selected, and a step of the trail goes back there', async () => {
   await open('map/?node=repositories');
   await page.getByRole('button', { name: /^Screen Product/ }).click();
-  assert.equal(await node('product').locator('[data-pointer]').count(), 1, 'the pointer is on Product now');
+  await page.getByRole('button', { name: /^Screen Tickets/ }).dispatchEvent('click');
   const trail = page.getByRole('navigation', { name: 'Trail' });
-  assert.deepEqual((await trail.getByRole('button').allInnerTexts()).map((t) => t.trim()), ['Repositories', 'Product']);
-  await shot('app-map-5-walk');
-  assert.equal(await page.getByRole('button', { name: /^Back to/ }).count(), 0, 'no Back arc');
+  assert.deepEqual((await trail.getByRole('button').allInnerTexts()).map((t) => t.trim()), ['Repositories', 'Product', 'Tickets'], 'any place, with an arc there or not');
+  await shot('app-map-5-trail');
+  assert.equal(await page.locator('[data-pointer]').count(), 0, 'no pointer');
   await trail.getByRole('button', { name: 'Repositories' }).click();
-  assert.equal(await node('repositories').locator('[data-pointer]').count(), 1, 'the trail moves the pointer back');
+  assert.equal(await page.getByRole('button', { name: /^Screen Repositories/ }).getAttribute('aria-pressed'), 'true', 'the trail selects the place again');
   assert.equal(await trail.count(), 0, 'one place left: no trail');
 });
 

@@ -164,9 +164,9 @@ A selected node or arc shows a small details icon. A click on the icon opens the
 
 Also in the lantern:
 
-- **Back arc**: a dotted arc to the place you came from.
-- **Trail**: the path you walked.
-- **Pointer**: a mark that shows where the user is. A move arc moves it. A side-effect arc does not. The pointer has a role, so each lock is open or closed for it.
+- **Back arc**: removed for now.
+- **Trail**: the places that you selected. A step of the trail selects that place again.
+- **Pointer**: removed from the lantern and the whole map: a second mark next to the selection was hard to follow. The role is a choice in Layers, so each lock is open or closed for it. A pointer can come back in a flow, to walk it.
 - **Search** finds places, flows and doors by name.
 
 ## The technical layer

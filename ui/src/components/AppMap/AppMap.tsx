@@ -16,7 +16,7 @@ import { AppMapNode, PlacePicture } from './AppMapNode.js';
 import { arcPoints, isVertical } from './geometry.js';
 import { ArcLabel, MapArcs, arcWidth, pointAlong, type MapArc } from './MapArcs.js';
 import { LayersControl, MapButton, MapControlBar, MapMenu, ViewSelector, ZoomSteps } from './MapControls.js';
-import { ActionDot, FrameClose, MapFrame, MapPointer, TechBox } from './MapPieces.js';
+import { ActionDot, FrameClose, MapFrame, TechBox } from './MapPieces.js';
 import { useTween } from './useTween.js';
 import {
   CARD_H,
@@ -37,7 +37,6 @@ import {
   techBox,
   techLayout,
   techSideOf,
-  walkPath,
   type AppMapGraphArc,
   type AppMapView,
   type Box,
@@ -50,7 +49,7 @@ import {
 
 // The app map (docs/design/APP_MAP.md): the places of the app and the ways between them. It opens at a main door,
 // in the lantern: the selected place, its arcs and the places they reach are lit; the rest keeps its place, dark.
-// The pointer is where the person is: a move arc moves it, and the trail keeps the path walked. Double-click opens a
+// The trail keeps the places that you selected, to go back to one. Double-click opens a
 // stack of states or an action dot in place, or the details of a place or an arc. Scroll to zoom, drag to move,
 // / to search.
 
@@ -95,6 +94,8 @@ const FAR_LABEL = 12;
 /** The height the floating controls take at the top of the map. */
 const CONTROLS_H = 56;
 const MAX_SCALE = 1.6;
+/** The trail keeps the last places that you selected. */
+const TRAIL_MAX = 8;
 const TECH_LINE = { width: 1.2, tone: 'faint', arrow: true, vertical: true } as const;
 /** A technical line between two boxes: down from one row to the next, or side to side in one row. */
 function techPoints(p: Box, q: Box) {
@@ -247,7 +248,7 @@ const Sample = ({ look }: { look: 'dashed' | 'dotted' | 'thin' }) => <span {...s
 
 /**
  * The app map: one graph of the places of an app and the ways between them, with the lantern, the whole map and the
- * flows, the layers, one role at a time, the pointer and its trail, groups that open in place, the technical layer and
+ * flows, the layers, one role at a time, the trail, groups that open in place, the technical layer and
  * four zoom steps. The Map page and the gallery both draw a map with it.
  */
 export function AppMap({
@@ -277,7 +278,7 @@ export function AppMap({
   const [selection, setSelection] = useState<MapSelection>({ kind: 'node', id: drawnWith(view, new Set(), first) });
   const [layers, setLayers] = useState<MapLayers & { technical: boolean }>({ ...DEFAULT_MAP_LAYERS, technical: false, ...initialLayers });
   const [role, setRole] = useState(initialRole ?? view.roles[0]?.id ?? '');
-  // The pointer stands on a place, never on an action: opened at an action, it starts at the start of the map.
+  // The trail holds places, never an action: opened at an action, it starts at the start of the map.
   const [trail, setTrail] = useState<string[]>(() => [drawnWith(view, new Set(), byId.get(first)?.kind === 'action' ? start : first)]);
   const [details, setDetails] = useState<MapSelection | null>(null);
   const [search, setSearch] = useState<string | null>(null);
@@ -285,7 +286,6 @@ export function AppMap({
   const [size, setSize] = useState({ w: 1200, h: 720 });
   /** A zone that the person selected: its places are lit, with a copy of each place in no zone that leads in or out. */
   const [zoneFocus, setZoneFocus] = useState<string | null>(initialZone ?? null);
-  const pointer = trail[trail.length - 1];
   const flowId = mode.startsWith('flow:') ? mode.slice(5) : null;
   const step = flowId ? 2 : stepOf(t.scale);
   // Open stacks and actions. A stack opens in place; the state selected when it closes is the face of its card
@@ -606,13 +606,13 @@ export function AppMap({
     e.preventDefault();
   };
 
-  /** Select a place. When a move arc leads there from the pointer, the person walks: the pointer moves and the trail grows. */
+  /** Select a place. It joins the trail, the places that you selected, to go back to one. */
   const choose = (id: string) => {
     setZoneFocus(null);
     setSelection({ kind: 'node', id });
-    if (id !== pointer && byId.get(id)?.kind !== 'action' && walkPath(view, pointer, id, role, open)) setTrail((tr) => [...tr, id]);
+    if (byId.get(id)?.kind !== 'action') setTrail((tr) => (tr[tr.length - 1] === id ? tr : [...tr, id].slice(-TRAIL_MAX)));
   };
-  /** Enter by a door: the pointer starts there, with a new trail. */
+  /** Enter by a door: a new trail starts there. */
   const enter = (id: string) => {
     setMode('lantern');
     setSelection({ kind: 'node', id });
@@ -869,7 +869,6 @@ export function AppMap({
 
   const doorOf = (id: string) => view.arcs.find((a) => a.kind === 'door' && a.to === id);
   const mainDoorItems = view.mainDoors.map((id) => ({ id, label: byId.get(id)?.title ?? id, meta: byId.get(id)?.address }));
-  const roleTitle = view.roles.find((r) => r.id === role)?.title ?? role;
 
   // The map on React Flow: each place, dot and open group is a node that a person can drag; the areas, the lines and
   // the names are layers, one node each over the whole map, that let the hand through except on their own controls.
@@ -1034,7 +1033,6 @@ export function AppMap({
             selected={selected}
             door={door ? { locked: door.lock.length > 0, main: door.main, singleUse: door.singleUse, clock: !!door.schedule } : null}
             stack={n.states.length && !open.has(n.id) ? n.states.length + 1 : undefined}
-            pointer={n.id === d(pointer) && !line ? <MapPointer role={roleTitle} /> : undefined}
             label={label}
             data-node={n.id}
             data-drag={n.id}
@@ -1204,7 +1202,7 @@ export function AppMap({
       )}
 
       <p aria-live="polite" {...stylex.props(shared.visuallyHidden)}>
-        {light ? `${light.nodes.size} places lit. You are on ${nodeTitle(pointer)}.` : mode === 'whole' ? 'The whole map is lit.' : `Flow ${flowId}.`}
+        {light ? `${light.nodes.size} places lit.` : mode === 'whole' ? 'The whole map is lit.' : `Flow ${flowId}.`}
       </p>
 
       <Details view={view} hrefs={hrefs} target={details} onClose={() => setDetails(null)} role={role} />
