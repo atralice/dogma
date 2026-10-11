@@ -5,7 +5,5 @@ surface: web
 door:
   address: /app
   main: false
-modules:
-  - dashboard
 arcs: []
 states: []

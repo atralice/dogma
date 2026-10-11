@@ -5,8 +5,6 @@ surface: web
 door:
   address: /app
   main: true
-modules:
-  - dashboard
 arcs:
   - name: Invoices
     to: invoices

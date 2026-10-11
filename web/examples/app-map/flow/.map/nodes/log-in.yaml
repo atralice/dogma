@@ -1,0 +1,13 @@
+id: log-in
+kind: screen
+title: Log in
+surface: web
+door:
+  address: /login
+arcs:
+  - name: Log in
+    to: dashboard
+    control: cta
+    inputs:
+      - email
+      - password
