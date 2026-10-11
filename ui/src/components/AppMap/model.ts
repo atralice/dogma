@@ -24,7 +24,6 @@ export interface AppMapGraphNode {
   modules: string[];
   picture?: string;
   owner?: string;
-  channel?: string;
 }
 
 /** A way between two places, with what the map derives: weight, lock, error. `from` is null for a door. */
@@ -40,7 +39,6 @@ export interface AppMapGraphArc {
   lock: string[];
   inputs: string[];
   menu: boolean;
-  data?: Record<string, unknown>;
   via?: string;
   address?: string;
   schedule?: string;

@@ -125,6 +125,37 @@ function alongLines(paths: ReadonlyArray<{ points: readonly Point[]; vertical?: 
   }
   return paths[paths.length - 1].points[paths[paths.length - 1].points.length - 1];
 }
+/**
+ * The pointer on its way along the arcs of a step: it runs its own frames, so a step moves only the dot and not the
+ * whole map. A hidden tab runs no frames: the step still ends.
+ */
+function Traveller({ paths, onDone }: { paths: ReadonlyArray<{ points: readonly Point[]; vertical?: boolean }>; onDone: () => void }) {
+  const [k, setK] = useState(0);
+  const done = useRef(onDone);
+  done.current = onDone;
+  useEffect(() => {
+    const t0 = performance.now();
+    let raf = 0;
+    const tick = (now: number) => {
+      const v = Math.min(1, (now - t0) / WALK_MS);
+      setK(v);
+      if (v < 1) raf = requestAnimationFrame(tick);
+      else done.current();
+    };
+    raf = requestAnimationFrame(tick);
+    const end = setTimeout(() => done.current(), WALK_MS + 150);
+    return () => {
+      cancelAnimationFrame(raf);
+      clearTimeout(end);
+    };
+  }, []);
+  const at = alongLines(paths, easeInOut(k));
+  return <span {...stylex.props(s.at(at.x, at.y), s.traveller)} />;
+}
+
+/** Where the closed check of a door sits: left of the door icon of the card. */
+const checkDotAt = (card: Box): Box => ({ x: card.x - 34, y: card.y, w: 0, h: 0, shape: 'dot' });
+
 /** The trail keeps the last places that you selected. */
 const TRAIL_MAX = 8;
 const TECH_LINE = { width: 1.2, tone: 'faint', arrow: true, vertical: true } as const;
@@ -378,7 +409,6 @@ export function AppMap({
   const [walk, setWalk] = useState<WalkStep[] | null>(null);
   /** The pointer on its way: the arcs it goes along (none for a gap), from where to where, and how far (0 to 1). */
   const [travel, setTravel] = useState<{ arcs: string[]; from: string; to: string } | null>(null);
-  const [travelK, setTravelK] = useState(1);
   /** On a walk the camera follows the pointer, until the person moves the map. */
   const [follow, setFollow] = useState(true);
   /** End the walk, and the pointer on its way with it. */
@@ -461,7 +491,18 @@ export function AppMap({
       const under = [...boxes].filter(([id, b]) => !keep.has(id) && !hidden.has(id) && b.x < region.x + region.w + 24 && b.x + b.w > region.x - 24 && b.y < region.y + region.h + 24 && b.y + b.h + LABEL_H > region.y - 24);
       if (!under.length) return;
       const from = Math.min(...under.map(([, b]) => b.x));
-      shiftFrom(from, region.x + region.w + 56 - from, keep);
+      const dx = region.x + region.w + 56 - from;
+      shiftFrom(from, dx, keep);
+      // The frames and the modules of groups that are open there move with their places.
+      for (const f of frames) if (!keep.has(f.id) && !keep.has(f.id.slice(f.id.indexOf(':') + 1)) && f.x >= from - 1) f.x += dx;
+      for (const it of items) if (!keep.has(it.owner) && it.x >= from - 1) it.x += dx;
+    };
+    /** An open action or check: its box, its frame and its modules, with room made for them. */
+    const placeGroup = (key: string, g: ReturnType<typeof openAction>, frame: GroupFrame) => {
+      boxes.set(key, g.box);
+      frames.push(frame);
+      for (const it of g.items) items.push({ ...it, owner: key });
+      makeRoom(g.box, new Set([key]));
     };
     // Stacks first, so an action inside a stack opens there; then left to right.
     const stackFirst = (id: string) => (byId.get(id)?.states.length ? 0 : 1);
@@ -497,10 +538,7 @@ export function AppMap({
         makeRoom({ ...st.frame, shape: 'card' }, new Set([id, ...inner, ...Object.keys(st.boxes)]));
       } else if (n.kind === 'action' && b.shape === 'dot' && !owner.has(id)) {
         const g = openAction(view, id, b);
-        boxes.set(id, g.box);
-        frames.push(g.frame);
-        for (const it of g.items) items.push({ ...it, owner: id });
-        makeRoom(g.box, new Set([id]));
+        placeGroup(id, g, g.frame);
       }
     }
     // An open check: a copy of its action in the place of the card, which moves right to make room.
@@ -510,12 +548,9 @@ export function AppMap({
       if (!act || !b || hidden.has(id)) continue;
       const g = openAction(view, act, { x: b.x + 12, y: b.y + b.h / 2, w: 0, h: 0, shape: 'dot' });
       const key = `check:${id}`;
-      boxes.set(key, g.box);
       owner.set(key, id);
       // With nothing mapped inside, the box says what the check does.
-      frames.push({ ...g.frame, id: key, label: `Check · ${byId.get(act)?.title ?? act}`, note: g.frame.note && (byId.get(act)?.what ?? g.frame.note) });
-      for (const it of g.items) items.push({ ...it, owner: key });
-      makeRoom(g.box, new Set([key]));
+      placeGroup(key, g, { ...g.frame, id: key, label: `Check · ${byId.get(act)?.title ?? act}`, note: g.frame.note && (byId.get(act)?.what ?? g.frame.note) });
     }
     for (const f of frames) if (!owner.has(f.id)) owner.set(f.id, f.id.slice(f.id.indexOf(':') + 1));
     const holds = (id: string, k: string): boolean => {
@@ -769,7 +804,7 @@ export function AppMap({
   };
   /** Walk a way: the pointer goes where it lands, and the map shows it. */
   const walkTo = (w: WalkWay) => {
-    if (walkAt && !reduceMotion()) setTravel({ arcs: w.arcs, from: walkAt, to: w.to });
+    if (walkAt && !reduceMotion()) setTravel({ arcs: w.arcs, from: walkDoor ?? walkAt, to: w.to });
     const step = stepOfWay(w);
     setWalk((p) => [...(p ?? []), { id: w.to, arcs: w.arcs, step }]);
     setSelection({ kind: 'node', id: w.to });
@@ -789,26 +824,6 @@ export function AppMap({
     setWalk([door ? { id: flow.steps[0], arcs: [], door } : { id: flow.steps[0], arcs: [], step: 0 }]);
     setSelection({ kind: 'node', id: flow.steps[0] });
   };
-  // The pointer goes along the arc of the step it took.
-  useEffect(() => {
-    if (!travel) return;
-    const t0 = performance.now();
-    let raf = 0;
-    const tick = (now: number) => {
-      const k = Math.min(1, (now - t0) / WALK_MS);
-      setTravelK(k);
-      if (k < 1) raf = requestAnimationFrame(tick);
-      else setTravel(null);
-    };
-    setTravelK(0);
-    raf = requestAnimationFrame(tick);
-    // A hidden tab runs no frames: the step still ends.
-    const done = setTimeout(() => setTravel(null), WALK_MS + 150);
-    return () => {
-      cancelAnimationFrame(raf);
-      clearTimeout(done);
-    };
-  }, [travel]);
   // The camera of a walk: it goes with the pointer, at a scale to read, the pointer left of the centre and its card under it.
   useEffect(() => {
     if (!walk || !follow || !walkAt) return;
@@ -820,38 +835,43 @@ export function AppMap({
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [walkAt, walk?.length, follow, size.w, size.h]);
-  // The keys of a walk: → or Enter takes the way of the flow, 1 to 9 a way, ← goes back, Escape stops.
-  useEffect(() => {
+  // The keys of a walk: → or Enter takes the way of the flow, 1 to 9 a way, ← goes back, Escape stops. One listener for
+  // the walk; it calls the handler of the last render.
+  const walkKey = useRef<(e: KeyboardEvent) => void>(() => {});
+  walkKey.current = (e: KeyboardEvent) => {
     if (!walk) return;
-    const onKey = (e: KeyboardEvent) => {
-      const el = e.target instanceof HTMLElement ? e.target : null;
-      if (el?.closest('input, textarea, [contenteditable="true"]') || e.metaKey || e.ctrlKey || e.altKey) return;
-      // An open dialog (the details, the search) has the keys: the walk under it does not move, and Escape closes the
-      // dialog only. A key that something else already took is not the walk's either.
-      if (e.defaultPrevented || document.querySelector('dialog[open]')) return;
-      const canTake = ways.filter((w) => !w.locked);
-      if (e.key === 'ArrowRight' || (e.key === 'Enter' && !el?.closest('button'))) {
-        const w = canTake.find((x) => x.flow) ?? (canTake.length === 1 ? canTake[0] : undefined);
-        if (w) {
-          e.preventDefault();
-          walkTo(w);
-        }
-      } else if (/^[1-9]$/.test(e.key)) {
-        const w = ways[Number(e.key) - 1];
-        if (w && !w.locked) {
-          e.preventDefault();
-          walkTo(w);
-        }
-      } else if (e.key === 'ArrowLeft') {
-        if (walk.length > 1) {
-          e.preventDefault();
-          walkBack(walk.length - 2);
-        }
-      } else if (e.key === 'Escape') stopWalk();
-    };
+    const el = e.target instanceof HTMLElement ? e.target : null;
+    if (el?.closest('input, textarea, [contenteditable="true"]') || e.metaKey || e.ctrlKey || e.altKey) return;
+    // An open dialog (the details, the search) has the keys: the walk under it does not move, and Escape closes the
+    // dialog only. A key that something else already took is not the walk's either.
+    if (e.defaultPrevented || document.querySelector('dialog[open]')) return;
+    const canTake = ways.filter((w) => !w.locked);
+    if (e.key === 'ArrowRight' || (e.key === 'Enter' && !el?.closest('button'))) {
+      const w = canTake.find((x) => x.flow) ?? (canTake.length === 1 ? canTake[0] : undefined);
+      if (w) {
+        e.preventDefault();
+        walkTo(w);
+      }
+    } else if (/^[1-9]$/.test(e.key)) {
+      const w = ways[Number(e.key) - 1];
+      if (w && !w.locked) {
+        e.preventDefault();
+        walkTo(w);
+      }
+    } else if (e.key === 'ArrowLeft') {
+      if (walk.length > 1) {
+        e.preventDefault();
+        walkBack(walk.length - 2);
+      }
+    } else if (e.key === 'Escape') stopWalk();
+  };
+  const walking = !!walk;
+  useEffect(() => {
+    if (!walking) return;
+    const onKey = (e: KeyboardEvent) => walkKey.current(e);
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  });
+  }, [walking]);
   /** Enter by a door: a new trail starts there. */
   const enter = (id: string) => {
     setMode('lantern');
@@ -880,9 +900,7 @@ export function AppMap({
     setFaces((f) => ({ ...f, [screen]: state }));
     choose(screen);
   };
-  // An arc out of the check of a door is never locked: the check is what decides where a person goes.
-  const checkActions = new Set(checks.values());
-  const locked = (a: AppMapGraphArc) => a.lock.length > 0 && !a.lock.includes(role) && !(a.from && checkActions.has(a.from));
+  const locked = (a: AppMapGraphArc) => a.lock.length > 0 && !a.lock.includes(role);
   const selectedNode = selection.kind === 'node' ? d(selection.id) : null;
   const nodeTitle = (id: string) => byId.get(id)?.title ?? id;
 
@@ -905,7 +923,7 @@ export function AppMap({
     const through = !line && step >= 2 && a.via && checks.get(d(a.to)) === a.via ? d(a.to) : undefined;
     const card = boxOf(d(a.to));
     const checkAt: Box | undefined =
-      through && card ? (checksOpen.has(through) ? boxOf(`check:${through}`) : { x: card.x - 34, y: card.y, w: 0, h: 0, shape: 'dot' }) : undefined;
+      through && card ? (checksOpen.has(through) ? boxOf(`check:${through}`) : checkDotAt(card)) : undefined;
     const [from, to] = [boxOf(d(a.from!)), checkAt ?? card];
     if (!from || !to) continue;
     const points = overCards(arcPoints(from, to, lanes.get(a.id) ?? 0), cardBoxes.filter((c) => c.id !== d(a.from!) && c.id !== d(a.to)).map((c) => c.b));
@@ -931,6 +949,11 @@ export function AppMap({
   // The checks of doors. Closed: a dot with a short line into the door. Open: a line to the place (the door opens) and
   // one to each place the check sends a person to instead.
   const closedChecks: Array<{ id: string; act: string; at: Point; lit: boolean }> = [];
+  const walkCheck = walk?.[0]?.door;
+  if (line && walkCheck && !view.arcs.some((a) => a.from === walkCheck && a.to === walk![0].id)) {
+    const [p, q] = [boxOf(walkCheck), boxOf(walk![0].id)];
+    if (p && q) lines.push({ id: `checkdoor:${walk![0].id}`, points: arcPoints(p, q), width: 2, tone: 'ink', arrow: true, label: 'The door opens' });
+  }
   if (!line && step >= 2) {
     for (const n of shown) {
       const act = checks.get(n.id);
@@ -939,7 +962,7 @@ export function AppMap({
       const lit = !light || light.nodes.has(n.id);
       const cb = checksOpen.has(n.id) ? boxOf(`check:${n.id}`) : undefined;
       if (!cb) {
-        closedChecks.push({ id: n.id, act, at: { x: b.x - 34, y: b.y }, lit });
+        closedChecks.push({ id: n.id, act, at: checkDotAt(b), lit });
         lines.push({ id: `checkdoor:${n.id}`, points: [{ x: b.x - 26, y: b.y }, { x: b.x - 13, y: b.y }], width: 1.5, tone: 'ink', lit, arrow: true, label: `Through ${nodeTitle(act)}` });
         continue;
       }
@@ -965,7 +988,8 @@ export function AppMap({
           dash: e.error ? 'dashed' : 'solid',
           label: `${e.name ?? nodeTitle(act)}: to ${nodeTitle(target)}`,
         });
-        if (e.arc?.name) named.push({ arc: e.arc, at: nameAt(e.arc, points, cb, tb), lit: true, text: e.arc.name, points });
+        // On the check of a door, an outcome is never locked: the check is what decides where a person goes.
+        if (e.arc?.name) named.push({ arc: { ...e.arc, lock: [] }, at: nameAt(e.arc, points, cb, tb), lit: true, text: e.arc.name, points });
       }
     }
   }
@@ -977,14 +1001,15 @@ export function AppMap({
   if (!line && step >= 2 && layers.menu) {
     const shownIds = new Set(shown.map((n) => n.id));
     const joined = new Set(lines.map((l) => l.id));
+    // Two places that a drawn arc joins already need no menu line.
+    const joinedPairs = new Set(view.arcs.filter((x) => !x.menu && joined.has(x.id) && x.from).map((x) => [d(x.from!), d(x.to)].sort().join('|')));
     const pairs = new Map<string, AppMapGraphArc[]>();
     for (const a of view.arcs) {
       if (!a.menu || !a.from) continue;
       const [p, q] = [d(a.from), d(a.to)];
       if (p === q || !shownIds.has(p) || !shownIds.has(q)) continue;
-      // Two places that a drawn arc joins already need no menu line.
-      if (view.arcs.some((x) => !x.menu && joined.has(x.id) && x.from && [d(x.from), d(x.to)].sort().join('|') === [p, q].sort().join('|'))) continue;
       const key = [p, q].sort().join('|');
+      if (joinedPairs.has(key)) continue;
       pairs.set(key, [...(pairs.get(key) ?? []), a]);
     }
     const has = new Set(view.arcs.filter((x) => !x.menu && joined.has(x.id) && x.from).flatMap((x) => [d(x.from!), d(x.to)]));
@@ -1378,8 +1403,7 @@ export function AppMap({
               const [p, q] = [boxOf(travel.from), boxOf(travel.to)];
               const paths = drawnLines.length ? drawnLines : p && q ? [{ points: arcPoints(p, q) }] : [];
               if (!paths.length) return null;
-              const at = alongLines(paths, easeInOut(travelK));
-              return <span {...stylex.props(s.at(at.x, at.y), s.traveller)} />;
+              return <Traveller key={`${travel.from}>${travel.to}:${walk?.length}`} paths={paths} onDone={() => setTravel(null)} />;
             })()}
           {walkAt &&
             !travel &&
