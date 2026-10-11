@@ -96,9 +96,10 @@
     "slug": "flow",
     "title": "A flow",
     "open": "?view=flow:sign-up",
-    "note": "The steps of a flow in order. Between two steps, the heaviest way, through the action dots. A step with no way to the next shows a gap.",
+    "note": "The steps of a flow in order. Between two steps, the heaviest way, through the action dots. A step with no way to the next shows a gap. Walk the flow: a pointer goes step by step, and where the road forks the map asks which way.",
     "tryIt": [
-      "Pick Lantern or Whole map in View, then pick the flow again.",
+      "Click ▶ Walk this flow, then follow the way of the flow to Dashboard.",
+      "At Sign up, pick Email already in use: the detour shows under the line. Back undoes it.",
       "The gap is where the person opens their inbox: no arc in the map goes there."
     ]
   },
@@ -137,7 +138,8 @@
     "note": "Every piece above in one map, to see them together: three surfaces, two zones, two flows, roles, doors, states, messages and a clock door.",
     "tryIt": [
       "Follow the arcs from Landing to an invoice and pay it.",
-      "Open View and pick Pay an invoice."
+      "Open View and pick Pay an invoice.",
+      "Pick Pay an invoice in View and walk it: Log in forks into Dashboard or Wrong password, and Change plan is locked for a member."
     ]
   }
 ]

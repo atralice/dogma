@@ -16,7 +16,7 @@ import { AppMapNode, PlacePicture } from './AppMapNode.js';
 import { arcPoints, isVertical } from './geometry.js';
 import { ArcLabel, MapArcs, arcWidth, pointAlong, type MapArc } from './MapArcs.js';
 import { LayersControl, MapButton, MapControlBar, MapMenu, ViewSelector, ZoomSteps } from './MapControls.js';
-import { ActionDot, FrameClose, MapFrame, TechBox } from './MapPieces.js';
+import { ActionDot, FrameClose, MapFrame, MapPointer, TechBox } from './MapPieces.js';
 import { useTween } from './useTween.js';
 import {
   CARD_H,
@@ -34,6 +34,9 @@ import {
   openAction,
   openStack,
   stackActions,
+  walkLayout,
+  walkWays,
+  type WalkWay,
   techBox,
   techLayout,
   techSideOf,
@@ -220,6 +223,46 @@ const s = stylex.create({
     pointerEvents: 'auto',
     cursor: 'help',
   },
+  // The card under the pointer on a walk: the ways out of the place, and the flow's way first.
+  fork: (scale: number) => ({
+    position: 'absolute',
+    display: 'flex',
+    flexDirection: 'column',
+    gap: 6,
+    width: 260,
+    padding: 10,
+    borderRadius: 10,
+    borderWidth: 1,
+    borderStyle: 'solid',
+    borderColor: colors.lineStrong,
+    backgroundColor: colors.panel,
+    boxShadow: '0 6px 20px rgba(0,0,0,0.12)',
+    pointerEvents: 'auto',
+    transformOrigin: 'top left',
+    transform: `scale(${scale})`,
+  }),
+  forkWay: {
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'baseline',
+    gap: 8,
+    width: '100%',
+    padding: '6px 10px',
+    borderRadius: 8,
+    borderWidth: 1,
+    borderStyle: 'solid',
+    borderColor: colors.line,
+    backgroundColor: { default: colors.canvas, ':hover': colors.raised },
+    color: colors.ink,
+    font: 'inherit',
+    fontSize: 13,
+    textAlign: 'left',
+    cursor: 'pointer',
+  },
+  forkWayFlow: { borderColor: colors.accent },
+  forkWayError: { color: colors.crit },
+  forkWayLocked: { opacity: 0.5, cursor: 'not-allowed' },
+  forkTag: { flexShrink: 0, fontSize: 11, color: colors.inkMuted },
   surfaceSubtle: { backgroundColor: 'transparent', borderStyle: 'dashed', borderColor: colors.line, borderWidth: 1 },
   picture: { display: 'block', width: '100%', maxHeight: '60vh', objectFit: 'cover', objectPosition: 'top', marginBottom: 16, borderRadius: 8, borderWidth: 1, borderStyle: 'solid', borderColor: colors.line },
   pictureWrap: { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, marginBottom: 16 },
@@ -287,13 +330,23 @@ export function AppMap({
   /** A zone that the person selected: its places are lit, with a copy of each place in no zone that leads in or out. */
   const [zoneFocus, setZoneFocus] = useState<string | null>(initialZone ?? null);
   const flowId = mode.startsWith('flow:') ? mode.slice(5) : null;
+  /** A walk of the flow: the places the pointer went through, each with the arcs it took there. Only while a person walks. */
+  const [walk, setWalk] = useState<Array<{ id: string; arcs: string[] }> | null>(null);
+  useEffect(() => setWalk(null), [flowId]);
   const step = flowId ? 2 : stepOf(t.scale);
   // Open stacks and actions. A stack opens in place; the state selected when it closes is the face of its card
   // (`faces`): closed, the card shows that state and its arcs.
   const open = openSet;
   const [faces, setFaces] = useState<Record<string, string>>({});
   // Positions: the map's own, or a flow drawn as a line; then the states of open stacks.
-  const line = useMemo(() => (flowId ? flowLayout(view, flowId) : null), [view, flowId]);
+  const line = useMemo(() => {
+    const l = flowId ? flowLayout(view, flowId) : null;
+    return l && walk ? walkLayout(view, l, walk) : l;
+  }, [view, flowId, walk]);
+  const flow = flowId ? view.flows.find((f) => f.id === flowId) : undefined;
+  const walkAt = walk?.[walk.length - 1]?.id;
+  const walked = useMemo(() => new Set(walk?.flatMap((w) => w.arcs) ?? []), [walk]);
+  const ways = useMemo(() => (flow && walkAt ? walkWays(view, flow, walkAt, role) : []), [view, flow, walkAt, role]);
   // The node that draws an id. In a flow, a state that is a step has its own place on the line.
   const d = useCallback((id: string) => (line && id in line.boxes ? id : drawnWith(view, open, id)), [line, view, open]);
   const base = useCallback((id: string): Box | undefined => (line ? line.boxes[id] : byId.get(id)?.box), [line, byId]);
@@ -410,9 +463,9 @@ export function AppMap({
   const arcs = useMemo<AppMapGraphArc[]>(() => {
     if (!flowId) return drawnArcs(view, layers, open, Object.fromEntries(Object.entries(faces).filter(([k]) => !open.has(k))));
     const flow = view.flows.find((f) => f.id === flowId)!;
-    const ids = new Set(flow.segments.flatMap((s) => s.arcs ?? []));
+    const ids = new Set([...flow.segments.flatMap((s) => s.arcs ?? []), ...walked]);
     return view.arcs.filter((a) => ids.has(a.id));
-  }, [view, layers, flowId, open, faces]);
+  }, [view, layers, flowId, open, faces, walked]);
   // In the whole map, the selection still has its one hop: the technical layer reads it.
   const hop = useMemo(() => lanternLight(view, arcs, selection, open), [view, arcs, selection, open]);
   // A focused zone: its places and the arcs between them.
@@ -508,7 +561,8 @@ export function AppMap({
   // A click selects. The map moves only to bring a selection that is off the screen on it (search, the trail, a link):
   // a click on a place that you can see moves nothing. A flow fits the width of the screen.
   useEffect(() => {
-    if (line) {
+    // On a walk, the map follows the pointer as it does a selection, so a detour does not refit the flow.
+    if (line && !(walk && walk.length > 1)) {
       const scale = Math.min(1, Math.max(MIN_SCALE, (size.w - 64) / width));
       setT({ scale, x: (size.w - width * scale) / 2, y: size.h / 2 - (height / 2) * scale });
       return;
@@ -520,7 +574,9 @@ export function AppMap({
       setT((old) => {
         const b = sel ?? { x: c.x, y: c.y, w: 0, h: 0 };
         const [x0, y0] = [old.x + b.x * old.scale, old.y + b.y * old.scale];
-        const [x1, y1] = [old.x + (b.x + b.w) * old.scale, old.y + (b.y + b.h + (sel ? LABEL_H : 0)) * old.scale];
+        // The card of the ways under the pointer is part of what must show.
+        const fork = selection.kind === 'node' && selection.id === walkAt ? 60 + 40 * Math.max(1, ways.length) : 0;
+        const [x1, y1] = [old.x + (b.x + b.w) * old.scale, old.y + (b.y + b.h + (sel ? LABEL_H : 0)) * old.scale + fork];
         const [left, top, right, bottom] = [24, CONTROLS_H + 24, size.w - 24, size.h - 24];
         if (x0 >= left && x1 <= right && y0 >= top && y1 <= bottom) return old;
         // Partly on the screen: moved as little as it takes. Off the screen: centred.
@@ -612,6 +668,21 @@ export function AppMap({
     setSelection({ kind: 'node', id });
     if (byId.get(id)?.kind !== 'action') setTrail((tr) => (tr[tr.length - 1] === id ? tr : [...tr, id].slice(-TRAIL_MAX)));
   };
+  /** Walk a way: the pointer goes where it lands, and the map shows it. */
+  const walkTo = (w: WalkWay) => {
+    setWalk((p) => [...(p ?? []), { id: w.to, arcs: w.arcs }]);
+    setSelection({ kind: 'node', id: w.to });
+  };
+  const walkBack = (i: number) => {
+    if (!walk) return;
+    setWalk(walk.slice(0, i + 1));
+    setSelection({ kind: 'node', id: walk[i].id });
+  };
+  const walkStart = () => {
+    if (!flow) return;
+    setWalk([{ id: flow.steps[0], arcs: [] }]);
+    setSelection({ kind: 'node', id: flow.steps[0] });
+  };
   /** Enter by a door: a new trail starts there. */
   const enter = (id: string) => {
     setMode('lantern');
@@ -672,7 +743,7 @@ export function AppMap({
       points,
       vertical: isVertical(points),
       width: a.menu ? 1.2 : arcWidth(a.weight),
-      tone: locked(a) || a.menu ? 'faint' : a.error ? 'crit' : own && mode === 'lantern' ? 'accent' : 'ink',
+      tone: locked(a) || a.menu ? 'faint' : a.error ? 'crit' : (own && mode === 'lantern') || walked.has(a.id) ? 'accent' : 'ink',
       dash: locked(a) || a.error ? 'dashed' : a.kind === 'side-effect' ? 'dotted' : 'solid',
       lit,
       arrow: target?.kind !== 'action' || openAct(target.id),
@@ -1036,6 +1107,7 @@ export function AppMap({
             label={label}
             data-node={n.id}
             data-drag={n.id}
+            pointer={walkAt === n.id ? <MapPointer role={view.roles.find((r) => r.id === role)?.title} /> : undefined}
             onSelect={() => choose(n.id)}
             onOpen={() => openNode(n)}
             onDetails={() => setDetails({ kind: 'node', id: n.id })}
@@ -1078,6 +1150,70 @@ export function AppMap({
               ≡
             </span>
           ))}
+          {walkAt &&
+            (() => {
+              const b = boxOf(walkAt);
+              if (!b) return null;
+              const at = b.shape === 'dot' ? { x: b.x - CARD_W / 2, y: b.y + 40 } : { x: b.x, y: b.y + b.h + LABEL_H + 8 };
+              const title = nodeTitle(walkAt);
+              const stepOfFlow = (id: string) => flow?.steps.indexOf(id) ?? -1;
+              return (
+                <>
+                  {/* A card draws the pointer under its name; a dot has none, so it stands under the dot. */}
+                  {b.shape === 'dot' && (
+                    <span {...stylex.props(s.at(b.x - 6, b.y + 14))}>
+                      <MapPointer role={view.roles.find((r) => r.id === role)?.title} />
+                    </span>
+                  )}
+                  <div role="group" aria-label={`Ways out of ${title}`} data-fork={walkAt} {...stylex.props(s.at(at.x, at.y), s.fork(Math.max(1, 1 / t.scale)))}>
+                    <Text variant="label" as="span">
+                      {ways.length > 1
+                        ? `What happens at ${title}?`
+                        : walkAt === flow?.steps[flow.steps.length - 1]
+                          ? `The flow ends here${ways.length ? '. Then:' : ''}`
+                          : ways.length
+                            ? 'Next'
+                            : 'No way on from here in the map'}
+                    </Text>
+                    {ways.map((w) => (
+                      <button
+                        key={`${w.to}:${w.arcs.join(',')}`}
+                        type="button"
+                        disabled={w.locked}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          walkTo(w);
+                        }}
+                        {...stylex.props(s.forkWay, shared.focusRing, w.flow && s.forkWayFlow, w.error && s.forkWayError, w.locked && s.forkWayLocked)}
+                      >
+                        <span>
+                          {w.name === nodeTitle(w.to) || w.gap ? '' : `${w.name} → `}
+                          {nodeTitle(w.to)}
+                        </span>
+                        <span {...stylex.props(s.forkTag)}>
+                          {w.locked
+                            ? 'locked'
+                            : w.gap
+                              ? 'the flow · no arc'
+                              : w.flow
+                                ? 'the flow'
+                                : stepOfFlow(w.to) >= 0
+                                  ? `${stepOfFlow(w.to) > stepOfFlow(walkAt) ? 'skips' : 'back'} to step ${stepOfFlow(w.to) + 1}`
+                                  : w.error
+                                    ? 'error'
+                                    : 'off the flow'}
+                        </span>
+                      </button>
+                    ))}
+                    {!ways.length && (
+                      <Button size="sm" variant="ghost" onClick={walkStart}>
+                        Walk again
+                      </Button>
+                    )}
+                  </div>
+                </>
+              );
+            })()}
           {hiddenStubs.map((h) => (
             <Text key={`hidden:${h.id}`} variant="small" tone="faint" as="span" title={`${h.count} arcs hidden by the view or the layers`} xstyle={[s.at(h.at.x, h.at.y - 9), s.stubCount]}>
               +{h.count}
@@ -1174,6 +1310,39 @@ export function AppMap({
         </ReactFlow>
       </div>
 
+      {flow && (
+        <nav aria-label="Walk" {...stylex.props(s.trail, s.noSelect)}>
+          {!walk ? (
+            <Button size="sm" variant="secondary" onClick={walkStart}>
+              ▶ Walk this flow
+            </Button>
+          ) : (
+            <>
+              <Text variant="label" as="span">
+                Walk
+              </Text>
+              {walk.map((w, i) => (
+                <span key={`${w.id}-${i}`} {...stylex.props(s.crumb)}>
+                  {i > 0 && (
+                    <Text variant="small" tone="faint" as="span">
+                      ›
+                    </Text>
+                  )}
+                  <Button size="sm" variant={i === walk.length - 1 ? 'secondary' : 'ghost'} onClick={() => walkBack(i)}>
+                    {nodeTitle(w.id)}
+                  </Button>
+                </span>
+              ))}
+              <Button size="sm" variant="ghost" disabled={walk.length < 2} onClick={() => walkBack(walk.length - 2)}>
+                Back
+              </Button>
+              <Button size="sm" variant="ghost" onClick={() => setWalk(null)}>
+                Stop
+              </Button>
+            </>
+          )}
+        </nav>
+      )}
       {trail.length > 1 && !line && (
         <nav aria-label="Trail" {...stylex.props(s.trail, s.noSelect)}>
           <Text variant="label" as="span">

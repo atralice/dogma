@@ -166,7 +166,7 @@ Also in the lantern:
 
 - **Back arc**: removed for now.
 - **Trail**: the places that you selected. A step of the trail selects that place again.
-- **Pointer**: removed from the lantern and the whole map: a second mark next to the selection was hard to follow. The role is a choice in Layers, so each lock is open or closed for it. A pointer can come back in a flow, to walk it.
+- **Pointer**: removed from the lantern and the whole map: a second mark next to the selection was hard to follow. The role is a choice in Layers, so each lock is open or closed for it. In a flow, a walk has a pointer: it goes step by step, and where the road forks (the outcomes of an action, an error, a way off the flow) the map asks which way. A way off the flow shows as a detour under the line.
 - **Search** finds places, flows and doors by name.
 
 ## The technical layer

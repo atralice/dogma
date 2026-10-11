@@ -198,6 +198,89 @@ export function flowLayout(view: AppMapView, flowId: string): { boxes: Record<st
   return { boxes, width: x + CARD_W + PAD, height: y + CARD_H + LABEL_H + PAD + 60 };
 }
 
+/** A way out of a place, for a walk: the arcs it takes (through an action to one of its outcomes) and where it lands. */
+export interface WalkWay {
+  arcs: string[];
+  to: string;
+  name: string;
+  /** The way of the flow: to its next step. */
+  flow: boolean;
+  /** The flow goes on there, but the map has no arc for it. */
+  gap: boolean;
+  error: boolean;
+  locked: boolean;
+}
+
+/**
+ * The ways out of a place on a walk of a flow, the way of the flow first. An arc into an action is a way to each of
+ * its outcomes. A side effect, a menu arc and a door move no one, so they are not ways. A step of the flow with no arc
+ * to the next step still has the way of the flow, as a gap.
+ */
+export function walkWays(view: AppMapView, flow: FlowLineView, at: string, role: string): WalkWay[] {
+  const nodes = new Map(view.nodes.map(n => [n.id, n]));
+  const moves = (from: string) => view.arcs.filter(a => a.from === from && a.kind === 'move' && !a.menu && nodes.has(a.to));
+  const shut = (a: AppMapGraphArc) => a.lock.length > 0 && !a.lock.includes(role);
+  const ways: WalkWay[] = [];
+  for (const a of moves(at)) {
+    const n = nodes.get(a.to)!;
+    const outs = n.kind === 'action' ? moves(n.id) : [];
+    if (!outs.length) {
+      ways.push({ arcs: [a.id], to: a.to, name: a.name ?? n.title, flow: false, gap: false, error: a.error, locked: shut(a) });
+      continue;
+    }
+    for (const b of outs) ways.push({ arcs: [a.id, b.id], to: b.to, name: a.name ?? n.title, flow: false, gap: false, error: b.error, locked: shut(a) || shut(b) });
+  }
+  const i = flow.steps.indexOf(at);
+  const next = i >= 0 ? flow.steps[i + 1] : undefined;
+  if (next !== undefined) {
+    const own = ways.find(w => w.to === next);
+    if (own) own.flow = true;
+    else {
+      const seg = flow.segments.find(sg => sg.from === at && sg.to === next);
+      ways.push({ arcs: seg?.arcs ?? [], to: next, name: 'Next step', flow: true, gap: !seg?.arcs, error: false, locked: false });
+    }
+  }
+  return ways.sort((p, q) => Number(q.flow) - Number(p.flow) || Number(p.error) - Number(q.error));
+}
+
+/**
+ * A flow with a walk on it: a place that the walk goes to off the flow is a detour, in a row under the line, under the
+ * place it came from (one column on when it comes from a detour). An action that a way goes through sits between its
+ * two places. The line itself does not move.
+ */
+export function walkLayout(
+  view: AppMapView,
+  line: { boxes: Record<string, Box>; width: number; height: number },
+  walk: ReadonlyArray<{ id: string; arcs: string[] }>,
+): { boxes: Record<string, Box>; width: number; height: number } {
+  const boxes = { ...line.boxes };
+  const top = Math.min(...Object.values(line.boxes).filter(b => b.shape === 'card').map(b => b.y));
+  const row = top + CARD_H + LABEL_H + 120;
+  const left = (b: Box) => (b.shape === 'dot' ? b.x - CARD_W / 2 : b.x);
+  const free = (x: number) => !Object.values(boxes).some(b => b.shape === 'card' && b.y === row && Math.abs(b.x - x) < CARD_W + 40);
+  let [width, height] = [line.width, line.height];
+  for (const [i, w] of walk.entries()) {
+    if (i === 0) continue;
+    const from = boxes[walk[i - 1].id];
+    if (!(w.id in boxes) && from) {
+      let x = left(from) + (from.y === row ? COL : 0);
+      while (!free(x)) x += COL;
+      const kind = view.nodes.find(n => n.id === w.id)?.kind;
+      boxes[w.id] = kind === 'action' ? { x: x + CARD_W / 2, y: row + CARD_H / 2, w: 0, h: 0, shape: 'dot' } : { x, y: row, w: CARD_W, h: CARD_H, shape: 'card' };
+      width = Math.max(width, x + CARD_W + PAD);
+      height = Math.max(height, row + CARD_H + LABEL_H + PAD);
+    }
+    // An action on the way, between the two places.
+    const to = boxes[w.id];
+    const act = w.arcs.length > 1 ? view.arcs.find(a => a.id === w.arcs[0])?.to : undefined;
+    if (act && !(act in boxes) && from && to) {
+      const [ax, bx] = [from.shape === 'dot' ? from.x : from.x + from.w, to.shape === 'dot' ? to.x : to.x];
+      boxes[act] = { x: (ax + bx) / 2, y: (from.y + from.h / 2 + to.y + to.h / 2) / 2, w: 0, h: 0, shape: 'dot' };
+    }
+  }
+  return { boxes, width, height };
+}
+
 /** The layers show or hide one kind of thing, whatever the view (brief, Navigation). The technical layer comes with the details. */
 export interface MapLayers {
   errors: boolean;

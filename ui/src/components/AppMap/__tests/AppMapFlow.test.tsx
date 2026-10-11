@@ -1,7 +1,7 @@
 import { render } from '@testing-library/react';
 import { AppMap } from '../AppMap.js';
 import { layoutAppMap } from '../layout.js';
-import { CARD_W, COL, DEFAULT_MAP_LAYERS, PAD, drawnArcs, flowLayout, lanternLight, openAction, openStack, type AppMapGraphArc, type AppMapGraphNode } from '../model.js';
+import { CARD_W, COL, DEFAULT_MAP_LAYERS, PAD, drawnArcs, flowLayout, lanternLight, openAction, openStack, walkWays, type AppMapGraphArc, type AppMapGraphNode } from '../model.js';
 
 const node = (id: string, extra: Partial<AppMapGraphNode> = {}): AppMapGraphNode => ({
   id, kind: 'screen', title: id, states: [], roles: [], error: false, main: false, entry: [], modules: [], surface: 'web', ...extra,
@@ -130,5 +130,32 @@ describe('AppMap in a flow', () => {
     const onError = drawnArcs(view, DEFAULT_MAP_LAYERS, new Set(), { s: 's.err' });
     // The screen's own arcs stay, so the card stays joined to the map; the state adds its own.
     expect(onError.map(a => a.id).sort()).toEqual(['a>0', 's.err>0', 's>0']);
+  });
+});
+
+describe('walkWays', () => {
+  it('fans out through an action to its outcomes, keeps the way of the flow first, and leaves out side effects and menus', () => {
+    const a = (id: string, from: string, to: string, more: Partial<AppMapGraphArc> = {}): AppMapGraphArc => ({ ...arc(from, to), id, ...more });
+    const view = {
+      nodes: [node('sign-up'), node('create', { kind: 'action', surface: undefined }), node('check'), node('in-use'), node('mail'), node('home'), node('billing')],
+      arcs: [
+        a('1', 'sign-up', 'create'),
+        a('2', 'create', 'in-use', { error: true }),
+        a('3', 'create', 'check'),
+        a('4', 'create', 'mail', { kind: 'side-effect' }),
+        a('5', 'sign-up', 'home', { menu: true }),
+        a('6', 'sign-up', 'billing', { lock: ['owner'] }),
+      ],
+    } as unknown as Parameters<typeof walkWays>[0];
+    const flow = { id: 'f', title: 'F', steps: ['sign-up', 'check', 'mail'], segments: [{ from: 'sign-up', to: 'check', arcs: ['1', '3'] }, { from: 'check', to: 'mail', arcs: null }] };
+    const ways = walkWays(view, flow, 'sign-up', 'member');
+    expect(ways.map(w => [w.to, w.arcs.join(','), w.flow, w.locked])).toEqual([
+      ['check', '1,3', true, false],
+      ['billing', '6', false, true],
+      ['in-use', '1,2', false, false],
+    ]);
+    // No arc to the next step: the flow goes on as a gap.
+    expect(walkWays(view, flow, 'check', 'member')).toMatchObject([{ to: 'mail', flow: true, gap: true, arcs: [] }]);
+    expect(walkWays(view, flow, 'mail', 'member')).toEqual([]);
   });
 });

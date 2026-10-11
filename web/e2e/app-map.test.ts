@@ -67,6 +67,26 @@ test('Map: the view selector lists the lantern, the whole map and every flow; a 
   assert.ok(await lit('tickets') && (await lit('sign-in')), 'the whole map is lit');
 });
 
+test('Map: a walk of a flow: the pointer starts at the first step, a fork asks which way, and Back and Stop undo', async () => {
+  await open('map/?view=flow:onboarding');
+  assert.equal(await page.locator('[data-pointer]').count(), 0, 'no pointer until you walk');
+  await page.getByRole('button', { name: '▶ Walk this flow' }).click();
+  const at = () => page.locator('[data-fork]').getAttribute('data-fork');
+  assert.equal(await page.locator('[data-pointer]').count(), 1);
+  assert.equal(await at(), 'onboard', 'the pointer is on the first step');
+  const fork = page.getByRole('group', { name: 'Ways out of Onboard a repo' });
+  assert.match(await fork.innerText(), /What happens at Onboard a repo\?/i);
+  assert.match(await fork.getByRole('button').first().innerText(), /map validate[\s\S]*the flow/i, 'the way of the flow first');
+  await shot('app-map-11-walk');
+  await fork.getByRole('button').first().click();
+  assert.equal(await at(), 'cli-validate', 'the pointer walks the way');
+  const bar = page.getByRole('navigation', { name: 'Walk' });
+  await bar.getByRole('button', { name: 'Back' }).click();
+  assert.equal(await at(), 'onboard', 'Back goes to the step before');
+  await bar.getByRole('button', { name: 'Stop' }).click();
+  assert.equal(await page.locator('[data-pointer]').count(), 0, 'Stop ends the walk');
+});
+
 test('Map: the error layer hides the places that show a failure', async () => {
   await open('map/?node=repositories');
   assert.equal(await node('handoff-failed').count(), 1);
