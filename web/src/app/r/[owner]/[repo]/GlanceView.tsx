@@ -81,6 +81,78 @@ const TOTALS: Array<[keyof GlanceTotals, string]> = [
   ['decisions', 'Decisions'],
 ];
 
+type GlancePart = GlanceViewType['surfaces'][number];
+
+function CardGrid({ children }: { children: React.ReactNode }) {
+  return <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(350px, 1fr))', gap: '16px' }}>{children}</div>;
+}
+
+/** Feature links, each with its critical mark. */
+function FeatureLinks({ basePath, features }: { basePath: string; features: GlancePart['features'] }) {
+  return (
+    <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+      {features.map((feature) => (
+        <Link
+          key={feature.id}
+          href={`${basePath}/f/${feature.id}`}
+          style={{
+            display: 'flex',
+            alignItems: 'center',
+            gap: '8px',
+            textDecoration: 'none',
+            color: 'inherit',
+          }}
+        >
+          <Text variant="small" style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
+            {feature.title}
+          </Text>
+          {feature.critical && <CriticalMark hideLabel />}
+        </Link>
+      ))}
+    </div>
+  );
+}
+
+/** A flow or a surface: its title, what it is, and its first three features. */
+function PartCard({ href, basePath, part }: { href: string; basePath: string; part: GlancePart }) {
+  return (
+    <Panel style={{ height: '100%' }}>
+      <PanelHeader
+        title={
+          <Link href={href} style={{ textDecoration: 'none', color: 'inherit' }}>
+            {part.title}
+          </Link>
+        }
+        meta={
+          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
+            {part.critical && <CriticalMark hideLabel />}
+            {`${part.features.length} feature${part.features.length === 1 ? '' : 's'}`}
+          </span>
+        }
+      />
+      <PanelBody>
+        <Text as="p" tone="muted" variant="small" style={{ marginBottom: '16px' }}>
+          {part.what}
+        </Text>
+        {part.features.length === 0 ? (
+          <Text as="p" tone="faint" variant="small">
+            No features mapped yet.
+          </Text>
+        ) : (
+          <>
+            <FeatureLinks basePath={basePath} features={part.features.slice(0, 3)} />
+            {part.features.length > 3 && (
+              <Text as="p" variant="small" tone="faint" style={{ marginTop: '4px' }}>
+                +{part.features.length - 3} more
+              </Text>
+            )}
+          </>
+        )}
+      </PanelBody>
+    </Panel>
+  );
+}
+
 export default function GlanceView({ owner, repo, glance, history, activity, waiting, dashboard, answer }: Props) {
   const basePath = `/r/${owner}/${repo}`;
 
@@ -134,6 +206,20 @@ export default function GlanceView({ owner, repo, glance, history, activity, wai
         </Disclosure>
       )}
 
+      {/* Flows first: what users can do (D-145-4). Surfaces and their features are one step deeper. */}
+      {glance.flows.length > 0 && (
+        <section id="flows" aria-labelledby="flows-title" style={{ marginBottom: '40px' }}>
+          <Text as="h2" id="flows-title" variant="heading" style={{ marginBottom: '16px' }}>
+            Flows
+          </Text>
+          <CardGrid>
+            {glance.flows.map((flow) => (
+              <PartCard key={flow.id} href={`${basePath}/fl/${flow.id}`} basePath={basePath} part={flow} />
+            ))}
+          </CardGrid>
+        </section>
+      )}
+
       {/* Surface grid */}
       <section id="surfaces" aria-labelledby="surfaces-title">
         <Text as="h2" id="surfaces-title" variant="heading" style={{ marginBottom: '16px' }}>
@@ -146,63 +232,27 @@ export default function GlanceView({ owner, repo, glance, history, activity, wai
             </PanelBody>
           </Panel>
         ) : (
-          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(350px, 1fr))', gap: '16px' }}>
+          <CardGrid>
             {glance.surfaces.map((surface) => (
-              <Panel key={surface.id} style={{ height: '100%' }}>
-                <PanelHeader 
-                  title={
-                    <Link href={`${basePath}/s/${surface.id}`} style={{ textDecoration: 'none', color: 'inherit' }}>
-                      {surface.title}
-                    </Link>
-                  }
-                  meta={
-                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
-                      {surface.critical && <CriticalMark hideLabel />}
-                      {`${surface.features.length} feature${surface.features.length === 1 ? '' : 's'}`}
-                    </span>
-                  }
-                />
-                <PanelBody>
-                  <Text as="p" tone="muted" variant="small" style={{ marginBottom: '16px' }}>
-                    {surface.what}
-                  </Text>
-                  {surface.features.length === 0 ? (
-                    <Text as="p" tone="faint" variant="small">
-                      No features mapped yet.
-                    </Text>
-                  ) : (
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                      {surface.features.slice(0, 3).map((feature) => (
-                        <Link
-                          key={feature.id}
-                          href={`${basePath}/f/${feature.id}`}
-                          style={{
-                            display: 'flex',
-                            alignItems: 'center',
-                            gap: '8px',
-                            textDecoration: 'none',
-                            color: 'inherit',
-                          }}
-                        >
-                          <Text variant="small" style={{ flex: 1, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-                            {feature.title}
-                          </Text>
-                          {feature.critical && <CriticalMark hideLabel />}
-                        </Link>
-                      ))}
-                      {surface.features.length > 3 && (
-                        <Text variant="small" tone="faint">
-                          +{surface.features.length - 3} more
-                        </Text>
-                      )}
-                    </div>
-                  )}
-                </PanelBody>
-              </Panel>
+              <PartCard key={surface.id} href={`${basePath}/s/${surface.id}`} basePath={basePath} part={surface} />
             ))}
-          </div>
+          </CardGrid>
         )}
       </section>
+
+      {/* Internal features: not a step of any flow (D-145-4). */}
+      {glance.internal.length > 0 && (
+        <section id="behind-the-scenes" aria-labelledby="behind-the-scenes-title" style={{ marginTop: '40px' }}>
+          <Text as="h2" id="behind-the-scenes-title" variant="heading" style={{ marginBottom: '16px' }}>
+            Behind the scenes
+          </Text>
+          <Panel>
+            <PanelBody>
+              <FeatureLinks basePath={basePath} features={glance.internal} />
+            </PanelBody>
+          </Panel>
+        </section>
+      )}
 
       {/* Pulse: the numbers, below the main content, since they mean little on their own. */}
       <section id="pulse" aria-labelledby="pulse-title" style={{ marginTop: '40px' }}>

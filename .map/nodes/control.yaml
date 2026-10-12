@@ -28,4 +28,4 @@ states:
   - id: changes
     title: Changes
     arcs:
-      - { name: Open in Claude Code, to: claude-code, control: cta }
+      - { name: Open in Claude Code, to: changes-prompt, control: cta }

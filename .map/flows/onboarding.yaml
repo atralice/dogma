@@ -8,6 +8,8 @@ steps:
   - node: cli-agents
   - node: control-hook
     optional: true
+  - node: cli-doctor
+    optional: true
   - node: sign-in
   - node: product
 owners: [antonio]

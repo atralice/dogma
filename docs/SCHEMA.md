@@ -77,6 +77,7 @@ Owners are people, not GitHub handles, and never come from CODEOWNERS.
 | `audiences` | no | Audience ids. Without it, the feature uses its surface's. |
 | `owners` | no | Person ids. |
 | `deprecated` | no | `true` for a feature that is being removed. |
+| `internal` | no | `true` for a feature that is not a step of a user flow, such as a database or a local preview (D-145-4). The repo home lists it under "Behind the scenes". |
 
 ## Flow
 
@@ -104,7 +105,7 @@ steps:
 tests: [e2e/onboarding.spec.ts]
 ```
 
-Flows are part of the core schema (D-30). `loadMap` loads them like the other kinds, and `map validate` checks them: the required fields, the id and the file name, each step names a node, the test files exist, the owners, credentials, and STE. A node listed twice in one flow is a warning. A feature is a step of a flow when a node that names it (`feature:` on the node) is a step: packs, control, coverage and decision scopes read the features of a flow through its nodes.
+Flows are part of the core schema (D-30). `loadMap` loads them like the other kinds, and `map validate` checks them: the required fields, the id and the file name, each step names a node, the test files exist, the owners, credentials, and STE. A node listed twice in one flow is a warning. When the map has a flow that is not deprecated, each present feature must be a step of a flow (through one of its nodes) or have `internal: true`; otherwise it is an error (D-145-4, D-148-1). A map with no flows has no such check. A feature is a step of a flow when a node that names it (`feature:` on the node) is a step: packs, control, coverage and decision scopes read the features of a flow through its nodes.
 
 - `map pack flow:<id>` (or a bare id that is not a feature, surface or module) prints the flow: its steps in order, the owners, control, e2e tests and decisions. A feature pack lists the flows of the feature, with its step.
 - `map pack` with no target lists the present flows and their steps.
@@ -315,7 +316,7 @@ requirements:
 
 `map validate` reports errors (exit 1) and warnings (exit 0):
 
-- **Errors:** missing required fields, wrong enum values, unknown references (surface, module, flow step, person, scope, subject, tool), duplicate ids, an id that does not match its file name, malformed YAML, drift (an `entry` that does not exist, or a module glob that matches no file), invalid control records, and **any value in any map file that looks like a credential** (known token prefixes, private keys, JWTs, URLs with passwords, `password: …` assignments, long random-looking strings).
+- **Errors:** missing required fields, wrong enum values, unknown references (surface, module, flow step, person, scope, subject, tool), duplicate ids, an id that does not match its file name, malformed YAML, drift (an `entry` that does not exist, or a module glob that matches no file), a feature that is in no flow and is not internal (when the map has flows), invalid control records, and **any value in any map file that looks like a credential** (known token prefixes, private keys, JWTs, URLs with passwords, `password: …` assignments, long random-looking strings).
 - **Warnings:** unknown fields (with a hint for v3 fields such as `status` and `kind`), a surface with no `reach`, a description longer than 160 characters, no control recorded yet, a critical area with no owner, a critical area with no e2e tests, and STE sentence length (more than 25 words).
 
 Pointer and drift checks need the repo's file list. The CLI reads it with `git ls-files`, or walks the disk outside git. The web app has no file list and skips these checks.

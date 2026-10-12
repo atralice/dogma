@@ -1,0 +1,9 @@
+id: dashboard-prompt
+kind: action
+title: Send to your agent
+what: Gives the prompt of an item in Needs you, such as the after-review prompt, to an agent.
+entry: ["web/src/app/r/[owner]/[repo]/Dashboard.tsx"]
+feature: developer-dashboard
+modules: [web-product]
+arcs:
+  - { to: claude-code }

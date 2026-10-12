@@ -1,0 +1,9 @@
+id: changes-prompt
+kind: action
+title: Make the changes prompt
+what: Puts the edits from the page in one prompt for an agent.
+entry: [web/src/lib/map-edits.ts]
+feature: edit-as-prompt
+modules: [web-map-pages]
+arcs:
+  - { to: claude-code }

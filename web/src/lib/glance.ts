@@ -18,19 +18,32 @@ export interface GlanceView {
     decisions: number;
     deprecatedHidden: number;
   };
+  /** Present flows, by title: what users can do. Each lists its features in step order. */
+  flows: Array<{
+    id: string;
+    title: string;
+    what: string;
+    /** The strictest mark of its steps (D-37). */
+    critical: boolean;
+    features: GlanceFeature[];
+  }>;
   surfaces: Array<{
     id: string;
     title: string;
     what: string;
     critical: boolean;
-    features: Array<{
-      id: string;
-      title: string;
-      what: string;
-      critical: boolean;
-    }>;
+    features: GlanceFeature[];
   }>;
+  /** Present features with `internal: true`, by title: "Behind the scenes" (D-145-4). */
+  internal: GlanceFeature[];
   warnings: string[];
+}
+
+interface GlanceFeature {
+  id: string;
+  title: string;
+  what: string;
+  critical: boolean;
 }
 
 /** Whether a part or module is critical, and what an agent must do before changing it. */
@@ -272,6 +285,13 @@ export function buildGlance(map: AppMap, warnings: string[]): GlanceView {
     // Most features first, then by title.
     .sort((a, b) => b.features.length - a.features.length || byTitle(a, b));
 
+  const byId = new Map(surfaces.flatMap(s => s.features).map(f => [f.id, f]));
+  const flows = flowsOf(map).map(flow => {
+    const steps = flowFeatures(map, flow).flatMap(s => byId.get(s.feature.id) ?? []);
+    return { id: flow.id, title: flow.title, what: flow.what, critical: steps.some(f => f.critical), features: steps };
+  });
+  const internal = features.filter(f => f.feature.internal === true).flatMap(f => byId.get(f.feature.id) ?? []).sort(byTitle);
+
   return {
     name: map.config.name,
     description: map.config.description,
@@ -283,7 +303,9 @@ export function buildGlance(map: AppMap, warnings: string[]): GlanceView {
       decisions: idx.decisionCount,
       deprecatedHidden: map.features.length - features.length,
     },
+    flows,
     surfaces,
+    internal,
     warnings,
   };
 }

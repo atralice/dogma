@@ -8,3 +8,4 @@ entry:
   - 'ui/gallery/appMapParts.tsx'
 modules: [ui-gallery]
 owners: [antonio]
+internal: true

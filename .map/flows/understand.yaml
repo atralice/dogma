@@ -1,0 +1,19 @@
+id: understand
+title: Understand the product
+what: A person finds what the app does, how it is built and how the work goes. Then they ask an agent about a feature.
+reach: Sign in, then select a repository.
+steps:
+  - node: product
+  - node: map
+  - node: implementation
+  - node: flow-page
+    optional: true
+  - node: role
+    optional: true
+  - node: measure
+    optional: true
+  - node: feature
+  - node: pack-feature
+    optional: true
+  - node: feature-prompt
+owners: [antonio]

@@ -75,6 +75,8 @@ export interface Feature {
   audiences?: string[];
   owners?: string[];
   deprecated?: boolean;
+  /** `true` for a feature that is not a step of a user flow, such as a database (D-145-4). */
+  internal?: boolean;
 }
 
 /** An area of the code. */
