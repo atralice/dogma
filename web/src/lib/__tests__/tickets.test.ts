@@ -74,19 +74,16 @@ test('tickets - one ticket gets one branch and "Closes #n"; no involved block un
   assert.ok(!involved.includes('For the other tickets'));
 });
 
-test('tickets - several tickets stack in the given order, each pull request on the one before; involved names only important ones', () => {
+test('tickets - several tickets are one batch: one branch, one pull request, commits grouped by ticket (D-145-1); involved names only important ones', () => {
   const picked = [pick(ticket(7, 'Read Linear tickets')), pick(ticket(3, 'Read Jira tickets'), true)];
   const prompt = buildTicketPrompt('atralice/appmap', picked, DEFAULT_PROMPTS);
-  assert.ok(prompt.startsWith('Complete these 2 tickets in atralice/appmap as one stack of pull requests.'));
+  assert.ok(prompt.startsWith('Complete these 2 tickets in atralice/appmap on one branch, with one pull request.'));
   assert.ok(prompt.indexOf('Title: Read Linear tickets') < prompt.indexOf('Title: Read Jira tickets'));
   assert.ok(prompt.indexOf('1. #7:') < prompt.indexOf('2. #3:'));
-  // Stacked: each pull request targets the branch before it, and no combined branch adds a pull request to close.
-  assert.ok(prompt.includes('Each next pull request targets the branch before it (`gh pr create --base <that branch>`)'));
-  assert.ok(prompt.includes('Do not make a branch or pull request that combines the tickets'));
-  assert.ok(!prompt.includes('feature/tickets-'));
-  // After a squash merge, merge the default branch in: a rebase drops the conflict fixes and needs the deleted base branch.
-  assert.ok(prompt.includes('then merge `origin/<default branch>` into this branch'));
-  assert.ok(!prompt.includes('rebase --onto'));
+  assert.ok(prompt.includes('Group the commits by ticket: each commit message starts with its ticket number'));
+  assert.ok(prompt.includes('Open one pull request for all the tickets. Its description has one section for each ticket, with what changed for it, and one "Closes #N" line for each ticket.'));
+  // The stacked template is gone (D-145-1).
+  assert.ok(!/stack|--base <that branch>/i.test(prompt));
   assert.ok(prompt.includes('The developer wants to be involved in #3. For these tickets, rules 1, 2 and 4 change:'));
   assert.ok(prompt.includes('For the other tickets, do not wait.'));
 });

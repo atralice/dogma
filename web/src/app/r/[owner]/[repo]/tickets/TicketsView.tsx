@@ -123,7 +123,7 @@ export default function TicketsView({ owner, repo, tickets, contexts, pulls, tem
     order.splice(to, 0, ...order.splice(from, 1));
     update({ ...pick, order });
   };
-  // Drag and drop sets the merge order; the drag handle also takes the arrow keys.
+  // Drag and drop sets the order of the work; the drag handle also takes the arrow keys.
   const [drag, setDrag] = useState<{ from: number; over: number } | null>(null);
   const markImportant = (n: number, on: boolean) =>
     update({ ...pick, important: on ? [...pick.important, n] : pick.important.filter((x) => x !== n) });
@@ -218,7 +218,7 @@ export default function TicketsView({ owner, repo, tickets, contexts, pulls, tem
                           </div>
                         )}
                       </div>
-                      {pos >= 0 && <span style={lineBox}><Text variant="data" tone="accent" aria-label={`Merge order ${pos + 1}`}>{pos + 1}</Text></span>}
+                      {pos >= 0 && <span style={lineBox}><Text variant="data" tone="accent" aria-label={`Order ${pos + 1}`}>{pos + 1}</Text></span>}
                       {pull && (
                         <a href={pull.url} target="_blank" rel="noreferrer" style={{ ...lineBox, textDecoration: 'none' }}>
                           <Tag tone={pull.draft ? 'neutral' : 'pending'}>#{pull.number} {pull.draft ? 'draft' : 'open'}</Tag>
@@ -239,7 +239,7 @@ export default function TicketsView({ owner, repo, tickets, contexts, pulls, tem
                   actions={picked.length > 0 && <Button size="sm" variant="ghost" onClick={() => update({ order: [], important: [] })}>Clear</Button>}
                 />
                 {picked.length === 0 ? (
-                  <Text as="p" variant="small" tone="muted" style={{ padding: '16px' }}>Pick tickets. The order you pick is the merge order. Drag them to change it.</Text>
+                  <Text as="p" variant="small" tone="muted" style={{ padding: '16px' }}>Pick tickets. Several tickets go on one branch with one pull request, in the order you pick. Drag them to change it.</Text>
                 ) : (
                   <>
                     <ol style={{ listStyle: 'none', margin: 0, padding: '0 16px' }}>
@@ -277,7 +277,7 @@ export default function TicketsView({ owner, repo, tickets, contexts, pulls, tem
                             <button
                               type="button"
                               aria-label={`Move #${ticket.number}. Drag it, or use the up and down arrow keys.`}
-                              title="Drag to change the merge order"
+                              title="Drag to change the order"
                               onKeyDown={(e) => {
                                 const to = e.key === 'ArrowUp' ? i - 1 : e.key === 'ArrowDown' ? i + 1 : i;
                                 if (to === i) return;

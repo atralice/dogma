@@ -36,7 +36,7 @@ export interface TicketContext {
   decisions: Record<string, string>;
 }
 
-/** A ticket the developer picked, in merge order. `important`: the developer wants to be involved. */
+/** A ticket the developer picked, in the order of the work. `important`: the developer wants to be involved. */
 export interface PickedTicket {
   ticket: Ticket;
   context: TicketContext;
