@@ -1,4 +1,4 @@
-import { SUMMARY_END, SUMMARY_START, personByGithub, subjectTitle, type AppMap } from '@appmap/core';
+import { SUMMARY_END, SUMMARY_START, personByGithub, personName, subjectTitle, type AppMap } from '@appmap/core';
 import type { ChangeRef } from './db/sync';
 import type { BranchDecisions } from './branch-inbox';
 import type { DecisionView } from './glance';
@@ -26,6 +26,9 @@ export function extractSummary(body: string | null | undefined): string | null {
 export interface ChangeText {
   title: string;
   body?: string | null;
+  /** A pull request: who merged it, and the uids of the decision files it changed (#134). */
+  mergedBy?: string | null;
+  decisions?: string[];
 }
 
 export interface ChangeItem {
@@ -42,6 +45,10 @@ export interface ChangeItem {
   message?: string;
   /** Who approved the pull request on GitHub: names from the map, else GitHub logins. */
   approvedBy: string[];
+  /** The stakeholder answered decisions of this pull request (D-96-2): her name and her last answer (#134). */
+  stakeholder?: { name: string; at: string };
+  /** Who merged the pull request, when no one else approved it. */
+  mergedBy?: string;
   /** The parts that the change touched, by title. */
   parts: string[];
 }
@@ -62,6 +69,16 @@ export interface WhatChanged {
   count: number;
 }
 
+/**
+ * The stakeholder approves by answering her decisions on the branch (D-96-2). Answers are never edited, so the
+ * decision files of the map now have the answers that they had at the merge.
+ */
+function stakeholderAnswer(map: AppMap, uids: readonly string[]): Pick<ChangeItem, 'stakeholder'> | undefined {
+  const her = map.control.stakeholder;
+  const at = map.decisions.flatMap(({ data: d }) => (her && uids.includes(d.uid) && d.answer?.by === her ? [String(d.answer.at)] : [])).sort().pop();
+  return at ? { stakeholder: { name: personName(map, her), at } } : undefined;
+}
+
 /** Changes since a time, grouped by the features they touched. A change in several features shows in each. */
 export function buildWhatChanged(map: AppMap, changes: readonly ChangeRef[], texts: Readonly<Record<string, ChangeText>>, fullName: string, since: Date, lastVisit: boolean): WhatChanged {
   const groups = new Map<string, ChangeGroup>();
@@ -78,6 +95,8 @@ export function buildWhatChanged(map: AppMap, changes: readonly ChangeRef[], tex
       summary: c.kind === 'pr' ? extractSummary(text?.body) : null,
       ...(c.kind === 'commit' && text?.body ? { message: text.body } : {}),
       approvedBy: (c.approvers ?? []).map((login) => personByGithub(map, login)?.name ?? login),
+      ...(text?.mergedBy && { mergedBy: personByGithub(map, text.mergedBy)?.name ?? text.mergedBy }),
+      ...(stakeholderAnswer(map, text?.decisions ?? []) ?? {}),
       parts: [],
     };
     const features = c.subjects.filter((s) => s.startsWith('feature:') && map.features.some((f) => `feature:${f.data.id}` === s));
@@ -152,7 +171,7 @@ export function buildNeedsYou(
 /** One GraphQL query for the text of each change: titles and descriptions of pull requests, messages of commits. */
 export function changeTextQuery(changes: readonly ChangeRef[]): string {
   const fields = changes.map((c, i) =>
-    c.kind === 'pr' ? `c${i}: pullRequest(number: ${Number(c.ref)}) { title body }` : `c${i}: object(oid: "${c.ref.replace(/[^0-9a-f]/gi, '')}") { ... on Commit { messageHeadline message } }`,
+    c.kind === 'pr' ? `c${i}: pullRequest(number: ${Number(c.ref)}) { title body mergedBy { login } files(first: 100) { nodes { path } } }` : `c${i}: object(oid: "${c.ref.replace(/[^0-9a-f]/gi, '')}") { ... on Commit { messageHeadline message } }`,
   );
   return `query($owner: String!, $repo: String!) { repository(owner: $owner, name: $repo) { ${fields.join(' ')} } }`;
 }
@@ -163,7 +182,15 @@ export function parseChangeTexts(changes: readonly ChangeRef[], repository: Reco
   changes.forEach((c, i) => {
     const node = repository?.[`c${i}`];
     if (!node) return;
-    out[`${c.kind}:${c.ref}`] = c.kind === 'pr' ? { title: node.title, body: node.body } : { title: node.messageHeadline, body: node.message };
+    out[`${c.kind}:${c.ref}`] =
+      c.kind === 'pr'
+        ? {
+            title: node.title,
+            body: node.body,
+            mergedBy: node.mergedBy?.login ?? null,
+            decisions: (node.files?.nodes ?? []).flatMap((f: { path: string }) => f.path.match(/^\.map\/decisions\/([0-9a-f-]{36})\.ya?ml$/)?.[1] ?? []),
+          }
+        : { title: node.messageHeadline, body: node.message };
   });
   return out;
 }

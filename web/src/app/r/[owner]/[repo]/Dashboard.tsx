@@ -87,7 +87,16 @@ function NeedsYou({ owner, repo, view, answer, plain }: { owner: string; repo: s
 }
 
 function Change({ c, plain }: { c: ChangeItem; plain?: boolean }) {
-  const approved = c.approvedBy.length ? `approved by ${c.approvedBy.join(', ')}` : c.kind === 'pr' ? 'no approval recorded' : null;
+  // The stakeholder approves by answering her decisions (D-96-2); otherwise the developer who reviewed, or merged (#134).
+  const approved = c.stakeholder
+    ? `approved by ${c.stakeholder.name} on ${c.stakeholder.at}${c.approvedBy.length ? `, reviewed by ${c.approvedBy.join(', ')}` : ''}`
+    : c.approvedBy.length
+      ? `approved by ${c.approvedBy.join(', ')}`
+      : c.mergedBy
+        ? `merged by ${c.mergedBy}`
+        : c.kind === 'pr'
+          ? 'no approval recorded'
+          : null;
   return (
     <div style={{ ...rule, display: 'flex', flexDirection: 'column', gap: '4px', paddingBottom: '12px' }}>
       <div style={{ display: 'flex', gap: '8px', alignItems: 'baseline', flexWrap: 'wrap' }}>
