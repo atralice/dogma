@@ -5296,7 +5296,8 @@ var PROMPTS = {
   ticket: { required: ["ticket", "involved"], optional: ["repo", "number", "url", "context"] },
   tickets: { required: ["tickets", "involved"], optional: ["repo", "count", "context"] },
   involved: { required: [], optional: ["others"] },
-  "after-review": { required: ["answers"], optional: ["repo", "pr", "branch"] }
+  "after-review": { required: ["answers"], optional: ["repo", "pr", "branch"] },
+  grooming: { required: ["ticket"], optional: ["repo", "number", "url", "context"] }
 };
 var DEFAULT_PROMPTS = {
   ticket: `Complete ticket #{{number}} in {{repo}}. Do not stop until the "Done when" of the ticket is true and CI is green.
@@ -5353,6 +5354,26 @@ Rules for each ticket:
 3. Where an answer is not the suggested option, change the code to match the answer.
 4. Run \`map validate\` and \`map gate\`, and fix every error. The gate passes when each proposal has an answer.
 5. Commit and push. In the pull request description, list the answers that you recorded. Do not merge.
+`,
+  // Grooming (spec 5g): the agent proposes, the developer agrees, and the agent writes the result into the issue. The
+  // Tickets page reads the "## Map parts" section back (D-151-1).
+  grooming: `Groom ticket #{{number}} in {{repo}} before an agent builds it. Do not change code, and do not open a branch or a pull request.
+
+Ticket #{{number}}: {{url}}
+{{ticket}}
+
+{{context}}
+
+Steps:
+1. Read the ticket. Run \`map pack\`, then \`map pack <id>\` for each part that the ticket can touch: its flows, critical marks and decisions.
+2. Propose to the developer, in this session:
+   - Goal: what done looks like, in one sentence.
+   - Map parts: the flows, features and modules that the ticket touches, as \`flow:<id>\`, \`feature:<id>\` or \`module:<id>\`.
+   - Importance: whether the ticket needs the \`important\` label, and why. It needs it when it touches a critical part, or when it can break something that users depend on.
+   - Warnings: when the ticket is too big, propose two or three smaller tickets, each with its own goal. When it touches a critical part, say that the agent will record proposals there.
+3. Change the proposal until the developer agrees.
+4. Write the result into the issue body with \`gh issue edit {{number}} --body-file <file>\`. Keep the text that is there, and add or replace two sections: "## Goal" with the goal, and "## Map parts" with one id on each line. AppMap reads the map parts from that section.
+5. If the ticket needs it, run \`gh issue edit {{number}} --add-label important\`. Open new tickets for a split only when the developer asks.
 `
 };
 function promptProblems(name, text) {

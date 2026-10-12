@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { Button, Callout, Checkbox, CriticalMark, ModeSwitch, Panel, PanelHeader, Select, Tag, Text, TextInput } from '@appmap/ui';
-import { buildTicketPrompt, filterTickets, type PickedTicket, type Ticket, type TicketContext, type TicketFilter, type TicketPull, type TicketTemplates } from '@/lib/ticket-prompt';
+import { buildGroomPrompt, buildTicketPrompt, filterTickets, type PickedTicket, type Ticket, type TicketContext, type TicketFilter, type TicketPull, type TicketTemplates } from '@/lib/ticket-prompt';
 
 import { PromptActions } from '../PromptActions';
 
@@ -97,6 +97,8 @@ const labelStyle = (label: string) => {
   };
 };
 const STATUSES = ['all', 'to do', 'in progress'] as const;
+/** One picked ticket can be groomed before it is built (spec 5g). */
+const WORK = ['build', 'groom'] as const;
 const NO_FILTER: TicketFilter = { text: '', author: '', label: '', assignee: '', milestone: '', part: '', status: 'all' };
 
 const options = (any: string, values: Iterable<string>) => [{ value: '', label: any }, ...[...new Set(values)].sort().map((v) => ({ value: v, label: v }))];
@@ -130,9 +132,12 @@ export default function TicketsView({ owner, repo, tickets, contexts, pulls, tem
 
   const picked: PickedTicket[] = pick.order.flatMap((n) => {
     const ticket = byNumber.get(n);
-    return ticket ? [{ ticket, context: contexts[n] ?? { parts: [], decisions: {} }, important: pick.important.includes(n) }] : [];
+    // The tracker's `important` label marks a ticket too (spec 5b); grooming adds it.
+    return ticket ? [{ ticket, context: contexts[n] ?? { parts: [], decisions: {} }, important: pick.important.includes(n) || ticket.labels.includes('important') }] : [];
   });
-  const prompt = buildTicketPrompt(`${owner}/${repo}`, picked, templates);
+  const [work, setWork] = useState<(typeof WORK)[number]>('build');
+  const grooming = work === 'groom' && picked.length === 1;
+  const prompt = grooming ? buildGroomPrompt(`${owner}/${repo}`, picked[0], templates) : buildTicketPrompt(`${owner}/${repo}`, picked, templates);
   // Copying or opening the prompt picks the tickets: the start of each ticket clock.
   const recordPick = () => {
     void events?.pick(owner, repo, picked.map((p) => ({ number: p.ticket.number, important: p.important }))).catch(() => {});
@@ -296,7 +301,7 @@ export default function TicketsView({ owner, repo, tickets, contexts, pulls, tem
                             <Text variant="small" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={ticket.title}>
                               #{ticket.number} {ticket.title}
                             </Text>
-                            <Checkbox label="Important" title="Plan it with the agent first, and answer its critical calls yourself" checked={important} onChange={(e) => markImportant(ticket.number, e.target.checked)} />
+                            <Checkbox label="Important" title={ticket.labels.includes('important') ? 'The tracker labels this ticket important' : 'Plan it with the agent first, and answer its critical calls yourself'} checked={important} disabled={ticket.labels.includes('important')} onChange={(e) => markImportant(ticket.number, e.target.checked)} />
                           </div>
                           <div style={{ display: 'flex', gap: '2px', flexShrink: 0 }}>
                             <Button size="sm" variant="ghost" aria-label="Remove this ticket" onClick={() => toggle(ticket.number)}>✕</Button>
@@ -304,8 +309,15 @@ export default function TicketsView({ owner, repo, tickets, contexts, pulls, tem
                         </li>
                       ))}
                     </ol>
-                    <div style={{ padding: '16px', borderTop: divider }}>
-                      <PromptActions repo={`${owner}/${repo}`} prompt={prompt} ticket={picked.length === 1 ? picked[0].ticket.number : undefined} onUse={recordPick} />
+                    <div style={{ padding: '16px', borderTop: divider, display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                      {picked.length === 1 && (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                          <ModeSwitch aria-label="Work" modes={WORK} value={work} onChange={setWork} />
+                          {grooming && <Text variant="small" tone="muted">Your agent scopes the ticket with you and writes the goal and the map parts into the issue. Then build it.</Text>}
+                        </div>
+                      )}
+                      {/* Grooming is not the start of the work: it does not start the ticket clock. */}
+                      <PromptActions repo={`${owner}/${repo}`} prompt={prompt} ticket={picked.length === 1 && !grooming ? picked[0].ticket.number : undefined} onUse={grooming ? undefined : recordPick} />
                     </div>
                   </>
                 )}

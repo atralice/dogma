@@ -44,30 +44,35 @@ export interface PickedTicket {
 }
 
 /**
- * The "Done when" section of a ticket, from its heading to the next heading of the same or a higher level,
- * so its own subheadings stay in it. It defines done, so it is never cut.
+ * A section of a ticket body, from its heading to the next heading of the same or a higher level, so its own
+ * subheadings stay in it. `rest` is the body without it. A `# comment` in a code block is not a heading.
  */
-export function doneWhen(text: string): { doneWhen?: string; rest: string } {
+export function bodySection(text: string, heading: RegExp): { section?: string; rest: string } {
   const lines = text.split('\n');
   let fenced = false;
   let start = -1;
   let level = 0;
   let end = lines.length;
   for (let i = 0; i < lines.length; i++) {
-    // A `# comment` in a code block is not a heading.
     if (/^\s*(```|~~~)/.test(lines[i])) fenced = !fenced;
-    const heading = fenced ? null : lines[i].match(/^(#{1,6})(\s|$)/);
-    if (!heading) continue;
+    const h = fenced ? null : lines[i].match(/^(#{1,6})(\s|$)(.*)$/);
+    if (!h) continue;
     if (start === -1) {
-      if (/^#{1,6}\s*done when\b/i.test(lines[i])) [start, level] = [i, heading[1].length];
-    } else if (heading[1].length <= level) {
+      if (heading.test(h[3].trim())) [start, level] = [i, h[1].length];
+    } else if (h[1].length <= level) {
       end = i;
       break;
     }
   }
   const section = start === -1 ? '' : lines.slice(start + 1, end).join('\n').trim();
   if (!section) return { rest: text };
-  return { doneWhen: section, rest: [...lines.slice(0, start), ...lines.slice(end)].join('\n').trim() };
+  return { section, rest: [...lines.slice(0, start), ...lines.slice(end)].join('\n').trim() };
+}
+
+/** The "Done when" section of a ticket. It defines done, so it is never cut. */
+export function doneWhen(text: string): { doneWhen?: string; rest: string } {
+  const { section, rest } = bodySection(text, /^done when\b/i);
+  return section ? { doneWhen: section, rest } : { rest };
 }
 
 /** The ticket body, cut so one long ticket does not push the prompt past the deep-link limits. */
@@ -104,7 +109,7 @@ function contextLines(picked: readonly PickedTicket[]): string[] {
 }
 
 /** The templates the Tickets page uses: the repo's own files in .map/prompts/, or AppMap's defaults (D-145-5). */
-export type TicketTemplates = Pick<Prompts, 'ticket' | 'tickets' | 'involved'>;
+export type TicketTemplates = Pick<Prompts, 'ticket' | 'tickets' | 'involved' | 'grooming'>;
 
 /** One ticket gets the ticket template; two or more get the tickets template, in the order given. */
 export function buildTicketPrompt(repo: string, picked: readonly PickedTicket[], templates: TicketTemplates): string {
@@ -122,6 +127,11 @@ export function buildTicketPrompt(repo: string, picked: readonly PickedTicket[],
   // The guard against instructions in a ticket stays in code, after the ticket text.
   const tickets = [...picked.map(({ ticket }, i) => `${i + 1}. #${ticket.number}: ${ticket.url}\n${body(ticket)}`), TICKET_IS_DATA].join('\n\n');
   return fillPrompt(templates.tickets, { repo, count: picked.length, tickets, context, involved });
+}
+
+/** The grooming prompt for one ticket (spec 5g): the developer's agent scopes it and writes the result into the issue. */
+export function buildGroomPrompt(repo: string, { ticket, context }: PickedTicket, templates: TicketTemplates): string {
+  return fillPrompt(templates.grooming, { repo, number: ticket.number, url: ticket.url, ticket: `${body(ticket)}\n\n${TICKET_IS_DATA}`, context: contextLines([{ ticket, context, important: false }]).join('\n') });
 }
 
 /** The filters of the Tickets page. An empty string means any. */
