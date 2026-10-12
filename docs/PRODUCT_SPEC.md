@@ -45,11 +45,12 @@ Measured against section 1. Each line names its parts in the map, so the prune d
 - **Validate and doctor.** The map is checked on every PR, and the machine is checked once. Parts: map-validate, map-doctor.
 - **The plugin.** The hook and the MCP server. Optional, on top of the files. Parts: claude-plugin, mcp-server.
 - **Local preview**, internal, so agents can take the screenshots for proof. Parts: local-preview.
+- **UI gallery**, internal and deployed, to iterate on designs and the map examples. Its unused components stay for later use (Antonio, 2026-10-12). Parts: component-gallery.
 
 ### Registry: files, shown in the window. Free.
 
 - **Sources.** Every source an agent may connect to, by name: databases, analytics, feedback, deploys, review tools. Reach, read or write, who may use it, granted or missing. Env vars by name only. The validator rejects credentials. Today this is `tools.yaml`; it is renamed Sources in the window.
-- **Setup requirements.** What a working machine needs, with check and set-up prompts. Parts: control-page (the Setup panel).
+- **Setup requirements.** Every env variable and secret the app needs, by name, with where to get it, and what a working machine needs, with check and set-up prompts. The import of names from GitHub Actions and the drift list stay, so the list of what we need is complete (Antonio, 2026-10-12). Parts: control-page (the Setup panel).
 
 ### Window: hosted. Paid.
 
@@ -71,9 +72,7 @@ Everything not on the list above. As of 2026-10-12:
 - Pulse, trends and the activity calendar on the home page.
 - The Implementation lanes, the old map canvas and the map-graph code. One map only (section 3, item 4).
 - Module, surface and role pages. They become details on the map.
-- Imported secret names from GitHub Actions and env drift.
-- The UI components the window does not use.
-- The ui-gallery deployment and `docs/HANDOFF.md`. The four idea issues (#49, #107, #128, #141) were built and closed on 2026-10-12, so nothing to close.
+- `docs/HANDOFF.md`. The four idea issues (#49, #107, #128, #141) were built and closed on 2026-10-12, so nothing to close.
 - The E2E dashboard: the E2E tabs, the coverage count and the e2e-review flow (D-47). The `tests` fields in the map stay, so D-25 and D-26 stand.
 - The `map connect` companion: the pairing, Hand to an agent and the local checks (D-48). Open in Claude Code and Copy prompt stay.
 
