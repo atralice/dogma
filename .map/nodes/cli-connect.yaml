@@ -1,5 +1,0 @@
-id: cli-connect
-kind: action
-title: map connect
-feature: map-connect
-modules: [cli-connect]

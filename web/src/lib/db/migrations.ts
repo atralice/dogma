@@ -311,6 +311,13 @@ export const MIGRATIONS: readonly Migration[] = [
       ALTER TABLE appmap_usage.events ADD COLUMN IF NOT EXISTS split jsonb;
     `,
   },
+  {
+    id: '014_drop_local_checks',
+    sql: `
+      -- map connect left (D-48). Its check results have no reader.
+      DROP TABLE IF EXISTS appmap.local_checks;
+    `,
+  },
 ];
 
 // Any number that is the same in every process: two processes that migrate at once take turns.

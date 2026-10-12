@@ -321,7 +321,7 @@ export default function TicketsView({ owner, repo, tickets, contexts, pulls, tem
                         </div>
                       )}
                       {/* Grooming is not the start of the work: it does not start the ticket clock. */}
-                      <PromptActions repo={`${owner}/${repo}`} prompt={prompt} ticket={picked.length === 1 && !grooming ? picked[0].ticket.number : undefined} onUse={grooming ? undefined : recordPick} />
+                      <PromptActions repo={`${owner}/${repo}`} prompt={prompt} onUse={grooming ? undefined : recordPick} />
                     </div>
                   </>
                 )}

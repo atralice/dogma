@@ -2,12 +2,10 @@
 
 import { useState } from 'react';
 import Link from 'next/link';
-import { Callout, Panel, PanelBody, PanelHeader, Text, KeyValue, type KeyValueItem, CriticalMark, InlineCode, Button, Modal, CodeBlock, Tag, SubjectId, Breadcrumb, TextLink, OwnerList } from '@appmap/ui';
+import { Callout, Panel, PanelBody, PanelHeader, Text, KeyValue, type KeyValueItem, CriticalMark, InlineCode, Button, Modal, CodeBlock, Tag, SubjectId, Breadcrumb, OwnerList } from '@appmap/ui';
 import { DECISION_LEVELS, type FeatureView as FeatureViewType } from '@/lib/glance';
 import { packFeature } from '@/lib/actions';
 import { DecisionItem } from '../../DecisionItem';
-import { E2ETests } from '../../E2ETests';
-import { E2ETabs } from '../../E2ETabs';
 import { flowSteps, Tags } from '../../GroupView';
 import { FeatureActions } from './FeatureActions';
 import { FeatureChanges } from './FeatureChanges';
@@ -53,11 +51,7 @@ export default function FeatureView({ owner, repo, feature, appName, actor = nul
 
   const items: KeyValueItem[] = [
     { term: 'ID', value: <InlineCode>{`feature:${feature.id}`}</InlineCode> },
-    { term: 'Surface', value: (
-      <TextLink as={Link} href={`${basePath}/s/${feature.surfaceId}`}>
-        {feature.surfaceTitle}
-      </TextLink>
-    )},
+    { term: 'Surface', value: <Text>{feature.surfaceTitle}</Text> },
     { term: 'Description', value: feature.what || 'No description yet' },
     { term: 'Reach', value: feature.reach || <Text tone="muted">No reach recorded</Text> },
     {
@@ -75,10 +69,9 @@ export default function FeatureView({ owner, repo, feature, appName, actor = nul
         </>
       ),
     },
-    { term: 'Flows', value: <Tags basePath={basePath} route="fl" items={flowSteps(feature.groupings.flows)} none="In no flow" /> },
-    { term: 'Roles', value: <Tags basePath={basePath} route="ro" items={feature.groupings.roles} none="No role recorded" /> },
+    { term: 'Flows', value: <Tags href={`${basePath}/fl`} items={flowSteps(feature.groupings.flows)} none="In no flow" /> },
+    { term: 'Roles', value: <Tags items={feature.groupings.roles} none="No role recorded" /> },
     { term: 'Apps', value: feature.groupings.apps.length > 0 ? feature.groupings.apps.map((a) => a.title).join(', ') : <Text tone="muted">No app recorded</Text> },
-    { term: 'E2E tests', value: <E2ETests e2e={feature.e2e} /> },
     { term: 'Owners', value: <OwnerList people={feature.owners} showRoles /> },
   ];
 
@@ -87,7 +80,7 @@ export default function FeatureView({ owner, repo, feature, appName, actor = nul
       <Breadcrumb
         linkAs={Link}
         style={{ marginBottom: '16px' }}
-        items={[{ label: repoLabel, href: basePath }, { label: 'Surfaces', href: `${basePath}#surfaces` }, { label: feature.surfaceTitle, href: `${basePath}/s/${feature.surfaceId}` }, { label: feature.title }]}
+        items={[{ label: repoLabel, href: basePath }, { label: feature.title }]}
       />
 
       {/* Feature header */}
@@ -101,8 +94,6 @@ export default function FeatureView({ owner, repo, feature, appName, actor = nul
           {loading ? 'Loading...' : 'Copy agent pack'}
         </Button>
       </div>
-
-      <E2ETabs basePath={basePath} kind="feature" id={feature.id} current="overview" gap={feature.e2e.gap} />
 
       {packError && (
         <Callout tone="crit" title="Couldn't build the agent pack" role="alert" style={{ marginBottom: '24px' }}>
@@ -129,13 +120,7 @@ export default function FeatureView({ owner, repo, feature, appName, actor = nul
           <PanelBody>
             <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px' }}>
               {feature.modules.map((module) => (
-                <Link 
-                  key={module.id} 
-                  href={`${basePath}/m/${module.id}`}
-                  style={{ textDecoration: 'none' }}
-                >
-                  <Tag>{module.title}</Tag>
-                </Link>
+                <Tag key={module.id}>{module.title}</Tag>
               ))}
             </div>
           </PanelBody>

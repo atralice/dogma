@@ -85,27 +85,3 @@ export function buildFlowView(map: AppMap, flowId: string): FlowView | null {
   };
 }
 
-export interface RoleView {
-  id: string;
-  title: string;
-  features: GroupFeature[];
-  flows: Array<{ id: string; title: string }>;
-  risk: string;
-}
-
-/** A role (an audience in appmap.yaml) and the features its users see. */
-export function buildRoleView(map: AppMap, roleId: string): RoleView | null {
-  const role = (map.config.audiences ?? []).find(a => a.id === roleId);
-  if (!role) return null;
-  const members = roleFeatures(map, roleId);
-  const ids = new Set(members.map(f => f.id));
-  const titles = moduleTitles(map);
-  const features = members.map(f => groupFeature(map, f, titles));
-  return {
-    id: role.id,
-    title: role.title,
-    features,
-    flows: flowsOf(map).filter(f => flowFeatures(map, f).some(s => ids.has(s.feature.id))).map(f => ({ id: f.id, title: f.title })),
-    risk: riskLine(features),
-  };
-}

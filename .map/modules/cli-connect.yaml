@@ -1,4 +1,0 @@
-id: cli-connect
-title: CLI local companion
-paths: [cli/src/connect.ts, cli/src/local-checks.ts]
-deps: [cli, core]

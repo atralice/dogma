@@ -4,8 +4,7 @@ import { MapStatusScreen } from './MapStatusScreen';
 import { RepoHeader } from './RepoHeader';
 import GlanceView from './GlanceView';
 import { buildGlance } from '@/lib/glance';
-import { loadActivity, loadGlanceHistory } from '@/lib/map-history';
-import { withTimeout } from '@/lib/glance-history';
+import { withTimeout } from '@/lib/with-timeout';
 import { requireUser } from '@/lib/auth';
 import { loadWaitingStrip } from '@/lib/waiting-service';
 import { loadBranchInbox } from '@/lib/inbox-service';
@@ -22,11 +21,8 @@ export default async function RepoPage({ params }: { params: Promise<{ owner: st
   if (status.kind !== 'ok') return <MapStatusScreen owner={owner} repo={repo} status={status} config={map.config} branch={branchView} />;
 
   const glance = buildGlance(map, warnings);
-  // Not awaited: the numbers show at once, and the charts stream in when GitHub answers.
-  // After 8 s the page shows no chart, so a slow GitHub cannot hold the page open.
-  const history = withTimeout(loadGlanceHistory(owner, repo, token, loaded), 8000, null);
-  const activity = withTimeout(loadActivity(owner, repo, token), 8000, null);
   const { token: user } = await requireUser();
+  // Not awaited: the page shows at once, and the lists stream in when GitHub answers. After 8 s a slow GitHub cannot hold the page open.
   const waiting = withTimeout(loadWaitingStrip(owner, repo, map, user?.login), 8000, null);
   const inbox = loadBranchInbox(owner, repo);
   const dashboard = withTimeout(loadDashboard(owner, repo, token, map, user, inbox, waiting), 10000, null);
@@ -34,7 +30,7 @@ export default async function RepoPage({ params }: { params: Promise<{ owner: st
   return (
     <div>
       <RepoHeader owner={owner} repo={repo} config={map.config} branch={branchView} overseer={canOversee(map, signedInPerson(map, user))} />
-      <GlanceView owner={owner} repo={repo} glance={glance} history={history} activity={activity} waiting={waiting} dashboard={dashboard} answer={answerOnBranch} />
+      <GlanceView owner={owner} repo={repo} glance={glance} waiting={waiting} dashboard={dashboard} answer={answerOnBranch} />
     </div>
   );
 }

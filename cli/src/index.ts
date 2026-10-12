@@ -5,7 +5,6 @@ import { validate, pack, check, proof, writeAgentsBlock, hookDecision, decisions
 import { VERSION } from './version.js';
 import { serve } from './mcp.js';
 import { DEFAULT_HARNESS, HARNESS_ID, hookPayload, runUsageHook } from './usage.js';
-import { DEFAULT_PORT, runningCompanion, startCompanion } from './connect.js';
 import { GitFS, changedFiles } from './git-fs.js';
 
 function printHelp() {
@@ -35,9 +34,6 @@ Usage:
                                      AppMap's default. --write copies the missing defaults into the repo
   map mcp                            The AppMap MCP server for agent plugins, on stdio: pack, waiting
                                      decisions, propose a decision, check files, control, proof template
-  map connect [--origin <url>] [--port <n>]
-                                     The local companion: hand prompts to Claude Code and run the local
-                                     checks of the setup requirements for AppMap (never values)
   map usage [--harness <id>]         Agent hook: sends one usage event (session, permission ask,
                                      tokens, agent time) to APPMAP_URL. Counts and times only.
                                      The harness is claude-code unless --harness names another
@@ -158,23 +154,13 @@ async function main() {
       }
     } else if (command === 'mcp') {
       await serve(cwd);
-    } else if (command === 'connect') {
-      const origin = takeOption(rest, '--origin') ?? process.env.APPMAP_URL;
-      if (!origin) throw new Error('Give the AppMap address: map connect --origin https://<your AppMap>, or set APPMAP_URL.');
-      const port = Number(takeOption(rest, '--port') ?? DEFAULT_PORT);
-      const { root } = await load(cwd);
-      const c = await startCompanion({ root, origin, port });
-      console.log(`AppMap connect is running for ${root} on http://127.0.0.1:${c.port}. Only ${new URL(origin).origin} can use it.`);
-      console.log(`To pair, open the Control page in AppMap, select Connect this machine, and type the code ${c.code}.`);
-      console.log('Press Ctrl+C to stop.');
-      await new Promise(() => {});
     } else if (command === 'usage') {
       // Never fails the agent's hook: no output, exit 0.
       try {
         let stdin = '';
         for await (const chunk of process.stdin) stdin += chunk;
         const harness = takeOption(rest, '--harness') ?? DEFAULT_HARNESS;
-        if (HARNESS_ID.test(harness)) await runUsageHook(hookPayload(JSON.parse(stdin || '{}')), undefined, runningCompanion, harness);
+        if (HARNESS_ID.test(harness)) await runUsageHook(hookPayload(JSON.parse(stdin || '{}')), undefined, harness);
       } catch {}
       process.exit(0);
     } else if (command === 'hook') {
@@ -186,7 +172,7 @@ async function main() {
       if (decision) console.log(JSON.stringify(decision));
       // A control-hook ask or refusal is a usage event too (spec 5f).
       const verdict = decision?.hookSpecificOutput.permissionDecision === 'deny' ? 'control-refuse' : decision?.hookSpecificOutput.additionalContext?.startsWith('AppMap ASK') ? 'control-ask' : null;
-      if (verdict) await runUsageHook({ ...input, hook_event_name: 'PreToolUse' }, verdict, runningCompanion).catch(() => {});
+      if (verdict) await runUsageHook({ ...input, hook_event_name: 'PreToolUse' }, verdict).catch(() => {});
     } else {
       console.error(`Unknown command: ${command}`);
       printHelp();

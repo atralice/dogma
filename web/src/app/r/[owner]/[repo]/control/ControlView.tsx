@@ -3,9 +3,7 @@
 import { useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { ImportedNames, type ImportAction, type ImportedNamesView } from './ImportedNames';
-import { ConnectPanel, type SaveChecks } from './ConnectPanel';
 import { PromptActions } from '../PromptActions';
-import type { LastCheck } from '@/lib/db/local-checks';
 import {
   Panel,
   PanelBody,
@@ -26,9 +24,7 @@ import { buildEditPrompt, type EditActor } from '@/lib/map-edits';
 import { usePendingEdits } from '../usePendingEdits';
 import { PendingChanges } from '../map/MapEdits';
 import { InlineText } from '../InlineText';
-import { ControlTabs } from './ControlTabs';
 import { InviteStakeholder, type InviteAction } from './InviteStakeholder';
-import { ROUTES } from '../E2ETabs';
 
 interface Props {
   owner: string;
@@ -39,14 +35,9 @@ interface Props {
   /** Names from GitHub Actions. Null: no database. Left out (the local preview without --sync): no panel. */
   names?: ImportedNamesView | null;
   importNames?: ImportAction;
-  /** The last local check of each requirement (map connect). Null: no database. */
-  localChecks?: Record<string, LastCheck> | null;
-  saveChecks?: SaveChecks;
   /** Set for the developer: invite the stakeholder, who has no GitHub account (#93). */
   invite?: InviteAction;
 }
-
-const CHECK_TONE = { present: 'confirmed', missing: 'crit', 'wrong-version': 'crit', unknown: 'neutral' } as const;
 
 function PersonValue({ person, missing }: { person?: { name: string; role?: string }; missing: string }) {
   if (!person) return <Text tone="muted">{missing}</Text>;
@@ -82,7 +73,7 @@ function PromptChoice({ repo, choices, children }: { repo: string; choices: Arra
   );
 }
 
-export default function ControlView({ owner, repo, control, actor, today, names, importNames, localChecks, saveChecks, invite }: Props) {
+export default function ControlView({ owner, repo, control, actor, today, names, importNames, invite }: Props) {
   const toolStatus = new Map(control.toolGroups.flatMap((g) => g.tools.map((t) => [t.id, t.status] as const)));
   const { edits, add, remove, clear } = usePendingEdits(owner, repo, (e) =>
     e.type === 'tool' && toolStatus.get(e.id) === (e.verdict === 'grant' ? 'granted' : 'missing')
@@ -90,9 +81,10 @@ export default function ControlView({ owner, repo, control, actor, today, names,
   const queuedTools = new Map(edits.flatMap((e) => (e.type === 'tool' ? [[e.id, e.verdict] as const] : [])));
   const basePath = `/r/${owner}/${repo}`;
 
+  // Only a feature has a page: surfaces and modules are plain names (no code views for people, D-46).
   const hrefFor = (subject: string) => {
     const [kind, id] = subject.split(':', 2);
-    return ROUTES[kind] ? `${basePath}/${ROUTES[kind]}/${id}` : undefined;
+    return kind === 'feature' ? `${basePath}/f/${id}` : undefined;
   };
 
   const people: KeyValueItem[] = [
@@ -105,7 +97,6 @@ export default function ControlView({ owner, repo, control, actor, today, names,
       <Text as="h1" variant="title" style={{ marginBottom: '16px' }}>
         Control
       </Text>
-      <ControlTabs owner={owner} repo={repo} current="overview" gaps={control.e2e.gaps.length} />
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
         {/* Who decides */}
@@ -140,18 +131,6 @@ export default function ControlView({ owner, repo, control, actor, today, names,
           </PanelBody>
         </Panel>
 
-        {/* E2E coverage: the full view is the E2E tests tab */}
-        <Panel>
-          <PanelHeader title="E2E tests" meta={`${control.e2e.covered} of ${control.e2e.features} features`} />
-          <PanelBody>
-            <Text as="p" tone={control.e2e.gaps.length ? 'crit' : 'muted'} style={{ marginBottom: '8px' }}>
-              {control.e2e.gaps.length === 0
-                ? 'Every critical part and module has e2e tests.'
-                : `${control.e2e.gaps.length} critical ${control.e2e.gaps.length === 1 ? 'area has' : 'areas have'} no e2e tests: ${control.e2e.gaps.map((g) => g.title).join(', ')}.`}
-            </Text>
-            <TextLink as={Link} href={`${basePath}/control/e2e`}>Open E2E tests →</TextLink>
-          </PanelBody>
-        </Panel>
 
         {/* Always ask */}
         <Panel>
@@ -255,11 +234,6 @@ export default function ControlView({ owner, repo, control, actor, today, names,
                               {r.secret && <Tag tone="pending">secret</Tag>}
                               {r.environments && <Text variant="small" tone="muted">{r.environments.join(', ')}</Text>}
                               {(r.engine || r.version) && <Text variant="small" tone="muted">{r.engine ? `${r.engine} ${r.version ?? ''}`.trim() : `Version ${r.version}`}</Text>}
-                              {localChecks?.[r.id] && (
-                                <Tag tone={CHECK_TONE[localChecks[r.id].status]} title={`Machine ${localChecks[r.id].machine}, ${localChecks[r.id].at.slice(0, 16).replace('T', ' ')} UTC`}>
-                                  {localChecks[r.id].status.replace('-', ' ')} · {localChecks[r.id].at.slice(0, 10)}
-                                </Tag>
-                              )}
                             </span>
                             <Text variant="small">{r.description}</Text>
                             <Text variant="small" tone="muted">Get it: <InlineText text={r.get} /></Text>
@@ -277,8 +251,6 @@ export default function ControlView({ owner, repo, control, actor, today, names,
             )}
           </PanelBody>
         </Panel>
-
-        <ConnectPanel owner={owner} repo={repo} save={saveChecks} />
 
         {names !== undefined && <ImportedNames owner={owner} repo={repo} view={names} importNames={importNames} />}
 

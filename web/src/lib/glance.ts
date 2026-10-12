@@ -1,10 +1,13 @@
 import type { AppMap, Decision, Feature, OptionCard, Person, Requirement, Surface, Module } from '@appmap/core';
 import { featureGroupings, type FeatureGroupings } from './flows';
-import type { MapViewKind } from './map-graph';
-import { alwaysAsk, featureScopes, flowFeatures, flowsOf, scopeFeatures, subjectTitle, answerLabel, followUpLabel, answerOptions, assigneeFor, attribution, controlFor, controlLine, coverageFor, coverageGaps, isCovered, isGap, decisionChain, decisionState, deciderLabel, compareDecisionIds, requirementGroups, checkPrompt, setupPrompt, checkAllPrompt, index, labelsFor, person, personName, reduceMapDecisions } from '@appmap/core';
+import { alwaysAsk, featureScopes, flowFeatures, flowsOf, scopeFeatures, subjectTitle, answerLabel, followUpLabel, answerOptions, assigneeFor, attribution, controlFor, controlLine, decisionChain, decisionState, deciderLabel, compareDecisionIds, requirementGroups, checkPrompt, setupPrompt, checkAllPrompt, index, labelsFor, person, personName, reduceMapDecisions } from '@appmap/core';
 
 // View models for the repo pages. The map is a code index: parts are present unless `deprecated`,
 // and deprecated parts are hidden. There is no work status to show.
+
+/** How the Decisions page groups decisions: like the map, by surface, flow, role or app. */
+export const MAP_VIEWS = ['surfaces', 'flows', 'roles', 'apps'] as const;
+export type MapViewKind = (typeof MAP_VIEWS)[number];
 
 export interface GlanceView {
   name: string;
@@ -52,46 +55,9 @@ export interface ControlSummary {
   line: string;
 }
 
-/** The e2e tests the map points to for a part or module. AppMap reads no test results. */
-export interface E2EView {
-  /** Test files: the feature's own, or those of a surface's or module's features. */
-  tests: string[];
-  /** "1 of 4 features have e2e tests" (their own or a flow's), or "No e2e tests". */
-  line: string;
-  covered: boolean;
-  /** Critical, with no e2e tests. */
-  gap: boolean;
-}
-
-/** Map-wide e2e coverage, and the critical parts and modules with no e2e tests. */
-export interface E2ESummary {
-  features: number;
-  covered: number;
-  gaps: Array<{ subject: string; title: string }>;
-}
-
 /** An owner: the person record from `people[]`. Unknown person ids fall back to the id as the name. */
 export type OwnerView = Person;
 
-export interface SurfaceView {
-  id: string;
-  title: string;
-  what: string;
-  reach?: string;
-  /** Empty is normal: no owner yet. */
-  owners: OwnerView[];
-  control: ControlSummary;
-  e2e: E2EView;
-  features: Array<{
-    id: string;
-    title: string;
-    what: string;
-    reach?: string;
-    critical: boolean;
-    owners: OwnerView[];
-    e2e: boolean;
-  }>;
-}
 
 export interface DecisionView {
   uid: string;
@@ -131,7 +97,6 @@ export interface FeatureView {
   surfaceTitle: string;
   owners: OwnerView[];
   control: ControlSummary;
-  e2e: E2EView;
   modules: Array<{ id: string; title: string }>;
   /** Its flows (with the step), roles and apps. */
   groupings: FeatureGroupings;
@@ -154,20 +119,6 @@ export const DECISION_LEVELS: ReadonlyArray<{ level: DecisionLevel; title: strin
 ];
 const levelRank = (level: DecisionLevel) => DECISION_LEVELS.findIndex(l => l.level === level);
 
-export interface ModuleView {
-  id: string;
-  title: string;
-  paths: string[];
-  owners: OwnerView[];
-  control: ControlSummary;
-  e2e: E2EView;
-  usedByFeatures: Array<{
-    id: string;
-    title: string;
-    critical: boolean;
-    surfaceTitle: string;
-  }>;
-}
 
 export interface ControlView {
   developer?: { name: string; role?: string };
@@ -185,7 +136,6 @@ export interface ControlView {
   toolGroups: Array<{ kind: string; label: string; tools: ToolRow[] }>;
   /** How a change produces proof: the test command, and the preview and screenshot tools. */
   proof: { tests?: string; preview?: string; screenshots?: string };
-  e2e: E2ESummary;
   /** Environment requirements, grouped by kind, required first. Names only. No present or missing status: AppMap cannot see the machine. */
   requirements: { groups: Array<{ kind: string; title: string; items: RequirementRow[] }>; checkAll: string };
 }
@@ -229,25 +179,6 @@ function controlSummary(map: AppMap, subject: string): ControlSummary {
   return { critical: control.critical, line: controlLine(map, control) };
 }
 
-export function e2eView(map: AppMap, subject: string): E2EView {
-  const c = coverageFor(map, subject);
-  const covered = isCovered(c);
-  const line = subject.startsWith('feature:')
-    ? covered ? `${c.tests.length} e2e test ${c.tests.length === 1 ? 'file' : 'files'}` : 'No e2e tests'
-    : c.features === 0 ? 'No e2e tests: no features use it'
-    : covered ? `${c.covered} of ${c.features} ${c.features === 1 ? 'feature has' : 'features have'} e2e tests`
-    : `No e2e tests: none of ${c.features} ${c.features === 1 ? 'feature has' : 'features have'} them`;
-  return { tests: c.tests, line, covered, gap: isGap(map, subject) };
-}
-
-export function e2eSummary(map: AppMap): E2ESummary {
-  const features = index(map).surfaces.flatMap(s => s.features);
-  return {
-    features: features.length,
-    covered: features.filter(f => isCovered(coverageFor(map, `feature:${f.feature.id}`))).length,
-    gaps: coverageGaps(map).map(subject => ({ subject, title: subjectTitle(map, subject) })),
-  };
-}
 
 /** Present surfaces by id; a deprecated surface hides its features too. */
 function presentSurfaces(map: AppMap): Map<string, Surface> {
@@ -310,35 +241,6 @@ export function buildGlance(map: AppMap, warnings: string[]): GlanceView {
   };
 }
 
-export function buildSurfaceView(map: AppMap, surfaceId: string): SurfaceView | null {
-  const surface = presentSurfaces(map).get(surfaceId);
-  if (!surface) return null;
-
-  const features = map.features
-    .map(f => f.data)
-    .filter(f => f.surface === surfaceId && !f.deprecated)
-    .map(f => ({
-      id: f.id,
-      title: f.title,
-      what: f.what,
-      reach: f.reach,
-      critical: controlFor(map, `feature:${f.id}`).critical,
-      owners: ownerViews(map, f.owners),
-      e2e: isCovered(coverageFor(map, `feature:${f.id}`)),
-    }))
-    .sort(byTitle);
-
-  return {
-    id: surface.id,
-    title: surface.title,
-    what: surface.what,
-    reach: surface.reach,
-    owners: ownerViews(map, surface.owners),
-    control: controlSummary(map, `surface:${surface.id}`),
-    e2e: e2eView(map, `surface:${surface.id}`),
-    features,
-  };
-}
 
 export function decisionView(map: AppMap, d: Decision, followUpStates: Record<string, 'open' | 'closed'> = {}): DecisionView {
   const name = (id?: string) => (id === 'jev' ? 'Jev' : personName(map, id));
@@ -487,7 +389,6 @@ export function buildFeatureView(map: AppMap, featureId: string): FeatureView | 
     surfaceTitle: surface?.data.title || feature.surface,
     owners: ownerViews(map, feature.owners),
     control: controlSummary(map, `feature:${feature.id}`),
-    e2e: e2eView(map, `feature:${feature.id}`),
     modules,
     groupings: featureGroupings(map, feature),
     marks: control.marks.map(m => ({ subject: m.subject, title: subjectTitle(map, m.subject), decides: deciderLabel(map, m.decides) })),
@@ -495,32 +396,6 @@ export function buildFeatureView(map: AppMap, featureId: string): FeatureView | 
   };
 }
 
-export function buildModuleView(map: AppMap, moduleId: string): ModuleView | null {
-  const module = map.modules.find(z => z.data.id === moduleId)?.data;
-  if (!module) return null;
-
-  const surfaces = presentSurfaces(map);
-  const usedByFeatures = map.features
-    .map(f => f.data)
-    .filter(f => f.modules?.includes(moduleId) && !f.deprecated && surfaces.has(f.surface))
-    .map(f => ({
-      id: f.id,
-      title: f.title,
-      critical: controlFor(map, `feature:${f.id}`).critical,
-      surfaceTitle: surfaces.get(f.surface)!.title,
-    }))
-    .sort(byTitle);
-
-  return {
-    id: module.id,
-    title: module.title,
-    paths: module.paths ?? [],
-    owners: ownerViews(map, module.owners),
-    control: controlSummary(map, `module:${module.id}`),
-    e2e: e2eView(map, `module:${module.id}`),
-    usedByFeatures,
-  };
-}
 
 function personView(map: AppMap, id: string | undefined) {
   if (!id) return undefined;
@@ -569,7 +444,6 @@ export function buildControlView(map: AppMap): ControlView {
       const name = (id?: string) => (id ? (map.tools.tools?.find(t => t.id === id)?.name ?? id) : undefined);
       return { tests: p.tests === undefined ? undefined : ([] as string[]).concat(p.tests).join(" && "), preview: name(p.preview), screenshots: name(p.screenshots) };
     })(),
-    e2e: e2eSummary(map),
     requirements: {
       groups: groups.map(g => ({
         ...g,

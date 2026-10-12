@@ -4,24 +4,19 @@ surface: mission-control
 zone: map
 title: Feature
 entry: ["web/src/app/r/[owner]/[repo]/f/[feature]"]
-feature: map-browser
+feature: feature-page
 modules: [web-map-pages, web-github]
 door: { address: "/r/:owner/:repo/f/:feature", action: open-repo }
 arcs:
-  - { name: E2E tests, to: feature-e2e, control: plain, menu: true }
-  - { name: "<surface>", to: surface, control: link }
   - { name: Copy agent pack, to: pack-feature, control: button }
   - { name: Suggest a change, to: feature.suggest, control: button }
   - { name: Hand to an agent, to: feature.hand-off, control: button }
   - { name: Open in Claude Code, to: feature-prompt, control: cta, inputs: [Your question] }
   - { name: "<flow>", to: flow-page, control: link }
-  - { name: "<role>", to: role, control: link }
-  - { name: "<module>", to: module, control: link }
   - { name: "#<n> open", to: github-pull-request, control: link }
   - { name: All repositories, to: repositories, control: faint-link, menu: true }
   - { name: Product, to: product, control: plain, menu: true }
   - { name: Map, to: map, control: plain, menu: true }
-  - { name: Implementation, to: implementation, control: plain, menu: true }
   - { name: Decisions, to: decisions, control: plain, menu: true }
   - { name: Tickets, to: tickets, control: plain, menu: true }
   - { name: Control, to: control, control: plain, menu: true }

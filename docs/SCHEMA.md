@@ -113,7 +113,7 @@ Flows are part of the core schema (D-30). `loadMap` loads them like the other ki
 - A flow has no critical marks of its own. Its control is the strictest mark of its present steps, so a flow that crosses a critical feature is critical. Control marks in `control.yaml` take surfaces, features and modules only.
 - A decision can have `scope: flow:<id>` or `scope: role:<id>`. A feature pack includes the decisions on its flows and on its roles.
 
-**Roles** are the `audiences` in `appmap.yaml`. The web app shows each grouping as a view of the lanes on the Implementation page (surfaces, flows, roles, apps; modules are the right lane in every view), and each flow and role has its own page. When the map has nodes, the Map tab shows the app map.
+**Roles** are the `audiences` in `appmap.yaml`. The web app shows them as plain names on the feature and flow pages, and groups decisions by them. Each flow has its own page; surfaces, modules and roles have none (D-46). The Map tab shows the app map (the nodes).
 
 ## Module
 

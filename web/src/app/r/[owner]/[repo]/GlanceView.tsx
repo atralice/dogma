@@ -1,10 +1,9 @@
 'use client';
 
 import Link from 'next/link';
-import { Suspense, use } from 'react';
-import { ActivityCalendar, CriticalMark, Disclosure, Panel, PanelBody, PanelHeader, Text, TrendChart } from '@appmap/ui';
+import { Suspense } from 'react';
+import { CriticalMark, Disclosure, Panel, PanelBody, PanelHeader, Text } from '@appmap/ui';
 import type { GlanceView as GlanceViewType } from '@/lib/glance';
-import type { ActivityDay, GlanceHistory, GlanceTotals } from '@/lib/glance-history';
 import type { WaitingStripView } from '@/lib/waiting';
 import { WaitingStrip } from './WaitingStrip';
 import { Dashboard } from './Dashboard';
@@ -15,10 +14,6 @@ interface Props {
   owner: string;
   repo: string;
   glance: GlanceViewType;
-  /** The numbers at the map changes. Null or rejected: no trend charts. */
-  history: Promise<GlanceHistory | null>;
-  /** Commits per day for the last year. Null or rejected: no calendar. */
-  activity: Promise<ActivityDay[] | null>;
   /** Waiting on you, live from GitHub. Left out: no strip. */
   waiting?: Promise<WaitingStripView | null>;
   /** Needs you and What changed. Left out: none. */
@@ -27,59 +22,6 @@ interface Props {
   answer?: AnswerAction;
 }
 
-/** How one number changed over the map changes: a chart, and the change since the first one. */
-function Trend({ history, label, field }: { history: Promise<GlanceHistory | null>; label: string; field: keyof GlanceTotals }) {
-  const points = use(history)?.points ?? [];
-  if (points.length < 2) return null;
-  const values = points.map(p => p.totals[field]);
-  const delta = values[values.length - 1] - values[0];
-  return (
-    <>
-      <Text variant="small" tone="faint" title={`Change since ${points[0].at.slice(0, 10)}`} style={{ marginLeft: '8px' }}>
-        {delta > 0 ? `+${delta}` : delta === 0 ? '±0' : `${delta}`}
-      </Text>
-      <TrendChart label={label} points={points.map(p => ({ at: p.at, value: p.totals[field] }))} style={{ marginTop: '12px' }} />
-    </>
-  );
-}
-
-function Total({ label, value, field, history }: { label: string; value: number; field: keyof GlanceTotals; history: Promise<GlanceHistory | null> }) {
-  return (
-    <Panel style={{ padding: '16px' }}>
-      <Text as="div" variant="small" tone="muted">{label}</Text>
-      <div style={{ marginTop: '4px' }}>
-        <Text variant="heading" style={{ fontSize: '24px' }}>
-          {value}
-        </Text>
-        <Suspense fallback={null}>
-          <Trend history={history} label={label} field={field} />
-        </Suspense>
-      </div>
-    </Panel>
-  );
-}
-
-/** The GitHub-style calendar of commits. Nothing while it loads or when GitHub has no numbers. */
-function Activity({ activity }: { activity: Promise<ActivityDay[] | null> }) {
-  const days = use(activity);
-  if (!days?.length) return null;
-  return (
-    <Panel style={{ padding: '16px', marginTop: '16px' }}>
-      <Text as="h3" variant="small" tone="muted" style={{ marginBottom: '12px' }}>
-        Commits on the default branch
-      </Text>
-      <ActivityCalendar days={days} cellSize={14} />
-    </Panel>
-  );
-}
-
-const TOTALS: Array<[keyof GlanceTotals, string]> = [
-  ['surfaces', 'Surfaces'],
-  ['features', 'Features'],
-  ['modules', 'Modules'],
-  ['critical', 'Critical'],
-  ['decisions', 'Decisions'],
-];
 
 type GlancePart = GlanceViewType['surfaces'][number];
 
@@ -153,7 +95,7 @@ function PartCard({ href, basePath, part }: { href: string; basePath: string; pa
   );
 }
 
-export default function GlanceView({ owner, repo, glance, history, activity, waiting, dashboard, answer }: Props) {
+export default function GlanceView({ owner, repo, glance, waiting, dashboard, answer }: Props) {
   const basePath = `/r/${owner}/${repo}`;
 
   return (
@@ -220,25 +162,6 @@ export default function GlanceView({ owner, repo, glance, history, activity, wai
         </section>
       )}
 
-      {/* Surface grid */}
-      <section id="surfaces" aria-labelledby="surfaces-title">
-        <Text as="h2" id="surfaces-title" variant="heading" style={{ marginBottom: '16px' }}>
-          Surfaces
-        </Text>
-        {glance.surfaces.length === 0 ? (
-          <Panel>
-            <PanelBody>
-              <Text tone="muted">No surfaces mapped yet.</Text>
-            </PanelBody>
-          </Panel>
-        ) : (
-          <CardGrid>
-            {glance.surfaces.map((surface) => (
-              <PartCard key={surface.id} href={`${basePath}/s/${surface.id}`} basePath={basePath} part={surface} />
-            ))}
-          </CardGrid>
-        )}
-      </section>
 
       {/* Internal features: not a step of any flow (D-145-4). */}
       {glance.internal.length > 0 && (
@@ -254,20 +177,6 @@ export default function GlanceView({ owner, repo, glance, history, activity, wai
         </section>
       )}
 
-      {/* Pulse: the numbers, below the main content, since they mean little on their own. */}
-      <section id="pulse" aria-labelledby="pulse-title" style={{ marginTop: '40px' }}>
-        <Text as="h2" id="pulse-title" variant="heading" style={{ marginBottom: '16px' }}>
-          Pulse
-        </Text>
-        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(150px, 1fr))', gap: '16px' }}>
-          {TOTALS.map(([field, label]) => (
-            <Total key={field} label={label} value={glance.totals[field]} field={field} history={history} />
-          ))}
-        </div>
-        <Suspense fallback={null}>
-          <Activity activity={activity} />
-        </Suspense>
-      </section>
     </main>
   );
 }

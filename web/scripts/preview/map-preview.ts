@@ -3,21 +3,18 @@
 // With --branch, the pages show that git branch's map, its difference from the default branch, and its pull request (through `gh`).
 // With --sync[=N], it runs the GitHub sync on the N newest pull requests (default 30) and the recent commits (rebuild window),
 // through `gh`, into an in-process Postgres (PGlite), and the pages show what the database gives them.
-// Writes web/.preview/r/<owner>/<repo>/{,map,implementation,decisions,tickets,control,control/e2e,overseer,f/<id>,fl/<id>,ro/<id>,{f,s,m,fl}/<id>/e2e}/index.html at the app's own paths, so the
+// Writes web/.preview/r/<owner>/<repo>/{,map,decisions,tickets,control,measure,overseer,f/<id>,fl/<id>,decisions/<uid>}/index.html at the app's own paths, so the
 // header links work. Serve web/.preview (launch config map-preview) and open http://localhost:5180.
 // With --example, the root address keeps the map it opens (scripts/preview/examples.ts draws the app map examples).
 import { build } from 'esbuild';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'fs';
 import { join, resolve } from 'path';
-import { flowsOf, loadMap, personByGithub, promptsOf, workflowLines, type VirtualFS } from '@appmap/core';
+import { flowsOf, loadMap, ONBOARD_PROMPT, personByGithub, promptsOf, workflowLines, type VirtualFS } from '@appmap/core';
 import { execFileSync } from 'child_process';
-import { buildMapGraphs } from '@/lib/map-graph';
 import { buildAppMapView } from '@/lib/app-map';
-import { buildFlowView, buildRoleView, type FlowView, type RoleView } from '@/lib/flows';
+import { buildFlowView, type FlowView } from '@/lib/flows';
 import { buildControlView, buildDecisionsView, buildFeatureView, buildGlance, type FeatureView } from '@/lib/glance';
-import { activityDays, ACTIVITY_WEEKS, buildGlanceHistory, HISTORY_POINTS, treeFS, type ActivityDay, type GlanceHistory, type MapSnapshot } from '@/lib/glance-history';
 import { ticketContext } from '@/lib/ticket-context';
-import { buildE2EDashboard, buildE2ETabView, type E2ETabView } from '@/lib/e2e-dashboard';
 import { pullsByIssue, type Ticket, type TicketPull } from '@/lib/ticket-prompt';
 import { formatPack, pack, validate } from '@appmap/core';
 import { diffMaps } from '@/lib/map-diff';
@@ -60,33 +57,6 @@ const diskFS: VirtualFS = {
   },
 };
 
-/** The Repo Glance trend from the local git history of `.map/` on `ref`, as the app reads it from GitHub. Null outside git. */
-async function localHistory(map: Awaited<ReturnType<typeof loadMap>>, ref: string): Promise<GlanceHistory | null> {
-  const gitBig = (...args: string[]) => execFileSync('git', ['-C', target, ...args], { encoding: 'utf-8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 << 20 });
-  try {
-    const commits = gitBig('log', `-n${HISTORY_POINTS}`, '--format=%H%x09%cI', ref, '--', '.map').trim().split('\n').filter(Boolean);
-    const snapshots: MapSnapshot[] = [];
-    for (const line of commits) {
-      const [sha, at] = line.split('\t');
-      const paths = gitBig('ls-tree', '-r', '--name-only', sha, '--', '.map').trim().split('\n').filter(Boolean);
-      snapshots.push({ sha, at, map: await loadMap(treeFS(paths, async path => gitBig('show', `${sha}:${path}`)), '.map') });
-    }
-    // The shown map is the current point: the map on disk (with uncommitted changes), or the branch's map.
-    return buildGlanceHistory(snapshots, { sha: ref === 'HEAD' ? 'working-tree' : ref, at: new Date().toISOString(), map });
-  } catch {
-    return null;
-  }
-}
-
-/** Commits per day on `ref` for the activity calendar, from local git. Null outside git. */
-function localActivity(ref: string): ActivityDay[] | null {
-  try {
-    const dates = execFileSync('git', ['-C', target, 'log', `--since=${ACTIVITY_WEEKS} weeks ago`, '--format=%cI', ref], { encoding: 'utf-8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 << 20 });
-    return activityDays(dates.trim().split('\n').filter(Boolean), new Date());
-  } catch {
-    return null;
-  }
-}
 
 const git = (...a: string[]) => execFileSync('git', ['-C', target, ...a], { encoding: 'utf-8', stdio: ['ignore', 'pipe', 'ignore'] });
 const gh = (...a: string[]) => JSON.parse(execFileSync('gh', a, { encoding: 'utf-8', stdio: ['ignore', 'pipe', 'ignore'] }));
@@ -192,21 +162,9 @@ async function main() {
     );
     pulls = pullsByIssue(prs.map((p: any) => ({ ...p, closingIssuesReferences: { nodes: p.closingIssuesReferences } })));
   } catch {}
-  // The E2E tests tab of each present feature, surface, module and flow, by path (`f/<id>/e2e`). Their overview pages need the
-  // GitHub API or a server action, so the preview has only this tab.
-  const ROUTE = { feature: 'f', surface: 's', module: 'm', flow: 'fl' } as const;
-  const e2eTabs: Record<string, E2ETabView> = {};
-  for (const [kind, items] of [['feature', map.features], ['surface', map.surfaces], ['module', map.modules], ['flow', map.flows]] as const) {
-    for (const { data } of items) {
-      const view = buildE2ETabView(map, `${kind}:${data.id}`);
-      if (view) e2eTabs[`${ROUTE[kind]}/${view.id}/e2e`] = view;
-    }
-  }
-  // Flow and role pages, and feature pages with the agent pack the server action would build.
+  // Flow pages, and feature pages with the agent pack the server action would build.
   const flows: Record<string, FlowView> = {};
   for (const f of flowsOf(map)) flows[`fl/${f.id}`] = buildFlowView(map, f.id)!;
-  const roles: Record<string, RoleView> = {};
-  for (const a of map.config.audiences ?? []) roles[`ro/${a.id}`] = buildRoleView(map, a.id)!;
   const features: Record<string, FeatureView> = {};
   const packs: Record<string, { json: unknown; markdown: string }> = {};
   for (const { data } of map.features) {
@@ -266,19 +224,13 @@ async function main() {
     branch,
     actor,
     glance: buildGlance(map, warnings),
-    history: await localHistory(map, branchArg ?? 'HEAD'),
-    activity: localActivity(branchArg ?? 'HEAD'),
-    graphs: buildMapGraphs(map),
     appMap: map.nodes?.length ? buildAppMapView(map) : null,
-    modules: map.modules.map((m) => m.data),
+    onboardPrompt: ONBOARD_PROMPT,
     decisions: decisionsView,
     control: buildControlView(map),
     overseer: buildOverseerView(map),
     overseerDashboard: { ...dashboard, needsYou: stakeholderNeedsYou(dashboard.needsYou) },
-    e2e: buildE2EDashboard(map),
-    e2eTabs,
     flows,
-    roles,
     features,
     changes: db ? changes : null,
     inbox,
@@ -318,9 +270,8 @@ async function main() {
     copyFileSync(join(target, pic), join(outDir, 'pictures', pic));
   }
   const base = join(outDir, 'r', owner, repo);
-  const pages = [['', 'Product'], ['map', 'Map'], ['implementation', 'Implementation'], ['decisions', 'Decisions'], ['tickets', 'Tickets'], ['control', 'Control'], ['control/e2e', 'E2E tests'], ['measure', 'Measure'], ['overseer', 'Overseer']];
-  for (const [path, view] of Object.entries(e2eTabs)) pages.push([path, `${view.title} · E2E tests`]);
-  for (const [path, view] of [...Object.entries(flows), ...Object.entries(roles), ...Object.entries(features)]) pages.push([path, view.title]);
+  const pages = [['', 'Product'], ['map', 'Map'], ['decisions', 'Decisions'], ['tickets', 'Tickets'], ['control', 'Control'], ['measure', 'Measure'], ['overseer', 'Overseer']];
+  for (const [path, view] of [...Object.entries(flows), ...Object.entries(features)]) pages.push([path, view.title]);
   // Each decision has its own page (#147).
   for (const d of decisionsView.all) pages.push([`decisions/${d.uid}`, `${d.id} ${d.title}`]);
   for (const [dir, title] of pages) {

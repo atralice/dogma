@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { ModeSwitch, Panel, PanelBody, PanelHeader, Text, Checkbox } from '@appmap/ui';
 import { decisionSessionPrompt } from '@appmap/core';
 import type { DecisionsView as DecisionsViewModel } from '@/lib/glance';
-import { MAP_VIEWS, type MapViewKind } from '@/lib/map-graph';
+import { MAP_VIEWS, type MapViewKind } from '@/lib/glance';
 import { buildEditPrompt, type EditActor } from '@/lib/map-edits';
 import { usePendingEdits } from '../usePendingEdits';
 import { PendingChanges } from '../map/MapEdits';
@@ -26,7 +26,6 @@ interface Props {
   answerOnBranch?: AnswerAction;
 }
 
-const VIEW_IDS = MAP_VIEWS.map((v) => v.id);
 const VIEW_HINT: Record<MapViewKind, string> = {
   surfaces: 'Grouped by surface, like the Map. Code areas and whole-app decisions have their own groups.',
   flows: 'Grouped by the flows of the features each decision applies to.',
@@ -122,7 +121,7 @@ export default function DecisionsView({ owner, repo, decisions, actor, today, in
           )}
 
           <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px', alignItems: 'center' }}>
-            <ModeSwitch<MapViewKind> value={view} onChange={setView} modes={VIEW_IDS} aria-label="Group decisions by" />
+            <ModeSwitch<MapViewKind> value={view} onChange={setView} modes={MAP_VIEWS} aria-label="Group decisions by" />
             <Text variant="small" tone="muted">{VIEW_HINT[view]}</Text>
           </div>
 

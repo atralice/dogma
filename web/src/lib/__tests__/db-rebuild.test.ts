@@ -83,7 +83,7 @@ test('db - a pull request row keeps flags and numbers, not its description', () 
   assert.deepEqual(closingIssues('Fixes https://github.com/atralice/appmap/issues/7, closes other/repo#9 and Resolves: #12', REPO), [7, 12]);
 });
 
-test('db - rebuild drill: PR metrics come back the same; sessions, read state, checks and DB-only events reset', async () => {
+test('db - rebuild drill: PR metrics come back the same; sessions, read state and DB-only events reset', async () => {
   const db = await testDb();
   // The live database: synced from GitHub, then used.
   await syncRepo(db, reader(), REPO);
@@ -91,7 +91,6 @@ test('db - rebuild drill: PR metrics come back the same; sessions, read state, c
   await db.query(`INSERT INTO appmap.users (login) VALUES ('atralice')`);
   await db.query(`INSERT INTO appmap.visits (login, repo_id, page, last_at) VALUES ('atralice', $1, 'dashboard', now())`, [id]);
   await db.query(`INSERT INTO appmap.events (repo_id, source, kind, at, ticket) VALUES ($1, 'appmap', 'ticket-pick', now(), 43)`, [id]);
-  await db.query(`INSERT INTO appmap.local_checks (repo_id, machine, requirement, status, checked_at) VALUES ($1, 'abc123abc123', 'node', 'present', now())`, [id]);
   const DERIVED = ['pull_requests', 'pr_subjects', 'commits', 'commit_subjects', 'reviews'];
   const derived = async () => Object.fromEntries(await Promise.all(DERIVED.map(async (t) => [t, (await snapshot(db, t)).map(({ repo_id, ...r }) => r)])));
   const before = { metrics: await pullMetrics(db, id), derived: await derived() };
@@ -112,7 +111,7 @@ test('db - rebuild drill: PR metrics come back the same; sessions, read state, c
   const newId = await repoId(db, REPO);
   assert.deepEqual(await pullMetrics(db, newId), before.metrics);
   assert.deepEqual(await derived(), before.derived);
-  for (const table of ['users', 'visits', 'events', 'audit_log', 'local_checks']) {
+  for (const table of ['users', 'visits', 'events', 'audit_log']) {
     assert.deepEqual(await snapshot(db, table), [], `${table} starts fresh`);
   }
 });

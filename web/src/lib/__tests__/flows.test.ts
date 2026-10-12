@@ -1,7 +1,7 @@
 import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
 import { featureScopes, flowsOf, loadMap, validate, type AppMap, type VirtualFS } from '@appmap/core';
-import { buildFlowView, buildRoleView } from '../flows';
+import { buildFlowView } from '../flows';
 import { buildFeatureView } from '../glance';
 
 const file = <T,>(data: T) => ({ file: 'x.yaml', data });
@@ -59,14 +59,6 @@ test('flows - a feature listed twice in a flow is one step, at its first place',
   assert.deepEqual(buildFeatureView(twice, 'invite')!.groupings.flows, [{ id: 'loop', title: 'Loop', step: 1, steps: 2, optional: false }]);
 });
 
-test('flows - a role page lists the features its users see, and the flows they are in', () => {
-  const v = buildRoleView(map, 'member')!;
-  assert.deepEqual(v.features.map((f) => f.id), ['pay', 'invite', 'signup']);
-  assert.deepEqual(v.flows, [{ id: 'onboarding', title: 'Onboarding' }]);
-  assert.equal(v.risk, '1 of 3 features are critical.');
-  assert.equal(buildRoleView(map, 'coach')!.risk, 'No features yet.');
-  assert.equal(buildRoleView(map, 'nobody'), null);
-});
 
 test('flows - a feature page links to its flows (with the step) and roles', () => {
   const v = buildFeatureView(map, 'signup')!;

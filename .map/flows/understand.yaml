@@ -5,10 +5,7 @@ reach: Sign in, then select a repository.
 steps:
   - node: product
   - node: map
-  - node: implementation
   - node: flow-page
-    optional: true
-  - node: role
     optional: true
   - node: measure
     optional: true

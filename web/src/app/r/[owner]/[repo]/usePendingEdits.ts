@@ -5,7 +5,7 @@ import { addEdit, type MapEdit } from '@/lib/map-edits';
 
 // Bump the version when MapEdit changes shape; an old draft is then ignored instead of read wrong.
 const storageKey = (owner: string, repo: string) => `appmap:map-edits:v2:${owner}/${repo}`;
-const KNOWN: ReadonlySet<MapEdit['type']> = new Set(['set', 'mark', 'always-ask', 'answer', 'tool']);
+const KNOWN: ReadonlySet<MapEdit['type']> = new Set(['mark', 'always-ask', 'answer', 'tool']);
 
 /**
  * Pending map edits for one repo, shared by the Map and Decisions pages. They survive a reload in this
