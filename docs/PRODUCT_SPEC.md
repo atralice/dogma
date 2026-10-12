@@ -27,7 +27,7 @@ Three jobs:
 
 **An outside stakeholder is the same user with fewer areas.** A client, for example, opens the same window. `control.yaml` says which areas each person decides. There is no second app and no second view (Antonio, 2026-10-12: "same windows").
 
-**How it sells.** The rails are the lesson: the onboarding skill runs on the person's own repo and ends with their app mapped. The window is what they pay for, because it has to run somewhere. The first sale is a test: run the onboarding on a repo with its owner watching, and see whether they open the window the next day on their own.
+**How it sells** (product's proposal, as is free and paid in the table above). The rails are the lesson: the onboarding skill runs on the person's own repo and ends with their app mapped. The window is what they pay for, because it has to run somewhere. The first sale is a test: run the onboarding on a repo with its owner watching, and see whether they open the window the next day on their own.
 
 ## 2. Features that stay
 
@@ -35,13 +35,13 @@ Measured against section 1. Each line names its parts in the map, so the prune d
 
 ### Rails: files in the repo, the CLI and the skills. Free.
 
-- **The map** in `.map/`: surfaces, features, flows, nodes and zones, modules, control, sources, requirements, decisions and prompt templates. Parts: map-files.
+- **The map** in `.map/`: surfaces, features, flows, nodes and zones, modules, control, sources, requirements, decisions and prompt templates. Module: map-files.
 - **Onboarding.** An agent generates the map from the code, proposes the first round of control, drafts the registry and adds the AGENTS block. Parts: onboard-skill, agents-block.
 - **The pack.** One compact slice of the map for a feature or a flow, readable with nothing installed. Parts: map-pack, agent-pack.
 - **Control.** Critical marks, who decides each area, the always-ask floor. An agent records a proposal and keeps going. Only an `important` ticket stops it. Parts: map-check, control-hook.
 - **Decisions.** Questions with answers, proposals from agents, supersede chains, the merge gate, links from every prompt and PR. Parts: map-decisions, map-gate.
 - **Proof.** Tests, preview, screenshots and a plain summary in the PR description, from one template. Parts: proof-template.
-- **Prompt templates** in the repo: ticket, batch, involved, after review, grooming, and one new one, analyze, which carries the sources and the map parts for a data question. Parts: map-prompts.
+- **Prompt templates** in the repo: ticket, batch, involved, after review, grooming, and one new one, analyze, which carries the sources and the map parts for a data question. No feature of its own yet: `map prompts` and the `.map/prompts/` folder shipped in #156 under ticket-prompt. Parts: ticket-prompt.
 - **Validate and doctor.** The map is checked on every PR, and the machine is checked once. Parts: map-validate, map-doctor.
 - **The plugin.** The hook and the MCP server. Optional, on top of the files. Parts: claude-plugin, mcp-server.
 - **Local preview**, internal, so agents can take the screenshots for proof. Parts: local-preview.
@@ -61,6 +61,7 @@ Measured against section 1. Each line names its parts in the map, so the prune d
 - **Tickets**, read from the tracker with its own labels. Pick, groom, batch, mark important, edit the prompt, hand off. Parts: ticket-prompt.
 - **Two numbers.** Cost per merged change and ticket to merge, from GitHub and the usage table in each PR. The Measure page shrinks to this. Parts: measure-page.
 - **Branch view**, so a PR preview and the decisions on a branch open in the window. Parts: branch-view.
+- **Theme toggle**, internal. Parts: theme-toggle.
 - **Database, webhook sync and rebuild**, internal. The database holds IDs, counts and times only, and can be rebuilt from git and GitHub (4d). Parts: database.
 
 ### What leaves

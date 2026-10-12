@@ -9,7 +9,7 @@ question:
     rails-and-window: >-
       Rails for agents, generated from the code, a registry of the sources that agents may connect to, and one window
       where a person who reads no code keeps track. One user. An outside stakeholder sees the same window with fewer
-      areas. Rails and registry are files, free. The window is hosted, paid.
+      areas.
     developer-and-stakeholder: >-
       Two users, as in the specification of October 4: a developer who reads code and merges, and a stakeholder who
       reads no code and approves from proof. Two views.
@@ -22,15 +22,14 @@ answer:
   at: "2026-10-12"
   said:
     lang: en
-    text: >-
-      At first I wanted it to be a tool to help vibecoders, in the sense that agents go so fast implementing stuff,
-      that it is hard to keep track of what you are building, and it is easy to derail. Like Ruby on Rails, but agents
-      on rails. I think three roles will merge into a single person that can do everything: developer/engineer,
-      designer, product owner. I would like to build for that new user. I do understand that there are stakeholders
-      outside of this role, so we need to take them into account as well. I don't read code anymore, I don't think
-      anyone will read code in the future. I like generating the rails from the code with agents, so it makes agents
-      faster (we need to benchmark this) and it makes it easier for a human to keep track of the work. I think AppMap
-      could be the registry of every data source we have, so agents can connect to them in a safe fashion. We don't
-      want to store data ourselves. The app map is the best way for humans to visualize what the app really is. Same
-      window for an outside stakeholder.
+    text: |-
+      At first I wanted it to be a tool to help vibecoder, in the sense that agents goes so fast implementing stuff, that is hard to keep track what you are building, and its easy to derail. So, its that, like ruby on rails, but agents on rails.
+      I think three roles will merge into a single person that can do everything: developer/engineer, designer, product owner. I would like to build for that new user. I do understand that there are stakeholders outside of this role. So we need to take them into account as well.
+      I think I like generating the rails from the code with agents, so it makes agents faster (we need to benchmark this) and it make it easier for a human to keep track of the work.
+      I dont read code anymore, I dont think anyone will read code in the future.
+      I think we should include some metrics, we do want to know how much we are spending, the speed we are going, etc..
+      I think appMap could be the registry of every data source we have, so agents can connect to them (in a safe fashion). We dont want to store data ourselves.
+      One think I find really cool is the appMap. I think thats the best way for humans to visualize what the app really is.
+      Same windows.
+      Yes, open the PR with these two lists.
   recorded_by: claude
