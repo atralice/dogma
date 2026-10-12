@@ -1,7 +1,7 @@
 id: proof-template
 surface: cli
 title: Proof Template
-what: >-
+what: >- When a changed part has e2e tests, the template asks for their step screenshots.
   Prints a proof bundle template for a change. It fills in the reason when a proof tool is missing. It lists the
   open questions that supersede an answered decision. It also has a plain summary for a person who does not read
   code, and a usage table with one row for each agent session.

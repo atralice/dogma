@@ -6922,6 +6922,7 @@ function proofTemplate(map2, targets, commit) {
   const control = strictest(subjects.flatMap((s) => controlFor(map2, s).marks));
   const critical = control.decides === "stakeholder" ? `yes. ${deciderLabel(map2, "stakeholder")} decides. The developer gets the stakeholder's call before approval.` : control.decides === "off-limits" ? "yes, off limits. Agents must not make this change." : `${control.critical ? "yes" : "no"}. ${deciderLabel(map2, "developer")} approves from this proof.`;
   const plan = proofPlan(map2);
+  const e2e = [...new Set(subjects.flatMap((s) => coverageFor(map2, s).tests))].sort();
   const fill = (s, prompt) => "how" in s ? prompt : `none: ${s.missing}`;
   const partsLine = subjects.length ? subjects.map(title).join(", ") : "none: a change to the map or the repo setup only";
   return [
@@ -6939,6 +6940,8 @@ function proofTemplate(map2, targets, commit) {
     `**Tests:** ${fill(plan.tests, `<which tests ran, and passed or failed> (\`${"how" in plan.tests ? plan.tests.how : ""}\`)`)}`,
     `**Preview:** ${fill(plan.preview, "<link to the change running>")}`,
     `**Screenshots:** ${fill(plan.screenshots, '<before and after, attached below; or "none: no visible change">')}`,
+    // A human sees what the agent tested, by part (#49): the step screenshots of the e2e tests of the changed parts.
+    ...e2e.length ? [`**E2E steps:** <the step screenshots of ${e2e.join(", ")}, from one folder for each test file, attached below; or why there are none>`] : [],
     contradictionLine(map2),
     // A change nobody asked for (#141): the modules of the change that its ticket does not name. A warning, not a block.
     '**Not in the ticket:** <the modules that `map check` names for the changed files and that the Map parts of the ticket do not name, or "none", or "the ticket names no parts">',
@@ -7054,6 +7057,14 @@ function parseSteps(text) {
   return text.split("\n").map((line) => line.split("	")).flatMap(([id, at]) => id && STEP_ID.test(id) && !Number.isNaN(Date.parse(at)) ? [{ id, at: Date.parse(at) }] : []).sort((a, b) => a.at - b.at);
 }
 var DEFAULT_HARNESS = "claude-code";
+var GROK = "grok-build";
+var safe = (f) => {
+  try {
+    return f();
+  } catch {
+    return null;
+  }
+};
 var COUNTS = ["ticket", "tokens", "input", "output", "cacheWrite", "cacheRead", "ms"];
 var HARNESS_ID = /^[a-z0-9][a-z0-9-]{0,31}$/;
 function hookPayload(raw) {
@@ -7105,6 +7116,28 @@ function transcriptUsage(jsonl, steps = []) {
   }
   return { tokens: input + output + cacheWrite, input, output, cacheWrite, cacheRead, ms: last > first ? last - first : 0, split: [...split.values()] };
 }
+function grokUsage(json3, steps = []) {
+  const u = JSON.parse(json3);
+  const kinds = (x) => {
+    const cacheRead = Number(x?.cachedReadTokens) || 0;
+    const cacheWrite = Number(x?.cacheCreationTokens) || 0;
+    const input = Math.max(0, (Number(x?.inputTokens) || 0) - cacheRead - cacheWrite);
+    const output = Number(x?.outputTokens) || 0;
+    return { tokens: input + output + cacheWrite, input, output, cacheWrite, cacheRead };
+  };
+  const turns = Array.isArray(u?.turns) ? u.turns : [];
+  const first = Math.min(...turns.map((t) => Date.parse(t.endedAt)).filter((t) => !Number.isNaN(t))) - 30 * 6e4;
+  const split = /* @__PURE__ */ new Map();
+  for (const t of turns) {
+    const at = Date.parse(t.endedAt);
+    const step2 = Number.isNaN(at) ? void 0 : steps.filter((s2) => s2.at <= at && s2.at >= first).pop()?.id;
+    const model = typeof t.primaryModelId === "string" && MODEL_ID.test(t.primaryModelId) ? t.primaryModelId : void 0;
+    const key = `${step2 ?? ""}\0${model ?? ""}`;
+    const s = split.get(key) ?? split.set(key, { ...step2 && { step: step2 }, ...model && { model }, tokens: 0 }).get(key);
+    s.tokens += kinds(t).tokens;
+  }
+  return { ...kinds(u?.session), split: [...split.values()] };
+}
 var KIND = { SessionStart: "session-start", SessionEnd: "session-end", Stop: "stop", PermissionRequest: "permission-ask" };
 function usageKind(p) {
   const name = p.hook_event_name ?? "";
@@ -7117,8 +7150,9 @@ function branchTicket(branch) {
   const m = branch?.match(/(?:^|\/)(\d+)-/);
   return m ? Number(m[1]) : void 0;
 }
-function buildUsageEvent(kind, place, p, branch, transcript, now = /* @__PURE__ */ new Date(), harness = DEFAULT_HARNESS, steps = []) {
-  const counted = transcript !== null && harness === DEFAULT_HARNESS && kind !== "session-start" && kind !== "permission-ask" ? transcriptUsage(transcript, steps) : null;
+function buildUsageEvent(kind, place, p, branch, transcript, now = /* @__PURE__ */ new Date(), harness = DEFAULT_HARNESS, steps = [], grok = null) {
+  const counts = kind !== "session-start" && kind !== "permission-ask";
+  const counted = !counts ? null : harness === DEFAULT_HARNESS && transcript !== null ? transcriptUsage(transcript, steps) : harness === GROK && grok !== null ? safe(() => grokUsage(grok, steps)) : null;
   const { split, ...usage } = counted ?? { split: [] };
   const useful = split.length > 1 || split.some((s) => s.step || s.model);
   const ticket = branchTicket(branch);
@@ -7185,7 +7219,11 @@ async function runUsageHook(p, kindOverride, companion = () => null, harness = D
     if (dir && existsSync2(join(dir, STEPS_FILE))) steps = parseSteps(readFileSync2(join(dir, STEPS_FILE), "utf-8"));
   } catch {
   }
-  await sendUsage(buildUsageEvent(kind, place, p, git(root, "branch", "--show-current"), transcript, /* @__PURE__ */ new Date(), harness, steps), target);
+  let grok = null;
+  if (harness === GROK && p.session_id && (kind === "stop" || kind === "session-end")) {
+    grok = safe(() => execFileSync("grok", ["usage", "--", p.session_id], { encoding: "utf-8", timeout: 1500, stdio: ["ignore", "pipe", "ignore"] }));
+  }
+  await sendUsage(buildUsageEvent(kind, place, p, git(root, "branch", "--show-current"), transcript, /* @__PURE__ */ new Date(), harness, steps, grok), target);
 }
 
 // src/cli-adapter.ts

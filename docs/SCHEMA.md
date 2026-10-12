@@ -360,7 +360,7 @@ Pointer and drift checks need the repo's file list. The CLI reads it with `git l
 
 ## Proof bundle
 
-Every finished change carries a proof bundle in its pull request description, between `<!-- appmap:proof v1 -->` and `<!-- /appmap:proof -->`. `map proof <part>...` prints a template: summary, parts, modules, control, tests, preview, screenshots, what was not verified, and the commit. Screenshots are attached with `gh pr create --attach` or `gh pr comment --attach`. The developer approves with a GitHub review that names the commit, which records who approved which proof.
+Every finished change carries a proof bundle in its pull request description, between `<!-- appmap:proof v1 -->` and `<!-- /appmap:proof -->`. `map proof <part>...` prints a template: summary, parts, modules, control, tests, preview, screenshots, the e2e step screenshots of the parts' test files (when they have e2e tests, #49), what is not in the ticket, what was not verified, and the commit. Screenshots are attached with `gh pr create --attach` or `gh pr comment --attach`. The developer approves with a GitHub review that names the commit, which records who approved which proof.
 
 The template has two more blocks, also in the pull request description and never in the repo (spec 4d):
 - **Plain summary**, between `<!-- appmap:summary v1 -->` and `<!-- /appmap:summary -->`: what changed, for a person who does not read code, in English for now. The web app reads it from GitHub when it shows a page and stores nothing.

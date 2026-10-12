@@ -7,7 +7,8 @@ import { servePreview } from '../scripts/preview/serve';
 
 // E2E: the app map on the Map tab (docs/design/APP_MAP.md), in the local preview, rendered from this repo's .map/.
 // Run `npm run test:e2e --workspace=@appmap/web`. Step screenshots go to web/.e2e (E2E_OUTPUT to change it).
-const outDir = process.env.E2E_OUTPUT || join(resolve(__dirname, '..'), '.e2e');
+// One folder for each test file, so a screenshot links to the features of its file (#49).
+const outDir = join(process.env.E2E_OUTPUT || join(resolve(__dirname, '..'), '.e2e'), 'app-map');
 let preview: Awaited<ReturnType<typeof servePreview>>;
 let browser: Browser;
 let page: Page;

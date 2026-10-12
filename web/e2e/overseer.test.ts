@@ -6,7 +6,8 @@ import { chromium, type Browser, type Page } from 'playwright';
 import { servePreview } from '../scripts/preview/serve';
 
 // E2E: the stakeholder's overseer view in the local preview, rendered from this repo's .map/.
-const outDir = process.env.E2E_OUTPUT || join(resolve(__dirname, '..'), '.e2e');
+// One folder for each test file, so a screenshot links to the features of its file (#49).
+const outDir = join(process.env.E2E_OUTPUT || join(resolve(__dirname, '..'), '.e2e'), 'overseer');
 let preview: Awaited<ReturnType<typeof servePreview>>;
 let browser: Browser;
 let page: Page;

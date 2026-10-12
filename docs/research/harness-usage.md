@@ -57,3 +57,21 @@ Add Grok Build tokens, because Grok is installed here and has a supported contra
 3. Check how Grok counts input (with or without the cache) before you add it to the Claude numbers.
 
 Then write the Codex part when Codex is installed. Leave Cursor tokens as unknown.
+
+## Status (2026-10-12): Grok Build tokens
+
+Done in the step above. `map usage --harness grok-build` runs `grok usage -- <session id>` at Stop and SessionEnd, with a 1.5 s limit. It sends counts only: Grok's input includes its cache reads and writes, so they are taken out, and input means the same as for Claude Code. Each turn has an end time and a model, so the tokens also split by workflow step and model (#107). Grok gives no session start: there is no agent time, and a step mark counts from 30 minutes before the first turn ended.
+
+To turn it on, make `~/.grok/hooks/appmap.json`. Global hooks need no trust:
+
+```json
+{
+  "hooks": {
+    "SessionStart": [{ "hooks": [{ "type": "command", "command": "npx -y github:atralice/appmap usage --harness grok-build" }] }],
+    "Stop": [{ "hooks": [{ "type": "command", "command": "npx -y github:atralice/appmap usage --harness grok-build" }] }],
+    "SessionEnd": [{ "hooks": [{ "type": "command", "command": "npx -y github:atralice/appmap usage --harness grok-build" }] }]
+  }
+}
+```
+
+Still open: Codex (not installed here) and Cursor (no local token source).

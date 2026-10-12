@@ -64,6 +64,14 @@ export function parseSteps(text: string): StepMark[] {
 }
 
 export const DEFAULT_HARNESS = 'claude-code';
+export const GROK = 'grok-build';
+const safe = <T>(f: () => T): T | null => {
+  try {
+    return f();
+  } catch {
+    return null;
+  }
+};
 /** The counts an event can carry. */
 export const COUNTS = ['ticket', 'tokens', 'input', 'output', 'cacheWrite', 'cacheRead', 'ms'] as const;
 /** A harness id: lower case letters, digits and hyphens. */
@@ -139,6 +147,36 @@ export function transcriptUsage(jsonl: string, steps: readonly StepMark[] = []):
   return { tokens: input + output + cacheWrite, input, output, cacheWrite, cacheRead, ms: last > first ? last - first : 0, split: [...split.values()] };
 }
 
+/**
+ * Tokens from `grok usage <session id>` (#128): Grok's own usage contract, counts only. Grok's input includes its
+ * cache reads and writes, as OpenAI counts it: they are taken out, so input means the same as for Claude Code. Each turn
+ * has its end time and its model, so its tokens go to the step of that time and to that model. Grok gives no start
+ * time: no agent time, and a step mark counts from 30 minutes before the first turn ended (earlier marks are from an
+ * earlier session in the checkout).
+ */
+export function grokUsage(json: string, steps: readonly StepMark[] = []): Omit<TokenCounts, 'ms'> & { split: UsageSplit[] } {
+  const u = JSON.parse(json);
+  const kinds = (x: any) => {
+    const cacheRead = Number(x?.cachedReadTokens) || 0;
+    const cacheWrite = Number(x?.cacheCreationTokens) || 0;
+    const input = Math.max(0, (Number(x?.inputTokens) || 0) - cacheRead - cacheWrite);
+    const output = Number(x?.outputTokens) || 0;
+    return { tokens: input + output + cacheWrite, input, output, cacheWrite, cacheRead };
+  };
+  const turns: any[] = Array.isArray(u?.turns) ? u.turns : [];
+  const first = Math.min(...turns.map(t => Date.parse(t.endedAt)).filter(t => !Number.isNaN(t))) - 30 * 60_000;
+  const split = new Map<string, UsageSplit>();
+  for (const t of turns) {
+    const at = Date.parse(t.endedAt);
+    const step = Number.isNaN(at) ? undefined : steps.filter(s => s.at <= at && s.at >= first).pop()?.id;
+    const model = typeof t.primaryModelId === 'string' && MODEL_ID.test(t.primaryModelId) ? t.primaryModelId : undefined;
+    const key = `${step ?? ''}\u0000${model ?? ''}`;
+    const s = split.get(key) ?? split.set(key, { ...(step && { step }), ...(model && { model }), tokens: 0 }).get(key)!;
+    s.tokens += kinds(t).tokens;
+  }
+  return { ...kinds(u?.session), split: [...split.values()] };
+}
+
 const KIND: Record<string, UsageKind> = { SessionStart: 'session-start', SessionEnd: 'session-end', Stop: 'stop', PermissionRequest: 'permission-ask' };
 
 /** The kind of event a hook payload is, or null for one AppMap does not count. */
@@ -161,8 +199,14 @@ export function branchTicket(branch: string | undefined): number | undefined {
 export type Place = { repo: string } | { folder: string };
 
 /** One event. Tokens and agent time come from the transcript, which only Claude Code's format gives today. */
-export function buildUsageEvent(kind: UsageKind, place: Place, p: HookPayload, branch: string | undefined, transcript: string | null, now: Date = new Date(), harness: string = DEFAULT_HARNESS, steps: readonly StepMark[] = []): UsageEvent {
-  const counted = transcript !== null && harness === DEFAULT_HARNESS && kind !== 'session-start' && kind !== 'permission-ask' ? transcriptUsage(transcript, steps) : null;
+export function buildUsageEvent(kind: UsageKind, place: Place, p: HookPayload, branch: string | undefined, transcript: string | null, now: Date = new Date(), harness: string = DEFAULT_HARNESS, steps: readonly StepMark[] = [], grok: string | null = null): UsageEvent {
+  const counts = kind !== 'session-start' && kind !== 'permission-ask';
+  // Claude Code: its transcript. Grok Build: `grok usage` (#128). Other harnesses send times only.
+  const counted =
+    !counts ? null
+    : harness === DEFAULT_HARNESS && transcript !== null ? transcriptUsage(transcript, steps)
+    : harness === GROK && grok !== null ? safe(() => grokUsage(grok, steps))
+    : null;
   // A split with one part that has no step and no model says nothing more than the totals.
   const { split, ...usage } = counted ?? { split: [] };
   const useful = split.length > 1 || split.some(s => s.step || s.model);
@@ -240,5 +284,10 @@ export async function runUsageHook(p: HookPayload, kindOverride?: UsageKind, com
     const dir = git(root, 'rev-parse', '--absolute-git-dir');
     if (dir && existsSync(join(dir, STEPS_FILE))) steps = parseSteps(readFileSync(join(dir, STEPS_FILE), 'utf-8'));
   } catch {}
-  await sendUsage(buildUsageEvent(kind, place, p, git(root, 'branch', '--show-current'), transcript, new Date(), harness, steps), target);
+  // Grok's supported usage command, with a short limit: the hook must not hold up the session.
+  let grok: string | null = null;
+  if (harness === GROK && p.session_id && (kind === 'stop' || kind === 'session-end')) {
+    grok = safe(() => execFileSync('grok', ['usage', '--', p.session_id!], { encoding: 'utf-8', timeout: 1500, stdio: ['ignore', 'pipe', 'ignore'] }));
+  }
+  await sendUsage(buildUsageEvent(kind, place, p, git(root, 'branch', '--show-current'), transcript, new Date(), harness, steps, grok), target);
 }
