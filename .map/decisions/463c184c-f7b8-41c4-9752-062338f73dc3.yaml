@@ -12,6 +12,11 @@ question:
     setting: The check applies only when appmap.yaml turns it on.
 scope: feature:map-validate
 raised_in: https://github.com/atralice/appmap/issues/148
+answer:
+  value: first-flow
+  by: antonio
+  at: "2026-10-12"
+  recorded_by: claude
 proposed:
   value: first-flow
   by: claude
