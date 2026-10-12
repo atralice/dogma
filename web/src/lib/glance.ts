@@ -6,13 +6,8 @@ import { alwaysAsk, featureScopes, flowFeatures, flowsOf, scopeFeatures, subject
 // and deprecated parts are hidden. There is no work status to show.
 
 /** How the Decisions page groups decisions: like the map, by surface, flow, role or app. */
-export type MapViewKind = 'surfaces' | 'flows' | 'roles' | 'apps';
-export const MAP_VIEWS: ReadonlyArray<{ id: MapViewKind; label: string }> = [
-  { id: 'surfaces', label: 'Surfaces' },
-  { id: 'flows', label: 'Flows' },
-  { id: 'roles', label: 'Roles' },
-  { id: 'apps', label: 'Apps' },
-];
+export const MAP_VIEWS = ['surfaces', 'flows', 'roles', 'apps'] as const;
+export type MapViewKind = (typeof MAP_VIEWS)[number];
 
 export interface GlanceView {
   name: string;

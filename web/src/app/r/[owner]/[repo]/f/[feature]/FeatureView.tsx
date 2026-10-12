@@ -69,7 +69,7 @@ export default function FeatureView({ owner, repo, feature, appName, actor = nul
         </>
       ),
     },
-    { term: 'Flows', value: <Tags basePath={basePath} route="fl" items={flowSteps(feature.groupings.flows)} none="In no flow" /> },
+    { term: 'Flows', value: <Tags href={`${basePath}/fl`} items={flowSteps(feature.groupings.flows)} none="In no flow" /> },
     { term: 'Roles', value: <Tags items={feature.groupings.roles} none="No role recorded" /> },
     { term: 'Apps', value: feature.groupings.apps.length > 0 ? feature.groupings.apps.map((a) => a.title).join(', ') : <Text tone="muted">No app recorded</Text> },
     { term: 'Owners', value: <OwnerList people={feature.owners} showRoles /> },

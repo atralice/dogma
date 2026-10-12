@@ -12,14 +12,14 @@ type Row = GroupFeature & { step?: number; optional?: boolean };
 export const flowSteps = (flows: FeatureGroupings['flows']) =>
   flows.map((f) => ({ id: f.id, title: `${f.title} (step ${f.step} of ${f.steps}${f.optional ? ', optional' : ''})` }));
 
-/** Tags. With a route (`fl`) each one links to its page; without, it is plain text: surfaces, modules and roles have no page (D-46). */
-export function Tags({ basePath, route, items, none }: { basePath?: string; route?: string; items: Array<{ id: string; title: string }>; none: string }) {
+/** Tags. With `href` (a path prefix) each one links to its page; without, it is plain text: surfaces, modules and roles have no page (D-46). */
+export function Tags({ href, items, none }: { href?: string; items: Array<{ id: string; title: string }>; none: string }) {
   if (items.length === 0) return <Text tone="muted">{none}</Text>;
   return (
     <span style={{ display: 'inline-flex', flexWrap: 'wrap', gap: '8px' }}>
       {items.map((x) =>
-        route && basePath ? (
-          <Link key={x.id} href={`${basePath}/${route}/${x.id}`} style={{ textDecoration: 'none' }}>
+        href ? (
+          <Link key={x.id} href={`${href}/${x.id}`} style={{ textDecoration: 'none' }}>
             <Tag>{x.title}</Tag>
           </Link>
         ) : (
