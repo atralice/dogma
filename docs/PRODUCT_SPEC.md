@@ -19,7 +19,7 @@ Three jobs:
 |---|---|---|---|
 | 1 | **Rails** | The map, control, decisions, proof and prompt templates. An agent generates them from the code. | Files in the repo, the CLI and the skills. Free. |
 | 2 | **Registry** | Every source an agent may connect to, by name: databases, analytics, feedback, deploys, review tools. Who may use it, read or write, granted or missing. Never the data. | Files in the repo, shown in the window. Free. |
-| 3 | **Window** | The app map at the centre. What changed with its proof, what needs you, decisions, control, tickets from the tracker, and two numbers: cost and speed. | Hosted. Paid. |
+| 3 | **Window** | The app map at the centre. What changed with its proof, what needs you, decisions, control, tickets from the tracker, and the numbers on cost and speed. | Hosted. Paid. |
 
 ### Who it's for
 
@@ -59,7 +59,7 @@ Measured against section 1. Each line names its parts in the map, so the prune d
 - **Decisions page** and one page per decision. Answer in the app. The answer is posted on the PR and the agent writes it into the file. Parts: decisions-page.
 - **Control page.** People, critical areas, always ask, sources, setup, proof. Take back or hand off an area. Every change becomes a prompt or a GitHub issue, never a write to git. Parts: control-page, edit-as-prompt.
 - **Tickets**, read from the tracker with its own labels. Pick, groom, batch, mark important, edit the prompt, hand off. Parts: ticket-prompt.
-- **Two numbers.** Cost per merged change and ticket to merge, from GitHub and the usage table in each PR. The Measure page shrinks to this. Parts: measure-page.
+- **Measure.** Cost and speed, from GitHub, the usage table in each PR, and the usage events the plugin's hooks already send, by step and model (D-107-2, D-49). Collect everything the existing hooks and GitHub give. Build no new collection without a decision. Parts: measure-page.
 - **Branch view**, so a PR preview and the decisions on a branch open in the window. Parts: branch-view.
 - **Theme toggle**, internal. Parts: theme-toggle.
 - **Database, webhook sync and rebuild**, internal. The database holds IDs, counts and times only, and can be rebuilt from git and GitHub (4d). Parts: database.
@@ -68,13 +68,12 @@ Measured against section 1. Each line names its parts in the map, so the prune d
 
 Everything not on the list above. As of 2026-10-12:
 
-- The Measure page beyond the two numbers, with the plugin's usage hooks, the usage API, the event tables and "I stepped in".
 - Pulse, trends and the activity calendar on the home page.
 - The Implementation lanes, the old map canvas and the map-graph code. One map only (section 3, item 4).
 - Module, surface and role pages. They become details on the map.
 - Imported secret names from GitHub Actions and env drift.
 - The UI components the window does not use.
-- The ui-gallery deployment, `docs/HANDOFF.md` and the open idea issues.
+- The ui-gallery deployment and `docs/HANDOFF.md`. The four idea issues (#49, #107, #128, #141) were built and closed on 2026-10-12, so nothing to close.
 - The E2E dashboard: the E2E tabs, the coverage count and the e2e-review flow (D-47). The `tests` fields in the map stay, so D-25 and D-26 stand.
 - The `map connect` companion: the pairing, Hand to an agent and the local checks (D-48). Open in Claude Code and Copy prompt stay.
 
@@ -86,7 +85,7 @@ For future decisions. A proposal that does one of these goes against this sectio
 2. **No data of the app, ever.** The registry holds names and grants. AppMap never stores, queries or charts a source's data. Analysis runs in the person's agent and ends as a decision.
 3. **No code views for people.** No diffs, file paths, module pages or coverage by file in the window. Agents read the files.
 4. **One map.** One visualization of the app. A second view of the same thing is a prune, not a feature.
-5. **Two numbers until a question needs a third.** No targets, scores, rankings or benchmarks of people. A new metric is a decision.
+5. **Collect data, build no collectors.** Keep every count and time the existing hooks and GitHub give (D-49). A new event type, chart or metric that needs code is a decision. No targets, scores, rankings or benchmarks of people.
 6. **No orchestration.** AppMap does not start, schedule or run agents. It hands a prompt to the person's own agent, and a person presses Enter.
 7. **No required plugin, MCP server or CLI.** Plain files are always enough.
 8. **No process.** No steps or states a team must follow. It works the same when a step is skipped.
