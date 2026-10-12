@@ -1,4 +1,4 @@
 id: web-product
 title: Web product page
-paths: ["web/src/app/r/*/*/page.tsx", "web/src/app/r/*/*/GlanceView.tsx", "web/src/app/r/*/*/Dashboard.tsx", "web/src/app/r/*/*/WaitingStrip.tsx", web/src/lib/glance.ts, web/src/lib/glance-history.ts, web/src/lib/dashboard.ts, web/src/lib/waiting.ts]
+paths: ["web/src/app/r/*/*/page.tsx", "web/src/app/r/*/*/GlanceView.tsx", "web/src/app/r/*/*/Dashboard.tsx", "web/src/app/r/*/*/WaitingStrip.tsx", web/src/lib/glance.ts, web/src/lib/glance-history.ts, web/src/lib/dashboard.ts, web/src/lib/unasked.ts, web/src/lib/waiting.ts]
 deps: [core, ui, web-db, web-decisions, web-github]

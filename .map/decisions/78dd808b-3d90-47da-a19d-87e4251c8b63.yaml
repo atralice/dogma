@@ -7,19 +7,26 @@ question:
     Some modules are shared code, such as the UI components or the core library, and many changes touch them. Does the
     not-in-the-ticket flag (#141) count these modules?
   criteria:
+    feature-modules: Only modules that a feature lists count. Map files, CI and docs do not.
     all-modules: Each module counts. No list of shared code.
     critical-only: Only critical modules, and modules that the stakeholder kept, count.
     shared-list: A list of shared modules in the map does not count.
 scope: feature:developer-dashboard
 raised_in: https://github.com/atralice/appmap/issues/141
 proposed:
-  value: all-modules
+  value: feature-modules
   by: claude
   at: "2026-10-12"
   why: >-
-    It needs no setting. A change to shared code that a ticket did not ask for is still worth a look, and the flag is a
-    warning that does not block the merge.
+    It needs no setting. AppMap's own rules make each change touch the map files, so they would show on each change.
+    Shared product code, such as the UI components or the core library, still counts.
 options:
+  feature-modules:
+    gain: No setting, and the map files and CI never show as noise.
+    cost: A change to code that no feature lists shows no flag.
+    when: Pick it when each change must update the map.
+    example: A ticket about Tickets that also changes the UI components shows a flag. A change to .map/ does not.
+    reverse: { cost: easy, why: "Remove the filter." }
   all-modules:
     gain: No setting, and no unasked change is hidden.
     cost: Changes that touch shared code show a flag more often.

@@ -7,6 +7,13 @@ const mentions = (text: string, word: string) => word.length > 2 && new RegExp(`
 /** Repo paths written in the ticket, e.g. `web/src/lib/auth.ts`. */
 const filePaths = (text: string) => [...text.matchAll(/(?:^|[\s`'"(])((?:[\w.@[\]-]+\/)+[\w.@[\]-]+\.\w+)/g)].map(m => m[1].replace(/^\.\//, ''));
 
+/** The parts in the "## Map parts" section of a groomed ticket (spec 5g, D-151-1) that the map has. */
+export function groomedParts(map: AppMap, body: string): string[] {
+  const ids = bodySection(body, /^map parts\b/i).section?.match(/\b(feature|surface|module|flow):[\w-]+/g) ?? [];
+  const present = (id: string) => isPresent(map, id) || flowsOf(map).some(f => `flow:${f.id}` === id);
+  return [...new Set(ids)].filter(present);
+}
+
 /**
  * The parts a ticket names. A groomed ticket has a "## Map parts" section (spec 5g, D-151-1): its `kind:id` ids that
  * the map has are the parts, and nothing is guessed. When none of them is in the map (renamed, deprecated, a typo),
@@ -15,9 +22,7 @@ const filePaths = (text: string) => [...text.matchAll(/(?:^|[\s`'"(])((?:[\w.@[\
  * not count. This is a hint for the agent, not a limit: the prompt tells it to look for other parts.
  */
 export function ticketParts(map: AppMap, ticket: Pick<Ticket, 'title' | 'body'>): string[] {
-  const groomed = bodySection(ticket.body, /^map parts\b/i).section?.match(/\b(feature|surface|module|flow):[\w-]+/g) ?? [];
-  const present = (id: string) => isPresent(map, id) || flowsOf(map).some(f => `flow:${f.id}` === id);
-  const parts = [...new Set(groomed)].filter(present);
+  const parts = groomedParts(map, ticket.body);
   if (parts.length) return parts;
   const text = `${ticket.title}\n${ticket.body}`;
   // `feature:map-pack` names `map-pack` as a whole word, so `kind:id` needs no test of its own.

@@ -4,37 +4,38 @@ title: What a ticket expects when it names no part
 question:
   type: choice
   instructions: >-
-    AppMap flags the modules that a pull request touches and its ticket does not name (#141). The expected parts come
-    from the Map parts of the ticket, or AppMap guesses them from its text. What does AppMap do when it finds none?
+    AppMap flags the modules that a pull request touches and its ticket does not name (#141). A groomed ticket has a
+    Map parts section. For other tickets, AppMap can only guess the parts from the text. Which parts does the flag
+    compare with?
   criteria:
-    no-flag: No expectation, so no flag. The change shows as usual.
-    flag-all: Each module that the change touches is not in the ticket.
-    ask-groom: Show "groom this ticket" on the change instead of a flag.
+    groomed-only: Only the Map parts of a groomed ticket. A ticket that is not groomed gets no flag.
+    guess: The Map parts, or the guess from the ticket text. A ticket with no guess gets no flag.
+    flag-all: The Map parts or the guess. A ticket with neither shows each module as not in the ticket.
 scope: feature:developer-dashboard
 raised_in: https://github.com/atralice/appmap/issues/141
 proposed:
-  value: no-flag
+  value: groomed-only
   by: claude
   at: "2026-10-12"
   why: >-
-    A ticket with no part says nothing about where the work goes, so a flag on each module is noise. Grooming fills
-    the Map parts when a person wants the check.
+    A guess from the ticket text is a hint for the agent, not a limit, so a flag from it is often wrong. A groomed
+    ticket says where the work goes, and the developer agreed to it.
 options:
-  no-flag:
-    gain: No false flags on tickets that are short or vague.
-    cost: A vague ticket gets no check.
-    when: Pick it when many tickets are short.
-    example: The ticket "Fix the typo" closes with a change to core, and What changed shows no flag.
-    reverse: { cost: easy, why: "Change one condition." }
+  groomed-only:
+    gain: Each flag compares with parts that a person agreed to.
+    cost: Tickets that are not groomed get no check.
+    when: Pick it while few tickets are groomed and the guess is rough.
+    example: The ticket "Sign In fails on Safari" is not groomed, so a change to Web GitHub shows no flag.
+    reverse: { cost: easy, why: "Use the guess too." }
+  guess:
+    gain: More tickets get the check.
+    cost: A partial guess flags modules that the ticket never ruled out.
+    when: Pick it when the guess is good.
+    example: The same ticket guesses Sign In, so a change to Web GitHub shows "not in the ticket".
+    reverse: { cost: easy, why: "Use the Map parts only." }
   flag-all:
-    gain: A vague ticket gets the strictest check.
-    cost: Each module of each vague change shows as a flag.
+    gain: The strictest check.
+    cost: Each module of a vague ticket shows as a flag.
     when: Pick it when each ticket must name its parts.
-    example: The ticket "Fix the typo" shows "not in the ticket" for docs and core.
+    example: The ticket "Fix the typo" shows a flag for each module of the change.
     reverse: { cost: easy, why: "Change one condition." }
-  ask-groom:
-    gain: It tells the developer how to get the check.
-    cost: A new mark that is not about the change itself.
-    when: Pick it when the team grooms most tickets.
-    example: The change shows "ticket not groomed".
-    reverse: { cost: easy, why: "Remove the mark." }

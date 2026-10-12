@@ -1,0 +1,33 @@
+uid: 58c28378-554f-4aca-9720-98cfa4c7952d
+id: D-141-3
+title: A line for unasked changes in the proof bundle
+question:
+  type: choice
+  instructions: >-
+    The issue asks for a line in the proof of each pull request: "Touches modules not in the ticket". The proof template
+    is in the core library. Does the template get this line?
+  criteria:
+    proof-line: The template gets a "Not in the ticket" line. The agent fills it from map check and the Map parts of the ticket.
+    web-only: No new line. Only What changed shows the flag.
+scope: feature:proof-template
+raised_in: https://github.com/atralice/appmap/issues/141
+proposed:
+  value: proof-line
+  by: claude
+  at: "2026-10-12"
+  why: >-
+    The developer reads the proof before the merge, and What changed shows the flag only after it. The line is a
+    warning that does not block the merge.
+options:
+  proof-line:
+    gain: The developer sees the unasked change in review, before the merge.
+    cost: One more line for the agent to fill in each proof bundle.
+    when: Pick it when review is where the risk is caught.
+    example: A proof says "Not in the ticket - Core library".
+    reverse: { cost: easy, why: "Remove the line from the template." }
+  web-only:
+    gain: The proof bundle stays as it is.
+    cost: The flag shows only after the merge.
+    when: Pick it when the proof bundle is already long.
+    example: What changed shows "not in the ticket - Core library" the day after the merge.
+    reverse: { cost: easy, why: "Add the line." }

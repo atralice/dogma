@@ -18,6 +18,8 @@ test('unasked - the modules a change touched that its ticket does not name (#141
   // A module named by itself, or through a flow of its features, is asked for.
   assert.deepEqual(unaskedModules(map, ['module:core'], ['module:core']), []);
   assert.deepEqual(unaskedModules(map, ['flow:send-work'], ['module:web-tickets', 'module:core']), []);
+  // Map files and docs are in no feature: they are not flagged (D-141-2). CI is, through the merge gate.
+  assert.deepEqual(unaskedModules(map, ['feature:ticket-prompt'], ['module:map-files', 'module:docs', 'module:ci']), ['CI workflows']);
   // A ticket that names no part gives no expectation: no flag (D-141-1).
   assert.deepEqual(unaskedModules(map, [], ['module:core']), []);
 });
