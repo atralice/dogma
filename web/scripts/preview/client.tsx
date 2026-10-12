@@ -21,7 +21,7 @@ import TicketsView from '@/app/r/[owner]/[repo]/tickets/TicketsView';
 import E2EDashboardView from '@/app/r/[owner]/[repo]/control/e2e/E2EDashboardView';
 import type { E2EDashboard, E2ETabView } from '@/lib/e2e-dashboard';
 import E2ETab from '@/app/r/[owner]/[repo]/E2ETab';
-import type { Ticket, TicketContext, TicketPull } from '@/lib/ticket-prompt';
+import type { Ticket, TicketContext, TicketPull, TicketTemplates } from '@/lib/ticket-prompt';
 import type { BranchView } from '@/lib/branch-view';
 import type { FeatureView as FeatureViewModel } from '@/lib/glance';
 import type { FeatureChanges } from '@/lib/db/feature-changes';
@@ -77,6 +77,7 @@ type Data = {
   packs: Record<string, { json: unknown; markdown: string }>;
   tickets: Ticket[] | null | 'failed';
   ticketContexts: Record<number, TicketContext>;
+  ticketTemplates: TicketTemplates;
   pulls: Record<number, TicketPull> | null;
 };
 const data = (window as unknown as { __APPMAP_PREVIEW__: Data }).__APPMAP_PREVIEW__;
@@ -110,7 +111,7 @@ const body =
   : page === '/map' ? (data.appMap ? <AppMapView {...props} view={data.appMap} pictureBase="/pictures/" initialSelected={query.get('node') ?? undefined} initialView={query.get('view') ?? undefined} /> : <MapView {...props} graphs={data.graphs} actor={data.actor} today={today} />)
   : page === '/implementation' ? <MapView {...props} graphs={data.graphs} actor={data.actor} today={today} title="Implementation"><ModulesPanel {...props} modules={data.modules} /></MapView>
   : page === '/decisions' ? <DecisionsView {...props} decisions={data.decisions} actor={data.actor} today={today} inbox={data.inbox ?? undefined} answerOnBranch={answerOnBranch} />
-  : page === '/tickets' ? <TicketsView {...props} tickets={data.tickets} contexts={data.ticketContexts} pulls={data.pulls} events={previewEvents} />
+  : page === '/tickets' ? <TicketsView {...props} tickets={data.tickets} contexts={data.ticketContexts} pulls={data.pulls} templates={data.ticketTemplates} events={previewEvents} />
   : page === '/measure' ? <MeasureView m={data.measure} />
   : page === '/control/e2e' ? <E2EDashboardView {...props} e2e={data.e2e} />
   : page === '/overseer' ? <OverseerView {...props} view={data.overseer} isStakeholder /* the preview shows the page as the stakeholder sees it */ dashboard={Promise.resolve(data.overseerDashboard)} answer={answerOnBranch} send={sendControl} pending={null} />

@@ -5,9 +5,9 @@ import { tmpdir } from 'os';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import { execFileSync, spawnSync } from 'child_process';
-import { agentsBlock, checkAllPrompt, checkPrompt, requirementGroups, setupPrompt, compareDecisionIds, formatDecisions, parseDecisionId, gateLines, ASK_STEPS, IMPORTANT_TICKET_TEXT, PROPOSAL_STEPS, decisionLine as formatDecisionLine, formatCheck, formatIndex, formatPack, upsertAgentsBlock, AGENTS_END, AGENTS_START, PROOF_END, PROOF_START, SUMMARY_START, SUMMARY_END, USAGE_START, USAGE_END } from '@appmap/core';
+import { agentsBlock, DEFAULT_PROMPTS, checkAllPrompt, checkPrompt, requirementGroups, setupPrompt, compareDecisionIds, formatDecisions, parseDecisionId, gateLines, ASK_STEPS, IMPORTANT_TICKET_TEXT, PROPOSAL_STEPS, decisionLine as formatDecisionLine, formatCheck, formatIndex, formatPack, upsertAgentsBlock, AGENTS_END, AGENTS_START, PROOF_END, PROOF_START, SUMMARY_START, SUMMARY_END, USAGE_START, USAGE_END } from '@appmap/core';
 import type { FeaturePack, Pack } from '@appmap/core';
-import { validate, pack, check, proof, writeAgentsBlock, hookDecision, decisions, doctor, decisionPrompt, load } from '../cli-adapter.js';
+import { validate, pack, check, proof, writeAgentsBlock, hookDecision, decisions, doctor, decisionPrompt, load, prompts } from '../cli-adapter.js';
 import { VERSION } from '../version.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -1004,6 +1004,27 @@ test('ASK - the hook, map check and the agents block give the same steps: record
   for (const field of ['.map/decisions/<uid>.yaml', 'criteria', 'proposed: { value, by:', 'Do not add an answer']) assert.ok(PROPOSAL_STEPS.includes(field), field);
   assert.ok(block.includes('- ASK: do not stop.'));
   assert.ok(checkText.startsWith('ASK. The stakeholder decides at least one of these areas. Do not stop.'));
+});
+
+test('prompts - templates: names, placeholders and credentials are checked; --write copies the defaults once (D-145-5)', async () => {
+  const errors = async (files: Record<string, string>) => (await validate(variant(files))).errors.filter(e => e.startsWith('prompts/'));
+  assert.deepEqual(await errors({}), [], 'no files: the defaults');
+  assert.deepEqual(await errors({ '.map/prompts/ticket.md': 'Do {{ticket}}.\n{{involved}}\n' }), []);
+  assert.deepEqual(await errors({ '.map/prompts/grooming.md': 'x' }), ['prompts/grooming.md [name]: unknown template, expected one of: ticket, tickets, involved, after-review']);
+  assert.deepEqual(await errors({ '.map/prompts/ticket.md': 'Do {{repo}} {{nope}}.\n' }), [
+    'prompts/ticket.md [{{ticket}}]: missing: AppMap puts data the agent needs here',
+    'prompts/ticket.md [{{involved}}]: missing: AppMap puts data the agent needs here',
+    'prompts/ticket.md [{{nope}}]: unknown placeholder, expected one of: ticket, involved, repo, number, url, context',
+  ]);
+  assert.ok(has(await errors({ '.map/prompts/involved.md': '{{tickets}} ghp_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' }), 'prompts/involved.md [text]: looks like'));
+
+  const root = variant({ '.map/prompts/ticket.md': 'Mine {{ticket}} {{involved}}\n' });
+  assert.deepEqual((await prompts(root, false)).map(p => [p.name, p.own]), [['ticket', true], ['tickets', false], ['involved', false], ['after-review', false]]);
+  assert.deepEqual((await prompts(root, true)).filter(p => p.written).map(p => p.name), ['tickets', 'involved', 'after-review']);
+  assert.equal(readFileSync(join(root, '.map/prompts/ticket.md'), 'utf-8'), 'Mine {{ticket}} {{involved}}\n', 'never overwritten');
+  assert.equal(readFileSync(join(root, '.map/prompts/tickets.md'), 'utf-8'), DEFAULT_PROMPTS.tickets);
+  assert.deepEqual(await errors({}), []);
+  assert.ok((await validate(root)).errors.every(e => !e.startsWith('prompts/')), 'the written defaults pass');
 });
 
 test('agents - the block is appended once, replaced in place, and text around it is kept', async () => {

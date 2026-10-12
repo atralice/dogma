@@ -3,6 +3,7 @@ import { ARC_KINDS, CONTROL_KINDS, DECIDERS, ENVIRONMENTS, MESSAGE_CHANNELS, NOD
 import { DEFAULT_ALWAYS_ASK } from './control.js';
 import { isGap, presentFeatures } from './coverage.js';
 import { flowFeatures, flowsOf } from './flows.js';
+import { PROMPTS, placeholders } from './prompts.js';
 import { answerOptions, contradictionErrors, parseDecisionId } from './decisions.js';
 import { globMatcher, pathExists, unmappedFiles } from './paths.js';
 import { ENV_NAME, findCredentials } from './secrets.js';
@@ -652,6 +653,20 @@ export function validate(map: AppMap, options: ValidateOptions = {}): Validation
       }
     }
     checkSte(f, `${field}.description`, r.description);
+  }
+
+  // Prompt templates (D-145-5): a known name, its required placeholders, and no unknown ones (D-149-3).
+  for (const [name, text] of Object.entries(map.prompts ?? {})) {
+    const file = `prompts/${name}.md`;
+    const spec = (PROMPTS as Record<string, { required: readonly string[]; optional: readonly string[] }>)[name];
+    if (!spec) {
+      err(file, 'name', `unknown template, expected one of: ${Object.keys(PROMPTS).join(', ')}`);
+      continue;
+    }
+    const used = new Set(placeholders(text));
+    for (const p of spec.required) if (!used.has(p)) err(file, `{{${p}}}`, 'missing: AppMap puts data the agent needs here');
+    for (const p of used) if (!spec.required.includes(p) && !spec.optional.includes(p)) err(file, `{{${p}}}`, `unknown placeholder, expected one of: ${[...spec.required, ...spec.optional].join(', ')}`);
+    for (const c of findCredentials(text)) err(file, 'text', `looks like ${c.kind}. Record environment variable names only, never values`);
   }
 
   for (const { file, data } of map.raw) {

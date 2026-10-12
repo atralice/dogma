@@ -502,6 +502,8 @@ export interface AppMap {
   tools: ToolCatalog;
   /** Environment requirements. Empty when there is no requirements.yaml. */
   requirements?: Requirement[];
+  /** The repo's own prompt templates, by file name without `.md` (D-145-5). AppMap's defaults fill the rest. */
+  prompts?: Record<string, string>;
   /** Raw parsed content of every file, for checks that scan all values (credentials). */
   raw: LoadedFile<unknown>[];
   errors: LoadError[];

@@ -1,0 +1,40 @@
+uid: 1d299337-6f55-455d-b2fa-c11c71fc4fa9
+id: D-149-2
+title: How a project gets the default templates and later changes
+question:
+  type: choice
+  instructions: >-
+    AppMap has default templates. How does a project start from them, and how does it get the changes that AppMap
+    makes to them later?
+  criteria:
+    fallback: A project with no file uses the AppMap default, so it gets each later change. `map prompts --write` copies the defaults into the repo. Then the project owns that file and gets no more changes to it.
+    copy-at-onboarding: Onboarding copies each default into the repo. The project always owns its files and gets no later changes.
+    overlay: AppMap keeps the full template. A project file adds text to the end of it, so the project gets each later change and keeps its additions.
+scope: feature:ticket-prompt
+raised_in: https://github.com/atralice/appmap/issues/149
+proposed:
+  value: fallback
+  by: claude
+  at: "2026-10-12"
+  why: >-
+    A project needs no files to start, and it gets AppMap's improvements until it chooses to own a template. The command
+    is the same pattern as map agents --write. AppMap uses its own files, as spec 5k2 asks.
+options:
+  fallback:
+    gain: No setup. A project follows AppMap's changes until it writes its own file, one template at a time.
+    cost: A project that owns a file does not see the later changes to the default. It must compare by hand.
+    when: Pick it when most projects use the defaults.
+    example: Bloc has no .map/prompts/, so its Tickets page uses AppMap's text. AppMap has its own copies.
+    reverse: { cost: easy, why: "Remove the default and require the files." }
+  copy-at-onboarding:
+    gain: Each project sees all of its prompt text in its repo.
+    cost: Each project must merge each later change to the defaults by hand.
+    when: Pick it when each project changes its templates.
+    example: The onboarding skill writes .map/prompts/ in Bloc on the first day.
+    reverse: { cost: easy, why: "Delete the files that match the defaults." }
+  overlay:
+    gain: A project gets later changes and keeps its own rules.
+    cost: A project cannot remove or reword text that AppMap keeps.
+    when: Pick it when projects only add rules.
+    example: Bloc adds a rule about its test command at the end of the ticket prompt.
+    reverse: { cost: some-work, why: "Turn each addition into a full template." }

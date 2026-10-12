@@ -67,7 +67,7 @@ export class GitHubFS implements VirtualFS {
     const names: string[] = [];
     for (const p of (await this.files()).keys()) {
       const name = p.startsWith(`${path}/`) ? p.slice(path.length + 1) : '';
-      if (name && !name.includes('/') && /\.ya?ml$/.test(name)) names.push(name);
+      if (name && !name.includes('/')) names.push(name);
     }
     return names;
   }

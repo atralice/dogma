@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { Button, Callout, Checkbox, CopyButton, CriticalMark, LinkButton, ModeSwitch, Panel, PanelHeader, Select, Tag, Text, TextInput } from '@appmap/ui';
-import { buildTicketPrompt, filterTickets, type PickedTicket, type Ticket, type TicketContext, type TicketFilter, type TicketPull } from '@/lib/ticket-prompt';
+import { buildTicketPrompt, filterTickets, type PickedTicket, type Ticket, type TicketContext, type TicketFilter, type TicketPull, type TicketTemplates } from '@/lib/ticket-prompt';
 import { claudeCliLink, claudeDesktopLink, CLI_PROMPT_LIMIT, DESKTOP_PROMPT_LIMIT } from '@/lib/map-edits';
 import { HandToAgent } from '../HandToAgent';
 
@@ -14,6 +14,8 @@ interface Props {
   contexts: Record<number, TicketContext>;
   /** The open pull request of each ticket in progress. `null`: the token cannot read pull requests. */
   pulls: Record<number, TicketPull> | null;
+  /** The prompt templates: the repo's own, or AppMap's defaults (D-145-5). */
+  templates: TicketTemplates;
   /** Records ticket picks and step-ins (server actions). Left out: nothing is recorded. */
   events?: TicketEvents;
 }
@@ -99,7 +101,7 @@ const NO_FILTER: TicketFilter = { text: '', author: '', label: '', assignee: '',
 
 const options = (any: string, values: Iterable<string>) => [{ value: '', label: any }, ...[...new Set(values)].sort().map((v) => ({ value: v, label: v }))];
 
-export default function TicketsView({ owner, repo, tickets, contexts, pulls, events }: Props) {
+export default function TicketsView({ owner, repo, tickets, contexts, pulls, templates, events }: Props) {
   const all = Array.isArray(tickets) ? tickets : [];
   const pullOf = pulls ?? {};
   const byNumber = new Map(all.map((t) => [t.number, t]));
@@ -130,7 +132,7 @@ export default function TicketsView({ owner, repo, tickets, contexts, pulls, eve
     const ticket = byNumber.get(n);
     return ticket ? [{ ticket, context: contexts[n] ?? { parts: [], decisions: {} }, important: pick.important.includes(n) }] : [];
   });
-  const prompt = buildTicketPrompt(`${owner}/${repo}`, picked);
+  const prompt = buildTicketPrompt(`${owner}/${repo}`, picked, templates);
   // Copying or opening the prompt picks the tickets: the start of each ticket clock.
   const recordPick = () => {
     void events?.pick(owner, repo, picked.map((p) => ({ number: p.ticket.number, important: p.important }))).catch(() => {});

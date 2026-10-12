@@ -1,0 +1,40 @@
+uid: abf84258-3066-4b58-bce3-d9d4b46d9510
+id: D-149-1
+title: Where prompt templates go, and their format
+question:
+  type: choice
+  instructions: >-
+    D-145-5 puts the prompt templates in files in the repo of each project. Where do the files go, and what is
+    their format?
+  criteria:
+    map-markdown: Markdown files in .map/prompts/, one file for each template, with {{placeholders}} that AppMap fills.
+    root-markdown: Markdown files in a prompts/ directory at the root of the repo, with {{placeholders}}.
+    map-yaml: One YAML file .map/prompts.yaml with a text field for each template.
+scope: feature:ticket-prompt
+raised_in: https://github.com/atralice/appmap/issues/149
+proposed:
+  value: map-markdown
+  by: claude
+  at: "2026-10-12"
+  why: >-
+    The loader, map validate and the GitHub reader of the web app already read .map/, so AppMap gets the files with no
+    new reader. A template is long text, and Markdown keeps it easy to read and to review.
+options:
+  map-markdown:
+    gain: The map loader reads the files, and map validate checks them. Each template is a plain text file.
+    cost: .map/ gets a file kind that is not YAML.
+    when: Pick it when the templates belong with the map.
+    example: .map/prompts/ticket.md has the prompt for one ticket.
+    reverse: { cost: easy, why: "Move the files and change the directory in the loader." }
+  root-markdown:
+    gain: The templates are easy to find, outside the map.
+    cost: A second place that AppMap reads, with its own reader in the CLI and the web app.
+    when: Pick it when people other than map users edit the templates.
+    example: prompts/ticket.md at the root of the repo.
+    reverse: { cost: easy, why: "Move the files." }
+  map-yaml:
+    gain: One file, in the same format as the rest of the map.
+    cost: Long text in YAML is hard to read and easy to break with indentation.
+    when: Pick it when the templates are short.
+    example: "prompts.yaml has ticket: | and the text under it."
+    reverse: { cost: some-work, why: "Split the file into one file for each template." }
