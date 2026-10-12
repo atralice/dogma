@@ -1,7 +1,7 @@
 id: ticket-prompt
 surface: mission-control
 title: Ticket Prompt
-what: Turns the open issues that you pick into one work prompt for your agent. You set the merge order and mark tickets as important. The prompt adds the map parts, the control and the decisions for each ticket. When you copy or open the prompt, AppMap records a ticket pick, and the ticket clock starts. On a ticket in progress, the button I stepped in counts a step-in that no hook sees. These events have IDs, counts and times only.
+what: Turns the open issues that you pick into one work prompt for your agent. The prompt comes from the templates in .map/prompts/, or from the AppMap defaults. You set the merge order and mark tickets as important. The prompt adds the map parts, the control and the decisions for each ticket. When you copy or open the prompt, AppMap records a ticket pick, and the ticket clock starts. On a ticket in progress, the button I stepped in counts a step-in that no hook sees. These events have IDs, counts and times only.
 reach: Select a repository, then select Tickets.
 entry:
   - 'web/src/lib/ticket-prompt.ts'
@@ -10,5 +10,7 @@ entry:
   - 'web/src/app/r/[owner]/[repo]/tickets'
   - 'web/src/lib/event-actions.ts'
   - 'web/src/lib/db/appmap-events.ts'
+  - 'packages/core/src/prompts.ts'
+  - '.map/prompts'
 modules: [web-db, web-tickets]
 owners: [antonio]

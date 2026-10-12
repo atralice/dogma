@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
-import type { Decision } from '@appmap/core';
+import { DEFAULT_PROMPTS, type Decision } from '@appmap/core';
 import { afterReviewPrompt, answerComment, checkAnswer, parseAnswers } from '../answers';
 
 const d: Decision = {
@@ -43,7 +43,7 @@ test('answers - the review comment carries the answer, and AppMap reads back onl
 });
 
 test('answers - the after-review prompt tells the agent exactly what to write', () => {
-  const prompt = afterReviewPrompt('atralice/appmap', 110, 'claude/80-inbox', [
+  const prompt = afterReviewPrompt(DEFAULT_PROMPTS['after-review'], 'atralice/appmap', 110, 'claude/80-inbox', [
     { uid: 'u-1', id: 'D-80-1', by: 'antonio', at: '2026-10-05', value: 'show', why: 'They come back.' },
     { uid: 'u-2', id: 'D-80-2', by: 'antonio', at: '2026-10-05', refused: { value: 'hide', why: 'Coaches need history.' } },
   ]);

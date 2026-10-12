@@ -1,4 +1,4 @@
-import { answerLabel, answerOptions, type AnswerValue, type Decision } from '@appmap/core';
+import { answerLabel, answerOptions, fillPrompt, type AnswerValue, type Decision } from '@appmap/core';
 
 // An answer given in AppMap (spec 6c, "How an answer reaches the branch"). AppMap posts it on the pull request as a
 // review comment under its own identity, so GitHub holds the record at once. The developer then hands the after-review
@@ -82,14 +82,12 @@ export function parseAnswers(reviews: ReadonlyArray<{ body?: string | null; user
 
 const yaml = (v: AnswerValue) => (typeof v === 'number' ? String(v) : JSON.stringify(v));
 
-/** The after-review prompt (#43): the developer hands it to their agent, which writes the answers on the branch. */
-export function afterReviewPrompt(repo: string, pr: number, branch: string, answers: readonly AppAnswer[]): string {
-  const lines = [
-    `Pull request #${pr} in ${repo} (branch ${branch}) has answers that people gave in AppMap. AppMap posted each one on the pull request as a review comment. Write them into the decision files on the branch, then make the code match.`,
-    '',
-    `1. Check out the branch ${branch} and pull it.`,
-    '2. For each answer, edit the decision file. Write the values exactly as given. Do not change an answer, and do not add a reason that the person did not give.',
-  ];
+/**
+ * The after-review prompt (#43): the developer hands it to their agent, which writes the answers on the branch.
+ * `template` is the repo's after-review template, or AppMap's default (D-145-5).
+ */
+export function afterReviewPrompt(template: string, repo: string, pr: number, branch: string, answers: readonly AppAnswer[]): string {
+  const lines: string[] = [];
   for (const a of answers) {
     lines.push(`   - ${a.id} (.map/decisions/${a.uid}.yaml):`);
     if (a.value !== undefined) {
@@ -101,10 +99,5 @@ export function afterReviewPrompt(repo: string, pr: number, branch: string, answ
       if (a.value === undefined) lines.push('     There is no answer yet: make the change that the reason asks for, and propose another option (keep `proposed`, with a new value and why).');
     }
   }
-  lines.push(
-    '3. Where an answer is not the suggested option, change the code to match the answer.',
-    '4. Run `map validate` and `map gate`, and fix every error. The gate passes when each proposal has an answer.',
-    '5. Commit and push. In the pull request description, list the answers that you recorded. Do not merge.',
-  );
-  return lines.join('\n');
+  return fillPrompt(template, { repo, pr, branch, answers: lines.join('\n') });
 }

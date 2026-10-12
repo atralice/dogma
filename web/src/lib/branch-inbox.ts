@@ -1,5 +1,5 @@
 import type { AppMap } from '@appmap/core';
-import { answerLabel, personName, reduceMapDecisions } from '@appmap/core';
+import { answerLabel, personName, promptsOf, reduceMapDecisions } from '@appmap/core';
 import { decisionView, type DecisionView } from './glance';
 import { afterReviewPrompt, type AppAnswer } from './answers';
 import type { InboxItem } from './db/inbox';
@@ -42,10 +42,13 @@ export function buildBranchInbox(
   answers: Readonly<Record<number, readonly AppAnswer[]>> = {},
 ): BranchDecisions[] {
   const groups = new Map<number, BranchDecisions>();
+  // The after-review template comes from the map at the branch head: the repo's own file, or AppMap's default.
+  const templates = new Map<number, string>();
   for (const item of items) {
     const map = mapAt(item.headSha);
     const d = map && reduceMapDecisions(map).byUid.get(item.uid);
     if (!map || !d) continue;
+    templates.set(item.pr, promptsOf(map)['after-review']);
     if (!groups.has(item.pr)) {
       groups.set(item.pr, { pr: item.pr, branch: item.branch, title: titles[item.pr], url: `https://github.com/${fullName}/pull/${item.pr}`, decisions: [] });
     }
@@ -61,7 +64,7 @@ export function buildBranchInbox(
   }
   for (const g of groups.values()) {
     const pending = (answers[g.pr] ?? []).filter((a) => g.decisions.some((d) => d.uid === a.uid));
-    if (pending.length) g.afterReview = afterReviewPrompt(fullName, g.pr, g.branch, pending);
+    if (pending.length) g.afterReview = afterReviewPrompt(templates.get(g.pr)!, fullName, g.pr, g.branch, pending);
   }
   return [...groups.values()];
 }

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 import { agentsBlock, approvalLines, loadMap, gateLines, formatCheck, formatDecisions, formatDoctor, formatIndex, formatPack, summarizeByDir, DEFAULT_CLI, SCHEMA_VERSION } from '@appmap/core';
-import { validate, pack, check, proof, writeAgentsBlock, hookDecision, decisions, doctor, decisionPrompt, load } from './cli-adapter.js';
+import { validate, pack, check, proof, writeAgentsBlock, hookDecision, decisions, doctor, decisionPrompt, load, prompts } from './cli-adapter.js';
 import { VERSION } from './version.js';
 import { serve } from './mcp.js';
 import { DEFAULT_HARNESS, HARNESS_ID, hookPayload, runUsageHook } from './usage.js';
@@ -30,6 +30,8 @@ Usage:
                                      A proof bundle template for a change to these parts (none: a map-only change)
   map agents [--write] [--file <path>] [--cli <command>]
                                      The AppMap block for AGENTS.md or CLAUDE.md
+  map prompts [--write]              The prompt templates: the repo's own (.map/prompts/<name>.md) or
+                                     AppMap's default. --write copies the missing defaults into the repo
   map mcp                            The AppMap MCP server for agent plugins, on stdio: pack, waiting
                                      decisions, propose a decision, check files, control, proof template
   map connect [--origin <url>] [--port <n>]
@@ -146,6 +148,10 @@ async function main() {
       const cli = takeOption(rest, '--cli') ?? DEFAULT_CLI;
       if (takeFlag(rest, '--write')) console.log(`✓ AppMap block written to ${await writeAgentsBlock(cwd, file, cli)}`);
       else console.log(agentsBlock(cli));
+    } else if (command === 'prompts') {
+      for (const p of await prompts(cwd, takeFlag(rest, '--write'))) {
+        console.log(`${p.name}: ${p.written ? 'written to .map/prompts/' : p.own ? "the repo's own file" : "AppMap's default"}`);
+      }
     } else if (command === 'mcp') {
       await serve(cwd);
     } else if (command === 'connect') {

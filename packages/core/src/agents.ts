@@ -1,7 +1,8 @@
 // The marked block that onboarding adds to AGENTS.md or CLAUDE.md. It points agents to the map,
 // control, the tool catalog and the proof loop. Text outside the markers is never touched.
 
-import { IMPORTANT_TICKET_TEXT, PROPOSAL_STEPS } from './control.js';
+import { PROPOSAL_STEPS } from './control.js';
+import { IMPORTANT_TICKET_TEXT } from './prompts.js';
 
 export const DEFAULT_CLI = 'npx -y github:atralice/appmap';
 

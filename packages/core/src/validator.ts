@@ -3,6 +3,7 @@ import { ARC_KINDS, CONTROL_KINDS, DECIDERS, ENVIRONMENTS, MESSAGE_CHANNELS, NOD
 import { DEFAULT_ALWAYS_ASK } from './control.js';
 import { isGap, presentFeatures } from './coverage.js';
 import { flowFeatures, flowsOf } from './flows.js';
+import { promptProblems } from './prompts.js';
 import { answerOptions, contradictionErrors, parseDecisionId } from './decisions.js';
 import { globMatcher, pathExists, unmappedFiles } from './paths.js';
 import { ENV_NAME, findCredentials } from './secrets.js';
@@ -652,6 +653,13 @@ export function validate(map: AppMap, options: ValidateOptions = {}): Validation
       }
     }
     checkSte(f, `${field}.description`, r.description);
+  }
+
+  // Prompt templates (D-145-5): a known name, its required placeholders, and no unknown ones (D-149-3).
+  for (const [name, text] of Object.entries(map.prompts ?? {})) {
+    const file = `prompts/${name}.md`;
+    for (const [field, msg] of promptProblems(name, text)) err(file, field, msg);
+    for (const c of findCredentials(text)) err(file, 'text', `looks like ${c.kind}. Record environment variable names only, never values`);
   }
 
   for (const { file, data } of map.raw) {

@@ -2,6 +2,7 @@ import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
 import { createElement } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
+import { DEFAULT_PROMPTS } from '@appmap/core';
 import { testDb } from './pglite';
 import { repoId } from '../db/db';
 import { checkPick, recordStepIn, recordTicketPick } from '../db/appmap-events';
@@ -37,7 +38,7 @@ test('ticket events - what the browser sends is checked', () => {
 
 test('ticket events - "I stepped in" shows on tickets in progress only, and only when AppMap can record it', () => {
   const ticket = (number: number) => ({ number, title: `T${number}`, url: '', body: '', labels: [], author: '', assignees: [], milestone: null });
-  const props = { owner: 'a', repo: 'b', tickets: [ticket(1), ticket(2)], contexts: {}, pulls: { 2: { number: 9, url: 'u', draft: false } } };
+  const props = { owner: 'a', repo: 'b', tickets: [ticket(1), ticket(2)], contexts: {}, pulls: { 2: { number: 9, url: 'u', draft: false } }, templates: DEFAULT_PROMPTS };
   const events = { pick: async () => ({ recorded: true }), stepIn: async () => ({ recorded: true }) };
   assert.equal(renderToStaticMarkup(createElement(TicketsView, { ...props, events })).match(/I stepped in/g)?.length, 1);
   assert.equal(renderToStaticMarkup(createElement(TicketsView, props)).match(/I stepped in/g), null);
