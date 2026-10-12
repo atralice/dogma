@@ -4927,7 +4927,7 @@ async function loadMap(fs, basePath = "") {
     return { config: { schema_version: 0, name: "" }, ...empty, raw, errors };
   }
   const v4 = config.schema_version === PREVIOUS_SCHEMA_VERSION;
-  const [surfaces, features, modules, flows, decisions2, nodes, sources, zones, control, tools, requirements, prompts2] = await Promise.all([
+  const [surfaces, features, modules, flows, decisions2, nodes, sources, zones, control, tools, requirements, prompts2, workflow] = await Promise.all([
     loadYamlDir(fs, at("surfaces"), "surfaces"),
     loadYamlDir(fs, at("features"), "features"),
     v4 ? loadYamlDir(fs, at("zones"), "zones") : loadYamlDir(fs, at("modules"), "modules"),
@@ -4941,7 +4941,8 @@ async function loadMap(fs, basePath = "") {
     loadObjectFile(fs, at("control.yaml"), "control.yaml"),
     loadObjectFile(fs, at("tools.yaml"), "tools.yaml"),
     loadObjectFile(fs, at("requirements.yaml"), "requirements.yaml"),
-    loadPrompts(fs, at("prompts"))
+    loadPrompts(fs, at("prompts")),
+    loadObjectFile(fs, at("workflow.yaml"), "workflow.yaml")
   ]);
   errors.push(...prompts2.errors);
   for (const r of [surfaces, features, modules, flows, decisions2, nodes, sources, zones]) {
@@ -4951,7 +4952,7 @@ async function loadMap(fs, basePath = "") {
   if (requirements.value.requirements !== void 0 && !Array.isArray(requirements.value.requirements)) {
     errors.push({ file: "requirements.yaml", error: "requirements must be a list of items", fatal: false });
   }
-  for (const r of [control, tools, requirements]) {
+  for (const r of [control, tools, requirements, workflow]) {
     errors.push(...r.errors);
     if (r.file)
       raw.push(r.file);
@@ -4972,6 +4973,7 @@ async function loadMap(fs, basePath = "") {
     tools: tools.value,
     requirements: Array.isArray(requirements.value.requirements) ? requirements.value.requirements : [],
     prompts: prompts2.value,
+    ...workflow.file && { workflow: workflow.value },
     raw,
     errors
   };
@@ -5292,9 +5294,17 @@ function subjectTitle(map2, subject) {
 
 // ../packages/core/dist/prompts.js
 var IMPORTANT_TICKET_TEXT = "The developer wants to be involved in";
+var STEP_ID = /^[a-z][a-z0-9-]{0,31}$/;
+var MODEL_ID = /^[A-Za-z0-9._:/@\[\]-]{1,64}$/;
+function cleanSplit(v) {
+  if (!Array.isArray(v) || v.length === 0 || v.length > 50)
+    return void 0;
+  const ok = v.every((s) => s && Number.isSafeInteger(s.tokens) && s.tokens >= 0 && s.tokens <= 1e10 && (s.step === void 0 || typeof s.step === "string" && STEP_ID.test(s.step)) && (s.model === void 0 || typeof s.model === "string" && MODEL_ID.test(s.model)) && Object.keys(s).every((k) => k === "step" || k === "model" || k === "tokens"));
+  return ok ? v.map((s) => ({ ...s.step && { step: s.step }, ...s.model && { model: s.model }, tokens: s.tokens })) : void 0;
+}
 var PROMPTS = {
-  ticket: { required: ["ticket", "involved"], optional: ["repo", "number", "url", "context"] },
-  tickets: { required: ["tickets", "involved"], optional: ["repo", "count", "context"] },
+  ticket: { required: ["ticket", "involved"], optional: ["repo", "number", "url", "context", "workflow"] },
+  tickets: { required: ["tickets", "involved"], optional: ["repo", "count", "context", "workflow"] },
   involved: { required: [], optional: ["others"] },
   "after-review": { required: ["answers"], optional: ["repo", "pr", "branch"] },
   grooming: { required: ["ticket"], optional: ["repo", "number", "url", "context"] }
@@ -5305,7 +5315,7 @@ var DEFAULT_PROMPTS = {
 Ticket #{{number}}: {{url}}
 {{ticket}}
 
-{{context}}
+{{context}}{{workflow}}
 
 Rules:
 1. Work to the end without stopping. Do not use plan mode, do not end your turn with a question or an offer, and do not wait for answers. For this work, these rules replace "stop and ask" in AGENTS.md, \`map pack\` and \`map check\`.
@@ -5325,7 +5335,7 @@ Tickets, in the order to do them:
 
 {{tickets}}
 
-{{context}}
+{{context}}{{workflow}}
 
 Rules for each ticket:
 1. Work to the end without stopping. Do not use plan mode, do not end your turn with a question or an offer, and do not wait for answers. For this work, these rules replace "stop and ask" in AGENTS.md, \`map pack\` and \`map check\`.
@@ -6485,6 +6495,36 @@ function validate(map2, options = {}) {
     for (const c of findCredentials(text))
       err(file, "text", `looks like ${c.kind}. Record environment variable names only, never values`);
   }
+  if (map2.workflow) {
+    const file = "workflow.yaml";
+    const steps = map2.workflow.steps;
+    for (const key of Object.keys(map2.workflow))
+      if (key !== "steps")
+        warn(file, key, "unknown field");
+    if (!Array.isArray(steps) || steps.length === 0)
+      err(file, "steps", "missing: list the steps, in order, such as plan, build and review");
+    else {
+      const seen = /* @__PURE__ */ new Set();
+      steps.forEach((s, i) => {
+        const field = `steps[${i}]`;
+        if (!s || typeof s !== "object")
+          return err(file, field, "expected { id, model?, run? }");
+        if (typeof s.id !== "string" || !STEP_ID.test(s.id))
+          err(file, `${field}.id`, "expected a short id in lower case, such as plan");
+        else if (seen.has(s.id))
+          err(file, `${field}.id`, `duplicate step "${s.id}"`);
+        else
+          seen.add(s.id);
+        if (s.model !== void 0 && (typeof s.model !== "string" || !MODEL_ID.test(s.model)))
+          err(file, `${field}.model`, "expected a model id, as the harness names it");
+        if (s.run !== void 0 && (!Array.isArray(s.run) || s.run.some((r) => typeof r !== "string" || !r.trim())))
+          err(file, `${field}.run`, "expected a list of the passes to run");
+        for (const key of Object.keys(s))
+          if (!["id", "model", "run"].includes(key))
+            warn(file, `${field}.${key}`, "unknown field");
+      });
+    }
+  }
   for (const { file, data } of map2.raw) {
     for (const c of findCredentials(data)) {
       err(file, c.path || "value", `looks like ${c.kind}. Record environment variable names only, never values`);
@@ -6977,9 +7017,9 @@ function approvalLines(base2, head, files) {
 }
 
 // src/cli-adapter.ts
-import { execFileSync } from "child_process";
-import { existsSync as existsSync2, mkdirSync, readdirSync as readdirSync2, readFileSync as readFileSync2, writeFileSync } from "fs";
-import { dirname, join, relative, resolve, sep } from "path";
+import { execFileSync as execFileSync2 } from "child_process";
+import { existsSync as existsSync3, mkdirSync, readdirSync as readdirSync2, readFileSync as readFileSync3, writeFileSync } from "fs";
+import { dirname, join as join2, relative, resolve, sep } from "path";
 
 // src/fs-adapter.ts
 import { existsSync, readFileSync, readdirSync } from "fs";
@@ -7003,11 +7043,156 @@ var NodeFSAdapter = class {
   }
 };
 
+// src/usage.ts
+import { createHash } from "crypto";
+import { execFileSync } from "child_process";
+import { existsSync as existsSync2, readFileSync as readFileSync2 } from "fs";
+import { join } from "path";
+var USAGE_KINDS = ["session-start", "session-end", "stop", "permission-ask", "control-ask", "control-refuse"];
+var STEPS_FILE = "appmap-steps";
+function parseSteps(text) {
+  return text.split("\n").map((line) => line.split("	")).flatMap(([id, at]) => id && STEP_ID.test(id) && !Number.isNaN(Date.parse(at)) ? [{ id, at: Date.parse(at) }] : []).sort((a, b) => a.at - b.at);
+}
+var DEFAULT_HARNESS = "claude-code";
+var COUNTS = ["ticket", "tokens", "input", "output", "cacheWrite", "cacheRead", "ms"];
+var HARNESS_ID = /^[a-z0-9][a-z0-9-]{0,31}$/;
+function hookPayload(raw) {
+  const pick = (snake, camel) => typeof raw[snake] === "string" ? raw[snake] : typeof raw[camel] === "string" ? raw[camel] : void 0;
+  return {
+    hook_event_name: pick("hook_event_name", "hookEventName"),
+    session_id: pick("session_id", "sessionId"),
+    transcript_path: pick("transcript_path", "transcriptPath"),
+    cwd: pick("cwd", "cwd"),
+    notification_type: pick("notification_type", "notificationType"),
+    message: pick("message", "message")
+  };
+}
+var FIELDS2 = { input: "input_tokens", output: "output_tokens", cacheWrite: "cache_creation_input_tokens", cacheRead: "cache_read_input_tokens" };
+function transcriptUsage(jsonl, steps = []) {
+  const byMessage = /* @__PURE__ */ new Map();
+  let first = Infinity;
+  let last = -Infinity;
+  for (const line of jsonl.split("\n")) {
+    if (!line.trim()) continue;
+    let entry;
+    try {
+      entry = JSON.parse(line);
+    } catch {
+      continue;
+    }
+    const t = Date.parse(entry.timestamp);
+    if (!Number.isNaN(t)) {
+      first = Math.min(first, t);
+      last = Math.max(last, t);
+    }
+    const u = entry.message?.usage;
+    if (entry.type === "assistant" && u) {
+      const n = { input: 0, output: 0, cacheWrite: 0, cacheRead: 0 };
+      for (const k of Object.keys(FIELDS2)) n[k] = Number(u[FIELDS2[k]]) || 0;
+      const step2 = Number.isNaN(t) ? void 0 : steps.filter((s) => s.at <= t && s.at >= first).pop()?.id;
+      if (step2) n.step = step2;
+      if (typeof entry.message.model === "string" && MODEL_ID.test(entry.message.model)) n.model = entry.message.model;
+      byMessage.set(entry.message.id ?? entry.uuid ?? String(byMessage.size), n);
+    }
+  }
+  const sum = (k) => [...byMessage.values()].reduce((a, m) => a + m[k], 0);
+  const [input, output, cacheWrite, cacheRead] = [sum("input"), sum("output"), sum("cacheWrite"), sum("cacheRead")];
+  const split = /* @__PURE__ */ new Map();
+  for (const m of byMessage.values()) {
+    const key = `${m.step ?? ""}\0${m.model ?? ""}`;
+    const s = split.get(key) ?? split.set(key, { ...m.step && { step: m.step }, ...m.model && { model: m.model }, tokens: 0 }).get(key);
+    s.tokens += m.input + m.output + m.cacheWrite;
+  }
+  return { tokens: input + output + cacheWrite, input, output, cacheWrite, cacheRead, ms: last > first ? last - first : 0, split: [...split.values()] };
+}
+var KIND = { SessionStart: "session-start", SessionEnd: "session-end", Stop: "stop", PermissionRequest: "permission-ask" };
+function usageKind(p) {
+  const name = p.hook_event_name ?? "";
+  if (name === "Notification") return p.notification_type === "permission_prompt" || /permission/i.test(p.message ?? "") ? "permission-ask" : null;
+  return KIND[name] ?? null;
+}
+var sessionHash = (id) => createHash("sha256").update(`appmap:${id}`).digest("hex").slice(0, 32);
+var folderHash = (path) => createHash("sha256").update(`appmap-folder:${path}`).digest("hex").slice(0, 32);
+function branchTicket(branch) {
+  const m = branch?.match(/(?:^|\/)(\d+)-/);
+  return m ? Number(m[1]) : void 0;
+}
+function buildUsageEvent(kind, place, p, branch, transcript, now = /* @__PURE__ */ new Date(), harness = DEFAULT_HARNESS, steps = []) {
+  const counted = transcript !== null && harness === DEFAULT_HARNESS && kind !== "session-start" && kind !== "permission-ask" ? transcriptUsage(transcript, steps) : null;
+  const { split, ...usage } = counted ?? { split: [] };
+  const useful = split.length > 1 || split.some((s) => s.step || s.model);
+  const ticket = branchTicket(branch);
+  return {
+    kind,
+    ..."repo" in place ? { repo: place.repo.toLowerCase() } : { folder: place.folder },
+    session: sessionHash(p.session_id ?? "unknown"),
+    at: now.toISOString(),
+    ...ticket !== void 0 && { ticket },
+    ...usage,
+    harness,
+    ...useful && { split }
+  };
+}
+function usageTarget(env = process.env) {
+  const base2 = env.APPMAP_URL?.replace(/\/+$/, "");
+  const token = env.APPMAP_USAGE_TOKEN;
+  return base2 && token ? { url: `${base2}/api/usage`, token } : null;
+}
+async function sendUsage(event, target) {
+  try {
+    const res = await fetch(target.url, {
+      method: "POST",
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${target.token}` },
+      body: JSON.stringify(event),
+      signal: AbortSignal.timeout(2e3)
+    });
+    return res.ok;
+  } catch {
+    return false;
+  }
+}
+var git = (cwd, ...args) => {
+  try {
+    return execFileSync("git", ["-C", cwd, ...args], { encoding: "utf-8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+  } catch {
+    return void 0;
+  }
+};
+function repoName(root) {
+  const config = join(root, ".map", "appmap.yaml");
+  const fromMap = existsSync2(config) ? readFileSync2(config, "utf-8").match(/^github:\s*['"]?([\w.-]+\/[\w.-]+)/m)?.[1] : void 0;
+  if (fromMap) return fromMap;
+  return git(root, "remote", "get-url", "origin")?.match(/github\.com[:/]([\w.-]+\/[\w.-]+?)(?:\.git)?$/)?.[1];
+}
+async function runUsageHook(p, kindOverride, companion = () => null, harness = DEFAULT_HARNESS) {
+  const kind = kindOverride ?? usageKind(p);
+  if (!kind) return;
+  const cwd = p.cwd ?? process.cwd();
+  const root = git(cwd, "rev-parse", "--show-toplevel") ?? cwd;
+  const local = companion(root);
+  const target = local ? { url: `http://127.0.0.1:${local.port}/usage`, token: "" } : usageTarget();
+  if (!target) return;
+  const repo = repoName(root);
+  let transcript = null;
+  try {
+    if (p.transcript_path && existsSync2(p.transcript_path)) transcript = readFileSync2(p.transcript_path, "utf-8");
+  } catch {
+  }
+  const place = repo ? { repo } : { folder: folderHash(root) };
+  let steps = [];
+  try {
+    const dir = git(root, "rev-parse", "--absolute-git-dir");
+    if (dir && existsSync2(join(dir, STEPS_FILE))) steps = parseSteps(readFileSync2(join(dir, STEPS_FILE), "utf-8"));
+  } catch {
+  }
+  await sendUsage(buildUsageEvent(kind, place, p, git(root, "branch", "--show-current"), transcript, /* @__PURE__ */ new Date(), harness, steps), target);
+}
+
 // src/cli-adapter.ts
 var NOT_FOUND = ".map/ directory not found (searched up from current directory)";
 function findMapDir(start) {
   for (let dir = start; ; dir = dirname(dir)) {
-    if (existsSync2(join(dir, ".map"))) return join(dir, ".map");
+    if (existsSync3(join2(dir, ".map"))) return join2(dir, ".map");
     if (dirname(dir) === dir) return null;
   }
 }
@@ -7019,7 +7204,7 @@ async function load2(cwd) {
 var SKIP_DIRS = /* @__PURE__ */ new Set([".git", "node_modules", "dist", ".next", "build", "coverage"]);
 function listFiles(root) {
   try {
-    const git2 = (...args) => execFileSync("git", ["-C", root, "ls-files", ...args, "-z"], {
+    const git2 = (...args) => execFileSync2("git", ["-C", root, "ls-files", ...args, "-z"], {
       encoding: "utf-8",
       stdio: ["ignore", "pipe", "ignore"],
       maxBuffer: 64 * 1024 * 1024
@@ -7031,8 +7216,8 @@ function listFiles(root) {
     const walk = (dir) => {
       for (const entry of readdirSync2(dir, { withFileTypes: true })) {
         if (entry.isDirectory()) {
-          if (!SKIP_DIRS.has(entry.name)) walk(join(dir, entry.name));
-        } else files.push(relative(root, join(dir, entry.name)).split(sep).join("/"));
+          if (!SKIP_DIRS.has(entry.name)) walk(join2(dir, entry.name));
+        } else files.push(relative(root, join2(dir, entry.name)).split(sep).join("/"));
       }
     };
     walk(root);
@@ -7057,7 +7242,7 @@ var MAP_HOOK = /(map\.mjs"?|github:atralice\/appmap|(^|\s)map)\s+hook(\s|$)/;
 function repoHasHook(root) {
   return ["settings.json", "settings.local.json"].some((name) => {
     try {
-      const settings = JSON.parse(readFileSync2(join(root, ".claude", name), "utf-8"));
+      const settings = JSON.parse(readFileSync3(join2(root, ".claude", name), "utf-8"));
       const groups = settings?.hooks?.PreToolUse ?? [];
       return groups.some((g) => (g.hooks ?? []).some((h) => typeof h.command === "string" && MAP_HOOK.test(h.command)));
     } catch {
@@ -7101,7 +7286,7 @@ async function hookDecision(input, options = {}) {
 }
 function headCommit(root) {
   try {
-    return execFileSync("git", ["-C", root, "rev-parse", "--short", "HEAD"], { encoding: "utf-8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+    return execFileSync2("git", ["-C", root, "rev-parse", "--short", "HEAD"], { encoding: "utf-8", stdio: ["ignore", "pipe", "ignore"] }).trim();
   } catch {
     return void 0;
   }
@@ -7112,26 +7297,38 @@ async function proof(cwd, targets, commit) {
 }
 function agentsFile(root, file) {
   if (file) return resolve(root, file);
-  const found = ["AGENTS.md", "CLAUDE.md"].find((f) => existsSync2(join(root, f)));
-  return join(root, found ?? "AGENTS.md");
+  const found = ["AGENTS.md", "CLAUDE.md"].find((f) => existsSync3(join2(root, f)));
+  return join2(root, found ?? "AGENTS.md");
 }
 async function writeAgentsBlock(cwd, file, cli = DEFAULT_CLI) {
   const { root } = await load2(cwd);
   const path = agentsFile(root, file);
-  const content = existsSync2(path) ? readFileSync2(path, "utf-8") : "";
+  const content = existsSync3(path) ? readFileSync3(path, "utf-8") : "";
   writeFileSync(path, upsertAgentsBlock(content, agentsBlock(cli)));
   return path;
 }
 async function prompts(cwd, write) {
   const { map: map2, root } = await load2(cwd);
-  const dir = join(root, ".map", "prompts");
+  const dir = join2(root, ".map", "prompts");
   return Object.entries(DEFAULT_PROMPTS).map(([name, text]) => {
     const own = map2.prompts?.[name] !== void 0;
     if (!write || own) return { name, own, written: false };
     mkdirSync(dir, { recursive: true });
-    writeFileSync(join(dir, `${name}.md`), text);
+    writeFileSync(join2(dir, `${name}.md`), text);
     return { name, own: true, written: true };
   });
+}
+async function startStep(cwd, id, now = /* @__PURE__ */ new Date()) {
+  const { map: map2, root } = await load2(cwd);
+  if (!STEP_ID.test(id)) throw new Error(`"${id}" is not a step id: use a short id in lower case, such as plan.`);
+  const steps = Array.isArray(map2.workflow?.steps) ? map2.workflow.steps : [];
+  const step2 = steps.find((s) => s.id === id);
+  if (steps.length && !step2) throw new Error(`.map/workflow.yaml has no step "${id}". Its steps: ${steps.map((s) => s.id).join(", ")}.`);
+  const dir = execFileSync2("git", ["rev-parse", "--absolute-git-dir"], { cwd: root, encoding: "utf-8" }).trim();
+  const file = join2(dir, STEPS_FILE);
+  const kept = existsSync3(file) ? readFileSync3(file, "utf-8").split("\n").filter(Boolean).slice(-199) : [];
+  writeFileSync(file, [...kept, `${id}	${now.toISOString()}`, ""].join("\n"));
+  return { id, ...step2?.model && { model: step2.model } };
 }
 async function decisions(cwd, id) {
   const { map: map2 } = await load2(cwd);
@@ -7143,7 +7340,7 @@ async function decisions(cwd, id) {
 }
 function commandExists(name) {
   try {
-    execFileSync(process.platform === "win32" ? "where" : "which", [name], { stdio: "ignore" });
+    execFileSync2(process.platform === "win32" ? "where" : "which", [name], { stdio: "ignore" });
     return true;
   } catch {
     return false;
@@ -7173,7 +7370,7 @@ import { relative as relative2, resolve as resolve2, sep as sep2 } from "path";
 // src/propose.ts
 import { randomUUID } from "crypto";
 import { writeFileSync as writeFileSync2 } from "fs";
-import { join as join2 } from "path";
+import { join as join3 } from "path";
 function nextDecisionId(map2, ticket) {
   const ids = map2.decisions.map((d) => parseDecisionId(d.data.id)).filter((p) => p !== null);
   const same = ids.filter((p) => (p.ticket ?? "") === (ticket ?? ""));
@@ -7212,7 +7409,7 @@ function buildProposal(map2, input, today, uid = randomUUID()) {
 }
 function writeProposal(root, map2, d) {
   const file = `.map/decisions/${d.uid}.yaml`;
-  writeFileSync2(join2(root, file), dump(d, { lineWidth: 120, noRefs: true }));
+  writeFileSync2(join3(root, file), dump(d, { lineWidth: 120, noRefs: true }));
   const withIt = { ...map2, decisions: [...map2.decisions, { file: `decisions/${d.uid}.yaml`, data: d }] };
   return { file, errors: validate(withIt).errors.filter((e) => e.includes(d.uid) || e.includes(d.id)) };
 }
@@ -7354,129 +7551,6 @@ async function serve(cwd) {
     if (out) process.stdout.write(`${JSON.stringify(out)}
 `);
   }
-}
-
-// src/usage.ts
-import { createHash } from "crypto";
-import { execFileSync as execFileSync2 } from "child_process";
-import { existsSync as existsSync3, readFileSync as readFileSync3 } from "fs";
-import { join as join3 } from "path";
-var USAGE_KINDS = ["session-start", "session-end", "stop", "permission-ask", "control-ask", "control-refuse"];
-var DEFAULT_HARNESS = "claude-code";
-var COUNTS = ["ticket", "tokens", "input", "output", "cacheWrite", "cacheRead", "ms"];
-var HARNESS_ID = /^[a-z0-9][a-z0-9-]{0,31}$/;
-function hookPayload(raw) {
-  const pick = (snake, camel) => typeof raw[snake] === "string" ? raw[snake] : typeof raw[camel] === "string" ? raw[camel] : void 0;
-  return {
-    hook_event_name: pick("hook_event_name", "hookEventName"),
-    session_id: pick("session_id", "sessionId"),
-    transcript_path: pick("transcript_path", "transcriptPath"),
-    cwd: pick("cwd", "cwd"),
-    notification_type: pick("notification_type", "notificationType"),
-    message: pick("message", "message")
-  };
-}
-var FIELDS2 = { input: "input_tokens", output: "output_tokens", cacheWrite: "cache_creation_input_tokens", cacheRead: "cache_read_input_tokens" };
-function transcriptUsage(jsonl) {
-  const byMessage = /* @__PURE__ */ new Map();
-  let first = Infinity;
-  let last = -Infinity;
-  for (const line of jsonl.split("\n")) {
-    if (!line.trim()) continue;
-    let entry;
-    try {
-      entry = JSON.parse(line);
-    } catch {
-      continue;
-    }
-    const t = Date.parse(entry.timestamp);
-    if (!Number.isNaN(t)) {
-      first = Math.min(first, t);
-      last = Math.max(last, t);
-    }
-    const u = entry.message?.usage;
-    if (entry.type === "assistant" && u) {
-      const n = { input: 0, output: 0, cacheWrite: 0, cacheRead: 0 };
-      for (const k of Object.keys(FIELDS2)) n[k] = Number(u[FIELDS2[k]]) || 0;
-      byMessage.set(entry.message.id ?? entry.uuid ?? String(byMessage.size), n);
-    }
-  }
-  const sum = (k) => [...byMessage.values()].reduce((a, m) => a + m[k], 0);
-  const [input, output, cacheWrite, cacheRead] = [sum("input"), sum("output"), sum("cacheWrite"), sum("cacheRead")];
-  return { tokens: input + output + cacheWrite, input, output, cacheWrite, cacheRead, ms: last > first ? last - first : 0 };
-}
-var KIND = { SessionStart: "session-start", SessionEnd: "session-end", Stop: "stop", PermissionRequest: "permission-ask" };
-function usageKind(p) {
-  const name = p.hook_event_name ?? "";
-  if (name === "Notification") return p.notification_type === "permission_prompt" || /permission/i.test(p.message ?? "") ? "permission-ask" : null;
-  return KIND[name] ?? null;
-}
-var sessionHash = (id) => createHash("sha256").update(`appmap:${id}`).digest("hex").slice(0, 32);
-var folderHash = (path) => createHash("sha256").update(`appmap-folder:${path}`).digest("hex").slice(0, 32);
-function branchTicket(branch) {
-  const m = branch?.match(/(?:^|\/)(\d+)-/);
-  return m ? Number(m[1]) : void 0;
-}
-function buildUsageEvent(kind, place, p, branch, transcript, now = /* @__PURE__ */ new Date(), harness = DEFAULT_HARNESS) {
-  const usage = transcript !== null && harness === DEFAULT_HARNESS && kind !== "session-start" && kind !== "permission-ask" ? transcriptUsage(transcript) : null;
-  const ticket = branchTicket(branch);
-  return {
-    kind,
-    ..."repo" in place ? { repo: place.repo.toLowerCase() } : { folder: place.folder },
-    session: sessionHash(p.session_id ?? "unknown"),
-    at: now.toISOString(),
-    ...ticket !== void 0 && { ticket },
-    ...usage,
-    harness
-  };
-}
-function usageTarget(env = process.env) {
-  const base2 = env.APPMAP_URL?.replace(/\/+$/, "");
-  const token = env.APPMAP_USAGE_TOKEN;
-  return base2 && token ? { url: `${base2}/api/usage`, token } : null;
-}
-async function sendUsage(event, target) {
-  try {
-    const res = await fetch(target.url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${target.token}` },
-      body: JSON.stringify(event),
-      signal: AbortSignal.timeout(2e3)
-    });
-    return res.ok;
-  } catch {
-    return false;
-  }
-}
-var git = (cwd, ...args) => {
-  try {
-    return execFileSync2("git", ["-C", cwd, ...args], { encoding: "utf-8", stdio: ["ignore", "pipe", "ignore"] }).trim();
-  } catch {
-    return void 0;
-  }
-};
-function repoName(root) {
-  const config = join3(root, ".map", "appmap.yaml");
-  const fromMap = existsSync3(config) ? readFileSync3(config, "utf-8").match(/^github:\s*['"]?([\w.-]+\/[\w.-]+)/m)?.[1] : void 0;
-  if (fromMap) return fromMap;
-  return git(root, "remote", "get-url", "origin")?.match(/github\.com[:/]([\w.-]+\/[\w.-]+?)(?:\.git)?$/)?.[1];
-}
-async function runUsageHook(p, kindOverride, companion = () => null, harness = DEFAULT_HARNESS) {
-  const kind = kindOverride ?? usageKind(p);
-  if (!kind) return;
-  const cwd = p.cwd ?? process.cwd();
-  const root = git(cwd, "rev-parse", "--show-toplevel") ?? cwd;
-  const local = companion(root);
-  const target = local ? { url: `http://127.0.0.1:${local.port}/usage`, token: "" } : usageTarget();
-  if (!target) return;
-  const repo = repoName(root);
-  let transcript = null;
-  try {
-    if (p.transcript_path && existsSync3(p.transcript_path)) transcript = readFileSync3(p.transcript_path, "utf-8");
-  } catch {
-  }
-  const place = repo ? { repo } : { folder: folderHash(root) };
-  await sendUsage(buildUsageEvent(kind, place, p, git(root, "branch", "--show-current"), transcript, /* @__PURE__ */ new Date(), harness), target);
 }
 
 // src/connect.ts
@@ -7641,7 +7715,8 @@ async function startCompanion(o) {
         const place = typeof e?.repo === "string" ? { repo: e.repo } : typeof e?.folder === "string" ? { folder: e.folder } : null;
         if (!USAGE_KINDS.includes(e?.kind) || !place || typeof e?.session !== "string") return json2(res, 400, { error: "Bad event." });
         const harness = typeof e.harness === "string" && HARNESS_ID.test(e.harness) ? e.harness : DEFAULT_HARNESS;
-        const event = { kind: e.kind, ...place, session: e.session, at: String(e.at), harness, ...Object.fromEntries(COUNTS.filter((k) => Number.isSafeInteger(e[k])).map((k) => [k, e[k]])) };
+        const split = cleanSplit(e.split);
+        const event = { kind: e.kind, ...place, session: e.session, at: String(e.at), harness, ...Object.fromEntries(COUNTS.filter((k) => Number.isSafeInteger(e[k])).map((k) => [k, e[k]])), ...split && { split } };
         pending.push(event);
         if (pending.length > 1e3) pending.shift();
         const target = usageTarget();
@@ -7800,6 +7875,7 @@ Usage:
                                      A proof bundle template for a change to these parts (none: a map-only change)
   map agents [--write] [--file <path>] [--cli <command>]
                                      The AppMap block for AGENTS.md or CLAUDE.md
+  map step <id>                      Mark the start of a workflow step, so usage counts by step
   map prompts [--write]              The prompt templates: the repo's own (.map/prompts/<name>.md) or
                                      AppMap's default. --write copies the missing defaults into the repo
   map mcp                            The AppMap MCP server for agent plugins, on stdio: pack, waiting
@@ -7908,6 +7984,9 @@ async function main() {
       const cli = takeOption(rest, "--cli") ?? DEFAULT_CLI;
       if (takeFlag(rest, "--write")) console.log(`\u2713 AppMap block written to ${await writeAgentsBlock(cwd, file, cli)}`);
       else console.log(agentsBlock(cli));
+    } else if (command === "step") {
+      const step2 = await startStep(cwd, rest[0] ?? "");
+      console.log(`Step ${step2.id} started.${step2.model ? ` Use the model ${step2.model}.` : ""}`);
     } else if (command === "prompts") {
       for (const p of await prompts(cwd, takeFlag(rest, "--write"))) {
         console.log(`${p.name}: ${p.written ? "written to .map/prompts/" : p.own ? "the repo's own file" : "AppMap's default"}`);

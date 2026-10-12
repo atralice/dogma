@@ -1,3 +1,4 @@
+import { cleanSplit, type UsageSplit } from '@appmap/core';
 import type { Db } from './db';
 
 // Usage events from the harnesses (spec 5f): sessions, permission asks, control-hook asks, tokens and agent time.
@@ -22,6 +23,8 @@ export interface CheckedUsage {
   cacheWrite: number | null;
   cacheRead: number | null;
   ms: number | null;
+  /** New tokens so far, by workflow step and model (#107). */
+  split: UsageSplit[] | null;
 }
 
 const HASH = /^[0-9a-f]{8,64}$/;
@@ -54,14 +57,15 @@ export function checkUsage(body: unknown, now: Date = new Date()): CheckedUsage 
     cacheWrite: count(b.cacheWrite, 10_000_000_000),
     cacheRead: count(b.cacheRead, 1_000_000_000_000),
     ms: count(b.ms, 30 * 86_400_000),
+    split: cleanSplit(b.split) ?? null,
   };
 }
 
 export async function recordUsage(db: Db, e: CheckedUsage): Promise<void> {
   await db.query(
-    `INSERT INTO appmap_usage.events (harness, repo, folder, session, kind, at, ticket, tokens, input_tokens, output_tokens, cache_write_tokens, cache_read_tokens, ms)
-     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)`,
-    [e.harness, e.repo, e.folder, e.session, e.kind, e.at, e.ticket, e.tokens, e.input, e.output, e.cacheWrite, e.cacheRead, e.ms],
+    `INSERT INTO appmap_usage.events (harness, repo, folder, session, kind, at, ticket, tokens, input_tokens, output_tokens, cache_write_tokens, cache_read_tokens, ms, split)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)`,
+    [e.harness, e.repo, e.folder, e.session, e.kind, e.at, e.ticket, e.tokens, e.input, e.output, e.cacheWrite, e.cacheRead, e.ms, e.split && JSON.stringify(e.split)],
   );
 }
 

@@ -9,6 +9,8 @@ steps:
   - node: claude-code
   - node: work-skill
   - node: cli-pack
+  - node: cli-step
+    optional: true
   - node: cli-decisions
     optional: true
   - node: cli-check

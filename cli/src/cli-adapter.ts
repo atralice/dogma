@@ -22,10 +22,12 @@ import {
   compareDecisionIds,
   personName,
   toolReadiness,
-  DEFAULT_PROMPTS
+  DEFAULT_PROMPTS,
+  STEP_ID
 } from '@appmap/core';
 import type { AppMap, CheckResult, Decision, MapIndex, Pack, ToolReadiness, ValidationResult } from '@appmap/core';
 import { NodeFSAdapter } from './fs-adapter.js';
+import { STEPS_FILE } from './usage.js';
 
 const NOT_FOUND = '.map/ directory not found (searched up from current directory)';
 
@@ -217,6 +219,24 @@ export async function prompts(cwd: string, write: boolean): Promise<Array<{ name
     writeFileSync(join(dir, `${name}.md`), text);
     return { name, own: true, written: true };
   });
+}
+
+/**
+ * `map step <id>` (#107, D-107-2): marks the start of a workflow step for the usage of this checkout. It appends
+ * `<id>\t<time>` to a file in the git directory, which `map usage` reads. Returns the step and its model.
+ */
+export async function startStep(cwd: string, id: string, now: Date = new Date()): Promise<{ id: string; model?: string }> {
+  const { map, root } = await load(cwd);
+  if (!STEP_ID.test(id)) throw new Error(`"${id}" is not a step id: use a short id in lower case, such as plan.`);
+  const steps = Array.isArray(map.workflow?.steps) ? map.workflow.steps : [];
+  const step = steps.find(s => s.id === id);
+  if (steps.length && !step) throw new Error(`.map/workflow.yaml has no step "${id}". Its steps: ${steps.map(s => s.id).join(', ')}.`);
+  const dir = execFileSync('git', ['rev-parse', '--absolute-git-dir'], { cwd: root, encoding: 'utf-8' }).trim();
+  // The file keeps the last 200 marks: usage reads only the marks of the session that runs.
+  const file = join(dir, STEPS_FILE);
+  const kept = existsSync(file) ? readFileSync(file, 'utf-8').split('\n').filter(Boolean).slice(-199) : [];
+  writeFileSync(file, [...kept, `${id}\t${now.toISOString()}`, ''].join('\n'));
+  return { id, ...(step?.model && { model: step.model }) };
 }
 
 /** Current decisions, or the chain of one decision. */

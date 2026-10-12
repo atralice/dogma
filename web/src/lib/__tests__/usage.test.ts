@@ -11,8 +11,11 @@ const base = { kind: 'session-start', repo: 'Atralice/AppMap', session: 'a'.repe
 
 test('usage - the server keeps ids, counts and times only; anything else is dropped', () => {
   const e = checkUsage({ ...base, kind: 'session-end', tokens: 1200, input: 200, output: 900, cacheWrite: 100, cacheRead: 50_000, ms: 60000, ticket: 43, prompt: 'secret prompt', file: '/etc/passwd' }, now);
-  assert.deepEqual(e, { kind: 'session-end', harness: 'claude-code', repo: 'atralice/appmap', folder: null, session: 'a'.repeat(32), at: new Date(base.at), ticket: 43, tokens: 1200, input: 200, output: 900, cacheWrite: 100, cacheRead: 50_000, ms: 60000 });
+  assert.deepEqual(e, { kind: 'session-end', harness: 'claude-code', repo: 'atralice/appmap', folder: null, session: 'a'.repeat(32), at: new Date(base.at), ticket: 43, tokens: 1200, input: 200, output: 900, cacheWrite: 100, cacheRead: 50_000, ms: 60000, split: null });
   assert.ok(!JSON.stringify(e).includes('secret'));
+  // The split by step and model (#107): ids and counts only; a part with any other field is refused.
+  assert.deepEqual((checkUsage({ ...base, split: [{ step: 'plan', model: 'claude-opus-5-5', tokens: 9 }] }, now) as any).split, [{ step: 'plan', model: 'claude-opus-5-5', tokens: 9 }]);
+  assert.equal((checkUsage({ ...base, split: [{ step: 'plan', tokens: 9, prompt: 'secret' }] }, now) as any).split, null);
   assert.deepEqual(checkUsage({ ...base, kind: 'run-agent' }, now), { error: 'Unknown kind.' });
   assert.deepEqual(checkUsage({ ...base, session: 'not a hash' }, now), { error: 'session: a hash.' });
   assert.deepEqual(checkUsage({ ...base, repo: '../x' }, now), { error: 'repo: owner/repo.' });

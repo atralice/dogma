@@ -5,9 +5,9 @@ import { tmpdir } from 'os';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import { execFileSync, spawnSync } from 'child_process';
-import { agentsBlock, DEFAULT_PROMPTS, fillPrompt, loadMap, promptsOf, checkAllPrompt, checkPrompt, requirementGroups, setupPrompt, compareDecisionIds, formatDecisions, parseDecisionId, gateLines, ASK_STEPS, IMPORTANT_TICKET_TEXT, PROPOSAL_STEPS, decisionLine as formatDecisionLine, formatCheck, formatIndex, formatPack, upsertAgentsBlock, AGENTS_END, AGENTS_START, PROOF_END, PROOF_START, SUMMARY_START, SUMMARY_END, USAGE_START, USAGE_END } from '@appmap/core';
+import { agentsBlock, workflowLines, DEFAULT_PROMPTS, fillPrompt, loadMap, promptsOf, checkAllPrompt, checkPrompt, requirementGroups, setupPrompt, compareDecisionIds, formatDecisions, parseDecisionId, gateLines, ASK_STEPS, IMPORTANT_TICKET_TEXT, PROPOSAL_STEPS, decisionLine as formatDecisionLine, formatCheck, formatIndex, formatPack, upsertAgentsBlock, AGENTS_END, AGENTS_START, PROOF_END, PROOF_START, SUMMARY_START, SUMMARY_END, USAGE_START, USAGE_END } from '@appmap/core';
 import type { FeaturePack, Pack } from '@appmap/core';
-import { validate, pack, check, proof, writeAgentsBlock, hookDecision, decisions, doctor, decisionPrompt, load, prompts } from '../cli-adapter.js';
+import { validate, pack, check, proof, writeAgentsBlock, hookDecision, decisions, doctor, decisionPrompt, load, prompts, startStep } from '../cli-adapter.js';
 import { VERSION } from '../version.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -1016,7 +1016,7 @@ test('prompts - templates: names, placeholders and credentials are checked; --wr
   assert.deepEqual(await errors({ '.map/prompts/ticket.md': 'Do {{repo}} {{nope}}.\n' }), [
     'prompts/ticket.md [{{ticket}}]: missing: AppMap puts data the agent needs here',
     'prompts/ticket.md [{{involved}}]: missing: AppMap puts data the agent needs here',
-    'prompts/ticket.md [{{nope}}]: unknown placeholder, expected one of: ticket, involved, repo, number, url, context',
+    'prompts/ticket.md [{{nope}}]: unknown placeholder, expected one of: ticket, involved, repo, number, url, context, workflow',
   ]);
   assert.ok(has(await errors({ '.map/prompts/involved.md': '{{others}} ghp_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' }), 'prompts/involved.md [text]: looks like'));
 
@@ -1041,6 +1041,32 @@ test('prompts - a broken template is not used, a failed read is a load error, an
   const map = await loadMap(fs, '.map');
   assert.deepEqual(map.errors, [{ file: 'prompts/ticket.md', error: 'GitHub 502', fatal: false }]);
   assert.deepEqual(map.prompts, {});
+});
+
+test('workflow - .map/workflow.yaml names a model per step; the prompt lists them; map step marks a step (#107)', async () => {
+  const wf = 'steps:\n  - { id: plan, model: claude-opus-5-5 }\n  - { id: build, model: claude-sonnet-5-5 }\n  - { id: review }\n  - { id: after, run: [cleanup, vercel-best-practices], model: claude-haiku-5-5 }\n';
+  const ok = await validate(variant({ '.map/workflow.yaml': wf }));
+  assert.ok(!ok.errors.some(e => e.startsWith('workflow.yaml')), ok.errors.join('\n'));
+  const bad = await validate(variant({ '.map/workflow.yaml': 'steps:\n  - { id: Plan }\n  - { id: build, model: "a b" }\n  - { id: build }\n  - { id: x, run: [1], extra: 2 }\nother: 1\n' }));
+  for (const e of ['workflow.yaml [steps[0].id]: expected a short id', 'workflow.yaml [steps[1].model]: expected a model id', 'workflow.yaml [steps[2].id]: duplicate step "build"', 'workflow.yaml [steps[3].run]: expected a list']) assert.ok(has(bad.errors, e), e);
+  assert.ok(has(bad.warnings, 'workflow.yaml [steps[3].extra]: unknown field') && has(bad.warnings, 'workflow.yaml [other]: unknown field'));
+  assert.ok(has((await validate(variant({ '.map/workflow.yaml': 'steps: []\n' }))).errors, 'workflow.yaml [steps]: missing'));
+
+  const { map } = await load(variant({ '.map/workflow.yaml': wf }));
+  const lines = workflowLines(map.workflow);
+  assert.ok(lines.startsWith('Workflow (.map/workflow.yaml). Do these steps in order. When a step starts, run `map step <id>`'));
+  assert.ok(lines.includes('- plan: model claude-opus-5-5\n- build: model claude-sonnet-5-5\n- review\n- after: run cleanup, vercel-best-practices, model claude-haiku-5-5'));
+  assert.equal(workflowLines(undefined), '');
+  // A broken file gives no steps, never an error; a Vertex model id is a model id.
+  assert.equal(workflowLines({ steps: { plan: 1 } } as any), '');
+  assert.ok(workflowLines({ steps: [{ id: 'after', run: 'cleanup' as any }] }).endsWith('\n- after'));
+  assert.ok(!(await validate(variant({ '.map/workflow.yaml': 'steps:\n  - { id: plan, model: claude-opus-4-1@20250805 }\n' }))).errors.some(e => e.startsWith('workflow.yaml')));
+
+  const root = variant({ '.map/workflow.yaml': wf });
+  execFileSync('git', ['init', '-q'], { cwd: root });
+  assert.deepEqual(await startStep(root, 'build', new Date('2026-10-12T10:00:00Z')), { id: 'build', model: 'claude-sonnet-5-5' });
+  assert.equal(readFileSync(join(root, '.git', 'appmap-steps'), 'utf-8'), 'build\t2026-10-12T10:00:00.000Z\n');
+  await assert.rejects(startStep(root, 'ship'), /has no step "ship"/);
 });
 
 test('agents - the block is appended once, replaced in place, and text around it is kept', async () => {

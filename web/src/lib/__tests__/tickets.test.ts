@@ -186,3 +186,10 @@ test('tickets - grooming: a prompt for one ticket; a "## Map parts" section repl
   assert.deepEqual(ticketParts(map, ticket(10, 'x', '## Map parts:\nsurface:cli')), ['surface:cli']);
   assert.deepEqual(ticketParts(map, ticket(11, 'Sign In fails', '## Map parts\nTBD, feature:gone')), ['feature:sign-in']);
 });
+
+test('tickets - the work prompt lists the workflow steps after the context, when the repo has a workflow (#107)', () => {
+  const prompt = buildTicketPrompt('o/r', [pick(ticket(4, 'X'))], DEFAULT_PROMPTS, 'Workflow (.map/workflow.yaml). Do these steps in order.\n- plan: model m1');
+  assert.ok(prompt.includes('Look for other parts too.\nNo part matched the ticket text. Run `map pack` and find the parts it touches.\n\nWorkflow (.map/workflow.yaml).'));
+  assert.ok(prompt.indexOf('- plan: model m1') < prompt.indexOf('Rules:'));
+  assert.ok(!buildTicketPrompt('o/r', [pick(ticket(4, 'X'))], DEFAULT_PROMPTS).includes('Workflow'));
+});
