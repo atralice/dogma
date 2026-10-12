@@ -1,0 +1,4 @@
+id: cli-mcp
+title: CLI MCP server
+paths: [cli/src/mcp.ts]
+deps: [cli, core]

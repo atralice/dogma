@@ -1,0 +1,24 @@
+id: log-in
+kind: screen
+title: Log in
+surface: web
+door:
+  address: /login
+  main: true
+arcs:
+  - name: Log in
+    to: log-in-action
+    control: cta
+    inputs:
+      - email
+      - password
+states:
+  - id: wrong-password
+    title: Wrong password
+    error: true
+    arcs:
+      - name: Try again
+        to: log-in-action
+        control: button
+        inputs:
+          - password

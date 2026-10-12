@@ -6,7 +6,7 @@ export type Decider = 'stakeholder' | 'developer' | 'off-limits';
 /** Answered (has `answer`), proposed (only `proposed`, e.g. by an agent), or open. */
 export type DecisionState = 'answered' | 'proposed' | 'open';
 /** Kinds of `kind:id` subjects. Decision scopes also use the bare subject `global`. */
-export type SubjectKind = 'surface' | 'feature' | 'zone' | 'decision';
+export type SubjectKind = 'surface' | 'feature' | 'module' | 'decision';
 export type Mode = 'eng' | 'product' | 'dashboard';
 
 export const MODES: readonly Mode[] = ['eng', 'product', 'dashboard'];

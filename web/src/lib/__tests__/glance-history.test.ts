@@ -6,7 +6,7 @@ import { activityDays, buildGlanceHistory, fromCommitActivity, HISTORY_POINTS, l
 const commit = (files: Record<string, string>) => treeFS(Object.keys(files), async path => files[path] ?? null);
 
 const mapFiles = (features: string[]) => ({
-  '.map/appmap.yaml': 'schema_version: 4\nname: T\n',
+  '.map/appmap.yaml': 'schema_version: 5\nname: T\n',
   '.map/surfaces/s.yaml': 'id: s\ntitle: S\nwhat: S\n',
   ...Object.fromEntries(features.map(id => [`.map/features/${id}.yaml`, `id: ${id}\nsurface: s\ntitle: ${id}\nwhat: ${id}\n`])),
 });
@@ -22,7 +22,7 @@ describe('treeFS', () => {
 
   test('readDir lists direct child files only', async () => {
     assert.deepStrictEqual(await fs.readDir('.map/features'), ['x.yaml']);
-    assert.deepStrictEqual(await fs.readDir('.map/zones'), []);
+    assert.deepStrictEqual(await fs.readDir('.map/modules'), []);
   });
 
   test('readFile reads files in the commit; others are missing', async () => {
@@ -33,7 +33,7 @@ describe('treeFS', () => {
   test('exists is true for files and directories in the commit', async () => {
     assert.strictEqual(await fs.exists('.map/appmap.yaml'), true);
     assert.strictEqual(await fs.exists('.map/features'), true);
-    assert.strictEqual(await fs.exists('.map/zones'), false);
+    assert.strictEqual(await fs.exists('.map/modules'), false);
   });
 });
 

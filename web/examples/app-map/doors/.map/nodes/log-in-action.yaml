@@ -1,0 +1,8 @@
+id: log-in-action
+kind: action
+title: Log in
+what: Checks the password, then opens the page in next, or Landing when there is no next.
+arcs:
+  - {name: Back to the page in next, to: billing}
+  - {name: No next, to: landing}
+  - {to: log-in.wrong-password}

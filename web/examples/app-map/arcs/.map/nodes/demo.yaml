@@ -1,0 +1,6 @@
+id: demo
+kind: screen
+surface: web
+title: Demo
+door:
+  address: /demo

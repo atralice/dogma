@@ -1,0 +1,9 @@
+schema_version: 5
+name: roles
+description: Roles and locks
+audiences:
+  - id: member
+    title: Member
+  - id: owner
+    title: Owner
+start: settings

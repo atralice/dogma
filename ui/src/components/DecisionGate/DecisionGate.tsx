@@ -17,7 +17,7 @@ export interface DecisionGateProps extends Omit<HTMLAttributes<HTMLElement>, 'ti
   blocking?: boolean;
   /** Importance flags from the classifier: `money`, `auth`, `data`, `irreversible`… */
   flags?: readonly string[];
-  /** Decision or subject reference, e.g. `decision:zone-not-region`. */
+  /** Decision or subject reference, e.g. `decision:module-not-region`. */
   subject?: string;
   /** Who proposed it and when: `proposed by claude-code · 2d`. */
   byline?: ReactNode;

@@ -1,7 +1,7 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert';
-import type { AppMap, Control, Decision, Feature, Surface, Zone } from '@appmap/core';
-import { buildDecisionsView, buildGlance, buildSurfaceView, buildFeatureView, buildZoneView, buildControlView } from '../glance';
+import type { AppMap, Control, Decision, Feature, Surface, Module } from '@appmap/core';
+import { buildDecisionsView, buildGlance, buildSurfaceView, buildFeatureView, buildModuleView, buildControlView } from '../glance';
 
 /** A yes/no decision; `answer` adds an answer by `by` on `at`. */
 const dq = (n: number, scope: string, extra: Partial<Decision> = {}): Decision => ({
@@ -16,7 +16,7 @@ const dq = (n: number, scope: string, extra: Partial<Decision> = {}): Decision =
 
 const makeMap = (partial: Partial<AppMap> = {}): AppMap => ({
   config: {
-    schema_version: 4,
+    schema_version: 5,
     name: 'TestApp',
     github: 'test/repo',
     description: 'A test app',
@@ -27,7 +27,7 @@ const makeMap = (partial: Partial<AppMap> = {}): AppMap => ({
   },
   surfaces: [],
   features: [],
-  zones: [],
+  modules: [],
   flows: [],
   decisions: [],
   control: {},
@@ -54,7 +54,7 @@ const createSurface = (id: string, title: string = id, extra: Partial<Surface> =
   ...extra,
 });
 
-const createZone = (id: string, title: string = id): Zone => ({ id, title, paths: [`src/${id}/**`] });
+const createModule = (id: string, title: string = id): Module => ({ id, title, paths: [`src/${id}/**`] });
 
 const files = <T extends { id: string }>(dir: string, items: T[]) => items.map(data => ({ file: `${dir}/${data.id}.yaml`, data }));
 
@@ -72,7 +72,7 @@ describe('buildGlance', () => {
     assert.strictEqual(glance.description, 'A test app');
   });
 
-  test('counts present parts and zones; deprecated items are hidden', () => {
+  test('counts present parts and modules; deprecated items are hidden', () => {
     const map = makeMap({
       surfaces: files('surfaces', [createSurface('a', 'Active'), createSurface('d', 'Old', { deprecated: true })]),
       features: files('features', [
@@ -81,12 +81,12 @@ describe('buildGlance', () => {
         createFeature('3', 'a', '3', { deprecated: true }),
         createFeature('4', 'd'),
       ]),
-      zones: files('zones', [createZone('api'), createZone('db')]),
+      modules: files('modules', [createModule('api'), createModule('db')]),
     });
     const glance = buildGlance(map, []);
     assert.strictEqual(glance.totals.surfaces, 1);
     assert.strictEqual(glance.totals.features, 2);
-    assert.strictEqual(glance.totals.zones, 2);
+    assert.strictEqual(glance.totals.modules, 2);
     assert.strictEqual(glance.totals.deprecatedHidden, 2);
     assert.deepStrictEqual(glance.surfaces.map(s => s.id), ['a']);
   });
@@ -95,13 +95,13 @@ describe('buildGlance', () => {
     const control: Control = {
       developer: 'toni',
       stakeholder: 'agos',
-      critical: [mark('surface:a'), mark('zone:api', 'off-limits'), mark('feature:gone')],
+      critical: [mark('surface:a'), mark('module:api', 'off-limits'), mark('feature:gone')],
     };
     const decisions: Decision[] = [dq(1, 'global', { answer: { value: 'yes', by: 'agos', at: '2026-10-05' } })];
     const map = makeMap({
       surfaces: files('surfaces', [createSurface('a')]),
       features: files('features', [createFeature('1', 'a'), createFeature('gone', 'a', 'gone', { deprecated: true })]),
-      zones: files('zones', [createZone('api')]),
+      modules: files('modules', [createModule('api')]),
       decisions: files('decisions', decisions),
       control,
     });
@@ -174,40 +174,40 @@ describe('buildFeatureView', () => {
     assert.strictEqual(buildFeatureView(map, 'y'), null);
   });
 
-  test('includes reach, entry, zones with titles and control', () => {
+  test('includes reach, entry, modules with titles and control', () => {
     const map = makeMap({
       surfaces: files('surfaces', [createSurface('a', 'Surface A')]),
-      features: files('features', [createFeature('1', 'a', 'One', { zones: ['api', 'db'], entry: ['src/one', 'src/one.ts'] })]),
-      zones: files('zones', [createZone('api', 'API Service'), createZone('db', 'Database')]),
-      control: { developer: 'toni', stakeholder: 'agos', critical: [mark('zone:db')] },
+      features: files('features', [createFeature('1', 'a', 'One', { modules: ['api', 'db'], entry: ['src/one', 'src/one.ts'] })]),
+      modules: files('modules', [createModule('api', 'API Service'), createModule('db', 'Database')]),
+      control: { developer: 'toni', stakeholder: 'agos', critical: [mark('module:db')] },
     });
     const view = buildFeatureView(map, '1')!;
     assert.strictEqual(view.reach, 'Open 1');
     assert.deepStrictEqual(view.entry, ['src/one', 'src/one.ts']);
-    assert.deepStrictEqual(view.zones, [{ id: 'api', title: 'API Service' }, { id: 'db', title: 'Database' }]);
+    assert.deepStrictEqual(view.modules, [{ id: 'api', title: 'API Service' }, { id: 'db', title: 'Database' }]);
     assert.strictEqual(view.surfaceTitle, 'Surface A');
     assert.strictEqual(view.control.critical, true);
     assert.match(view.control.line, /Agos \(stakeholder\) decides/);
     assert.deepStrictEqual(view.owners, []);
   });
 
-  test('shows every related decision with its level: the feature, its zones, its surface, the whole app', () => {
+  test('shows every related decision with its level: the feature, its modules, its surface, the whole app', () => {
     const decisions: Decision[] = [
       dq(1, 'feature:1', { answer: { value: 'yes', by: 'agos', at: '2026-10-05', why: 'Fewer support tickets.' } }),
-      dq(2, 'zone:api', { answer: { value: 'no', by: 'agos', at: '2026-10-06', recorded_by: 'toni' } }),
+      dq(2, 'module:api', { answer: { value: 'no', by: 'agos', at: '2026-10-06', recorded_by: 'toni' } }),
       dq(3, 'feature:2', { answer: { value: 'yes', by: 'agos', at: '2026-10-06' } }),
       dq(4, 'global', { answer: { value: 'yes', by: 'agos', at: '2026-10-06' } }),
       dq(5, 'surface:a'),
     ];
     const map = makeMap({
       surfaces: files('surfaces', [createSurface('a')]),
-      features: files('features', [createFeature('1', 'a', 'One', { zones: ['api'] }), createFeature('2', 'a')]),
-      zones: files('zones', [createZone('api')]),
+      features: files('features', [createFeature('1', 'a', 'One', { modules: ['api'] }), createFeature('2', 'a')]),
+      modules: files('modules', [createModule('api')]),
       decisions: files('decisions', decisions),
     });
     const view = buildFeatureView(map, '1')!;
     // Narrowest first; another feature's decision does not apply; whole-app decisions apply to every feature.
-    assert.deepStrictEqual(view.decisions.map(d => [d.id, d.level]), [['D-1', 'feature'], ['D-2', 'zone'], ['D-5', 'surface'], ['D-4', 'global']]);
+    assert.deepStrictEqual(view.decisions.map(d => [d.id, d.level]), [['D-1', 'feature'], ['D-2', 'module'], ['D-5', 'surface'], ['D-4', 'global']]);
     assert.strictEqual(view.decisions[0].answer?.why, 'Fewer support tickets.');
     assert.strictEqual(view.decisions[0].answer?.label, 'Yes');
     assert.strictEqual(view.decisions[1].answer?.label, 'No');
@@ -215,20 +215,20 @@ describe('buildFeatureView', () => {
   });
 });
 
-describe('buildZoneView', () => {
-  test('lists present features using the zone, without kind', () => {
+describe('buildModuleView', () => {
+  test('lists present features using the module, without kind', () => {
     const map = makeMap({
       surfaces: files('surfaces', [createSurface('a', 'Surface A'), createSurface('d', 'Old', { deprecated: true })]),
       features: files('features', [
-        createFeature('1', 'a', 'Feature One', { zones: ['api'] }),
-        createFeature('2', 'a', 'Feature Two', { zones: ['api', 'db'] }),
-        createFeature('3', 'a', 'Feature Three', { zones: ['db'] }),
-        createFeature('4', 'a', 'Deprecated', { zones: ['api'], deprecated: true }),
-        createFeature('5', 'd', 'On old surface', { zones: ['api'] }),
+        createFeature('1', 'a', 'Feature One', { modules: ['api'] }),
+        createFeature('2', 'a', 'Feature Two', { modules: ['api', 'db'] }),
+        createFeature('3', 'a', 'Feature Three', { modules: ['db'] }),
+        createFeature('4', 'a', 'Deprecated', { modules: ['api'], deprecated: true }),
+        createFeature('5', 'd', 'On old surface', { modules: ['api'] }),
       ]),
-      zones: files('zones', [createZone('api', 'API Service')]),
+      modules: files('modules', [createModule('api', 'API Service')]),
     });
-    const view = buildZoneView(map, 'api')!;
+    const view = buildModuleView(map, 'api')!;
     assert.deepStrictEqual(view.usedByFeatures.map(f => f.title), ['Feature One', 'Feature Two']);
     assert.strictEqual(view.usedByFeatures[0].surfaceTitle, 'Surface A');
     assert.deepStrictEqual(view.paths, ['src/api/**']);
@@ -243,7 +243,7 @@ describe('buildControlView', () => {
       control: {
         developer: 'toni',
         stakeholder: 'agos',
-        critical: [{ ...mark('surface:pay'), recorded_by: 'toni' }, mark('zone:secrets', 'off-limits')],
+        critical: [{ ...mark('surface:pay'), recorded_by: 'toni' }, mark('module:secrets', 'off-limits')],
         always_ask: [{ id: 'emails', text: 'The change sends email to users.', by: 'agos', at: '2026-10-05' }],
       },
       tools: {
@@ -292,15 +292,15 @@ describe('buildDecisionsView', () => {
   test('groups decisions like the map, with states, labels and default assignees', () => {
     const map = makeMap({
       config: {
-        schema_version: 4,
+        schema_version: 5,
         name: 'bloc',
         people: [{ id: 'toni', name: 'Toni' }, { id: 'agos', name: 'Agos' }, { id: 'bot', name: 'Bot', agent: true }],
         apps: [{ id: 'web', title: 'Web app' }],
         audiences: [{ id: 'trainer', title: 'Trainers' }],
       },
       surfaces: files('surfaces', [createSurface('a', 'Trainer', { appears_in: ['web'], audiences: ['trainer'] })]),
-      features: files('features', [createFeature('1', 'a', 'Payments', { zones: ['api'] })]),
-      zones: files('zones', [createZone('api', 'API Service')]),
+      features: files('features', [createFeature('1', 'a', 'Payments', { modules: ['api'] })]),
+      modules: files('modules', [createModule('api', 'API Service')]),
       control: { developer: 'toni', stakeholder: 'agos', critical: [mark('feature:1')] },
       decisions: files('decisions', [
         dq(1, 'global', { answer: { value: 'yes', by: 'agos', at: '2026-10-05' } }),
@@ -308,7 +308,7 @@ describe('buildDecisionsView', () => {
           question: { type: 'choice', instructions: 'Which grace period?', criteria: { five: 'Five days.', none: 'No grace.' } },
           proposed: { value: 'five', by: 'bot', at: '2026-10-05' },
         }),
-        dq(3, 'zone:api'),
+        dq(3, 'module:api'),
       ]),
     });
     const view = buildDecisionsView(map);
@@ -328,7 +328,7 @@ describe('buildDecisionsView', () => {
     assert.deepStrictEqual(view.groups.roles.map(g => g.title), ['Whole app', 'Trainers', 'Code: API Service']);
     assert.deepStrictEqual(view.groups.flows.map(g => g.title), ['Whole app', 'In no flow', 'Code: API Service']);
     const inFlow = buildDecisionsView({ ...map, flows: files('flows', [{ id: 'pay', title: 'Pay', what: 'x', steps: [{ feature: '1' }] }]) });
-    assert.deepStrictEqual(inFlow.groups.flows.map(g => [g.key, g.title]), [['global', 'Whole app'], ['flow:pay', 'Pay'], ['zone:api', 'Code: API Service']]);
+    assert.deepStrictEqual(inFlow.groups.flows.map(g => [g.key, g.title]), [['global', 'Whole app'], ['flow:pay', 'Pay'], ['module:api', 'Code: API Service']]);
 
     // Decisions about a flow or a role (D-30).
     const scoped = { ...map, flows: files('flows', [{ id: 'pay', title: 'Pay', what: 'x', steps: [{ feature: '1' }] }]), decisions: files('decisions', [dq(4, 'flow:pay'), dq(5, 'role:trainer')]) };
@@ -360,33 +360,33 @@ describe('buildDecisionsView', () => {
 });
 
 describe('e2e coverage', () => {
-  // Payments lists e2e tests; roster does not. Zone billing is critical and covered; zone admin is critical and has none.
+  // Payments lists e2e tests; roster does not. Module billing is critical and covered; module admin is critical and has none.
   const map = makeMap({
     surfaces: files('surfaces', [createSurface('trainer', 'Trainer')]),
     features: files('features', [
-      createFeature('payments', 'trainer', 'Payments', { zones: ['billing'], tests: ['e2e/payments.spec.ts'] }),
-      createFeature('roster', 'trainer', 'Roster', { zones: ['admin'] }),
+      createFeature('payments', 'trainer', 'Payments', { modules: ['billing'], tests: ['e2e/payments.spec.ts'] }),
+      createFeature('roster', 'trainer', 'Roster', { modules: ['admin'] }),
       createFeature('old', 'trainer', 'Old', { deprecated: true, tests: ['e2e/old.spec.ts'] }),
     ]),
-    zones: files('zones', [createZone('billing', 'Billing'), createZone('admin', 'Admin')]),
-    control: { developer: 'toni', stakeholder: 'agos', critical: [mark('zone:billing'), mark('zone:admin'), mark('feature:roster')] },
+    modules: files('modules', [createModule('billing', 'Billing'), createModule('admin', 'Admin')]),
+    control: { developer: 'toni', stakeholder: 'agos', critical: [mark('module:billing'), mark('module:admin'), mark('feature:roster')] },
   });
 
-  test('a feature shows its files; a surface or zone counts its present features', () => {
+  test('a feature shows its files; a surface or module counts its present features', () => {
     assert.deepStrictEqual(buildFeatureView(map, 'payments')!.e2e, { tests: ['e2e/payments.spec.ts'], line: '1 e2e test file', covered: true, gap: false });
     assert.deepStrictEqual(buildFeatureView(map, 'roster')!.e2e, { tests: [], line: 'No e2e tests', covered: false, gap: true });
     assert.equal(buildSurfaceView(map, 'trainer')!.e2e.line, '1 of 2 features have e2e tests', 'a deprecated feature does not count');
     assert.deepStrictEqual(buildSurfaceView(map, 'trainer')!.features.map(f => [f.id, f.e2e]), [['payments', true], ['roster', false]]);
-    assert.equal(buildZoneView(map, 'admin')!.e2e.line, 'No e2e tests: none of 1 feature has them');
-    assert.equal(buildZoneView(map, 'admin')!.e2e.gap, true);
+    assert.equal(buildModuleView(map, 'admin')!.e2e.line, 'No e2e tests: none of 1 feature has them');
+    assert.equal(buildModuleView(map, 'admin')!.e2e.gap, true);
   });
 
-  test('the Control page lists critical parts and zones with no e2e tests', () => {
+  test('the Control page lists critical parts and modules with no e2e tests', () => {
     assert.deepStrictEqual(buildControlView(map).e2e, {
       features: 2,
       covered: 1,
       gaps: [
-        { subject: 'zone:admin', title: 'Admin' },
+        { subject: 'module:admin', title: 'Admin' },
         { subject: 'feature:roster', title: 'Roster' },
       ],
     });

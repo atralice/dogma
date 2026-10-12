@@ -20,14 +20,14 @@ type Files = Record<string, string>;
 const U1 = '11111111-1111-4111-8111-111111111111';
 const U2 = '22222222-2222-4222-8222-222222222222';
 const uid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
-/** A decision file: a yes/no question in zone:billing; `over` replaces top-level keys (YAML text per key). */
+/** A decision file: a yes/no question in module:billing; `over` replaces top-level keys (YAML text per key). */
 const dec = (n: number, over: Record<string, string> = {}) => {
   const keys: Record<string, string> = {
     uid: uid(n),
     id: `D-${n}`,
     title: `Rule ${n}`,
     question: `{ type: noul, instructions: Is rule ${n} on? }`,
-    scope: 'zone:billing',
+    scope: 'module:billing',
     ...over,
   };
   return { [`.map/decisions/${uid(n)}.yaml`]: Object.entries(keys).map(([k, v]) => `${k}: ${v}`).join('\n') + '\n' };
@@ -44,9 +44,9 @@ function repo(files: Files): string {
   return root;
 }
 
-/** A valid map: one stakeholder-kept zone, a custom always-ask item, a decision, and a tool catalog. */
+/** A valid map: one stakeholder-kept module, a custom always-ask item, a decision, and a tool catalog. */
 const VALID: Files = {
-  '.map/appmap.yaml': `schema_version: 4
+  '.map/appmap.yaml': `schema_version: 5
 name: bloc
 github: atralice/gb
 people:
@@ -73,7 +73,7 @@ title: Membership payments
 what: Trainers see who paid the gym fee.
 reach: Trainer app, then Payments.
 entry: [src/app/trainer/payments]
-zones: [billing]
+modules: [billing]
 tests: [e2e/payments.spec.ts]
 owners: [antonio]
 `,
@@ -91,12 +91,15 @@ title: Old export
 what: A CSV export that is being removed.
 deprecated: true
 `,
-  '.map/zones/billing.yaml': `id: billing
+  '.map/nodes/roster.yaml': 'id: roster\nkind: screen\nsurface: trainer\ntitle: Roster\nfeature: roster\n',
+  '.map/nodes/payments.yaml': 'id: payments\nkind: screen\nsurface: trainer\ntitle: Payments\nfeature: payments\n',
+  '.map/nodes/old-export.yaml': 'id: old-export\nkind: screen\nsurface: trainer\ntitle: Old export\nfeature: old-export\n',
+  '.map/modules/billing.yaml': `id: billing
 title: Billing library
 paths: [src/lib/billing/**]
 owners: [agos]
 `,
-  '.map/zones/admin.yaml': `id: admin
+  '.map/modules/admin.yaml': `id: admin
 title: Admin tools
 paths: [src/admin/**]
 owners: [agos]
@@ -108,7 +111,7 @@ question:
   type: choice
   instructions: How long does a membership stay active after the due date?
   criteria: { five-days: Five days., none: No grace period. }
-scope: zone:billing
+scope: module:billing
 answer: { value: five-days, by: agos, at: 2026-10-05, recorded_by: antonio, said: { lang: es, text: Cinco días de gracia, siempre. } }
 `,
   [`.map/decisions/${U2}.yaml`]: `uid: ${U2}
@@ -121,8 +124,8 @@ answer: { value: "yes", by: agos, at: 2026-10-05 }
   '.map/control.yaml': `developer: antonio
 stakeholder: agos
 critical:
-  - { subject: zone:billing, decides: stakeholder, by: agos, recorded_by: antonio, at: 2026-10-05 }
-  - { subject: zone:admin, decides: off-limits, by: agos, recorded_by: antonio, at: 2026-10-05 }
+  - { subject: module:billing, decides: stakeholder, by: agos, recorded_by: antonio, at: 2026-10-05 }
+  - { subject: module:admin, decides: off-limits, by: agos, recorded_by: antonio, at: 2026-10-05 }
 always_ask:
   - id: workout-screen
     text: The change alters what members see on their workout screen.
@@ -177,7 +180,7 @@ const has = (list: string[], text: string) => list.some(e => e.includes(text));
 test('validate - valid map passes and lists code that is not mapped yet', async () => {
   const result = await validate(repo(VALID));
   assert.deepEqual(result.errors, []);
-  assert.deepEqual(result.warnings, ['control.yaml [critical[1]]: "zone:admin" is critical but has no e2e tests (list them in the tests of a feature, or of a flow it is a step of)']);
+  assert.deepEqual(result.warnings, ['control.yaml [critical[1]]: "module:admin" is critical but has no e2e tests (list them in the tests of a feature, or of a flow it is a step of)']);
   assert.deepEqual(result.unmapped, ['src/lib/other/helper.ts']);
 });
 
@@ -189,7 +192,33 @@ test('validate - real AppMap map (smoke test)', async () => {
 test('validate - a v3 map gets a migration message', async () => {
   const result = await validate(repo({ '.map/appmap.yaml': 'schema_version: 3\nname: old\nmodes: [eng]\n' }));
   assert.equal(result.errors.length, 1);
-  assert.ok(has(result.errors, 'schema v3 map. Migrate it to v4'));
+  assert.ok(has(result.errors, 'schema v3 map. Migrate it to v5'));
+});
+
+/** The valid map in schema v4 words: areas of the code in zones/, `zones:` on features, `zone:` subjects and scopes. */
+function asV4(files: Files): Files {
+  return Object.fromEntries(
+    Object.entries(files).map(([path, content]) => {
+      if (!path.startsWith('.map/')) return [path, content];
+      const text = content.replace('schema_version: 5', 'schema_version: 4').replace(/\bmodules: \[/g, 'zones: [').replace(/\bmodule:/g, 'zone:');
+      return [path.replace('.map/modules/', '.map/zones/'), text];
+    })
+  );
+}
+
+test('validate - a v4 map loads in v5 words and gets a migration message', async () => {
+  const root = repo(asV4(VALID));
+  const { map } = await load(root);
+  assert.equal(map.config.schema_version, 4);
+  assert.deepEqual(map.modules.map(m => m.data.id).sort(), ['admin', 'billing']);
+  assert.deepEqual(map.features.find(f => f.data.id === 'payments')?.data.modules, ['billing']);
+  assert.ok(map.control.critical?.some(m => m.subject === 'module:billing'), 'zone:billing reads as module:billing');
+  assert.ok(map.decisions.some(d => d.data.scope === 'module:billing'), 'a zone: scope reads as module:');
+  const result = await validate(root);
+  assert.deepEqual(result.errors.filter(e => !e.includes('schema v4 map')), [], 'the only error is the migration');
+  assert.ok(has(result.errors, 'schema v4 map. Migrate it to v5'));
+  const { result: checked } = await check(root, ['src/lib/billing/cycle.ts']);
+  assert.equal(checked.verdict, 'ask', 'control still applies to a v4 map');
 });
 
 test('validate - a present feature needs reach and entry; a deprecated one does not', async () => {
@@ -199,7 +228,7 @@ test('validate - a present feature needs reach and entry; a deprecated one does 
   assert.ok(!has(result.errors, 'old-export.yaml'));
 });
 
-test('validate - drift: missing entry files and zone globs that match nothing', async () => {
+test('validate - drift: missing entry files and module globs that match nothing', async () => {
   const result = await validate(variant({ 'src/app/trainer/roster/page.tsx': null, 'src/admin/tools.ts': null }));
   assert.ok(has(result.errors, 'roster.yaml [entry]: "src/app/trainer/roster/page.tsx" does not exist (drift'));
   assert.ok(has(result.errors, 'admin.yaml [paths]: "src/admin/**" matches no file (drift'));
@@ -225,14 +254,14 @@ title: Roster
 what: Trainers see athletes.
 reach: Trainer app.
 entry: [src/app/trainer/roster/page.tsx]
-zones: [missing-zone]
+modules: [missing-module]
 owners: ['@antonio']
 `,
       [`.map/decisions/${uid(9)}.yaml`]: `uid: ${uid(9)}\nid: D-9\ntitle: Bad\nquestion: { type: noul, instructions: Is it bad? }\nscope: feature:ghost\nanswer: { value: "yes", by: nobody, at: 2026-10-05 }\n`,
     })
   );
   assert.ok(has(result.errors, 'unknown surface "nowhere"'));
-  assert.ok(has(result.errors, 'unknown zone "missing-zone"'));
+  assert.ok(has(result.errors, 'unknown module "missing-module"'));
   assert.ok(has(result.errors, 'unknown person "@antonio"'));
   assert.ok(has(result.errors, '[answer.by]: unknown person "nobody"'));
   assert.ok(has(result.errors, '[scope]: unknown feature "ghost"'));
@@ -240,10 +269,10 @@ owners: ['@antonio']
 
 test('validate - v3 fields are warnings with a hint', async () => {
   const result = await validate(
-    variant({ '.map/zones/billing.yaml': 'id: billing\nkind: package\ntitle: Billing\npaths: [src/lib/billing/**]\nstatus: building\n' })
+    variant({ '.map/modules/billing.yaml': 'id: billing\nkind: package\ntitle: Billing\npaths: [src/lib/billing/**]\nstatus: building\n' })
   );
   assert.deepEqual(result.errors, []);
-  assert.ok(has(result.warnings, 'billing.yaml [kind]: unknown field: v4 zones have no kind'));
+  assert.ok(has(result.warnings, 'billing.yaml [kind]: unknown field: modules have no kind'));
   assert.ok(has(result.warnings, 'billing.yaml [status]: unknown field: v4 stores no work status'));
 });
 
@@ -252,8 +281,8 @@ test('validate - control records need valid deciders, people and dates; defaults
     variant({
       '.map/control.yaml': `developer: antonio
 critical:
-  - { subject: zone:billing, decides: stakeholder, by: agos, at: 2026-10-05 }
-  - { subject: zone:billing, decides: maybe, by: agos, at: yesterday }
+  - { subject: module:billing, decides: stakeholder, by: agos, at: 2026-10-05 }
+  - { subject: module:billing, decides: maybe, by: agos, at: yesterday }
 always_ask:
   - { id: money, text: Money changes., by: agos, at: 2026-10-05 }
   - { id: extra, text: Something., at: 2026-10-05 }
@@ -261,7 +290,7 @@ always_ask:
     })
   );
   assert.ok(has(result.errors, 'critical[0].decides]: no stakeholder recorded'));
-  assert.ok(has(result.errors, '"zone:billing" is marked twice'));
+  assert.ok(has(result.errors, '"module:billing" is marked twice'));
   assert.ok(has(result.errors, 'critical[1].decides]: expected one of'));
   assert.ok(has(result.errors, 'critical[1].at]: missing or not a YYYY-MM-DD date'));
   assert.ok(has(result.errors, '"money" is a built-in item'));
@@ -269,9 +298,9 @@ always_ask:
 });
 
 test('validate - a critical area with no owner is a warning; elsewhere no owner is normal', async () => {
-  const result = await validate(variant({ '.map/zones/billing.yaml': 'id: billing\ntitle: Billing library\npaths: [src/lib/billing/**]\n' }));
+  const result = await validate(variant({ '.map/modules/billing.yaml': 'id: billing\ntitle: Billing library\npaths: [src/lib/billing/**]\n' }));
   assert.deepEqual(result.errors, []);
-  assert.deepEqual(result.warnings.filter(w => w.includes('critical[0]')), ['control.yaml [critical[0]]: "zone:billing" is critical but has no owner yet']);
+  assert.deepEqual(result.warnings.filter(w => w.includes('critical[0]')), ['control.yaml [critical[0]]: "module:billing" is critical but has no owner yet']);
 });
 
 test('validate - e2e tests: listed files must exist; a critical area with no e2e tests is a warning', async () => {
@@ -283,8 +312,8 @@ test('validate - e2e tests: listed files must exist; a critical area with no e2e
 
   const none = await validate(variant({ '.map/features/payments.yaml': VALID['.map/features/payments.yaml'].replace('tests: [e2e/payments.spec.ts]\n', '') }));
   assert.deepEqual(none.errors, []);
-  assert.ok(has(none.warnings, '"zone:billing" is critical but has no e2e tests'));
-  assert.ok(has(none.warnings, '"zone:admin" is critical but has no e2e tests'));
+  assert.ok(has(none.warnings, '"module:billing" is critical but has no e2e tests'));
+  assert.ok(has(none.warnings, '"module:admin" is critical but has no e2e tests'));
 });
 
 test('validate - only the global owner answers global decisions', async () => {
@@ -325,39 +354,40 @@ test('validate - apps and audiences must be declared in appmap.yaml', async () =
   assert.ok(has(result.errors, 'trainer.yaml [audiences]: unknown audience "Trainer"'));
 });
 
-test('validate - flows: a valid flow passes; steps must name present features in order', async () => {
-  const ok = await validate(variant({ '.map/flows/first-week.yaml': 'id: first-week\ntitle: First week\nwhat: A trainer adds an athlete and gets paid.\nsteps:\n  - feature: roster\n  - { feature: payments, optional: true }\nowners: [antonio]\n' }));
+test('validate - flows: a valid flow passes; steps name nodes in order (D-42)', async () => {
+  const ok = await validate(variant({ '.map/flows/first-week.yaml': 'id: first-week\ntitle: First week\nwhat: A trainer adds an athlete and gets paid.\nsteps:\n  - node: roster\n  - { node: payments, optional: true }\nowners: [antonio]\n' }));
   assert.deepEqual(ok.errors, []);
   const bad = await validate(
     variant({
-      '.map/flows/first-week.yaml': 'id: week-one\ntitle: First week\nsteps:\n  - feature: roster\n  - feature: nope\n  - roster\n  - { feature: old-export, optional: maybe }\n  - feature: roster\nowners: [ghost]\ntests: [e2e/x.spec.ts]\n',
+      '.map/flows/first-week.yaml': 'id: week-one\ntitle: First week\nsteps:\n  - node: roster\n  - node: nope\n  - roster\n  - { node: old-export, optional: maybe }\n  - node: roster\n  - feature: roster\nowners: [ghost]\ntests: [e2e/x.spec.ts]\n',
       '.map/flows/empty.yaml': 'id: empty\ntitle: Empty\nwhat: Nothing yet.\nsteps: []\n',
     })
   );
   assert.ok(has(bad.errors, 'flows/first-week.yaml: id "week-one" does not match filename "first-week"'));
   assert.ok(has(bad.errors, 'flows/first-week.yaml [what]: missing required field'));
-  assert.ok(has(bad.errors, 'flows/first-week.yaml [steps[1].feature]: unknown feature "nope"'));
-  assert.ok(has(bad.errors, 'flows/first-week.yaml [steps[2]]: expected { feature: <id> }'));
+  assert.ok(has(bad.errors, 'flows/first-week.yaml [steps[1].node]: unknown node "nope"'));
+  assert.ok(has(bad.errors, 'flows/first-week.yaml [steps[2]]: expected { node: <id> }'));
   assert.ok(has(bad.errors, 'flows/first-week.yaml [steps[3].optional]: expected true or false'));
   assert.ok(has(bad.errors, 'flows/first-week.yaml [owners[0]]: unknown person "ghost"'));
   assert.ok(has(bad.errors, 'flows/empty.yaml [steps]: missing'));
-  assert.ok(has(bad.warnings, 'flows/first-week.yaml [steps[3].feature]: feature "old-export" is deprecated'));
-  assert.ok(has(bad.warnings, 'flows/first-week.yaml [steps[4].feature]: feature "roster" is already a step'));
+  assert.ok(has(bad.warnings, 'flows/first-week.yaml [steps[3].node]: the feature of node "old-export" is deprecated'));
+  assert.ok(has(bad.warnings, 'flows/first-week.yaml [steps[4].node]: node "roster" is already a step'));
+  assert.ok(has(bad.errors, 'flows/first-week.yaml [steps[5].feature]: a step names a node of the app map (D-42)'));
   assert.ok(has(bad.errors, 'flows/first-week.yaml [tests]: "e2e/x.spec.ts" does not exist (drift'));
   // A map that does not load reports its own error, not one "unknown feature" per step.
   const broken = await validate(repo({ '.map/appmap.yaml': 'schema_version: 3\nname: old\n', '.map/flows/f.yaml': 'id: f\ntitle: F\nwhat: x\nsteps: [{ feature: a }]\n' }));
   assert.equal(broken.errors.length, 1);
   assert.ok(has(broken.errors, 'schema v3 map'));
-  const secret = await validate(variant({ '.map/flows/s.yaml': 'id: s\ntitle: S\nwhat: x\nreach: ghp_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\nsteps: [{ feature: roster }]\n' }));
+  const secret = await validate(variant({ '.map/flows/s.yaml': 'id: s\ntitle: S\nwhat: x\nreach: ghp_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa\nsteps: [{ node: roster }]\n' }));
   assert.ok(has(secret.errors, 'flows/s.yaml [reach]: looks like'));
   // Core loads flows like the other kinds: a flow file that does not parse is a load error.
   const unparsable = await validate(variant({ '.map/flows/x.yaml': 'id: [' }));
   assert.ok(has(unparsable.errors, 'flows/x.yaml:'));
-  const dup = await validate(variant({ '.map/flows/a.yaml': 'id: a\ntitle: A\nwhat: x\nsteps: [{ feature: roster }]\n', '.map/flows/b.yaml': 'id: a\ntitle: B\nwhat: x\nsteps: [{ feature: roster }]\n' }));
+  const dup = await validate(variant({ '.map/flows/a.yaml': 'id: a\ntitle: A\nwhat: x\nsteps: [{ node: roster }]\n', '.map/flows/b.yaml': 'id: a\ntitle: B\nwhat: x\nsteps: [{ node: roster }]\n' }));
   assert.ok(has(dup.errors, 'flows/b.yaml [id]: duplicate id "a"'));
 });
 
-const FIRST_WEEK = { '.map/flows/first-week.yaml': 'id: first-week\ntitle: First week\nwhat: A trainer adds an athlete and gets paid.\nreach: Sign in as a trainer.\nsteps:\n  - feature: roster\n  - { feature: payments, optional: true }\n  - feature: old-export\nowners: [antonio]\n' };
+const FIRST_WEEK = { '.map/flows/first-week.yaml': 'id: first-week\ntitle: First week\nwhat: A trainer adds an athlete and gets paid.\nreach: Sign in as a trainer.\nsteps:\n  - node: roster\n  - { node: payments, optional: true }\n  - node: old-export\nowners: [antonio]\n' };
 
 test('pack - flows: a feature lists its flows; flow:<id> packs its steps; the index lists flows', async () => {
   const root = variant(FIRST_WEEK);
@@ -391,7 +421,7 @@ test('pack - flows: a feature lists its flows; flow:<id> packs its steps; the in
 
 test('flows - e2e tests: a flow lists tests that must exist; each feature in the flow counts as covered (D-25)', async () => {
   // roster has no tests of its own. The flow's test walks roster and payments.
-  const flow = 'id: first-week\ntitle: First week\nwhat: A trainer adds an athlete and gets paid.\nreach: Sign in as a trainer.\nsteps:\n  - feature: roster\n  - { feature: payments, optional: true }\ntests: [e2e/first-week.spec.ts]\n';
+  const flow = 'id: first-week\ntitle: First week\nwhat: A trainer adds an athlete and gets paid.\nreach: Sign in as a trainer.\nsteps:\n  - node: roster\n  - { node: payments, optional: true }\ntests: [e2e/first-week.spec.ts]\n';
   const missing = await validate(variant({ '.map/flows/first-week.yaml': flow }));
   assert.ok(has(missing.errors, 'flows/first-week.yaml [tests]: "e2e/first-week.spec.ts" does not exist (drift'));
   const glob = await validate(variant({ '.map/flows/first-week.yaml': flow.replace('e2e/first-week.spec.ts', 'e2e/*.spec.ts') }));
@@ -415,19 +445,19 @@ test('flows - e2e tests: a flow lists tests that must exist; each feature in the
 
   const { map, result } = await pack(root, null);
   if (result.type !== 'index') return assert.fail('expected the index');
-  assert.deepEqual(result.coverage, { features: 2, covered: 2, gaps: ['zone:admin'] });
+  assert.deepEqual(result.coverage, { features: 2, covered: 2, gaps: ['module:admin'] });
   const text = formatIndex(map, result);
   assert.ok(text.includes('- first-week: First week [critical]. Steps: roster, payments. E2E tests: e2e/first-week.spec.ts'));
   assert.ok(text.includes("E2E tests: 2 of 2 features have e2e tests (their own, or a flow's)."));
 
-  // A flow test covers a critical zone through its features: zone:billing loses its own tests here, the flow keeps it covered.
+  // A flow test covers a critical module through its features: module:billing loses its own tests here, the flow keeps it covered.
   const viaFlow = variant({
     '.map/flows/first-week.yaml': flow,
     'e2e/first-week.spec.ts': 'test("first week", () => {});\n',
     '.map/features/payments.yaml': VALID['.map/features/payments.yaml'].replace('tests: [e2e/payments.spec.ts]\n', ''),
   });
   const gaps = await validate(viaFlow);
-  assert.ok(!has(gaps.warnings, '"zone:billing" is critical but has no e2e tests'));
+  assert.ok(!has(gaps.warnings, '"module:billing" is critical but has no e2e tests'));
 
   // A deprecated flow covers nothing.
   const old = variant({ '.map/flows/first-week.yaml': `${flow}deprecated: true\n`, 'e2e/first-week.spec.ts': 'x\n' });
@@ -463,9 +493,9 @@ test('decisions - scope flow:<id> and role:<id>: validate checks them, and the p
   const bad = await validate(variant({ ...dec(3, { scope: 'flow:nope' }), ...dec(4, { scope: 'role:Trainer' }), ...dec(5, { scope: 'team:x' }) }));
   assert.ok(has(bad.errors, `${uid(3)}.yaml [scope]: unknown flow "nope"`));
   assert.ok(has(bad.errors, `${uid(4)}.yaml [scope]: unknown role "Trainer" (a role is an audience id`));
-  assert.ok(has(bad.errors, `${uid(5)}.yaml [scope]: invalid scope "team:x", expected surface:<id>, feature:<id>, zone:<id>, flow:<id> or role:<id>`));
-  // Control marks still take surfaces, features and zones only.
-  const mark = await validate(variant({ ...FIRST_WEEK, '.map/control.yaml': VALID['.map/control.yaml'].replace('subject: zone:admin', 'subject: flow:first-week') }));
+  assert.ok(has(bad.errors, `${uid(5)}.yaml [scope]: invalid scope "team:x", expected surface:<id>, feature:<id>, module:<id>, flow:<id> or role:<id>`));
+  // Control marks still take surfaces, features and modules only.
+  const mark = await validate(variant({ ...FIRST_WEEK, '.map/control.yaml': VALID['.map/control.yaml'].replace('subject: module:admin', 'subject: flow:first-week') }));
   assert.ok(has(mark.errors, 'control.yaml [critical[1]]: invalid subject "flow:first-week"'));
 });
 
@@ -607,7 +637,7 @@ test('decisions - a decision card: each option with gain, cost, when, example an
 test('decisions - a session prompt for open questions, filtered by assignee', async () => {
   const root = variant({
     ...dec(4, { proposed: '{ value: "yes", by: claude, at: 2026-10-06, why: It is faster. }', scope: 'feature:roster' }),
-    ...dec(5, { scope: 'zone:billing' }),
+    ...dec(5, { scope: 'module:billing' }),
   });
   const all = await decisionPrompt(root);
   assert.ok(all.startsWith('Help me decide open AppMap decisions in atralice/gb.'));
@@ -615,7 +645,7 @@ test('decisions - a session prompt for open questions, filtered by assignee', as
   assert.ok(all.includes('Options: "yes" = Yes | "no" = No'));
   assert.ok(all.includes('Suggested by Claude: Yes. Their reason: It is faster.'));
   assert.ok(all.includes('Never answer for me; a skipped question stays open.'));
-  // zone:billing is kept by the stakeholder (agos); feature:roster is the developer's (antonio).
+  // module:billing is kept by the stakeholder (agos); feature:roster is the developer's (antonio).
   const agos = await decisionPrompt(root, 'agos');
   assert.ok(agos.includes('D-5') && !agos.includes('D-4'));
   assert.ok(agos.includes('I am Agos.') && agos.includes('by: agos'));
@@ -710,7 +740,7 @@ test('validate - long sentences get an STE warning', async () => {
 test('validate - duplicate ids, id/filename mismatch and malformed YAML', async () => {
   const result = await validate(
     variant({
-      '.map/zones/billing2.yaml': 'id: billing\ntitle: Copy\npaths: [src/lib/billing/**]\n',
+      '.map/modules/billing2.yaml': 'id: billing\ntitle: Copy\npaths: [src/lib/billing/**]\n',
       '.map/features/broken.yaml': 'id: broken\nwhat: [unclosed\n',
     })
   );
@@ -719,7 +749,7 @@ test('validate - duplicate ids, id/filename mismatch and malformed YAML', async 
   assert.ok(has(result.errors, 'features/broken.yaml'));
 });
 
-test('pack - a feature inherits control from its zone and carries everything an agent needs', async () => {
+test('pack - a feature inherits control from its module and carries everything an agent needs', async () => {
   const { map, result } = await pack(repo(VALID), 'payments');
   assert.equal(result.type, 'feature');
   const p = result as FeaturePack;
@@ -735,7 +765,7 @@ test('pack - a feature inherits control from its zone and carries everything an 
   assert.ok(text.includes('Appears in: Web app'), 'a feature inherits its surface apps');
   assert.ok(text.includes('Seen by: Trainers'));
   assert.ok(text.includes('Critical. Agos (stakeholder) decides. Do not stop: record each call that you make here as a proposal for them. On an important ticket, stop and ask the developer.'));
-  assert.ok(text.includes('zone:billing: stakeholder, marked by Agos on 2026-10-05, recorded by Antonio'));
+  assert.ok(text.includes('module:billing: stakeholder, marked by Agos on 2026-10-05, recorded by Antonio'));
   assert.ok(text.includes('The change alters what members see on their workout screen. (added by Agos on 2026-10-05, recorded by Antonio)'));
   assert.ok(text.includes('How: Run psql "$DATABASE_URL"'));
   assert.ok(text.includes('D-1 Grace period: Five days. (Agos, 2026-10-05)'));
@@ -751,30 +781,30 @@ test('pack - a feature with no marks is the developer\'s; no owner is a normal s
 });
 
 test('e2e coverage - hidden parts do not count; a mark on a hidden part is not a gap', async () => {
-  // Payments loses its tests; a feature on a deprecated surface lists tests in zone billing.
+  // Payments loses its tests; a feature on a deprecated surface lists tests in module billing.
   const changes = {
     '.map/features/payments.yaml': VALID['.map/features/payments.yaml'].replace('tests: [e2e/payments.spec.ts]\n', ''),
     '.map/surfaces/legacy.yaml': 'id: legacy\ntitle: Legacy\nwhat: The old app.\ndeprecated: true\n',
-    '.map/features/old-pay.yaml': 'id: old-pay\nsurface: legacy\ntitle: Old pay\nwhat: The old payments page.\nreach: Legacy app, then Pay.\nentry: [src/app/trainer/payments]\nzones: [billing]\ntests: [e2e/payments.spec.ts]\n',
+    '.map/features/old-pay.yaml': 'id: old-pay\nsurface: legacy\ntitle: Old pay\nwhat: The old payments page.\nreach: Legacy app, then Pay.\nentry: [src/app/trainer/payments]\nmodules: [billing]\ntests: [e2e/payments.spec.ts]\n',
     // The deprecated feature old-export is marked critical too.
     '.map/control.yaml': VALID['.map/control.yaml'].replace(
-      '  - { subject: zone:admin,',
-      '  - { subject: feature:old-export, decides: stakeholder, by: agos, recorded_by: antonio, at: 2026-10-05 }\n  - { subject: zone:admin,'
+      '  - { subject: module:admin,',
+      '  - { subject: feature:old-export, decides: stakeholder, by: agos, recorded_by: antonio, at: 2026-10-05 }\n  - { subject: module:admin,'
     ),
   };
   const root = variant(changes);
   const result = await validate(root);
-  assert.ok(has(result.warnings, '"zone:billing" is critical but has no e2e tests'), 'a feature on a deprecated surface does not cover the zone');
+  assert.ok(has(result.warnings, '"module:billing" is critical but has no e2e tests'), 'a feature on a deprecated surface does not cover the module');
   assert.ok(!has(result.warnings, '"feature:old-export" is critical but has no e2e tests'), 'a deprecated part is not a gap');
 
   const { result: idx } = await pack(root, null);
   if (idx.type !== 'index') return assert.fail('expected the index');
-  assert.deepEqual(idx.coverage, { features: 2, covered: 0, gaps: ['zone:billing', 'zone:admin'] });
-  const zone = await pack(root, 'zone:billing');
-  assert.deepEqual((zone.result as FeaturePack).coverage, { tests: [], features: 1, covered: 0, flows: [] });
+  assert.deepEqual(idx.coverage, { features: 2, covered: 0, gaps: ['module:billing', 'module:admin'] });
+  const module = await pack(root, 'module:billing');
+  assert.deepEqual((module.result as FeaturePack).coverage, { tests: [], features: 1, covered: 0, flows: [] });
 });
 
-test('pack - e2e coverage: a feature lists its files; a surface or zone counts its features; the index lists critical gaps', async () => {
+test('pack - e2e coverage: a feature lists its files; a surface or module counts its features; the index lists critical gaps', async () => {
   const root = repo(VALID);
   const feature = await pack(root, 'payments');
   assert.ok(formatPack(feature.map, feature.result as FeaturePack).includes('E2E tests: e2e/payments.spec.ts'));
@@ -783,23 +813,23 @@ test('pack - e2e coverage: a feature lists its files; a surface or zone counts i
   const surface = await pack(root, 'surface:trainer');
   assert.deepEqual((surface.result as FeaturePack).coverage, { tests: ['e2e/payments.spec.ts'], features: 2, covered: 1, flows: [] });
   assert.ok(formatPack(surface.map, surface.result as FeaturePack).includes('E2E tests: 1 of 2 features'));
-  const zone = await pack(root, 'zone:admin');
-  assert.ok(formatPack(zone.map, zone.result as FeaturePack).includes('E2E tests: none (no features)'));
+  const module = await pack(root, 'module:admin');
+  assert.ok(formatPack(module.map, module.result as FeaturePack).includes('E2E tests: none (no features)'));
 
   const { map, result } = await pack(root, null);
   if (result.type !== 'index') return assert.fail('expected the index');
-  assert.deepEqual(result.coverage, { features: 2, covered: 1, gaps: ['zone:admin'] });
+  assert.deepEqual(result.coverage, { features: 2, covered: 1, gaps: ['module:admin'] });
   const text = formatIndex(map, result);
   assert.ok(text.includes("E2E tests: 1 of 2 features have e2e tests (their own, or a flow's)."));
-  assert.ok(text.includes('Critical, with no e2e tests: zone:admin'));
+  assert.ok(text.includes('Critical, with no e2e tests: module:admin'));
 });
 
-test('pack - no target lists present parts and zones; unknown target throws', async () => {
+test('pack - no target lists present parts and modules; unknown target throws', async () => {
   const { result } = await pack(repo(VALID), null);
   assert.equal(result.type, 'index');
   if (result.type !== 'index') return;
   assert.deepEqual(result.surfaces[0].features.map(f => f.feature.id), ['payments', 'roster']);
-  assert.deepEqual(result.zones.map(z => [z.zone.id, z.critical]), [['admin', true], ['billing', true]]);
+  assert.deepEqual(result.modules.map(z => [z.module.id, z.critical]), [['admin', true], ['billing', true]]);
   await assert.rejects(() => pack(repo(VALID), 'nope'), /Not found: nope/);
 });
 
@@ -825,7 +855,7 @@ test('hook - tells the agent to record proposals in kept areas, denies off-limit
   const ask = await hookDecision({ tool_input: { file_path: join(root, 'src/lib/billing/cycle.ts') } });
   assert.equal(ask?.hookSpecificOutput.permissionDecision, undefined);
   const context = ask?.hookSpecificOutput.additionalContext ?? '';
-  assert.ok(context.includes('src/lib/billing/cycle.ts is in a critical area (zone:billing). Agos (stakeholder) decides it.'));
+  assert.ok(context.includes('src/lib/billing/cycle.ts is in a critical area (module:billing). Agos (stakeholder) decides it.'));
   assert.ok(context.includes(ASK_STEPS));
   assert.ok(ask?.systemMessage?.includes('The agent continues and records its calls there as proposals.'));
 
@@ -869,7 +899,7 @@ test('proof - template has markers, control, and the reason for each missing pro
   assert.ok(text.startsWith(SUMMARY_START) && text.endsWith(USAGE_END));
   assert.ok(text.indexOf(SUMMARY_END) < text.indexOf(PROOF_START) && text.indexOf(PROOF_END) < text.indexOf(USAGE_START));
   assert.ok(text.includes('**Parts:** Membership payments (feature:payments)'));
-  assert.ok(text.includes('**Zones:** billing'));
+  assert.ok(text.includes('**Modules:** billing'));
   assert.ok(text.includes('**Critical:** yes. Agos (stakeholder) decides.'));
   assert.ok(text.includes('**Preview:** none: Railway preview is missing (not granted yet)'));
   assert.ok(text.includes('**Screenshots:** none: no screenshot tool in the catalog'));
@@ -878,7 +908,7 @@ test('proof - template has markers, control, and the reason for each missing pro
 });
 
 test('decisions - an open question that supersedes an answered decision fails validate until the decider answers it (D-34)', async () => {
-  // The agent proposes; Agos decides zone:billing, so D-3 waits for her and the pull request cannot pass.
+  // The agent proposes; Agos decides module:billing, so D-3 waits for her and the pull request cannot pass.
   const open = variant(dec(3, { supersedes: U1, proposed: '{ value: "yes", by: claude, at: 2026-10-06, why: The task needs it. }' }));
   const result = await validate(open);
   assert.ok(has(result.errors, `decisions/${uid(3)}.yaml [supersedes]: D-3 is an open question that replaces D-1, an answered decision`));
@@ -976,7 +1006,7 @@ test('agents - the block is appended once, replaced in place, and text around it
 });
 
 test('validate CLI - warnings exit 0, errors exit 1', () => {
-  const warn = variant({ '.map/zones/billing.yaml': 'id: billing\nkind: package\ntitle: Billing\npaths: [src/lib/billing/**]\n' });
+  const warn = variant({ '.map/modules/billing.yaml': 'id: billing\nkind: package\ntitle: Billing\npaths: [src/lib/billing/**]\n' });
   const ok = spawnSync('node', [cliPath, 'validate'], { cwd: warn, encoding: 'utf8' });
   assert.equal(ok.status, 0);
   assert.ok(ok.stdout.includes('Validation passed with warnings'));

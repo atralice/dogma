@@ -11,7 +11,7 @@ test('edits - a later edit of the same field replaces the earlier one; editing b
   assert.deepEqual(twice[0], { ...reach, to: 'Run map pack again.' });
   assert.deepEqual(addEdit(twice, { ...reach, from: 'Run map pack again.', to: 'Run map pack.' }), []);
 
-  const mark: MapEdit = { type: 'mark', key: 'zone:core', title: 'Core', from: null, decides: 'stakeholder' };
+  const mark: MapEdit = { type: 'mark', key: 'module:core', title: 'Core', from: null, decides: 'stakeholder' };
   const marked = addEdit(once, mark);
   assert.equal(marked.length, 2);
   assert.deepEqual(addEdit(marked, { ...mark, from: 'stakeholder', decides: null }), once);
@@ -21,23 +21,23 @@ test('edits - the prompt lists each change and records who made control calls', 
   const edits: MapEdit[] = [
     reach,
     { type: 'set', key: 'feature:day', title: 'Workout day', field: 'surface', from: 'trainer', to: 'athlete' },
-    { type: 'mark', key: 'zone:billing', title: 'Billing', from: null, decides: 'stakeholder' },
-    { type: 'mark', key: 'zone:admin', title: 'Admin', from: 'developer', decides: null },
+    { type: 'mark', key: 'module:billing', title: 'Billing', from: null, decides: 'stakeholder' },
+    { type: 'mark', key: 'module:admin', title: 'Admin', from: 'developer', decides: null },
     { type: 'always-ask', text: 'Changes to what members see on the workout screen.' },
   ];
   const prompt = buildEditPrompt('atralice/gb', edits, { personId: 'agos', name: 'Agos', login: 'agos-gh' }, '2026-10-03');
   assert.ok(prompt.startsWith('Update the AppMap map of atralice/gb (the .map/ directory).'));
   assert.ok(prompt.includes('1. feature:map-pack ("Map Pack"): set reach to "Run `map pack <id>`." (it was "Run map pack.").'));
   assert.ok(prompt.includes('2. feature:day ("Workout day"): move it to surface:athlete (it was surface:trainer).'));
-  assert.ok(prompt.includes('3. zone:billing ("Billing"): mark it critical; the stakeholder decides.'));
-  assert.ok(prompt.includes('4. zone:admin ("Admin"): remove its critical mark.'));
+  assert.ok(prompt.includes('3. module:billing ("Billing"): mark it critical; the stakeholder decides.'));
+  assert.ok(prompt.includes('4. module:admin ("Admin"): remove its critical mark.'));
   assert.ok(prompt.includes('5. Add an always-ask item: "Changes to what members see on the workout screen."'));
   assert.ok(prompt.includes('Record the control changes and answers with by: agos and at: 2026-10-03.'));
   assert.ok(prompt.includes('Run `map validate`'));
 });
 
 test('edits - an unknown person is never guessed; plain map edits need no person', () => {
-  const mark: MapEdit = { type: 'mark', key: 'zone:core', title: 'Core', from: null, decides: 'off-limits' };
+  const mark: MapEdit = { type: 'mark', key: 'module:core', title: 'Core', from: null, decides: 'off-limits' };
   const prompt = buildEditPrompt('a/b', [mark], { name: 'Sam', login: 'sam' }, '2026-10-03');
   assert.ok(prompt.includes('Sam (GitHub @sam) made these calls in the web app, but is not in people in .map/appmap.yaml. Ask the developer which person id to use for by. Do not guess.'));
   assert.ok(!buildEditPrompt('a/b', [reach], null, '2026-10-03').includes('Record the control changes'));

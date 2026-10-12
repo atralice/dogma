@@ -1,0 +1,16 @@
+id: settings
+kind: screen
+title: Settings
+surface: web
+door:
+  address: /app/settings
+arcs:
+  - name: Billing
+    to: billing-settings
+    control: row
+  - name: Team
+    to: team
+    control: row
+  - name: Profile
+    to: profile
+    control: row

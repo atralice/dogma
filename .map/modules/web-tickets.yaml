@@ -1,0 +1,4 @@
+id: web-tickets
+title: Web tickets
+paths: ["web/src/app/r/*/*/tickets/**", web/src/lib/tickets.ts, web/src/lib/ticket-context.ts, web/src/lib/ticket-prompt.ts, web/src/lib/event-actions.ts]
+deps: [core, ui, web-db, web-github]

@@ -5,5 +5,5 @@ what: Lists the current decisions, which are the head of each chain. With an id,
 reach: Run `map decisions`, or `map decisions <id>`.
 entry:
   - 'packages/core/src/decisions.ts'
-zones: [cli, core]
+modules: [cli, core]
 owners: [antonio]

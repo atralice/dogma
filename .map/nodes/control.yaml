@@ -1,0 +1,31 @@
+id: control
+kind: screen
+surface: mission-control
+zone: control
+title: Control
+entry: ["web/src/app/r/[owner]/[repo]/control/page.tsx", "web/src/app/r/[owner]/[repo]/control/ControlView.tsx"]
+picture: docs/screenshots/appmap-control.png
+feature: control-page
+door: { address: "/r/:owner/:repo/control", action: open-repo }
+arcs:
+  - { name: E2E tests, to: e2e-dashboard, control: plain, menu: true }
+  - { name: Open E2E tests →, to: e2e-dashboard, control: link }
+  - { name: "<critical part>", to: feature, control: row }
+  - { name: Invite <name> without GitHub, to: invite-stakeholder, control: button }
+  - { name: Grant, to: control.changes, control: button }
+  - { name: Connect this machine, to: pair-companion, control: cta, inputs: [Pairing code] }
+  - { name: Check all on this machine, to: run-checks, control: cta }
+  - { name: Import names, to: import-names, control: button }
+  - { name: All repositories, to: repositories, control: faint-link, menu: true }
+  - { name: Product, to: product, control: plain, menu: true }
+  - { name: Map, to: map, control: plain, menu: true }
+  - { name: Implementation, to: implementation, control: plain, menu: true }
+  - { name: Decisions, to: decisions, control: plain, menu: true }
+  - { name: Tickets, to: tickets, control: plain, menu: true }
+  - { name: Measure, to: measure, control: plain, menu: true }
+states:
+  - { id: invite-link, title: Copy the invitation link }
+  - id: changes
+    title: Changes
+    arcs:
+      - { name: Open in Claude Code, to: claude-code, control: cta }

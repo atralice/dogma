@@ -1,0 +1,4 @@
+id: web-overseer
+title: Web overseer view
+paths: ["web/src/app/r/*/*/overseer/**", web/src/lib/overseer.ts]
+deps: [core, ui, web-control, web-decisions]

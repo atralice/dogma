@@ -1,0 +1,9 @@
+id: card-declined
+kind: screen
+surface: web
+title: Card declined
+error: true
+door:
+  address: /pay/declined
+arcs:
+  - {name: Try again, to: stripe-checkout, control: button}

@@ -1,4 +1,4 @@
-import type { AppMap, Decision, Feature, OptionCard, Person, Requirement, Surface, Zone } from '@appmap/core';
+import type { AppMap, Decision, Feature, OptionCard, Person, Requirement, Surface, Module } from '@appmap/core';
 import { featureGroupings, type FeatureGroupings } from './flows';
 import type { MapViewKind } from './map-graph';
 import { alwaysAsk, featureScopes, flowFeatures, flowsOf, scopeFeatures, subjectTitle, answerLabel, followUpLabel, answerOptions, assigneeFor, attribution, controlFor, controlLine, coverageFor, coverageGaps, isCovered, isGap, decisionChain, decisionState, deciderLabel, compareDecisionIds, requirementGroups, checkPrompt, setupPrompt, checkAllPrompt, index, labelsFor, person, personName, reduceMapDecisions } from '@appmap/core';
@@ -12,8 +12,8 @@ export interface GlanceView {
   totals: {
     surfaces: number;
     features: number;
-    zones: number;
-    /** Present surfaces, features and zones with a critical mark of their own. */
+    modules: number;
+    /** Present surfaces, features and modules with a critical mark of their own. */
     critical: number;
     decisions: number;
     deprecatedHidden: number;
@@ -33,15 +33,15 @@ export interface GlanceView {
   warnings: string[];
 }
 
-/** Whether a part or zone is critical, and what an agent must do before changing it. */
+/** Whether a part or module is critical, and what an agent must do before changing it. */
 export interface ControlSummary {
   critical: boolean;
   line: string;
 }
 
-/** The e2e tests the map points to for a part or zone. AppMap reads no test results. */
+/** The e2e tests the map points to for a part or module. AppMap reads no test results. */
 export interface E2EView {
-  /** Test files: the feature's own, or those of a surface's or zone's features. */
+  /** Test files: the feature's own, or those of a surface's or module's features. */
   tests: string[];
   /** "1 of 4 features have e2e tests" (their own or a flow's), or "No e2e tests". */
   line: string;
@@ -50,7 +50,7 @@ export interface E2EView {
   gap: boolean;
 }
 
-/** Map-wide e2e coverage, and the critical parts and zones with no e2e tests. */
+/** Map-wide e2e coverage, and the critical parts and modules with no e2e tests. */
 export interface E2ESummary {
   features: number;
   covered: number;
@@ -102,7 +102,7 @@ export interface DecisionView {
   /** Who must answer. */
   assignee?: { id: string; name: string };
   scope: string;
-  /** "Whole app", the title of the surface, feature or zone, or "Flow: …" and "Role: …". */
+  /** "Whole app", the title of the surface, feature or module, or "Flow: …" and "Role: …". */
   scopeTitle: string;
   /** The ticket for the code change this answer needs. `state` is filled from GitHub when it can be read. */
   followUp?: { url: string; label: string; state?: 'open' | 'closed' };
@@ -119,21 +119,21 @@ export interface FeatureView {
   owners: OwnerView[];
   control: ControlSummary;
   e2e: E2EView;
-  zones: Array<{ id: string; title: string }>;
+  modules: Array<{ id: string; title: string }>;
   /** Its flows (with the step), roles and apps. */
   groupings: FeatureGroupings;
-  /** The critical marks that apply, strictest first: its own, its surface's and its zones'. */
+  /** The critical marks that apply, strictest first: its own, its surface's and its modules'. */
   marks: Array<{ subject: string; title: string; decides: string }>;
-  /** Every decision that applies: the feature's, its zones', its surface's, its flows', its roles' and the whole app's, in that order. */
+  /** Every decision that applies: the feature's, its modules', its surface's, its flows', its roles' and the whole app's, in that order. */
   decisions: Array<DecisionView & { level: DecisionLevel }>;
 }
 
 /** How wide a decision is, from the feature's side. */
-export type DecisionLevel = 'feature' | 'zone' | 'surface' | 'flow' | 'role' | 'global';
+export type DecisionLevel = 'feature' | 'module' | 'surface' | 'flow' | 'role' | 'global';
 /** Levels, narrowest first, with the heading the feature page shows. */
 export const DECISION_LEVELS: ReadonlyArray<{ level: DecisionLevel; title: string }> = [
   { level: 'feature', title: 'This feature' },
-  { level: 'zone', title: 'Its code zones' },
+  { level: 'module', title: 'Its code modules' },
   { level: 'surface', title: 'Its surface' },
   { level: 'flow', title: 'Its flows' },
   { level: 'role', title: 'Its roles' },
@@ -141,7 +141,7 @@ export const DECISION_LEVELS: ReadonlyArray<{ level: DecisionLevel; title: strin
 ];
 const levelRank = (level: DecisionLevel) => DECISION_LEVELS.findIndex(l => l.level === level);
 
-export interface ZoneView {
+export interface ModuleView {
   id: string;
   title: string;
   paths: string[];
@@ -255,7 +255,7 @@ export function buildGlance(map: AppMap, warnings: string[]): GlanceView {
   const present = new Set([
     ...idx.surfaces.map(s => `surface:${s.surface.id}`),
     ...features.map(f => `feature:${f.feature.id}`),
-    ...idx.zones.map(z => `zone:${z.zone.id}`),
+    ...idx.modules.map(z => `module:${z.module.id}`),
   ]);
   const critical = new Set((map.control.critical ?? []).map(m => m.subject).filter(s => present.has(s)));
 
@@ -278,7 +278,7 @@ export function buildGlance(map: AppMap, warnings: string[]): GlanceView {
     totals: {
       surfaces: idx.surfaces.length,
       features: features.length,
-      zones: idx.zones.length,
+      modules: idx.modules.length,
       critical: critical.size,
       decisions: idx.decisionCount,
       deprecatedHidden: map.features.length - features.length,
@@ -358,8 +358,8 @@ function scopeTitle(map: AppMap, scope: string): string {
 export interface DecisionGroup {
   key: string;
   title: string;
-  /** What the group is: the whole app, a surface, a flow, a role (an audience), an app, or a code zone. */
-  kind: 'whole' | 'surface' | 'flow' | 'role' | 'app' | 'zone';
+  /** What the group is: the whole app, a surface, a flow, a role (an audience), an app, or a code module. */
+  kind: 'whole' | 'surface' | 'flow' | 'role' | 'app' | 'module';
   /** Decision uids, in order. The decisions themselves are sent once, in `all`. */
   uids: string[];
 }
@@ -398,18 +398,18 @@ export function buildDecisionsView(map: AppMap, followUpStates: Record<string, '
         groups.get(g.key)!.uids.push(d.uid);
       }
     }
-    const rank: Record<DecisionGroup['kind'], number> = { whole: 0, surface: 1, flow: 1, role: 1, app: 1, zone: 2 };
+    const rank: Record<DecisionGroup['kind'], number> = { whole: 0, surface: 1, flow: 1, role: 1, app: 1, module: 2 };
     return [...groups.values()].sort((a, b) => rank[a.kind] - rank[b.kind] || a.title.localeCompare(b.title));
   };
   const whole = { key: 'global', title: 'Whole app', kind: 'whole' as const };
-  const zone = (scope: string) => ({ key: scope, title: `Code: ${subjectTitle(map, scope)}`, kind: 'zone' as const });
-  /** A decision about a flow or a role, in the surfaces view: its own group, like a zone. */
+  const module = (scope: string) => ({ key: scope, title: `Code: ${subjectTitle(map, scope)}`, kind: 'module' as const });
+  /** A decision about a flow or a role, in the surfaces view: its own group, like a module. */
   const crossing = (scope: string) => ({ key: scope, title: scopeTitle(map, scope), kind: scope.startsWith('flow:') ? ('flow' as const) : ('role' as const) });
 
   /** Groups by the flows, roles or apps of the features a decision covers. `notSet` holds decisions on features in none. */
   const byGroups = (kind: 'flow' | 'role' | 'app', of: (f: Feature) => Array<{ id: string; title: string }>, notSet: string) => (d: DecisionView) => {
     if (d.scope === 'global') return [whole];
-    if (d.scope.startsWith('zone:')) return [zone(d.scope)];
+    if (d.scope.startsWith('module:')) return [module(d.scope)];
     // A decision about a group of this view sits in that group, even when the group has no present features.
     if (d.scope.startsWith(`${kind}:`)) return [{ key: d.scope, title: subjectTitle(map, d.scope), kind }];
     const labels = new Map(featuresOf(d.scope).flatMap(of).map(l => [l.id, l.title]));
@@ -423,7 +423,7 @@ export function buildDecisionsView(map: AppMap, followUpStates: Record<string, '
     groups: {
       surfaces: group(d => {
         if (d.scope === 'global') return [whole];
-        if (d.scope.startsWith('zone:')) return [zone(d.scope)];
+        if (d.scope.startsWith('module:')) return [module(d.scope)];
         if (d.scope.startsWith('flow:') || d.scope.startsWith('role:')) return [crossing(d.scope)];
         const [kind, id] = d.scope.split(':', 2);
         const surfaceId = kind === 'surface' ? id : features.get(id)?.surface;
@@ -442,9 +442,9 @@ export function buildFeatureView(map: AppMap, featureId: string): FeatureView | 
   if (!feature) return null;
 
   const surface = map.surfaces.find(s => s.data.id === feature.surface);
-  const zones = (feature.zones ?? [])
-    .map(id => map.zones.find(z => z.data.id === id)?.data)
-    .filter((z): z is Zone => z !== undefined)
+  const modules = (feature.modules ?? [])
+    .map(id => map.modules.find(z => z.data.id === id)?.data)
+    .filter((z): z is Module => z !== undefined)
     .map(z => ({ id: z.id, title: z.title }));
 
   const scopes = new Set([...featureScopes(map, feature), 'global']);
@@ -466,21 +466,21 @@ export function buildFeatureView(map: AppMap, featureId: string): FeatureView | 
     owners: ownerViews(map, feature.owners),
     control: controlSummary(map, `feature:${feature.id}`),
     e2e: e2eView(map, `feature:${feature.id}`),
-    zones,
+    modules,
     groupings: featureGroupings(map, feature),
     marks: control.marks.map(m => ({ subject: m.subject, title: subjectTitle(map, m.subject), decides: deciderLabel(map, m.decides) })),
     decisions,
   };
 }
 
-export function buildZoneView(map: AppMap, zoneId: string): ZoneView | null {
-  const zone = map.zones.find(z => z.data.id === zoneId)?.data;
-  if (!zone) return null;
+export function buildModuleView(map: AppMap, moduleId: string): ModuleView | null {
+  const module = map.modules.find(z => z.data.id === moduleId)?.data;
+  if (!module) return null;
 
   const surfaces = presentSurfaces(map);
   const usedByFeatures = map.features
     .map(f => f.data)
-    .filter(f => f.zones?.includes(zoneId) && !f.deprecated && surfaces.has(f.surface))
+    .filter(f => f.modules?.includes(moduleId) && !f.deprecated && surfaces.has(f.surface))
     .map(f => ({
       id: f.id,
       title: f.title,
@@ -490,12 +490,12 @@ export function buildZoneView(map: AppMap, zoneId: string): ZoneView | null {
     .sort(byTitle);
 
   return {
-    id: zone.id,
-    title: zone.title,
-    paths: zone.paths ?? [],
-    owners: ownerViews(map, zone.owners),
-    control: controlSummary(map, `zone:${zone.id}`),
-    e2e: e2eView(map, `zone:${zone.id}`),
+    id: module.id,
+    title: module.title,
+    paths: module.paths ?? [],
+    owners: ownerViews(map, module.owners),
+    control: controlSummary(map, `module:${module.id}`),
+    e2e: e2eView(map, `module:${module.id}`),
     usedByFeatures,
   };
 }

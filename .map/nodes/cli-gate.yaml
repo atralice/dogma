@@ -1,0 +1,5 @@
+id: cli-gate
+kind: action
+title: map gate
+feature: map-gate
+modules: [cli, core]

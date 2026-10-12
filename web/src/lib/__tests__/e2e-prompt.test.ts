@@ -9,20 +9,20 @@ const files = <T extends { id: string }>(dir: string, items: T[]) => items.map(d
 const mark = (subject: string) => ({ subject, decides: 'stakeholder' as const, by: 'agos', at: '2026-10-05' });
 
 const map: AppMap = {
-  config: { schema_version: 4, name: 'bloc', github: 'atralice/gb', people: [{ id: 'agos', name: 'Agos' }] },
+  config: { schema_version: 5, name: 'bloc', github: 'atralice/gb', people: [{ id: 'agos', name: 'Agos' }] },
   surfaces: files('surfaces', [{ id: 'trainer', title: 'Trainer', what: 'Trainers' }]),
   features: files('features', [
-    feature('payments', { zones: ['billing'], tests: ['e2e/trainer.spec.ts'] }),
+    feature('payments', { modules: ['billing'], tests: ['e2e/trainer.spec.ts'] }),
     feature('roster', { tests: ['e2e/trainer.spec.ts'] }),
-    feature('invoices', { zones: ['billing'] }),
+    feature('invoices', { modules: ['billing'] }),
   ]),
-  zones: files('zones', [
+  modules: files('modules', [
     { id: 'billing', title: 'Billing', paths: ['src/billing/**'] },
     { id: 'admin', title: 'Admin', paths: ['src/admin/**'] },
   ]),
   flows: [],
   decisions: [],
-  control: { stakeholder: 'agos', critical: [mark('feature:invoices'), mark('zone:admin')] },
+  control: { stakeholder: 'agos', critical: [mark('feature:invoices'), mark('module:admin')] },
   tools: {},
   raw: [],
   errors: [],
@@ -40,12 +40,12 @@ test('e2e prompt - a feature: what to test, the runner the repo uses, the map fi
   assert.ok(p.includes('Do not change the behavior of the app to make a test pass.'));
 });
 
-test('e2e prompt - a zone lists only its features with no e2e tests; a zone with no features asks for the feature first', () => {
-  const zone = buildE2EPrompt(map, 'zone:billing')!;
-  assert.ok(zone.includes('- Invoices (feature:invoices)'));
-  assert.ok(!zone.includes('- Payments (feature:payments)'), 'payments already lists tests');
-  assert.ok(zone.includes('`map proof feature:invoices`'));
-  assert.ok(buildE2EPrompt(map, 'zone:admin')!.includes('No feature in the map uses zone:admin'));
+test('e2e prompt - a module lists only its features with no e2e tests; a module with no features asks for the feature first', () => {
+  const module = buildE2EPrompt(map, 'module:billing')!;
+  assert.ok(module.includes('- Invoices (feature:invoices)'));
+  assert.ok(!module.includes('- Payments (feature:payments)'), 'payments already lists tests');
+  assert.ok(module.includes('`map proof feature:invoices`'));
+  assert.ok(buildE2EPrompt(map, 'module:admin')!.includes('No feature in the map uses module:admin'));
   assert.equal(buildE2EPrompt(map, 'feature:nope'), null);
 });
 
@@ -65,19 +65,19 @@ test('e2e tab - a feature shows each file with the other features it checks, and
   assert.equal(invoices.e2e.gap, true);
   assert.deepStrictEqual(invoices.tests, []);
   assert.equal(buildE2ETabView(map, 'feature:nope'), null);
-  assert.deepStrictEqual(Object.keys(buildE2EDashboard(map).gapPrompts), ['feature:invoices', 'zone:admin']);
+  assert.deepStrictEqual(Object.keys(buildE2EDashboard(map).gapPrompts), ['feature:invoices', 'module:admin']);
 });
 
-test('e2e tab - a surface or zone lists its features, and only the files they list', () => {
-  const billing = buildE2ETabView(map, 'zone:billing')!;
-  assert.equal(billing.kind, 'zone');
+test('e2e tab - a surface or module lists its features, and only the files they list', () => {
+  const billing = buildE2ETabView(map, 'module:billing')!;
+  assert.equal(billing.kind, 'module');
   assert.equal(billing.surface, undefined);
   assert.deepStrictEqual(billing.features.map(f => [f.id, f.tests.length]), [['invoices', 0], ['payments', 1]]);
   assert.deepStrictEqual(billing.tests, [{ file: 'e2e/trainer.spec.ts', checks: [{ id: 'payments', title: 'Payments' }], flows: [] }], 'roster is not in billing');
   assert.equal(billing.e2e.line, '1 of 2 features have e2e tests');
   assert.ok(billing.prompt.includes('- Invoices (feature:invoices)'));
 
-  const admin = buildE2ETabView(map, 'zone:admin')!;
+  const admin = buildE2ETabView(map, 'module:admin')!;
   assert.deepStrictEqual(admin.features, []);
   assert.equal(admin.e2e.gap, true);
 
@@ -114,7 +114,7 @@ test('e2e prompt - a flow: what to test is each step with no e2e tests; the proo
 
 test('e2e prompt - flow tests count: their files are known tests, and a covered step is not a target', () => {
   const m = withFlow(['e2e/billing-run.spec.ts']);
-  const p = buildE2EPrompt(m, 'zone:billing')!;
+  const p = buildE2EPrompt(m, 'module:billing')!;
   assert.ok(p.includes('The map lists these e2e tests: e2e/billing-run.spec.ts, e2e/trainer.spec.ts.'));
   assert.ok(p.includes("Every feature here already has e2e tests, its own or a flow's."), 'invoices is covered by the flow');
   assert.ok(buildE2EPrompt(m, 'feature:invoices')!.includes('  E2E tests of its flows: e2e/billing-run.spec.ts'));
@@ -139,7 +139,7 @@ test('e2e tab - a flow: its steps in order, its files, the flows that list them;
   // Invoices is critical with no tests of its own: the flow test covers it, so it is not a gap anywhere.
   assert.equal(buildE2ETabView(m, 'feature:invoices')!.e2e.gap, false);
   assert.equal(buildE2ETabView(withFlow(), 'feature:invoices')!.e2e.gap, true, 'a flow with no tests covers nothing');
-  assert.deepStrictEqual(buildE2EDashboard(m).gaps.map(g => g.subject), ['zone:admin']);
+  assert.deepStrictEqual(buildE2EDashboard(m).gaps.map(g => g.subject), ['module:admin']);
   assert.equal(buildE2ETabView(m, 'flow:nope'), null);
 });
 

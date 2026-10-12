@@ -10,20 +10,20 @@ const dq = (n: number, scope: string, extra: Partial<Decision> = {}): Decision =
   uid: uid(n), id: `D-${n}`, title: `Rule ${n}`, question: { type: 'noul', instructions: `Is rule ${n} on?` }, scope, ...extra,
 });
 
-/** Bloc's payments: a stakeholder-kept zone, a feature rule, a zone rule, a whole-app rule and an open question. */
+/** Bloc's payments: a stakeholder-kept module, a feature rule, a module rule, a whole-app rule and an open question. */
 const map: AppMap = {
-  config: { schema_version: 4, name: 'bloc', people: [{ id: 'agos', name: 'Agos' }, { id: 'antonio', name: 'Antonio' }], audiences: [{ id: 'coach', title: 'Coaches' }] },
+  config: { schema_version: 5, name: 'bloc', people: [{ id: 'agos', name: 'Agos' }, { id: 'antonio', name: 'Antonio' }], audiences: [{ id: 'coach', title: 'Coaches' }] },
   surfaces: [file({ id: 'trainer', title: 'Trainer app', what: 'For coaches.', audiences: ['coach'] })],
-  features: [file({ id: 'payments', surface: 'trainer', title: 'Membership payments', what: 'Coaches see who paid.', reach: 'Trainer app, then Payments.', entry: ['src/app/trainer/payments'], zones: ['billing'] })],
-  zones: [file({ id: 'billing', title: 'Billing', paths: ['src/lib/billing/**'] })],
+  features: [file({ id: 'payments', surface: 'trainer', title: 'Membership payments', what: 'Coaches see who paid.', reach: 'Trainer app, then Payments.', entry: ['src/app/trainer/payments'], modules: ['billing'] })],
+  modules: [file({ id: 'billing', title: 'Billing', paths: ['src/lib/billing/**'] })],
   flows: [],
   decisions: [
     file(dq(1, 'feature:payments', { title: 'Grace period', answer: { value: 'yes', by: 'agos', at: '2026-10-05', why: 'Members pay late.' } })),
-    file(dq(2, 'zone:billing', { answer: { value: 'no', by: 'agos', at: '2026-10-05' } })),
+    file(dq(2, 'module:billing', { answer: { value: 'no', by: 'agos', at: '2026-10-05' } })),
     file(dq(3, 'global', { answer: { value: 'yes', by: 'antonio', at: '2026-10-05' } })),
     file(dq(4, 'feature:payments')),
   ],
-  control: { developer: 'antonio', stakeholder: 'agos', critical: [{ subject: 'zone:billing', decides: 'stakeholder', by: 'agos', at: '2026-10-05' }] },
+  control: { developer: 'antonio', stakeholder: 'agos', critical: [{ subject: 'module:billing', decides: 'stakeholder', by: 'agos', at: '2026-10-05' }] },
   tools: {},
   raw: [],
   errors: [],
@@ -39,7 +39,7 @@ test('feature actions - ask: the question, the map entry and every related decis
   assert.match(p, /Code entry: src\/app\/trainer\/payments/);
   assert.match(p, /Critical marks: Billing \(Agos \(stakeholder\)\)/);
   assert.match(p, /- D-1 Grace period \(this feature\): Yes\. Answered by Agos on 2026-10-05\. Why: Members pay late\./);
-  assert.match(p, /- D-2 Rule 2 \(its code zone\)/);
+  assert.match(p, /- D-2 Rule 2 \(its code module\)/);
   assert.match(p, /- D-3 Rule 3 \(the whole app\)/);
   assert.match(p, /- D-4 Rule 4 \(this feature\): open question, not a rule yet/);
   assert.match(askPrompt(feature, ref, 'Why?', 'es'), /Answer in Spanish, in plain words/, 'a chosen language wins over the question');
@@ -90,7 +90,7 @@ test('feature actions - suggest a change: the person who decides answers now; an
   assert.doesNotMatch(guest.body, /\n(answer|proposed):/, 'not in people: no id to record');
 });
 
-test('feature actions - hand to an agent: the task, files, critical zones, rules apart from open questions, and the map commands', () => {
+test('feature actions - hand to an agent: the task, files, critical modules, rules apart from open questions, and the map commands', () => {
   const p = agentPrompt(feature, ref, 'Add a CSV export.');
   assert.match(p, /^Work on feature:payments \(Membership payments\) in atralice\/gb\.\n\nTask: Add a CSV export\./);
   assert.match(p, /pack feature:payments/);

@@ -33,6 +33,8 @@ const darkColors = stylex.createTheme(colors, {
   pulse2: "#56702a",
   pulse3: "#93b645",
   pulse4: "#cdf162",
+  terminal: "#050606",
+  terminalInk: "#a3a9a6",
 });
 
 const darkShadows = stylex.createTheme(shadows, {
@@ -67,6 +69,8 @@ const lightColors = stylex.createTheme(colors, {
   pulse2: "#b5cf6f",
   pulse3: "#7fa02a",
   pulse4: "#4a6800",
+  terminal: "#141617",
+  terminalInk: "#cfcfc7",
 });
 
 const lightShadows = stylex.createTheme(shadows, {

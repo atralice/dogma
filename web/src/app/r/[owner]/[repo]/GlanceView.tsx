@@ -76,7 +76,7 @@ function Activity({ activity }: { activity: Promise<ActivityDay[] | null> }) {
 const TOTALS: Array<[keyof GlanceTotals, string]> = [
   ['surfaces', 'Surfaces'],
   ['features', 'Features'],
-  ['zones', 'Zones'],
+  ['modules', 'Modules'],
   ['critical', 'Critical'],
   ['decisions', 'Decisions'],
 ];

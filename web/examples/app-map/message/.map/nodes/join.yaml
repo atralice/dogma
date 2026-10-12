@@ -1,0 +1,12 @@
+id: join
+kind: screen
+title: Join
+surface: web
+door:
+  address: /join/:token
+  single_use: true
+  action: accept-invite
+arcs:
+  - name: Join
+    to: dashboard
+    control: cta

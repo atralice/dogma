@@ -9,9 +9,9 @@ describe('edgePath', () => {
 
 describe('MapNode', () => {
   it('is a plain node without onSelect', () => {
-    render(<MapNode kind="zone" title="map-files" meta=".map/**" x={0} y={0} />);
+    render(<MapNode kind="module" title="map-files" meta=".map/**" x={0} y={0} />);
     expect(screen.queryByRole('button')).toBeNull();
-    expect(screen.getByText('map-files').closest('[data-kind]')).toHaveAttribute('data-kind', 'zone');
+    expect(screen.getByText('map-files').closest('[data-kind]')).toHaveAttribute('data-kind', 'module');
   });
 
   it('is a toggle button with onSelect and reports selection', async () => {

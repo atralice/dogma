@@ -3,14 +3,16 @@
 // With --branch, the pages show that git branch's map, its difference from the default branch, and its pull request (through `gh`).
 // With --sync[=N], it runs the GitHub sync on the N newest pull requests (default 30) and the recent commits (rebuild window),
 // through `gh`, into an in-process Postgres (PGlite), and the pages show what the database gives them.
-// Writes web/.preview/r/<owner>/<repo>/{,map,decisions,tickets,control,control/e2e,overseer,f/<id>,fl/<id>,ro/<id>,{f,s,z,fl}/<id>/e2e}/index.html at the app's own paths, so the
+// Writes web/.preview/r/<owner>/<repo>/{,map,implementation,decisions,tickets,control,control/e2e,overseer,f/<id>,fl/<id>,ro/<id>,{f,s,m,fl}/<id>/e2e}/index.html at the app's own paths, so the
 // header links work. Serve web/.preview (launch config map-preview) and open http://localhost:5180.
+// With --example, the root address keeps the map it opens (scripts/preview/examples.ts draws the app map examples).
 import { build } from 'esbuild';
-import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'fs';
+import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'fs';
 import { join, resolve } from 'path';
 import { flowsOf, loadMap, personByGithub, type VirtualFS } from '@appmap/core';
 import { execFileSync } from 'child_process';
 import { buildMapGraphs } from '@/lib/map-graph';
+import { buildAppMapView } from '@/lib/app-map';
 import { buildFlowView, buildRoleView, type FlowView, type RoleView } from '@/lib/flows';
 import { buildControlView, buildDecisionsView, buildFeatureView, buildGlance, type FeatureView } from '@/lib/glance';
 import { activityDays, ACTIVITY_WEEKS, buildGlanceHistory, HISTORY_POINTS, treeFS, type ActivityDay, type GlanceHistory, type MapSnapshot } from '@/lib/glance-history';
@@ -165,7 +167,8 @@ async function main() {
   const actor = person ? { personId: person.id, name: person.name, login } : login ? { name: login, login } : null;
   // Open issues through `gh`, as the Tickets page reads them through the GitHub API. None without `gh`.
   let tickets: Ticket[] | null = null;
-  try {
+  // A map with no GitHub repo (an example) has no issues or pull requests to read.
+  if (map.config.github) try {
     const issues = JSON.parse(
       execFileSync('gh', ['issue', 'list', '--repo', `${owner}/${repo}`, '--state', 'open', '--limit', '100', '--json', 'number,title,url,body,labels,author,assignees,milestone'], {
         encoding: 'utf-8',
@@ -180,7 +183,7 @@ async function main() {
   } catch {}
   // Open pull requests through `gh`, keyed by the issue each one closes. `null` without `gh`.
   let pulls: Record<number, TicketPull> | null = null;
-  try {
+  if (map.config.github) try {
     const prs = JSON.parse(
       execFileSync('gh', ['pr', 'list', '--repo', `${owner}/${repo}`, '--state', 'open', '--limit', '100', '--json', 'number,url,isDraft,closingIssuesReferences'], {
         encoding: 'utf-8',
@@ -189,11 +192,11 @@ async function main() {
     );
     pulls = pullsByIssue(prs.map((p: any) => ({ ...p, closingIssuesReferences: { nodes: p.closingIssuesReferences } })));
   } catch {}
-  // The E2E tests tab of each present feature, surface, zone and flow, by path (`f/<id>/e2e`). Their overview pages need the
+  // The E2E tests tab of each present feature, surface, module and flow, by path (`f/<id>/e2e`). Their overview pages need the
   // GitHub API or a server action, so the preview has only this tab.
-  const ROUTE = { feature: 'f', surface: 's', zone: 'z', flow: 'fl' } as const;
+  const ROUTE = { feature: 'f', surface: 's', module: 'm', flow: 'fl' } as const;
   const e2eTabs: Record<string, E2ETabView> = {};
-  for (const [kind, items] of [['feature', map.features], ['surface', map.surfaces], ['zone', map.zones], ['flow', map.flows]] as const) {
+  for (const [kind, items] of [['feature', map.features], ['surface', map.surfaces], ['module', map.modules], ['flow', map.flows]] as const) {
     for (const { data } of items) {
       const view = buildE2ETabView(map, `${kind}:${data.id}`);
       if (view) e2eTabs[`${ROUTE[kind]}/${view.id}/e2e`] = view;
@@ -222,13 +225,14 @@ async function main() {
     } catch {}
   }
   const changes: Record<string, FeatureChanges> = {};
-  if (db) for (const [path, f] of Object.entries(features)) changes[path] = await featureChanges(db, `${owner}/${repo}`, { id: f.id, zones: f.zones.map((z) => z.id) }, open);
+  if (db) for (const [path, f] of Object.entries(features)) changes[path] = await featureChanges(db, `${owner}/${repo}`, { id: f.id, modules: f.modules.map((z) => z.id) }, open);
   let inbox: BranchDecisions[] | null = null;
   if (open) {
     const maps = new Map(open.map((p) => [p.headSha, p.map]));
     inbox = buildBranchInbox(`${owner}/${repo}`, inboxOf(open), (sha) => maps.get(sha), Object.fromEntries(open.flatMap((p) => (p.title ? [[p.number, p.title]] : []))));
   }
-  const waiting = await previewWaiting(map, owner, repo, login, open);
+  // A map with no GitHub repo (an example, local/<name>) has nothing waiting on GitHub: no call that can only fail.
+  const waiting = map.config.github ? await previewWaiting(map, owner, repo, login, open) : null;
   // Needs you and What changed. The preview has no last visit: What changed shows the first-visit window.
   const decisionsView = buildDecisionsView(map);
   let whatChanged = null;
@@ -237,7 +241,7 @@ async function main() {
     const changes = (await changesSince(db, await repoId(db, `${owner}/${repo}`), since)).slice(0, 50);
     let texts: Record<string, ChangeText> = {};
     try {
-      if (changes.length) texts = parseChangeTexts(changes, gh('api', 'graphql', '-f', `query=${changeTextQuery(changes)}`, '-F', `owner=${owner}`, '-F', `repo=${repo}`).data.repository);
+      if (changes.length && map.config.github) texts = parseChangeTexts(changes, gh('api', 'graphql', '-f', `query=${changeTextQuery(changes)}`, '-F', `owner=${owner}`, '-F', `repo=${repo}`).data.repository);
     } catch {}
     whatChanged = buildWhatChanged(map, changes, texts, `${owner}/${repo}`, since, false);
   }
@@ -265,6 +269,8 @@ async function main() {
     history: await localHistory(map, branchArg ?? 'HEAD'),
     activity: localActivity(branchArg ?? 'HEAD'),
     graphs: buildMapGraphs(map),
+    appMap: map.nodes?.length ? buildAppMapView(map) : null,
+    modules: map.modules.map((m) => m.data),
     decisions: decisionsView,
     control: buildControlView(map),
     overseer: buildOverseerView(map),
@@ -303,15 +309,22 @@ async function main() {
   <script src="/preview.js"></script>
 </body>
 </html>`;
+  // The screenshots of the places (`picture:` on a node), next to the pages, as the Map page links them.
+  for (const n of map.nodes ?? []) for (const pic of [n.data.picture, ...(n.data.states ?? []).map((x) => x.picture)]) {
+    if (!pic || !existsSync(join(target, pic))) continue;
+    mkdirSync(join(outDir, 'pictures', pic, '..'), { recursive: true });
+    copyFileSync(join(target, pic), join(outDir, 'pictures', pic));
+  }
   const base = join(outDir, 'r', owner, repo);
-  const pages = [['', 'Product'], ['map', 'Map'], ['decisions', 'Decisions'], ['tickets', 'Tickets'], ['control', 'Control'], ['control/e2e', 'E2E tests'], ['measure', 'Measure'], ['overseer', 'Overseer']];
+  const pages = [['', 'Product'], ['map', 'Map'], ['implementation', 'Implementation'], ['decisions', 'Decisions'], ['tickets', 'Tickets'], ['control', 'Control'], ['control/e2e', 'E2E tests'], ['measure', 'Measure'], ['overseer', 'Overseer']];
   for (const [path, view] of Object.entries(e2eTabs)) pages.push([path, `${view.title} · E2E tests`]);
   for (const [path, view] of [...Object.entries(flows), ...Object.entries(roles), ...Object.entries(features)]) pages.push([path, view.title]);
   for (const [dir, title] of pages) {
     mkdirSync(join(base, dir), { recursive: true });
     writeFileSync(join(base, dir, 'index.html'), html(title));
   }
-  writeFileSync(join(outDir, 'index.html'), `<!DOCTYPE html><meta http-equiv="refresh" content="0; url=/r/${owner}/${repo}/map/">`);
+  // The address of the preview opens the map of the repo it was made for; an example does not take it over.
+  if (!args.includes('--example')) writeFileSync(join(outDir, 'index.html'), `<!DOCTYPE html><meta http-equiv="refresh" content="0; url=/r/${owner}/${repo}/map/">`);
   console.log(`✓ Preview of ${map.config.name} in ${outDir}. Serve it on port 5180 and open http://localhost:5180/r/${owner}/${repo}/map/`);
 }
 

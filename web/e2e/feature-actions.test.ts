@@ -4,6 +4,7 @@ import { mkdirSync } from 'fs';
 import { join, resolve } from 'path';
 import { chromium, type Browser, type Page } from 'playwright';
 import { servePreview } from '../scripts/preview/serve';
+import { CLI_PROMPT_LIMIT } from '../src/lib/map-edits';
 
 // E2E: the feature page's related decisions and next steps (#38), in the local preview of this repo's .map/.
 // Run `npm run test:e2e --workspace=@appmap/web`. Step screenshots go to web/.e2e (E2E_OUTPUT to change it).
@@ -41,7 +42,7 @@ test('Feature page: related decisions by level, each with who answered it', asyn
   assert.match(await feature.innerText(), /D-10/);
   assert.match(await whole.innerText(), /D-2\nWhere the map lives/);
   assert.match(await whole.innerText(), /Antonio Tralice on 2026-09-21/);
-  assert.equal(await page.getByRole('region', { name: 'Decisions: Its code zones' }).count(), 1, 'the core zone has decisions too, or the section is hidden');
+  assert.equal(await page.getByRole('region', { name: 'Decisions: Its code modules' }).count(), 1, 'the core module has decisions too, or the section is hidden');
   await shot('actions-1-decisions');
 });
 
@@ -52,9 +53,11 @@ test('Ask about this feature: a prompt in the language of the question, for the 
   assert.equal(await page.getByRole('button', { name: 'Copy prompt' }).isDisabled(), true, 'no question yet');
   await page.getByLabel('Your question').fill('¿Por qué el mapa tiene vistas por rol?');
   assert.equal(await page.getByRole('button', { name: 'Copy prompt' }).isDisabled(), false);
-  const href = await page.getByRole('link', { name: 'Open in Claude Code' }).getAttribute('href');
-  assert.ok(href?.startsWith('claude-cli://open?repo=atralice%2Fappmap&q='));
   let text = await showText();
+  // A prompt longer than the Claude Code link takes has no link: Copy prompt and Hand to an agent still work.
+  const cli = page.getByRole('link', { name: 'Open in Claude Code' });
+  if (text.length <= CLI_PROMPT_LIMIT) assert.ok((await cli.getAttribute('href'))?.startsWith('claude-cli://open?repo=atralice%2Fappmap&q='));
+  else assert.equal(await cli.count(), 0, 'no link for a prompt that is too long');
   assert.match(text, /Question: ¿Por qué el mapa tiene vistas por rol\?/);
   assert.match(text, /Answer in the language of the question/);
 
@@ -74,8 +77,10 @@ test('Suggest a change: a GitHub issue with the context; a decision it goes agai
   await open('f/map-page/');
   await page.getByRole('button', { name: 'Suggest a change' }).click();
   await page.getByLabel('The change, in plain words').fill('Remove the roles view.');
+  // A request longer than a GitHub link takes says so, and Copy request still works.
   const issue = page.getByRole('link', { name: 'Open as a GitHub issue' });
-  assert.ok((await issue.getAttribute('href'))?.startsWith('https://github.com/atralice/appmap/issues/new?title=Map%20Page%3A%20Remove%20the%20roles%20view.'));
+  if (await issue.count()) assert.ok((await issue.getAttribute('href'))?.startsWith('https://github.com/atralice/appmap/issues/new?title=Map%20Page%3A%20Remove%20the%20roles%20view.'));
+  else await page.getByText('The request is too long for a link. Copy it into the tracker.').waitFor();
   assert.equal(await page.getByRole('alert').count(), 0);
   await page.getByLabel(/^D-10 /).check();
   assert.match(await page.getByRole('alert').innerText(), /contradicts a recorded decision/);
@@ -96,13 +101,13 @@ test('Suggest a change: a GitHub issue with the context; a decision it goes agai
   await shot('actions-3-suggest');
 });
 
-test('Hand to an agent: a ready prompt with the files, critical zones and rules', async () => {
+test('Hand to an agent: a ready prompt with the files, critical modules and rules', async () => {
   await open('f/map-page/');
   await page.getByRole('button', { name: 'Hand to an agent' }).click();
-  await page.getByLabel('Task (optional)').fill('Add a zones view.');
+  await page.getByLabel('Task (optional)').fill('Add a modules view.');
   const text = await showText();
-  assert.match(text, /^Work on feature:map-page \(Map Page\) in atralice\/appmap\.\n\nTask: Add a zones view\./);
-  assert.match(text, /Code entry: .*web\/src\/lib\/map-graph\.ts/);
+  assert.match(text, /^Work on feature:map-page \(Map Page\) in atralice\/appmap\.\n\nTask: Add a modules view\./);
+  assert.match(text, /Code entry: .*web\/src\/lib\/app-map\.ts/);
   assert.match(text, /Critical marks: Core library/);
   assert.match(text, /Rules \(answered decisions\)/);
   await page.getByRole('button', { name: 'Copy prompt' }).click();

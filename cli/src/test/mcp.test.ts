@@ -13,11 +13,11 @@ import { load } from '../cli-adapter.js';
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const cliPath = join(__dirname, '..', '..', 'dist', 'index.js');
 
-/** A small repo: a stakeholder-kept zone, an agent, and one answered decision. */
+/** A small repo: a stakeholder-kept module, an agent, and one answered decision. */
 function repo(): string {
   const root = mkdtempSync(join(tmpdir(), 'appmap-mcp-'));
   const files: Record<string, string> = {
-    '.map/appmap.yaml': `schema_version: 4
+    '.map/appmap.yaml': `schema_version: 5
 name: bloc
 people:
   - { id: antonio, name: Antonio, role: Developer }
@@ -27,16 +27,16 @@ people:
     '.map/control.yaml': `developer: antonio
 stakeholder: agos
 critical:
-  - { subject: zone:billing, decides: stakeholder, by: agos, at: 2026-10-01 }
+  - { subject: module:billing, decides: stakeholder, by: agos, at: 2026-10-01 }
 `,
     '.map/surfaces/app.yaml': 'id: app\ntitle: App\nwhat: The app.\nreach: Open it.\nentry: [src/app]\n',
-    '.map/features/pay.yaml': 'id: pay\nsurface: app\ntitle: Pay\nwhat: Pays.\nreach: Open Pay.\nentry: [src/app/pay.ts]\nzones: [billing]\n',
-    '.map/zones/billing.yaml': 'id: billing\ntitle: Billing\npaths: [src/billing/**]\n',
+    '.map/features/pay.yaml': 'id: pay\nsurface: app\ntitle: Pay\nwhat: Pays.\nreach: Open Pay.\nentry: [src/app/pay.ts]\nmodules: [billing]\n',
+    '.map/modules/billing.yaml': 'id: billing\ntitle: Billing\npaths: [src/billing/**]\n',
     '.map/decisions/11111111-1111-4111-8111-111111111111.yaml': `uid: 11111111-1111-4111-8111-111111111111
 id: D-43-1
 title: Refunds
 question: { type: noul, instructions: Do we refund? }
-scope: zone:billing
+scope: module:billing
 answer: { value: yes, by: agos, at: "2026-10-01" }
 `,
     'src/app/pay.ts': '',
@@ -74,7 +74,7 @@ test('mcp - pack, control and the proof template give what the CLI gives', async
   const root = repo();
   assert.match((await call(root, 'get_pack', {})).result.content[0].text, /Pay/);
   assert.match((await call(root, 'get_pack', { target: 'feature:pay' })).result.content[0].text, /Pay/);
-  assert.match((await call(root, 'get_control', { path: 'zone:billing' })).result.content[0].text, /^zone:billing: critical\. Agos \(stakeholder\) decides\./);
+  assert.match((await call(root, 'get_control', { path: 'module:billing' })).result.content[0].text, /^module:billing: critical\. Agos \(stakeholder\) decides\./);
   assert.match((await call(root, 'get_control', { path: 'src/app/pay.ts' })).result.content[0].text, /^GO\./);
   assert.match((await call(root, 'get_proof_template', { targets: ['feature:pay'] })).result.content[0].text, /appmap:proof v1/);
   const bad = await call(root, 'get_pack', { target: 'feature:nope' });
@@ -88,7 +88,7 @@ test('mcp - propose_decision writes a proposal with no answer, a decision card a
     question: 'Can a coach refund part of a payment?',
     type: 'choice',
     criteria: { full: 'Only full refunds.', partial: 'Partial refunds too.' },
-    scope: 'zone:billing',
+    scope: 'module:billing',
     by: 'claude',
     value: 'full',
     why: 'Simpler to start.',

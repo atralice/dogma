@@ -1,0 +1,4 @@
+schema_version: 5
+name: states
+description: A screen and its states
+start: sign-up

@@ -16,6 +16,6 @@ export function mapStatus(map: AppMap): MapStatus {
     const reason = validate(map).errors.find(e => e.startsWith('appmap.yaml [schema_version]'));
     return { kind: 'error', message: reason ?? `Unsupported schema version ${map.config.schema_version}` };
   }
-  const empty = map.surfaces.length === 0 && map.features.length === 0 && map.zones.length === 0;
+  const empty = map.surfaces.length === 0 && map.features.length === 0 && map.modules.length === 0;
   return empty ? { kind: 'missing' } : { kind: 'ok' };
 }

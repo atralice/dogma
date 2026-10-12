@@ -5,5 +5,5 @@ what: Shows which catalog tools are ready on this machine. It checks commands on
 reach: Run `map doctor`.
 entry:
   - 'packages/core/src/doctor.ts'
-zones: [cli, core]
+modules: [cli, core]
 owners: [antonio]

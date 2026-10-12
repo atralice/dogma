@@ -15,8 +15,8 @@ AppMap CLI v${VERSION} - Schema v${SCHEMA_VERSION}
 Usage:
   map validate [--json] [--verbose]  Check .map/: fields, pointers, drift, control, tools, credentials
                                      (--verbose lists every file that is not mapped yet)
-  map pack [target] [--json]         One part or zone: code, control, always-ask, tools, proof, decisions
-                                     With no target: every part and zone, one line each
+  map pack [target] [--json]         One part or module: code, control, always-ask, tools, proof, decisions
+                                     With no target: every part and module, one line each
   map check <file>... [--json]       Before a change: GO, ASK (continue and record proposals) or REFUSE
   map doctor [--json]                Which catalog tools are ready on this machine (never prints values)
   map decisions [D-n] [--json]       Open questions and current answers (the head of each chain), or one decision's history
@@ -45,7 +45,7 @@ Usage:
   map --version                      Show version
 
 Targets:
-  feature:<id>, surface:<id>, zone:<id>, flow:<id>, or a bare id (feature, then surface, then zone, then flow)
+  feature:<id>, surface:<id>, module:<id>, flow:<id>, or a bare id (feature, then surface, then module, then flow)
 
 Run without installing:
   ${DEFAULT_CLI} <command>
@@ -95,7 +95,7 @@ async function main() {
         for (const warning of result.warnings) console.warn(`warning: ${warning}`);
         if (result.unmapped.length > 0) {
           const dirs = summarizeByDir(result.unmapped).slice(0, 8).map(([dir, n]) => `${dir}/ (${n})`);
-          console.log(`Not mapped yet: ${result.unmapped.length} code files that no zone or entry points to: ${dirs.join(', ')}`);
+          console.log(`Not mapped yet: ${result.unmapped.length} code files that no module or entry points to: ${dirs.join(', ')}`);
           if (verbose) for (const f of result.unmapped) console.log(`  ${f}`);
         }
         if (result.errors.length === 0) {

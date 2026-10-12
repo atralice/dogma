@@ -1,0 +1,25 @@
+id: sign-up
+kind: screen
+title: Sign up
+surface: web
+door:
+  address: /signup
+  main: true
+arcs:
+  - name: Create account
+    to: create-account
+    control: cta
+    inputs:
+      - name
+      - email
+      - password
+states:
+  - id: check-email
+    title: Check your email
+  - id: email-in-use
+    title: Email already in use
+    error: true
+    arcs:
+      - name: Log in instead
+        to: log-in
+        control: link

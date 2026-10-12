@@ -1,0 +1,9 @@
+id: dashboard
+kind: screen
+title: Dashboard
+surface: web
+door:
+  address: /app
+  main: false
+arcs: []
+states: []

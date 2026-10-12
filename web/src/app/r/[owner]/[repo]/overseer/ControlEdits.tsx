@@ -32,7 +32,7 @@ const mark = (row: AreaRow, decides: Decider | null): ControlEdit => ({
   decides,
 });
 
-/** The buttons for one part or zone. Only its own mark changes: a part that is critical through its zone shows none. */
+/** The buttons for one part or module. Only its own mark changes: a part that is critical through its module shows none. */
 export function AreaActions({ row, queued, queue }: { row: AreaRow; queued?: ControlEdit; queue: (e: ControlEdit) => void }) {
   if (queued) return <Text variant="small" tone="accent">{plainEdit(queued)}: queued</Text>;
   if (row.decides === 'off-limits' || row.own === 'off-limits') return null;

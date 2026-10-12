@@ -39,7 +39,7 @@ const s = stylex.create({
   place: (left: number, top: number, width: number) => ({ left, top, width }),
   button: { cursor: 'pointer', borderColor: { default: colors.lineStrong, ':hover': colors.controlBorder } },
   surface: { borderRadius: radius.md, backgroundColor: colors.raised },
-  zone: { borderStyle: 'dashed', backgroundColor: colors.canvas, fontFamily: fonts.mono, fontSize: 12 },
+  module: { borderStyle: 'dashed', backgroundColor: colors.canvas, fontFamily: fonts.mono, fontSize: 12 },
   selected: {
     borderColor: { default: colors.accent, ':hover': colors.accent },
     // Wash over the node's own fill: accentWash is translucent and edges run behind nodes.
@@ -49,7 +49,7 @@ const s = stylex.create({
   head: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: space.s2 },
   title: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', fontWeight: 500 },
   titleSurface: { fontWeight: 600 },
-  titleZone: { fontWeight: 400 },
+  titleModule: { fontWeight: 400 },
   glyphs: { display: 'inline-flex', alignItems: 'center', gap: space.s2, flexShrink: 0 },
   meta: { fontSize: 11, color: colors.inkFaint },
   sid: { overflow: 'hidden', textOverflow: 'ellipsis' },
@@ -70,15 +70,15 @@ export function MapCanvas({ width, height, xstyle, className, style, ...rest }: 
   return <div {...rest} {...sx([s.canvas, s.size(width, height), xstyle], className, style)} />;
 }
 
-export type MapNodeKind = 'surface' | 'feature' | 'zone';
+export type MapNodeKind = 'surface' | 'feature' | 'module';
 
 export interface MapNodeProps extends Omit<HTMLAttributes<HTMLElement>, 'title' | 'onSelect' | 'className' | 'style'>, StyleProps {
-  /** Kind is shape, never colour: surface raised + bold, feature plain, zone dashed + mono. */
+  /** Kind is shape, never colour: surface raised + bold, feature plain, module dashed + mono. */
   kind: MapNodeKind;
   title: ReactNode;
   /** Full subject for surfaces/features (`feature:map-pack`). */
   subject?: string;
-  /** Second line for zones, e.g. the path glob (`cli/src/**`). */
+  /** Second line for modules, e.g. the path glob (`cli/src/**`). */
   meta?: ReactNode;
   /** Marked critical in `.map/control.yaml`: shows ▲. */
   critical?: boolean;
@@ -114,7 +114,7 @@ export function MapNode({
       s.node,
       s.place(x, y, width),
       kind === 'surface' && s.surface,
-      kind === 'zone' && s.zone,
+      kind === 'module' && s.module,
       onSelect && s.button,
       onSelect && shared.focusRing,
       selected && s.selected,
@@ -127,7 +127,7 @@ export function MapNode({
   const body = (
     <>
       <span {...stylex.props(s.head)}>
-        <span {...stylex.props(s.title, kind === 'surface' && s.titleSurface, kind === 'zone' && s.titleZone)}>{title}</span>
+        <span {...stylex.props(s.title, kind === 'surface' && s.titleSurface, kind === 'module' && s.titleModule)}>{title}</span>
         <span {...stylex.props(s.glyphs)}>
           {critical && <CriticalMark hideLabel />}
         </span>

@@ -40,6 +40,20 @@ test('db - migrations run once, and again as a no-op', async () => {
   assert.deepEqual(rows.map((r) => r.id), MIGRATIONS.map((m) => m.id));
 });
 
+test('db - 012 renames stored zone ids to module ids (D-40), once', async () => {
+  const before = MIGRATIONS.filter((m) => m.id < '012');
+  const db = await testDb(before);
+  const repo = await repoId(db, REPO);
+  await db.exec(`
+    INSERT INTO appmap.pr_subjects (repo_id, pr, subject) VALUES (${repo}, 1, 'zone:web'), (${repo}, 1, 'module:web'), (${repo}, 2, 'zone:core'), (${repo}, 2, 'feature:sign-in');
+    INSERT INTO appmap.commit_subjects (repo_id, sha, subject) VALUES (${repo}, 'c1', 'zone:cli');
+  `);
+  assert.deepEqual(await migrate(db), ['012_module_subjects']);
+  const subjects = async (table: string) => (await db.query<{ subject: string }>(`SELECT subject FROM appmap.${table} ORDER BY 1`)).rows.map((r) => r.subject);
+  assert.deepEqual(await subjects('pr_subjects'), ['feature:sign-in', 'module:core', 'module:web']);
+  assert.deepEqual(await subjects('commit_subjects'), ['module:cli']);
+});
+
 test('db - every text column holds an id, never text from the code (spec 4d)', async () => {
   const db = await testDb();
   // A new text column must be an id: a login, a branch name, a sha, a uid, a map id or a short code. Add it here only then.
@@ -80,8 +94,8 @@ test('db - rebuild drill: PR metrics come back the same; sessions, read state, c
   const DERIVED = ['pull_requests', 'pr_subjects', 'commits', 'commit_subjects', 'reviews'];
   const derived = async () => Object.fromEntries(await Promise.all(DERIVED.map(async (t) => [t, (await snapshot(db, t)).map(({ repo_id, ...r }) => r)])));
   const before = { metrics: await pullMetrics(db, id), derived: await derived() };
-  assert.deepEqual(before.derived.pr_subjects.filter((r: any) => r.pr === 1).map((r: any) => r.subject), ['feature:database', 'surface:mission-control', 'zone:web']);
-  assert.deepEqual(before.derived.commit_subjects, [{ sha: 'c2', subject: 'zone:docs' }]);
+  assert.deepEqual(before.derived.pr_subjects.filter((r: any) => r.pr === 1).map((r: any) => r.subject), ['feature:database', 'module:web-db', 'surface:mission-control']);
+  assert.deepEqual(before.derived.commit_subjects, [{ sha: 'c2', subject: 'module:docs' }]);
   assert.deepEqual(before.metrics, {
     merged: 2,
     closed: 1,

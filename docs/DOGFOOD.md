@@ -136,6 +136,18 @@ Spec section 5, "Exit test (AppMap)": Antonio as the product person. Phase 1b pa
 38. **Agent working was 0 hours on appmap.** The agents here commit just before they open the pull request, so "first commit to pull request" is short. The ticket pick gives the real start of the clock (spec 5f); there were no picks before #84.
 39. **CI runs were cancelled with no runner.** With ten branches of the stack pushed at once, several "validate" runs waited 15 minutes for a runner and were cancelled with no step run. A rerun passed. Push a long stack in smaller steps, or rerun the cancelled runs.
 
+## The app map on AppMap (2026-10-10)
+
+The app map (docs/design/APP_MAP.md) was built on this branch and drafted on AppMap's own repo: 66 nodes (92 with the states of screens) across Mission Control, the CLI, the agent and the gallery, 320 arcs, 148 of them menu arcs.
+
+40. **The rename found a real bug.** The packer and the Map lanes cut the prefix of `zone:core` with `slice(5)`. With `module:core` that gave `e:core` in `map pack` and in the lanes. Tests caught it. Fix: the code slices the length of `module:`.
+41. **Four new decisions pushed prompts past the Claude Code link.** D-40 is app-wide and D-41/D-42 are on the core module, so the Ask prompt of Map Page grew to about 5,500 characters. The page hides "Open in Claude Code" above 5,000, as designed, so every core feature lost its one-click link. The e2e tests now accept both. A separate task keeps prompts short.
+42. **Drafting the app map found a dead control.** "Copy agent pack" on a feature page loads the pack and then shows and copies nothing. The map shows it as an action with only an error arc. A separate task fixes it.
+43. **Some states have no way in.** Data variants such as "No repositories found" and "Couldn't reach GitHub" have no arc in the map: the door check decides them, and the map does not draw the obvious (brief, Doors). The map lists them; "dead ends and orphans" is for later (brief).
+44. **The onboarding flow has gaps.** Its steps are the skill, map validate, map agents, the hook, Sign in and Product. The CLI commands do not lead to each other, so the flow line shows dashed gaps between them. That is true: the skill runs them, and the map has no arc for "the skill runs".
+45. **Menu arcs flatten the layout.** With the repo tabs counted, every screen is one step from every other and the columns collapse. The layout ranks places without menu arcs, and uses them only for places that nothing else reaches.
+46. **A colon in map text breaks YAML.** "Zoom has four steps: surfaces…" in a `what` made the file a mapping error. Write map text with no ": " in it, or quote it.
+
 ## Open items
 
 - Antonio to answer D-12 to D-15 (Claude's suggestions) on the Decisions page.

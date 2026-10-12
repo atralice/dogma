@@ -1,0 +1,14 @@
+id: log-in
+kind: screen
+surface: web
+title: Log in
+door:
+  address: /login?next=:path
+arcs:
+  - {name: Log in, to: log-in-action, control: cta, inputs: [email, password]}
+states:
+  - id: wrong-password
+    title: Wrong password
+    error: true
+    arcs:
+      - {name: Try again, to: log-in-action, control: button, inputs: [password]}

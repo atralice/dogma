@@ -1,0 +1,6 @@
+id: reset-email
+kind: message
+channel: email
+title: 'Email: reset link'
+arcs:
+  - {name: Reset password, to: reset-password, control: button}

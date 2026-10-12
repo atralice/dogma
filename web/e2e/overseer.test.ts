@@ -23,22 +23,22 @@ after(async () => {
   preview?.server.close();
 });
 
-test('Overseer: needs you, decisions, every part and zone with who decides, always ask; no code or file paths', async () => {
+test('Overseer: needs you, decisions, every part and module with who decides, always ask; no code or file paths', async () => {
   await page.goto(`${preview.base}/r/${preview.owner}/${preview.repo}/overseer/`, { waitUntil: 'networkidle' });
   await page.getByRole('heading', { name: 'Overseer', level: 1 }).waitFor();
   await page.getByText('Needs you').first().waitFor();
-  const core = page.locator('ul[aria-label="Zones"] > li').filter({ hasText: 'Core library' });
+  const core = page.locator('ul[aria-label="Modules"] > li').filter({ hasText: 'Core library' });
   assert.match(await core.innerText(), /critical[\s\S]*Antonio Tralice decides/i);
   assert.match(await page.locator('ul[aria-label="Parts of Mission Control"]').innerText(), /Sign In/);
   const ask = await page.locator('ul[aria-label="Always ask"]').innerText();
   assert.equal((ask.match(/default · cannot be removed/g) ?? []).length, 3);
   const text = await page.locator('main').innerText();
-  // No zone paths and no entry files. (Decision text is what people wrote; on AppMap it names files.)
+  // No module paths and no entry files. (Decision text is what people wrote; on AppMap it names files.)
   assert.doesNotMatch(text, /packages\/core\/src|web\/src\/|cli\/src|\*\*/);
   await page.screenshot({ path: join(outDir, 'overseer.png'), fullPage: true });
 });
 
-test('Overseer: the stakeholder takes a zone back, marks a part critical and adds an always-ask item, then sends them', async () => {
+test('Overseer: the stakeholder takes a module back, marks a part critical and adds an always-ask item, then sends them', async () => {
   await page.goto(`${preview.base}/r/${preview.owner}/${preview.repo}/overseer/`, { waitUntil: 'networkidle' });
   await page.getByRole('button', { name: 'Take back: Documentation' }).click();
   await page.getByRole('button', { name: 'Mark critical: Theme Toggle' }).click();

@@ -6,7 +6,7 @@ import { sx, type StyleProps } from '../../lib/sx.js';
 import { colors, fonts } from '../../tokens/tokens.stylex.js';
 
 export interface SubjectIdProps extends Omit<HTMLAttributes<HTMLElement>, 'className' | 'style'>, StyleProps {
-  /** A full subject reference: `feature:map-pack`, `zone:cli`, `global`. */
+  /** A full subject reference: `feature:map-pack`, `module:cli`, `global`. */
   subject: string;
   /** Renders a link; hover turns `accent`. */
   href?: string;

@@ -1,0 +1,6 @@
+id: send-reset
+kind: action
+title: Send reset link
+arcs:
+  - {to: landing}
+  - {to: reset-email, kind: side-effect}

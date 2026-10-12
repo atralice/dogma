@@ -129,7 +129,7 @@ function Suggest({ feature, repoRef: ref, actor, today }: { feature: FeatureView
   const empty = !text.trim();
   return (
     <>
-      <Field label="The change, in plain words" hint="What should be different, and why. The request goes to the developer with this feature's files, zones and decisions.">
+      <Field label="The change, in plain words" hint="What should be different, and why. The request goes to the developer with this feature's files, modules and decisions.">
         {(p) => <TextArea {...p} rows={4} value={text} onChange={(e) => setText(e.target.value)} />}
       </Field>
       {rules.length > 0 && (
@@ -167,7 +167,7 @@ function HandToAgent({ feature, repoRef: ref }: { feature: FeatureView; repoRef:
   const prompt = agentPrompt(feature, ref, task);
   return (
     <>
-      <Field label="Task (optional)" hint="The prompt holds the feature's files, critical zones and decisions. Add the task, or write it in your agent.">
+      <Field label="Task (optional)" hint="The prompt holds the feature's files, critical modules and decisions. Add the task, or write it in your agent.">
         {(p) => <TextArea {...p} rows={3} value={task} onChange={(e) => setTask(e.target.value)} />}
       </Field>
       <OpenInAgent repo={ref.repo} prompt={prompt} />

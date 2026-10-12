@@ -32,7 +32,7 @@ function Features({ basePath, title, rows, caption, steps }: { basePath: string;
     { key: 'title', header: 'Feature', render: (f: Row) => <TextLink as={Link} href={`${basePath}/f/${f.id}`}>{f.title}</TextLink> },
     { key: 'what', header: 'Description', render: (f: Row) => <Text tone="muted">{f.what || 'No description yet'}</Text> },
     { key: 'surface', header: 'Surface', render: (f: Row) => <TextLink as={Link} href={`${basePath}/s/${f.surfaceId}`}>{f.surfaceTitle}</TextLink> },
-    { key: 'zones', header: 'Zones', render: (f: Row) => <Tags basePath={basePath} route="z" items={f.zones} none="—" /> },
+    { key: 'modules', header: 'Modules', render: (f: Row) => <Tags basePath={basePath} route="m" items={f.modules} none="—" /> },
     { key: 'critical', header: 'Critical', render: (f: Row) => (f.critical ? <CriticalMark /> : <Text variant="small" tone="faint">—</Text>) },
   ];
   return (
@@ -71,7 +71,7 @@ export function FlowView({ owner, repo, flow, appName }: { owner: string; repo: 
     { term: 'ID', value: <Text variant="small">{`flow:${flow.id}`}</Text> },
     { term: 'Reach', value: flow.reach || <Text tone="muted">No reach recorded</Text> },
     { term: 'Surfaces', value: <Tags basePath={basePath} route="s" items={flow.surfaces} none="None" /> },
-    { term: 'Zones', value: <Tags basePath={basePath} route="z" items={flow.zones} none="None" /> },
+    { term: 'Modules', value: <Tags basePath={basePath} route="m" items={flow.modules} none="None" /> },
     { term: 'Roles', value: <Tags basePath={basePath} route="ro" items={flow.roles} none="No role recorded" /> },
     { term: 'Risk', value: <Text>{flow.risk}</Text> },
     { term: 'Owners', value: <OwnerList people={flow.owners} showRoles /> },

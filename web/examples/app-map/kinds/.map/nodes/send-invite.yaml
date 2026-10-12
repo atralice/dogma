@@ -1,0 +1,6 @@
+id: send-invite
+kind: action
+title: Send invite
+arcs:
+  - {to: home}
+  - {to: invite-email, kind: side-effect}

@@ -1,0 +1,10 @@
+id: inbox
+kind: screen
+surface: web
+title: Inbox
+door:
+  address: /inbox
+  main: true
+arcs:
+  - {name: Message row, to: thread, control: row}
+  - {name: Compose, to: compose, control: cta}

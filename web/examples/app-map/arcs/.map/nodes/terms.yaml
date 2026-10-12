@@ -1,0 +1,6 @@
+id: terms
+kind: screen
+surface: web
+title: Terms
+door:
+  address: /terms

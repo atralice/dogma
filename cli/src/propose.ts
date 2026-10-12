@@ -26,7 +26,7 @@ export interface ProposalInput {
   type: QuestionType;
   /** choice: option id → description. score: levels, lowest first. noul: none. */
   criteria?: Record<string, string> | string[];
-  /** `global`, or `feature:<id>`, `surface:<id>`, `zone:<id>`, `flow:<id>`, `role:<id>`. */
+  /** `global`, or `feature:<id>`, `surface:<id>`, `module:<id>`, `flow:<id>`, `role:<id>`. */
   scope: string;
   /** The agent's person id in .map/appmap.yaml (a person with `agent: true`). */
   by: string;

@@ -1,0 +1,46 @@
+uid: 134b0aa3-47a2-4e9a-9ee0-8cb32e4f6880
+id: D-42
+title: Flow steps on the app map
+question:
+  type: choice
+  instructions: How does a flow name its steps once the app map has nodes?
+  criteria:
+    node-or-feature: A step names a node or a feature. A node step counts for the feature that the node links to.
+    nodes-only: A step names a node. Every flow is rewritten with nodes. A feature with no node cannot be a step.
+    features-only: A step names a feature. The map draws the nodes of each feature.
+scope: module:core
+proposed:
+  value: node-or-feature
+  by: claude
+  at: "2026-10-10"
+  why: The flows that exist keep working, and the map gets the line it needs.
+options:
+  node-or-feature:
+    gain: Today's flows keep working. The map draws the line from the node steps.
+    cost: Two shapes of step.
+    when: Pick it to add nodes to flows one at a time.
+    example: The onboarding flow keeps its feature steps and adds the Sign in screen as a node step.
+    reverse:
+      cost: easy
+      why: A later rule can drop one shape.
+  nodes-only:
+    gain: One shape of step.
+    cost: Every flow is rewritten now. A feature with no node cannot be a step.
+    when: Pick it when the app map is the only map of flows.
+    example: The onboarding flow lists the Sign in screen, the Repositories screen and the Product screen.
+    reverse:
+      cost: some-work
+      why: Feature steps must come back in the schema and the flows.
+  features-only:
+    gain: No change to the flows.
+    cost: A feature with several screens has no order on the line.
+    when: Pick it when each feature is one screen.
+    example: The e2e-review flow stays as its three features.
+    reverse:
+      cost: easy
+      why: Node steps can be added later.
+answer:
+  value: nodes-only
+  by: antonio
+  at: "2026-10-10"
+  recorded_by: claude

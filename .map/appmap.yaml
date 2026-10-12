@@ -1,7 +1,8 @@
-schema_version: 4
+schema_version: 5
 name: appmap
 github: atralice/appmap
 description: Guides coding agents on a project, and keeps the app's owners in control without reading code.
+start: sign-in
 people:
   - id: antonio
     name: Antonio Tralice

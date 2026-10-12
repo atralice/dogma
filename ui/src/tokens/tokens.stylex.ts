@@ -56,6 +56,10 @@ export const colors = stylex.defineVars({
   pulse3: "#93b645",
   /** Change pulse cell: 8+ commits. Steps differ in lightness so the scale reads without hue. */
   pulse4: "#cdf162",
+  /** The card of a CLI node on the app map: a terminal is dark in both themes. */
+  terminal: "#050606",
+  /** The lines inside a CLI card on the app map. ≥4.5:1 on terminal. */
+  terminalInk: "#a3a9a6",
 });
 
 export const shadows = stylex.defineVars({

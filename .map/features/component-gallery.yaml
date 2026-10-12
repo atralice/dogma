@@ -1,9 +1,10 @@
 id: component-gallery
 surface: ui-gallery
 title: Component Gallery
-what: Shows every component of the design system with its states.
-reach: Run `npm run gallery` in ui, or open the ui-gallery service.
+what: Shows every component of the design system with its states. A second page shows the app map. First it shows each part alone, with switches. Then it links to small example maps. Each example has its own page. The gallery bar is at the top, and the real map component fills the rest of the screen.
+reach: Run `npm run gallery` in ui, or open the ui-gallery service. For the app map page, add `?page=app-map` to the address.
 entry:
   - 'ui/gallery/main.tsx'
-zones: [ui]
+  - 'ui/gallery/appMapParts.tsx'
+modules: [ui-gallery]
 owners: [antonio]

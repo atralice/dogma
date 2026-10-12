@@ -74,7 +74,7 @@ function call(port: number, method: string, path: string, opts: { origin?: strin
 function repoDir(): string {
   const root = mkdtempSync(join(tmpdir(), 'appmap-connect-'));
   const files: Record<string, string> = {
-    '.map/appmap.yaml': 'schema_version: 4\nname: bloc\ngithub: atralice/gb\n',
+    '.map/appmap.yaml': 'schema_version: 5\nname: bloc\ngithub: atralice/gb\n',
     '.map/requirements.yaml': 'requirements:\n  - { id: node, kind: cli, name: node, description: Node., required: true, get: Install it., check: node --version }\n  - { id: key, kind: env, name: SOME_KEY, description: A key., required: true, get: Ask., secret: true }\n',
   };
   for (const [p, c] of Object.entries(files)) {

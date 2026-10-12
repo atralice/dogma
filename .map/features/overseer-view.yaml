@@ -1,7 +1,7 @@
 id: overseer-view
 surface: mission-control
 title: Overseer View
-what: Shows the stakeholder where the app stands, with no code, no diffs and no file paths. At the top, Needs you shows the decisions that wait for her. What changed shows what merged since her last visit, with the parts that each change touched and who approved it. Her decisions shows each decision that she made, with the date and what it covers. Parts and zones shows each part and zone by its plain name, with who decides it and whether it is critical. Always ask shows her items next to the three defaults, which nobody can remove. The stakeholder can take back a part or a zone, or hand it off to the developer. She can mark it critical or not critical, and add always-ask items. The changes go in a queue. Send to the developer opens a GitHub issue as the AppMap GitHub App. The issue has her name, the time and a prompt for the agent of the developer. The web app never writes to the repository. Agents follow the changes when the pull request that writes them into the map merges. That pull request has a decision that she answered, so the merge gate passes. The stakeholder and the developer can open the view. For other persons it is not found.
+what: Shows the stakeholder where the app stands, with no code, no diffs and no file paths. At the top, Needs you shows the decisions that wait for her. What changed shows what merged since her last visit, with the parts that each change touched and who approved it. Her decisions shows each decision that she made, with the date and what it covers. Parts and modules shows each part and module by its plain name, with who decides it and whether it is critical. Always ask shows her items next to the three defaults, which nobody can remove. The stakeholder can take back a part or a module, or hand it off to the developer. She can mark it critical or not critical, and add always-ask items. The changes go in a queue. Send to the developer opens a GitHub issue as the AppMap GitHub App. The issue has her name, the time and a prompt for the agent of the developer. The web app never writes to the repository. Agents follow the changes when the pull request that writes them into the map merges. That pull request has a decision that she answered, so the merge gate passes. The stakeholder and the developer can open the view. For other persons it is not found.
 reach: Sign in as the stakeholder or the developer, select a repository, then select Overseer.
 entry:
   - 'web/src/app/r/[owner]/[repo]/overseer'
@@ -10,7 +10,7 @@ entry:
   - 'web/src/lib/control-requests.ts'
   - 'web/src/lib/control-requests-service.ts'
   - 'web/src/lib/control-actions.ts'
-zones: [web]
+modules: [web-auth, web-db, web-control, web-overseer]
 tests: [web/e2e/overseer.test.ts]
 audiences: [stakeholder, developer]
 owners: [antonio]

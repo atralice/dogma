@@ -8,7 +8,7 @@ import type { GlanceView as GlanceViewModel } from '../glance';
 const glance: GlanceViewModel = {
   name: 'TestApp',
   description: 'A test app',
-  totals: { surfaces: 1, features: 2, zones: 3, critical: 0, decisions: 4, deprecatedHidden: 0 },
+  totals: { surfaces: 1, features: 2, modules: 3, critical: 0, decisions: 4, deprecatedHidden: 0 },
   surfaces: [{ id: 'a', title: 'Alpha', what: 'What is a', critical: false, features: [] }],
   warnings: [],
 };
@@ -24,6 +24,6 @@ describe('GlanceView layout', () => {
     assert.ok(numbers > surfaces, 'the Pulse section follows the surfaces');
     assert.ok(firstNumber > numbers, 'the totals are inside the Pulse section');
     // Every number is still shown.
-    for (const label of ['Surfaces', 'Features', 'Zones', 'Critical', 'Decisions']) assert.ok(html.slice(numbers).includes(`>${label}<`), label);
+    for (const label of ['Surfaces', 'Features', 'Modules', 'Critical', 'Decisions']) assert.ok(html.slice(numbers).includes(`>${label}<`), label);
   });
 });

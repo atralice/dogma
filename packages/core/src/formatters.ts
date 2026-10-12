@@ -16,7 +16,8 @@ export function controlLine(map: AppMap, control: EffectiveControl): string {
     return `Critical. ${deciderLabel(map, 'stakeholder')} decides. Do not stop: record each call that you make here as a proposal for them. On an important ticket, stop and ask the developer.`;
   }
   const who = deciderLabel(map, 'developer');
-  return control.critical ? `Critical. ${who} decides and approves from the proof.` : `Not critical. ${who} approves from the proof.`;
+  const Who = who.charAt(0).toUpperCase() + who.slice(1);
+  return control.critical ? `Critical. ${Who} decides and approves from the proof.` : `Not critical. ${Who} approves from the proof.`;
 }
 
 function controlSection(map: AppMap, control: EffectiveControl): string[] {
@@ -65,7 +66,7 @@ export function formatPack(map: AppMap, pack: Pack): string {
     lines.push(f.what.trim());
     lines.push(`Reach: ${f.reach ?? 'not recorded'}`);
     lines.push(`Entry: ${(f.entry ?? []).join(', ') || 'not recorded'}`);
-    lines.push(`Zones: ${pack.zones.map(z => `${z.id} (${z.paths.join(', ')})`).join('; ') || 'none'}`);
+    lines.push(`Modules: ${pack.modules.map(z => `${z.id} (${z.paths.join(', ')})`).join('; ') || 'none'}`);
     const apps = labelsFor(map, f, 'appears_in');
     const audiences = labelsFor(map, f, 'audiences');
     if (apps.length) lines.push(`Appears in: ${apps.map(l => l.title).join(', ')}`);
@@ -78,7 +79,8 @@ export function formatPack(map: AppMap, pack: Pack): string {
     lines.push(`# ${f.title} (flow:${f.id})${f.deprecated ? ' [deprecated]' : ''}`);
     lines.push(f.what.trim());
     lines.push(`Reach: ${f.reach ?? 'not recorded'}`);
-    lines.push('Steps, in order:');
+    if (pack.nodes.length) lines.push(`Nodes, in order: ${pack.nodes.map(n => (n.optional ? `${n.node} (optional)` : n.node)).join(', ')}`);
+    lines.push(pack.nodes.length ? 'Features of the steps, in order:' : 'Steps, in order:');
     pack.steps.forEach((s, i) => {
       const tags = [s.optional && 'optional', s.critical && 'critical'].filter(Boolean).map(t => ` [${t}]`).join('');
       lines.push(`${i + 1}. ${s.feature.id}: ${s.feature.title}${tags}. Reach: ${s.feature.reach ?? 'not recorded'}`);
@@ -93,8 +95,8 @@ export function formatPack(map: AppMap, pack: Pack): string {
     lines.push('Features:');
     for (const f of pack.features) lines.push(`- ${f.id}: ${f.title}. Reach: ${f.reach ?? 'not recorded'}`);
   } else {
-    const z = pack.zone;
-    lines.push(`# ${z.title} (zone:${z.id})`);
+    const z = pack.module;
+    lines.push(`# ${z.title} (module:${z.id})`);
     lines.push(`Paths: ${z.paths.join(', ')}`);
     lines.push(`Depends on: ${(z.deps ?? []).join(', ') || 'nothing'}`);
     lines.push(`Features: ${pack.features.map(f => f.id).join(', ') || 'none'}`);
@@ -121,13 +123,13 @@ export function formatIndex(map: AppMap, idx: MapIndex): string {
   lines.push('', '## Parts', 'Run `map pack <id>` for one part: its code, control, tools and proof.');
   for (const { surface, critical, features } of idx.surfaces) {
     lines.push(`- ${surface.id}: ${surface.title}${mark(critical)}. Reach: ${surface.reach ?? 'not recorded'}`);
-    for (const { feature, critical: c, viaZones } of features) {
-      const label = viaZones.length ? ` [uses critical zone: ${viaZones.join(', ')}]` : mark(c);
+    for (const { feature, critical: c, viaModules } of features) {
+      const label = viaModules.length ? ` [uses critical module: ${viaModules.join(', ')}]` : mark(c);
       lines.push(`  - ${feature.id}: ${feature.title}${label}. Reach: ${feature.reach ?? 'not recorded'}`);
     }
   }
-  lines.push('', '## Zones');
-  for (const { zone, critical } of idx.zones) lines.push(`- ${zone.id}: ${zone.title}${mark(critical)} (${zone.paths.join(', ')})`);
+  lines.push('', '## Modules');
+  for (const { module, critical } of idx.modules) lines.push(`- ${module.id}: ${module.title}${mark(critical)} (${module.paths.join(', ')})`);
   if (idx.flows.length) {
     lines.push('', '## Flows', 'Paths a user follows to a goal. Run `map pack flow:<id>` for one flow.');
     for (const { flow, critical, steps } of idx.flows) {
@@ -154,10 +156,11 @@ export function formatCheck(map: AppMap, result: CheckResult): string {
   const lines = [VERDICT_TEXT[result.verdict], ''];
   for (const c of result.files) {
     const where = [
-      ...c.zones.map(z => `zone ${z.id}`),
+      ...c.modules.map(z => `module ${z.id}`),
       ...c.features.map(f => `feature ${f.id}`),
       ...c.surfaces.map(s => `surface ${s.id}`),
       ...c.flows.map(f => `flow ${f.id}`),
+      ...c.nodes.map(n => `${n.kind} ${n.id}`),
     ];
     const status = c.control.critical ? `critical, ${deciderLabel(map, c.control.decides)}` : 'not critical';
     lines.push(`- ${c.file}: ${where.length ? `${where.join(', ')}. ${status}` : 'not mapped yet'}`);

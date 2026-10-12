@@ -1,0 +1,6 @@
+id: sign-up
+kind: screen
+surface: web
+title: Sign up
+door:
+  address: /signup

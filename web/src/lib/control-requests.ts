@@ -1,7 +1,7 @@
 import { DEFAULT_ALWAYS_ASK, subjectTitle, type AppMap, type Decider } from '@appmap/core';
 import { buildEditPrompt, type MapEdit } from './map-edits';
 
-// The stakeholder takes a zone back, hands one off, marks or un-marks critical, and adds always-ask items in the web app
+// The stakeholder takes a module back, hands one off, marks or un-marks critical, and adds always-ask items in the web app
 // (spec 7, #95). The web app never writes to the repo. AppMap opens a GitHub issue under its own identity, so
 // GitHub holds her request with her name and the time at once. The issue holds the prompt for the developer's agent, and
 // it shows in the developer's Needs you ("send to your agent") and on the Tickets page. The agent writes the change into
@@ -16,7 +16,7 @@ export const CONTROL_MARKER = '<!-- appmap:control v1 -->';
 const PROMPT_START = '<!-- appmap:control-prompt -->';
 const PROMPT_END = '<!-- /appmap:control-prompt -->';
 const MAX_ASK = 300;
-const MARKABLE = new Set(['zone', 'surface', 'feature']);
+const MARKABLE = new Set(['module', 'surface', 'feature']);
 
 /** A control request that waits for the developer's agent: an open issue that AppMap opened. */
 export interface ControlRequest {
@@ -58,8 +58,8 @@ export function checkControlEdits(map: AppMap, edits: readonly unknown[]): { edi
     }
     if (raw?.type !== 'mark' || typeof raw.key !== 'string') return { error: 'AppMap cannot send this change.' };
     const [kind, id] = raw.key.split(':', 2);
-    const items = kind === 'zone' ? map.zones : kind === 'surface' ? map.surfaces : kind === 'feature' ? map.features : [];
-    if (!MARKABLE.has(kind) || !items.some((i) => i.data.id === id)) return { error: `There is no part or zone ${raw.key}.` };
+    const items = kind === 'module' ? map.modules : kind === 'surface' ? map.surfaces : kind === 'feature' ? map.features : [];
+    if (!MARKABLE.has(kind) || !items.some((i) => i.data.id === id)) return { error: `There is no part or module ${raw.key}.` };
     const decides = raw.decides ?? null;
     // She never makes an area off limits: that is the developer's call about agents (the Control page).
     if (decides !== null && decides !== 'stakeholder' && decides !== 'developer') return { error: 'You can take back, hand off, mark or un-mark.' };

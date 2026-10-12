@@ -39,7 +39,7 @@ export default function EmptyMapState({ owner, repo, prompt, branch }: { owner: 
                   </TextLink>{' '}
                   to see your map
                 </li>
-                <li>Browse surfaces, features, and zones in the dashboard</li>
+                <li>Browse surfaces, features, and modules in the dashboard</li>
               </ol>
             </Callout>
 
@@ -47,7 +47,7 @@ export default function EmptyMapState({ owner, repo, prompt, branch }: { owner: 
               <Text as="strong" tone="default">Note:</Text> AppMap web is read-only. All map editing happens via git commits.
             </Text>
             <Text as="p" tone="muted" style={{ marginTop: '8px' }}>
-              See <TextLink href="https://github.com/atralice/appmap" target="_blank" rel="noopener">schema docs</TextLink> for more details on surfaces, features, zones, and decisions.
+              See <TextLink href="https://github.com/atralice/appmap" target="_blank" rel="noopener">schema docs</TextLink> for more details on surfaces, features, modules, and decisions.
             </Text>
           </PanelBody>
         </Panel>

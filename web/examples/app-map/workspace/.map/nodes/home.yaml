@@ -1,0 +1,22 @@
+id: home
+kind: screen
+title: Home
+surface: site
+door:
+  address: /
+  main: true
+arcs:
+  - name: Start free
+    to: sign-up
+    control: cta
+  - name: Log in
+    to: log-in
+    control: link
+  - name: Pricing
+    to: pricing
+    control: plain
+    menu: true
+  - name: Customers
+    to: customers
+    control: plain
+    menu: true

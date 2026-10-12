@@ -1,8 +1,10 @@
-// Schema v4 (Phase 1 subset). See docs/SCHEMA.md.
-// The map is a code index: parts (surfaces, features) and zones help agents find code.
+// Schema v5. See docs/SCHEMA.md. v5 renames the areas of the code from zones to modules (D-40).
+// The map is a code index: parts (surfaces, features) and modules help agents find code.
 // Control records who decides what. The tool catalog lists what agents can reach, by name only.
 
-export const SCHEMA_VERSION = 4;
+export const SCHEMA_VERSION = 5;
+/** The schema before modules (D-40). `loadMap` still reads it, so old commits and base maps load; `validate` asks to migrate. */
+export const PREVIOUS_SCHEMA_VERSION = 4;
 
 /** A person who makes calls on the project. Owners and every `by` field reference a person id. */
 export interface Person {
@@ -32,6 +34,8 @@ export interface AppMapConfig {
   apps?: Label[];
   /** The kinds of users who see the product, e.g. trainer, athlete, admin. Not the people who decide. */
   audiences?: Label[];
+  /** The node with a main door where the app map opens. Default: the first main door by title. */
+  start?: string;
 }
 
 /** A product area a user enters. Surfaces group features. */
@@ -62,7 +66,7 @@ export interface Feature {
   reach?: string;
   /** Repo-relative files or directories where the feature starts in code. Required unless deprecated. */
   entry?: string[];
-  zones?: string[];
+  modules?: string[];
   /** Repo-relative e2e test files that check this feature. Each must exist. */
   tests?: string[];
   /** App ids. Defaults to the surface's. */
@@ -74,20 +78,151 @@ export interface Feature {
 }
 
 /** An area of the code. */
-export interface Zone {
+export interface Module {
   id: string;
   title: string;
   /** Repo-relative globs. Each must match at least one file. */
   paths: string[];
-  /** Zones this zone depends on. */
+  /** Modules this module uses: the technical arc "uses". */
   deps?: string[];
+  /** Data sources (`.map/sources/`, kind data) that this module reads. */
+  reads?: string[];
+  /** Data sources that this module writes. */
+  writes?: string[];
+  /** Third-party services (`.map/sources/`, kind service) that this module calls. */
+  calls?: string[];
   owners?: string[];
 }
 
+/** One step of a flow: a node of the app map (D-42), or `<screen>.<state>`. */
 export interface FlowStep {
-  feature: string;
+  node?: string;
+  /** Schema v4 only: v4 flows list features. `validate` asks for a node in v5. */
+  feature?: string;
   /** A user can skip this step and still reach the goal. */
   optional?: boolean;
+}
+
+// The app map (docs/design/APP_MAP.md): places (nodes) and the ways between them (arcs). A person enters by a door.
+
+/** screen: a page with an address. message: an email, chat message, push or SMS that leads back in. third-party: a page that another company owns. cli: a terminal surface. action: all that runs when a control is used. */
+export type NodeKind = 'screen' | 'message' | 'third-party' | 'cli' | 'action';
+export const NODE_KINDS: readonly NodeKind[] = ['screen', 'message', 'third-party', 'cli', 'action'];
+
+/** The component that holds an arc, by how prominent it is. Its weight sets the width of the arc. */
+export type ControlKind = 'cta' | 'button' | 'row' | 'plain' | 'strong-link' | 'link' | 'faint-link';
+export const CONTROL_WEIGHTS: Readonly<Record<ControlKind, number>> = {
+  cta: 10,
+  button: 6,
+  row: 5,
+  plain: 4,
+  'strong-link': 3,
+  link: 2,
+  'faint-link': 1.5,
+};
+export const CONTROL_KINDS = Object.keys(CONTROL_WEIGHTS) as ControlKind[];
+
+/** move: the user goes to the node. side-effect: something happens at the node, and the user does not go there. */
+export type ArcKind = 'move' | 'side-effect';
+export const ARC_KINDS: readonly ArcKind[] = ['move', 'side-effect'];
+
+export type MessageChannel = 'email' | 'slack' | 'push' | 'sms' | 'github' | 'other';
+export const MESSAGE_CHANNELS: readonly MessageChannel[] = ['email', 'slack', 'push', 'sms', 'github', 'other'];
+
+/** A way from one node to another. It sits on the node it leaves from, because the control is on that node. */
+export interface Arc {
+  /** The text of the control. Needed on an arc that a person starts; an arc from an action can have none. */
+  name?: string;
+  /** A node id, or `<screen>.<state>`. A screen alone lands on its default state. */
+  to: string;
+  /** The component that holds the arc. No control: the system starts the arc. */
+  control?: ControlKind;
+  /** A weight that is not on the scale of `control`. */
+  weight?: number;
+  /** Default: move. A side effect leaves from an action only. */
+  kind?: ArcKind;
+  /** What the arc needs, with no values: the fields of a form. */
+  inputs?: string[];
+  /** Set by hand on a menu component: the map hides menu arcs most of the time. */
+  menu?: boolean;
+  /** Open space for facts that come later, such as how often people use the arc. */
+  data?: Record<string, unknown>;
+}
+
+/** An arc from outside the map: the way in to a node with no arc inside the app. */
+export interface Door {
+  /** The URL that opens the node. For a CLI, the command. A `:id` in it is data that the door needs. */
+  address?: string;
+  /** A clock door: time opens it. Actions only. */
+  schedule?: string;
+  /** An entry that the product wants. */
+  main?: boolean;
+  single_use?: boolean;
+  /** The dot of the door: the action that checks the lock and fetches the data, and where a failed check goes. */
+  action?: string;
+}
+
+/** One condition of a screen other than its default: a step, a variant by data, or an error. It has no door and no address. */
+export interface NodeState {
+  /** Unique in its screen. Its node id is `<screen>.<state>`. */
+  id: string;
+  title: string;
+  error?: boolean;
+  picture?: string;
+  arcs?: Arc[];
+}
+
+/** A place where a person sees something, or where something happens. `.map/nodes/<id>.yaml`. */
+export interface AppNode {
+  id: string;
+  kind: NodeKind;
+  title: string;
+  what?: string;
+  surface?: string;
+  /** The area of the app map it is in (`.map/zones/`), or none. */
+  zone?: string;
+  /** Audience ids: the users that have this node. None: everyone has it. Doors and arcs read their lock from it. */
+  roles?: string[];
+  /** A node that shows a failure. A screen with states is never an error: its default state is good. */
+  error?: boolean;
+  /** The code that builds it. Each path must exist. */
+  entry?: string[];
+  /** Its feature: control, decisions and e2e coverage come from it. */
+  feature?: string;
+  /** The modules that build it, or that it runs through. Default: the feature's. */
+  modules?: string[];
+  /** A screenshot, repo-relative. */
+  picture?: string;
+  door?: Door;
+  arcs?: Arc[];
+  /** Screens only. The screen itself is the default state. */
+  states?: NodeState[];
+  /** third-party: the company that owns the page. */
+  owner?: string;
+  /** message: how it is sent. */
+  channel?: MessageChannel;
+}
+
+/** A technical node that is not code: where data lives, or a service of another company. `.map/sources/<id>.yaml`. */
+export interface Source {
+  id: string;
+  /** data: a module reads or writes it. service: a module calls it. */
+  kind: 'data' | 'service';
+  title: string;
+  what?: string;
+  /** Default: data is ours, a service is a third party's. */
+  owner?: 'ours' | 'third-party';
+  /** The item in requirements.yaml. */
+  requirement?: string;
+}
+export const SOURCE_KINDS = ['data', 'service'] as const;
+
+/** An area of the app map: a named group of nodes about one subject, inside one surface. `.map/zones/<id>.yaml`. */
+export interface Zone {
+  id: string;
+  title: string;
+  surface: string;
+  what?: string;
 }
 
 /** An ordered path a user follows to a goal. It groups features and can cross surfaces. */
@@ -107,7 +242,7 @@ export interface Flow {
 }
 
 /**
- * `global`, or `surface:<id>`, `feature:<id>`, `zone:<id>`, `flow:<id>`, or `role:<id>`.
+ * `global`, or `surface:<id>`, `feature:<id>`, `module:<id>`, `flow:<id>`, or `role:<id>`.
  * A role is an audience id from `audiences` in appmap.yaml.
  */
 export type DecisionScope = string;
@@ -227,7 +362,7 @@ export interface Attribution {
 }
 
 export interface CriticalMark extends Attribution {
-  /** `surface:<id>`, `feature:<id>` or `zone:<id>`. */
+  /** `surface:<id>`, `feature:<id>` or `module:<id>`. */
   subject: string;
   decides: Decider;
 }
@@ -353,9 +488,14 @@ export interface AppMap {
   config: AppMapConfig;
   surfaces: LoadedFile<Surface>[];
   features: LoadedFile<Feature>[];
-  zones: LoadedFile<Zone>[];
+  modules: LoadedFile<Module>[];
   flows: LoadedFile<Flow>[];
   decisions: LoadedFile<Decision>[];
+  /** The app map. Empty when the map has none. */
+  nodes?: LoadedFile<AppNode>[];
+  sources?: LoadedFile<Source>[];
+  /** Areas of the app map (D-40). */
+  zones?: LoadedFile<Zone>[];
   control: Control;
   tools: ToolCatalog;
   /** Environment requirements. Empty when there is no requirements.yaml. */

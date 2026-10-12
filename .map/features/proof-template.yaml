@@ -7,5 +7,5 @@ what: >-
   code, and a usage table with one row for each agent session.
 reach: Run `map proof <part>...`.
 entry: [packages/core/src/proof.ts]
-zones: [cli, core]
+modules: [cli, core]
 owners: [antonio]

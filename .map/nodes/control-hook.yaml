@@ -1,0 +1,8 @@
+id: control-hook
+kind: action
+surface: agent
+title: Control hook
+what: Claude Code runs map check before it edits a file.
+feature: control-hook
+modules: [cli, core]
+door: { address: map hook }

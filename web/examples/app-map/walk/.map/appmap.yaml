@@ -1,0 +1,4 @@
+schema_version: 5
+name: walk
+description: Walk with the pointer
+start: inbox

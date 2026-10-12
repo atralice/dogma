@@ -1,0 +1,8 @@
+id: usage-receiver
+kind: action
+title: Usage events
+what: "Receives usage events from the AppMap plugin: counts and times only."
+entry: [web/src/app/api/usage/route.ts]
+feature: claude-plugin
+modules: [web-db]
+door: { address: /api/usage }

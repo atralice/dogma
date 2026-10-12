@@ -1,0 +1,39 @@
+id: reports
+kind: screen
+title: Reports
+surface: web
+zone: insights
+door:
+  address: /app/reports
+arcs:
+  - name: Report row
+    to: report
+    control: row
+  - name: Dashboard
+    to: dashboard
+    control: plain
+    menu: true
+  - name: Projects
+    to: projects
+    control: plain
+    menu: true
+  - name: Inbox
+    to: inbox
+    control: plain
+    menu: true
+  - name: Settings
+    to: profile
+    control: plain
+    menu: true
+  - name: Help
+    to: help
+    control: plain
+    menu: true
+  - name: What's new
+    to: changelog
+    control: plain
+    menu: true
+  - name: Log out
+    to: log-in
+    control: plain
+    menu: true

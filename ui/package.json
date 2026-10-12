@@ -10,6 +10,10 @@
       "types": "./dist/index.d.ts",
       "import": "./dist/index.js"
     },
+    "./app-map": {
+      "types": "./dist/app-map.d.ts",
+      "import": "./dist/app-map.js"
+    },
     "./styles.css": "./dist/styles.css",
     "./tokens.json": "./dist/tokens.json"
   },
@@ -52,6 +56,7 @@
     "vitest": "^5.0.2"
   },
   "dependencies": {
-    "@stylexjs/stylex": "^0.19.1"
+    "@stylexjs/stylex": "^0.19.1",
+    "@xyflow/react": "12.11.6"
   }
 }

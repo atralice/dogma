@@ -1,0 +1,55 @@
+id: project-tasks
+kind: screen
+title: Project tasks
+surface: web
+zone: work
+door:
+  address: "/app/projects/:id/tasks"
+arcs:
+  - name: Task row
+    to: task
+    control: row
+  - name: Dashboard
+    to: dashboard
+    control: plain
+    menu: true
+  - name: Projects
+    to: projects
+    control: plain
+    menu: true
+  - name: Inbox
+    to: inbox
+    control: plain
+    menu: true
+  - name: Reports
+    to: reports
+    control: plain
+    menu: true
+  - name: Settings
+    to: profile
+    control: plain
+    menu: true
+  - name: Help
+    to: help
+    control: plain
+    menu: true
+  - name: What's new
+    to: changelog
+    control: plain
+    menu: true
+  - name: Log out
+    to: log-in
+    control: plain
+    menu: true
+  - name: Overview
+    to: project-overview
+    control: plain
+    menu: true
+  - name: Files
+    to: project-files
+    control: plain
+    menu: true
+  - name: Activity
+    to: project-activity
+    control: plain
+    menu: true

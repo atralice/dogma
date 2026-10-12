@@ -4,7 +4,7 @@ import { inFlightOf, type InFlight, type OpenPull } from '../open-pulls';
 
 /** What the feature page shows from the GitHub sync. */
 export interface FeatureChanges {
-  /** Open pull requests that touch the feature's zones. Null: they could not be read. */
+  /** Open pull requests that touch the feature's modules. Null: they could not be read. */
   inFlight: InFlight[] | null;
   /** Merged pull requests and commits outside the proof loop that touched the feature, newest first. */
   recent: ChangeRef[];
@@ -14,7 +14,7 @@ export interface FeatureChanges {
 
 export const RECENT_DAYS = 30;
 
-export async function featureChanges(db: Db, fullName: string, feature: { id: string; zones?: string[] }, open: readonly OpenPull[] | null, now = new Date()): Promise<FeatureChanges> {
+export async function featureChanges(db: Db, fullName: string, feature: { id: string; modules?: string[] }, open: readonly OpenPull[] | null, now = new Date()): Promise<FeatureChanges> {
   const repo = await repoId(db, fullName);
   const since = new Date(now.getTime() - RECENT_DAYS * 86_400_000);
   const recent = await changesSince(db, repo, since, `feature:${feature.id}`);

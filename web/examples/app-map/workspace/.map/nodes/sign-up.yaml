@@ -1,0 +1,17 @@
+id: sign-up
+kind: screen
+title: Sign up
+surface: web
+door:
+  address: /signup
+arcs:
+  - name: Create account
+    to: create-workspace
+    control: cta
+    inputs:
+      - name
+      - email
+      - password
+  - name: Log in
+    to: log-in
+    control: link

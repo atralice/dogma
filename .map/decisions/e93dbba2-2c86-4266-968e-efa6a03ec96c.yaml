@@ -14,7 +14,7 @@ question:
     none: >-
       Neither. A flow or role decision shows only in `map pack flow:<id>`, on the Decisions page, and on the flow or
       role page.
-scope: zone:core
+scope: module:core
 proposed:
   value: flows-and-roles
   by: claude

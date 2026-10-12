@@ -1,0 +1,8 @@
+id: invite-email
+kind: message
+title: 'Email: invitation'
+channel: email
+arcs:
+  - name: Join the team
+    to: join
+    control: button

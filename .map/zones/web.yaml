@@ -1,4 +1,0 @@
-id: web
-title: Web app
-paths: [web/**]
-deps: [core, ui]

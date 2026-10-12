@@ -1,0 +1,10 @@
+id: nightly-invoices
+kind: action
+title: Make the monthly invoices
+door:
+  schedule: 0 2 1 * *
+modules:
+  - billing
+arcs:
+  - to: invoice-email
+    kind: side-effect

@@ -1,0 +1,5 @@
+id: cli-decisions
+kind: action
+title: map decisions
+feature: map-decisions
+modules: [cli, core]

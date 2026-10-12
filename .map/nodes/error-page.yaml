@@ -1,0 +1,7 @@
+id: error-page
+kind: screen
+surface: mission-control
+title: "Couldn't load this page"
+error: true
+entry: [web/src/app/error.tsx]
+modules: [web-shell]

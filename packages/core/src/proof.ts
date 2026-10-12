@@ -49,16 +49,16 @@ export function usageTemplate(): string {
 export function proofTemplate(map: AppMap, targets: readonly string[], commit?: string): string {
   const subjects = targets.map(t => {
     const s = resolveSubject(map, t);
-    if (!s) throw new Error(`Not found: ${t}. Run \`map pack\` with no target to list parts and zones.`);
+    if (!s) throw new Error(`Not found: ${t}. Run \`map pack\` with no target to list parts and modules.`);
     return s;
   });
   const title = (subject: string) => `${subjectTitle(map, subject)} (${subject})`;
-  const zones = new Set<string>();
+  const modules = new Set<string>();
   for (const s of subjects) {
     const [kind, id] = s.split(':', 2);
-    if (kind === 'zone') zones.add(id);
-    if (kind === 'feature') for (const z of map.features.find(f => f.data.id === id)?.data.zones ?? []) zones.add(z);
-    if (kind === 'flow') for (const f of scopeFeatures(map, s)) for (const z of f.zones ?? []) zones.add(z);
+    if (kind === 'module') modules.add(id);
+    if (kind === 'feature') for (const z of map.features.find(f => f.data.id === id)?.data.modules ?? []) modules.add(z);
+    if (kind === 'flow') for (const f of scopeFeatures(map, s)) for (const z of f.modules ?? []) modules.add(z);
   }
 
   const control = strictest(subjects.flatMap(s => controlFor(map, s).marks));
@@ -82,7 +82,7 @@ export function proofTemplate(map: AppMap, targets: readonly string[], commit?: 
     '**Summary:** <What changed, in one or two sentences: the plain summary above, shorter.>',
     '',
     `**Parts:** ${partsLine}`,
-    `**Zones:** ${[...zones].join(', ') || 'none'}`,
+    `**Modules:** ${[...modules].join(', ') || 'none'}`,
     `**Critical:** ${critical}`,
     '',
     `**Tests:** ${fill(plan.tests, `<which tests ran, and passed or failed> (\`${'how' in plan.tests ? plan.tests.how : ''}\`)`)}`,

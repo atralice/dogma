@@ -1,0 +1,9 @@
+id: pick-tickets
+kind: action
+title: Pick tickets
+what: "Records the pick, which starts the ticket clock."
+entry: [web/src/lib/event-actions.ts]
+feature: ticket-prompt
+modules: [web-tickets, web-db]
+arcs:
+  - { to: claude-code }

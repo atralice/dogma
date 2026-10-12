@@ -43,7 +43,7 @@ describe('Load real appmap repo', () => {
       // Expected ids come from the files on disk, so editing .map/ never breaks this test.
       const idsOnDisk = (dir: string) =>
         readdirSync(join(mapDir, dir)).filter(f => /\.ya?ml$/.test(f)).map(f => f.replace(/\.ya?ml$/, '')).sort();
-      for (const kind of ['surfaces', 'features', 'zones', 'decisions'] as const) {
+      for (const kind of ['surfaces', 'features', 'modules', 'decisions'] as const) {
         // Decision files are named by uid; everything else by id.
         const loaded = map[kind].map((item: { data: { id: string; uid?: string } }) => (kind === 'decisions' ? item.data.uid : item.data.id)).sort();
         assert.deepStrictEqual(loaded, idsOnDisk(kind), `${kind} should match .map/${kind}/`);

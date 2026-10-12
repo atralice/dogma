@@ -9,7 +9,7 @@ import type { AnswerAction } from '../BranchAnswer';
 import type { ControlEdit, ControlRequest } from '@/lib/control-requests';
 import { AddAlwaysAsk, AreaActions, useControlEdits, YourChanges, type SendControl } from './ControlEdits';
 
-// The stakeholder's overseer view (spec 7): what waits on her and what changed, her decisions, every zone and part with
+// The stakeholder's overseer view (spec 7): what waits on her and what changed, her decisions, every module and part with
 // who controls it, and her always-ask items. Plain names only: no code, no diffs and no file paths.
 
 interface Props {
@@ -59,7 +59,7 @@ export default function OverseerView({ owner, repo, view, isStakeholder, dashboa
   const editing = isStakeholder && send ? { edits, queue } : undefined;
   const her = view.stakeholder?.name;
   const yours = isStakeholder ? 'Your' : her ? `${her}'s` : "The stakeholder's";
-  const kept = [...view.zones, ...view.surfaces, ...view.surfaces.flatMap((s) => s.features)].filter((r) => r.hers).length;
+  const kept = [...view.modules, ...view.surfaces, ...view.surfaces.flatMap((s) => s.features)].filter((r) => r.hers).length;
 
   return (
     <main style={{ maxWidth: '1200px', margin: '0 auto', padding: '32px 24px' }}>
@@ -107,10 +107,10 @@ export default function OverseerView({ owner, repo, view, isStakeholder, dashboa
         </Panel>
 
         <Panel>
-          <PanelHeader title="Parts and zones" meta={her ? `${kept} decided by ${isStakeholder ? 'you' : her}` : undefined} />
+          <PanelHeader title="Parts and modules" meta={her ? `${kept} decided by ${isStakeholder ? 'you' : her}` : undefined} />
           <PanelBody>
             <Text as="p" variant="small" tone="muted" style={{ marginBottom: '12px' }}>
-              A critical part or zone is one that a person decides. Agents record each call there as a question for that person, and the change cannot merge until that person answers.
+              A critical part or module is one that a person decides. Agents record each call there as a question for that person, and the change cannot merge until that person answers.
             </Text>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
               {view.surfaces.map((s) => (
@@ -122,9 +122,9 @@ export default function OverseerView({ owner, repo, view, isStakeholder, dashboa
                   <AreaList label={`Parts of ${s.title}`} rows={s.features} editing={editing} />
                 </section>
               ))}
-              <section aria-label="Zones">
-                <Text variant="label" as="h3" style={{ marginBottom: '6px' }}>Zones</Text>
-                <AreaList label="Zones" rows={view.zones} editing={editing} />
+              <section aria-label="Modules">
+                <Text variant="label" as="h3" style={{ marginBottom: '6px' }}>Modules</Text>
+                <AreaList label="Modules" rows={view.modules} editing={editing} />
               </section>
             </div>
           </PanelBody>

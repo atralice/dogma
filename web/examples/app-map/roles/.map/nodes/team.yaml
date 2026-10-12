@@ -1,0 +1,12 @@
+id: team
+kind: screen
+title: Team
+surface: web
+roles:
+  - owner
+  - member
+door:
+  address: /app/settings/team
+  main: false
+arcs: []
+states: []

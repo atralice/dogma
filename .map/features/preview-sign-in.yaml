@@ -4,5 +4,5 @@ title: Preview Sign In
 what: Signs you in on a pull request preview. The sign-in goes through production and comes back with a single-use code.
 reach: Open a pull request preview and select Sign in with GitHub.
 entry: [web/src/lib/handoff.ts, web/src/app/api/handoff]
-zones: [web]
+modules: [web-auth]
 owners: [antonio]

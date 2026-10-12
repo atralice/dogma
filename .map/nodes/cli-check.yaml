@@ -1,0 +1,5 @@
+id: cli-check
+kind: action
+title: map check
+feature: map-check
+modules: [cli, core]

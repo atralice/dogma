@@ -1,0 +1,9 @@
+id: pricing
+kind: screen
+surface: web
+title: Pricing
+door:
+  address: /pricing
+arcs:
+  - {name: Choose Team, to: sign-up, control: button}
+  - {name: Start a trial, to: sign-up, control: link}

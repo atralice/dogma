@@ -7,7 +7,7 @@ entry:
   - 'web/src/app/ThemeToggle.tsx'
   - 'web/src/app/ThemeProvider.tsx'
   - 'web/src/lib/theme.ts'
-zones: [web]
+modules: [web-shell]
 appears_in: [web]
 audiences: [developer]
 owners: [antonio]

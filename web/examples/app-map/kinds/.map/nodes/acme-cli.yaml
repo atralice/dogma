@@ -1,0 +1,9 @@
+id: acme-cli
+kind: cli
+surface: cli
+title: acme (CLI)
+door:
+  address: acme
+  main: true
+arcs:
+  - {name: acme open, to: home, control: plain}

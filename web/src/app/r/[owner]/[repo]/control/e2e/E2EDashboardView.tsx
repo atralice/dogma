@@ -42,7 +42,7 @@ function Count({ row }: { row: E2ECoverageRow }) {
   );
 }
 
-/** A critical part or zone with no e2e tests, and the call to action that hands it to an agent. */
+/** A critical part or module with no e2e tests, and the call to action that hands it to an agent. */
 function GapRow({ repo, gap, href, prompt }: { repo: string; gap: { subject: string; title: string }; href?: string; prompt?: string }) {
   const [open, setOpen] = useState(false);
   const kind = gap.subject.split(':', 1)[0];
@@ -71,14 +71,14 @@ export default function E2EDashboardView({ owner, repo, e2e }: Props) {
   const basePath = `/r/${owner}/${repo}`;
   const href = (subject: string) => {
     const [kind, id] = subject.split(':', 2);
-    // Each part or zone opens on its own E2E tests tab.
+    // Each part or module opens on its own E2E tests tab.
     return ROUTES[kind] ? `${basePath}/${ROUTES[kind]}/${id}/e2e` : undefined;
   };
 
-  const coverageColumns = (kind: 'surface' | 'zone' | 'flow'): Column<E2ECoverageRow>[] => [
+  const coverageColumns = (kind: 'surface' | 'module' | 'flow'): Column<E2ECoverageRow>[] => [
     {
       key: 'title',
-      header: kind === 'surface' ? 'Surface' : kind === 'zone' ? 'Zone' : 'Flow',
+      header: kind === 'surface' ? 'Surface' : kind === 'module' ? 'Module' : 'Flow',
       render: (r) => (
         <span style={{ display: 'inline-flex', gap: '8px', alignItems: 'center' }}>
           <TextLink as={Link} href={`${basePath}/${ROUTES[kind]}/${r.id}/e2e`}>{r.title}</TextLink>
@@ -101,7 +101,7 @@ export default function E2EDashboardView({ owner, repo, e2e }: Props) {
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
         <Text as="p" tone="muted">
-          Which parts of the app e2e tests check, from the <InlineCode>tests</InlineCode> files that features and flows list in the map. A flow's tests check each feature in the flow. AppMap does not run the tests. A critical part or zone with no e2e tests is a reason to keep it.
+          Which parts of the app e2e tests check, from the <InlineCode>tests</InlineCode> files that features and flows list in the map. A flow's tests check each feature in the flow. AppMap does not run the tests. A critical part or module with no e2e tests is a reason to keep it.
         </Text>
 
         <ReadoutStrip aria-label="E2E coverage">
@@ -117,9 +117,9 @@ export default function E2EDashboardView({ owner, repo, e2e }: Props) {
           <Readout label="Critical, with no e2e tests" value={e2e.gaps.length} tone={e2e.gaps.length ? 'crit' : 'default'} />
           <Readout label="Test files" value={e2e.tests.length} />
           <Readout
-            label="Zones with e2e tests"
-            value={e2e.zones.filter((z) => z.covered > 0).length}
-            unit={`/ ${e2e.zones.length}`}
+            label="Modules with e2e tests"
+            value={e2e.modules.filter((z) => z.covered > 0).length}
+            unit={`/ ${e2e.modules.length}`}
           />
         </ReadoutStrip>
 
@@ -127,7 +127,7 @@ export default function E2EDashboardView({ owner, repo, e2e }: Props) {
           <PanelHeader title="Critical, with no e2e tests" meta={e2e.gaps.length} />
           <PanelBody>
             {e2e.gaps.length === 0 ? (
-              <Text tone="muted">Every critical part and zone has e2e tests.</Text>
+              <Text tone="muted">Every critical part and module has e2e tests.</Text>
             ) : (
               <ul aria-label="Critical, with no e2e tests" style={{ listStyle: 'none', margin: 0, padding: 0, display: 'flex', flexDirection: 'column' }}>
                 {e2e.gaps.map((gap) => (
@@ -144,11 +144,11 @@ export default function E2EDashboardView({ owner, repo, e2e }: Props) {
             <DataTable aria-label="E2E coverage by surface" columns={coverageColumns('surface')} rows={e2e.surfaces} getRowKey={(r) => r.id} />
           </Panel>
           <Panel style={{ flex: '1 1 360px', minWidth: 0 }}>
-            <PanelHeader title="By zone" meta={e2e.zones.length} />
+            <PanelHeader title="By module" meta={e2e.modules.length} />
             <DataTable
-              aria-label="E2E coverage by zone"
-              columns={coverageColumns('zone')}
-              rows={e2e.zones}
+              aria-label="E2E coverage by module"
+              columns={coverageColumns('module')}
+              rows={e2e.modules}
               getRowKey={(r) => r.id}
               isRowAtRisk={(r) => r.critical && r.covered === 0}
             />

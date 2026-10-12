@@ -10,7 +10,7 @@ interface Row {
 const rows: Row[] = [
   { id: 'map-validate', surface: 'cli', critical: true },
   { id: 'map-pack', surface: 'cli', critical: true },
-  { id: 'zone-model', surface: 'map-authoring', critical: false },
+  { id: 'module-model', surface: 'map-authoring', critical: false },
 ];
 const columns: Column<Row>[] = [
   { key: 'id', header: 'Feature', render: (r) => r.id },
@@ -41,9 +41,9 @@ describe('DataTable', () => {
     expect(body[1]).toHaveAttribute('aria-selected', 'true');
     expect(body[0]).toHaveAttribute('data-risk', 'true');
     expect(body[2]).not.toHaveAttribute('data-risk');
-    await userEvent.click(within(body[2]).getByText('zone-model'));
+    await userEvent.click(within(body[2]).getByText('module-model'));
     body[0].focus();
     await userEvent.keyboard('{Enter}');
-    expect(onRowClick.mock.calls.map(([r]) => r.id)).toEqual(['zone-model', 'map-validate']);
+    expect(onRowClick.mock.calls.map(([r]) => r.id)).toEqual(['module-model', 'map-validate']);
   });
 });

@@ -1,0 +1,19 @@
+id: dashboard
+kind: screen
+title: Dashboard
+surface: web
+door:
+  address: /app
+modules:
+  - dashboard
+arcs:
+  - name: Invoices
+    to: invoices
+    control: button
+  - name: New project
+    to: projects
+    control: link
+  - name: Settings
+    to: settings
+    control: faint-link
+    menu: true

@@ -9,6 +9,10 @@ import type { ActivityDay, GlanceHistory } from '@/lib/glance-history';
 import { RepoHeader } from '@/app/r/[owner]/[repo]/RepoHeader';
 import GlanceView from '@/app/r/[owner]/[repo]/GlanceView';
 import MapView from '@/app/r/[owner]/[repo]/map/MapView';
+import AppMapView from '@/app/r/[owner]/[repo]/map/AppMapView';
+import { ModulesPanel } from '@/app/r/[owner]/[repo]/implementation/ImplementationView';
+import type { AppMapView as AppMapViewModel } from '@appmap/ui';
+import type { Module } from '@appmap/core';
 import DecisionsView from '@/app/r/[owner]/[repo]/decisions/DecisionsView';
 import ControlView from '@/app/r/[owner]/[repo]/control/ControlView';
 import OverseerView from '@/app/r/[owner]/[repo]/overseer/OverseerView';
@@ -44,6 +48,9 @@ type Data = {
   history: GlanceHistory | null;
   activity: ActivityDay[] | null;
   graphs: MapGraphs;
+  /** The app map, when the repo has .map/nodes/. */
+  appMap: AppMapViewModel | null;
+  modules: Module[];
   decisions: DecisionsViewModel;
   control: ControlViewModel;
   overseer: OverseerViewModel;
@@ -77,6 +84,7 @@ const base = `/r/${data.owner}/${data.repo}`;
 const page = location.pathname.replace(/\/(index\.html)?$/, '').slice(base.length) || '/';
 setPath(`${base}${page === '/' ? '' : page}`);
 const today = new Date().toISOString().slice(0, 10);
+const query = new URLSearchParams(location.search);
 const props = { owner: data.owner, repo: data.repo };
 // One promise for every render: `use()` reads it.
 const history = Promise.resolve(data.history);
@@ -99,7 +107,8 @@ const body =
   : flow ? <FlowView {...props} flow={flow} appName={data.config.name} />
   : role ? <RoleView {...props} role={role} appName={data.config.name} />
   : feature ? <FeatureView {...props} feature={feature} appName={data.config.name} actor={data.actor} today={today} changes={data.changes?.[page.slice(1)]} />
-  : page === '/map' ? <MapView {...props} graphs={data.graphs} actor={data.actor} today={today} />
+  : page === '/map' ? (data.appMap ? <AppMapView {...props} view={data.appMap} pictureBase="/pictures/" initialSelected={query.get('node') ?? undefined} initialView={query.get('view') ?? undefined} /> : <MapView {...props} graphs={data.graphs} actor={data.actor} today={today} />)
+  : page === '/implementation' ? <MapView {...props} graphs={data.graphs} actor={data.actor} today={today} title="Implementation"><ModulesPanel {...props} modules={data.modules} /></MapView>
   : page === '/decisions' ? <DecisionsView {...props} decisions={data.decisions} actor={data.actor} today={today} inbox={data.inbox ?? undefined} answerOnBranch={answerOnBranch} />
   : page === '/tickets' ? <TicketsView {...props} tickets={data.tickets} contexts={data.ticketContexts} pulls={data.pulls} events={previewEvents} />
   : page === '/measure' ? <MeasureView m={data.measure} />

@@ -1,0 +1,6 @@
+id: invite-email
+kind: message
+channel: email
+title: 'Email: invitation'
+arcs:
+  - {name: Join, to: home, control: button}

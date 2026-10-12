@@ -4,10 +4,10 @@ import type { AppMap } from '@appmap/core';
 import { mapStatus } from '../map-status';
 
 const base: AppMap = {
-  config: { schema_version: 4, name: 'x', github: null },
+  config: { schema_version: 5, name: 'x', github: null },
   surfaces: [{ file: 'surfaces/cli.yaml', data: { id: 'cli', title: 'CLI', what: '' } }],
   features: [],
-  zones: [],
+  modules: [],
   flows: [],
   decisions: [],
   control: {},
@@ -32,12 +32,17 @@ describe('mapStatus', () => {
     for (const map of [base, { ...base, surfaces: [] }]) {
       const status = mapStatus({ ...map, config: { ...map.config, schema_version: 3 } });
       assert.strictEqual(status.kind, 'error');
-      assert.match(status.kind === 'error' ? status.message : '', /schema v3 map\. Migrate it to v4/);
+      assert.match(status.kind === 'error' ? status.message : '', /schema v3 map\. Migrate it to v5/);
     }
   });
-  test('another schema version is an error', () => {
-    const status = mapStatus({ ...base, config: { ...base.config, schema_version: 5 } });
+  test('a v4 map is an error that says to migrate to modules (D-40)', () => {
+    const status = mapStatus({ ...base, config: { ...base.config, schema_version: 4 } });
     assert.strictEqual(status.kind, 'error');
-    assert.match(status.kind === 'error' ? status.message : '', /expected 4, got 5/);
+    assert.match(status.kind === 'error' ? status.message : '', /schema v4 map\. Migrate it to v5/);
+  });
+  test('another schema version is an error', () => {
+    const status = mapStatus({ ...base, config: { ...base.config, schema_version: 6 } });
+    assert.strictEqual(status.kind, 'error');
+    assert.match(status.kind === 'error' ? status.message : '', /expected 5, got 6/);
   });
 });

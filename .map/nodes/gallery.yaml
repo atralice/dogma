@@ -1,0 +1,8 @@
+id: gallery
+kind: screen
+surface: ui-gallery
+title: Component gallery
+entry: [ui/gallery]
+feature: component-gallery
+modules: [ui-gallery, ui]
+door: { address: /, main: true }

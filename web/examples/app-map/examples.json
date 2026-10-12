@@ -1,0 +1,148 @@
+[
+  {
+    "slug": "kinds",
+    "title": "Kinds of places",
+    "note": "Each kind of place has its own shape: a screen, an error, a message, a third-party page and a CLI. An action is a dot on its arc.",
+    "tryIt": [
+      "Find the five shapes and the dot.",
+      "Select each one: the lantern lights where it leads."
+    ]
+  },
+  {
+    "slug": "states",
+    "title": "A screen and its states",
+    "note": "A screen with states is a deck with a count. A double-click opens it in place: the screen, its states and the action between them, with their arcs. The state selected when you close it is what the card stands for on the map, with its arcs.",
+    "tryIt": [
+      "Double-click Sign up, select Email already in use, and close the stack: the card shows that state and its arc to Log in.",
+      "Open it again, select Sign up, and close: the card is the screen again."
+    ]
+  },
+  {
+    "slug": "arcs",
+    "title": "Arcs: weight and look",
+    "note": "The width of an arc and the look of its name come from the control: a filled button, a button, a strong link, a link, a faint link. The squares are the inputs. Two controls to one place keep two arcs.",
+    "tryIt": [
+      "Compare the five arcs from Landing.",
+      "Select Pricing: two arcs go to Sign up."
+    ]
+  },
+  {
+    "slug": "message",
+    "title": "A side effect and a message",
+    "open": "?view=whole",
+    "note": "The action sends an email: the dotted arc is a side effect, the person does not go there. The person then follows the link in the email to Join, which has a single-use door.",
+    "tryIt": [
+      "Switch Side effects off in Layers.",
+      "Pick Lantern in View, then select the email: the lantern lights Join."
+    ]
+  },
+  {
+    "slug": "roles",
+    "title": "Roles and locks",
+    "note": "The map shows one role at a time, picked in Layers. An arc to a place of other roles is locked: dashed and grey.",
+    "tryIt": [
+      "Select Owner in Layers: the arc to Billing settings opens."
+    ]
+  },
+  {
+    "slug": "menu",
+    "title": "Menu arcs",
+    "note": "A menu is on most screens, so its arcs would join everything to everything. The map never draws them: a faint line with the menu icon joins two places, only from the selected place, and for a place with no other line.",
+    "tryIt": [
+      "Select Projects: faint menu lines go to Help and Settings.",
+      "Hover the menu icon on a line: it lists the menu arcs.",
+      "Switch Menu lines off in Layers to hide them."
+    ]
+  },
+  {
+    "slug": "workspace",
+    "title": "Menus in a real app",
+    "note": "A project tool with a website, sign-in, 22 app screens and four menus: the top bar, the account menu, the project tabs and the settings sidebar. 225 of its 251 arcs are menu arcs.",
+    "tryIt": [
+      "Select Inbox: faint menu lines join it to the places of its menus.",
+      "Select Team: the settings sidebar and the top bar.",
+      "Switch Menu lines off in Layers to hide them."
+    ]
+  },
+  {
+    "slug": "branch",
+    "title": "A branch at an action",
+    "note": "The action decides where the person goes. With the error layer on, the line forks at the dot; off, it goes straight through.",
+    "tryIt": [
+      "Switch Errors off in Layers.",
+      "Double-click the dot: it opens, with the modules it runs through."
+    ]
+  },
+  {
+    "slug": "doors",
+    "title": "Doors",
+    "open": "?view=whole",
+    "note": "A door is one icon on a card: open, locked, a main door, or single use. A clock door starts an action on a schedule. A door can have a check, the action that runs before the place opens: a dot on the door. Double-click it to see where the check sends a person instead, such as Log in with no session.",
+    "tryIt": [
+      "Find the five doors: Landing, Billing, Log in, Reset password, and the dashed dot of the weekly digest.",
+      "Double-click the dot on the door of Billing: the check sends a person with no session to Log in, and one who is not an owner to No access.",
+      "Select the Log in action: with next, it goes back to Billing; without, to Landing.",
+      "Pick Open billing from a bookmark in View and walk it: the first fork is what the check decides.",
+      "Switch the role to Owner in Layers: the lock on Billing opens."
+    ]
+  },
+  {
+    "slug": "walk",
+    "title": "The trail",
+    "note": "Each place that you select joins the trail, at the bottom left. A step of the trail selects that place again.",
+    "tryIt": [
+      "Click Thread, then Compose.",
+      "Click Inbox in the trail."
+    ]
+  },
+  {
+    "slug": "flow",
+    "title": "A flow",
+    "open": "?view=flow:sign-up",
+    "note": "The steps of a flow in order. Between two steps, the heaviest way, through the action dots. A step with no way to the next shows a gap. Walk the flow: a pointer goes step by step, and where the road forks the map asks which way.",
+    "tryIt": [
+      "Click ▶ Walk this flow, then follow the way of the flow to Dashboard.",
+      "At Sign up, pick Email already in use: the detour shows under the line. Back undoes it.",
+      "The gap is where the person opens their inbox: no arc in the map goes there."
+    ]
+  },
+  {
+    "slug": "technical",
+    "title": "The technical layer",
+    "open": "?node=send-invite",
+    "note": "Under the lit places: the modules they run through, one step of what those use, and the data and services they touch.",
+    "tryIt": [
+      "Switch Technical on in Layers.",
+      "Select another place: the technical layer follows the light."
+    ]
+  },
+  {
+    "slug": "zones",
+    "title": "Zones",
+    "note": "Zones are areas of one surface. The dashboard is in no zone: it sits between the zones, because it leads into both.",
+    "tryIt": [
+      "Zoom out one step: the zones show as areas with large names, their places still in them, and the places in no zone between them.",
+      "Click the name of a zone: its places light, with a copy of each place in no zone that leads in."
+    ]
+  },
+  {
+    "slug": "surfaces",
+    "title": "Surfaces",
+    "open": "?view=whole",
+    "note": "Each surface is a band with its own main door. The farthest zoom step shows only the surfaces.",
+    "tryIt": [
+      "Zoom out to Surfaces, then in again.",
+      "Pick Lantern in View, then select Landing: Sign up and Log in light in the next band."
+    ]
+  },
+  {
+    "slug": "small-app",
+    "title": "All together: a small app",
+    "note": "Every piece above in one map, to see them together: three surfaces, two zones, two flows, roles, doors, states, messages and a clock door.",
+    "tryIt": [
+      "Follow the arcs from Landing to an invoice and pay it.",
+      "Open View and pick Pay an invoice.",
+      "Pick Pay an invoice in View and walk it: Log in forks into Dashboard or Wrong password, and Change plan is locked for a member."
+    ]
+  }
+]

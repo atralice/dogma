@@ -1,0 +1,20 @@
+id: map-cli
+kind: cli
+surface: cli
+title: map (CLI)
+entry: [cli/src/index.ts]
+modules: [cli]
+door: { address: "npx -y github:atralice/appmap", main: true }
+arcs:
+  - { name: map validate, to: cli-validate, control: plain }
+  - { name: map pack, to: cli-pack, control: plain }
+  - { name: map check, to: cli-check, control: plain }
+  - { name: map doctor, to: cli-doctor, control: plain }
+  - { name: map decisions, to: cli-decisions, control: plain }
+  - { name: map gate, to: cli-gate, control: plain }
+  - { name: map proof, to: cli-proof, control: plain }
+  - { name: map agents, to: cli-agents, control: plain }
+  - { name: map connect, to: cli-connect, control: plain }
+  - { name: map mcp, to: mcp-server, control: plain }
+  - { name: map hook, to: control-hook, control: plain }
+  - { name: map usage, to: usage-hook, control: plain }

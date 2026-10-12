@@ -25,10 +25,10 @@ export interface GroupFeature {
   critical: boolean;
   surfaceId: string;
   surfaceTitle: string;
-  zones: Array<{ id: string; title: string }>;
+  modules: Array<{ id: string; title: string }>;
 }
 
-function groupFeature(map: AppMap, f: Feature, zoneTitles: Map<string, string>): GroupFeature {
+function groupFeature(map: AppMap, f: Feature, moduleTitles: Map<string, string>): GroupFeature {
   return {
     id: f.id,
     title: f.title,
@@ -36,11 +36,11 @@ function groupFeature(map: AppMap, f: Feature, zoneTitles: Map<string, string>):
     critical: controlFor(map, `feature:${f.id}`).critical,
     surfaceId: f.surface,
     surfaceTitle: map.surfaces.find(s => s.data.id === f.surface)?.data.title ?? f.surface,
-    zones: (f.zones ?? []).flatMap(id => (zoneTitles.has(id) ? [{ id, title: zoneTitles.get(id)! }] : [])),
+    modules: (f.modules ?? []).flatMap(id => (moduleTitles.has(id) ? [{ id, title: moduleTitles.get(id)! }] : [])),
   };
 }
 
-const zoneTitles = (map: AppMap) => new Map(map.zones.map(z => [z.data.id, z.data.title]));
+const moduleTitles = (map: AppMap) => new Map(map.modules.map(z => [z.data.id, z.data.title]));
 
 const unique = <T extends { id: string }>(items: T[]): T[] => [...new Map(items.map(i => [i.id, i])).values()];
 
@@ -59,9 +59,9 @@ export interface FlowView {
   reach?: string;
   owners: Person[];
   steps: Array<GroupFeature & { step: number; optional: boolean }>;
-  /** The surfaces and zones the flow crosses, and the roles who use its features. */
+  /** The surfaces and modules the flow crosses, and the roles who use its features. */
   surfaces: Array<{ id: string; title: string }>;
-  zones: Array<{ id: string; title: string }>;
+  modules: Array<{ id: string; title: string }>;
   roles: Array<{ id: string; title: string }>;
   risk: string;
 }
@@ -69,7 +69,7 @@ export interface FlowView {
 export function buildFlowView(map: AppMap, flowId: string): FlowView | null {
   const flow = flowsOf(map).find(f => f.id === flowId);
   if (!flow) return null;
-  const titles = zoneTitles(map);
+  const titles = moduleTitles(map);
   const steps = flowFeatures(map, flow).map((s, i) => ({ ...groupFeature(map, s.feature, titles), step: i + 1, optional: s.optional }));
   return {
     id: flow.id,
@@ -79,7 +79,7 @@ export function buildFlowView(map: AppMap, flowId: string): FlowView | null {
     owners: (flow.owners ?? []).map(id => person(map, id) ?? { id, name: id }),
     steps,
     surfaces: unique(steps.map(s => ({ id: s.surfaceId, title: s.surfaceTitle }))),
-    zones: unique(steps.flatMap(s => s.zones)),
+    modules: unique(steps.flatMap(s => s.modules)),
     roles: unique(flowFeatures(map, flow).flatMap(s => labelsFor(map, s.feature, 'audiences'))),
     risk: riskLine(steps),
   };
@@ -99,7 +99,7 @@ export function buildRoleView(map: AppMap, roleId: string): RoleView | null {
   if (!role) return null;
   const members = roleFeatures(map, roleId);
   const ids = new Set(members.map(f => f.id));
-  const titles = zoneTitles(map);
+  const titles = moduleTitles(map);
   const features = members.map(f => groupFeature(map, f, titles));
   return {
     id: role.id,

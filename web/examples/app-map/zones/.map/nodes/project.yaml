@@ -1,0 +1,11 @@
+id: project
+kind: screen
+title: Project
+surface: web
+zone: work
+door:
+  address: /app/projects/:id
+arcs:
+  - name: Bill this project
+    to: invoices
+    control: button

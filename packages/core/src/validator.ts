@@ -1,5 +1,5 @@
 import type { AppMap, Decision } from './types.js';
-import { DECIDERS, ENVIRONMENTS, QUESTION_TYPES, REQUIREMENT_KINDS, REVERSE_COSTS, SCHEMA_VERSION, TOOL_KINDS, TOOL_MODES, TOOL_STATUSES, TOOL_USERS } from './types.js';
+import { ARC_KINDS, CONTROL_KINDS, DECIDERS, ENVIRONMENTS, MESSAGE_CHANNELS, NODE_KINDS, PREVIOUS_SCHEMA_VERSION, SOURCE_KINDS, QUESTION_TYPES, REQUIREMENT_KINDS, REVERSE_COSTS, SCHEMA_VERSION, TOOL_KINDS, TOOL_MODES, TOOL_STATUSES, TOOL_USERS } from './types.js';
 import { DEFAULT_ALWAYS_ASK } from './control.js';
 import { isGap } from './coverage.js';
 import { answerOptions, contradictionErrors, parseDecisionId } from './decisions.js';
@@ -10,7 +10,7 @@ import { steWarnings } from './ste.js';
 export interface ValidationResult {
   errors: string[];
   warnings: string[];
-  /** Code files no zone or entry points to. Empty when no file list was given. */
+  /** Code files no module or entry points to. Empty when no file list was given. */
   unmapped: string[];
 }
 
@@ -22,14 +22,21 @@ export interface ValidateOptions {
 // Fields each kind accepts. Anything else is a warning, with a hint for fields that v3 had.
 const FIELDS: Record<string, readonly string[]> = {
   surfaces: ['id', 'title', 'what', 'reach', 'entry', 'appears_in', 'audiences', 'owners', 'deprecated'],
-  features: ['id', 'surface', 'title', 'what', 'reach', 'entry', 'zones', 'tests', 'appears_in', 'audiences', 'owners', 'deprecated'],
-  zones: ['id', 'title', 'paths', 'deps', 'owners'],
+  features: ['id', 'surface', 'title', 'what', 'reach', 'entry', 'modules', 'tests', 'appears_in', 'audiences', 'owners', 'deprecated'],
+  modules: ['id', 'title', 'paths', 'deps', 'reads', 'writes', 'calls', 'owners'],
+  nodes: ['id', 'kind', 'title', 'what', 'surface', 'zone', 'roles', 'error', 'entry', 'feature', 'modules', 'picture', 'door', 'arcs', 'states', 'owner', 'channel'],
+  states: ['id', 'title', 'error', 'picture', 'arcs'],
+  arcs: ['name', 'to', 'control', 'weight', 'kind', 'inputs', 'menu', 'data'],
+  door: ['address', 'schedule', 'main', 'single_use', 'action'],
+  sources: ['id', 'kind', 'title', 'what', 'owner', 'requirement'],
+  zones: ['id', 'title', 'surface', 'what'],
   flows: ['id', 'title', 'what', 'reach', 'steps', 'tests', 'owners', 'deprecated'],
   decisions: ['uid', 'id', 'title', 'question', 'scope', 'assignee', 'answer', 'proposed', 'supersedes', 'follow_up', 'raised_in', 'options', 'refused'],
 };
 const V3_HINTS: Record<string, string> = {
   status: 'v4 stores no work status: remove it, or set `deprecated: true`',
-  kind: 'v4 zones have no kind: remove it',
+  kind: 'modules have no kind: remove it',
+  zones: 'v5 calls the areas of the code modules: rename zones to modules (D-40)',
   depends_on: 'v4 drops feature dependencies: remove it',
   journey: 'use `reach` for how a user gets there',
   why: 'the map holds no reasons outside decisions: record a decision with who and when',
@@ -52,10 +59,13 @@ export function validate(map: AppMap, options: ValidateOptions = {}): Validation
 
   const config = map.config;
   if (config.schema_version === 3) {
-    err('appmap.yaml', 'schema_version', 'this is a schema v3 map. Migrate it to v4: see "Migrating from v3" in docs/SCHEMA.md');
+    err('appmap.yaml', 'schema_version', 'this is a schema v3 map. Migrate it to v5: see "Migrating from v3" in docs/SCHEMA.md');
     return { errors, warnings, unmapped: [] };
   }
-  if (config.schema_version !== SCHEMA_VERSION) {
+  if (config.schema_version === PREVIOUS_SCHEMA_VERSION) {
+    // The loader reads a v4 map in v5 words, so the rest of the checks still run and the migration has a full report.
+    err('appmap.yaml', 'schema_version', 'this is a schema v4 map. Migrate it to v5: areas of the code are modules now (D-40). See "Migrating from v4" in docs/SCHEMA.md');
+  } else if (config.schema_version !== SCHEMA_VERSION) {
     err('appmap.yaml', 'schema_version', `expected ${SCHEMA_VERSION}, got ${config.schema_version ?? 'nothing'}`);
   }
   if (!isText(config.name)) err('appmap.yaml', 'name', 'missing required field');
@@ -138,14 +148,17 @@ export function validate(map: AppMap, options: ValidateOptions = {}): Validation
   };
   const surfaceIds = collectIds(map.surfaces);
   const featureIds = collectIds(map.features);
-  const zoneIds = collectIds(map.zones);
+  const moduleIds = collectIds(map.modules);
+  collectIds(map.sources ?? []);
+  collectIds(map.zones ?? []);
+  const sourceKinds = new Map((map.sources ?? []).map(x => [x.data.id, x.data.kind]));
   const flowIds = collectIds(map.flows);
 
-  /** `surface:x`, `feature:x` or `zone:x` that exists; returns an error message or null. */
+  /** `surface:x`, `feature:x` or `module:x` that exists; returns an error message or null. */
   const subjectError = (subject: unknown): string | null => {
-    const m = typeof subject === 'string' ? subject.match(/^(surface|feature|zone):(.+)$/) : null;
-    if (!m) return `invalid subject "${String(subject)}", expected surface:<id>, feature:<id> or zone:<id>`;
-    const ids = m[1] === 'surface' ? surfaceIds : m[1] === 'feature' ? featureIds : zoneIds;
+    const m = typeof subject === 'string' ? subject.match(/^(surface|feature|module):(.+)$/) : null;
+    if (!m) return `invalid subject "${String(subject)}", expected surface:<id>, feature:<id> or module:<id>`;
+    const ids = m[1] === 'surface' ? surfaceIds : m[1] === 'feature' ? featureIds : moduleIds;
     return ids.has(m[2]) ? null : `unknown ${m[1]} "${m[2]}"`;
   };
   /** A decision scope: a subject, `flow:x` for a flow, or `role:x` for an audience id. Control marks take subjects only. */
@@ -153,7 +166,7 @@ export function validate(map: AppMap, options: ValidateOptions = {}): Validation
     const m = typeof scope === 'string' ? scope.match(/^(flow|role):(.+)$/) : null;
     if (!m) {
       const e = subjectError(scope);
-      return e?.startsWith('invalid subject') ? `invalid scope "${String(scope)}", expected surface:<id>, feature:<id>, zone:<id>, flow:<id> or role:<id>` : e;
+      return e?.startsWith('invalid subject') ? `invalid scope "${String(scope)}", expected surface:<id>, feature:<id>, module:<id>, flow:<id> or role:<id>` : e;
     }
     if (m[1] === 'flow') return flowIds.has(m[2]) ? null : `unknown flow "${m[2]}"`;
     return audienceIds.has(m[2]) ? null : `unknown role "${m[2]}" (a role is an audience id from audiences in appmap.yaml)`;
@@ -182,9 +195,9 @@ export function validate(map: AppMap, options: ValidateOptions = {}): Validation
     if (!f.deprecated && !isText(f.reach)) err(file, 'reach', 'missing: say how a user gets there');
     checkPaths(file, 'entry', f.entry, !f.deprecated);
     checkPaths(file, 'tests', f.tests, false);
-    if (f.zones !== undefined) {
-      if (!Array.isArray(f.zones)) err(file, 'zones', 'expected a list of zone ids');
-      else for (const z of f.zones) if (!zoneIds.has(z)) err(file, 'zones', `unknown zone "${z}"`);
+    if (f.modules !== undefined) {
+      if (!Array.isArray(f.modules)) err(file, 'modules', 'expected a list of module ids');
+      else for (const z of f.modules) if (!moduleIds.has(z)) err(file, 'modules', `unknown module "${z}"`);
     }
     checkLabels(file, 'appears_in', f.appears_in);
     checkLabels(file, 'audiences', f.audiences);
@@ -193,20 +206,157 @@ export function validate(map: AppMap, options: ValidateOptions = {}): Validation
     checkSte(file, 'reach', f.reach);
   }
 
-  for (const { file, data: z } of map.zones) {
-    checkFields('zones', file, z);
+  for (const { file, data: z } of map.modules) {
+    checkFields('modules', file, z);
     if (!isText(z.title)) err(file, 'title', 'missing required field');
-    if (!Array.isArray(z.paths) || z.paths.length === 0) err(file, 'paths', 'missing: list the globs this zone covers');
+    if (!Array.isArray(z.paths) || z.paths.length === 0) err(file, 'paths', 'missing: list the globs this module covers');
     else if (files) {
       for (const g of z.paths) {
         if (!files.some(globMatcher(g))) err(file, 'paths', `"${g}" matches no file (drift: update or remove the pointer)`);
       }
     }
     if (z.deps !== undefined) {
-      if (!Array.isArray(z.deps)) err(file, 'deps', 'expected a list of zone ids');
-      else for (const d of z.deps) if (!zoneIds.has(d)) err(file, 'deps', `unknown zone "${d}"`);
+      if (!Array.isArray(z.deps)) err(file, 'deps', 'expected a list of module ids');
+      else for (const d of z.deps) if (!moduleIds.has(d)) err(file, 'deps', `unknown module "${d}"`);
+    }
+    // The technical arcs: a module reads or writes a data source, and calls a third-party service. One arc for each pair.
+    for (const [key, want] of [['reads', 'data'], ['writes', 'data'], ['calls', 'service']] as const) {
+      const v = (z as unknown as Record<string, unknown>)[key];
+      if (v === undefined) continue;
+      if (!Array.isArray(v)) { err(file, key, 'expected a list of source ids from .map/sources/'); continue; }
+      const seen = new Set<string>();
+      for (const id of v) {
+        const kind = sourceKinds.get(id);
+        if (!kind) err(file, key, `unknown source "${String(id)}" (add it to .map/sources/)`);
+        else if (kind !== want && SOURCE_KINDS.includes(kind)) err(file, key, `"${id}" is a ${kind === 'data' ? 'data source' : 'service'}: a module ${want === 'data' ? 'reads and writes data sources' : 'calls services'}`);
+        if (seen.has(id)) warn(file, key, `"${id}" is listed twice: one arc for each pair`);
+        seen.add(id);
+      }
     }
     checkOwners(file, z.owners);
+  }
+
+  for (const { file, data: z } of map.zones ?? []) {
+    checkFields('zones', file, z);
+    if (!isText(z.title)) err(file, 'title', 'missing required field');
+    if (!isText(z.surface)) err(file, 'surface', 'missing: a zone is inside one surface');
+    else if (!surfaceIds.has(z.surface)) err(file, 'surface', `unknown surface "${z.surface}"`);
+    checkSte(file, 'what', z.what);
+  }
+
+  for (const { file, data: src } of map.sources ?? []) {
+    checkFields('sources', file, src);
+    if (!isText(src.title)) err(file, 'title', 'missing required field');
+    if (!SOURCE_KINDS.includes(src.kind)) err(file, 'kind', `expected one of: ${SOURCE_KINDS.join(', ')}`);
+    if (src.owner !== undefined && src.owner !== 'ours' && src.owner !== 'third-party') err(file, 'owner', 'expected ours or third-party');
+    if (src.requirement !== undefined && !(map.requirements ?? []).some(r => r?.id === src.requirement)) err(file, 'requirement', `unknown requirement "${String(src.requirement)}"`);
+    checkSte(file, 'what', src.what);
+  }
+
+  // The app map (docs/design/APP_MAP.md). Arcs name nodes, so collect every node id first: a node, and `<screen>.<state>`.
+  const appNodes = map.nodes ?? [];
+  const nodeKinds = new Map<string, string>();
+  for (const { file, data: n } of appNodes) {
+    if (!isText(n.id)) continue;
+    if (n.id.includes('.')) err(file, 'id', 'must not have a dot: a dot joins a screen and its state');
+    nodeKinds.set(n.id, n.kind);
+    if (Array.isArray(n.states)) for (const st of n.states) if (st && isText(st.id)) nodeKinds.set(`${n.id}.${st.id}`, 'state');
+  }
+  collectIds(appNodes);
+  const zonesById = new Map((map.zones ?? []).map(z => [z.data.id, z.data]));
+  /** A list of the arcs on a node or a state. `from` is a node kind: an arc from an action has no name, and only it has side effects. */
+  const checkArcs = (file: string, field: string, from: string, arcs: unknown) => {
+    if (arcs === undefined) return;
+    if (!Array.isArray(arcs)) return err(file, field, 'expected a list of arcs: { name, to, control }');
+    arcs.forEach((a: unknown, i: number) => {
+      const f = `${field}[${i}]`;
+      if (!a || typeof a !== 'object' || Array.isArray(a)) return err(file, f, 'expected { name, to, control }');
+      const arc = a as Record<string, unknown>;
+      for (const key of Object.keys(arc)) if (!FIELDS.arcs.includes(key)) warn(file, `${f}.${key}`, 'unknown field (quote text that has a comma)');
+      if (!isText(arc.to)) err(file, `${f}.to`, 'missing: the node that the arc lands on');
+      else if (!nodeKinds.has(arc.to as string)) err(file, `${f}.to`, `unknown node "${arc.to}" (a node id, or <screen>.<state>)`);
+      const fromPerson = from !== 'action' && from !== 'third-party';
+      if (arc.name !== undefined && !isText(arc.name)) err(file, `${f}.name`, 'expected the text of the control');
+      else if (fromPerson && !isText(arc.name)) err(file, `${f}.name`, 'missing: the text of the control that starts the arc');
+      if (arc.control !== undefined && !CONTROL_KINDS.includes(arc.control as never)) err(file, `${f}.control`, `expected one of: ${CONTROL_KINDS.join(', ')}`);
+      if (arc.weight !== undefined && !(typeof arc.weight === 'number' && arc.weight > 0)) err(file, `${f}.weight`, 'expected a number above 0');
+      if (arc.kind !== undefined && !ARC_KINDS.includes(arc.kind as never)) err(file, `${f}.kind`, `expected one of: ${ARC_KINDS.join(', ')}`);
+      else if (arc.kind === 'side-effect' && from !== 'action') err(file, `${f}.kind`, 'a side effect leaves from an action');
+      if (arc.inputs !== undefined && (!Array.isArray(arc.inputs) || !arc.inputs.every(isText))) err(file, `${f}.inputs`, 'expected a list of input names, with no values');
+      if (arc.menu !== undefined && typeof arc.menu !== 'boolean') err(file, `${f}.menu`, 'expected true or false');
+      if (arc.data !== undefined && (!arc.data || typeof arc.data !== 'object' || Array.isArray(arc.data))) err(file, `${f}.data`, 'expected a mapping');
+    });
+  };
+  for (const { file, data: n } of appNodes) {
+    checkFields('nodes', file, n);
+    const kind = n.kind;
+    if (!NODE_KINDS.includes(kind)) err(file, 'kind', `expected one of: ${NODE_KINDS.join(', ')}`);
+    if (!isText(n.title)) err(file, 'title', 'missing required field');
+    if (n.surface !== undefined && !surfaceIds.has(n.surface)) err(file, 'surface', `unknown surface "${String(n.surface)}"`);
+    else if (n.surface === undefined && (kind === 'screen' || kind === 'cli')) err(file, 'surface', 'missing: a screen or a CLI is in a surface');
+    if (n.zone !== undefined) {
+      const z = zonesById.get(n.zone);
+      if (!z) err(file, 'zone', `unknown zone "${String(n.zone)}" (add it to .map/zones/)`);
+      else if (z.surface !== n.surface) err(file, 'zone', `zone "${n.zone}" is in surface "${z.surface}", not in "${String(n.surface)}"`);
+    }
+    if (n.roles !== undefined) {
+      if (!Array.isArray(n.roles)) err(file, 'roles', 'expected a list of audience ids from appmap.yaml');
+      else for (const r of n.roles) if (!audienceIds.has(r)) err(file, 'roles', `unknown role "${String(r)}" (a role is an audience id from audiences in appmap.yaml)`);
+    }
+    if (n.error !== undefined && typeof n.error !== 'boolean') err(file, 'error', 'expected true or false');
+    checkPaths(file, 'entry', n.entry, false);
+    if (n.feature !== undefined && !featureIds.has(n.feature)) err(file, 'feature', `unknown feature "${String(n.feature)}"`);
+    if (n.modules !== undefined) {
+      if (!Array.isArray(n.modules)) err(file, 'modules', 'expected a list of module ids');
+      else for (const m of n.modules) if (!moduleIds.has(m)) err(file, 'modules', `unknown module "${m}"`);
+    }
+    if (n.picture !== undefined && (!isText(n.picture) || (files && !pathExists(files, n.picture)))) err(file, 'picture', `"${String(n.picture)}" does not exist`);
+    if (kind === 'third-party' && !isText(n.owner)) err(file, 'owner', 'missing: the company that owns the page');
+    if (n.owner !== undefined && kind !== 'third-party') warn(file, 'owner', 'only a third-party page has an owner');
+    if (n.channel !== undefined && (kind !== 'message' || !MESSAGE_CHANNELS.includes(n.channel))) err(file, 'channel', `a message has one of: ${MESSAGE_CHANNELS.join(', ')}`);
+    checkSte(file, 'what', n.what);
+
+    const d = n.door as unknown;
+    if (d !== undefined) {
+      if (!d || typeof d !== 'object' || Array.isArray(d)) err(file, 'door', 'expected { address, main, single_use, action } or { schedule }');
+      else {
+        const door = d as Record<string, unknown>;
+        for (const key of Object.keys(door)) if (!FIELDS.door.includes(key)) warn(file, `door.${key}`, 'unknown field');
+        const hasAddress = isText(door.address), hasSchedule = isText(door.schedule);
+        if (hasAddress === hasSchedule) err(file, 'door', 'a door has an address, or a schedule for a clock door, not both');
+        if (hasSchedule && kind !== 'action') err(file, 'door.schedule', 'a clock door opens an action that no person starts');
+        for (const key of ['main', 'single_use']) if (door[key] !== undefined && typeof door[key] !== 'boolean') err(file, `door.${key}`, 'expected true or false');
+        if (door.action !== undefined && nodeKinds.get(door.action as string) !== 'action') err(file, 'door.action', `"${String(door.action)}" is not an action. door.action names the action that checks the door before the place opens`);
+      }
+    }
+    checkArcs(file, 'arcs', kind, n.arcs);
+    if (n.states !== undefined) {
+      if (kind !== 'screen') err(file, 'states', 'only a screen has states');
+      if (!Array.isArray(n.states)) err(file, 'states', 'expected a list of { id, title }');
+      else {
+        if (n.states.length && n.error === true) err(file, 'error', 'a screen with states is not an error: its default state is good. Make the error a state');
+        const seen = new Set<string>();
+        n.states.forEach((st: unknown, i: number) => {
+          const f = `states[${i}]`;
+          if (!st || typeof st !== 'object' || Array.isArray(st)) return err(file, f, 'expected { id, title }');
+          const state = st as Record<string, unknown>;
+          if ('door' in state) err(file, `${f}.door`, 'a state has no door: it is reached only by walking');
+          for (const key of Object.keys(state)) if (!FIELDS.states.includes(key) && key !== 'door') warn(file, `${f}.${key}`, 'unknown field');
+          if (!isText(state.id) || !/^[a-z0-9][a-z0-9-]*$/.test(state.id as string)) err(file, `${f}.id`, 'id must be lowercase letters, digits and dashes');
+          else if (seen.has(state.id as string)) err(file, `${f}.id`, `duplicate state "${state.id}"`);
+          else seen.add(state.id as string);
+          if (!isText(state.title)) err(file, `${f}.title`, 'missing required field');
+          if (state.error !== undefined && typeof state.error !== 'boolean') err(file, `${f}.error`, 'expected true or false');
+          if (state.picture !== undefined && (!isText(state.picture) || (files && !pathExists(files, state.picture as string)))) err(file, `${f}.picture`, `"${String(state.picture)}" does not exist`);
+          checkArcs(file, `${f}.arcs`, 'state', state.arcs);
+        });
+      }
+    }
+  }
+  if (config.start !== undefined) {
+    const n = appNodes.find(x => x.data.id === config.start)?.data;
+    if (!n) err('appmap.yaml', 'start', `unknown node "${String(config.start)}"`);
+    else if (n.door?.main !== true) err('appmap.yaml', 'start', `"${config.start}" has no main door: the map opens at a main door`);
   }
 
   const featuresById = new Map(map.features.map(f => [f.data.id, f.data]));
@@ -216,16 +366,27 @@ export function validate(map: AppMap, options: ValidateOptions = {}): Validation
     if (!isText(flow.what)) err(file, 'what', 'missing required field');
     if (flow.deprecated !== undefined && typeof flow.deprecated !== 'boolean') err(file, 'deprecated', 'expected true or false');
     if (!Array.isArray(flow.steps) || flow.steps.length === 0) {
-      err(file, 'steps', 'missing: list the features of the flow, in order');
+      err(file, 'steps', 'missing: list the nodes of the flow, in order');
     } else {
       const seen = new Set<string>();
       flow.steps.forEach((step: unknown, i: number) => {
         const field = `steps[${i}]`;
-        if (!step || typeof step !== 'object' || Array.isArray(step)) return err(file, field, 'expected { feature: <id> }');
+        if (!step || typeof step !== 'object' || Array.isArray(step)) return err(file, field, 'expected { node: <id> }');
         const s = step as Record<string, unknown>;
-        for (const key of Object.keys(s)) if (key !== 'feature' && key !== 'optional') warn(file, `${field}.${key}`, 'unknown field');
+        for (const key of Object.keys(s)) if (key !== 'node' && key !== 'feature' && key !== 'optional') warn(file, `${field}.${key}`, 'unknown field');
         if (s.optional !== undefined && typeof s.optional !== 'boolean') err(file, `${field}.optional`, 'expected true or false');
-        if (!isText(s.feature)) return err(file, `${field}.feature`, 'missing required field');
+        if (isText(s.node)) {
+          const id = s.node as string;
+          if (!nodeKinds.has(id)) err(file, `${field}.node`, `unknown node "${id}" (a node id, or <screen>.<state>)`);
+          const feature = featuresById.get(appNodes.find(n => n.data.id === id.split('.')[0])?.data.feature ?? '');
+          if (feature?.deprecated && flow.deprecated !== true) warn(file, `${field}.node`, `the feature of node "${id}" is deprecated: remove the step`);
+          if (seen.has(id)) warn(file, `${field}.node`, `node "${id}" is already a step of this flow`);
+          seen.add(id);
+          return;
+        }
+        if (!isText(s.feature)) return err(file, `${field}.node`, 'missing: a step names a node of the app map (D-42)');
+        // v4 flows list features. In v5 a step names a node (D-42); the loader still reads a v4 flow, for history.
+        if (config.schema_version !== PREVIOUS_SCHEMA_VERSION) err(file, `${field}.feature`, 'a step names a node of the app map (D-42): replace the feature with the node of the step');
         const id = s.feature as string;
         const feature = featuresById.get(id);
         if (!feature) err(file, `${field}.feature`, `unknown feature "${id}"`);
@@ -376,10 +537,10 @@ export function validate(map: AppMap, options: ValidateOptions = {}): Validation
     checkPerson('control.yaml', 'developer', control.developer);
     checkPerson('control.yaml', 'stakeholder', control.stakeholder, false);
   }
-  /** Owners of an existing `surface:x`, `feature:x` or `zone:x`. */
+  /** Owners of an existing `surface:x`, `feature:x` or `module:x`. */
   const ownersOf = (subject: string): unknown => {
     const [kind, id] = subject.split(':', 2);
-    const items = kind === 'surface' ? map.surfaces : kind === 'feature' ? map.features : map.zones;
+    const items = kind === 'surface' ? map.surfaces : kind === 'feature' ? map.features : map.modules;
     return items.find(i => i.data.id === id)?.data.owners;
   };
   const marked = new Set<string>();

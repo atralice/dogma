@@ -1,0 +1,11 @@
+id: projects
+kind: screen
+surface: web
+title: Projects
+door:
+  address: /projects
+  main: true
+arcs:
+  - {name: New project, to: new-project, control: cta}
+  - {name: Settings, to: settings, control: plain, menu: true}
+  - {name: Help, to: help, control: plain, menu: true}

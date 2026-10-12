@@ -1,0 +1,7 @@
+id: github-new-issue
+kind: third-party
+title: New issue on GitHub
+what: "The issue form, filled in from a link. The person submits it with their own account."
+owner: GitHub
+arcs:
+  - { name: Submit new issue, to: github-issue, control: cta }

@@ -10,13 +10,13 @@ import { hookDecision, repoHasHook } from '../cli-adapter.js';
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const cliPath = join(__dirname, '..', '..', 'dist', 'index.js');
 
-/** A repo with one critical zone, and `.claude/settings.json` when `settings` is given. */
+/** A repo with one critical module, and `.claude/settings.json` when `settings` is given. */
 function repo(settings?: unknown, name = 'settings.json'): string {
   const root = mkdtempSync(join(tmpdir(), 'appmap-hook-'));
   const files: Record<string, string> = {
-    '.map/appmap.yaml': 'schema_version: 4\nname: bloc\npeople:\n  - { id: antonio, name: Antonio }\n  - { id: agos, name: Agos }\n',
-    '.map/control.yaml': 'developer: antonio\nstakeholder: agos\ncritical:\n  - { subject: zone:billing, decides: stakeholder, by: agos, at: 2026-10-01 }\n',
-    '.map/zones/billing.yaml': 'id: billing\ntitle: Billing\npaths: [src/billing/**]\n',
+    '.map/appmap.yaml': 'schema_version: 5\nname: bloc\npeople:\n  - { id: antonio, name: Antonio }\n  - { id: agos, name: Agos }\n',
+    '.map/control.yaml': 'developer: antonio\nstakeholder: agos\ncritical:\n  - { subject: module:billing, decides: stakeholder, by: agos, at: 2026-10-01 }\n',
+    '.map/modules/billing.yaml': 'id: billing\ntitle: Billing\npaths: [src/billing/**]\n',
     'src/billing/charge.ts': '',
     ...(settings !== undefined && { [`.claude/${name}`]: JSON.stringify(settings) }),
   };

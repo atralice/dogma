@@ -15,7 +15,7 @@ import {
 const subjects = [
   { value: 'feature:map-pack', label: 'Map Pack' },
   { value: 'feature:map-validate', label: 'Map Validate' },
-  { value: 'zone:docs', label: 'docs' },
+  { value: 'module:docs', label: 'docs' },
 ];
 const commands = [{ value: 'cmd:pack', label: 'map pack feature:map-pack' }];
 
@@ -71,7 +71,7 @@ describe('CommandPalette', () => {
     const onSelect = vi.fn();
     render(<Harness onSelect={onSelect} />);
     await userEvent.click(screen.getByText('docs'));
-    expect(onSelect).toHaveBeenCalledWith('zone:docs');
+    expect(onSelect).toHaveBeenCalledWith('module:docs');
   });
 
   it('resets the active item when the query changes, and closes on Escape', async () => {
@@ -96,7 +96,7 @@ describe('CommandPalette', () => {
   it('matches every term against the given text', () => {
     expect(matches('Map Pack feature:map-pack', 'map-pack')).toBe(true);
     expect(matches('Map Pack', 'pack map')).toBe(true);
-    expect(matches('Map Pack', 'zone')).toBe(false);
+    expect(matches('Map Pack', 'module')).toBe(false);
   });
 
   it('fails loudly when a part is used outside the palette', () => {

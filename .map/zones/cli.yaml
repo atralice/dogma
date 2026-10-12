@@ -1,4 +1,0 @@
-id: cli
-title: CLI package
-paths: [cli/src/**, cli/bin/**, cli/scripts/**]
-deps: [core]

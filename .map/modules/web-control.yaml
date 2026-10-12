@@ -1,0 +1,5 @@
+id: web-control
+title: Web control
+paths: ["web/src/app/r/*/*/control/**", web/src/lib/control-actions.ts, web/src/lib/control-requests.ts, web/src/lib/companion.ts, web/src/lib/check-actions.ts, web/src/lib/names-actions.ts, web/src/lib/env-drift.ts]
+deps: [core, ui, web-db, web-github]
+calls: [github-api]

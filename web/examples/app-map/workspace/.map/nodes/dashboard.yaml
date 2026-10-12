@@ -1,0 +1,44 @@
+id: dashboard
+kind: screen
+title: Dashboard
+surface: web
+door:
+  address: /app
+arcs:
+  - name: Recent project
+    to: project-overview
+    control: row
+  - name: My task
+    to: task
+    control: row
+  - name: New project
+    to: new-project
+    control: button
+  - name: Projects
+    to: projects
+    control: plain
+    menu: true
+  - name: Inbox
+    to: inbox
+    control: plain
+    menu: true
+  - name: Reports
+    to: reports
+    control: plain
+    menu: true
+  - name: Settings
+    to: profile
+    control: plain
+    menu: true
+  - name: Help
+    to: help
+    control: plain
+    menu: true
+  - name: What's new
+    to: changelog
+    control: plain
+    menu: true
+  - name: Log out
+    to: log-in
+    control: plain
+    menu: true

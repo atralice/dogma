@@ -1,0 +1,9 @@
+id: sign-up
+title: Sign up
+what: A person signs up from the website, confirms the email and gets to the dashboard.
+steps:
+  - node: landing
+  - node: sign-up
+  - node: sign-up.check-email
+  - node: confirm-email
+  - node: dashboard

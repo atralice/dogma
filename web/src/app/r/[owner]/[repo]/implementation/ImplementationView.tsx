@@ -2,28 +2,29 @@
 
 import Link from 'next/link';
 import { Panel, PanelHeader, DataTable, Text, InlineCode, type Column } from '@appmap/ui';
-import type { Zone } from '@appmap/core';
+import type { Module } from '@appmap/core';
 
 interface ImplementationViewProps {
   owner: string;
   repo: string;
-  zones: Zone[];
+  modules: Module[];
 }
 
-export default function ImplementationView({ owner, repo, zones }: ImplementationViewProps) {
+/** Every module of the map, with its paths. */
+export function ModulesPanel({ owner, repo, modules }: ImplementationViewProps) {
   const basePath = `/r/${owner}/${repo}`;
 
-  const columns: Column<Zone>[] = [
+  const columns: Column<Module>[] = [
     { 
-      key: 'zone', 
-      header: 'Zone', 
-      render: (z: Zone) => (
+      key: 'module', 
+      header: 'Module', 
+      render: (z: Module) => (
         <div>
-          <Link href={`${basePath}/z/${z.id}`} style={{ textDecoration: 'none', color: 'inherit', fontWeight: 600 }}>
+          <Link href={`${basePath}/m/${z.id}`} style={{ textDecoration: 'none', color: 'inherit', fontWeight: 600 }}>
             {z.title}
           </Link>
           <div style={{ marginTop: '4px' }}>
-            <InlineCode>{`zone:${z.id}`}</InlineCode>
+            <InlineCode>{`module:${z.id}`}</InlineCode>
           </div>
         </div>
       ),
@@ -31,7 +32,7 @@ export default function ImplementationView({ owner, repo, zones }: Implementatio
     {
       key: 'paths',
       header: 'Paths',
-      render: (z: Zone) => (
+      render: (z: Module) => (
         <span style={{ display: 'inline-flex', flexWrap: 'wrap', gap: '4px' }}>
           {z.paths?.slice(0, 3).map((path: string) => (
             <InlineCode key={path}>{path}</InlineCode>
@@ -45,19 +46,14 @@ export default function ImplementationView({ owner, repo, zones }: Implementatio
   ];
 
   return (
-    <main style={{ maxWidth: '1200px', margin: '0 auto', padding: '32px 24px' }}>
-      <Text as="h1" variant="title" style={{ marginBottom: '24px' }}>
-        Implementation
-      </Text>
-      <Panel>
-        <PanelHeader title="Zones" meta={zones.length} />
-        <DataTable
-          caption="Zones"
-          columns={columns}
-          rows={zones}
-          getRowKey={(z) => z.id}
-        />
-      </Panel>
-    </main>
+    <Panel>
+      <PanelHeader title="Modules" meta={modules.length} />
+      <DataTable
+        caption="Modules"
+        columns={columns}
+        rows={modules}
+        getRowKey={(z) => z.id}
+      />
+    </Panel>
   );
 }

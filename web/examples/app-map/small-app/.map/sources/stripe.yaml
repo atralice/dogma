@@ -1,0 +1,4 @@
+id: stripe
+kind: service
+title: Stripe
+what: takes the payment

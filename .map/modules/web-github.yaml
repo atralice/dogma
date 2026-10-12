@@ -1,0 +1,5 @@
+id: web-github
+title: Web GitHub reader
+paths: [web/src/lib/github.ts, web/src/lib/github-app.ts, web/src/lib/github-fs.ts, web/src/lib/map-service.ts, web/src/lib/repo-view.ts, web/src/lib/branches.ts, web/src/lib/branch-view.ts, web/src/lib/map-history.ts, web/src/lib/open-pulls.ts, web/src/lib/open-pulls-service.ts, web/src/lib/ttl-cache.ts, web/src/lib/map-status.ts, web/src/lib/follow-ups.ts]
+deps: [core]
+calls: [github-api]

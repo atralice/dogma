@@ -10,5 +10,5 @@ entry:
   - 'web/src/app/r/[owner]/[repo]/tickets'
   - 'web/src/lib/event-actions.ts'
   - 'web/src/lib/db/appmap-events.ts'
-zones: [web]
+modules: [web-db, web-tickets]
 owners: [antonio]
