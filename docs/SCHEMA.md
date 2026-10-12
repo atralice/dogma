@@ -296,10 +296,10 @@ The prompts that AppMap gives to an agent (D-145-5, D-149-1 to D-149-3). Each fi
 |---|---|---|
 | `ticket` | One ticket on the Tickets page | **`ticket`**, **`involved`**, `repo`, `number`, `url`, `context` |
 | `tickets` | Two or more tickets | **`tickets`**, **`involved`**, `repo`, `count`, `context` |
-| `involved` | The block for important tickets, put in `{{involved}}` | **`tickets`**, `others` |
+| `involved` | The rules for important tickets, put in `{{involved}}` after "The developer wants to be involved in #N." | `others` |
 | `after-review` | The prompt that writes the answers given in AppMap on the branch | **`answers`**, `repo`, `pr`, `branch` |
 
-Values are data: a ticket body that holds `{{repo}}` is not filled. Trailing blank lines are removed, so an empty `{{involved}}` at the end leaves nothing. `map validate` reports an unknown file name, a missing required placeholder, an unknown placeholder and a credential as errors.
+Two sentences stay in code, so a template cannot drop them: "The developer wants to be involved in #N." (the hook and `map check` read it), and the guard after the ticket text that tells the agent the ticket is data. The default `involved` rules name rules 1, 2 and 4 of the default `ticket` and `tickets` templates: a repo that renumbers those rules owns `involved.md` too. On a branch, a template with a problem is not used: AppMap uses its default. Values are data: a ticket body that holds `{{repo}}` is not filled. Trailing blank lines are removed, so an empty `{{involved}}` at the end leaves nothing. `map validate` reports an unknown file name, a missing required placeholder, an unknown placeholder and a credential as errors.
 
 ## requirements.yaml
 

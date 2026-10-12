@@ -66,6 +66,7 @@ export async function loadMap(fs: VirtualFS, basePath: string = ''): Promise<App
     loadObjectFile<RequirementList>(fs, at('requirements.yaml'), 'requirements.yaml'),
     loadPrompts(fs, at('prompts')),
   ]);
+  errors.push(...prompts.errors);
   for (const r of [surfaces, features, modules, flows, decisions, nodes, sources, zones]) {
     errors.push(...r.errors);
     raw.push(...r.items);
@@ -93,7 +94,7 @@ export async function loadMap(fs: VirtualFS, basePath: string = ''): Promise<App
     control: control.value,
     tools: tools.value,
     requirements: Array.isArray(requirements.value.requirements) ? requirements.value.requirements : [],
-    prompts,
+    prompts: prompts.value,
     raw,
     errors
   };
@@ -102,10 +103,13 @@ export async function loadMap(fs: VirtualFS, basePath: string = ''): Promise<App
 type Loaded<T> = { items: T[]; errors: LoadError[] };
 
 /** The prompt templates of the repo (D-145-5): `.map/prompts/<name>.md`, by name. Missing: none, so AppMap's defaults. */
-async function loadPrompts(fs: VirtualFS, dir: string): Promise<Record<string, string>> {
+async function loadPrompts(fs: VirtualFS, dir: string): Promise<{ value: Record<string, string>; errors: LoadError[] }> {
   const files = (await fs.readDir(dir)).filter(f => f.endsWith('.md')).sort();
-  const texts = await Promise.all(files.map(f => fs.readFile(`${dir}/${f}`)));
-  return Object.fromEntries(files.flatMap((f, i) => (texts[i] === null ? [] : [[f.slice(0, -3), texts[i]!]])));
+  const errors: LoadError[] = [];
+  const texts = await Promise.all(
+    files.map(f => fs.readFile(`${dir}/${f}`).catch(error => (errors.push({ file: `prompts/${f}`, error: message(error), fatal: false }), null))),
+  );
+  return { value: Object.fromEntries(files.flatMap((f, i) => (texts[i] === null ? [] : [[f.slice(0, -3), texts[i]!]]))), errors };
 }
 
 async function loadYamlDir<T extends object>(fs: VirtualFS, dir: string, subdir: string, key: 'id' | 'uid' = 'id'): Promise<Loaded<LoadedFile<T>>> {

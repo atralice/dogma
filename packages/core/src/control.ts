@@ -1,6 +1,7 @@
 import type { AlwaysAskItem, AppMap, AppNode, CriticalMark, Decider, Feature, Flow, Label, Person, Surface, Module } from './types.js';
 import { entryHas, moduleHas } from './paths.js';
 import { flowFeatures, flowsOf } from './flows.js';
+import { IMPORTANT_TICKET_TEXT } from './prompts.js';
 
 /** Always on. The stakeholder can add items but can't remove these. */
 export const DEFAULT_ALWAYS_ASK: readonly AlwaysAskItem[] = [
@@ -97,7 +98,6 @@ export function controlFor(map: AppMap, subject: string): EffectiveControl {
 export type Verdict = 'go' | 'ask' | 'refuse';
 
 /** The work prompt of an important ticket says this, then the ticket ("#43"). The Tickets page writes it. */
-export const IMPORTANT_TICKET_TEXT = 'The developer wants to be involved in';
 
 /** How an agent records a call that a person owns: a decision with `proposed` and no `answer`. */
 export const PROPOSAL_STEPS =

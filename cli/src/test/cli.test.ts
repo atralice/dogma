@@ -5,7 +5,7 @@ import { tmpdir } from 'os';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import { execFileSync, spawnSync } from 'child_process';
-import { agentsBlock, DEFAULT_PROMPTS, checkAllPrompt, checkPrompt, requirementGroups, setupPrompt, compareDecisionIds, formatDecisions, parseDecisionId, gateLines, ASK_STEPS, IMPORTANT_TICKET_TEXT, PROPOSAL_STEPS, decisionLine as formatDecisionLine, formatCheck, formatIndex, formatPack, upsertAgentsBlock, AGENTS_END, AGENTS_START, PROOF_END, PROOF_START, SUMMARY_START, SUMMARY_END, USAGE_START, USAGE_END } from '@appmap/core';
+import { agentsBlock, DEFAULT_PROMPTS, fillPrompt, loadMap, promptsOf, checkAllPrompt, checkPrompt, requirementGroups, setupPrompt, compareDecisionIds, formatDecisions, parseDecisionId, gateLines, ASK_STEPS, IMPORTANT_TICKET_TEXT, PROPOSAL_STEPS, decisionLine as formatDecisionLine, formatCheck, formatIndex, formatPack, upsertAgentsBlock, AGENTS_END, AGENTS_START, PROOF_END, PROOF_START, SUMMARY_START, SUMMARY_END, USAGE_START, USAGE_END } from '@appmap/core';
 import type { FeaturePack, Pack } from '@appmap/core';
 import { validate, pack, check, proof, writeAgentsBlock, hookDecision, decisions, doctor, decisionPrompt, load, prompts } from '../cli-adapter.js';
 import { VERSION } from '../version.js';
@@ -1016,7 +1016,7 @@ test('prompts - templates: names, placeholders and credentials are checked; --wr
     'prompts/ticket.md [{{involved}}]: missing: AppMap puts data the agent needs here',
     'prompts/ticket.md [{{nope}}]: unknown placeholder, expected one of: ticket, involved, repo, number, url, context',
   ]);
-  assert.ok(has(await errors({ '.map/prompts/involved.md': '{{tickets}} ghp_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' }), 'prompts/involved.md [text]: looks like'));
+  assert.ok(has(await errors({ '.map/prompts/involved.md': '{{others}} ghp_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' }), 'prompts/involved.md [text]: looks like'));
 
   const root = variant({ '.map/prompts/ticket.md': 'Mine {{ticket}} {{involved}}\n' });
   assert.deepEqual((await prompts(root, false)).map(p => [p.name, p.own]), [['ticket', true], ['tickets', false], ['involved', false], ['after-review', false]]);
@@ -1025,6 +1025,20 @@ test('prompts - templates: names, placeholders and credentials are checked; --wr
   assert.equal(readFileSync(join(root, '.map/prompts/tickets.md'), 'utf-8'), DEFAULT_PROMPTS.tickets);
   assert.deepEqual(await errors({}), []);
   assert.ok((await validate(root)).errors.every(e => !e.startsWith('prompts/')), 'the written defaults pass');
+});
+
+test('prompts - a broken template is not used, a failed read is a load error, and values are only own keys', async () => {
+  assert.equal(promptsOf({ prompts: { ticket: 'no placeholders' } }).ticket, DEFAULT_PROMPTS.ticket, 'a template with a problem falls back to the default');
+  assert.equal(promptsOf({ prompts: { ticket: 'Mine {{ticket}} {{involved}}' } }).ticket, 'Mine {{ticket}} {{involved}}');
+  assert.equal(fillPrompt('{{constructor}} {{repo}}', { repo: 'o/r' }), '{{constructor}} o/r');
+  const fs = {
+    readFile: async (p: string) => { if (p.endsWith('ticket.md')) throw new Error('GitHub 502'); return p.endsWith('appmap.yaml') ? 'schema_version: 5\nname: x\n' : null; },
+    exists: async () => true,
+    readDir: async (p: string) => (p.endsWith('prompts') ? ['ticket.md'] : []),
+  };
+  const map = await loadMap(fs, '.map');
+  assert.deepEqual(map.errors, [{ file: 'prompts/ticket.md', error: 'GitHub 502', fatal: false }]);
+  assert.deepEqual(map.prompts, {});
 });
 
 test('agents - the block is appended once, replaced in place, and text around it is kept', async () => {

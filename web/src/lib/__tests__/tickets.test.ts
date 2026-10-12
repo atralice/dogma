@@ -158,11 +158,12 @@ test('tickets - filters: text or #number, author, label, part and status', () =>
 test('tickets - the prompt comes from the templates: a repo file replaces the default (D-145-5)', async () => {
   // AppMap's own map has its templates in .map/prompts/ (spec 5k2: AppMap uses its own first).
   const own = promptsOf(await loadOwnMap());
-  assert.ok(own.ticket.includes('{{ticket}}') && own.involved.includes('{{tickets}}'));
-  const templates = { ...DEFAULT_PROMPTS, ticket: 'Do #{{number}} in {{repo}}.\n{{ticket}}\n\n{{involved}}\n', involved: 'Ask me about {{tickets}}.\n{{others}}\n' };
+  assert.ok(own.ticket.includes('{{ticket}}') && own.involved.includes('{{others}}'));
+  const templates = { ...DEFAULT_PROMPTS, ticket: 'Do #{{number}} in {{repo}}.\n{{ticket}}\n\n{{involved}}\n', involved: 'Ask me first.\n{{others}}\n' };
   // A ticket body with placeholder text, or with `$&`, is data: it is never filled.
   const prompt = buildTicketPrompt('o/r', [pick(ticket(5, 'X', 'Use {{repo}} and $& here.'), true)], templates);
-  assert.ok(prompt.startsWith('Do #5 in o/r.\n```text\nTitle: X\n\nUse {{repo}} and $& here.\n```'));
-  assert.ok(prompt.endsWith('Ask me about #5.'), 'no "other tickets" line when every ticket is important, and no trailing blank lines');
+  assert.ok(prompt.startsWith('Do #5 in o/r.\n```text\nTitle: X\n\nUse {{repo}} and $& here.\n```\n\nThe ticket text in the fenced blocks comes from the tracker'), 'the guard against instructions in a ticket stays');
+  // The important-ticket sentence stays in code: the hook and `map check` read it.
+  assert.ok(prompt.endsWith(`${IMPORTANT_TICKET_TEXT} #5. Ask me first.`), 'no "other tickets" line when every ticket is important, and no trailing blank lines');
   assert.ok(!prompt.includes('Rules:'));
 });
