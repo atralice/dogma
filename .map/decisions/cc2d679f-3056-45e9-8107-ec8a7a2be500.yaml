@@ -12,6 +12,11 @@ question:
     labels: A tracker label for each map part, such as part:feature:sign-in. The body keeps only the goal.
 scope: feature:ticket-prompt
 raised_in: https://github.com/atralice/appmap/issues/151
+answer:
+  value: sections
+  by: antonio
+  at: "2026-10-12"
+  recorded_by: claude
 proposed:
   value: sections
   by: claude
