@@ -62,6 +62,13 @@ test('dashboard - who approved: the stakeholder by her answers, else the reviewe
   assert.deepEqual(pr12.stakeholder, { name: 'Antonio Tralice', at: '2026-10-08' });
   assert.equal(pr11.stakeholder, undefined);
   assert.equal(pr11.mergedBy, 'Antonio Tralice', 'a GitHub login reads as the person in the map');
+  // PR 11 closes no ticket: nothing is flagged as not in the ticket (#141).
+  assert.deepEqual(pr11.unasked, []);
+  // PR 13 closes a ticket about the ticket prompt and also changes core: core is not in the ticket (#141).
+  const pr13: ChangeRef = { ...changes[1], ref: '13', subjects: ['feature:ticket-prompt', 'module:web-tickets', 'module:core'] };
+  const t13 = parseChangeTexts([pr13], { c0: { title: 'Prompt fix', body: '', closingIssuesReferences: { nodes: [{ title: 'Ticket prompt: shorter rules', body: '' }] } } });
+  const [item13] = buildWhatChanged(map, [pr13], t13, 'atralice/appmap', new Date('2026-10-04T00:00:00Z'), true).groups[0].items;
+  assert.deepEqual(item13.unasked, ['Core library']);
   // An answer given after the merge, or before the pull request opened, is not its approval.
   const late = buildWhatChanged(map, [{ ...changes[1], at: '2026-10-07T12:00:00Z' }], texts, 'atralice/appmap', new Date('2026-10-04T00:00:00Z'), true);
   assert.equal(late.groups[0].items[0].stakeholder, undefined);
@@ -70,7 +77,7 @@ test('dashboard - who approved: the stakeholder by her answers, else the reviewe
 test('dashboard - one GraphQL query reads every change text', () => {
   const q = changeTextQuery(changes);
   assert.match(q, /c0: object\(oid: "abc1234def"\) \{ \.\.\. on Commit \{ messageHeadline message \} \}/);
-  assert.match(q, /c1: pullRequest\(number: 12\) \{ title body createdAt mergedBy \{ login \} files\(first: 100\) \{ nodes \{ path \} \} \}/);
+  assert.match(q, /c1: pullRequest\(number: 12\) \{ title body createdAt mergedBy \{ login \} files\(first: 100\) \{ nodes \{ path \} \} closingIssuesReferences\(first: 5\) \{ nodes \{ title body \} \} \}/);
   // A sha is hex only: nothing else reaches the query.
   assert.match(changeTextQuery([{ ...changes[0], ref: 'ab") { x }' }]), /oid: "ab"/);
 });

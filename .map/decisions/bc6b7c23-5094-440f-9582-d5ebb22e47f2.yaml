@@ -1,0 +1,40 @@
+uid: bc6b7c23-5094-440f-9582-d5ebb22e47f2
+id: D-141-1
+title: What a ticket expects when it names no part
+question:
+  type: choice
+  instructions: >-
+    AppMap flags the modules that a pull request touches and its ticket does not name (#141). The expected parts come
+    from the Map parts of the ticket, or AppMap guesses them from its text. What does AppMap do when it finds none?
+  criteria:
+    no-flag: No expectation, so no flag. The change shows as usual.
+    flag-all: Each module that the change touches is not in the ticket.
+    ask-groom: Show "groom this ticket" on the change instead of a flag.
+scope: feature:developer-dashboard
+raised_in: https://github.com/atralice/appmap/issues/141
+proposed:
+  value: no-flag
+  by: claude
+  at: "2026-10-12"
+  why: >-
+    A ticket with no part says nothing about where the work goes, so a flag on each module is noise. Grooming fills
+    the Map parts when a person wants the check.
+options:
+  no-flag:
+    gain: No false flags on tickets that are short or vague.
+    cost: A vague ticket gets no check.
+    when: Pick it when many tickets are short.
+    example: The ticket "Fix the typo" closes with a change to core, and What changed shows no flag.
+    reverse: { cost: easy, why: "Change one condition." }
+  flag-all:
+    gain: A vague ticket gets the strictest check.
+    cost: Each module of each vague change shows as a flag.
+    when: Pick it when each ticket must name its parts.
+    example: The ticket "Fix the typo" shows "not in the ticket" for docs and core.
+    reverse: { cost: easy, why: "Change one condition." }
+  ask-groom:
+    gain: It tells the developer how to get the check.
+    cost: A new mark that is not about the change itself.
+    when: Pick it when the team grooms most tickets.
+    example: The change shows "ticket not groomed".
+    reverse: { cost: easy, why: "Remove the mark." }

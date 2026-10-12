@@ -89,6 +89,8 @@ export function proofTemplate(map: AppMap, targets: readonly string[], commit?: 
     `**Preview:** ${fill(plan.preview, '<link to the change running>')}`,
     `**Screenshots:** ${fill(plan.screenshots, '<before and after, attached below; or "none: no visible change">')}`,
     contradictionLine(map),
+    // A change nobody asked for (#141): the modules of the change that its ticket does not name. A warning, not a block.
+    '**Not in the ticket:** <the modules this change touches that its ticket does not name (`map check` the changed files), or "none", or "no ticket">',
     '**Not verified:** <anything you could not check, or "nothing">',
     '',
     `Proof for commit ${commit ?? '<sha>'}. Approve with \`gh pr review --approve --body "Approved from proof at <sha>"\`.`,

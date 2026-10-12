@@ -1,5 +1,7 @@
 import { SUMMARY_END, SUMMARY_START, personByGithub, personName, subjectTitle, type AppMap } from '@appmap/core';
 import type { ChangeRef } from './db/sync';
+import { ticketParts } from './ticket-context';
+import { unaskedModules } from './unasked';
 import type { BranchDecisions } from './branch-inbox';
 import type { DecisionView } from './glance';
 import type { WaitingItem } from './waiting';
@@ -30,6 +32,8 @@ export interface ChangeText {
   createdAt?: string;
   mergedBy?: string | null;
   decisions?: string[];
+  /** The tickets that the pull request closes ("Closes #N"). */
+  tickets?: Array<{ title: string; body: string }>;
 }
 
 export interface ChangeItem {
@@ -50,6 +54,8 @@ export interface ChangeItem {
   stakeholder?: { name: string; at: string };
   /** Who merged the pull request, when no one else approved it. */
   mergedBy?: string;
+  /** Modules that the change touched and its tickets do not name (#141). Empty: none, or no ticket names a part. */
+  unasked: string[];
   /** The parts that the change touched, by title. */
   parts: string[];
 }
@@ -104,6 +110,7 @@ export function buildWhatChanged(map: AppMap, changes: readonly ChangeRef[], tex
       approvedBy: (c.approvers ?? []).map((login) => personByGithub(map, login)?.name ?? login),
       ...(text?.mergedBy && { mergedBy: personByGithub(map, text.mergedBy)?.name ?? text.mergedBy }),
       ...(stakeholderAnswer(map, text?.decisions ?? [], text?.createdAt, c.at) ?? {}),
+      unasked: unaskedModules(map, [...new Set((text?.tickets ?? []).flatMap((t) => ticketParts(map, t)))], c.subjects),
       parts: [],
     };
     const features = c.subjects.filter((s) => s.startsWith('feature:') && map.features.some((f) => `feature:${f.data.id}` === s));
@@ -178,7 +185,7 @@ export function buildNeedsYou(
 /** One GraphQL query for the text of each change: titles and descriptions of pull requests, messages of commits. */
 export function changeTextQuery(changes: readonly ChangeRef[]): string {
   const fields = changes.map((c, i) =>
-    c.kind === 'pr' ? `c${i}: pullRequest(number: ${Number(c.ref)}) { title body createdAt mergedBy { login } files(first: 100) { nodes { path } } }` : `c${i}: object(oid: "${c.ref.replace(/[^0-9a-f]/gi, '')}") { ... on Commit { messageHeadline message } }`,
+    c.kind === 'pr' ? `c${i}: pullRequest(number: ${Number(c.ref)}) { title body createdAt mergedBy { login } files(first: 100) { nodes { path } } closingIssuesReferences(first: 5) { nodes { title body } } }` : `c${i}: object(oid: "${c.ref.replace(/[^0-9a-f]/gi, '')}") { ... on Commit { messageHeadline message } }`,
   );
   return `query($owner: String!, $repo: String!) { repository(owner: $owner, name: $repo) { ${fields.join(' ')} } }`;
 }
@@ -195,6 +202,7 @@ export function parseChangeTexts(changes: readonly ChangeRef[], repository: Reco
             title: node.title,
             body: node.body,
             createdAt: node.createdAt,
+            tickets: (node.closingIssuesReferences?.nodes ?? []).map((t: { title: string; body: string | null }) => ({ title: t.title, body: t.body ?? '' })),
             mergedBy: node.mergedBy?.login ?? null,
             // GitHub gives at most 100 files in one page: a decision file after them is not seen.
             decisions: (node.files?.nodes ?? []).flatMap((f: { path: string }) => f.path.match(/^\.map\/decisions\/([0-9a-f-]{36})\.ya?ml$/)?.[1] ?? []),
