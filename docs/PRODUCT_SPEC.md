@@ -1,6 +1,6 @@
 # AppMap Product Specification
 
-**Status:** Approved by Antonio on October 4, 2026. Updated October 5, 2026: dogfood on AppMap (section 4).  
+**Status:** Sections 1 to 3 approved by Antonio on October 12, 2026 (D-46). Sections 4 to 14 are the specification of October 4 to 8. Where they conflict with sections 1 to 3, sections 1 to 3 win. They are cut down as the prune lands.  
 **Author:** Product  
 
 Examples are from AppMap or made up. None come from a client.
@@ -9,53 +9,96 @@ Examples are from AppMap or made up. None come from a client.
 
 ## 1. What AppMap is
 
-**AppMap is what you give a developer to turn them into a one-man software factory.** It guides the agents working on a project so one developer can move very fast. The people who own the app stay in control of what matters, without reading code and without needing an agent of their own.
+**AppMap is rails for agents, generated from the code, and one window where a person who reads no code sees what the app is, what changed, what needs them, and what it costs and how fast it goes.** Agents do the work and the analysis. The tracker owns the future.
 
-This is Antonio's framing, and it's the spine of the spec. It matches the site's line: "One engineer. A fleet of agents. Your software factory."
+Antonio's framing (2026-10-12): "like Ruby on Rails, but agents on rails". Agents build so fast that it is hard to keep track of what you are building, and easy to derail. The rails make agents faster on the code (to benchmark: the same ticket, a fresh agent, with and without `.map/`), and they keep a person in control without reading it.
 
-It rests on three pillars (Antonio's) and four pieces that make them work (product's proposal):
+Three jobs:
 
-| # | Piece | One line |
-|---|---|---|
-| 1 | **Onboarding** | The code is the documentation. The map only adds parts and zones as search heuristics. Onboarding also sets the first round of control. |
-| 2 | **Tooling** | Agents and the developer can connect to databases, test environments, deploys, reviews and screenshots. The developer controls all of it from the app. |
-| 3 | **Control** | Stakeholders delegate decisions or take them themselves, and they mark which parts or zones are critical. |
-| 4 | **Proof loop** | Every change carries evidence: tests, a preview, screenshots and a short summary. A human can approve without reading code. This is what tooling is for. |
-| 5 | **Stakeholder inbox** | One place showing what needs the stakeholder and what changed. |
-| 6 | **Decision capture during work** | Questions that come up mid-task become recorded decisions. |
-| 7 | **Trust ramp** | Each zone starts with a human reviewing every critical decision and earns autonomy from its track record. |
+| # | Job | What it is | Where it lives |
+|---|---|---|---|
+| 1 | **Rails** | The map, control, decisions, proof and prompt templates. An agent generates them from the code. | Files in the repo, the CLI and the skills. Free. |
+| 2 | **Registry** | Every source an agent may connect to, by name: databases, analytics, feedback, deploys, review tools. Who may use it, read or write, granted or missing. Never the data. | Files in the repo, shown in the window. Free. |
+| 3 | **Window** | The app map at the centre. What changed with its proof, what needs you, decisions, control, tickets from the tracker, and two numbers: cost and speed. | Hosted. Paid. |
 
-How they connect: onboarding lets agents find things and tells them what's critical. Tooling lets them do the work and produce proof. The proof loop turns each change into something a non-technical person can judge. Control and the inbox decide who judges what. Decision capture keeps the answers. The trust ramp shrinks human review where it's earned.
+### Who it's for
 
-**Every call records who made it.** Approvals, rejections, critical marks, delegation, always-ask items, decisions and trust step-ups all record the person and the date.
+**One user.** A person who builds with agents and does not read code. Developer, designer and product owner are one person now (Antonio, 2026-10-12: "I don't read code anymore, I don't think anyone will read code in the future"). The bottleneck moves from making to judging: what to build, whether what came back is right, and who owns the consequences.
 
-Supporting framing (Aaron, 2026-09-29, echoed by a post from santtiagom_): the bottleneck is no longer engineering, it's where people's time goes. Control, the inbox and the trust ramp are how AppMap acts on that. This is opinion, not user research.
+**An outside stakeholder is the same user with fewer areas.** A client, for example, opens the same window. `control.yaml` says which areas each person decides. There is no second app and no second view (Antonio, 2026-10-12: "same windows").
 
-## 2. Problem
+**How it sells.** The rails are the lesson: the onboarding skill runs on the person's own repo and ends with their app mapped. The window is what they pay for, because it has to run somewhere. The first sale is a test: run the onboarding on a repo with its owner watching, and see whether they open the window the next day on their own.
 
-A developer with agents can now write code far faster than before. Three things still slow them down:
+## 2. Features that stay
 
-- **Finding their way.** On an unfamiliar repo, agents rediscover the app every session and guess at what they don't check.
-- **Doing the work end to end.** Agents can write code but often can't reach the database, a test environment, a preview or a screenshot. The developer becomes the glue.
-- **Getting a yes.** The people who own the app can't read code and usually have no agent. Either they approve blindly, or the developer explains every change, or nobody asks them. Their questions go through the developer, who becomes the bottleneck. Reasons behind behavior get lost, and agents fill the gap with guesses.
+Measured against section 1. Each line names its parts in the map, so the prune derives from this list.
 
-For Antonio's agency, this decides whether one placed developer can deliver like a team, and whether the client trusts the result.
+### Rails: files in the repo, the CLI and the skills. Free.
 
-## 3. Who it's for
+- **The map** in `.map/`: surfaces, features, flows, nodes and zones, modules, control, sources, requirements, decisions and prompt templates. Parts: map-files.
+- **Onboarding.** An agent generates the map from the code, proposes the first round of control, drafts the registry and adds the AGENTS block. Parts: onboard-skill, agents-block.
+- **The pack.** One compact slice of the map for a feature or a flow, readable with nothing installed. Parts: map-pack, agent-pack.
+- **Control.** Critical marks, who decides each area, the always-ask floor. An agent records a proposal and keeps going. Only an `important` ticket stops it. Parts: map-check, control-hook.
+- **Decisions.** Questions with answers, proposals from agents, supersede chains, the merge gate, links from every prompt and PR. Parts: map-decisions, map-gate.
+- **Proof.** Tests, preview, screenshots and a plain summary in the PR description, from one template. Parts: proof-template.
+- **Prompt templates** in the repo: ticket, batch, involved, after review, grooming, and one new one, analyze, which carries the sources and the map parts for a data question. Parts: map-prompts.
+- **Validate and doctor.** The map is checked on every PR, and the machine is checked once. Parts: map-validate, map-doctor.
+- **The plugin.** The hook and the MCP server. Optional, on top of the files. Parts: claude-plugin, mcp-server.
+- **Local preview**, internal, so agents can take the screenshots for proof. Parts: local-preview.
 
-| Role | What they need | Pillar |
-|---|---|---|
-| **Developer and their agents** (primary) | Agents that find their way on day one, know what's critical, can reach every tool they need, and attach proof to every change. | 1, 2, 4 |
-| **Stakeholder** (client PM, product owner, decision maker; often not technical, usually no agent) | A web app showing what needs them and what changed. Approve or reject in plain language. Ask questions about the app through their own agent, if they have one. Mark what's critical. Delegate the rest. In their own language. | 3, 5, 6 |
-| **The agency** (buyer and seller) | A sales tool ("one engineer, a fleet of agents, and you stay in control") backed by something the client can see. | All |
+### Registry: files, shown in the window. Free.
 
-Go-to-market order: agency sales tool first, used by our developers on every client. Client self-serve comes later.
+- **Sources.** Every source an agent may connect to, by name: databases, analytics, feedback, deploys, review tools. Reach, read or write, who may use it, granted or missing. Env vars by name only. The validator rejects credentials. Today this is `tools.yaml`; it is renamed Sources in the window.
+- **Setup requirements.** What a working machine needs, with check and set-up prompts. Parts: control-page (the Setup panel).
 
-**The stakeholder is never blocking during work.** Agents don't stop for her. She only approves the decisions in PRs that touch areas she kept or hit always-ask cases, before they merge. The developer handles everything else.
+### Window: hosted. Paid.
 
-Two kinds of human review stay distinct. The developer reviews and merges every PR. Stakeholder approval covers the decisions in what the stakeholder kept for themselves. Neither replaces the other. Nothing merges without a human. There is no auto-merge (Antonio's decision, 2026-10-04).
+- **Sign in** with GitHub, or with an invitation link for a person who has no GitHub account. One window for everyone. Roles differ only by the areas each person decides. Parts: sign-in, preview-sign-in.
+- **Home is the app map.** Needs you, what changed with its proof and who approved it, and the decisions hang off its nodes. The developer dashboard and the overseer view merge into this. Parts: map-page, developer-dashboard, overseer-view, github-sync.
+- **Flow pages and feature pages**, in user words, with ask about this, suggest a change, and hand to an agent. Parts: flow-page, feature-actions.
+- **Decisions page** and one page per decision. Answer in the app. The answer is posted on the PR and the agent writes it into the file. Parts: decisions-page.
+- **Control page.** People, critical areas, always ask, sources, setup, proof. Take back or hand off an area. Every change becomes a prompt or a GitHub issue, never a write to git. Parts: control-page, edit-as-prompt.
+- **Tickets**, read from the tracker with its own labels. Pick, groom, batch, mark important, edit the prompt, hand off. Parts: ticket-prompt.
+- **Two numbers.** Cost per merged change and ticket to merge, from GitHub and the usage table in each PR. The Measure page shrinks to this. Parts: measure-page.
+- **Branch view**, so a PR preview and the decisions on a branch open in the window. Parts: branch-view.
+- **Database, webhook sync and rebuild**, internal. The database holds IDs, counts and times only, and can be rebuilt from git and GitHub (4d). Parts: database.
 
-Assumption: roles come from planning notes, not interviews.
+### What leaves
+
+Everything not on the list above. As of 2026-10-12:
+
+- The Measure page beyond the two numbers, with the plugin's usage hooks, the usage API, the event tables and "I stepped in".
+- Pulse, trends and the activity calendar on the home page.
+- The Implementation lanes, the old map canvas and the map-graph code. One map only (section 3, item 4).
+- Module, surface and role pages. They become details on the map.
+- Imported secret names from GitHub Actions and env drift.
+- The UI components the window does not use.
+- The ui-gallery deployment, `docs/HANDOFF.md` and the open idea issues.
+
+Two rows need a decision, because an answered decision or a flow stands behind them: the E2E dashboard (D-25, D-26, the e2e-review flow), and the `map connect` companion (5l).
+
+## 3. Non-goals
+
+For future decisions. A proposal that does one of these goes against this section.
+
+1. **Not a tracker.** No tasks, statuses, priorities or roadmap. The tracker owns the future. AppMap reads it and shows its labels as they are.
+2. **No data of the app, ever.** The registry holds names and grants. AppMap never stores, queries or charts a source's data. Analysis runs in the person's agent and ends as a decision.
+3. **No code views for people.** No diffs, file paths, module pages or coverage by file in the window. Agents read the files.
+4. **One map.** One visualization of the app. A second view of the same thing is a prune, not a feature.
+5. **Two numbers until a question needs a third.** No targets, scores, rankings or benchmarks of people. A new metric is a decision.
+6. **No orchestration.** AppMap does not start, schedule or run agents. It hands a prompt to the person's own agent, and a person presses Enter.
+7. **No required plugin, MCP server or CLI.** Plain files are always enough.
+8. **No process.** No steps or states a team must follow. It works the same when a step is skipped.
+9. **No invented reasons.** Agents propose. Only a person answers, in their own words.
+10. **No secrets anywhere.** Names only, in the map, the database, events and logs.
+11. **No auto-merge.** A person merges from proof, even one who reads no code.
+12. **One window, not one per role.** An outside stakeholder sees the same window with fewer areas.
+13. **No second customer before the first works.** No multi-tenant, no Linear or Jira writes, no translation, until one person outside this repo runs it end to end.
+14. **No channels.** In-app only. No Slack, no email, no desktop app.
+15. **No docs about how the code works.** The code is the documentation. The map only helps agents search it.
+16. **No new setting without a decision.** Zero config first. An env var or an option is a decision, not a default.
+
+---
 
 ## 4. Dogfood: AppMap on itself
 
@@ -348,7 +391,7 @@ The stakeholder web app (Phase 2). Upfront business-rule questions. Controlling 
 **Rules.**
 - No numbers until there's enough data (for example two weeks). Before that, show "collecting data".
 - Measure the work, not the person. No score and no ranking.
-- No targets. The numbers are for the developer to choose how to work (section 12).
+- No targets. The numbers are for the developer to choose how to work (section 3).
 - No new tracking chores for Antonio.
 - The same track record feeds the trust ramp (8c).
 
@@ -379,7 +422,7 @@ The stakeholder web app (Phase 2). Upfront business-rule questions. Controlling 
 - Where an agent tool can show a small UI from MCP, the plugin shows the decision card (6c) there.
 - Distribution: a private plugin marketplace.
 - **Optional, always.** Plain files stay the source of truth and stay enough. An agent with no plugin, in any tool that reads `AGENTS.md`, works from `.map/` and the config block. No acceptance criterion of Phase 1 needs the plugin.
-- The plugin doesn't start, schedule or run agents (section 12).
+- The plugin doesn't start, schedule or run agents (section 3).
 
 ### 5k2. Per-project agent workflows and prompt templates
 
@@ -388,7 +431,7 @@ Each project defines its own agent rules and prompt templates. They replace the 
 **What workflows and templates define.**
 - **Done means.** What the agent must finish before the work is ready.
 - **How to open a PR.** What to include in the PR description.
-- **After-steps.** Steps the agent runs after the main work is done, as part of the same session. Example after-steps: a vercel-best-practices pass, then a cleanup pass. After-steps run inside the developer's own agent session, so they don't conflict with section 12: no orchestration, no scheduler, nothing runs on its own.
+- **After-steps.** Steps the agent runs after the main work is done, as part of the same session. Example after-steps: a vercel-best-practices pass, then a cleanup pass. After-steps run inside the developer's own agent session, so they don't conflict with section 3: no orchestration, no scheduler, nothing runs on its own.
 - **Verification.** How to verify the change works.
 - **Tests.** Which tests to add for new behavior.
 
@@ -426,7 +469,7 @@ Product requirements only. Architect is designing it (section 14).
 - Optional. Without it, the page falls back to deep links and Copy prompt.
 - One command in the repo starts it. The developer pairs it once and confirms in the terminal. It accepts only AppMap.
 - The web app still never writes to the repo. The local agent does, under the developer's control and the control hook.
-- It puts the prompt into the agent only when a person clicks. The developer presses Enter to run it. No automatic triggers, no schedule, no queue of its own (section 12).
+- It puts the prompt into the agent only when a person clicks. The developer presses Enter to run it. No automatic triggers, no schedule, no queue of its own (section 3).
 
 ### Acceptance criteria (Phase 1b)
 
@@ -500,7 +543,7 @@ Every approval and rejection records who made it and when.
 
 When an agent hits a question mid-task that the code can't answer ("should archived clients still show in search?"), it doesn't stop, unless the ticket is `important` (5b). It makes its best call, keeps going, and records the call as a proposal, never as a decision. It records only critical calls (D-14). Calls that aren't critical go in the PR description, not in the decision log (D-145-3). Before merge, the proposal goes to whoever decides that area: the developer, or the stakeholder in her inbox. On an `important` ticket, the agent asks in the session instead. The answer becomes a decision entry with what, why (or "confirmed by"), who, when, and scope (global, part, or zone). v1's rules carry over: agents never invent a reason, "intentional" without a reason is recorded as a confirmation, and only the global owner (the stakeholder on Bloc and on client projects) confirms app-wide decisions. Later agents read the decision before touching that area.
 
-**How an answer reaches the branch** (Antonio's decision, 2026-10-04). The person answers in AppMap. AppMap posts the answer on the PR as a review comment under its own identity, so GitHub holds the record at once. The agent only writes the answer into the decision file once the developer sends it the "after review" prompt (#43) and presses Enter, because AppMap doesn't start agents on its own (section 12). Until then the CI check stays red. The answer shows in the developer's dashboard inbox as an item like "Agos answered D-43-1, send to your agent", with a one-click hand-off of the after-review prompt. Only the agent writes to its branch, and the web app never writes to the repo. A refusal goes back the same way and tells the agent what to change.
+**How an answer reaches the branch** (Antonio's decision, 2026-10-04). The person answers in AppMap. AppMap posts the answer on the PR as a review comment under its own identity, so GitHub holds the record at once. The agent only writes the answer into the decision file once the developer sends it the "after review" prompt (#43) and presses Enter, because AppMap doesn't start agents on its own (section 3). Until then the CI check stays red. The answer shows in the developer's dashboard inbox as an item like "Agos answered D-43-1, send to your agent", with a one-click hand-off of the after-review prompt. Only the agent writes to its branch, and the web app never writes to the repo. A refusal goes back the same way and tells the agent what to change.
 
 **Decision ids** (Antonio's decision, 2026-10-04). A decision raised during a ticket is named `D-{ticket}-{n}`, for example `D-43-1` for a GitHub issue or `D-ENG-123-1` for a tracker key. Two branches can't make the same id. The entry also has `raised_in`: the URL of the ticket that raised it. A decision with no ticket (onboarding, or recorded by hand) keeps the plain `D-n`. Existing ids don't change. `uid` stays the identity that `supersedes` points to. `follow_up` stays as it is: the ticket for the code change that comes after an answer.
 
@@ -554,7 +597,7 @@ Steps 1 to 9 must pass.
 
 ### Out of scope in Phase 2
 
-Trust ramp (Phase 3). The risk list (Phase 3). Full map dashboard (Phase 3). Email and other notification channels (section 9). Slack (not built, section 12). Multi-tenant. Anything in section 7's out of scope.
+Trust ramp (Phase 3). The risk list (Phase 3). Full map dashboard (Phase 3). Email and other notification channels (section 9). Slack (not built, section 3). Multi-tenant. Anything in section 7's out of scope.
 
 ---
 
@@ -698,7 +741,7 @@ Built on the GitHub sync from Phase 1b (5i). A list of reasons, not a score: cha
 - Client data: scope, anonymization, sign-off, and the stable mapping needed to answer about a specific real user.
 - Client self-serve install.
 - Importing from Notion or Confluence.
-- Email and other notification channels. Later, not decided. Slack stays out (section 12).
+- Email and other notification channels. Later, not decided. Slack stays out (section 3).
 - A native desktop app (Mac or tray). Not now. Reconsider only if the companion (5l) shows people want one. If so, wrap the existing web UI.
 - Testing on Bloc (`atralice/gb`) with Agos as the stakeholder. When the product is stable enough (Antonio's decision, 2026-10-05).
 - A Linear agent (answers "what does this touch?" inside Linear). Parked: not needed now (Antonio's decision, 2026-10-04). Tickets stay in the tracker either way.
@@ -743,31 +786,7 @@ Each item gives the current text and a proposed replacement that's true today. P
 
 ## 12. What not to build, and why
 
-- **Docs about how the code works.** The code is the documentation. The map only helps agents search it.
-- **A tracker.** Roadmap, tickets and epics stay in the client's own tracker. AppMap holds no tasks (v1's rule stands).
-- **Auto-accepted entries.** Non-critical calls stay out of the decision log and go in the PR description (D-145-3, refused 2026-10-08).
-- **A process.** AppMap helps with common tasks (grooming, a batch prompt, answering decisions). It doesn't add steps or states that a team must follow. It shows the tracker's own labels and statuses, and works the same when a team skips a task (Antonio, 2026-10-08).
-- **Upfront business-rule interviews or decision backfill.** Decisions are captured when real questions come up.
-- **Agents writing reasons or decisions on their own.** One invented reason poisons the layer humans trust.
-- **Secrets anywhere.** Names only, ever: in the map, the database, events and logs.
-- **Approvals without proof, or a diff view for stakeholders.** Asking a non-technical person to approve a diff is approving blind.
-- **Making the stakeholder a bottleneck.** Agents don't stop for her. She only approves what she kept, before merge. The developer handles the rest.
-- **Agents that stop and wait during work.** Agents keep going and record critical decisions for review before merge. Only `important` tickets stop.
-- **Auto-merge.** A human merges every PR.
-- **Client-derived data stored with us.** The database holds IDs, counts and times. Text derived from the client's code stays in the client's repo and GitHub.
-- **A review-everything gate forever.** The trust ramp exists so review shrinks where it's earned.
-- **Automatic autonomy.** Step-ups are proposed, and a human confirms them.
-- **A risk score shown to stakeholders.** Scores aren't reproducible. Show reasons.
-- **Benchmarks or numeric targets.** Success is the phase exit tests. Measurement (5h) helps the developer choose how to work. It sets no targets.
-- **CODEOWNERS import, or owners as handles.** It answers who reviews files, not who decides the business.
-- **GitHub as the source of decisions, or GitHub for stakeholders.** Git is evidence and the record of who approved what. Decisions live in AppMap, and stakeholders never need GitHub.
-- **The database as a source of truth.** It holds derived and operational state only, and we can rebuild it from git and GitHub. A decision or an approval never lives only in the database.
-- **A required plugin, MCP server or CLI for developers.** Agents must work from plain files. The plugin and MCP layer (5k) is optional, on top of the files.
-- **Our own scheduler.** Any cron or routine can run the skills.
-- **Agent orchestration, triggers, or run infrastructure.** For example, factory runners, cloud agent execution, or eval pipelines. AppMap is the map, decisions and control layer. Any agent tool or software factory must be able to read it. AppMap may put a prompt into the developer's own agent tool when a person clicks (5l). It doesn't schedule agents, trigger them automatically, or build run infrastructure.
-- **"Send to my agent" is a handoff, not orchestration.** AppMap puts the prompt into the developer's own agent (Claude Code first). Nothing runs until the developer presses Enter.
-- **Slack.** Antonio's decision (2026-10-04). The app reaches every person we serve. A Slack app is one more integration to build, secure and keep in sync, and one more place to decide outside the record.
-- **Multi-tenant or integrations before one client works end to end.**
+Moved to section 3, Non-goals (2026-10-12).
 
 ## 13. Open questions for Antonio
 
@@ -797,8 +816,8 @@ Resolved on 2026-10-04:
 - Three cases: nothing critical, the agent works and a human merges; critical, the agent records proposals and a human answers them before merge; critical and `important`, the agent stops and asks. No auto-merge. A CI check blocks open proposals from main (5b)
 - Answers reach the branch as an AppMap review comment on the PR, and the agent writes them into the decision file (6c)
 - Decision ids: `D-{ticket}-{n}` with `raised_in` (the ticket URL). Plain `D-n` when there's no ticket (6c)
-- AppMap may put a prompt into the developer's agent when a person clicks. The developer presses Enter to run it. No scheduling or automatic triggers (5l, section 12)
-- Slack: no, anywhere (section 12)
+- AppMap may put a prompt into the developer's agent when a person clicks. The developer presses Enter to run it. No scheduling or automatic triggers (5l, section 3)
+- Slack: no, anywhere (section 3)
 - Decision cards: each option shows gain, cost, when to pick it, an example and cost to reverse (6c)
 - **Summaries for people with no agent** (2026-10-04, to try): when the PR is ready, the developer's agent writes the plain summary into the PR description, in English for now. The web app reads it from GitHub when it shows the page and stores nothing. No server-side agent is needed for summaries.
 - **Language** (2026-10-04): English only for now, including the Phase 2 exit test. Translation comes later (4b)
