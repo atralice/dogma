@@ -4,7 +4,6 @@ import { parseTheme, THEME_COOKIE } from '@/lib/theme';
 import type { AppMapConfig } from '@appmap/core';
 import type { EditActor } from '@/lib/map-edits';
 import type { ControlView as ControlViewModel, DecisionsView as DecisionsViewModel, GlanceView as GlanceViewModel } from '@/lib/glance';
-import type { ActivityDay, GlanceHistory } from '@/lib/glance-history';
 import { RepoHeader } from '@/app/r/[owner]/[repo]/RepoHeader';
 import GlanceView from '@/app/r/[owner]/[repo]/GlanceView';
 import AppMapView from '@/app/r/[owner]/[repo]/map/AppMapView';
@@ -40,8 +39,6 @@ type Data = {
   branch?: BranchView;
   actor: EditActor | null;
   glance: GlanceViewModel;
-  history: GlanceHistory | null;
-  activity: ActivityDay[] | null;
   /** The app map, when the repo has .map/nodes/. */
   appMap: AppMapViewModel | null;
   decisions: DecisionsViewModel;
@@ -78,9 +75,6 @@ setPath(`${base}${page === '/' ? '' : page}`);
 const today = new Date().toISOString().slice(0, 10);
 const query = new URLSearchParams(location.search);
 const props = { owner: data.owner, repo: data.repo };
-// One promise for every render: `use()` reads it.
-const history = Promise.resolve(data.history);
-const activity = Promise.resolve(data.activity);
 
 // The preview has no database: picks and step-ins show their buttons and record nothing.
 const previewEvents = { pick: async () => ({ recorded: false }), stepIn: async () => ({ recorded: false }) };
@@ -102,7 +96,7 @@ const body =
   : page === '/measure' ? <MeasureView m={data.measure} />
   : page === '/overseer' ? <OverseerView {...props} view={data.overseer} isStakeholder /* the preview shows the page as the stakeholder sees it */ dashboard={Promise.resolve(data.overseerDashboard)} answer={answerOnBranch} send={sendControl} pending={null} />
   : page === '/control' ? <ControlView {...props} control={data.control} actor={data.actor} today={today} names={data.names ?? undefined} />
-  : <GlanceView {...props} glance={data.glance} history={history} activity={activity} waiting={data.waiting ? Promise.resolve(data.waiting) : undefined} dashboard={Promise.resolve(data.dashboard)} answer={answerOnBranch} />;
+  : <GlanceView {...props} glance={data.glance} waiting={data.waiting ? Promise.resolve(data.waiting) : undefined} dashboard={Promise.resolve(data.dashboard)} answer={answerOnBranch} />;
 
 // The theme toggle keeps its cookie here too, as in the app.
 const theme = parseTheme(document.cookie.match(new RegExp(`(?:^|; )${THEME_COOKIE}=([^;]*)`))?.[1]);

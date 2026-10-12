@@ -14,7 +14,6 @@ import { execFileSync } from 'child_process';
 import { buildAppMapView } from '@/lib/app-map';
 import { buildFlowView, type FlowView } from '@/lib/flows';
 import { buildControlView, buildDecisionsView, buildFeatureView, buildGlance, type FeatureView } from '@/lib/glance';
-import { activityDays, ACTIVITY_WEEKS, buildGlanceHistory, HISTORY_POINTS, treeFS, type ActivityDay, type GlanceHistory, type MapSnapshot } from '@/lib/glance-history';
 import { ticketContext } from '@/lib/ticket-context';
 import { pullsByIssue, type Ticket, type TicketPull } from '@/lib/ticket-prompt';
 import { formatPack, pack, validate } from '@appmap/core';
@@ -58,33 +57,6 @@ const diskFS: VirtualFS = {
   },
 };
 
-/** The Repo Glance trend from the local git history of `.map/` on `ref`, as the app reads it from GitHub. Null outside git. */
-async function localHistory(map: Awaited<ReturnType<typeof loadMap>>, ref: string): Promise<GlanceHistory | null> {
-  const gitBig = (...args: string[]) => execFileSync('git', ['-C', target, ...args], { encoding: 'utf-8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 << 20 });
-  try {
-    const commits = gitBig('log', `-n${HISTORY_POINTS}`, '--format=%H%x09%cI', ref, '--', '.map').trim().split('\n').filter(Boolean);
-    const snapshots: MapSnapshot[] = [];
-    for (const line of commits) {
-      const [sha, at] = line.split('\t');
-      const paths = gitBig('ls-tree', '-r', '--name-only', sha, '--', '.map').trim().split('\n').filter(Boolean);
-      snapshots.push({ sha, at, map: await loadMap(treeFS(paths, async path => gitBig('show', `${sha}:${path}`)), '.map') });
-    }
-    // The shown map is the current point: the map on disk (with uncommitted changes), or the branch's map.
-    return buildGlanceHistory(snapshots, { sha: ref === 'HEAD' ? 'working-tree' : ref, at: new Date().toISOString(), map });
-  } catch {
-    return null;
-  }
-}
-
-/** Commits per day on `ref` for the activity calendar, from local git. Null outside git. */
-function localActivity(ref: string): ActivityDay[] | null {
-  try {
-    const dates = execFileSync('git', ['-C', target, 'log', `--since=${ACTIVITY_WEEKS} weeks ago`, '--format=%cI', ref], { encoding: 'utf-8', stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 << 20 });
-    return activityDays(dates.trim().split('\n').filter(Boolean), new Date());
-  } catch {
-    return null;
-  }
-}
 
 const git = (...a: string[]) => execFileSync('git', ['-C', target, ...a], { encoding: 'utf-8', stdio: ['ignore', 'pipe', 'ignore'] });
 const gh = (...a: string[]) => JSON.parse(execFileSync('gh', a, { encoding: 'utf-8', stdio: ['ignore', 'pipe', 'ignore'] }));
@@ -252,8 +224,6 @@ async function main() {
     branch,
     actor,
     glance: buildGlance(map, warnings),
-    history: await localHistory(map, branchArg ?? 'HEAD'),
-    activity: localActivity(branchArg ?? 'HEAD'),
     appMap: map.nodes?.length ? buildAppMapView(map) : null,
     decisions: decisionsView,
     control: buildControlView(map),

@@ -4,7 +4,7 @@ import { mapStatus } from '@/lib/map-status';
 import { requireUser } from '@/lib/auth';
 import { buildOverseerView } from '@/lib/overseer';
 import { canOversee, signedInPerson } from '@/lib/signed-in-person';
-import { withTimeout } from '@/lib/glance-history';
+import { withTimeout } from '@/lib/with-timeout';
 import { loadWaitingStrip } from '@/lib/waiting-service';
 import { loadBranchInbox } from '@/lib/inbox-service';
 import { loadDashboard } from '@/lib/dashboard-service';
