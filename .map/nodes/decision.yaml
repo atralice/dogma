@@ -1,0 +1,10 @@
+id: decision
+kind: screen
+surface: mission-control
+zone: decisions
+title: Decision
+entry: ["web/src/app/r/[owner]/[repo]/decisions/[uid]"]
+feature: decisions-page
+door: { address: "/r/:owner/:repo/decisions/:uid", action: open-repo }
+arcs:
+  - { name: All decisions, to: decisions, control: link }

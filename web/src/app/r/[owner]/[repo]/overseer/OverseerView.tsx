@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { Suspense } from 'react';
 import { CriticalMark, List, ListItem, Panel, PanelBody, PanelHeader, Tag, Text } from '@appmap/ui';
 import type { AreaRow, OverseerView as OverseerViewType } from '@/lib/overseer';
@@ -89,7 +90,7 @@ export default function OverseerView({ owner, repo, view, isStakeholder, dashboa
                     key={`${d.uid}:${d.kind}:${d.choice}`}
                     title={
                       <span>
-                        <Text variant="data" tone="muted">{d.id}</Text> {d.title}: <Text style={{ fontWeight: 600 }}>{d.kind === 'refusal' ? `not ${d.choice}` : d.choice}</Text>
+                        <Link href={`/r/${owner}/${repo}/decisions/${d.uid}`} style={{ color: 'inherit' }}><Text variant="data" tone="muted">{d.id}</Text></Link> {d.title}: <Text style={{ fontWeight: 600 }}>{d.kind === 'refusal' ? `not ${d.choice}` : d.choice}</Text>
                       </span>
                     }
                     sub={`${d.at} · covers ${d.scopeTitle}${d.why ? ` · why: ${d.why}` : ''}`}

@@ -611,6 +611,8 @@ test('decisions - ticket ids D-{ticket}-{n} and raised_in: validate checks the f
   const { map, current } = await decisions(root, null);
   const text = formatDecisions(map, current);
   assert.ok(text.indexOf('D-3 Rule 31') < text.indexOf('D-43-1 Rule 30'));
+  // The CLI on its own names the file of each decision (#147).
+  assert.ok(text.includes(`(.map/decisions/${uid(31)}.yaml)`));
   assert.equal((await decisions(root, 'd-43-1')).chain?.[0].id, 'D-43-1');
 });
 

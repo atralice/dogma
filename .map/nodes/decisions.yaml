@@ -9,6 +9,7 @@ feature: decisions-page
 door: { address: "/r/:owner/:repo/decisions", action: open-repo }
 arcs:
   - { name: "#<pr>", to: github-pull-request, control: link }
+  - { name: "D-<n>", to: decision, control: link }
   - { name: Answer, to: answer-on-branch, control: cta, inputs: [Answer, Your reason] }
   - { name: Open in Claude Code, to: claude-code, control: cta, inputs: [Take to an agent] }
   - { name: Answer, to: decisions.changes, control: cta, inputs: [Answer, Your reason] }
