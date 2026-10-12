@@ -983,7 +983,7 @@ test('proof - the plain summary and the usage summary sit between fixed markers,
 test('proof - a part with e2e tests asks for their step screenshots, one folder per test file (#49)', async () => {
   const root = repo(VALID);
   const withTests = await proof(root, ['payments']);
-  assert.ok(withTests.includes('**E2E steps:** <the step screenshots of e2e/payments.spec.ts, from one folder for each test file, attached below; or why there are none>'));
+  assert.ok(withTests.includes('**E2E steps:** <the step screenshots of e2e/payments.spec.ts, attached below; or why there are none>'));
   assert.ok(!(await proof(root, ['roster'])).includes('**E2E steps:**'), 'a part with no e2e tests has no line');
 });
 

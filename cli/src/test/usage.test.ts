@@ -162,6 +162,12 @@ test('usage - Grok Build: tokens from grok usage, without its cache in input; sp
   });
   const e = buildUsageEvent('stop', { repo: 'a/b' }, { session_id: 'g1' }, undefined, null, new Date('2026-10-12T10:31:00Z'), 'grok-build', steps, json);
   assert.deepEqual([e.tokens, e.input, e.output, e.cacheWrite, e.cacheRead, e.harness], [250, 100, 50, 100, 800, 'grok-build']);
+  // Tokens by model, when the turn has them; output with no session totals is unknown, not zero.
+  const two = JSON.stringify({ session: { inputTokens: 10, outputTokens: 1 }, turns: [{ endedAt: '2026-10-12T10:00:00Z', modelUsage: { 'grok-4.7-build': { inputTokens: 6, outputTokens: 1 }, 'grok-mini': { inputTokens: 4 } } }] });
+  assert.deepEqual(grokUsage(two)?.split, [{ model: 'grok-4.7-build', tokens: 7 }, { model: 'grok-mini', tokens: 4 }]);
+  assert.equal(grokUsage('{}'), null);
+  // A mark from before the session started (SessionStart) does not count.
+  assert.deepEqual(grokUsage(two, parseSteps('plan\t2026-10-12T09:00:00Z\n'), Date.parse('2026-10-12T09:30:00Z'))?.split.map((x) => x.step), [undefined, undefined]);
   // Not JSON (grok missing, or a timeout): no counts, never an error.
   assert.equal(buildUsageEvent('stop', { repo: 'a/b' }, { session_id: 'g1' }, undefined, null, new Date(), 'grok-build', [], 'no').tokens, undefined);
 });

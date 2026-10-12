@@ -7,7 +7,7 @@ import { servePreview } from '../scripts/preview/serve';
 import { CLI_PROMPT_LIMIT } from '../src/lib/map-edits';
 
 // E2E: the feature page's related decisions and next steps (#38), in the local preview of this repo's .map/.
-// Run `npm run test:e2e --workspace=@appmap/web`. Step screenshots go to web/.e2e (E2E_OUTPUT to change it).
+// Run `npm run test:e2e --workspace=@appmap/web`. Step screenshots go to web/.e2e/<this test file> (E2E_OUTPUT to change web/.e2e).
 // One folder for each test file, so a screenshot links to the features of its file (#49).
 const outDir = join(process.env.E2E_OUTPUT || join(resolve(__dirname, '..'), '.e2e'), 'feature-actions');
 let preview: Awaited<ReturnType<typeof servePreview>>;

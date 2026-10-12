@@ -91,7 +91,7 @@ export function proofTemplate(map: AppMap, targets: readonly string[], commit?: 
     `**Preview:** ${fill(plan.preview, '<link to the change running>')}`,
     `**Screenshots:** ${fill(plan.screenshots, '<before and after, attached below; or "none: no visible change">')}`,
     // A human sees what the agent tested, by part (#49): the step screenshots of the e2e tests of the changed parts.
-    ...(e2e.length ? [`**E2E steps:** <the step screenshots of ${e2e.join(', ')}, from one folder for each test file, attached below; or why there are none>`] : []),
+    ...(e2e.length ? [`**E2E steps:** <the step screenshots of ${e2e.join(', ')}, attached below; or why there are none>`] : []),
     contradictionLine(map),
     // A change nobody asked for (#141): the modules of the change that its ticket does not name. A warning, not a block.
     '**Not in the ticket:** <the modules that `map check` names for the changed files and that the Map parts of the ticket do not name, or "none", or "the ticket names no parts">',

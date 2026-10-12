@@ -60,7 +60,7 @@ Then write the Codex part when Codex is installed. Leave Cursor tokens as unknow
 
 ## Status (2026-10-12): Grok Build tokens
 
-Done in the step above. `map usage --harness grok-build` runs `grok usage -- <session id>` at Stop and SessionEnd, with a 1.5 s limit. It sends counts only: Grok's input includes its cache reads and writes, so they are taken out, and input means the same as for Claude Code. Each turn has an end time and a model, so the tokens also split by workflow step and model (#107). Grok gives no session start: there is no agent time, and a step mark counts from 30 minutes before the first turn ended.
+Done in the step above. `map usage --harness grok-build` runs `grok usage -- <session id>` at each Stop, with a 1.5 s limit; each Stop sends the totals so far, so SessionEnd never waits on it. It sends counts only: Grok's input includes its cache reads and writes, so they are taken out, and input means the same as for Claude Code. Each turn has an end time and tokens by model, so the tokens also split by workflow step and model (#107). A turn that spans steps counts in the step where it ended. The SessionStart hook keeps the start of the session (a hash and a time in the git directory), so a step mark from an earlier session does not count. There is no agent time yet.
 
 To turn it on, make `~/.grok/hooks/appmap.json`. Global hooks need no trust:
 
