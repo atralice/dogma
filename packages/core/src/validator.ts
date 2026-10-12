@@ -1,7 +1,8 @@
 import type { AppMap, Decision } from './types.js';
 import { ARC_KINDS, CONTROL_KINDS, DECIDERS, ENVIRONMENTS, MESSAGE_CHANNELS, NODE_KINDS, PREVIOUS_SCHEMA_VERSION, SOURCE_KINDS, QUESTION_TYPES, REQUIREMENT_KINDS, REVERSE_COSTS, SCHEMA_VERSION, TOOL_KINDS, TOOL_MODES, TOOL_STATUSES, TOOL_USERS } from './types.js';
 import { DEFAULT_ALWAYS_ASK } from './control.js';
-import { isGap } from './coverage.js';
+import { isGap, presentFeatures } from './coverage.js';
+import { flowFeatures, flowsOf } from './flows.js';
 import { answerOptions, contradictionErrors, parseDecisionId } from './decisions.js';
 import { globMatcher, pathExists, unmappedFiles } from './paths.js';
 import { ENV_NAME, findCredentials } from './secrets.js';
@@ -22,7 +23,7 @@ export interface ValidateOptions {
 // Fields each kind accepts. Anything else is a warning, with a hint for fields that v3 had.
 const FIELDS: Record<string, readonly string[]> = {
   surfaces: ['id', 'title', 'what', 'reach', 'entry', 'appears_in', 'audiences', 'owners', 'deprecated'],
-  features: ['id', 'surface', 'title', 'what', 'reach', 'entry', 'modules', 'tests', 'appears_in', 'audiences', 'owners', 'deprecated'],
+  features: ['id', 'surface', 'title', 'what', 'reach', 'entry', 'modules', 'tests', 'appears_in', 'audiences', 'owners', 'deprecated', 'internal'],
   modules: ['id', 'title', 'paths', 'deps', 'reads', 'writes', 'calls', 'owners'],
   nodes: ['id', 'kind', 'title', 'what', 'surface', 'zone', 'roles', 'error', 'entry', 'feature', 'modules', 'picture', 'door', 'arcs', 'states', 'owner', 'channel'],
   states: ['id', 'title', 'error', 'picture', 'arcs'],
@@ -192,6 +193,7 @@ export function validate(map: AppMap, options: ValidateOptions = {}): Validation
     if (!isText(f.title)) err(file, 'title', 'missing required field');
     if (!isText(f.what)) err(file, 'what', 'missing required field');
     if (f.deprecated !== undefined && typeof f.deprecated !== 'boolean') err(file, 'deprecated', 'must be true or false');
+    if (f.internal !== undefined && typeof f.internal !== 'boolean') err(file, 'internal', 'must be true or false');
     if (!f.deprecated && !isText(f.reach)) err(file, 'reach', 'missing: say how a user gets there');
     checkPaths(file, 'entry', f.entry, !f.deprecated);
     checkPaths(file, 'tests', f.tests, false);
@@ -399,6 +401,17 @@ export function validate(map: AppMap, options: ValidateOptions = {}): Validation
     checkOwners(file, flow.owners);
     checkSte(file, 'what', flow.what);
     checkSte(file, 'reach', flow.reach);
+  }
+
+  // Each present feature is a step of a flow, or is internal (D-145-4). A map with no present flow has no flow view
+  // yet, so the check starts with its first flow (D-148-1).
+  const flows = flowsOf(map);
+  if (flows.length) {
+    const inFlow = new Set(flows.flatMap(flow => flowFeatures(map, flow).map(s => s.feature.id)));
+    const files = new Map(map.features.map(f => [f.data.id, f.file]));
+    for (const f of presentFeatures(map)) {
+      if (f.internal !== true && !inFlow.has(f.id)) err(files.get(f.id)!, 'internal', 'the feature is in no flow: make a node of it a step of a flow, or set `internal: true`');
+    }
   }
 
   const control = map.control;

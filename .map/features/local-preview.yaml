@@ -8,3 +8,4 @@ entry:
 modules: [web-preview]
 audiences: [developer]
 owners: [antonio]
+internal: true

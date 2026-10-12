@@ -5533,7 +5533,7 @@ function formatDoctor(rows) {
 // ../packages/core/dist/validator.js
 var FIELDS = {
   surfaces: ["id", "title", "what", "reach", "entry", "appears_in", "audiences", "owners", "deprecated"],
-  features: ["id", "surface", "title", "what", "reach", "entry", "modules", "tests", "appears_in", "audiences", "owners", "deprecated"],
+  features: ["id", "surface", "title", "what", "reach", "entry", "modules", "tests", "appears_in", "audiences", "owners", "deprecated", "internal"],
   modules: ["id", "title", "paths", "deps", "reads", "writes", "calls", "owners"],
   nodes: ["id", "kind", "title", "what", "surface", "zone", "roles", "error", "entry", "feature", "modules", "picture", "door", "arcs", "states", "owner", "channel"],
   states: ["id", "title", "error", "picture", "arcs"],
@@ -5726,6 +5726,8 @@ function validate(map2, options = {}) {
       err(file, "what", "missing required field");
     if (f.deprecated !== void 0 && typeof f.deprecated !== "boolean")
       err(file, "deprecated", "must be true or false");
+    if (f.internal !== void 0 && typeof f.internal !== "boolean")
+      err(file, "internal", "must be true or false");
     if (!f.deprecated && !isText(f.reach))
       err(file, "reach", "missing: say how a user gets there");
     checkPaths(file, "entry", f.entry, !f.deprecated);
@@ -6029,6 +6031,15 @@ function validate(map2, options = {}) {
     checkOwners(file, flow.owners);
     checkSte(file, "what", flow.what);
     checkSte(file, "reach", flow.reach);
+  }
+  const flows = flowsOf(map2);
+  if (flows.length) {
+    const inFlow = new Set(flows.flatMap((flow) => flowFeatures(map2, flow).map((s) => s.feature.id)));
+    const files2 = new Map(map2.features.map((f) => [f.data.id, f.file]));
+    for (const f of presentFeatures(map2)) {
+      if (f.internal !== true && !inFlow.has(f.id))
+        err(files2.get(f.id), "internal", "the feature is in no flow: make a node of it a step of a flow, or set `internal: true`");
+    }
   }
   const control = map2.control;
   const globalOwner = control.stakeholder ?? control.developer;

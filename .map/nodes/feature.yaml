@@ -13,7 +13,7 @@ arcs:
   - { name: Copy agent pack, to: pack-feature, control: button }
   - { name: Suggest a change, to: feature.suggest, control: button }
   - { name: Hand to an agent, to: feature.hand-off, control: button }
-  - { name: Open in Claude Code, to: claude-code, control: cta, inputs: [Your question] }
+  - { name: Open in Claude Code, to: feature-prompt, control: cta, inputs: [Your question] }
   - { name: "<flow>", to: flow-page, control: link }
   - { name: "<role>", to: role, control: link }
   - { name: "<module>", to: module, control: link }
@@ -36,6 +36,6 @@ states:
   - id: hand-off
     title: Hand to an agent
     arcs:
-      - { name: Open in Claude Code, to: claude-code, control: cta, inputs: [Task] }
+      - { name: Open in Claude Code, to: feature-prompt, control: cta, inputs: [Task] }
       - { name: Ask about this feature, to: feature, control: button }
   - { id: pack-error, title: "Couldn't build the agent pack", error: true }

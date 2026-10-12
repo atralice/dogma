@@ -13,7 +13,8 @@ arcs:
   - { name: Answer, to: answer-on-branch, control: cta, inputs: [Answer, Your reason] }
   - { name: "review #<n>", to: github-pull-request, control: link }
   - { name: "#<n>", to: github-pull-request, control: link }
-  - { name: Open in Claude Code, to: claude-code, control: cta }
+  - { name: Open in Claude Code, to: dashboard-prompt, control: cta }
+  - { name: "<branch>", to: pick-branch, control: plain }
   - { name: All repositories, to: repositories, control: faint-link, menu: true }
   - { name: Map, to: map, control: plain, menu: true }
   - { name: Implementation, to: implementation, control: plain, menu: true }

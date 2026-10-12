@@ -387,6 +387,23 @@ test('validate - flows: a valid flow passes; steps name nodes in order (D-42)', 
   assert.ok(has(dup.errors, 'flows/b.yaml [id]: duplicate id "a"'));
 });
 
+test('validate - flow or internal: with flows, each present feature is a step or internal (D-145-4, D-148-1)', async () => {
+  const flow = (steps: string) => ({ '.map/flows/week.yaml': `id: week\ntitle: Week\nwhat: A trainer adds an athlete.\nsteps: [${steps}]\n` });
+  // No flow: no check.
+  assert.ok(!has((await validate(variant({}))).errors, 'in no flow'));
+  // A flow that misses payments: an error on payments only; old-export is deprecated.
+  const missing = await validate(variant(flow('{ node: roster }')));
+  assert.deepEqual(missing.errors.filter(e => e.includes('in no flow')), ['features/payments.yaml [internal]: the feature is in no flow: make a node of it a step of a flow, or set `internal: true`']);
+  // internal: true passes, and must be a boolean.
+  const internal = (v: string) => ({ ...flow('{ node: roster }'), '.map/features/payments.yaml': VALID['.map/features/payments.yaml'] + `internal: ${v}\n` });
+  assert.ok(!has((await validate(variant(internal('true')))).errors, 'in no flow'));
+  assert.ok(!has((await validate(variant(internal('true')))).warnings, 'unknown field'));
+  assert.ok(has((await validate(variant(internal('yes')))).errors, 'features/payments.yaml [internal]: must be true or false'));
+  // A deprecated flow does not count.
+  const old = await validate(variant({ '.map/flows/week.yaml': 'id: week\ntitle: Week\nwhat: x\ndeprecated: true\nsteps: [{ node: roster }]\n' }));
+  assert.ok(!has(old.errors, 'in no flow'));
+});
+
 const FIRST_WEEK = { '.map/flows/first-week.yaml': 'id: first-week\ntitle: First week\nwhat: A trainer adds an athlete and gets paid.\nreach: Sign in as a trainer.\nsteps:\n  - node: roster\n  - { node: payments, optional: true }\n  - node: old-export\nowners: [antonio]\n' };
 
 test('pack - flows: a feature lists its flows; flow:<id> packs its steps; the index lists flows', async () => {

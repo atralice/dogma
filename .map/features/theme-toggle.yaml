@@ -11,3 +11,4 @@ modules: [web-shell]
 appears_in: [web]
 audiences: [developer]
 owners: [antonio]
+internal: true

@@ -1,0 +1,25 @@
+id: control
+title: Control
+what: The developer and the stakeholder set what agents can change, who decides each area, and which tools agents use.
+reach: Select a repository, then select Control.
+steps:
+  - node: control
+  - node: invite-stakeholder
+    optional: true
+  - node: import-names
+    optional: true
+  - node: cli-doctor
+    optional: true
+  - node: cli-connect
+    optional: true
+  - node: pair-companion
+    optional: true
+  - node: run-checks
+    optional: true
+  - node: control.changes
+  - node: changes-prompt
+  - node: overseer
+    optional: true
+  - node: send-control-changes
+    optional: true
+owners: [antonio]
