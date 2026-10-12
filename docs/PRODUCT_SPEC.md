@@ -39,7 +39,7 @@ Measured against section 1. Each line names its parts in the map, so the prune d
 - **Onboarding.** An agent generates the map from the code, proposes the first round of control, drafts the registry and adds the AGENTS block. Parts: onboard-skill, agents-block.
 - **The pack.** One compact slice of the map for a feature or a flow, readable with nothing installed. Parts: map-pack, agent-pack.
 - **Control.** Critical marks, who decides each area, the always-ask floor. An agent records a proposal and keeps going. Only an `important` ticket stops it. Parts: map-check, control-hook.
-- **Decisions.** Questions with answers, proposals from agents, supersede chains, the merge gate, links from every prompt and PR. Parts: map-decisions, map-gate.
+- **Decisions.** Questions with answers, proposals from agents, supersede chains, the merge gate, links from every prompt and PR. A decision named to a person always carries its id, its title and its answer in one line, never a bare id (D-50, #163). Parts: map-decisions, map-gate.
 - **Proof.** Tests, preview, screenshots and a plain summary in the PR description, from one template. Parts: proof-template.
 - **Prompt templates** in the repo: ticket, batch, involved, after review, grooming, and one new one, analyze, which carries the sources and the map parts for a data question. No feature of its own yet: `map prompts` and the `.map/prompts/` folder shipped in #156 under ticket-prompt. Parts: ticket-prompt.
 - **Validate and doctor.** The map is checked on every PR, and the machine is checked once. Parts: map-validate, map-doctor.
@@ -97,6 +97,7 @@ For future decisions. A proposal that does one of these goes against this sectio
 14. **No channels.** In-app only. No Slack, no email, no desktop app.
 15. **No docs about how the code works.** The code is the documentation. The map only helps agents search it.
 16. **No new setting without a decision.** Zero config first. An env var or an option is a decision, not a default.
+17. **No bare decision ids for people.** A person does not remember what D-43-1 was. Every mention refreshes the memory: id, title and answer in one line (D-50).
 
 ---
 
