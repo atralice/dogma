@@ -15,7 +15,6 @@ arcs:
   - { name: map gate, to: cli-gate, control: plain }
   - { name: map proof, to: cli-proof, control: plain }
   - { name: map agents, to: cli-agents, control: plain }
-  - { name: map connect, to: cli-connect, control: plain }
   - { name: map mcp, to: mcp-server, control: plain }
   - { name: map hook, to: control-hook, control: plain }
   - { name: map usage, to: usage-hook, control: plain }

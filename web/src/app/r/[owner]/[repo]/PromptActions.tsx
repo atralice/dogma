@@ -4,23 +4,20 @@ import { useState } from 'react';
 import { decisionLinksLine } from '@appmap/core/prompts';
 import { CopyButton, Field, LinkButton, TextArea } from '@appmap/ui';
 import { claudeCliLink, claudeDesktopLink, CLI_PROMPT_LIMIT, DESKTOP_PROMPT_LIMIT } from '@/lib/map-edits';
-import { HandToAgent } from './HandToAgent';
 import { useProductionBase } from './RepoLinks';
 
 /**
- * Hands a prompt to an agent: open it in Claude Code or the desktop app, copy it, or hand it to a paired `map connect`.
+ * Hands a prompt to an agent: open it in Claude Code or the desktop app, or copy it.
  * The prompt shows in an editable box first (spec 5k2, refine before handoff). An edit is for this hand-off only: it is
  * not saved, and a new prompt starts from the template again.
  */
-export function PromptActions({ repo, prompt, label = 'Prompt', primary = true, disabled, ticket, onUse }: {
+export function PromptActions({ repo, prompt, label = 'Prompt', primary = true, disabled, onUse }: {
   repo: string;
   prompt: string;
   /** The label of the box: a page with several prompts names each one. */
   label?: string;
   primary?: boolean;
   disabled?: boolean;
-  /** The ticket of a hand-off, so the companion can follow its branch. */
-  ticket?: number;
   /** Runs when the prompt leaves the page: an open, a copy or a hand-off. */
   onUse?: () => void;
 }) {
@@ -53,7 +50,6 @@ export function PromptActions({ repo, prompt, label = 'Prompt', primary = true, 
           <LinkButton href={off ? undefined : claudeDesktopLink(text)} aria-disabled={off} size="sm" variant={primary && !cli ? 'primary' : 'secondary'} onClick={use}>Open in Claude desktop</LinkButton>
         )}
         <CopyButton text={text} label="Copy prompt" size="sm" disabled={off} onCopy={use} />
-        {!off && <span onClickCapture={use}><HandToAgent prompt={text} ticket={ticket} /></span>}
       </div>
     </div>
   );

@@ -13,8 +13,6 @@ arcs:
   - { name: "<critical part>", to: feature, control: row }
   - { name: Invite <name> without GitHub, to: invite-stakeholder, control: button }
   - { name: Grant, to: control.changes, control: button }
-  - { name: Connect this machine, to: pair-companion, control: cta, inputs: [Pairing code] }
-  - { name: Check all on this machine, to: run-checks, control: cta }
   - { name: Import names, to: import-names, control: button }
   - { name: All repositories, to: repositories, control: faint-link, menu: true }
   - { name: Product, to: product, control: plain, menu: true }

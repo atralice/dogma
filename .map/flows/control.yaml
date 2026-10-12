@@ -10,12 +10,6 @@ steps:
     optional: true
   - node: cli-doctor
     optional: true
-  - node: cli-connect
-    optional: true
-  - node: pair-companion
-    optional: true
-  - node: run-checks
-    optional: true
   - node: control.changes
   - node: changes-prompt
   - node: overseer

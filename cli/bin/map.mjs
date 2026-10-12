@@ -32,9 +32,9 @@ var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__ge
   mod
 ));
 
-// ../node_modules/picomatch/lib/constants.js
+// ../node_modules/.pnpm/picomatch@4.0.7/node_modules/picomatch/lib/constants.js
 var require_constants = __commonJS({
-  "../node_modules/picomatch/lib/constants.js"(exports, module) {
+  "../node_modules/.pnpm/picomatch@4.0.7/node_modules/picomatch/lib/constants.js"(exports, module) {
     "use strict";
     var WIN_SLASH = "\\\\/";
     var WIN_NO_SLASH = `[^${WIN_SLASH}]`;
@@ -234,9 +234,9 @@ var require_constants = __commonJS({
   }
 });
 
-// ../node_modules/picomatch/lib/utils.js
+// ../node_modules/.pnpm/picomatch@4.0.7/node_modules/picomatch/lib/utils.js
 var require_utils = __commonJS({
-  "../node_modules/picomatch/lib/utils.js"(exports) {
+  "../node_modules/.pnpm/picomatch@4.0.7/node_modules/picomatch/lib/utils.js"(exports) {
     "use strict";
     var {
       REGEX_BACKSLASH,
@@ -298,9 +298,9 @@ var require_utils = __commonJS({
   }
 });
 
-// ../node_modules/picomatch/lib/scan.js
+// ../node_modules/.pnpm/picomatch@4.0.7/node_modules/picomatch/lib/scan.js
 var require_scan = __commonJS({
-  "../node_modules/picomatch/lib/scan.js"(exports, module) {
+  "../node_modules/.pnpm/picomatch@4.0.7/node_modules/picomatch/lib/scan.js"(exports, module) {
     "use strict";
     var utils = require_utils();
     var {
@@ -636,9 +636,9 @@ var require_scan = __commonJS({
   }
 });
 
-// ../node_modules/picomatch/lib/parse.js
+// ../node_modules/.pnpm/picomatch@4.0.7/node_modules/picomatch/lib/parse.js
 var require_parse = __commonJS({
-  "../node_modules/picomatch/lib/parse.js"(exports, module) {
+  "../node_modules/.pnpm/picomatch@4.0.7/node_modules/picomatch/lib/parse.js"(exports, module) {
     "use strict";
     var constants = require_constants();
     var utils = require_utils();
@@ -1651,9 +1651,9 @@ var require_parse = __commonJS({
   }
 });
 
-// ../node_modules/picomatch/lib/picomatch.js
+// ../node_modules/.pnpm/picomatch@4.0.7/node_modules/picomatch/lib/picomatch.js
 var require_picomatch = __commonJS({
-  "../node_modules/picomatch/lib/picomatch.js"(exports, module) {
+  "../node_modules/.pnpm/picomatch@4.0.7/node_modules/picomatch/lib/picomatch.js"(exports, module) {
     "use strict";
     var scan = require_scan();
     var parse2 = require_parse();
@@ -1791,9 +1791,9 @@ var require_picomatch = __commonJS({
   }
 });
 
-// ../node_modules/picomatch/index.js
+// ../node_modules/.pnpm/picomatch@4.0.7/node_modules/picomatch/index.js
 var require_picomatch2 = __commonJS({
-  "../node_modules/picomatch/index.js"(exports, module) {
+  "../node_modules/.pnpm/picomatch@4.0.7/node_modules/picomatch/index.js"(exports, module) {
     "use strict";
     var pico = require_picomatch();
     var utils = require_utils();
@@ -1835,7 +1835,7 @@ var TOOL_STATUSES = ["granted", "missing"];
 var REQUIREMENT_KINDS = ["env", "database", "cli", "service"];
 var ENVIRONMENTS = ["local", "preview", "production"];
 
-// ../node_modules/js-yaml/dist/js-yaml.mjs
+// ../node_modules/.pnpm/js-yaml@4.3.2/node_modules/js-yaml/dist/js-yaml.mjs
 function getDefaultExportFromCjs(x) {
   return x && x.__esModule && Object.prototype.hasOwnProperty.call(x, "default") ? x["default"] : x;
 }
@@ -5296,12 +5296,6 @@ function subjectTitle(map2, subject) {
 var IMPORTANT_TICKET_TEXT = "The developer wants to be involved in";
 var STEP_ID = /^[a-z][a-z0-9-]{0,31}$/;
 var MODEL_ID = /^[A-Za-z0-9._:/@\[\]-]{1,64}$/;
-function cleanSplit(v) {
-  if (!Array.isArray(v) || v.length === 0 || v.length > 50)
-    return void 0;
-  const ok = v.every((s) => s && Number.isSafeInteger(s.tokens) && s.tokens >= 0 && s.tokens <= 1e10 && (s.step === void 0 || typeof s.step === "string" && STEP_ID.test(s.step)) && (s.model === void 0 || typeof s.model === "string" && MODEL_ID.test(s.model)) && Object.keys(s).every((k) => k === "step" || k === "model" || k === "tokens"));
-  return ok ? v.map((s) => ({ ...s.step && { step: s.step }, ...s.model && { model: s.model }, tokens: s.tokens })) : void 0;
-}
 var PROMPTS = {
   ticket: { required: ["ticket", "involved"], optional: ["repo", "number", "url", "context", "workflow"] },
   tickets: { required: ["tickets", "involved"], optional: ["repo", "count", "context", "workflow"] },
@@ -7051,7 +7045,6 @@ import { createHash } from "crypto";
 import { execFileSync } from "child_process";
 import { appendFileSync, existsSync as existsSync2, readFileSync as readFileSync2 } from "fs";
 import { join } from "path";
-var USAGE_KINDS = ["session-start", "session-end", "stop", "permission-ask", "control-ask", "control-refuse"];
 var STEPS_FILE = "appmap-steps";
 var stepAt = (steps, at, from) => Number.isNaN(at) ? void 0 : steps.filter((s) => s.at <= at && s.at >= from).pop()?.id;
 function addSplit(split, step2, model, tokens) {
@@ -7071,7 +7064,6 @@ var safe = (f) => {
     return null;
   }
 };
-var COUNTS = ["ticket", "tokens", "input", "output", "cacheWrite", "cacheRead", "ms"];
 var HARNESS_ID = /^[a-z0-9][a-z0-9-]{0,31}$/;
 function hookPayload(raw) {
   const pick = (snake, camel) => typeof raw[snake] === "string" ? raw[snake] : typeof raw[camel] === "string" ? raw[camel] : void 0;
@@ -7118,8 +7110,8 @@ function transcriptUsage(jsonl, steps = []) {
   for (const m of byMessage.values()) addSplit(split, m.step, m.model, m.input + m.output + m.cacheWrite);
   return { tokens: input + output + cacheWrite, input, output, cacheWrite, cacheRead, ms: last > first ? last - first : 0, split: [...split.values()] };
 }
-function grokUsage(json3, steps = [], start = -Infinity) {
-  const u = JSON.parse(json3);
+function grokUsage(json2, steps = [], start = -Infinity) {
+  const u = JSON.parse(json2);
   if (!u?.session || typeof u.session !== "object") return null;
   const kinds = (x) => {
     const cacheRead = Number(x?.cachedReadTokens) || 0;
@@ -7198,13 +7190,12 @@ function repoName(root) {
   if (fromMap) return fromMap;
   return git(root, "remote", "get-url", "origin")?.match(/github\.com[:/]([\w.-]+\/[\w.-]+?)(?:\.git)?$/)?.[1];
 }
-async function runUsageHook(p, kindOverride, companion = () => null, harness = DEFAULT_HARNESS) {
+async function runUsageHook(p, kindOverride, harness = DEFAULT_HARNESS) {
   const kind = kindOverride ?? usageKind(p);
   if (!kind) return;
   const cwd = p.cwd ?? process.cwd();
   const root = git(cwd, "rev-parse", "--show-toplevel") ?? cwd;
-  const local = companion(root);
-  const target = local ? { url: `http://127.0.0.1:${local.port}/usage`, token: "" } : usageTarget();
+  const target = usageTarget();
   if (!target) return;
   const repo = repoName(root);
   let transcript = null;
@@ -7600,265 +7591,6 @@ async function serve(cwd) {
   }
 }
 
-// src/connect.ts
-import { createServer } from "http";
-import { createHash as createHash3, randomBytes, randomInt, timingSafeEqual } from "crypto";
-import { execFile, spawn } from "child_process";
-import { promisify as run } from "util";
-import { appendFileSync as appendFileSync2, existsSync as existsSync5, mkdirSync as mkdirSync2, readFileSync as readFileSync5, unlinkSync, writeFileSync as writeFileSync3 } from "fs";
-import { homedir } from "os";
-import { join as join5 } from "path";
-import { createInterface as createInterface2 } from "readline";
-
-// src/local-checks.ts
-import { spawnSync } from "child_process";
-import { createHash as createHash2 } from "crypto";
-import { existsSync as existsSync4, readFileSync as readFileSync4 } from "fs";
-import { hostname } from "os";
-import { join as join4 } from "path";
-var ENV_FILES = [".env", ".env.local", "web/.env.local"];
-function envFileNames(text) {
-  const names = /* @__PURE__ */ new Set();
-  for (const line of text.split("\n")) {
-    const m = /^\s*(?:export\s+)?([A-Za-z_][A-Za-z0-9_]*)\s*=/.exec(line);
-    if (m) names.add(m[1]);
-  }
-  return names;
-}
-function firstVersion(text) {
-  const m = /(\d+)(?:\.(\d+))?(?:\.(\d+))?/.exec(text);
-  return m ? [Number(m[1]), Number(m[2] ?? 0), Number(m[3] ?? 0)] : null;
-}
-function versionOk(found, wanted) {
-  const w = wanted.trim();
-  const atLeast = w.startsWith(">=");
-  const want = firstVersion(w);
-  if (!want) return true;
-  if (!atLeast) {
-    const parts = w.replace(/^v/, "").split(".").filter((p) => p !== "x" && p !== "*");
-    return parts.every((p, i) => Number(p) === found[i]);
-  }
-  for (let i = 0; i < 3; i++) {
-    if (found[i] !== want[i]) return found[i] > want[i];
-  }
-  return true;
-}
-var shellRunner = (cwd) => (command) => {
-  const r = spawnSync(command, { cwd, shell: true, encoding: "utf-8", timeout: 1e4, stdio: ["ignore", "pipe", "pipe"] });
-  return { ok: r.status === 0, output: `${r.stdout ?? ""}
-${r.stderr ?? ""}` };
-};
-function runChecks(root, items, env = process.env, run2 = shellRunner(root)) {
-  const fileNames = /* @__PURE__ */ new Set();
-  for (const f of ENV_FILES) {
-    const p = join4(root, f);
-    if (existsSync4(p)) for (const n of envFileNames(readFileSync4(p, "utf-8"))) fileNames.add(n);
-  }
-  return items.map((r) => {
-    if (r.kind === "env" && !r.check) return { id: r.id, status: env[r.name] !== void 0 || fileNames.has(r.name) ? "present" : "missing" };
-    if (!r.check) return { id: r.id, status: "unknown" };
-    const { ok, output } = run2(r.check);
-    if (!ok) return { id: r.id, status: "missing" };
-    if (r.kind === "cli" && r.version) {
-      const found = firstVersion(output);
-      if (found && !versionOk(found, r.version)) return { id: r.id, status: "wrong-version" };
-    }
-    return { id: r.id, status: "present" };
-  });
-}
-var machineId = (name = hostname()) => createHash2("sha256").update(`appmap:${name}`).digest("hex").slice(0, 12);
-
-// src/connect.ts
-var DEFAULT_PORT = 47820;
-var sha = (s) => createHash3("sha256").update(s).digest("hex");
-function openUrl(url) {
-  const [cmd, args] = process.platform === "darwin" ? ["open", [url]] : process.platform === "win32" ? ["cmd", ["/c", "start", "", url]] : ["xdg-open", [url]];
-  spawn(cmd, args, { stdio: "ignore", detached: true }).unref();
-}
-function terminalConfirm(question) {
-  const rl = createInterface2({ input: process.stdin, output: process.stdout });
-  return new Promise((done) => rl.question(`${question} [y/N] `, (a) => {
-    rl.close();
-    done(/^y(es)?$/i.test(a.trim()));
-  }));
-}
-var json2 = (res, status, body, headers = {}) => {
-  res.writeHead(status, { "Content-Type": "application/json", ...headers }).end(JSON.stringify(body));
-};
-async function readBody(req, max = 64 * 1024) {
-  let text = "";
-  for await (const chunk of req) {
-    text += chunk;
-    if (text.length > max) throw new Error("too large");
-  }
-  return text ? JSON.parse(text) : {};
-}
-function handoffDir(root) {
-  const dir = join5(root, ".appmap", "handoff");
-  mkdirSync2(dir, { recursive: true });
-  const exclude = join5(root, ".git", "info", "exclude");
-  if (existsSync5(join5(root, ".git"))) {
-    mkdirSync2(join5(root, ".git", "info"), { recursive: true });
-    const text = existsSync5(exclude) ? readFileSync5(exclude, "utf-8") : "";
-    if (!text.split("\n").includes(".appmap/")) appendFileSync2(exclude, `${text && !text.endsWith("\n") ? "\n" : ""}.appmap/
-`);
-  }
-  return dir;
-}
-async function ticketWork(root, ticket) {
-  try {
-    const { stdout } = await run(execFile)("git", ["-C", root, "for-each-ref", "--format=%(refname:short)", "refs/heads"]);
-    const branch = stdout.split("\n").find((b) => new RegExp(`(^|/)${ticket}-`).test(b));
-    if (!branch) return {};
-    try {
-      const { stdout: prs } = await run(execFile)("gh", ["pr", "list", "--head", branch, "--json", "number", "--limit", "1"], { cwd: root, timeout: 1e4 });
-      return { branch, pr: JSON.parse(prs)[0]?.number };
-    } catch {
-      return { branch };
-    }
-  } catch {
-    return {};
-  }
-}
-async function startCompanion(o) {
-  const origin = new URL(o.origin).origin;
-  const home = o.home ?? join5(homedir(), ".appmap");
-  const file = join5(home, "connect.json");
-  const confirm = o.confirm ?? terminalConfirm;
-  const open = o.open ?? openUrl;
-  const log = o.log ?? ((l) => console.log(l));
-  const run2 = o.run;
-  let code = String(randomInt(0, 1e6)).padStart(6, "0");
-  let tries = 0;
-  let tokenHash = (() => {
-    try {
-      const saved = JSON.parse(readFileSync5(file, "utf-8"));
-      return saved.root === o.root && saved.origin === origin ? saved.tokenHash : null;
-    } catch {
-      return null;
-    }
-  })();
-  let handoff = null;
-  const pending = [];
-  const repo = repoName(o.root);
-  let port = o.port ?? DEFAULT_PORT;
-  const save = () => {
-    mkdirSync2(home, { recursive: true });
-    writeFileSync3(file, JSON.stringify({ root: o.root, origin, port, tokenHash, pid: process.pid }), { mode: 384 });
-  };
-  const cors = { "Access-Control-Allow-Origin": origin, "Access-Control-Allow-Private-Network": "true", Vary: "Origin" };
-  const authorized = (req) => {
-    const got = Buffer.from(sha(String(req.headers.authorization ?? "").replace(/^Bearer /, "")));
-    return tokenHash !== null && timingSafeEqual(got, Buffer.from(tokenHash));
-  };
-  const server = createServer(async (req, res) => {
-    try {
-      const host = String(req.headers.host ?? "");
-      if (!new RegExp(`^(127\\.0\\.0\\.1|localhost):${port}$`).test(host)) return json2(res, 403, { error: "Bad host." });
-      const url = new URL(req.url ?? "/", `http://${host}`);
-      const fromPage = req.headers.origin !== void 0;
-      if (url.pathname === "/usage" && req.method === "POST" && !fromPage) {
-        const e = await readBody(req, 4096);
-        const place = typeof e?.repo === "string" ? { repo: e.repo } : typeof e?.folder === "string" ? { folder: e.folder } : null;
-        if (!USAGE_KINDS.includes(e?.kind) || !place || typeof e?.session !== "string") return json2(res, 400, { error: "Bad event." });
-        const harness = typeof e.harness === "string" && HARNESS_ID.test(e.harness) ? e.harness : DEFAULT_HARNESS;
-        const split = cleanSplit(e.split);
-        const event = { kind: e.kind, ...place, session: e.session, at: String(e.at), harness, ...Object.fromEntries(COUNTS.filter((k) => Number.isSafeInteger(e[k])).map((k) => [k, e[k]])), ...split && { split } };
-        pending.push(event);
-        if (pending.length > 1e3) pending.shift();
-        const target = usageTarget();
-        while (target && pending.length && await sendUsage(pending[0], target)) pending.shift();
-        return json2(res, 202, { queued: pending.length });
-      }
-      if (url.pathname === "/usage") return json2(res, 403, { error: "Usage events come from map usage on this machine, not from a page." });
-      if (req.headers.origin !== origin) return json2(res, 403, { error: "Only AppMap can use this companion." });
-      if (req.method === "OPTIONS") {
-        return res.writeHead(204, { ...cors, "Access-Control-Allow-Methods": "GET, POST", "Access-Control-Allow-Headers": "Authorization, Content-Type", "Access-Control-Max-Age": "600" }).end();
-      }
-      if (url.pathname === "/hello" && req.method === "GET") return json2(res, 200, { app: "appmap-connect", version: VERSION, repo, paired: tokenHash !== null }, cors);
-      if (url.pathname === "/pair" && req.method === "POST") {
-        const body = await readBody(req);
-        if (String(body.code ?? "") !== code) {
-          if (++tries >= 5) {
-            code = String(randomInt(0, 1e6)).padStart(6, "0");
-            tries = 0;
-            log(`Too many wrong codes. The new pairing code is ${code}.`);
-          }
-          return json2(res, 403, { error: "Wrong code." }, cors);
-        }
-        if (!await confirm(`Pair with AppMap at ${origin} in your browser?`)) return json2(res, 403, { error: "The developer said no in the terminal." }, cors);
-        const token = randomBytes(32).toString("hex");
-        tokenHash = sha(token);
-        save();
-        log("Paired.");
-        return json2(res, 200, { token }, cors);
-      }
-      if (!authorized(req)) return json2(res, 401, { error: "Pair this machine first." }, cors);
-      if (url.pathname === "/handoff" && req.method === "POST") {
-        const body = await readBody(req);
-        if (typeof body.prompt !== "string" || !body.prompt.trim() || body.prompt.length > 2e5) return json2(res, 400, { error: "No prompt." }, cors);
-        const tool = body.tool === "claude-desktop" ? "claude-desktop" : "claude-code";
-        const dir = handoffDir(o.root);
-        if (handoff) {
-          handoff.status = "replaced";
-          if (existsSync5(join5(dir, `${handoff.id}.md`))) unlinkSync(join5(dir, `${handoff.id}.md`));
-        }
-        const id = randomBytes(6).toString("hex");
-        writeFileSync3(join5(dir, `${id}.md`), body.prompt);
-        const short = `Read .appmap/handoff/${id}.md in this repo and follow it. It is the prompt that I handed to you from AppMap.`;
-        const link = tool === "claude-desktop" ? `claude://code/new?q=${encodeURIComponent(short)}` : `claude-cli://open?repo=${encodeURIComponent(repo ?? "")}&q=${encodeURIComponent(short)}`;
-        open(link);
-        handoff = { id, status: "opened", tool, ...Number.isSafeInteger(body.ticket) && { ticket: body.ticket } };
-        log(`Handed a prompt to ${tool === "claude-desktop" ? "Claude desktop" : "Claude Code"}. Press Enter there to run it.`);
-        return json2(res, 200, { id, status: "opened" }, cors);
-      }
-      if (url.pathname.startsWith("/handoff/") && req.method === "GET") {
-        const id = url.pathname.slice("/handoff/".length);
-        if (!handoff || handoff.id !== id) return json2(res, 200, { status: "replaced" }, cors);
-        const current = handoff;
-        return json2(res, 200, { status: current.status, tool: current.tool, ...current.ticket !== void 0 ? await ticketWork(o.root, current.ticket) : {} }, cors);
-      }
-      if (url.pathname === "/checks" && req.method === "POST") {
-        const map2 = await loadMap(new NodeFSAdapter(), join5(o.root, ".map"));
-        const results = runChecks(o.root, map2.requirements ?? [], process.env, run2);
-        return json2(res, 200, { machine: machineId(), at: (/* @__PURE__ */ new Date()).toISOString(), results }, cors);
-      }
-      return json2(res, 404, { error: "Not found." }, cors);
-    } catch (error) {
-      return json2(res, 400, { error: error instanceof Error && error.message === "too large" ? "Too large." : "Bad request." });
-    }
-  });
-  await new Promise((resolve3, reject) => {
-    const tryListen = (p, left) => {
-      server.once("error", (e) => e.code === "EADDRINUSE" && left > 0 ? tryListen(p + 1, left - 1) : reject(e));
-      server.listen(p, "127.0.0.1", () => {
-        port = server.address().port;
-        resolve3();
-      });
-    };
-    tryListen(port, o.port === 0 ? 0 : 9);
-  });
-  save();
-  return {
-    server,
-    port,
-    get code() {
-      return code;
-    },
-    close: () => new Promise((r) => server.close(() => r()))
-  };
-}
-function runningCompanion(root, home = join5(homedir(), ".appmap")) {
-  try {
-    const saved = JSON.parse(readFileSync5(join5(home, "connect.json"), "utf-8"));
-    if (saved.root !== root) return null;
-    process.kill(saved.pid, 0);
-    return { port: saved.port };
-  } catch {
-    return null;
-  }
-}
-
 // src/git-fs.ts
 import { execFileSync as execFileSync3 } from "child_process";
 var GitFS = class {
@@ -7927,9 +7659,6 @@ Usage:
                                      AppMap's default. --write copies the missing defaults into the repo
   map mcp                            The AppMap MCP server for agent plugins, on stdio: pack, waiting
                                      decisions, propose a decision, check files, control, proof template
-  map connect [--origin <url>] [--port <n>]
-                                     The local companion: hand prompts to Claude Code and run the local
-                                     checks of the setup requirements for AppMap (never values)
   map usage [--harness <id>]         Agent hook: sends one usage event (session, permission ask,
                                      tokens, agent time) to APPMAP_URL. Counts and times only.
                                      The harness is claude-code unless --harness names another
@@ -7970,13 +7699,13 @@ async function main() {
     process.exit(0);
   }
   const [command, ...rest] = args;
-  const json3 = takeFlag(rest, "--json");
+  const json2 = takeFlag(rest, "--json");
   const verbose = takeFlag(rest, "--verbose");
   const cwd = process.cwd();
   try {
     if (command === "validate") {
       const result = await validate2(cwd);
-      if (json3) {
+      if (json2) {
         console.log(JSON.stringify(result, null, 2));
       } else {
         for (const error of result.errors) console.error(error);
@@ -7993,20 +7722,20 @@ async function main() {
       process.exit(result.errors.length > 0 ? 1 : 0);
     } else if (command === "pack") {
       const { map: map2, result } = await pack2(cwd, rest[0] ?? null);
-      console.log(json3 ? JSON.stringify(result, null, 2) : result.type === "index" ? formatIndex(map2, result) : formatPack(map2, result));
+      console.log(json2 ? JSON.stringify(result, null, 2) : result.type === "index" ? formatIndex(map2, result) : formatPack(map2, result));
     } else if (command === "check") {
       if (rest.length === 0) throw new Error("map check needs at least one file");
       const { map: map2, result } = await check(cwd, rest);
-      console.log(json3 ? JSON.stringify(result, null, 2) : formatCheck(map2, result));
+      console.log(json2 ? JSON.stringify(result, null, 2) : formatCheck(map2, result));
       process.exit(result.verdict === "go" ? 0 : result.verdict === "ask" ? 2 : 3);
     } else if (command === "doctor") {
       const rows = await doctor(cwd);
-      console.log(json3 ? JSON.stringify(rows.map((r) => ({ id: r.tool.id, ready: r.ready, missingEnv: r.missingEnv, missingCommands: r.missingCommands })), null, 2) : formatDoctor(rows));
+      console.log(json2 ? JSON.stringify(rows.map((r) => ({ id: r.tool.id, ready: r.ready, missingEnv: r.missingEnv, missingCommands: r.missingCommands })), null, 2) : formatDoctor(rows));
     } else if (command === "decisions" && takeFlag(rest, "--prompt")) {
       console.log(await decisionPrompt(cwd, takeOption(rest, "--for")));
     } else if (command === "decisions") {
       const { map: map2, current, chain } = await decisions(cwd, rest[0] ?? null);
-      console.log(json3 ? JSON.stringify(chain ?? current, null, 2) : formatDecisions(map2, current, chain));
+      console.log(json2 ? JSON.stringify(chain ?? current, null, 2) : formatDecisions(map2, current, chain));
     } else if (command === "gate") {
       const baseRev = takeOption(rest, "--base");
       const { map: map2, root } = await load2(cwd);
@@ -8040,23 +7769,12 @@ async function main() {
       }
     } else if (command === "mcp") {
       await serve(cwd);
-    } else if (command === "connect") {
-      const origin = takeOption(rest, "--origin") ?? process.env.APPMAP_URL;
-      if (!origin) throw new Error("Give the AppMap address: map connect --origin https://<your AppMap>, or set APPMAP_URL.");
-      const port = Number(takeOption(rest, "--port") ?? DEFAULT_PORT);
-      const { root } = await load2(cwd);
-      const c = await startCompanion({ root, origin, port });
-      console.log(`AppMap connect is running for ${root} on http://127.0.0.1:${c.port}. Only ${new URL(origin).origin} can use it.`);
-      console.log(`To pair, open the Control page in AppMap, select Connect this machine, and type the code ${c.code}.`);
-      console.log("Press Ctrl+C to stop.");
-      await new Promise(() => {
-      });
     } else if (command === "usage") {
       try {
         let stdin = "";
         for await (const chunk of process.stdin) stdin += chunk;
         const harness = takeOption(rest, "--harness") ?? DEFAULT_HARNESS;
-        if (HARNESS_ID.test(harness)) await runUsageHook(hookPayload(JSON.parse(stdin || "{}")), void 0, runningCompanion, harness);
+        if (HARNESS_ID.test(harness)) await runUsageHook(hookPayload(JSON.parse(stdin || "{}")), void 0, harness);
       } catch {
       }
       process.exit(0);
@@ -8067,7 +7785,7 @@ async function main() {
       const decision = await hookDecision(input, { fromPlugin: takeFlag(rest, "--plugin") });
       if (decision) console.log(JSON.stringify(decision));
       const verdict = decision?.hookSpecificOutput.permissionDecision === "deny" ? "control-refuse" : decision?.hookSpecificOutput.additionalContext?.startsWith("AppMap ASK") ? "control-ask" : null;
-      if (verdict) await runUsageHook({ ...input, hook_event_name: "PreToolUse" }, verdict, runningCompanion).catch(() => {
+      if (verdict) await runUsageHook({ ...input, hook_event_name: "PreToolUse" }, verdict).catch(() => {
       });
     } else {
       console.error(`Unknown command: ${command}`);

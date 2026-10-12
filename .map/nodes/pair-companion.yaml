@@ -1,7 +1,0 @@
-id: pair-companion
-kind: action
-title: Pair this machine
-what: Pairs the page with map connect on this machine.
-entry: [web/src/lib/companion.ts]
-feature: map-connect
-modules: [web-control, cli-connect]
