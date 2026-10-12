@@ -10,7 +10,7 @@ question:
     remove: The companion, the pairing, the hand-off button and the local checks leave. Deep links and Copy prompt stay.
     handoff-only: The hand-off stays. The local checks and their table leave.
     keep: The companion stays as it is.
-scope: feature:map-connect
+scope: global
 proposed:
   value: remove
   by: claude

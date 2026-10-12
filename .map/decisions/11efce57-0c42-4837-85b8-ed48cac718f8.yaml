@@ -10,7 +10,7 @@ question:
     remove: The E2E tabs, the coverage count and the e2e-review flow leave the window.
     shrink: One line on each feature page says tested or not. The tabs and the flow leave.
     keep: The dashboard stays as it is.
-scope: feature:e2e-dashboard
+scope: global
 proposed:
   value: remove
   by: claude

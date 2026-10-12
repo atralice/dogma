@@ -38,7 +38,7 @@ test('Feature page: related decisions by level, each with who answered it', asyn
   await open('f/map-page/');
   const feature = page.getByRole('region', { name: 'Decisions: This feature' });
   const whole = page.getByRole('region', { name: 'Decisions: Whole app' });
-  assert.match(await feature.innerText(), /D-10/);
+  assert.match(await feature.innerText(), /D-164-1/);
   assert.match(await whole.innerText(), /D-2\nWhere the map lives/);
   assert.match(await whole.innerText(), /Antonio Tralice on 2026-09-21/);
   assert.equal(await page.getByRole('region', { name: 'Decisions: Its code modules' }).count(), 1, 'the core module has decisions too, or the section is hidden');
@@ -49,9 +49,9 @@ test('Ask about this feature: a prompt in the language of the question, for the 
   await open('f/map-page/');
   const actions = page.getByRole('group', { name: 'Feature actions' });
   assert.equal(await actions.getByRole('button', { name: 'Ask about this feature' }).getAttribute('aria-pressed'), 'true');
-  assert.equal(await page.getByRole('button', { name: 'Copy prompt' }).isDisabled(), true, 'no question yet');
+  assert.equal(await page.getByRole('button', { name: 'Copy prompt', exact: true }).isDisabled(), true, 'no question yet');
   await page.getByLabel('Your question').fill('¿Por qué el mapa tiene vistas por rol?');
-  assert.equal(await page.getByRole('button', { name: 'Copy prompt' }).isDisabled(), false);
+  assert.equal(await page.getByRole('button', { name: 'Copy prompt', exact: true }).isDisabled(), false);
   let text = await showText();
   // A prompt longer than the Claude Code link takes has no link: Copy prompt and Hand to an agent still work.
   const cli = page.getByRole('link', { name: 'Open in Claude Code' });
@@ -68,36 +68,36 @@ test('Ask about this feature: a prompt in the language of the question, for the 
   await page.getByLabel('Your question').fill('Why?');
   text = await showText();
   assert.match(text, /Answer in Spanish/);
-  assert.match(text, /D-10 /);
+  assert.match(text, /D-164-1 /);
   await shot('actions-2-ask');
 });
 
 test('Suggest a change: a GitHub issue with the context; a decision it goes against is answered now or postponed', async () => {
   await open('f/map-page/');
   await page.getByRole('button', { name: 'Suggest a change' }).click();
-  await page.getByLabel('The change, in plain words').fill('Remove the roles view.');
+  await page.getByLabel('The change, in plain words').fill('Bring back the lanes.');
   // A request longer than a GitHub link takes says so, and Copy request still works.
   const issue = page.getByRole('link', { name: 'Open as a GitHub issue' });
-  if (await issue.count()) assert.ok((await issue.getAttribute('href'))?.startsWith('https://github.com/atralice/appmap/issues/new?title=Map%20Page%3A%20Remove%20the%20roles%20view.'));
+  if (await issue.count()) assert.ok((await issue.getAttribute('href'))?.startsWith('https://github.com/atralice/appmap/issues/new?title=Map%20Page%3A%20Bring%20back%20the%20lanes.'));
   else await page.getByText('The request is too long for a link. Copy it into the tracker.').waitFor();
   assert.equal(await page.getByRole('alert').count(), 0);
-  await page.getByLabel(/^D-10 /).check();
+  await page.getByLabel(/^D-164-1 /).check();
   assert.match(await page.getByRole('alert').innerText(), /contradicts a recorded decision/);
   // Each marked decision: answer now or postpone (D-34). Postpone is the default; the open question goes in the issue.
-  const step = page.getByRole('radiogroup', { name: 'What to do about D-10' });
+  const step = page.getByRole('radiogroup', { name: 'What to do about D-164-1' });
   assert.equal(await step.getByRole('radio', { name: /Postpone/ }).getAttribute('aria-checked'), 'true');
   await request().locator('summary').click();
   let text = await request().locator('pre').innerText();
-  assert.match(text, /This change goes against D-10/);
-  assert.match(text, /\*\*D-10 .*:\*\* postponed\. The open question waits for /);
+  assert.match(text, /This change goes against D-164-1/);
+  assert.match(text, /\*\*D-164-1 .*:\*\* postponed\. The open question waits for /);
   assert.match(text, /\nsupersedes: [0-9a-f-]{36}\n```/);
   await step.getByRole('radio', { name: /Answer now/ }).click();
-  const answer = page.getByRole('radiogroup', { name: 'New answer to D-10' });
-  assert.ok((await answer.getByRole('radio').count()) >= 1, 'the other answers to D-10');
-  await page.getByLabel('Why (D-10)').fill('Roles confuse new users.');
+  const answer = page.getByRole('radiogroup', { name: 'New answer to D-164-1' });
+  assert.ok((await answer.getByRole('radio').count()) >= 1, 'the other answers to D-164-1');
+  await page.getByLabel('Why (D-164-1)').fill('People miss the lanes.');
   text = await request().locator('pre').innerText();
-  assert.doesNotMatch(text, /D-10 .*postponed/);
-  assert.match(text, /why: "Roles confuse new users\."|suggests /, 'an answer by the decider, or a suggestion that waits for them');
+  assert.doesNotMatch(text, /D-164-1 .*postponed/);
+  assert.match(text, /why: "People miss the lanes\."|suggests /, 'an answer by the decider, or a suggestion that waits for them');
   await shot('actions-3-suggest');
 });
 
@@ -110,11 +110,11 @@ test('Hand to an agent: a ready prompt with the files, critical modules and rule
   assert.match(text, /Code entry: .*web\/src\/lib\/app-map\.ts/);
   assert.match(text, /Critical marks: Core library/);
   assert.match(text, /Rules \(answered decisions\)/);
-  await page.getByRole('button', { name: 'Copy prompt' }).click();
+  await page.getByRole('button', { name: 'Copy prompt', exact: true }).click();
   assert.equal(await page.evaluate(() => navigator.clipboard.readText()), text);
   // Refine before handoff: Copy sends the edited text; a new prompt starts from the template again.
   await page.getByLabel('Prompt', { exact: true }).fill(`${text}\nAlso keep the old view.`);
-  await page.getByRole('button', { name: 'Copy prompt' }).click();
+  await page.getByRole('button', { name: 'Copy prompt', exact: true }).click();
   assert.ok((await page.evaluate(() => navigator.clipboard.readText())).endsWith('Also keep the old view.'));
   await page.getByLabel('Task (optional)').fill('Add a roles view.');
   assert.doesNotMatch(await showText(), /Also keep the old view/);
