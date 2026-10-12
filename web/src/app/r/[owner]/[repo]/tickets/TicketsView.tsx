@@ -15,6 +15,8 @@ interface Props {
   pulls: Record<number, TicketPull> | null;
   /** The prompt templates: the repo's own, or AppMap's defaults (D-145-5). */
   templates: TicketTemplates;
+  /** The steps of .map/workflow.yaml for the work prompt (#107). Empty: no workflow. */
+  workflow?: string;
   /** Records ticket picks and step-ins (server actions). Left out: nothing is recorded. */
   events?: TicketEvents;
 }
@@ -104,7 +106,7 @@ const NO_FILTER: TicketFilter = { text: '', author: '', label: '', assignee: '',
 
 const options = (any: string, values: Iterable<string>) => [{ value: '', label: any }, ...[...new Set(values)].sort().map((v) => ({ value: v, label: v }))];
 
-export default function TicketsView({ owner, repo, tickets, contexts, pulls, templates, events }: Props) {
+export default function TicketsView({ owner, repo, tickets, contexts, pulls, templates, workflow, events }: Props) {
   const all = Array.isArray(tickets) ? tickets : [];
   const pullOf = pulls ?? {};
   const byNumber = new Map(all.map((t) => [t.number, t]));
@@ -139,7 +141,7 @@ export default function TicketsView({ owner, repo, tickets, contexts, pulls, tem
   // Groom is for the one ticket it was chosen for: another pick goes back to Build.
   const [groomFor, setGroomFor] = useState<number | null>(null);
   const grooming = picked.length === 1 && groomFor === picked[0].ticket.number;
-  const prompt = grooming ? buildGroomPrompt(`${owner}/${repo}`, picked[0], templates) : buildTicketPrompt(`${owner}/${repo}`, picked, templates);
+  const prompt = grooming ? buildGroomPrompt(`${owner}/${repo}`, picked[0], templates) : buildTicketPrompt(`${owner}/${repo}`, picked, templates, workflow);
   // Copying or opening the prompt picks the tickets: the start of each ticket clock.
   const recordPick = () => {
     void events?.pick(owner, repo, picked.map((p) => ({ number: p.ticket.number, important: p.important }))).catch(() => {});

@@ -15,7 +15,7 @@ export async function loadMeasureData(db: Db, repo: number, refusedOptions: numb
        UNION ALL SELECT ticket, at FROM (${REPO_USAGE}) u WHERE kind IN ('permission-ask', 'control-ask')`,
       [repo],
     ),
-    db.query<any>(`SELECT session, kind, at, ticket, tokens FROM (${REPO_USAGE}) u`, [repo]),
+    db.query<any>(`SELECT session, kind, at, ticket, tokens, split FROM (${REPO_USAGE}) u`, [repo]),
     db.query<any>(`SELECT min(at) AS at FROM (SELECT at FROM appmap.events WHERE repo_id = $1 UNION ALL SELECT at FROM (${REPO_USAGE}) u) e`, [repo]),
   ]);
   return {
@@ -23,7 +23,7 @@ export async function loadMeasureData(db: Db, repo: number, refusedOptions: numb
     reviews: reviews.rows.map((r) => ({ pr: r.pr, state: r.state, actor: r.actor, at: iso(r.at)! })),
     picks: picks.rows.map((p) => ({ ticket: p.ticket, at: iso(p.at)!, count: p.count, important: p.important })),
     stepIns: stepIns.rows.map((s) => ({ ticket: s.ticket, at: iso(s.at)! })),
-    sessions: sessions.rows.map((s) => ({ session: s.session, kind: s.kind, at: iso(s.at)!, ticket: s.ticket, tokens: s.tokens === null ? null : Number(s.tokens) })),
+    sessions: sessions.rows.map((s) => ({ session: s.session, kind: s.kind, at: iso(s.at)!, ticket: s.ticket, tokens: s.tokens === null ? null : Number(s.tokens), split: s.split ?? null })),
     firstEventAt: iso(first.rows[0]?.at ?? null),
     refusedOptions,
   };

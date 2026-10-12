@@ -3,7 +3,7 @@ import { ARC_KINDS, CONTROL_KINDS, DECIDERS, ENVIRONMENTS, MESSAGE_CHANNELS, NOD
 import { DEFAULT_ALWAYS_ASK } from './control.js';
 import { isGap, presentFeatures } from './coverage.js';
 import { flowFeatures, flowsOf } from './flows.js';
-import { promptProblems } from './prompts.js';
+import { MODEL_ID, promptProblems, STEP_ID } from './prompts.js';
 import { answerOptions, contradictionErrors, parseDecisionId } from './decisions.js';
 import { globMatcher, pathExists, unmappedFiles } from './paths.js';
 import { ENV_NAME, findCredentials } from './secrets.js';
@@ -660,6 +660,27 @@ export function validate(map: AppMap, options: ValidateOptions = {}): Validation
     const file = `prompts/${name}.md`;
     for (const [field, msg] of promptProblems(name, text)) err(file, field, msg);
     for (const c of findCredentials(text)) err(file, 'text', `looks like ${c.kind}. Record environment variable names only, never values`);
+  }
+
+  // The agent workflow (D-107-1): steps in order, each with an id, and a model and after-steps when it has them.
+  if (map.workflow) {
+    const file = 'workflow.yaml';
+    const steps = map.workflow.steps;
+    for (const key of Object.keys(map.workflow)) if (key !== 'steps') warn(file, key, 'unknown field');
+    if (!Array.isArray(steps) || steps.length === 0) err(file, 'steps', 'missing: list the steps, in order, such as plan, build and review');
+    else {
+      const seen = new Set<string>();
+      steps.forEach((s: any, i: number) => {
+        const field = `steps[${i}]`;
+        if (!s || typeof s !== 'object') return err(file, field, 'expected { id, model?, run? }');
+        if (typeof s.id !== 'string' || !STEP_ID.test(s.id)) err(file, `${field}.id`, 'expected a short id in lower case, such as plan');
+        else if (seen.has(s.id)) err(file, `${field}.id`, `duplicate step "${s.id}"`);
+        else seen.add(s.id);
+        if (s.model !== undefined && (typeof s.model !== 'string' || !MODEL_ID.test(s.model))) err(file, `${field}.model`, 'expected a model id, as the harness names it');
+        if (s.run !== undefined && (!Array.isArray(s.run) || s.run.some((r: unknown) => typeof r !== 'string' || !r.trim()))) err(file, `${field}.run`, 'expected a list of the passes to run');
+        for (const key of Object.keys(s)) if (!['id', 'model', 'run'].includes(key)) warn(file, `${field}.${key}`, 'unknown field');
+      });
+    }
   }
 
   for (const { file, data } of map.raw) {

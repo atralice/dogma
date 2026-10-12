@@ -7,7 +7,7 @@ import { tmpdir } from 'os';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
 import { spawn, execFileSync } from 'child_process';
-import { branchTicket, buildUsageEvent, folderHash, sendUsage, sessionHash, transcriptUsage, usageKind, usageTarget } from '../usage.js';
+import { branchTicket, buildUsageEvent, cleanSplit, folderHash, parseSteps, sendUsage, sessionHash, transcriptUsage, usageKind, usageTarget } from '../usage.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const cliPath = join(__dirname, '..', '..', 'dist', 'index.js');
@@ -22,8 +22,8 @@ const TRANSCRIPT = [
 
 test('usage - tokens and agent time from the transcript; each message counts once', () => {
   // Cache reads are counted on their own, never in tokens: a long session reads its context again on every request.
-  assert.deepEqual(transcriptUsage(TRANSCRIPT), { tokens: 11 + 9 + 4, input: 11, output: 9, cacheWrite: 4, cacheRead: 100, ms: 10 * 60_000 });
-  assert.deepEqual(transcriptUsage(''), { tokens: 0, input: 0, output: 0, cacheWrite: 0, cacheRead: 0, ms: 0 });
+  assert.deepEqual(transcriptUsage(TRANSCRIPT), { tokens: 11 + 9 + 4, input: 11, output: 9, cacheWrite: 4, cacheRead: 100, ms: 10 * 60_000, split: [{ tokens: 24 }] });
+  assert.deepEqual(transcriptUsage(''), { tokens: 0, input: 0, output: 0, cacheWrite: 0, cacheRead: 0, ms: 0, split: [] });
 });
 
 test('usage - hook payloads map to event kinds; other hooks send nothing', () => {
@@ -123,4 +123,22 @@ test('usage - every session counts: a folder with no repo sends a hash of its fo
   const { at, ...body } = app.got[0].body;
   assert.deepEqual(body, { kind: 'session-start', folder: folderHash(root), session: sessionHash('g1'), harness: 'grok-build' });
   assert.ok(!JSON.stringify(app.got[0].body).includes(root));
+});
+
+test('usage - tokens by workflow step and model: map step marks, message models, ids and counts only (#107)', () => {
+  const lines = [
+    { type: 'assistant', timestamp: '2026-10-05T19:00:05Z', message: { id: 'a', model: 'claude-opus-5-5', usage: { input_tokens: 10, output_tokens: 5 } } },
+    { type: 'assistant', timestamp: '2026-10-05T19:05:00Z', message: { id: 'b', model: 'claude-opus-5-5', usage: { input_tokens: 1, output_tokens: 1 } } },
+    { type: 'assistant', timestamp: '2026-10-05T19:20:00Z', message: { id: 'c', model: 'claude-sonnet-5-5', usage: { input_tokens: 100, output_tokens: 50, cache_creation_input_tokens: 10 } } },
+  ].map(l => JSON.stringify(l)).join('\n');
+  const steps = parseSteps('plan\t2026-10-05T19:01:00Z\nbuild\t2026-10-05T19:10:00Z\nBad Step\tx\n');
+  assert.deepEqual(steps.map(s => s.id), ['plan', 'build']);
+  // The first message is before any step; the second is in plan; the third in build, on another model.
+  assert.deepEqual(transcriptUsage(lines, steps).split, [{ model: 'claude-opus-5-5', tokens: 15 }, { step: 'plan', model: 'claude-opus-5-5', tokens: 2 }, { step: 'build', model: 'claude-sonnet-5-5', tokens: 160 }]);
+  const e = buildUsageEvent('stop', { repo: 'a/b' }, { session_id: 's' }, undefined, lines, new Date('2026-10-05T19:21:00Z'), 'claude-code', steps);
+  assert.equal(e.split?.length, 3);
+  // A split with nothing but the total is left out.
+  assert.equal(buildUsageEvent('stop', { repo: 'a/b' }, { session_id: 's' }, undefined, TRANSCRIPT).split, undefined);
+  assert.deepEqual(cleanSplit([{ step: 'plan', model: 'x', tokens: 3 }]), [{ step: 'plan', model: 'x', tokens: 3 }]);
+  assert.equal(cleanSplit([{ step: 'Bad Step', tokens: 3 }]), undefined, 'a step that is not an id is refused');
 });

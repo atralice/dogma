@@ -37,6 +37,44 @@ export interface UsageEvent {
   ms?: number;
   /** The agent harness: `claude-code`, `codex`, `grok-build`... */
   harness: string;
+  /**
+   * New tokens so far in the session, by workflow step (`map step <id>`) and by model (#107, D-107-2). A step is the
+   * last one started before the message; a message before any step has no step. Ids and counts only.
+   */
+  split?: UsageSplit[];
+}
+
+export interface UsageSplit {
+  step?: string;
+  model?: string;
+  tokens: number;
+}
+
+/** A step start, from `map step <id>`: one line `<id>\t<ISO time>` in the git directory (D-107-2). */
+export interface StepMark {
+  id: string;
+  at: number;
+}
+
+export const STEPS_FILE = 'appmap-steps';
+
+/** A split as AppMap takes it: at most 50 parts, ids as `map step` and harnesses write them, whole counts. */
+export function cleanSplit(v: unknown): UsageSplit[] | undefined {
+  if (!Array.isArray(v) || v.length === 0 || v.length > 50) return undefined;
+  const parts = v.flatMap((s: any) =>
+    s && Number.isSafeInteger(s.tokens) && s.tokens >= 0 && (s.step === undefined || (typeof s.step === 'string' && /^[a-z][a-z0-9-]{0,31}$/.test(s.step))) && (s.model === undefined || (typeof s.model === 'string' && /^[A-Za-z0-9._:/[\]-]{1,64}$/.test(s.model)))
+      ? [{ ...(s.step && { step: s.step }), ...(s.model && { model: s.model }), tokens: s.tokens }]
+      : [],
+  );
+  return parts.length === v.length ? parts : undefined;
+}
+
+export function parseSteps(text: string): StepMark[] {
+  return text
+    .split('\n')
+    .map(line => line.split('\t'))
+    .flatMap(([id, at]) => (id && /^[a-z][a-z0-9-]{0,31}$/.test(id) && !Number.isNaN(Date.parse(at)) ? [{ id, at: Date.parse(at) }] : []))
+    .sort((a, b) => a.at - b.at);
 }
 
 export const DEFAULT_HARNESS = 'claude-code';
@@ -72,9 +110,12 @@ export type TokenCounts = Required<Pick<UsageEvent, 'tokens' | 'input' | 'output
 
 const FIELDS = { input: 'input_tokens', output: 'output_tokens', cacheWrite: 'cache_creation_input_tokens', cacheRead: 'cache_read_input_tokens' } as const;
 
-/** Tokens and agent time from a Claude Code transcript (JSONL). Each message counts once, with its last usage. */
-export function transcriptUsage(jsonl: string): TokenCounts {
-  const byMessage = new Map<string, Record<keyof typeof FIELDS, number>>();
+/**
+ * Tokens and agent time from a Claude Code transcript (JSONL). Each message counts once, with its last usage. The
+ * split gives the new tokens of each message to its step and its model (#107).
+ */
+export function transcriptUsage(jsonl: string, steps: readonly StepMark[] = []): TokenCounts & { split: UsageSplit[] } {
+  const byMessage = new Map<string, Record<keyof typeof FIELDS, number> & { step?: string; model?: string }>();
   let first = Infinity;
   let last = -Infinity;
   for (const line of jsonl.split('\n')) {
@@ -92,14 +133,23 @@ export function transcriptUsage(jsonl: string): TokenCounts {
     }
     const u = entry.message?.usage;
     if (entry.type === 'assistant' && u) {
-      const n = { input: 0, output: 0, cacheWrite: 0, cacheRead: 0 };
+      const n: Record<keyof typeof FIELDS, number> & { step?: string; model?: string } = { input: 0, output: 0, cacheWrite: 0, cacheRead: 0 };
       for (const k of Object.keys(FIELDS) as Array<keyof typeof FIELDS>) n[k] = Number(u[FIELDS[k]]) || 0;
+      const step = Number.isNaN(t) ? undefined : steps.filter(s => s.at <= t).pop()?.id;
+      if (step) n.step = step;
+      if (typeof entry.message.model === 'string' && /^[A-Za-z0-9._:/[\]-]{1,64}$/.test(entry.message.model)) n.model = entry.message.model;
       byMessage.set(entry.message.id ?? entry.uuid ?? String(byMessage.size), n);
     }
   }
   const sum = (k: keyof typeof FIELDS) => [...byMessage.values()].reduce((a, m) => a + m[k], 0);
   const [input, output, cacheWrite, cacheRead] = [sum('input'), sum('output'), sum('cacheWrite'), sum('cacheRead')];
-  return { tokens: input + output + cacheWrite, input, output, cacheWrite, cacheRead, ms: last > first ? last - first : 0 };
+  const split = new Map<string, UsageSplit>();
+  for (const m of byMessage.values()) {
+    const key = `${m.step ?? ''}\u0000${m.model ?? ''}`;
+    const s = split.get(key) ?? split.set(key, { ...(m.step && { step: m.step }), ...(m.model && { model: m.model }), tokens: 0 }).get(key)!;
+    s.tokens += m.input + m.output + m.cacheWrite;
+  }
+  return { tokens: input + output + cacheWrite, input, output, cacheWrite, cacheRead, ms: last > first ? last - first : 0, split: [...split.values()] };
 }
 
 const KIND: Record<string, UsageKind> = { SessionStart: 'session-start', SessionEnd: 'session-end', Stop: 'stop', PermissionRequest: 'permission-ask' };
@@ -124,8 +174,11 @@ export function branchTicket(branch: string | undefined): number | undefined {
 export type Place = { repo: string } | { folder: string };
 
 /** One event. Tokens and agent time come from the transcript, which only Claude Code's format gives today. */
-export function buildUsageEvent(kind: UsageKind, place: Place, p: HookPayload, branch: string | undefined, transcript: string | null, now: Date = new Date(), harness: string = DEFAULT_HARNESS): UsageEvent {
-  const usage = transcript !== null && harness === DEFAULT_HARNESS && kind !== 'session-start' && kind !== 'permission-ask' ? transcriptUsage(transcript) : null;
+export function buildUsageEvent(kind: UsageKind, place: Place, p: HookPayload, branch: string | undefined, transcript: string | null, now: Date = new Date(), harness: string = DEFAULT_HARNESS, steps: readonly StepMark[] = []): UsageEvent {
+  const counted = transcript !== null && harness === DEFAULT_HARNESS && kind !== 'session-start' && kind !== 'permission-ask' ? transcriptUsage(transcript, steps) : null;
+  // A split with one part that has no step and no model says nothing more than the totals.
+  const { split, ...usage } = counted ?? { split: [] };
+  const useful = split.length > 1 || split.some(s => s.step || s.model);
   const ticket = branchTicket(branch);
   return {
     kind,
@@ -135,6 +188,7 @@ export function buildUsageEvent(kind: UsageKind, place: Place, p: HookPayload, b
     ...(ticket !== undefined && { ticket }),
     ...usage,
     harness,
+    ...(useful && { split }),
   };
 }
 
@@ -194,5 +248,10 @@ export async function runUsageHook(p: HookPayload, kindOverride?: UsageKind, com
     if (p.transcript_path && existsSync(p.transcript_path)) transcript = readFileSync(p.transcript_path, 'utf-8');
   } catch {}
   const place: Place = repo ? { repo } : { folder: folderHash(root) };
-  await sendUsage(buildUsageEvent(kind, place, p, git(root, 'branch', '--show-current'), transcript, new Date(), harness), target);
+  let steps: StepMark[] = [];
+  try {
+    const dir = git(root, 'rev-parse', '--absolute-git-dir');
+    if (dir && existsSync(join(dir, STEPS_FILE))) steps = parseSteps(readFileSync(join(dir, STEPS_FILE), 'utf-8'));
+  } catch {}
+  await sendUsage(buildUsageEvent(kind, place, p, git(root, 'branch', '--show-current'), transcript, new Date(), harness, steps), target);
 }

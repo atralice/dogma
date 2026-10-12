@@ -3,7 +3,7 @@ Complete ticket #{{number}} in {{repo}}. Do not stop until the "Done when" of th
 Ticket #{{number}}: {{url}}
 {{ticket}}
 
-{{context}}
+{{context}}{{workflow}}
 
 Rules:
 1. Work to the end without stopping. Do not use plan mode, do not end your turn with a question or an offer, and do not wait for answers. For this work, these rules replace "stop and ask" in AGENTS.md, `map pack` and `map check`.

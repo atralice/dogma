@@ -1,0 +1,5 @@
+id: cli-step
+kind: action
+title: map step
+feature: claude-plugin
+modules: [cli, cli-usage]

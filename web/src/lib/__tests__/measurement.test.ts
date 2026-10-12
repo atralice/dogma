@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
-import { agentsPerDay, buildMeasurement, mergedTickets, median, split, weekOf, type MeasureData } from '../measurement';
+import { agentsPerDay, buildMeasurement, mergedTickets, median, split, stepsAndModels, weekOf, type MeasureData } from '../measurement';
 import { testDb } from './pglite';
 import { repoId } from '../db/db';
 import { loadMeasureData } from '../db/measure-data';
@@ -101,4 +101,19 @@ test('measure - the loader reads the database rows', async () => {
   assert.deepEqual(d.picks.map((p) => [p.ticket, p.count, p.important]), [[1, 1, false]]);
   assert.deepEqual(d.stepIns, [{ ticket: 1, at: '2026-10-27T11:00:00.000Z' }]);
   assert.equal(d.firstEventAt, '2026-10-27T09:00:00.000Z');
+});
+
+test('measurement - tokens by step and by model, from the last split of each session; the outcome of a model is its merged tickets (#107)', () => {
+  const s = (session: string, at: string, ticket: number | null, split: Array<{ step?: string; model?: string; tokens: number }>) => ({ session, kind: 'stop', at, ticket, tokens: null, split });
+  const out = stepsAndModels(
+    [
+      s('a', '2026-10-01T10:00:00Z', 7, [{ step: 'plan', model: 'opus', tokens: 5 }]),
+      // A later split of the same session is a total so far: it replaces the earlier one.
+      s('a', '2026-10-01T11:00:00Z', 7, [{ step: 'plan', model: 'opus', tokens: 10 }, { step: 'build', model: 'sonnet', tokens: 40 }]),
+      s('b', '2026-10-02T10:00:00Z', 8, [{ model: 'sonnet', tokens: 20 }]),
+    ],
+    new Set([7]),
+  );
+  assert.deepEqual(out.bySteps, [{ step: 'plan', tokens: 10, sessions: 1 }, { step: 'build', tokens: 40, sessions: 1 }, { step: 'no step', tokens: 20, sessions: 1 }]);
+  assert.deepEqual(out.byModel, [{ model: 'sonnet', tokens: 60, tickets: 2, merged: 1 }, { model: 'opus', tokens: 10, tickets: 1, merged: 1 }]);
 });

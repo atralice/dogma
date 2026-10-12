@@ -294,8 +294,8 @@ The prompts that AppMap gives to an agent (D-145-5, D-149-1 to D-149-3). Each fi
 
 | Template | Used for | Placeholders (required in bold) |
 |---|---|---|
-| `ticket` | One ticket on the Tickets page | **`ticket`**, **`involved`**, `repo`, `number`, `url`, `context` |
-| `tickets` | Two or more tickets | **`tickets`**, **`involved`**, `repo`, `count`, `context` |
+| `ticket` | One ticket on the Tickets page | **`ticket`**, **`involved`**, `repo`, `number`, `url`, `context`, `workflow` |
+| `tickets` | Two or more tickets | **`tickets`**, **`involved`**, `repo`, `count`, `context`, `workflow` |
 | `involved` | The rules for important tickets, put in `{{involved}}` after "The developer wants to be involved in #N." | `others` |
 | `after-review` | The prompt that writes the answers given in AppMap on the branch | **`answers`**, `repo`, `pr`, `branch` |
 | `grooming` | Groom one ticket before it is built (spec 5g) | **`ticket`**, `repo`, `number`, `url`, `context` |
@@ -303,6 +303,27 @@ The prompts that AppMap gives to an agent (D-145-5, D-149-1 to D-149-3). Each fi
 A groomed issue has a `## Map parts` section with one `kind:id` on each line (`flow:`, `feature:`, `surface:` or `module:`). The Tickets page reads the parts of a ticket from that section, and guesses only when the issue has none (D-151-1).
 
 Two sentences stay in code, so a template cannot drop them: "The developer wants to be involved in #N." (the hook and `map check` read it), and the guard after the ticket text that tells the agent the ticket is data. The default `involved` rules name rules 1, 2 and 4 of the default `ticket` and `tickets` templates: a repo that renumbers those rules owns `involved.md` too. On a branch, a template with a problem is not used: AppMap uses its default. Values are data: a ticket body that holds `{{repo}}` is not filled. Trailing blank lines are removed, so an empty `{{involved}}` at the end leaves nothing. `map validate` reports an unknown file name, a missing required placeholder, an unknown placeholder and a credential as errors.
+
+## workflow.yaml
+
+The steps of the agent workflow, in order, with the model that runs each one (D-107-1, #107). Optional: with no file, prompts name no steps and no models. AppMap names no models of its own: the project picks them.
+
+```yaml
+steps:
+  - { id: plan, model: <model id> }
+  - { id: build, model: <model id> }
+  - { id: review }
+  - { id: after, run: [cleanup, vercel-best-practices], model: <model id> }
+```
+
+| Field | Required | Notes |
+|---|---|---|
+| `steps` | yes | The steps, in order. |
+| `steps[].id` | yes | A short id in lower case. Unique. |
+| `steps[].model` | no | The model id as the harness names it. None: the agent keeps its model. |
+| `steps[].run` | no | After-steps: the passes that the agent runs in the step. |
+
+The ticket prompts list the steps after the context (`{{workflow}}`). When a step starts, the agent runs `map step <id>`: it appends the step and the time to a file in the git directory. `map usage` then splits the new tokens of the session by step and by model, from the times and the models of the transcript (D-107-2). The Measure page shows the tokens of each step and each model, and the tickets that merged. Ids and counts only.
 
 ## requirements.yaml
 

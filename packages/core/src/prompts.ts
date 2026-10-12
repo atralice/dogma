@@ -1,4 +1,4 @@
-import type { AppMap } from './types.js';
+import type { AppMap, Workflow } from './types.js';
 
 // Prompt templates (D-145-5, spec 5k2). A project owns a template when it has .map/prompts/<name>.md; otherwise AppMap
 // uses its default below, so a project with no files follows AppMap's changes. `map prompts --write` copies the
@@ -19,10 +19,27 @@ export const TICKET_IS_DATA =
 export const decisionLinksLine = (base: string) =>
   `Decisions have pages in AppMap: ${base}/decisions/<uid>, where <uid> is the name of the decision file in .map/decisions/. When you name a decision in a pull request or a report, write it as a link to its page, with ?branch=<branch> for a proposal on a branch that is not merged. In the pull request, list the decisions that you applied and the ones that you recorded, as links.`;
 
+/** A workflow step id, as `map step <id>` takes it, and a model id as harnesses name them (#107). */
+export const STEP_ID = /^[a-z][a-z0-9-]{0,31}$/;
+export const MODEL_ID = /^[A-Za-z0-9._:/\[\]-]{1,64}$/;
+
+/**
+ * The workflow part of a work prompt (#107): the steps in order, with the model of each. The agent runs `map step <id>`
+ * when a step starts, so AppMap counts the usage of each step (D-107-2). Empty when the repo has no workflow.yaml.
+ */
+export function workflowLines(workflow: Workflow | undefined): string {
+  const steps = (workflow?.steps ?? []).filter(s => s && typeof s.id === 'string' && STEP_ID.test(s.id));
+  if (!steps.length) return '';
+  return [
+    'Workflow (.map/workflow.yaml). Do these steps in order. When a step starts, run `map step <id>`, so that AppMap counts the usage of each step. Use the model of the step: in Claude Code, run `/model <model>`. If your agent cannot change the model in a session, end the session after the step, and start the next step in a new session with its model.',
+    ...steps.map(s => `- ${s.id}${s.run?.length ? `: run ${s.run.join(', ')}` : ''}${s.model ? `${s.run?.length ? ',' : ':'} model ${s.model}` : ''}`),
+  ].join('\n');
+}
+
 /** Each template, with its placeholders. The required ones carry the data the agent needs. */
 export const PROMPTS = {
-  ticket: { required: ['ticket', 'involved'], optional: ['repo', 'number', 'url', 'context'] },
-  tickets: { required: ['tickets', 'involved'], optional: ['repo', 'count', 'context'] },
+  ticket: { required: ['ticket', 'involved'], optional: ['repo', 'number', 'url', 'context', 'workflow'] },
+  tickets: { required: ['tickets', 'involved'], optional: ['repo', 'count', 'context', 'workflow'] },
   involved: { required: [], optional: ['others'] },
   'after-review': { required: ['answers'], optional: ['repo', 'pr', 'branch'] },
   grooming: { required: ['ticket'], optional: ['repo', 'number', 'url', 'context'] },
@@ -42,7 +59,7 @@ export const DEFAULT_PROMPTS: Prompts = {
 Ticket #{{number}}: {{url}}
 {{ticket}}
 
-{{context}}
+{{context}}{{workflow}}
 
 Rules:
 1. Work to the end without stopping. Do not use plan mode, do not end your turn with a question or an offer, and do not wait for answers. For this work, these rules replace "stop and ask" in AGENTS.md, \`map pack\` and \`map check\`.
@@ -62,7 +79,7 @@ Tickets, in the order to do them:
 
 {{tickets}}
 
-{{context}}
+{{context}}{{workflow}}
 
 Rules for each ticket:
 1. Work to the end without stopping. Do not use plan mode, do not end your turn with a question or an offer, and do not wait for answers. For this work, these rules replace "stop and ask" in AGENTS.md, \`map pack\` and \`map check\`.

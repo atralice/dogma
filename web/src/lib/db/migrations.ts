@@ -303,6 +303,14 @@ export const MIGRATIONS: readonly Migration[] = [
       DELETE FROM appmap.commit_subjects WHERE subject LIKE 'zone:%';
     `,
   },
+  {
+    id: '013_usage_split',
+    sql: `
+      -- The new tokens so far in a session, by workflow step and by model (#107): [{ step?, model?, tokens }].
+      -- Ids and counts only, like the other columns.
+      ALTER TABLE appmap_usage.events ADD COLUMN IF NOT EXISTS split jsonb;
+    `,
+  },
 ];
 
 // Any number that is the same in every process: two processes that migrate at once take turns.

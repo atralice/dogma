@@ -79,6 +79,7 @@ type Data = {
   tickets: Ticket[] | null | 'failed';
   ticketContexts: Record<number, TicketContext>;
   ticketTemplates: TicketTemplates;
+  ticketWorkflow?: string;
   pulls: Record<number, TicketPull> | null;
 };
 const data = (window as unknown as { __APPMAP_PREVIEW__: Data }).__APPMAP_PREVIEW__;
@@ -113,7 +114,7 @@ const body =
   : page === '/implementation' ? <MapView {...props} graphs={data.graphs} actor={data.actor} today={today} title="Implementation"><ModulesPanel {...props} modules={data.modules} /></MapView>
   : page.startsWith('/decisions/') ? <DecisionPageView {...props} uid={page.slice('/decisions/'.length)} found={findDecision(data.decisions.all, page.slice('/decisions/'.length))} shown="main" />
   : page === '/decisions' ? <DecisionsView {...props} decisions={data.decisions} actor={data.actor} today={today} inbox={data.inbox ?? undefined} answerOnBranch={answerOnBranch} />
-  : page === '/tickets' ? <TicketsView {...props} tickets={data.tickets} contexts={data.ticketContexts} pulls={data.pulls} templates={data.ticketTemplates} events={previewEvents} />
+  : page === '/tickets' ? <TicketsView {...props} tickets={data.tickets} contexts={data.ticketContexts} pulls={data.pulls} templates={data.ticketTemplates} workflow={data.ticketWorkflow} events={previewEvents} />
   : page === '/measure' ? <MeasureView m={data.measure} />
   : page === '/control/e2e' ? <E2EDashboardView {...props} e2e={data.e2e} />
   : page === '/overseer' ? <OverseerView {...props} view={data.overseer} isStakeholder /* the preview shows the page as the stakeholder sees it */ dashboard={Promise.resolve(data.overseerDashboard)} answer={answerOnBranch} send={sendControl} pending={null} />

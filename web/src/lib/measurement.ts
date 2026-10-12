@@ -9,7 +9,7 @@ export interface MeasureData {
   /** Step-ins: "I stepped in" clicks, and the plugin's permission and control-hook asks. */
   stepIns: Array<{ ticket: number | null; at: string }>;
   /** Plugin events, by session. Tokens and ms are totals so far in the session. */
-  sessions: Array<{ session: string; kind: string; at: string; ticket: number | null; tokens: number | null }>;
+  sessions: Array<{ session: string; kind: string; at: string; ticket: number | null; tokens: number | null; split?: Array<{ step?: string; model?: string; tokens: number }> | null }>;
   /** The first event AppMap recorded for the repo: when collecting started. */
   firstEventAt: string | null;
   /** Options that people refused, in the decisions on the default branch. */
@@ -127,7 +127,37 @@ export interface Measurement {
   parallel: { agents: DayPoint[]; mergedTickets: DayPoint[]; waitingHours: DayPoint[] };
   weeks: Week[];
   byKind: Array<{ kind: string; tickets: number; ticketToMerge: number | null }>;
+  /** New tokens by workflow step (`map step`, #107). Empty until sessions mark their steps. */
+  bySteps: Array<{ step: string; tokens: number; sessions: number }>;
+  /** New tokens by model, with the outcome: of the tickets it worked on, how many merged (#107). */
+  byModel: Array<{ model: string; tokens: number; tickets: number; merged: number }>;
   refusedOptions: number;
+}
+
+/**
+ * Usage by step and by model (#107), from the last split of each session (a split is a total so far). A session that
+ * marked no step counts under "no step". The outcome of a model is the tickets of its sessions that merged.
+ */
+export function stepsAndModels(sessions: MeasureData['sessions'], merged: ReadonlySet<number>): Pick<Measurement, 'bySteps' | 'byModel'> {
+  const last = new Map<string, { ticket: number | null; split: NonNullable<MeasureData['sessions'][number]['split']> }>();
+  for (const e of [...sessions].sort((a, b) => a.at.localeCompare(b.at))) if (e.split?.length) last.set(e.session, { ticket: e.ticket, split: e.split });
+  const steps = new Map<string, { tokens: number; sessions: Set<string> }>();
+  const models = new Map<string, { tokens: number; tickets: Set<number> }>();
+  for (const [session, { ticket, split }] of last) {
+    for (const s of split) {
+      const st = steps.get(s.step ?? 'no step') ?? steps.set(s.step ?? 'no step', { tokens: 0, sessions: new Set() }).get(s.step ?? 'no step')!;
+      st.tokens += s.tokens;
+      st.sessions.add(session);
+      if (!s.model) continue;
+      const m = models.get(s.model) ?? models.set(s.model, { tokens: 0, tickets: new Set() }).get(s.model)!;
+      m.tokens += s.tokens;
+      if (ticket !== null) m.tickets.add(ticket);
+    }
+  }
+  return {
+    bySteps: [...steps].map(([step, v]) => ({ step, tokens: v.tokens, sessions: v.sessions.size })),
+    byModel: [...models].map(([model, v]) => ({ model, tokens: v.tokens, tickets: v.tickets.size, merged: [...v.tickets].filter((t) => merged.has(t)).length })).sort((a, b) => b.tokens - a.tokens),
+  };
 }
 
 /** The most agent sessions that ran at the same time on each day. A session runs from its start to its end or last event. */
@@ -234,6 +264,7 @@ export function buildMeasurement(data: MeasureData, now: Date = new Date()): Mea
       kind('Important tickets', (t) => t.run!.important),
       kind('Normal tickets', (t) => !t.run!.important),
     ],
+    ...stepsAndModels(data.sessions, new Set(tickets.map((t) => t.ticket))),
     refusedOptions: data.refusedOptions,
   };
 }

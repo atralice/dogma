@@ -107,6 +107,31 @@ export default function MeasureView({ m }: { m: Measurement | null }) {
             </PanelBody>
           </Panel>
 
+          {(m.bySteps.length > 0 || m.byModel.length > 0) && (
+            <Panel>
+              {/* The workflow steps and models of .map/workflow.yaml (#107). The data shows if a choice pays off. */}
+              <PanelHeader title="By step and model" />
+              <PanelBody style={{ display: 'flex', gap: '32px', flexWrap: 'wrap' }}>
+                <table aria-label="Tokens by step" style={{ borderCollapse: 'collapse', fontSize: '13px' }}>
+                  <thead><tr><th style={{ ...head, textAlign: 'left' }}>Step</th><th style={head}>Tokens</th><th style={head}>Sessions</th></tr></thead>
+                  <tbody>
+                    {m.bySteps.map((s) => (
+                      <tr key={s.step}><th scope="row" style={{ ...cell, textAlign: 'left', fontWeight: 400 }}>{s.step}</th><td style={cell}>{s.tokens.toLocaleString('en')}</td><td style={cell}>{s.sessions}</td></tr>
+                    ))}
+                  </tbody>
+                </table>
+                <table aria-label="Tokens and outcomes by model" style={{ borderCollapse: 'collapse', fontSize: '13px' }}>
+                  <thead><tr><th style={{ ...head, textAlign: 'left' }}>Model</th><th style={head}>Tokens</th><th style={head}>Tickets</th><th style={head}>Merged</th></tr></thead>
+                  <tbody>
+                    {m.byModel.map((x) => (
+                      <tr key={x.model}><th scope="row" style={{ ...cell, textAlign: 'left', fontWeight: 400 }}>{x.model}</th><td style={cell}>{x.tokens.toLocaleString('en')}</td><td style={cell}>{x.tickets}</td><td style={cell}>{x.merged}</td></tr>
+                    ))}
+                  </tbody>
+                </table>
+              </PanelBody>
+            </Panel>
+          )}
+
           <Panel>
             <PanelHeader title="By kind of run" />
             <PanelBody>
