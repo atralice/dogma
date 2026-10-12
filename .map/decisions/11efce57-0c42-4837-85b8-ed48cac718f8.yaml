@@ -1,0 +1,55 @@
+uid: 11efce57-0c42-4837-85b8-ed48cac718f8
+id: D-47
+title: E2E dashboard in the window
+question:
+  type: choice
+  instructions: >-
+    Does the window keep the E2E dashboard? The tests fields in the map stay in each option, so D-25 and D-26 stand.
+    The pages and the e2e-review flow change.
+  criteria:
+    remove: The E2E tabs, the coverage count and the e2e-review flow leave the window.
+    shrink: One line on each feature page says tested or not. The tabs and the flow leave.
+    keep: The dashboard stays as it is.
+scope: feature:e2e-dashboard
+proposed:
+  value: remove
+  by: claude
+  at: "2026-10-12"
+  why: >-
+    Non-goal 3 says no code views for people. The validator already warns when a critical feature has no test, and
+    the proof bundle says which tests ran.
+options:
+  remove:
+    gain: About 1200 lines, five routes and one flow go. The signal stays in map validate and in the proof bundle.
+    cost: Nobody sees coverage in the window. A missing test shows only in validate and in proof.
+    when: Pick it when you judge a change from its proof, not from a coverage table.
+    example: >-
+      Sign-in is critical and has no test. Today Control says "E2E tests: 20 of 36 features". After, the validate
+      warning on each pull request says it, and the proof bundle for a sign-in change says "tests: none".
+    reverse:
+      cost: some-work
+      why: The pages come back from git, but the map pages that they hang off will have changed.
+  shrink:
+    gain: The gap is visible on each feature page. About 150 lines instead of 1200.
+    cost: Still a code view in the window, and still code to keep.
+    when: Pick it when you want the gap visible without a pull request.
+    example: The sign-in feature page shows "no E2E test" and a prompt to write one.
+    reverse:
+      cost: easy
+      why: One line on one page.
+  keep:
+    gain: Nothing changes. The e2e-review flow stays critical.
+    cost: 1200 lines and five routes for a view that shows tests by file.
+    when: Pick it when you open the dashboard.
+    example: As today.
+    reverse:
+      cost: easy
+      why: Nothing to undo.
+answer:
+  value: remove
+  by: antonio
+  at: "2026-10-12"
+  said:
+    lang: en
+    text: Ok, remove both.
+  recorded_by: claude
