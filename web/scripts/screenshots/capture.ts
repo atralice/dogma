@@ -13,8 +13,8 @@ async function main() {
   const page = await browser.newPage({ viewport: { width: 1280, height: 1024 }, colorScheme: 'dark' });
   mkdirSync(outDir, { recursive: true });
   // The Map opens at a place by address: Decisions, with its one hop lit.
-  for (const name of ['product', 'map', 'implementation', 'decisions', 'tickets', 'control', 'control/e2e', 'overseer']) {
-    const file = `${repo}-${name.replace('/', '-')}.png`;
+  for (const name of ['product', 'map', 'decisions', 'tickets', 'control', 'overseer']) {
+    const file = `${repo}-${name}.png`;
     const query = name === 'map' ? '?node=decisions' : '';
     await page.goto(`${base}/r/${owner}/${repo}/${name === 'product' ? '' : `${name}/`}${query}`, { waitUntil: 'networkidle' });
     await page.screenshot({ path: join(outDir, file), fullPage: true });

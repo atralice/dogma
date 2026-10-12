@@ -28,7 +28,7 @@ export function RepoHeader({ owner, repo, config, branch, overseer, overseerOnly
   const tabs = overseerOnly ? allTabs.filter((t) => t.id === 'overseer') : allTabs;
   const current =
     pathname === basePath ? 'home'
-    : pathname.startsWith(`${basePath}/fl/`) || pathname.startsWith(`${basePath}/f/`) ? 'home'
+    : pathname.startsWith(`${basePath}/fl/`) || pathname.startsWith(`${basePath}/f/`) ? 'map'
     : tabs.find((t) => t.id !== 'home' && pathname.startsWith(t.href))?.id;
 
   const appName = config?.name || `${owner}/${repo}`;

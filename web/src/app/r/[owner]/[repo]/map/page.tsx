@@ -2,6 +2,7 @@ import { loadRepoView } from '@/lib/repo-view';
 import { mapStatus } from '@/lib/map-status';
 import { buildAppMapView } from '@/lib/app-map';
 import { requireUser } from '@/lib/auth';
+import { ONBOARD_PROMPT } from '@appmap/core';
 import { RepoHeader } from '../RepoHeader';
 import { MapStatusScreen } from '../MapStatusScreen';
 import AppMapView from './AppMapView';
@@ -24,7 +25,7 @@ export default async function MapPage({ params, searchParams }: { params: Promis
       {map.nodes?.length ? (
         <AppMapView owner={owner} repo={repo} view={buildAppMapView(map)} branch={branchView.current} initialSelected={query.node} initialView={query.view} />
       ) : (
-        <NoAppMap owner={owner} repo={repo} />
+        <NoAppMap owner={owner} repo={repo} onboardPrompt={ONBOARD_PROMPT} />
       )}
     </div>
   );

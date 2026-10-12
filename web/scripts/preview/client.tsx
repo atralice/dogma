@@ -41,6 +41,8 @@ type Data = {
   glance: GlanceViewModel;
   /** The app map, when the repo has .map/nodes/. */
   appMap: AppMapViewModel | null;
+  /** Core's onboarding prompt, for the Map tab of a repo with no app map. */
+  onboardPrompt: string;
   decisions: DecisionsViewModel;
   control: ControlViewModel;
   overseer: OverseerViewModel;
@@ -89,7 +91,7 @@ const feature = data.features[page.slice(1)];
 const body =
   flow ? <FlowView {...props} flow={flow} appName={data.config.name} />
   : feature ? <FeatureView {...props} feature={feature} appName={data.config.name} actor={data.actor} today={today} changes={data.changes?.[page.slice(1)]} />
-  : page === '/map' ? (data.appMap ? <AppMapView {...props} view={data.appMap} pictureBase="/pictures/" initialSelected={query.get('node') ?? undefined} initialView={query.get('view') ?? undefined} /> : <NoAppMap {...props} />)
+  : page === '/map' ? (data.appMap ? <AppMapView {...props} view={data.appMap} pictureBase="/pictures/" initialSelected={query.get('node') ?? undefined} initialView={query.get('view') ?? undefined} /> : <NoAppMap {...props} onboardPrompt={data.onboardPrompt} />)
   : page.startsWith('/decisions/') ? <DecisionPageView {...props} uid={page.slice('/decisions/'.length)} found={findDecision(data.decisions.all, page.slice('/decisions/'.length))} shown="main" />
   : page === '/decisions' ? <DecisionsView {...props} decisions={data.decisions} actor={data.actor} today={today} inbox={data.inbox ?? undefined} answerOnBranch={answerOnBranch} />
   : page === '/tickets' ? <TicketsView {...props} tickets={data.tickets} contexts={data.ticketContexts} pulls={data.pulls} templates={data.ticketTemplates} workflow={data.ticketWorkflow} events={previewEvents} />

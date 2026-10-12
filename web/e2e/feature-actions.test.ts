@@ -50,14 +50,14 @@ test('Ask about this feature: a prompt in the language of the question, for the 
   const actions = page.getByRole('group', { name: 'Feature actions' });
   assert.equal(await actions.getByRole('button', { name: 'Ask about this feature' }).getAttribute('aria-pressed'), 'true');
   assert.equal(await page.getByRole('button', { name: 'Copy prompt', exact: true }).isDisabled(), true, 'no question yet');
-  await page.getByLabel('Your question').fill('¿Por qué el mapa tiene vistas por rol?');
+  await page.getByLabel('Your question').fill('¿Por qué el mapa ya no tiene carriles?');
   assert.equal(await page.getByRole('button', { name: 'Copy prompt', exact: true }).isDisabled(), false);
   let text = await showText();
   // A prompt longer than the Claude Code link takes has no link: Copy prompt and Hand to an agent still work.
   const cli = page.getByRole('link', { name: 'Open in Claude Code' });
   if (text.length <= CLI_PROMPT_LIMIT) assert.ok((await cli.getAttribute('href'))?.startsWith('claude-cli://open?repo=atralice%2Fappmap&q='));
   else assert.equal(await cli.count(), 0, 'no link for a prompt that is too long');
-  assert.match(text, /Question: ¿Por qué el mapa tiene vistas por rol\?/);
+  assert.match(text, /Question: ¿Por qué el mapa ya no tiene carriles\?/);
   assert.match(text, /Answer in the language of the question/);
 
   // The language is a setting of this browser: it wins over the question, and a reload keeps it.

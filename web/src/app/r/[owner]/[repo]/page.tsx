@@ -21,8 +21,8 @@ export default async function RepoPage({ params }: { params: Promise<{ owner: st
   if (status.kind !== 'ok') return <MapStatusScreen owner={owner} repo={repo} status={status} config={map.config} branch={branchView} />;
 
   const glance = buildGlance(map, warnings);
-  // Not awaited: the page shows at once, and the lists stream in when GitHub answers. After 8 s a slow GitHub cannot hold the page open.
   const { token: user } = await requireUser();
+  // Not awaited: the page shows at once, and the lists stream in when GitHub answers. After 8 s a slow GitHub cannot hold the page open.
   const waiting = withTimeout(loadWaitingStrip(owner, repo, map, user?.login), 8000, null);
   const inbox = loadBranchInbox(owner, repo);
   const dashboard = withTimeout(loadDashboard(owner, repo, token, map, user, inbox, waiting), 10000, null);

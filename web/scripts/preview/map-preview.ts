@@ -9,7 +9,7 @@
 import { build } from 'esbuild';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'fs';
 import { join, resolve } from 'path';
-import { flowsOf, loadMap, personByGithub, promptsOf, workflowLines, type VirtualFS } from '@appmap/core';
+import { flowsOf, loadMap, ONBOARD_PROMPT, personByGithub, promptsOf, workflowLines, type VirtualFS } from '@appmap/core';
 import { execFileSync } from 'child_process';
 import { buildAppMapView } from '@/lib/app-map';
 import { buildFlowView, type FlowView } from '@/lib/flows';
@@ -225,6 +225,7 @@ async function main() {
     actor,
     glance: buildGlance(map, warnings),
     appMap: map.nodes?.length ? buildAppMapView(map) : null,
+    onboardPrompt: ONBOARD_PROMPT,
     decisions: decisionsView,
     control: buildControlView(map),
     overseer: buildOverseerView(map),
