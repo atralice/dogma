@@ -32,9 +32,9 @@ var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__ge
   mod
 ));
 
-// ../node_modules/.pnpm/picomatch@4.0.7/node_modules/picomatch/lib/constants.js
+// ../node_modules/picomatch/lib/constants.js
 var require_constants = __commonJS({
-  "../node_modules/.pnpm/picomatch@4.0.7/node_modules/picomatch/lib/constants.js"(exports, module) {
+  "../node_modules/picomatch/lib/constants.js"(exports, module) {
     "use strict";
     var WIN_SLASH = "\\\\/";
     var WIN_NO_SLASH = `[^${WIN_SLASH}]`;
@@ -234,9 +234,9 @@ var require_constants = __commonJS({
   }
 });
 
-// ../node_modules/.pnpm/picomatch@4.0.7/node_modules/picomatch/lib/utils.js
+// ../node_modules/picomatch/lib/utils.js
 var require_utils = __commonJS({
-  "../node_modules/.pnpm/picomatch@4.0.7/node_modules/picomatch/lib/utils.js"(exports) {
+  "../node_modules/picomatch/lib/utils.js"(exports) {
     "use strict";
     var {
       REGEX_BACKSLASH,
@@ -245,10 +245,10 @@ var require_utils = __commonJS({
       REGEX_SPECIAL_CHARS_GLOBAL
     } = require_constants();
     exports.isObject = (val) => val !== null && typeof val === "object" && !Array.isArray(val);
-    exports.hasRegexChars = (str4) => REGEX_SPECIAL_CHARS.test(str4);
-    exports.isRegexChar = (str4) => str4.length === 1 && exports.hasRegexChars(str4);
-    exports.escapeRegex = (str4) => str4.replace(REGEX_SPECIAL_CHARS_GLOBAL, "\\$1");
-    exports.toPosixSlashes = (str4) => str4.replace(REGEX_BACKSLASH, "/");
+    exports.hasRegexChars = (str3) => REGEX_SPECIAL_CHARS.test(str3);
+    exports.isRegexChar = (str3) => str3.length === 1 && exports.hasRegexChars(str3);
+    exports.escapeRegex = (str3) => str3.replace(REGEX_SPECIAL_CHARS_GLOBAL, "\\$1");
+    exports.toPosixSlashes = (str3) => str3.replace(REGEX_BACKSLASH, "/");
     exports.isWindows = () => {
       if (typeof navigator !== "undefined" && navigator.platform) {
         const platform = navigator.platform.toLowerCase();
@@ -259,8 +259,8 @@ var require_utils = __commonJS({
       }
       return false;
     };
-    exports.removeBackslashes = (str4) => {
-      return str4.replace(REGEX_REMOVE_BACKSLASH, (match) => {
+    exports.removeBackslashes = (str3) => {
+      return str3.replace(REGEX_REMOVE_BACKSLASH, (match) => {
         return match === "\\" ? "" : match;
       });
     };
@@ -298,9 +298,9 @@ var require_utils = __commonJS({
   }
 });
 
-// ../node_modules/.pnpm/picomatch@4.0.7/node_modules/picomatch/lib/scan.js
+// ../node_modules/picomatch/lib/scan.js
 var require_scan = __commonJS({
-  "../node_modules/.pnpm/picomatch@4.0.7/node_modules/picomatch/lib/scan.js"(exports, module) {
+  "../node_modules/picomatch/lib/scan.js"(exports, module) {
     "use strict";
     var utils = require_utils();
     var {
@@ -350,7 +350,7 @@ var require_scan = __commonJS({
       const slashes = [];
       const tokens = [];
       const parts = [];
-      let str4 = input;
+      let str3 = input;
       let index2 = -1;
       let start = 0;
       let lastIndex = 0;
@@ -369,10 +369,10 @@ var require_scan = __commonJS({
       let code;
       let token = { value: "", depth: 0, isGlob: false };
       const eos = () => index2 >= length;
-      const peek = () => str4.charCodeAt(index2 + 1);
+      const peek = () => str3.charCodeAt(index2 + 1);
       const advance = () => {
         prev = code;
-        return str4.charCodeAt(++index2);
+        return str3.charCodeAt(++index2);
       };
       while (index2 < length) {
         code = advance();
@@ -549,24 +549,24 @@ var require_scan = __commonJS({
         isExtglob = false;
         isGlob = false;
       }
-      let base2 = str4;
+      let base2 = str3;
       let prefix = "";
       let glob = "";
       if (start > 0) {
-        prefix = str4.slice(0, start);
-        str4 = str4.slice(start);
+        prefix = str3.slice(0, start);
+        str3 = str3.slice(start);
         lastIndex -= start;
       }
       if (base2 && isGlob === true && lastIndex > 0) {
-        base2 = str4.slice(0, lastIndex);
-        glob = str4.slice(lastIndex);
+        base2 = str3.slice(0, lastIndex);
+        glob = str3.slice(lastIndex);
       } else if (isGlob === true) {
         base2 = "";
-        glob = str4;
+        glob = str3;
       } else {
-        base2 = str4;
+        base2 = str3;
       }
-      if (base2 && base2 !== "" && base2 !== "/" && base2 !== str4) {
+      if (base2 && base2 !== "" && base2 !== "/" && base2 !== str3) {
         if (isPathSeparator(base2.charCodeAt(base2.length - 1))) {
           base2 = base2.slice(0, -1);
         }
@@ -636,9 +636,9 @@ var require_scan = __commonJS({
   }
 });
 
-// ../node_modules/.pnpm/picomatch@4.0.7/node_modules/picomatch/lib/parse.js
+// ../node_modules/picomatch/lib/parse.js
 var require_parse = __commonJS({
-  "../node_modules/.pnpm/picomatch@4.0.7/node_modules/picomatch/lib/parse.js"(exports, module) {
+  "../node_modules/picomatch/lib/parse.js"(exports, module) {
     "use strict";
     var constants = require_constants();
     var utils = require_utils();
@@ -662,8 +662,8 @@ var require_parse = __commonJS({
       }
       return value;
     };
-    var syntaxError = (type3, char) => {
-      return `Missing ${type3}: "${char}" - use "\\\\${char}" to match literal characters`;
+    var syntaxError = (type2, char) => {
+      return `Missing ${type2}: "${char}" - use "\\\\${char}" to match literal characters`;
     };
     var splitTopLevel = (input) => {
       const parts = [];
@@ -981,12 +981,12 @@ var require_parse = __commonJS({
         state.start++;
         return true;
       };
-      const increment = (type3) => {
-        state[type3]++;
-        stack.push(type3);
+      const increment = (type2) => {
+        state[type2]++;
+        stack.push(type2);
       };
-      const decrement = (type3) => {
-        state[type3]--;
+      const decrement = (type2) => {
+        state[type2]--;
         stack.pop();
       };
       const push = (tok) => {
@@ -1014,7 +1014,7 @@ var require_parse = __commonJS({
         tokens.push(tok);
         prev = tok;
       };
-      const extglobOpen = (type3, value2) => {
+      const extglobOpen = (type2, value2) => {
         const token = { ...EXTGLOB_CHARS[value2], conditions: 1, inner: "" };
         token.prev = prev;
         token.parens = state.parens;
@@ -1023,7 +1023,7 @@ var require_parse = __commonJS({
         token.tokensIndex = tokens.length;
         const output = (opts.capture ? "(" : "") + token.open;
         increment("parens");
-        push({ type: type3, value: value2, output: state.output ? "" : ONE_CHAR });
+        push({ type: type2, value: value2, output: state.output ? "" : ONE_CHAR });
         push({ type: "paren", extglob: true, value: advance(), output });
         extglobs.push(token);
       };
@@ -1613,8 +1613,8 @@ var require_parse = __commonJS({
         if (opts2.noglobstar === true) return star;
         return `(${capture}(?:(?!${START_ANCHOR}${opts2.dot ? DOTS_SLASH : DOT_LITERAL}).)*?)`;
       };
-      const create = (str4) => {
-        switch (str4) {
+      const create = (str3) => {
+        switch (str3) {
           case "*":
             return `${nodot}${ONE_CHAR}${star}`;
           case ".*":
@@ -1632,7 +1632,7 @@ var require_parse = __commonJS({
           case "**/.*":
             return `(?:${nodot}${globstar(opts)}${SLASH_LITERAL})?${DOT_LITERAL}${ONE_CHAR}${star}`;
           default: {
-            const match = /^(.*?)\.(\w+)$/.exec(str4);
+            const match = /^(.*?)\.(\w+)$/.exec(str3);
             if (!match) return;
             const source2 = create(match[1]);
             if (!source2) return;
@@ -1651,9 +1651,9 @@ var require_parse = __commonJS({
   }
 });
 
-// ../node_modules/.pnpm/picomatch@4.0.7/node_modules/picomatch/lib/picomatch.js
+// ../node_modules/picomatch/lib/picomatch.js
 var require_picomatch = __commonJS({
-  "../node_modules/.pnpm/picomatch@4.0.7/node_modules/picomatch/lib/picomatch.js"(exports, module) {
+  "../node_modules/picomatch/lib/picomatch.js"(exports, module) {
     "use strict";
     var scan = require_scan();
     var parse2 = require_parse();
@@ -1663,9 +1663,9 @@ var require_picomatch = __commonJS({
     var picomatch2 = (glob, options, returnState = false) => {
       if (Array.isArray(glob)) {
         const fns = glob.map((input) => picomatch2(input, options, returnState));
-        const arrayMatcher = (str4) => {
+        const arrayMatcher = (str3) => {
           for (const isMatch of fns) {
-            const state2 = isMatch(str4);
+            const state2 = isMatch(str3);
             if (state2) return state2;
           }
           return false;
@@ -1741,7 +1741,7 @@ var require_picomatch = __commonJS({
       const regex = glob instanceof RegExp ? glob : picomatch2.makeRe(glob, options);
       return regex.test(utils.basename(input, { windows: posix }));
     };
-    picomatch2.isMatch = (str4, patterns, options) => picomatch2(patterns, options)(str4);
+    picomatch2.isMatch = (str3, patterns, options) => picomatch2(patterns, options)(str3);
     picomatch2.parse = (pattern, options) => {
       if (Array.isArray(pattern)) return pattern.map((p) => picomatch2.parse(p, options));
       return parse2(pattern, { ...options, fastpaths: false });
@@ -1791,9 +1791,9 @@ var require_picomatch = __commonJS({
   }
 });
 
-// ../node_modules/.pnpm/picomatch@4.0.7/node_modules/picomatch/index.js
+// ../node_modules/picomatch/index.js
 var require_picomatch2 = __commonJS({
-  "../node_modules/.pnpm/picomatch@4.0.7/node_modules/picomatch/index.js"(exports, module) {
+  "../node_modules/picomatch/index.js"(exports, module) {
     "use strict";
     var pico = require_picomatch();
     var utils = require_utils();
@@ -1835,7 +1835,7 @@ var TOOL_STATUSES = ["granted", "missing"];
 var REQUIREMENT_KINDS = ["env", "database", "cli", "service"];
 var ENVIRONMENTS = ["local", "preview", "production"];
 
-// ../node_modules/.pnpm/js-yaml@4.3.2/node_modules/js-yaml/dist/js-yaml.mjs
+// ../node_modules/js-yaml/dist/js-yaml.mjs
 function getDefaultExportFromCjs(x) {
   return x && x.__esModule && Object.prototype.hasOwnProperty.call(x, "default") ? x["default"] : x;
 }
@@ -1890,20 +1890,20 @@ var hasRequiredException;
 function requireException() {
   if (hasRequiredException) return exception;
   hasRequiredException = 1;
-  function formatError(exception22, compact) {
+  function formatError(exception2, compact) {
     let where = "";
-    const message2 = exception22.reason || "(unknown reason)";
-    if (!exception22.mark) return message2;
-    if (exception22.mark.name) {
-      where += 'in "' + exception22.mark.name + '" ';
+    const message2 = exception2.reason || "(unknown reason)";
+    if (!exception2.mark) return message2;
+    if (exception2.mark.name) {
+      where += 'in "' + exception2.mark.name + '" ';
     }
-    where += "(" + (exception22.mark.line + 1) + ":" + (exception22.mark.column + 1) + ")";
-    if (!compact && exception22.mark.snippet) {
-      where += "\n\n" + exception22.mark.snippet;
+    where += "(" + (exception2.mark.line + 1) + ":" + (exception2.mark.column + 1) + ")";
+    if (!compact && exception2.mark.snippet) {
+      where += "\n\n" + exception2.mark.snippet;
     }
     return message2 + " " + where;
   }
-  function YAMLException22(reason, mark) {
+  function YAMLException2(reason, mark) {
     Error.call(this);
     this.name = "YAMLException";
     this.reason = reason;
@@ -1915,12 +1915,12 @@ function requireException() {
       this.stack = new Error().stack || "";
     }
   }
-  YAMLException22.prototype = Object.create(Error.prototype);
-  YAMLException22.prototype.constructor = YAMLException22;
-  YAMLException22.prototype.toString = function toString(compact) {
+  YAMLException2.prototype = Object.create(Error.prototype);
+  YAMLException2.prototype.constructor = YAMLException2;
+  YAMLException2.prototype.toString = function toString(compact) {
     return this.name + ": " + formatError(this, compact);
   };
-  exception = YAMLException22;
+  exception = YAMLException2;
   return exception;
 }
 var snippet;
@@ -1928,7 +1928,7 @@ var hasRequiredSnippet;
 function requireSnippet() {
   if (hasRequiredSnippet) return snippet;
   hasRequiredSnippet = 1;
-  const common22 = requireCommon();
+  const common2 = requireCommon();
   function getLine(buffer, lineStart, lineEnd, position, maxLineLength) {
     let head = "";
     let tail = "";
@@ -1948,7 +1948,7 @@ function requireSnippet() {
     };
   }
   function padStart(string, max) {
-    return common22.repeat(" ", max - string.length) + string;
+    return common2.repeat(" ", max - string.length) + string;
   }
   function makeSnippet(mark, options) {
     options = Object.create(options || null);
@@ -1982,11 +1982,11 @@ function requireSnippet() {
         mark.position - (lineStarts[foundLineNo] - lineStarts[foundLineNo - i]),
         maxLineLength
       );
-      result = common22.repeat(" ", options.indent) + padStart((mark.line - i + 1).toString(), lineNoLength) + " | " + line2.str + "\n" + result;
+      result = common2.repeat(" ", options.indent) + padStart((mark.line - i + 1).toString(), lineNoLength) + " | " + line2.str + "\n" + result;
     }
     const line = getLine(mark.buffer, lineStarts[foundLineNo], lineEnds[foundLineNo], mark.position, maxLineLength);
-    result += common22.repeat(" ", options.indent) + padStart((mark.line + 1).toString(), lineNoLength) + " | " + line.str + "\n";
-    result += common22.repeat("-", options.indent + lineNoLength + 3 + line.pos) + "^\n";
+    result += common2.repeat(" ", options.indent) + padStart((mark.line + 1).toString(), lineNoLength) + " | " + line.str + "\n";
+    result += common2.repeat("-", options.indent + lineNoLength + 3 + line.pos) + "^\n";
     for (let i = 1; i <= options.linesAfter; i++) {
       if (foundLineNo + i >= lineEnds.length) break;
       const line2 = getLine(
@@ -1996,7 +1996,7 @@ function requireSnippet() {
         mark.position - (lineStarts[foundLineNo] - lineStarts[foundLineNo + i]),
         maxLineLength
       );
-      result += common22.repeat(" ", options.indent) + padStart((mark.line + i + 1).toString(), lineNoLength) + " | " + line2.str + "\n";
+      result += common2.repeat(" ", options.indent) + padStart((mark.line + i + 1).toString(), lineNoLength) + " | " + line2.str + "\n";
     }
     return result.replace(/\n$/, "");
   }
@@ -2008,7 +2008,7 @@ var hasRequiredType;
 function requireType() {
   if (hasRequiredType) return type;
   hasRequiredType = 1;
-  const YAMLException22 = requireException();
+  const YAMLException2 = requireException();
   const TYPE_CONSTRUCTOR_OPTIONS = [
     "kind",
     "multi",
@@ -2026,22 +2026,22 @@ function requireType() {
     "sequence",
     "mapping"
   ];
-  function compileStyleAliases(map22) {
+  function compileStyleAliases(map2) {
     const result = {};
-    if (map22 !== null) {
-      Object.keys(map22).forEach(function(style) {
-        map22[style].forEach(function(alias) {
+    if (map2 !== null) {
+      Object.keys(map2).forEach(function(style) {
+        map2[style].forEach(function(alias) {
           result[String(alias)] = style;
         });
       });
     }
     return result;
   }
-  function Type22(tag, options) {
+  function Type2(tag, options) {
     options = options || {};
     Object.keys(options).forEach(function(name) {
       if (TYPE_CONSTRUCTOR_OPTIONS.indexOf(name) === -1) {
-        throw new YAMLException22('Unknown option "' + name + '" is met in definition of "' + tag + '" YAML type.');
+        throw new YAMLException2('Unknown option "' + name + '" is met in definition of "' + tag + '" YAML type.');
       }
     });
     this.options = options;
@@ -2061,10 +2061,10 @@ function requireType() {
     this.multi = options["multi"] || false;
     this.styleAliases = compileStyleAliases(options["styleAliases"] || null);
     if (YAML_NODE_KINDS.indexOf(this.kind) === -1) {
-      throw new YAMLException22('Unknown kind "' + this.kind + '" is specified for "' + tag + '" YAML type.');
+      throw new YAMLException2('Unknown kind "' + this.kind + '" is specified for "' + tag + '" YAML type.');
     }
   }
-  type = Type22;
+  type = Type2;
   return type;
 }
 var schema;
@@ -2072,11 +2072,11 @@ var hasRequiredSchema;
 function requireSchema() {
   if (hasRequiredSchema) return schema;
   hasRequiredSchema = 1;
-  const YAMLException22 = requireException();
-  const Type22 = requireType();
-  function compileList(schema22, name) {
+  const YAMLException2 = requireException();
+  const Type2 = requireType();
+  function compileList(schema2, name) {
     const result = [];
-    schema22[name].forEach(function(currentType) {
+    schema2[name].forEach(function(currentType) {
       let newIndex = result.length;
       result.forEach(function(previousType, previousIndex) {
         if (previousType.tag === currentType.tag && previousType.kind === currentType.kind && previousType.multi === currentType.multi) {
@@ -2100,12 +2100,12 @@ function requireSchema() {
         fallback: []
       }
     };
-    function collectType(type22) {
-      if (type22.multi) {
-        result.multi[type22.kind].push(type22);
-        result.multi["fallback"].push(type22);
+    function collectType(type2) {
+      if (type2.multi) {
+        result.multi[type2.kind].push(type2);
+        result.multi["fallback"].push(type2);
       } else {
-        result[type22.kind][type22.tag] = result["fallback"][type22.tag] = type22;
+        result[type2.kind][type2.tag] = result["fallback"][type2.tag] = type2;
       }
     }
     for (let index2 = 0, length = arguments.length; index2 < length; index2 += 1) {
@@ -2113,13 +2113,13 @@ function requireSchema() {
     }
     return result;
   }
-  function Schema22(definition) {
+  function Schema2(definition) {
     return this.extend(definition);
   }
-  Schema22.prototype.extend = function extend(definition) {
+  Schema2.prototype.extend = function extend(definition) {
     let implicit = [];
     let explicit = [];
-    if (definition instanceof Type22) {
+    if (definition instanceof Type2) {
       explicit.push(definition);
     } else if (Array.isArray(definition)) {
       explicit = explicit.concat(definition);
@@ -2127,25 +2127,25 @@ function requireSchema() {
       if (definition.implicit) implicit = implicit.concat(definition.implicit);
       if (definition.explicit) explicit = explicit.concat(definition.explicit);
     } else {
-      throw new YAMLException22("Schema.extend argument should be a Type, [ Type ], or a schema definition ({ implicit: [...], explicit: [...] })");
+      throw new YAMLException2("Schema.extend argument should be a Type, [ Type ], or a schema definition ({ implicit: [...], explicit: [...] })");
     }
-    implicit.forEach(function(type22) {
-      if (!(type22 instanceof Type22)) {
-        throw new YAMLException22("Specified list of YAML types (or a single Type object) contains a non-Type object.");
+    implicit.forEach(function(type2) {
+      if (!(type2 instanceof Type2)) {
+        throw new YAMLException2("Specified list of YAML types (or a single Type object) contains a non-Type object.");
       }
-      if (type22.loadKind && type22.loadKind !== "scalar") {
-        throw new YAMLException22("There is a non-scalar type in the implicit list of a schema. Implicit resolving of such types is not supported.");
+      if (type2.loadKind && type2.loadKind !== "scalar") {
+        throw new YAMLException2("There is a non-scalar type in the implicit list of a schema. Implicit resolving of such types is not supported.");
       }
-      if (type22.multi) {
-        throw new YAMLException22("There is a multi type in the implicit list of a schema. Multi tags can only be listed as explicit.");
-      }
-    });
-    explicit.forEach(function(type22) {
-      if (!(type22 instanceof Type22)) {
-        throw new YAMLException22("Specified list of YAML types (or a single Type object) contains a non-Type object.");
+      if (type2.multi) {
+        throw new YAMLException2("There is a multi type in the implicit list of a schema. Multi tags can only be listed as explicit.");
       }
     });
-    const result = Object.create(Schema22.prototype);
+    explicit.forEach(function(type2) {
+      if (!(type2 instanceof Type2)) {
+        throw new YAMLException2("Specified list of YAML types (or a single Type object) contains a non-Type object.");
+      }
+    });
+    const result = Object.create(Schema2.prototype);
     result.implicit = (this.implicit || []).concat(implicit);
     result.explicit = (this.explicit || []).concat(explicit);
     result.compiledImplicit = compileList(result, "implicit");
@@ -2153,7 +2153,7 @@ function requireSchema() {
     result.compiledTypeMap = compileMap(result.compiledImplicit, result.compiledExplicit);
     return result;
   };
-  schema = Schema22;
+  schema = Schema2;
   return schema;
 }
 var str;
@@ -2161,8 +2161,8 @@ var hasRequiredStr;
 function requireStr() {
   if (hasRequiredStr) return str;
   hasRequiredStr = 1;
-  const Type22 = requireType();
-  str = new Type22("tag:yaml.org,2002:str", {
+  const Type2 = requireType();
+  str = new Type2("tag:yaml.org,2002:str", {
     kind: "scalar",
     construct: function(data) {
       return data !== null ? data : "";
@@ -2175,8 +2175,8 @@ var hasRequiredSeq;
 function requireSeq() {
   if (hasRequiredSeq) return seq;
   hasRequiredSeq = 1;
-  const Type22 = requireType();
-  seq = new Type22("tag:yaml.org,2002:seq", {
+  const Type2 = requireType();
+  seq = new Type2("tag:yaml.org,2002:seq", {
     kind: "sequence",
     construct: function(data) {
       return data !== null ? data : [];
@@ -2189,8 +2189,8 @@ var hasRequiredMap;
 function requireMap() {
   if (hasRequiredMap) return map;
   hasRequiredMap = 1;
-  const Type22 = requireType();
-  map = new Type22("tag:yaml.org,2002:map", {
+  const Type2 = requireType();
+  map = new Type2("tag:yaml.org,2002:map", {
     kind: "mapping",
     construct: function(data) {
       return data !== null ? data : {};
@@ -2203,8 +2203,8 @@ var hasRequiredFailsafe;
 function requireFailsafe() {
   if (hasRequiredFailsafe) return failsafe;
   hasRequiredFailsafe = 1;
-  const Schema22 = requireSchema();
-  failsafe = new Schema22({
+  const Schema2 = requireSchema();
+  failsafe = new Schema2({
     explicit: [
       requireStr(),
       requireSeq(),
@@ -2218,7 +2218,7 @@ var hasRequired_null;
 function require_null() {
   if (hasRequired_null) return _null;
   hasRequired_null = 1;
-  const Type22 = requireType();
+  const Type2 = requireType();
   function resolveYamlNull(data) {
     if (data === null) return true;
     const max = data.length;
@@ -2230,7 +2230,7 @@ function require_null() {
   function isNull(object) {
     return object === null;
   }
-  _null = new Type22("tag:yaml.org,2002:null", {
+  _null = new Type2("tag:yaml.org,2002:null", {
     kind: "scalar",
     resolve: resolveYamlNull,
     construct: constructYamlNull,
@@ -2261,7 +2261,7 @@ var hasRequiredBool;
 function requireBool() {
   if (hasRequiredBool) return bool;
   hasRequiredBool = 1;
-  const Type22 = requireType();
+  const Type2 = requireType();
   function resolveYamlBoolean(data) {
     if (data === null) return false;
     const max = data.length;
@@ -2273,7 +2273,7 @@ function requireBool() {
   function isBoolean(object) {
     return Object.prototype.toString.call(object) === "[object Boolean]";
   }
-  bool = new Type22("tag:yaml.org,2002:bool", {
+  bool = new Type2("tag:yaml.org,2002:bool", {
     kind: "scalar",
     resolve: resolveYamlBoolean,
     construct: constructYamlBoolean,
@@ -2298,8 +2298,8 @@ var hasRequiredInt;
 function requireInt() {
   if (hasRequiredInt) return int;
   hasRequiredInt = 1;
-  const common22 = requireCommon();
-  const Type22 = requireType();
+  const common2 = requireCommon();
+  const Type2 = requireType();
   function isHexCode(c) {
     return c >= 48 && c <= 57 || c >= 65 && c <= 70 || c >= 97 && c <= 102;
   }
@@ -2378,9 +2378,9 @@ function requireInt() {
     return parseYamlInteger(data);
   }
   function isInteger(object) {
-    return Object.prototype.toString.call(object) === "[object Number]" && (object % 1 === 0 && !common22.isNegativeZero(object));
+    return Object.prototype.toString.call(object) === "[object Number]" && (object % 1 === 0 && !common2.isNegativeZero(object));
   }
-  int = new Type22("tag:yaml.org,2002:int", {
+  int = new Type2("tag:yaml.org,2002:int", {
     kind: "scalar",
     resolve: resolveYamlInteger,
     construct: constructYamlInteger,
@@ -2414,8 +2414,8 @@ var hasRequiredFloat;
 function requireFloat() {
   if (hasRequiredFloat) return float;
   hasRequiredFloat = 1;
-  const common22 = requireCommon();
-  const Type22 = requireType();
+  const common2 = requireCommon();
+  const Type2 = requireType();
   const YAML_FLOAT_PATTERN = new RegExp(
     // 2.5e4, 2.5 and integers
     "^(?:[-+]?(?:[0-9]+)(?:\\.[0-9]*)?(?:[eE][-+]?[0-9]+)?|\\.[0-9]+(?:[eE][-+]?[0-9]+)?|[-+]?\\.(?:inf|Inf|INF)|\\.(?:nan|NaN|NAN))$"
@@ -2475,16 +2475,16 @@ function requireFloat() {
         case "camelcase":
           return "-.Inf";
       }
-    } else if (common22.isNegativeZero(object)) {
+    } else if (common2.isNegativeZero(object)) {
       return "-0.0";
     }
     const res = object.toString(10);
     return SCIENTIFIC_WITHOUT_DOT.test(res) ? res.replace("e", ".e") : res;
   }
   function isFloat(object) {
-    return Object.prototype.toString.call(object) === "[object Number]" && (object % 1 !== 0 || common22.isNegativeZero(object));
+    return Object.prototype.toString.call(object) === "[object Number]" && (object % 1 !== 0 || common2.isNegativeZero(object));
   }
-  float = new Type22("tag:yaml.org,2002:float", {
+  float = new Type2("tag:yaml.org,2002:float", {
     kind: "scalar",
     resolve: resolveYamlFloat,
     construct: constructYamlFloat,
@@ -2522,7 +2522,7 @@ var hasRequiredTimestamp;
 function requireTimestamp() {
   if (hasRequiredTimestamp) return timestamp;
   hasRequiredTimestamp = 1;
-  const Type22 = requireType();
+  const Type2 = requireType();
   const YAML_DATE_REGEXP = new RegExp(
     "^([0-9][0-9][0-9][0-9])-([0-9][0-9])-([0-9][0-9])$"
   );
@@ -2570,7 +2570,7 @@ function requireTimestamp() {
   function representYamlTimestamp(object) {
     return object.toISOString();
   }
-  timestamp = new Type22("tag:yaml.org,2002:timestamp", {
+  timestamp = new Type2("tag:yaml.org,2002:timestamp", {
     kind: "scalar",
     resolve: resolveYamlTimestamp,
     construct: constructYamlTimestamp,
@@ -2584,11 +2584,11 @@ var hasRequiredMerge;
 function requireMerge() {
   if (hasRequiredMerge) return merge;
   hasRequiredMerge = 1;
-  const Type22 = requireType();
+  const Type2 = requireType();
   function resolveYamlMerge(data) {
     return data === "<<" || data === null;
   }
-  merge = new Type22("tag:yaml.org,2002:merge", {
+  merge = new Type2("tag:yaml.org,2002:merge", {
     kind: "scalar",
     resolve: resolveYamlMerge
   });
@@ -2599,15 +2599,15 @@ var hasRequiredBinary;
 function requireBinary() {
   if (hasRequiredBinary) return binary;
   hasRequiredBinary = 1;
-  const Type22 = requireType();
+  const Type2 = requireType();
   const BASE64_MAP = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=\n\r";
   function resolveYamlBinary(data) {
     if (data === null) return false;
     let bitlen = 0;
     const max = data.length;
-    const map22 = BASE64_MAP;
+    const map2 = BASE64_MAP;
     for (let idx = 0; idx < max; idx++) {
-      const code = map22.indexOf(data.charAt(idx));
+      const code = map2.indexOf(data.charAt(idx));
       if (code > 64) continue;
       if (code < 0) return false;
       bitlen += 6;
@@ -2617,7 +2617,7 @@ function requireBinary() {
   function constructYamlBinary(data) {
     const input = data.replace(/[\r\n=]/g, "");
     const max = input.length;
-    const map22 = BASE64_MAP;
+    const map2 = BASE64_MAP;
     let bits = 0;
     const result = [];
     for (let idx = 0; idx < max; idx++) {
@@ -2626,7 +2626,7 @@ function requireBinary() {
         result.push(bits >> 8 & 255);
         result.push(bits & 255);
       }
-      bits = bits << 6 | map22.indexOf(input.charAt(idx));
+      bits = bits << 6 | map2.indexOf(input.charAt(idx));
     }
     const tailbits = max % 4 * 6;
     if (tailbits === 0) {
@@ -2645,39 +2645,39 @@ function requireBinary() {
     let result = "";
     let bits = 0;
     const max = object.length;
-    const map22 = BASE64_MAP;
+    const map2 = BASE64_MAP;
     for (let idx = 0; idx < max; idx++) {
       if (idx % 3 === 0 && idx) {
-        result += map22[bits >> 18 & 63];
-        result += map22[bits >> 12 & 63];
-        result += map22[bits >> 6 & 63];
-        result += map22[bits & 63];
+        result += map2[bits >> 18 & 63];
+        result += map2[bits >> 12 & 63];
+        result += map2[bits >> 6 & 63];
+        result += map2[bits & 63];
       }
       bits = (bits << 8) + object[idx];
     }
     const tail = max % 3;
     if (tail === 0) {
-      result += map22[bits >> 18 & 63];
-      result += map22[bits >> 12 & 63];
-      result += map22[bits >> 6 & 63];
-      result += map22[bits & 63];
+      result += map2[bits >> 18 & 63];
+      result += map2[bits >> 12 & 63];
+      result += map2[bits >> 6 & 63];
+      result += map2[bits & 63];
     } else if (tail === 2) {
-      result += map22[bits >> 10 & 63];
-      result += map22[bits >> 4 & 63];
-      result += map22[bits << 2 & 63];
-      result += map22[64];
+      result += map2[bits >> 10 & 63];
+      result += map2[bits >> 4 & 63];
+      result += map2[bits << 2 & 63];
+      result += map2[64];
     } else if (tail === 1) {
-      result += map22[bits >> 2 & 63];
-      result += map22[bits << 4 & 63];
-      result += map22[64];
-      result += map22[64];
+      result += map2[bits >> 2 & 63];
+      result += map2[bits << 4 & 63];
+      result += map2[64];
+      result += map2[64];
     }
     return result;
   }
   function isBinary(obj) {
     return Object.prototype.toString.call(obj) === "[object Uint8Array]";
   }
-  binary = new Type22("tag:yaml.org,2002:binary", {
+  binary = new Type2("tag:yaml.org,2002:binary", {
     kind: "scalar",
     resolve: resolveYamlBinary,
     construct: constructYamlBinary,
@@ -2691,7 +2691,7 @@ var hasRequiredOmap;
 function requireOmap() {
   if (hasRequiredOmap) return omap;
   hasRequiredOmap = 1;
-  const Type22 = requireType();
+  const Type2 = requireType();
   const _hasOwnProperty = Object.prototype.hasOwnProperty;
   const _toString = Object.prototype.toString;
   function resolveYamlOmap(data) {
@@ -2718,7 +2718,7 @@ function requireOmap() {
   function constructYamlOmap(data) {
     return data !== null ? data : [];
   }
-  omap = new Type22("tag:yaml.org,2002:omap", {
+  omap = new Type2("tag:yaml.org,2002:omap", {
     kind: "sequence",
     resolve: resolveYamlOmap,
     construct: constructYamlOmap
@@ -2730,7 +2730,7 @@ var hasRequiredPairs;
 function requirePairs() {
   if (hasRequiredPairs) return pairs;
   hasRequiredPairs = 1;
-  const Type22 = requireType();
+  const Type2 = requireType();
   const _toString = Object.prototype.toString;
   function resolveYamlPairs(data) {
     if (data === null) return true;
@@ -2756,7 +2756,7 @@ function requirePairs() {
     }
     return result;
   }
-  pairs = new Type22("tag:yaml.org,2002:pairs", {
+  pairs = new Type2("tag:yaml.org,2002:pairs", {
     kind: "sequence",
     resolve: resolveYamlPairs,
     construct: constructYamlPairs
@@ -2768,7 +2768,7 @@ var hasRequiredSet;
 function requireSet() {
   if (hasRequiredSet) return set;
   hasRequiredSet = 1;
-  const Type22 = requireType();
+  const Type2 = requireType();
   const _hasOwnProperty = Object.prototype.hasOwnProperty;
   function resolveYamlSet(data) {
     if (data === null) return true;
@@ -2783,7 +2783,7 @@ function requireSet() {
   function constructYamlSet(data) {
     return data !== null ? data : {};
   }
-  set = new Type22("tag:yaml.org,2002:set", {
+  set = new Type2("tag:yaml.org,2002:set", {
     kind: "mapping",
     resolve: resolveYamlSet,
     construct: constructYamlSet
@@ -2813,10 +2813,10 @@ var hasRequiredLoader;
 function requireLoader() {
   if (hasRequiredLoader) return loader;
   hasRequiredLoader = 1;
-  const common22 = requireCommon();
-  const YAMLException22 = requireException();
+  const common2 = requireCommon();
+  const YAMLException2 = requireException();
   const makeSnippet = requireSnippet();
-  const DEFAULT_SCHEMA22 = require_default();
+  const DEFAULT_SCHEMA2 = require_default();
   const _hasOwnProperty = Object.prototype.hasOwnProperty;
   const CONTEXT_FLOW_IN = 1;
   const CONTEXT_FLOW_OUT = 2;
@@ -2945,7 +2945,7 @@ function requireLoader() {
   function State(input, options) {
     this.input = input;
     this.filename = options["filename"] || null;
-    this.schema = options["schema"] || DEFAULT_SCHEMA22;
+    this.schema = options["schema"] || DEFAULT_SCHEMA2;
     this.onWarning = options["onWarning"] || null;
     this.legacy = options["legacy"] || false;
     this.json = options["json"] || false;
@@ -2975,7 +2975,7 @@ function requireLoader() {
       column: state.position - state.lineStart
     };
     mark.snippet = makeSnippet(mark);
-    return new YAMLException22(message2, mark);
+    return new YAMLException2(message2, mark);
   }
   function throwError(state, message2) {
     throw generateError(state, message2);
@@ -3120,7 +3120,7 @@ function requireLoader() {
     }
   }
   function mergeMappings(state, destination, source, overridableKeys) {
-    if (!common22.isObject(source)) {
+    if (!common2.isObject(source)) {
       throwError(state, "cannot merge mappings; the provided source object is unacceptable");
     }
     chargeMergeWork(state);
@@ -3241,7 +3241,7 @@ function requireLoader() {
     if (count === 1) {
       state.result += " ";
     } else if (count > 1) {
-      state.result += common22.repeat("\n", count - 1);
+      state.result += common2.repeat("\n", count - 1);
     }
   }
   function readPlainScalar(state, nodeIndent, withinFlowCollection) {
@@ -3570,7 +3570,7 @@ function requireLoader() {
       }
       if (state.lineIndent < textIndent) {
         if (chomping === CHOMPING_KEEP) {
-          state.result += common22.repeat("\n", didReadContent ? 1 + emptyLines : emptyLines);
+          state.result += common2.repeat("\n", didReadContent ? 1 + emptyLines : emptyLines);
         } else if (chomping === CHOMPING_CLIP) {
           if (didReadContent) {
             state.result += "\n";
@@ -3581,19 +3581,19 @@ function requireLoader() {
       if (folding) {
         if (isWhiteSpace(ch)) {
           atMoreIndented = true;
-          state.result += common22.repeat("\n", didReadContent ? 1 + emptyLines : emptyLines);
+          state.result += common2.repeat("\n", didReadContent ? 1 + emptyLines : emptyLines);
         } else if (atMoreIndented) {
           atMoreIndented = false;
-          state.result += common22.repeat("\n", emptyLines + 1);
+          state.result += common2.repeat("\n", emptyLines + 1);
         } else if (emptyLines === 0) {
           if (didReadContent) {
             state.result += " ";
           }
         } else {
-          state.result += common22.repeat("\n", emptyLines);
+          state.result += common2.repeat("\n", emptyLines);
         }
       } else {
-        state.result += common22.repeat("\n", didReadContent ? 1 + emptyLines : emptyLines);
+        state.result += common2.repeat("\n", didReadContent ? 1 + emptyLines : emptyLines);
       }
       didReadContent = true;
       detectedIndent = true;
@@ -3911,7 +3911,7 @@ function requireLoader() {
     let atNewLine = false;
     let hasContent = false;
     let propertyStart = null;
-    let type22;
+    let type2;
     let flowIndent;
     let blockIndent;
     if (state.depth >= state.maxDepth) {
@@ -4018,10 +4018,10 @@ function requireLoader() {
         throwError(state, 'unacceptable node kind for !<?> tag; it should be "scalar", not "' + state.kind + '"');
       }
       for (let typeIndex = 0, typeQuantity = state.implicitTypes.length; typeIndex < typeQuantity; typeIndex += 1) {
-        type22 = state.implicitTypes[typeIndex];
-        if (type22.resolve(state.result)) {
-          state.result = type22.construct(state.result);
-          state.tag = type22.tag;
+        type2 = state.implicitTypes[typeIndex];
+        if (type2.resolve(state.result)) {
+          state.result = type2.construct(state.result);
+          state.tag = type2.tag;
           if (state.anchor !== null) {
             storeAnchor(state, state.anchor, state.result);
           }
@@ -4030,27 +4030,27 @@ function requireLoader() {
       }
     } else if (state.tag !== "!") {
       if (_hasOwnProperty.call(state.typeMap[state.kind || "fallback"], state.tag)) {
-        type22 = state.typeMap[state.kind || "fallback"][state.tag];
+        type2 = state.typeMap[state.kind || "fallback"][state.tag];
       } else {
-        type22 = null;
+        type2 = null;
         const typeList = state.typeMap.multi[state.kind || "fallback"];
         for (let typeIndex = 0, typeQuantity = typeList.length; typeIndex < typeQuantity; typeIndex += 1) {
           if (state.tag.slice(0, typeList[typeIndex].tag.length) === typeList[typeIndex].tag) {
-            type22 = typeList[typeIndex];
+            type2 = typeList[typeIndex];
             break;
           }
         }
       }
-      if (!type22) {
+      if (!type2) {
         throwError(state, "unknown tag !<" + state.tag + ">");
       }
-      if (state.result !== null && type22.kind !== state.kind) {
-        throwError(state, "unacceptable node kind for !<" + state.tag + '> tag; it should be "' + type22.kind + '", not "' + state.kind + '"');
+      if (state.result !== null && type2.kind !== state.kind) {
+        throwError(state, "unacceptable node kind for !<" + state.tag + '> tag; it should be "' + type2.kind + '", not "' + state.kind + '"');
       }
-      if (!type22.resolve(state.result, state.tag)) {
+      if (!type2.resolve(state.result, state.tag)) {
         throwError(state, "cannot resolve a node with !<" + state.tag + "> explicit tag");
       } else {
-        state.result = type22.construct(state.result, state.tag);
+        state.result = type2.construct(state.result, state.tag);
         if (state.anchor !== null) {
           storeAnchor(state, state.anchor, state.result);
         }
@@ -4162,7 +4162,7 @@ function requireLoader() {
     }
     return state.documents;
   }
-  function loadAll22(input, iterator, options) {
+  function loadAll2(input, iterator, options) {
     if (iterator !== null && typeof iterator === "object" && typeof options === "undefined") {
       options = iterator;
       iterator = null;
@@ -4182,9 +4182,9 @@ function requireLoader() {
     } else if (documents.length === 1) {
       return documents[0];
     }
-    throw new YAMLException22("expected a single document in the stream, but found more");
+    throw new YAMLException2("expected a single document in the stream, but found more");
   }
-  loader.loadAll = loadAll22;
+  loader.loadAll = loadAll2;
   loader.load = load22;
   return loader;
 }
@@ -4193,9 +4193,9 @@ var hasRequiredDumper;
 function requireDumper() {
   if (hasRequiredDumper) return dumper;
   hasRequiredDumper = 1;
-  const common22 = requireCommon();
-  const YAMLException22 = requireException();
-  const DEFAULT_SCHEMA22 = require_default();
+  const common2 = requireCommon();
+  const YAMLException2 = requireException();
+  const DEFAULT_SCHEMA2 = require_default();
   const _toString = Object.prototype.toString;
   const _hasOwnProperty = Object.prototype.hasOwnProperty;
   const CHAR_BOM = 65279;
@@ -4258,19 +4258,19 @@ function requireDumper() {
     "OFF"
   ];
   const DEPRECATED_BASE60_SYNTAX = /^[-+]?[0-9_]+(?::[0-9_]+)+(?:\.[0-9_]*)?$/;
-  function compileStyleMap(schema22, map22) {
-    if (map22 === null) return {};
+  function compileStyleMap(schema2, map2) {
+    if (map2 === null) return {};
     const result = {};
-    const keys = Object.keys(map22);
+    const keys = Object.keys(map2);
     for (let index2 = 0, length = keys.length; index2 < length; index2 += 1) {
       let tag = keys[index2];
-      let style = String(map22[tag]);
+      let style = String(map2[tag]);
       if (tag.slice(0, 2) === "!!") {
         tag = "tag:yaml.org,2002:" + tag.slice(2);
       }
-      const type22 = schema22.compiledTypeMap["fallback"][tag];
-      if (type22 && _hasOwnProperty.call(type22.styleAliases, style)) {
-        style = type22.styleAliases[style];
+      const type2 = schema2.compiledTypeMap["fallback"][tag];
+      if (type2 && _hasOwnProperty.call(type2.styleAliases, style)) {
+        style = type2.styleAliases[style];
       }
       result[tag] = style;
     }
@@ -4290,18 +4290,18 @@ function requireDumper() {
       handle2 = "U";
       length = 8;
     } else {
-      throw new YAMLException22("code point within a string may not be greater than 0xFFFFFFFF");
+      throw new YAMLException2("code point within a string may not be greater than 0xFFFFFFFF");
     }
-    return "\\" + handle2 + common22.repeat("0", length - string.length) + string;
+    return "\\" + handle2 + common2.repeat("0", length - string.length) + string;
   }
   const QUOTING_TYPE_SINGLE = 1;
   const QUOTING_TYPE_DOUBLE = 2;
   function State(options) {
-    this.schema = options["schema"] || DEFAULT_SCHEMA22;
+    this.schema = options["schema"] || DEFAULT_SCHEMA2;
     this.indent = Math.max(1, options["indent"] || 2);
     this.noArrayIndent = options["noArrayIndent"] || false;
     this.skipInvalid = options["skipInvalid"] || false;
-    this.flowLevel = common22.isNothing(options["flowLevel"]) ? -1 : options["flowLevel"];
+    this.flowLevel = common2.isNothing(options["flowLevel"]) ? -1 : options["flowLevel"];
     this.styleMap = compileStyleMap(this.schema, options["styles"] || null);
     this.sortKeys = options["sortKeys"] || false;
     this.lineWidth = options["lineWidth"] || 80;
@@ -4319,7 +4319,7 @@ function requireDumper() {
     this.usedDuplicates = null;
   }
   function indentString(string, spaces) {
-    const ind = common22.repeat(" ", spaces);
+    const ind = common2.repeat(" ", spaces);
     let position = 0;
     let result = "";
     const length = string.length;
@@ -4339,12 +4339,12 @@ function requireDumper() {
     return result;
   }
   function generateNextLine(state, level) {
-    return "\n" + common22.repeat(" ", state.indent * level);
+    return "\n" + common2.repeat(" ", state.indent * level);
   }
   function testImplicitResolving(state, str22) {
     for (let index2 = 0, length = state.implicitTypes.length; index2 < length; index2 += 1) {
-      const type22 = state.implicitTypes[index2];
-      if (type22.resolve(str22)) {
+      const type2 = state.implicitTypes[index2];
+      if (type2.resolve(str22)) {
         return true;
       }
     }
@@ -4492,7 +4492,7 @@ function requireDumper() {
         case STYLE_DOUBLE:
           return '"' + escapeString(string) + '"';
         default:
-          throw new YAMLException22("impossible error: invalid scalar style");
+          throw new YAMLException2("impossible error: invalid scalar style");
       }
     })();
   }
@@ -4642,7 +4642,7 @@ function requireDumper() {
     } else if (typeof state.sortKeys === "function") {
       objectKeyList.sort(state.sortKeys);
     } else if (state.sortKeys) {
-      throw new YAMLException22("sortKeys must be a boolean or a function");
+      throw new YAMLException2("sortKeys must be a boolean or a function");
     }
     for (let index2 = 0, length = objectKeyList.length; index2 < length; index2 += 1) {
       let pairBuffer = "";
@@ -4686,26 +4686,26 @@ function requireDumper() {
   function detectType(state, object, explicit) {
     const typeList = explicit ? state.explicitTypes : state.implicitTypes;
     for (let index2 = 0, length = typeList.length; index2 < length; index2 += 1) {
-      const type22 = typeList[index2];
-      if ((type22.instanceOf || type22.predicate) && (!type22.instanceOf || typeof object === "object" && object instanceof type22.instanceOf) && (!type22.predicate || type22.predicate(object))) {
+      const type2 = typeList[index2];
+      if ((type2.instanceOf || type2.predicate) && (!type2.instanceOf || typeof object === "object" && object instanceof type2.instanceOf) && (!type2.predicate || type2.predicate(object))) {
         if (explicit) {
-          if (type22.multi && type22.representName) {
-            state.tag = type22.representName(object);
+          if (type2.multi && type2.representName) {
+            state.tag = type2.representName(object);
           } else {
-            state.tag = type22.tag;
+            state.tag = type2.tag;
           }
         } else {
           state.tag = "?";
         }
-        if (type22.represent) {
-          const style = state.styleMap[type22.tag] || type22.defaultStyle;
+        if (type2.represent) {
+          const style = state.styleMap[type2.tag] || type2.defaultStyle;
           let _result;
-          if (_toString.call(type22.represent) === "[object Function]") {
-            _result = type22.represent(object, style);
-          } else if (_hasOwnProperty.call(type22.represent, style)) {
-            _result = type22.represent[style](object, style);
+          if (_toString.call(type2.represent) === "[object Function]") {
+            _result = type2.represent(object, style);
+          } else if (_hasOwnProperty.call(type2.represent, style)) {
+            _result = type2.represent[style](object, style);
           } else {
-            throw new YAMLException22("!<" + type22.tag + '> tag resolver accepts not "' + style + '" style');
+            throw new YAMLException2("!<" + type2.tag + '> tag resolver accepts not "' + style + '" style');
           }
           state.dump = _result;
         }
@@ -4720,12 +4720,12 @@ function requireDumper() {
     if (!detectType(state, object, false)) {
       detectType(state, object, true);
     }
-    const type22 = _toString.call(state.dump);
+    const type2 = _toString.call(state.dump);
     const inblock = block;
     if (block) {
       block = state.flowLevel < 0 || state.flowLevel > level;
     }
-    const objectOrArray = type22 === "[object Object]" || type22 === "[object Array]";
+    const objectOrArray = type2 === "[object Object]" || type2 === "[object Array]";
     let duplicateIndex;
     let duplicate;
     if (objectOrArray) {
@@ -4741,7 +4741,7 @@ function requireDumper() {
       if (objectOrArray && duplicate && !state.usedDuplicates[duplicateIndex]) {
         state.usedDuplicates[duplicateIndex] = true;
       }
-      if (type22 === "[object Object]") {
+      if (type2 === "[object Object]") {
         if (block && Object.keys(state.dump).length !== 0) {
           writeBlockMapping(state, level, state.dump, compact);
           if (duplicate) {
@@ -4753,7 +4753,7 @@ function requireDumper() {
             state.dump = "&ref_" + duplicateIndex + " " + state.dump;
           }
         }
-      } else if (type22 === "[object Array]") {
+      } else if (type2 === "[object Array]") {
         if (block && state.dump.length !== 0) {
           if (state.noArrayIndent && !isblockseq && level > 0) {
             writeBlockSequence(state, level - 1, state.dump, compact);
@@ -4769,15 +4769,15 @@ function requireDumper() {
             state.dump = "&ref_" + duplicateIndex + " " + state.dump;
           }
         }
-      } else if (type22 === "[object String]") {
+      } else if (type2 === "[object String]") {
         if (state.tag !== "?") {
           writeScalar(state, state.dump, level, iskey, inblock);
         }
-      } else if (type22 === "[object Undefined]") {
+      } else if (type2 === "[object Undefined]") {
         return false;
       } else {
         if (state.skipInvalid) return false;
-        throw new YAMLException22("unacceptable kind of an object to dump " + type22);
+        throw new YAMLException2("unacceptable kind of an object to dump " + type2);
       }
       if (state.tag !== null && state.tag !== "?") {
         let tagStr = encodeURI(
@@ -4827,7 +4827,7 @@ function requireDumper() {
       }
     }
   }
-  function dump22(input, options) {
+  function dump2(input, options) {
     options = options || {};
     const state = new State(options);
     if (!state.noRefs) getDuplicateReferences(input, state);
@@ -4838,15 +4838,15 @@ function requireDumper() {
     if (writeNode(state, 0, value, true, true)) return state.dump + "\n";
     return "";
   }
-  dumper.dump = dump22;
+  dumper.dump = dump2;
   return dumper;
 }
 var hasRequiredJsYaml;
 function requireJsYaml() {
   if (hasRequiredJsYaml) return jsYaml;
   hasRequiredJsYaml = 1;
-  const loader22 = requireLoader();
-  const dumper22 = requireDumper();
+  const loader2 = requireLoader();
+  const dumper2 = requireDumper();
   function renamed(from, to) {
     return function() {
       throw new Error("Function yaml." + from + " is removed in js-yaml 4. Use yaml." + to + " instead, which is now safe by default.");
@@ -4858,9 +4858,9 @@ function requireJsYaml() {
   jsYaml.JSON_SCHEMA = requireJson();
   jsYaml.CORE_SCHEMA = requireCore();
   jsYaml.DEFAULT_SCHEMA = require_default();
-  jsYaml.load = loader22.load;
-  jsYaml.loadAll = loader22.loadAll;
-  jsYaml.dump = dumper22.dump;
+  jsYaml.load = loader2.load;
+  jsYaml.loadAll = loader2.loadAll;
+  jsYaml.dump = dumper2.dump;
   jsYaml.YAMLException = requireException();
   jsYaml.types = {
     binary: requireBinary(),
@@ -5047,9 +5047,9 @@ var moduleHas = (module, file) => (module.paths ?? []).some((g) => globMatcher(g
 var entryHas = (item, file) => (Array.isArray(item.entry) ? item.entry : []).some((e) => typeof e === "string" && underEntry(file, e));
 var CODE_EXT = /\.(tsx?|jsx?|mjs|cjs|py|go|rb|rs|java|kt|swift|php|cs|ex|exs|sql|prisma|graphql|vue|svelte|astro|css|scss|sh)$/;
 var NOT_CODE = /(^|\/)(node_modules|dist|build|\.next|vendor|coverage|__snapshots__|__tests__|__tests)\/|^\.map\/|\.(test|spec)\.[a-z]+$/;
-function unmappedFiles(map3, files) {
-  const modules = map3.modules.map((z) => z.data);
-  const parts = [...map3.features.map((f) => f.data), ...map3.surfaces.map((s) => s.data), ...(map3.nodes ?? []).map((n) => n.data)];
+function unmappedFiles(map2, files) {
+  const modules = map2.modules.map((z) => z.data);
+  const parts = [...map2.features.map((f) => f.data), ...map2.surfaces.map((s) => s.data), ...(map2.nodes ?? []).map((n) => n.data)];
   return files.filter((f) => CODE_EXT.test(f) && !NOT_CODE.test(f) && !modules.some((z) => moduleHas(z, f)) && !parts.some((p) => entryHas(p, f)));
 }
 function summarizeByDir(files) {
@@ -5121,33 +5121,33 @@ function steWarnings(text) {
 }
 
 // ../packages/core/dist/coverage.js
-var presentSurfaces = (map3) => new Set(map3.surfaces.filter((s) => !s.data.deprecated).map((s) => s.data.id));
-function presentFeatures(map3) {
-  const surfaces = presentSurfaces(map3);
-  return map3.features.map((f) => f.data).filter((f) => !f.deprecated && surfaces.has(f.surface));
+var presentSurfaces = (map2) => new Set(map2.surfaces.filter((s) => !s.data.deprecated).map((s) => s.data.id));
+function presentFeatures(map2) {
+  const surfaces = presentSurfaces(map2);
+  return map2.features.map((f) => f.data).filter((f) => !f.deprecated && surfaces.has(f.surface));
 }
-function isPresent(map3, subject) {
+function isPresent(map2, subject) {
   const [kind, id] = subject.split(":", 2);
   if (kind === "feature")
-    return presentFeatures(map3).some((f) => f.id === id);
+    return presentFeatures(map2).some((f) => f.id === id);
   if (kind === "surface")
-    return presentSurfaces(map3).has(id);
-  return kind === "module" && map3.modules.some((z) => z.data.id === id);
+    return presentSurfaces(map2).has(id);
+  return kind === "module" && map2.modules.some((z) => z.data.id === id);
 }
 var testsOf = (x) => Array.isArray(x.tests) ? x.tests.filter((t) => typeof t === "string") : [];
 var testedCache = /* @__PURE__ */ new WeakMap();
-function testedFlows(map3) {
-  let tested = testedCache.get(map3);
+function testedFlows(map2) {
+  let tested = testedCache.get(map2);
   if (!tested) {
-    tested = flowsOf(map3).map((flow) => ({ id: flow.id, tests: testsOf(flow), steps: new Set(flowFeatures(map3, flow).map((s) => s.feature.id)) })).filter((f) => f.tests.length > 0);
-    testedCache.set(map3, tested);
+    tested = flowsOf(map2).map((flow) => ({ id: flow.id, tests: testsOf(flow), steps: new Set(flowFeatures(map2, flow).map((s) => s.feature.id)) })).filter((f) => f.tests.length > 0);
+    testedCache.set(map2, tested);
   }
   return tested;
 }
-function coverageFor(map3, subject) {
+function coverageFor(map2, subject) {
   const [kind, id] = subject.split(":", 2);
-  const features = kind === "feature" ? presentFeatures(map3).filter((f) => f.id === id) : kind === "surface" ? presentFeatures(map3).filter((f) => f.surface === id) : kind === "module" ? presentFeatures(map3).filter((f) => f.modules?.includes(id)) : kind === "flow" ? scopeFeatures(map3, subject) : [];
-  const tested = testedFlows(map3);
+  const features = kind === "feature" ? presentFeatures(map2).filter((f) => f.id === id) : kind === "surface" ? presentFeatures(map2).filter((f) => f.surface === id) : kind === "module" ? presentFeatures(map2).filter((f) => f.modules?.includes(id)) : kind === "flow" ? scopeFeatures(map2, subject) : [];
+  const tested = testedFlows(map2);
   const inFlow = (f) => tested.some((t) => t.steps.has(f.id));
   const flows = tested.filter((t) => kind === "flow" && t.id === id || features.some((f) => t.steps.has(f.id)));
   const tests = [.../* @__PURE__ */ new Set([...features.flatMap(testsOf), ...flows.flatMap((t) => t.tests)])];
@@ -5171,33 +5171,33 @@ function coverageLine(c, kind) {
     return `none (no features)${flowTests}`;
   return (c.covered ? `${c.covered} of ${c.features} features` : `none (0 of ${c.features} features)`) + flowTests;
 }
-function isGap(map3, subject) {
-  return (map3.control.critical ?? []).some((m) => m?.subject === subject) && isPresent(map3, subject) && !isCovered(coverageFor(map3, subject));
+function isGap(map2, subject) {
+  return (map2.control.critical ?? []).some((m) => m?.subject === subject) && isPresent(map2, subject) && !isCovered(coverageFor(map2, subject));
 }
-function coverageGaps(map3) {
-  const subjects = [...new Set((map3.control.critical ?? []).map((m) => m?.subject).filter((s) => typeof s === "string"))];
-  return subjects.filter((s) => isGap(map3, s));
+function coverageGaps(map2) {
+  const subjects = [...new Set((map2.control.critical ?? []).map((m) => m?.subject).filter((s) => typeof s === "string"))];
+  return subjects.filter((s) => isGap(map2, s));
 }
 
 // ../packages/core/dist/flows.js
-function flowsOf(map3) {
-  return map3.flows.map((f) => f.data).filter((f) => !f.deprecated && typeof f.title === "string").sort((a, b) => a.title.localeCompare(b.title));
+function flowsOf(map2) {
+  return map2.flows.map((f) => f.data).filter((f) => !f.deprecated && typeof f.title === "string").sort((a, b) => a.title.localeCompare(b.title));
 }
 var presentCache = /* @__PURE__ */ new WeakMap();
-function presentById(map3) {
-  let present = presentCache.get(map3);
+function presentById(map2) {
+  let present = presentCache.get(map2);
   if (!present) {
-    present = new Map(presentFeatures(map3).map((f) => [f.id, f]));
-    presentCache.set(map3, present);
+    present = new Map(presentFeatures(map2).map((f) => [f.id, f]));
+    presentCache.set(map2, present);
   }
   return present;
 }
 var nodeFeatureCache = /* @__PURE__ */ new WeakMap();
-function nodeFeatures(map3) {
-  let found = nodeFeatureCache.get(map3);
+function nodeFeatures(map2) {
+  let found = nodeFeatureCache.get(map2);
   if (!found) {
     found = /* @__PURE__ */ new Map();
-    for (const { data: n } of map3.nodes ?? []) {
+    for (const { data: n } of map2.nodes ?? []) {
       if (!n || typeof n.id !== "string" || typeof n.feature !== "string")
         continue;
       found.set(n.id, n.feature);
@@ -5205,14 +5205,14 @@ function nodeFeatures(map3) {
         if (st && typeof st.id === "string")
           found.set(`${n.id}.${st.id}`, n.feature);
     }
-    nodeFeatureCache.set(map3, found);
+    nodeFeatureCache.set(map2, found);
   }
   return found;
 }
-function flowNodes(map3, flow) {
+function flowNodes(map2, flow) {
   const ids = /* @__PURE__ */ new Set();
-  const deprecated = new Set(map3.features.filter((f) => f.data.deprecated).map((f) => f.data.id));
-  for (const { data: n } of map3.nodes ?? []) {
+  const deprecated = new Set(map2.features.filter((f) => f.data.deprecated).map((f) => f.data.id));
+  for (const { data: n } of map2.nodes ?? []) {
     if (!n || typeof n.id !== "string" || typeof n.feature === "string" && deprecated.has(n.feature))
       continue;
     ids.add(n.id);
@@ -5223,9 +5223,9 @@ function flowNodes(map3, flow) {
   const steps = Array.isArray(flow.steps) ? flow.steps : [];
   return steps.flatMap((s) => s && typeof s.node === "string" && ids.has(s.node) ? [{ node: s.node, optional: s.optional === true }] : []);
 }
-function flowFeatures(map3, flow) {
-  const present = presentById(map3);
-  const byNode = nodeFeatures(map3);
+function flowFeatures(map2, flow) {
+  const present = presentById(map2);
+  const byNode = nodeFeatures(map2);
   const seen = /* @__PURE__ */ new Set();
   const steps = Array.isArray(flow.steps) ? flow.steps : [];
   return steps.flatMap((s) => {
@@ -5236,48 +5236,48 @@ function flowFeatures(map3, flow) {
     return [{ feature: present.get(id), optional: s.optional === true }];
   });
 }
-function featureFlows(map3, featureId) {
-  const byNode = nodeFeatures(map3);
-  return flowsOf(map3).flatMap((flow) => {
-    const nodes = flowNodes(map3, flow);
+function featureFlows(map2, featureId) {
+  const byNode = nodeFeatures(map2);
+  return flowsOf(map2).flatMap((flow) => {
+    const nodes = flowNodes(map2, flow);
     if (nodes.length) {
       const i2 = nodes.findIndex((s) => byNode.get(s.node) === featureId);
-      return i2 === -1 || !flowFeatures(map3, flow).some((s) => s.feature.id === featureId) ? [] : [{ id: flow.id, title: flow.title, step: i2 + 1, steps: nodes.length, optional: nodes[i2].optional }];
+      return i2 === -1 || !flowFeatures(map2, flow).some((s) => s.feature.id === featureId) ? [] : [{ id: flow.id, title: flow.title, step: i2 + 1, steps: nodes.length, optional: nodes[i2].optional }];
     }
-    const steps = flowFeatures(map3, flow);
+    const steps = flowFeatures(map2, flow);
     const i = steps.findIndex((s) => s.feature.id === featureId);
     return i === -1 ? [] : [{ id: flow.id, title: flow.title, step: i + 1, steps: steps.length, optional: steps[i].optional }];
   });
 }
-function roleFeatures(map3, roleId) {
-  return [...presentById(map3).values()].filter((f) => labelsFor(map3, f, "audiences").some((l) => l.id === roleId)).sort((a, b) => a.title.localeCompare(b.title));
+function roleFeatures(map2, roleId) {
+  return [...presentById(map2).values()].filter((f) => labelsFor(map2, f, "audiences").some((l) => l.id === roleId)).sort((a, b) => a.title.localeCompare(b.title));
 }
-function scopeFeatures(map3, scope) {
+function scopeFeatures(map2, scope) {
   const [kind, id] = scope.split(":", 2);
   if (kind === "flow") {
-    const flow = map3.flows.find((f) => f.data.id === id)?.data;
-    return flow ? flowFeatures(map3, flow).map((s) => s.feature) : [];
+    const flow = map2.flows.find((f) => f.data.id === id)?.data;
+    return flow ? flowFeatures(map2, flow).map((s) => s.feature) : [];
   }
   if (kind === "role")
-    return roleFeatures(map3, id);
+    return roleFeatures(map2, id);
   return [];
 }
-function featureScopes(map3, feature) {
+function featureScopes(map2, feature) {
   return /* @__PURE__ */ new Set([
     `feature:${feature.id}`,
     `surface:${feature.surface}`,
     ...(feature.modules ?? []).map((z) => `module:${z}`),
-    ...featureFlows(map3, feature.id).map((f) => `flow:${f.id}`),
-    ...labelsFor(map3, feature, "audiences").map((l) => `role:${l.id}`)
+    ...featureFlows(map2, feature.id).map((f) => `flow:${f.id}`),
+    ...labelsFor(map2, feature, "audiences").map((l) => `role:${l.id}`)
   ]);
 }
-function subjectTitle(map3, subject) {
+function subjectTitle(map2, subject) {
   if (subject === "global")
     return "Whole app";
   const [kind, id] = subject.split(":", 2);
   if (kind === "role")
-    return map3.config.audiences?.find((a) => a.id === id)?.title ?? id;
-  const items = kind === "feature" ? map3.features : kind === "surface" ? map3.surfaces : kind === "module" ? map3.modules : kind === "flow" ? map3.flows : [];
+    return map2.config.audiences?.find((a) => a.id === id)?.title ?? id;
+  const items = kind === "feature" ? map2.features : kind === "surface" ? map2.surfaces : kind === "module" ? map2.modules : kind === "flow" ? map2.flows : [];
   return items.find((i) => i.data.id === id)?.data.title ?? id ?? subject;
 }
 
@@ -5287,31 +5287,31 @@ var DEFAULT_ALWAYS_ASK = [
   { id: "money", text: "The change touches money: prices, payments, fees, billing or payouts.", default: true },
   { id: "user-data", text: "The change deletes user data, or shows user data to people who could not see it before.", default: true }
 ];
-function alwaysAsk(map3) {
-  return [...DEFAULT_ALWAYS_ASK, ...map3.control.always_ask ?? []];
+function alwaysAsk(map2) {
+  return [...DEFAULT_ALWAYS_ASK, ...map2.control.always_ask ?? []];
 }
-function person(map3, id) {
-  return id ? map3.config.people?.find((p) => p.id === id) : void 0;
+function person(map2, id) {
+  return id ? map2.config.people?.find((p) => p.id === id) : void 0;
 }
-function labelsFor(map3, feature, key) {
-  const surface = map3.surfaces.find((s) => s.data.id === feature.surface)?.data;
+function labelsFor(map2, feature, key) {
+  const surface = map2.surfaces.find((s) => s.data.id === feature.surface)?.data;
   const ids = feature[key] ?? surface?.[key] ?? [];
-  const labels = (key === "appears_in" ? map3.config.apps : map3.config.audiences) ?? [];
+  const labels = (key === "appears_in" ? map2.config.apps : map2.config.audiences) ?? [];
   return ids.map((id) => labels.find((l) => l.id === id)).filter((l) => l !== void 0);
 }
-function personName(map3, id) {
-  return person(map3, id)?.name ?? id ?? "nobody";
+function personName(map2, id) {
+  return person(map2, id)?.name ?? id ?? "nobody";
 }
-function deciderLabel(map3, decides) {
+function deciderLabel(map2, decides) {
   if (decides === "off-limits")
     return "nobody: off limits to agents";
-  const id = decides === "stakeholder" ? map3.control.stakeholder : map3.control.developer;
-  return id ? `${personName(map3, id)} (${decides})` : `the ${decides}`;
+  const id = decides === "stakeholder" ? map2.control.stakeholder : map2.control.developer;
+  return id ? `${personName(map2, id)} (${decides})` : `the ${decides}`;
 }
-function attribution(map3, a) {
-  let s = `by ${personName(map3, a.by)}${a.at ? ` on ${a.at}` : ""}`;
+function attribution(map2, a) {
+  let s = `by ${personName(map2, a.by)}${a.at ? ` on ${a.at}` : ""}`;
   if (a.recorded_by && a.recorded_by !== a.by)
-    s += `, recorded by ${personName(map3, a.recorded_by)}`;
+    s += `, recorded by ${personName(map2, a.recorded_by)}`;
   return s;
 }
 var RANK = { developer: 0, stakeholder: 1, "off-limits": 2 };
@@ -5319,36 +5319,36 @@ function strictest(marks) {
   const sorted = [...marks].sort((a, b) => RANK[b.decides] - RANK[a.decides]);
   return { critical: sorted.length > 0, decides: sorted[0]?.decides ?? "developer", marks: sorted };
 }
-var marksFor = (map3, subjects) => (map3.control.critical ?? []).filter((m) => subjects.has(m.subject));
+var marksFor = (map2, subjects) => (map2.control.critical ?? []).filter((m) => subjects.has(m.subject));
 function featureSubjects(feature) {
   return [`feature:${feature.id}`, `surface:${feature.surface}`, ...(feature.modules ?? []).map((z) => `module:${z}`)];
 }
-function controlFor(map3, subject) {
+function controlFor(map2, subject) {
   const subjects = /* @__PURE__ */ new Set([subject]);
   const [kind, id] = subject.split(":", 2);
   if (kind === "feature") {
-    const feature = map3.features.find((f) => f.data.id === id)?.data;
+    const feature = map2.features.find((f) => f.data.id === id)?.data;
     if (feature)
       for (const s of featureSubjects(feature))
         subjects.add(s);
   }
   if (kind === "flow") {
-    const flow = map3.flows.find((f) => f.data.id === id)?.data;
+    const flow = map2.flows.find((f) => f.data.id === id)?.data;
     if (flow)
-      for (const { feature } of flowFeatures(map3, flow))
+      for (const { feature } of flowFeatures(map2, flow))
         for (const s of featureSubjects(feature))
           subjects.add(s);
   }
-  return strictest(marksFor(map3, subjects));
+  return strictest(marksFor(map2, subjects));
 }
 var IMPORTANT_TICKET_TEXT = "The developer wants to be involved in";
 var PROPOSAL_STEPS = "Record the call as a proposal: add .map/decisions/<uid>.yaml, where <uid> is a new UUID. Give it uid, id (on a ticket: D-<ticket>-<n>, for example D-43-1 for issue 43, with raised_in: <ticket URL>; with no ticket: the next free D-number), title, question (type, instructions, and criteria with every option, also the ones that you did not choose), and scope (the part or module). Add proposed: { value, by: <your agent id from people>, at: <YYYY-MM-DD>, why }: your recommendation and its reason. Add a decision card in options: for each option, <option>: { gain, cost, when (when to pick it), example (in this app, in plain words), reverse: { cost: easy | some-work | hard, why } }. The card explains the options; it is never the reason for a behavior. Do not propose an option that is in refused. Do not add an answer: only the person who decides gives it. Then run `map validate`.";
 var ASK_STEPS = `Do not stop. Make your best call, continue, and record each call that you make in this area. ${PROPOSAL_STEPS} A call that an answered decision already makes needs no proposal. Exception: on an important ticket, stop and ask the developer before the change. Your work prompt then says "${IMPORTANT_TICKET_TEXT} #<ticket>".`;
-function checkFiles(map3, files) {
-  const modules = map3.modules.map((z) => z.data);
-  const features = map3.features.map((f) => f.data);
-  const surfaces = map3.surfaces.map((s) => s.data);
-  const flows = flowsOf(map3);
+function checkFiles(map2, files) {
+  const modules = map2.modules.map((z) => z.data);
+  const features = map2.features.map((f) => f.data);
+  const surfaces = map2.surfaces.map((s) => s.data);
+  const flows = flowsOf(map2);
   const checks = files.map((file) => {
     const inModules = modules.filter((z) => moduleHas(z, file));
     const inFeatures = features.filter((f) => entryHas(f, file));
@@ -5360,14 +5360,14 @@ function checkFiles(map3, files) {
       ...inSurfaces.map((s) => `surface:${s.id}`)
     ]);
     const featureIds = new Set(inFeatures.map((f) => f.id));
-    const inFlows = flows.filter((flow) => flowFeatures(map3, flow).some((s) => featureIds.has(s.feature.id)));
-    const inNodes = (map3.nodes ?? []).map((n) => n.data).filter((n) => entryHas(n, file));
-    return { file, modules: inModules, features: inFeatures, surfaces: inSurfaces, flows: inFlows, nodes: inNodes, control: strictest(marksFor(map3, subjects)) };
+    const inFlows = flows.filter((flow) => flowFeatures(map2, flow).some((s) => featureIds.has(s.feature.id)));
+    const inNodes = (map2.nodes ?? []).map((n) => n.data).filter((n) => entryHas(n, file));
+    return { file, modules: inModules, features: inFeatures, surfaces: inSurfaces, flows: inFlows, nodes: inNodes, control: strictest(marksFor(map2, subjects)) };
   });
   const worst = strictest(checks.flatMap((c) => c.control.marks)).decides;
   const verdict = worst === "off-limits" ? "refuse" : worst === "stakeholder" ? "ask" : "go";
   const unmapped = checks.filter((c) => c.modules.length === 0 && c.features.length === 0 && c.surfaces.length === 0 && c.nodes.length === 0).map((c) => c.file);
-  return { verdict, files: checks, unmapped, alwaysAsk: alwaysAsk(map3) };
+  return { verdict, files: checks, unmapped, alwaysAsk: alwaysAsk(map2) };
 }
 
 // ../packages/core/dist/decisions.js
@@ -5382,7 +5382,7 @@ function reduceDecisions(decisions2) {
   }
   return { current: decisions2.filter((d) => !supersededBy.has(d.uid)), supersededBy, byUid };
 }
-var reduceMapDecisions = (map3) => reduceDecisions(map3.decisions.map((d) => d.data));
+var reduceMapDecisions = (map2) => reduceDecisions(map2.decisions.map((d) => d.data));
 var DECISION_ID = /^D-(?:(\d+|[A-Z][A-Z0-9]*-\d+)-)?(\d+)$/;
 function parseDecisionId(id) {
   const m = typeof id === "string" ? DECISION_ID.exec(id) : null;
@@ -5420,13 +5420,13 @@ function decisionChain(log, uid) {
   return chain;
 }
 function answerOptions(d) {
-  const { type: type3, criteria } = d.question;
-  if (type3 === "noul")
+  const { type: type2, criteria } = d.question;
+  if (type2 === "noul")
     return [{ value: "yes", label: "Yes" }, { value: "no", label: "No" }];
-  if (type3 === "choice" && criteria && typeof criteria === "object" && !Array.isArray(criteria)) {
+  if (type2 === "choice" && criteria && typeof criteria === "object" && !Array.isArray(criteria)) {
     return Object.entries(criteria).map(([value, label]) => ({ value, label }));
   }
-  if (type3 === "score" && Array.isArray(criteria))
+  if (type2 === "score" && Array.isArray(criteria))
     return criteria.map((label, i) => ({ value: i + 1, label }));
   return [];
 }
@@ -5435,13 +5435,13 @@ function answerLabel(d, value) {
     return "no answer yet";
   return answerOptions(d).find((o) => String(o.value) === String(value))?.label ?? String(value);
 }
-function assigneeFor(map3, d) {
+function assigneeFor(map2, d) {
   if (d.assignee)
     return d.assignee;
-  const { developer, stakeholder } = map3.control;
+  const { developer, stakeholder } = map2.control;
   if (d.scope === "global")
     return stakeholder ?? developer;
-  return controlFor(map3, d.scope).decides === "stakeholder" ? stakeholder ?? developer : developer;
+  return controlFor(map2, d.scope).decides === "stakeholder" ? stakeholder ?? developer : developer;
 }
 function decisionBrief(d, personName2) {
   return {
@@ -5474,39 +5474,39 @@ function decisionSessionPrompt(repo, questions, person2, date, cli = "map") {
   lines.push("", "For each question:", `- Read the code it is about first (run \`${cli} pack <scope>\`, then open the entry files). Do not change any code.`, "- Explain in a few plain sentences what the question is about and what each option would mean in this code, with the tradeoffs. Give your recommendation and why, and say what you could not check.", "- Then ask me. I can answer, ask for more context or other options, or skip. Wait for my answer before the next question.", `- Record only the answers that I give. In the decision file, add answer: { value, ${by}, at: ${date} }. Add why only with the reason that I said, in my words. Never answer for me; a skipped question stays open.`, "- If an answer needs a code change, do not change the code. Open a ticket for it (a GitHub issue with `gh issue create`, unless I say the project uses another tracker): put the decision id and the answer in the title, and in the body the answer, what must change, how to check it, and a link to the decision file. Then add follow_up: <ticket URL> to the decision. Tell me the ticket.", "- If I want an option that is not in the list, say so: the question needs a new option first, so change the question in the file, then record the answer.", "", `After the last question, run \`${cli} validate\` and fix every error. Then open a pull request with the answers, the follow-up tickets, and a proof bundle (\`${cli} proof module:map-files\`).`);
   return lines.join("\n");
 }
-function contradictions(map3) {
-  const log = reduceMapDecisions(map3);
-  return map3.decisions.flatMap(({ file, data: open }) => {
+function contradictions(map2) {
+  const log = reduceMapDecisions(map2);
+  return map2.decisions.flatMap(({ file, data: open }) => {
     if (open.answer || log.supersededBy.has(open.uid))
       return [];
     const chain = decisionChain(log, open.uid);
     const answered = chain.at(-1) === open ? chain.filter((d) => d.answer).pop() : void 0;
     if (!answered)
       return [];
-    return [{ open, answered, file, decider: personName(map3, assigneeFor(map3, open)) }];
+    return [{ open, answered, file, decider: personName(map2, assigneeFor(map2, open)) }];
   });
 }
-function contradictionErrors(map3) {
-  return contradictions(map3).map((c) => `${c.file} [supersedes]: ${c.open.id} is an open question that replaces ${c.answered.id}, an answered decision (the change contradicts it). To accept the change, ${c.decider} answers ${c.open.id}. Otherwise the change is rejected: remove ${c.open.id} and the code that goes against ${c.answered.id}.`);
+function contradictionErrors(map2) {
+  return contradictions(map2).map((c) => `${c.file} [supersedes]: ${c.open.id} is an open question that replaces ${c.answered.id}, an answered decision (the change contradicts it). To accept the change, ${c.decider} answers ${c.open.id}. Otherwise the change is rejected: remove ${c.open.id} and the code that goes against ${c.answered.id}.`);
 }
-function contradictionLine(map3) {
-  const list = contradictions(map3);
+function contradictionLine(map2) {
+  const list = contradictions(map2);
   if (list.length === 0)
     return "**Contradicted decisions:** none";
   return `**Contradicted decisions:** ${list.map((c) => `${c.open.id} replaces ${c.answered.id} (${c.answered.title}) and is open. ${c.decider} accepts it (answers ${c.open.id}) or rejects the change.`).join(" ")} \`map validate\` fails until then.`;
 }
-function openProposals(map3) {
-  const log = reduceMapDecisions(map3);
-  return map3.decisions.filter(({ data: d }) => d.proposed && !d.answer && !log.supersededBy.has(d.uid)).map(({ file, data: d }) => ({ file, decision: d, decider: personName(map3, assigneeFor(map3, d)) }));
+function openProposals(map2) {
+  const log = reduceMapDecisions(map2);
+  return map2.decisions.filter(({ data: d }) => d.proposed && !d.answer && !log.supersededBy.has(d.uid)).map(({ file, data: d }) => ({ file, decision: d, decider: personName(map2, assigneeFor(map2, d)) }));
 }
-function gateLines(map3) {
-  const broken = map3.errors.filter((e) => e.fatal).map((e) => `${e.file}: does not load (${e.error.split("\n")[0]}). The gate cannot check a map that does not load. Fix it, then run \`map validate\`.`);
-  return [...broken, ...openProposals(map3).map(({ file, decision: d, decider }) => `${file}: ${d.id} ${d.title} is a proposal by ${personName(map3, d.proposed.by)} with no answer. ${decider} answers it: the proposed option, or another one. To refuse the proposed option, add it to refused with the reason and answer with another option; the agent then changes the code to match the answer.`)];
+function gateLines(map2) {
+  const broken = map2.errors.filter((e) => e.fatal).map((e) => `${e.file}: does not load (${e.error.split("\n")[0]}). The gate cannot check a map that does not load. Fix it, then run \`map validate\`.`);
+  return [...broken, ...openProposals(map2).map(({ file, decision: d, decider }) => `${file}: ${d.id} ${d.title} is a proposal by ${personName(map2, d.proposed.by)} with no answer. ${decider} answers it: the proposed option, or another one. To refuse the proposed option, add it to refused with the reason and answer with another option; the agent then changes the code to match the answer.`)];
 }
 
 // ../packages/core/dist/doctor.js
-function toolReadiness(map3, envIsSet, commandExists2) {
-  return (map3.tools.tools ?? []).map((tool) => {
+function toolReadiness(map2, envIsSet, commandExists2) {
+  return (map2.tools.tools ?? []).map((tool) => {
     const missingEnv = (tool.env ?? []).filter((n) => !envIsSet(n));
     const missingCommands = (tool.requires ?? []).filter((c) => !commandExists2(c));
     return { tool, missingEnv, missingCommands, ready: tool.status === "granted" && !missingEnv.length && !missingCommands.length };
@@ -5557,14 +5557,14 @@ var DATE = /^\d{4}-\d{2}-\d{2}$/;
 var UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 var isDate = (v) => typeof v === "string" && DATE.test(v) && !Number.isNaN(Date.parse(v));
 var isText = (v) => typeof v === "string" && v.trim() !== "";
-function validate(map3, options = {}) {
+function validate(map2, options = {}) {
   const errors = [];
   const warnings = [];
   const err = (file, field, msg) => errors.push(`${file} [${field}]: ${msg}`);
   const warn = (file, field, msg) => warnings.push(`${file} [${field}]: ${msg}`);
   const files = options.files;
-  errors.push(...map3.errors.map((e) => `${e.file}: ${e.error}`));
-  const config = map3.config;
+  errors.push(...map2.errors.map((e) => `${e.file}: ${e.error}`));
+  const config = map2.config;
   if (config.schema_version === 3) {
     err("appmap.yaml", "schema_version", 'this is a schema v3 map. Migrate it to v5: see "Migrating from v3" in docs/SCHEMA.md');
     return { errors, warnings, unmapped: [] };
@@ -5675,13 +5675,13 @@ function validate(map3, options = {}) {
     }
     return ids;
   };
-  const surfaceIds = collectIds(map3.surfaces);
-  const featureIds = collectIds(map3.features);
-  const moduleIds = collectIds(map3.modules);
-  collectIds(map3.sources ?? []);
-  collectIds(map3.zones ?? []);
-  const sourceKinds = new Map((map3.sources ?? []).map((x) => [x.data.id, x.data.kind]));
-  const flowIds = collectIds(map3.flows);
+  const surfaceIds = collectIds(map2.surfaces);
+  const featureIds = collectIds(map2.features);
+  const moduleIds = collectIds(map2.modules);
+  collectIds(map2.sources ?? []);
+  collectIds(map2.zones ?? []);
+  const sourceKinds = new Map((map2.sources ?? []).map((x) => [x.data.id, x.data.kind]));
+  const flowIds = collectIds(map2.flows);
   const subjectError = (subject) => {
     const m = typeof subject === "string" ? subject.match(/^(surface|feature|module):(.+)$/) : null;
     if (!m)
@@ -5699,7 +5699,7 @@ function validate(map3, options = {}) {
       return flowIds.has(m[2]) ? null : `unknown flow "${m[2]}"`;
     return audienceIds.has(m[2]) ? null : `unknown role "${m[2]}" (a role is an audience id from audiences in appmap.yaml)`;
   };
-  for (const { file, data: s } of map3.surfaces) {
+  for (const { file, data: s } of map2.surfaces) {
     checkFields("surfaces", file, s);
     if (!isText(s.title))
       err(file, "title", "missing required field");
@@ -5714,7 +5714,7 @@ function validate(map3, options = {}) {
     checkSte(file, "what", s.what);
     checkSte(file, "reach", s.reach);
   }
-  for (const { file, data: f } of map3.features) {
+  for (const { file, data: f } of map2.features) {
     checkFields("features", file, f);
     if (!isText(f.surface))
       err(file, "surface", "missing required field");
@@ -5746,7 +5746,7 @@ function validate(map3, options = {}) {
     checkSte(file, "what", f.what);
     checkSte(file, "reach", f.reach);
   }
-  for (const { file, data: z } of map3.modules) {
+  for (const { file, data: z } of map2.modules) {
     checkFields("modules", file, z);
     if (!isText(z.title))
       err(file, "title", "missing required field");
@@ -5788,7 +5788,7 @@ function validate(map3, options = {}) {
     }
     checkOwners(file, z.owners);
   }
-  for (const { file, data: z } of map3.zones ?? []) {
+  for (const { file, data: z } of map2.zones ?? []) {
     checkFields("zones", file, z);
     if (!isText(z.title))
       err(file, "title", "missing required field");
@@ -5798,7 +5798,7 @@ function validate(map3, options = {}) {
       err(file, "surface", `unknown surface "${z.surface}"`);
     checkSte(file, "what", z.what);
   }
-  for (const { file, data: src } of map3.sources ?? []) {
+  for (const { file, data: src } of map2.sources ?? []) {
     checkFields("sources", file, src);
     if (!isText(src.title))
       err(file, "title", "missing required field");
@@ -5806,11 +5806,11 @@ function validate(map3, options = {}) {
       err(file, "kind", `expected one of: ${SOURCE_KINDS.join(", ")}`);
     if (src.owner !== void 0 && src.owner !== "ours" && src.owner !== "third-party")
       err(file, "owner", "expected ours or third-party");
-    if (src.requirement !== void 0 && !(map3.requirements ?? []).some((r) => r?.id === src.requirement))
+    if (src.requirement !== void 0 && !(map2.requirements ?? []).some((r) => r?.id === src.requirement))
       err(file, "requirement", `unknown requirement "${String(src.requirement)}"`);
     checkSte(file, "what", src.what);
   }
-  const appNodes = map3.nodes ?? [];
+  const appNodes = map2.nodes ?? [];
   const nodeKinds = /* @__PURE__ */ new Map();
   for (const { file, data: n } of appNodes) {
     if (!isText(n.id))
@@ -5825,7 +5825,7 @@ function validate(map3, options = {}) {
     }
   }
   collectIds(appNodes);
-  const zonesById = new Map((map3.zones ?? []).map((z) => [z.data.id, z.data]));
+  const zonesById = new Map((map2.zones ?? []).map((z) => [z.data.id, z.data]));
   const checkArcs = (file, field, from, arcs) => {
     if (arcs === void 0)
       return;
@@ -5977,8 +5977,8 @@ function validate(map3, options = {}) {
     else if (n.door?.main !== true)
       err("appmap.yaml", "start", `"${config.start}" has no main door: the map opens at a main door`);
   }
-  const featuresById = new Map(map3.features.map((f) => [f.data.id, f.data]));
-  for (const { file, data: flow } of map3.flows) {
+  const featuresById = new Map(map2.features.map((f) => [f.data.id, f.data]));
+  for (const { file, data: flow } of map2.flows) {
     checkFields("flows", file, flow);
     if (!isText(flow.title))
       err(file, "title", "missing required field");
@@ -6032,20 +6032,20 @@ function validate(map3, options = {}) {
     checkSte(file, "what", flow.what);
     checkSte(file, "reach", flow.reach);
   }
-  const flows = flowsOf(map3);
+  const flows = flowsOf(map2);
   if (flows.length) {
-    const inFlow = new Set(flows.flatMap((flow) => flowFeatures(map3, flow).map((s) => s.feature.id)));
-    const files2 = new Map(map3.features.map((f) => [f.data.id, f.file]));
-    for (const f of presentFeatures(map3)) {
+    const inFlow = new Set(flows.flatMap((flow) => flowFeatures(map2, flow).map((s) => s.feature.id)));
+    const files2 = new Map(map2.features.map((f) => [f.data.id, f.file]));
+    for (const f of presentFeatures(map2)) {
       if (f.internal !== true && !inFlow.has(f.id))
         err(files2.get(f.id), "internal", "the feature is in no flow: make a node of it a step of a flow, or set `internal: true`");
     }
   }
-  const control = map3.control;
+  const control = map2.control;
   const globalOwner = control.stakeholder ?? control.developer;
   const decisionsByUid = /* @__PURE__ */ new Map();
   const displayIds = /* @__PURE__ */ new Map();
-  for (const { file, data: d } of map3.decisions) {
+  for (const { file, data: d } of map2.decisions) {
     if (!isText(d.uid) || !UUID.test(d.uid))
       err(file, "uid", "missing, or not a UUID");
     else if (decisionsByUid.has(d.uid))
@@ -6067,7 +6067,7 @@ function validate(map3, options = {}) {
       err(file, field, `"${String(value)}" is not an answer to this question (expected one of: ${options2.map((o) => o.value).join(", ")})`);
     }
   };
-  for (const { file, data: d } of map3.decisions) {
+  for (const { file, data: d } of map2.decisions) {
     checkFields("decisions", file, d);
     if (!isText(d.title))
       err(file, "title", "missing required field");
@@ -6215,7 +6215,7 @@ function validate(map3, options = {}) {
       seen.add(id);
     }
   }
-  errors.push(...contradictionErrors(map3));
+  errors.push(...contradictionErrors(map2));
   if (!control.developer && !control.critical?.length && !control.always_ask?.length) {
     warnings.push("control.yaml: no control recorded yet. Run the first round of control (onboarding step 4)");
   } else {
@@ -6224,7 +6224,7 @@ function validate(map3, options = {}) {
   }
   const ownersOf = (subject) => {
     const [kind, id] = subject.split(":", 2);
-    const items = kind === "surface" ? map3.surfaces : kind === "feature" ? map3.features : map3.modules;
+    const items = kind === "surface" ? map2.surfaces : kind === "feature" ? map2.features : map2.modules;
     return items.find((i) => i.data.id === id)?.data.owners;
   };
   const marked = /* @__PURE__ */ new Set();
@@ -6240,7 +6240,7 @@ function validate(map3, options = {}) {
       const owners2 = ownersOf(m.subject);
       if (!Array.isArray(owners2) || owners2.length === 0)
         warn("control.yaml", field, `"${m.subject}" is critical but has no owner yet`);
-      if (isGap(map3, m.subject))
+      if (isGap(map2, m.subject))
         warn("control.yaml", field, `"${m.subject}" is critical but has no e2e tests (list them in the tests of a feature, or of a flow it is a step of)`);
     }
     if (!DECIDERS.includes(m?.decides))
@@ -6272,7 +6272,7 @@ function validate(map3, options = {}) {
     checkSte("control.yaml", `${field}.text`, a?.text);
   }
   const toolIds = /* @__PURE__ */ new Set();
-  for (const [i, t] of (map3.tools.tools ?? []).entries()) {
+  for (const [i, t] of (map2.tools.tools ?? []).entries()) {
     const field = `tools[${i}]`;
     if (!isText(t?.id))
       err("tools.yaml", field, "missing id");
@@ -6308,7 +6308,7 @@ function validate(map3, options = {}) {
     if (t?.granted_at !== void 0 && !isDate(t.granted_at))
       err("tools.yaml", `${field}.granted_at`, "not a YYYY-MM-DD date");
   }
-  const proof2 = map3.tools.proof;
+  const proof2 = map2.tools.proof;
   if (proof2?.tests !== void 0 && !(isText(proof2.tests) || Array.isArray(proof2.tests) && proof2.tests.every(isText))) {
     err("tools.yaml", "proof.tests", "expected a command, or a list of commands");
   }
@@ -6318,7 +6318,7 @@ function validate(map3, options = {}) {
   }
   const reqIds = /* @__PURE__ */ new Set();
   const REQ_FIELDS = ["id", "kind", "name", "description", "required", "get", "check", "owner", "tool", "environments", "secret", "engine", "version", "install"];
-  for (const [i, r] of (map3.requirements ?? []).entries()) {
+  for (const [i, r] of (map2.requirements ?? []).entries()) {
     const f = "requirements.yaml", field = `requirements[${i}]`;
     if (!r || typeof r !== "object") {
       err(f, field, "expected a requirement");
@@ -6372,21 +6372,21 @@ function validate(map3, options = {}) {
     }
     checkSte(f, `${field}.description`, r.description);
   }
-  for (const { file, data } of map3.raw) {
+  for (const { file, data } of map2.raw) {
     for (const c of findCredentials(data)) {
       err(file, c.path || "value", `looks like ${c.kind}. Record environment variable names only, never values`);
     }
   }
-  return { errors, warnings, unmapped: files ? unmappedFiles(map3, files) : [] };
+  return { errors, warnings, unmapped: files ? unmappedFiles(map2, files) : [] };
 }
 
 // ../packages/core/dist/packer.js
-function proofPlan(map3) {
-  const cfg = map3.tools.proof ?? {};
+function proofPlan(map2) {
+  const cfg = map2.tools.proof ?? {};
   const tool = (id, what) => {
     if (!id)
       return { missing: `no ${what} tool in the catalog` };
-    const t = map3.tools.tools?.find((t2) => t2.id === id);
+    const t = map2.tools.tools?.find((t2) => t2.id === id);
     if (!t)
       return { missing: `${what} tool "${id}" is not in the catalog` };
     if (t.status !== "granted")
@@ -6401,142 +6401,142 @@ function proofPlan(map3) {
     screenshots: tool(cfg.screenshots, "screenshot")
   };
 }
-function decisionsFor(map3, subjects) {
-  return reduceMapDecisions(map3).current.filter((d) => d.scope === "global" || subjects.has(d.scope));
+function decisionsFor(map2, subjects) {
+  return reduceMapDecisions(map2).current.filter((d) => d.scope === "global" || subjects.has(d.scope));
 }
-var people = (map3, ids) => (ids ?? []).map((id) => person(map3, id) ?? { id, name: id });
-function base(map3, subject, related) {
+var people = (map2, ids) => (ids ?? []).map((id) => person(map2, id) ?? { id, name: id });
+function base(map2, subject, related) {
   return {
-    schema_version: map3.config.schema_version,
-    control: controlFor(map3, subject),
-    alwaysAsk: alwaysAsk(map3),
-    tools: map3.tools.tools ?? [],
-    proof: proofPlan(map3),
-    decisions: decisionsFor(map3, related),
-    coverage: coverageFor(map3, subject)
+    schema_version: map2.config.schema_version,
+    control: controlFor(map2, subject),
+    alwaysAsk: alwaysAsk(map2),
+    tools: map2.tools.tools ?? [],
+    proof: proofPlan(map2),
+    decisions: decisionsFor(map2, related),
+    coverage: coverageFor(map2, subject)
   };
 }
-function resolveSubject(map3, input) {
-  const has = (kind2, id) => (kind2 === "feature" ? map3.features : kind2 === "surface" ? map3.surfaces : kind2 === "module" ? map3.modules : kind2 === "flow" ? map3.flows : []).some((i2) => i2.data.id === id);
+function resolveSubject(map2, input) {
+  const has = (kind2, id) => (kind2 === "feature" ? map2.features : kind2 === "surface" ? map2.surfaces : kind2 === "module" ? map2.modules : kind2 === "flow" ? map2.flows : []).some((i2) => i2.data.id === id);
   const i = input.indexOf(":");
   if (i !== -1)
     return has(input.slice(0, i), input.slice(i + 1)) ? input : null;
   const kind = ["feature", "surface", "module", "flow"].find((k) => has(k, input));
   return kind ? `${kind}:${input}` : null;
 }
-function pack(map3, target) {
-  const fatal = map3.errors.filter((e) => e.fatal);
+function pack(map2, target) {
+  const fatal = map2.errors.filter((e) => e.fatal);
   if (fatal.length > 0)
     throw new Error(`Failed to load the map: ${fatal.map((e) => `${e.file}: ${e.error}`).join(", ")}`);
-  if (map3.config.schema_version !== SCHEMA_VERSION) {
-    throw new Error(`Unsupported schema version ${map3.config.schema_version}. Expected ${SCHEMA_VERSION}.`);
+  if (map2.config.schema_version !== SCHEMA_VERSION) {
+    throw new Error(`Unsupported schema version ${map2.config.schema_version}. Expected ${SCHEMA_VERSION}.`);
   }
-  const subject = resolveSubject(map3, target);
+  const subject = resolveSubject(map2, target);
   if (!subject)
     throw new Error(`Not found: ${target}. Run \`map pack\` with no target to list parts and modules.`);
   const [kind, id] = subject.split(":", 2);
   if (kind === "feature") {
-    const feature = map3.features.find((f) => f.data.id === id).data;
-    const flows = featureFlows(map3, id);
+    const feature = map2.features.find((f) => f.data.id === id).data;
+    const flows = featureFlows(map2, id);
     return {
       type: "feature",
-      ...base(map3, subject, featureScopes(map3, feature)),
+      ...base(map2, subject, featureScopes(map2, feature)),
       feature,
-      surface: map3.surfaces.find((s) => s.data.id === feature.surface)?.data,
-      modules: map3.modules.map((z) => z.data).filter((z) => feature.modules?.includes(z.id)),
+      surface: map2.surfaces.find((s) => s.data.id === feature.surface)?.data,
+      modules: map2.modules.map((z) => z.data).filter((z) => feature.modules?.includes(z.id)),
       flows,
-      owners: people(map3, feature.owners)
+      owners: people(map2, feature.owners)
     };
   }
   if (kind === "flow") {
-    const flow = map3.flows.find((f) => f.data.id === id).data;
-    const steps = flowFeatures(map3, flow).map((s) => ({ ...s, critical: controlFor(map3, `feature:${s.feature.id}`).critical }));
+    const flow = map2.flows.find((f) => f.data.id === id).data;
+    const steps = flowFeatures(map2, flow).map((s) => ({ ...s, critical: controlFor(map2, `feature:${s.feature.id}`).critical }));
     const related2 = /* @__PURE__ */ new Set([subject, ...steps.map((s) => `feature:${s.feature.id}`)]);
-    return { type: "flow", ...base(map3, subject, related2), flow, steps, nodes: flowNodes(map3, flow), owners: people(map3, flow.owners) };
+    return { type: "flow", ...base(map2, subject, related2), flow, steps, nodes: flowNodes(map2, flow), owners: people(map2, flow.owners) };
   }
   if (kind === "surface") {
-    const surface = map3.surfaces.find((s) => s.data.id === id).data;
-    const features2 = map3.features.map((f) => f.data).filter((f) => f.surface === id && !f.deprecated);
+    const surface = map2.surfaces.find((s) => s.data.id === id).data;
+    const features2 = map2.features.map((f) => f.data).filter((f) => f.surface === id && !f.deprecated);
     const related2 = /* @__PURE__ */ new Set([subject, ...features2.map((f) => `feature:${f.id}`)]);
-    return { type: "surface", ...base(map3, subject, related2), surface, features: features2, owners: people(map3, surface.owners) };
+    return { type: "surface", ...base(map2, subject, related2), surface, features: features2, owners: people(map2, surface.owners) };
   }
-  const module = map3.modules.find((z) => z.data.id === id).data;
-  const features = map3.features.map((f) => f.data).filter((f) => f.modules?.includes(id) && !f.deprecated);
+  const module = map2.modules.find((z) => z.data.id === id).data;
+  const features = map2.features.map((f) => f.data).filter((f) => f.modules?.includes(id) && !f.deprecated);
   const related = /* @__PURE__ */ new Set([subject, ...features.map((f) => `feature:${f.id}`)]);
-  return { type: "module", ...base(map3, subject, related), module, features, owners: people(map3, module.owners) };
+  return { type: "module", ...base(map2, subject, related), module, features, owners: people(map2, module.owners) };
 }
-function index(map3) {
-  const critical = (subject) => controlFor(map3, subject).critical;
-  const features = map3.features.map((f) => f.data).filter((f) => !f.deprecated);
-  const shown = presentFeatures(map3);
+function index(map2) {
+  const critical = (subject) => controlFor(map2, subject).critical;
+  const features = map2.features.map((f) => f.data).filter((f) => !f.deprecated);
+  const shown = presentFeatures(map2);
   return {
     type: "index",
-    schema_version: map3.config.schema_version,
-    name: map3.config.name,
-    description: map3.config.description,
-    surfaces: map3.surfaces.map((s) => s.data).filter((s) => !s.deprecated).map((surface) => ({
+    schema_version: map2.config.schema_version,
+    name: map2.config.name,
+    description: map2.config.description,
+    surfaces: map2.surfaces.map((s) => s.data).filter((s) => !s.deprecated).map((surface) => ({
       surface,
       critical: critical(`surface:${surface.id}`),
       features: features.filter((f) => f.surface === surface.id).map((feature) => {
-        const marks = controlFor(map3, `feature:${feature.id}`).marks;
+        const marks = controlFor(map2, `feature:${feature.id}`).marks;
         const viaModules = marks.length && marks.every((m) => m.subject.startsWith("module:")) ? marks.map((m) => m.subject.slice("module:".length)) : [];
         return { feature, critical: marks.length > 0, viaModules };
       })
     })),
-    modules: map3.modules.map((z) => ({ module: z.data, critical: critical(`module:${z.data.id}`) })),
-    flows: flowsOf(map3).map((flow) => {
-      const nodes = flowNodes(map3, flow);
-      return { flow, critical: critical(`flow:${flow.id}`), steps: nodes.length ? nodes.map((s) => s.node) : flowFeatures(map3, flow).map((s) => s.feature.id) };
+    modules: map2.modules.map((z) => ({ module: z.data, critical: critical(`module:${z.data.id}`) })),
+    flows: flowsOf(map2).map((flow) => {
+      const nodes = flowNodes(map2, flow);
+      return { flow, critical: critical(`flow:${flow.id}`), steps: nodes.length ? nodes.map((s) => s.node) : flowFeatures(map2, flow).map((s) => s.feature.id) };
     }),
-    alwaysAsk: alwaysAsk(map3),
-    missingTools: (map3.tools.tools ?? []).filter((t) => t.status !== "granted"),
-    decisionCount: reduceMapDecisions(map3).current.length,
-    coverage: { features: shown.length, covered: shown.filter((f) => coverageFor(map3, `feature:${f.id}`).covered).length, gaps: coverageGaps(map3) }
+    alwaysAsk: alwaysAsk(map2),
+    missingTools: (map2.tools.tools ?? []).filter((t) => t.status !== "granted"),
+    decisionCount: reduceMapDecisions(map2).current.length,
+    coverage: { features: shown.length, covered: shown.filter((f) => coverageFor(map2, `feature:${f.id}`).covered).length, gaps: coverageGaps(map2) }
   };
 }
 
 // ../packages/core/dist/formatters.js
 var owners = (people2) => people2.length ? people2.map((p) => p.role ? `${p.name}, ${p.role}` : p.name).join("; ") : "no owner yet";
-function controlLine(map3, control) {
+function controlLine(map2, control) {
   if (control.decides === "off-limits")
     return "Off limits. Refuse: agents do not change this area.";
   if (control.decides === "stakeholder") {
-    return `Critical. ${deciderLabel(map3, "stakeholder")} decides. Do not stop: record each call that you make here as a proposal for them. On an important ticket, stop and ask the developer.`;
+    return `Critical. ${deciderLabel(map2, "stakeholder")} decides. Do not stop: record each call that you make here as a proposal for them. On an important ticket, stop and ask the developer.`;
   }
-  const who = deciderLabel(map3, "developer");
+  const who = deciderLabel(map2, "developer");
   const Who = who.charAt(0).toUpperCase() + who.slice(1);
   return control.critical ? `Critical. ${Who} decides and approves from the proof.` : `Not critical. ${Who} approves from the proof.`;
 }
-function controlSection(map3, control) {
-  const lines = ["## Control", controlLine(map3, control)];
+function controlSection(map2, control) {
+  const lines = ["## Control", controlLine(map2, control)];
   for (const m of control.marks)
-    lines.push(`- ${m.subject}: ${m.decides}, marked ${attribution(map3, m)}`);
+    lines.push(`- ${m.subject}: ${m.decides}, marked ${attribution(map2, m)}`);
   return lines;
 }
-function alwaysAskSection(map3, items) {
+function alwaysAskSection(map2, items) {
   return [
     "## Always ask",
     "A change that does any of these is a critical call. Record it as a proposal (on an important ticket, stop and ask the developer):",
-    ...items.map((a) => `- ${a.text}${a.default ? " (default)" : ` (added ${attribution(map3, a)})`}`)
+    ...items.map((a) => `- ${a.text}${a.default ? " (default)" : ` (added ${attribution(map2, a)})`}`)
   ];
 }
 var toolLine = (t) => `- [${t.status}] ${t.name} (${t.kind}, ${t.mode}, ${t.who === "agents" ? "agents may use" : "developer only"}): ${t.reaches}.` + (t.status === "granted" && t.who === "agents" ? ` How: ${t.how}` : "");
 var step = (s) => "how" in s ? s.how : `none. Say so in the proof: ${s.missing}`;
-function decisionLine(map3, d) {
+function decisionLine(map2, d) {
   const head = `${d.id} ${d.title}`;
-  const refusals = (d.refused ?? []).map((r) => ` Refused: ${answerLabel(d, r.value)} (${personName(map3, r.by)}: ${r.why}). Do not propose it again.`).join("");
+  const refusals = (d.refused ?? []).map((r) => ` Refused: ${answerLabel(d, r.value)} (${personName(map2, r.by)}: ${r.why}). Do not propose it again.`).join("");
   if (!d.answer) {
-    const who = personName(map3, assigneeFor(map3, d));
+    const who = personName(map2, assigneeFor(map2, d));
     const label = d.proposed ? answerLabel(d, d.proposed.value) : "";
-    const proposal = d.proposed ? ` Proposed by ${personName(map3, d.proposed.by)}: ${label}${/[.!?]$/.test(label) ? "" : "."}` : "";
+    const proposal = d.proposed ? ` Proposed by ${personName(map2, d.proposed.by)}: ${label}${/[.!?]$/.test(label) ? "" : "."}` : "";
     return `${head}: OPEN, waiting for ${who}. ${d.question.instructions}${proposal} Not a rule yet: ask the developer before you rely on it.${refusals}`;
   }
   const a = d.answer;
   const why = a.why ? ` Why: ${a.why}` : "";
   const followUp = d.follow_up ? ` Code change: ${d.follow_up}. While that ticket is open, the code may not follow this answer yet.` : "";
-  return `${head}: ${answerLabel(d, a.value)}${why} (${a.by === "jev" ? "Jev" : personName(map3, a.by)}, ${a.at})${followUp}${refusals}`;
+  return `${head}: ${answerLabel(d, a.value)}${why} (${a.by === "jev" ? "Jev" : personName(map2, a.by)}, ${a.at})${followUp}${refusals}`;
 }
-function formatPack(map3, pack3) {
+function formatPack(map2, pack3) {
   const lines = [];
   if (pack3.type === "feature") {
     const f = pack3.feature;
@@ -6546,8 +6546,8 @@ function formatPack(map3, pack3) {
     lines.push(`Reach: ${f.reach ?? "not recorded"}`);
     lines.push(`Entry: ${(f.entry ?? []).join(", ") || "not recorded"}`);
     lines.push(`Modules: ${pack3.modules.map((z) => `${z.id} (${z.paths.join(", ")})`).join("; ") || "none"}`);
-    const apps = labelsFor(map3, f, "appears_in");
-    const audiences = labelsFor(map3, f, "audiences");
+    const apps = labelsFor(map2, f, "appears_in");
+    const audiences = labelsFor(map2, f, "audiences");
     if (apps.length)
       lines.push(`Appears in: ${apps.map((l) => l.title).join(", ")}`);
     if (audiences.length)
@@ -6588,20 +6588,20 @@ function formatPack(map3, pack3) {
   }
   lines.push(`Owners: ${owners(pack3.owners)}`);
   lines.push(`E2E tests: ${coverageLine(pack3.coverage, pack3.type)}`);
-  lines.push("", ...controlSection(map3, pack3.control));
-  lines.push("", ...alwaysAskSection(map3, pack3.alwaysAsk));
+  lines.push("", ...controlSection(map2, pack3.control));
+  lines.push("", ...alwaysAskSection(map2, pack3.alwaysAsk));
   lines.push("", "## Tools", "Use only granted tools that agents may use. Never print secret values.");
   lines.push(...pack3.tools.length ? pack3.tools.map(toolLine) : ["- no tools in the catalog"]);
   lines.push("", "## Proof", `- Tests: ${step(pack3.proof.tests)}`, `- Preview: ${step(pack3.proof.preview)}`, `- Screenshots: ${step(pack3.proof.screenshots)}`);
   const answered = pack3.decisions.filter((d) => d.answer);
   const open = pack3.decisions.filter((d) => !d.answer);
   lines.push("", "## Decisions");
-  lines.push(...answered.length ? answered.map((d) => `- ${decisionLine(map3, d)}`) : ["no decision recorded"]);
+  lines.push(...answered.length ? answered.map((d) => `- ${decisionLine(map2, d)}`) : ["no decision recorded"]);
   if (open.length)
-    lines.push("", "## Open questions", ...open.map((d) => `- ${decisionLine(map3, d)}`));
+    lines.push("", "## Open questions", ...open.map((d) => `- ${decisionLine(map2, d)}`));
   return lines.join("\n");
 }
-function formatIndex(map3, idx) {
+function formatIndex(map2, idx) {
   const mark = (critical) => critical ? " [critical]" : "";
   const lines = [`# ${idx.name}`];
   if (idx.description)
@@ -6624,7 +6624,7 @@ function formatIndex(map3, idx) {
       lines.push(`- ${flow.id}: ${flow.title}${mark(critical)}. Steps: ${steps.join(", ") || "none"}${tests}`);
     }
   }
-  lines.push("", ...alwaysAskSection(map3, idx.alwaysAsk));
+  lines.push("", ...alwaysAskSection(map2, idx.alwaysAsk));
   if (idx.missingTools.length)
     lines.push("", `Missing tools: ${idx.missingTools.map((t) => t.name).join(", ")}`);
   lines.push("", `Decisions recorded: ${idx.decisionCount}`);
@@ -6639,7 +6639,7 @@ var VERDICT_TEXT = {
   ask: `ASK. The stakeholder decides at least one of these areas. ${ASK_STEPS}`,
   go: "GO. The developer decides these areas and approves from the proof."
 };
-function formatCheck(map3, result) {
+function formatCheck(map2, result) {
   const lines = [VERDICT_TEXT[result.verdict], ""];
   for (const c of result.files) {
     const where = [
@@ -6649,15 +6649,15 @@ function formatCheck(map3, result) {
       ...c.flows.map((f) => `flow ${f.id}`),
       ...c.nodes.map((n) => `${n.kind} ${n.id}`)
     ];
-    const status = c.control.critical ? `critical, ${deciderLabel(map3, c.control.decides)}` : "not critical";
+    const status = c.control.critical ? `critical, ${deciderLabel(map2, c.control.decides)}` : "not critical";
     lines.push(`- ${c.file}: ${where.length ? `${where.join(", ")}. ${status}` : "not mapped yet"}`);
   }
-  lines.push("", ...alwaysAskSection(map3, result.alwaysAsk));
+  lines.push("", ...alwaysAskSection(map2, result.alwaysAsk));
   return lines.join("\n");
 }
-function formatDecisions(map3, current, chain) {
+function formatDecisions(map2, current, chain) {
   if (chain) {
-    return [`# History of ${chain[chain.length - 1].id}`, ...chain.map((d, i) => `${i + 1}. ${decisionLine(map3, d)}`)].join("\n");
+    return [`# History of ${chain[chain.length - 1].id}`, ...chain.map((d, i) => `${i + 1}. ${decisionLine(map2, d)}`)].join("\n");
   }
   if (current.length === 0)
     return "no decision recorded";
@@ -6666,8 +6666,8 @@ function formatDecisions(map3, current, chain) {
   const open = current.filter((d) => !d.answer);
   const lines = [`# Decisions (${answered.length} answered, ${open.length} open)`];
   if (open.length)
-    lines.push("", "## Open questions", ...open.map((d) => `- ${decisionLine(map3, d)}`));
-  lines.push("", "## Answered", ...answered.length ? answered.map((d) => `- ${decisionLine(map3, d)}`) : ["none"]);
+    lines.push("", "## Open questions", ...open.map((d) => `- ${decisionLine(map2, d)}`));
+  lines.push("", "## Answered", ...answered.length ? answered.map((d) => `- ${decisionLine(map2, d)}`) : ["none"]);
   return lines.join("\n");
 }
 
@@ -6744,30 +6744,30 @@ function usageTemplate() {
     USAGE_END
   ].join("\n");
 }
-function proofTemplate(map3, targets, commit) {
+function proofTemplate(map2, targets, commit) {
   const subjects = targets.map((t) => {
-    const s = resolveSubject(map3, t);
+    const s = resolveSubject(map2, t);
     if (!s)
       throw new Error(`Not found: ${t}. Run \`map pack\` with no target to list parts and modules.`);
     return s;
   });
-  const title = (subject) => `${subjectTitle(map3, subject)} (${subject})`;
+  const title = (subject) => `${subjectTitle(map2, subject)} (${subject})`;
   const modules = /* @__PURE__ */ new Set();
   for (const s of subjects) {
     const [kind, id] = s.split(":", 2);
     if (kind === "module")
       modules.add(id);
     if (kind === "feature")
-      for (const z of map3.features.find((f) => f.data.id === id)?.data.modules ?? [])
+      for (const z of map2.features.find((f) => f.data.id === id)?.data.modules ?? [])
         modules.add(z);
     if (kind === "flow")
-      for (const f of scopeFeatures(map3, s))
+      for (const f of scopeFeatures(map2, s))
         for (const z of f.modules ?? [])
           modules.add(z);
   }
-  const control = strictest(subjects.flatMap((s) => controlFor(map3, s).marks));
-  const critical = control.decides === "stakeholder" ? `yes. ${deciderLabel(map3, "stakeholder")} decides. The developer gets the stakeholder's call before approval.` : control.decides === "off-limits" ? "yes, off limits. Agents must not make this change." : `${control.critical ? "yes" : "no"}. ${deciderLabel(map3, "developer")} approves from this proof.`;
-  const plan = proofPlan(map3);
+  const control = strictest(subjects.flatMap((s) => controlFor(map2, s).marks));
+  const critical = control.decides === "stakeholder" ? `yes. ${deciderLabel(map2, "stakeholder")} decides. The developer gets the stakeholder's call before approval.` : control.decides === "off-limits" ? "yes, off limits. Agents must not make this change." : `${control.critical ? "yes" : "no"}. ${deciderLabel(map2, "developer")} approves from this proof.`;
+  const plan = proofPlan(map2);
   const fill = (s, prompt) => "how" in s ? prompt : `none: ${s.missing}`;
   const partsLine = subjects.length ? subjects.map(title).join(", ") : "none: a change to the map or the repo setup only";
   return [
@@ -6785,7 +6785,7 @@ function proofTemplate(map3, targets, commit) {
     `**Tests:** ${fill(plan.tests, `<which tests ran, and passed or failed> (\`${"how" in plan.tests ? plan.tests.how : ""}\`)`)}`,
     `**Preview:** ${fill(plan.preview, "<link to the change running>")}`,
     `**Screenshots:** ${fill(plan.screenshots, '<before and after, attached below; or "none: no visible change">')}`,
-    contradictionLine(map3),
+    contradictionLine(map2),
     '**Not verified:** <anything you could not check, or "nothing">',
     "",
     `Proof for commit ${commit ?? "<sha>"}. Approve with \`gh pr review --approve --body "Approved from proof at <sha>"\`.`,
@@ -6925,17 +6925,17 @@ function listFiles(root) {
 }
 async function validate2(cwd) {
   if (!findMapDir(cwd)) return { errors: [NOT_FOUND], warnings: [], unmapped: [] };
-  const { map: map3, root } = await load2(cwd);
-  return validate(map3, { files: listFiles(root) });
+  const { map: map2, root } = await load2(cwd);
+  return validate(map2, { files: listFiles(root) });
 }
 async function pack2(cwd, target) {
-  const { map: map3 } = await load2(cwd);
-  return { map: map3, result: target ? pack(map3, target) : index(map3) };
+  const { map: map2 } = await load2(cwd);
+  return { map: map2, result: target ? pack(map2, target) : index(map2) };
 }
 async function check(cwd, files) {
-  const { map: map3, root } = await load2(cwd);
+  const { map: map2, root } = await load2(cwd);
   const rel = files.map((f) => relative(root, resolve(cwd, f)).split(sep).join("/"));
-  return { map: map3, result: checkFiles(map3, rel) };
+  return { map: map2, result: checkFiles(map2, rel) };
 }
 var MAP_HOOK = /(map\.mjs"?|github:atralice\/appmap|(^|\s)map)\s+hook(\s|$)/;
 function repoHasHook(root) {
@@ -6959,8 +6959,8 @@ async function hookDecision(input, options = {}) {
   if (options.fromPlugin && repoHasHook(root)) return null;
   const rel = relative(root, file).split(sep).join("/");
   if (rel.startsWith("../")) return null;
-  const map3 = await loadMap(new NodeFSAdapter(), mapDir);
-  const fatal = map3.errors.filter((e) => e.fatal);
+  const map2 = await loadMap(new NodeFSAdapter(), mapDir);
+  const fatal = map2.errors.filter((e) => e.fatal);
   if (fatal.length > 0) {
     const more = fatal.length > 1 ? `, +${fatal.length - 1} more` : "";
     const errors = `${fatal[0].file}: ${fatal[0].error.split("\n")[0]}${more}`;
@@ -6970,14 +6970,14 @@ async function hookDecision(input, options = {}) {
       hookSpecificOutput: { hookEventName: "PreToolUse", additionalContext: `${warning} Do not rely on AppMap control until the map loads.` }
     };
   }
-  const { verdict, files } = checkFiles(map3, [rel]);
+  const { verdict, files } = checkFiles(map2, [rel]);
   if (verdict === "go") return null;
   const areas = files[0].control.marks.map((m) => m.subject).join(", ");
   if (verdict === "refuse") {
     const reason = `AppMap: ${rel} is in an off-limits area (${areas}). Agents do not change it. Tell the developer.`;
     return { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: reason } };
   }
-  const area = `${rel} is in a critical area (${areas}). ${deciderLabel(map3, "stakeholder")} decides it.`;
+  const area = `${rel} is in a critical area (${areas}). ${deciderLabel(map2, "stakeholder")} decides it.`;
   return {
     systemMessage: `AppMap: ${area} The agent continues and records its calls there as proposals.`,
     hookSpecificOutput: { hookEventName: "PreToolUse", additionalContext: `AppMap ASK: ${area} ${ASK_STEPS}` }
@@ -6991,8 +6991,8 @@ function headCommit(root) {
   }
 }
 async function proof(cwd, targets, commit) {
-  const { map: map3, root } = await load2(cwd);
-  return proofTemplate(map3, targets, commit ?? headCommit(root));
+  const { map: map2, root } = await load2(cwd);
+  return proofTemplate(map2, targets, commit ?? headCommit(root));
 }
 function agentsFile(root, file) {
   if (file) return resolve(root, file);
@@ -7007,12 +7007,12 @@ async function writeAgentsBlock(cwd, file, cli = DEFAULT_CLI) {
   return path;
 }
 async function decisions(cwd, id) {
-  const { map: map3 } = await load2(cwd);
-  const log = reduceMapDecisions(map3);
-  if (!id) return { map: map3, current: log.current };
+  const { map: map2 } = await load2(cwd);
+  const log = reduceMapDecisions(map2);
+  if (!id) return { map: map2, current: log.current };
   const found = findDecision(log, id);
   if (!found) throw new Error(`Not found: decision ${id}. Run \`map decisions\` to list them.`);
-  return { map: map3, current: log.current, chain: decisionChain(log, found.uid) };
+  return { map: map2, current: log.current, chain: decisionChain(log, found.uid) };
 }
 function commandExists(name) {
   try {
@@ -7023,17 +7023,17 @@ function commandExists(name) {
   }
 }
 async function doctor(cwd) {
-  const { map: map3 } = await load2(cwd);
-  return toolReadiness(map3, (name) => Boolean(process.env[name]), commandExists);
+  const { map: map2 } = await load2(cwd);
+  return toolReadiness(map2, (name) => Boolean(process.env[name]), commandExists);
 }
 async function decisionPrompt(cwd, forPerson) {
-  const { map: map3 } = await load2(cwd);
-  const open = reduceMapDecisions(map3).current.filter((d) => !d.answer && (!forPerson || assigneeFor(map3, d) === forPerson));
+  const { map: map2 } = await load2(cwd);
+  const open = reduceMapDecisions(map2).current.filter((d) => !d.answer && (!forPerson || assigneeFor(map2, d) === forPerson));
   if (open.length === 0) return forPerson ? `No open questions wait for ${forPerson}.` : "No open questions.";
-  const name = (id) => personName(map3, id);
+  const name = (id) => personName(map2, id);
   const briefs = open.sort((a, b) => compareDecisionIds(a.id, b.id)).map((d) => decisionBrief(d, name));
   const person2 = forPerson ? { id: forPerson, name: name(forPerson) } : { name: "the developer" };
-  return decisionSessionPrompt(map3.config.github ?? map3.config.name, briefs, person2, (/* @__PURE__ */ new Date()).toISOString().slice(0, 10));
+  return decisionSessionPrompt(map2.config.github ?? map2.config.name, briefs, person2, (/* @__PURE__ */ new Date()).toISOString().slice(0, 10));
 }
 
 // src/version.ts
@@ -7047,3092 +7047,24 @@ import { relative as relative2, resolve as resolve2, sep as sep2 } from "path";
 import { randomUUID } from "crypto";
 import { writeFileSync as writeFileSync2 } from "fs";
 import { join as join2 } from "path";
-
-// node_modules/js-yaml/dist/js-yaml.mjs
-function getDefaultExportFromCjs2(x) {
-  return x && x.__esModule && Object.prototype.hasOwnProperty.call(x, "default") ? x["default"] : x;
-}
-var jsYaml2 = {};
-var loader2 = {};
-var common2 = {};
-var hasRequiredCommon2;
-function requireCommon2() {
-  if (hasRequiredCommon2) return common2;
-  hasRequiredCommon2 = 1;
-  function isNothing(subject) {
-    return typeof subject === "undefined" || subject === null;
-  }
-  function isObject(subject) {
-    return typeof subject === "object" && subject !== null;
-  }
-  function toArray(sequence) {
-    if (Array.isArray(sequence)) return sequence;
-    else if (isNothing(sequence)) return [];
-    return [sequence];
-  }
-  function extend(target, source) {
-    if (source) {
-      const sourceKeys = Object.keys(source);
-      for (let index2 = 0, length = sourceKeys.length; index2 < length; index2 += 1) {
-        const key = sourceKeys[index2];
-        target[key] = source[key];
-      }
-    }
-    return target;
-  }
-  function repeat(string, count) {
-    let result = "";
-    for (let cycle = 0; cycle < count; cycle += 1) {
-      result += string;
-    }
-    return result;
-  }
-  function isNegativeZero(number) {
-    return number === 0 && Number.NEGATIVE_INFINITY === 1 / number;
-  }
-  common2.isNothing = isNothing;
-  common2.isObject = isObject;
-  common2.toArray = toArray;
-  common2.repeat = repeat;
-  common2.isNegativeZero = isNegativeZero;
-  common2.extend = extend;
-  return common2;
-}
-var exception2;
-var hasRequiredException2;
-function requireException2() {
-  if (hasRequiredException2) return exception2;
-  hasRequiredException2 = 1;
-  function formatError(exception22, compact) {
-    let where = "";
-    const message2 = exception22.reason || "(unknown reason)";
-    if (!exception22.mark) return message2;
-    if (exception22.mark.name) {
-      where += 'in "' + exception22.mark.name + '" ';
-    }
-    where += "(" + (exception22.mark.line + 1) + ":" + (exception22.mark.column + 1) + ")";
-    if (!compact && exception22.mark.snippet) {
-      where += "\n\n" + exception22.mark.snippet;
-    }
-    return message2 + " " + where;
-  }
-  function YAMLException22(reason, mark) {
-    Error.call(this);
-    this.name = "YAMLException";
-    this.reason = reason;
-    this.mark = mark;
-    this.message = formatError(this, false);
-    if (Error.captureStackTrace) {
-      Error.captureStackTrace(this, this.constructor);
-    } else {
-      this.stack = new Error().stack || "";
-    }
-  }
-  YAMLException22.prototype = Object.create(Error.prototype);
-  YAMLException22.prototype.constructor = YAMLException22;
-  YAMLException22.prototype.toString = function toString(compact) {
-    return this.name + ": " + formatError(this, compact);
-  };
-  exception2 = YAMLException22;
-  return exception2;
-}
-var snippet2;
-var hasRequiredSnippet2;
-function requireSnippet2() {
-  if (hasRequiredSnippet2) return snippet2;
-  hasRequiredSnippet2 = 1;
-  const common22 = requireCommon2();
-  function getLine(buffer, lineStart, lineEnd, position, maxLineLength) {
-    let head = "";
-    let tail = "";
-    const maxHalfLength = Math.floor(maxLineLength / 2) - 1;
-    if (position - lineStart > maxHalfLength) {
-      head = " ... ";
-      lineStart = position - maxHalfLength + head.length;
-    }
-    if (lineEnd - position > maxHalfLength) {
-      tail = " ...";
-      lineEnd = position + maxHalfLength - tail.length;
-    }
-    return {
-      str: head + buffer.slice(lineStart, lineEnd).replace(/\t/g, "\u2192") + tail,
-      pos: position - lineStart + head.length
-      // relative position
-    };
-  }
-  function padStart(string, max) {
-    return common22.repeat(" ", max - string.length) + string;
-  }
-  function makeSnippet(mark, options) {
-    options = Object.create(options || null);
-    if (!mark.buffer) return null;
-    if (!options.maxLength) options.maxLength = 79;
-    if (typeof options.indent !== "number") options.indent = 1;
-    if (typeof options.linesBefore !== "number") options.linesBefore = 3;
-    if (typeof options.linesAfter !== "number") options.linesAfter = 2;
-    const re = /\r?\n|\r|\0/g;
-    const lineStarts = [0];
-    const lineEnds = [];
-    let match;
-    let foundLineNo = -1;
-    while (match = re.exec(mark.buffer)) {
-      lineEnds.push(match.index);
-      lineStarts.push(match.index + match[0].length);
-      if (mark.position <= match.index && foundLineNo < 0) {
-        foundLineNo = lineStarts.length - 2;
-      }
-    }
-    if (foundLineNo < 0) foundLineNo = lineStarts.length - 1;
-    let result = "";
-    const lineNoLength = Math.min(mark.line + options.linesAfter, lineEnds.length).toString().length;
-    const maxLineLength = options.maxLength - (options.indent + lineNoLength + 3);
-    for (let i = 1; i <= options.linesBefore; i++) {
-      if (foundLineNo - i < 0) break;
-      const line2 = getLine(
-        mark.buffer,
-        lineStarts[foundLineNo - i],
-        lineEnds[foundLineNo - i],
-        mark.position - (lineStarts[foundLineNo] - lineStarts[foundLineNo - i]),
-        maxLineLength
-      );
-      result = common22.repeat(" ", options.indent) + padStart((mark.line - i + 1).toString(), lineNoLength) + " | " + line2.str + "\n" + result;
-    }
-    const line = getLine(mark.buffer, lineStarts[foundLineNo], lineEnds[foundLineNo], mark.position, maxLineLength);
-    result += common22.repeat(" ", options.indent) + padStart((mark.line + 1).toString(), lineNoLength) + " | " + line.str + "\n";
-    result += common22.repeat("-", options.indent + lineNoLength + 3 + line.pos) + "^\n";
-    for (let i = 1; i <= options.linesAfter; i++) {
-      if (foundLineNo + i >= lineEnds.length) break;
-      const line2 = getLine(
-        mark.buffer,
-        lineStarts[foundLineNo + i],
-        lineEnds[foundLineNo + i],
-        mark.position - (lineStarts[foundLineNo] - lineStarts[foundLineNo + i]),
-        maxLineLength
-      );
-      result += common22.repeat(" ", options.indent) + padStart((mark.line + i + 1).toString(), lineNoLength) + " | " + line2.str + "\n";
-    }
-    return result.replace(/\n$/, "");
-  }
-  snippet2 = makeSnippet;
-  return snippet2;
-}
-var type2;
-var hasRequiredType2;
-function requireType2() {
-  if (hasRequiredType2) return type2;
-  hasRequiredType2 = 1;
-  const YAMLException22 = requireException2();
-  const TYPE_CONSTRUCTOR_OPTIONS = [
-    "kind",
-    "multi",
-    "resolve",
-    "construct",
-    "instanceOf",
-    "predicate",
-    "represent",
-    "representName",
-    "defaultStyle",
-    "styleAliases"
-  ];
-  const YAML_NODE_KINDS = [
-    "scalar",
-    "sequence",
-    "mapping"
-  ];
-  function compileStyleAliases(map22) {
-    const result = {};
-    if (map22 !== null) {
-      Object.keys(map22).forEach(function(style) {
-        map22[style].forEach(function(alias) {
-          result[String(alias)] = style;
-        });
-      });
-    }
-    return result;
-  }
-  function Type22(tag, options) {
-    options = options || {};
-    Object.keys(options).forEach(function(name) {
-      if (TYPE_CONSTRUCTOR_OPTIONS.indexOf(name) === -1) {
-        throw new YAMLException22('Unknown option "' + name + '" is met in definition of "' + tag + '" YAML type.');
-      }
-    });
-    this.options = options;
-    this.tag = tag;
-    this.kind = options["kind"] || null;
-    this.resolve = options["resolve"] || function() {
-      return true;
-    };
-    this.construct = options["construct"] || function(data) {
-      return data;
-    };
-    this.instanceOf = options["instanceOf"] || null;
-    this.predicate = options["predicate"] || null;
-    this.represent = options["represent"] || null;
-    this.representName = options["representName"] || null;
-    this.defaultStyle = options["defaultStyle"] || null;
-    this.multi = options["multi"] || false;
-    this.styleAliases = compileStyleAliases(options["styleAliases"] || null);
-    if (YAML_NODE_KINDS.indexOf(this.kind) === -1) {
-      throw new YAMLException22('Unknown kind "' + this.kind + '" is specified for "' + tag + '" YAML type.');
-    }
-  }
-  type2 = Type22;
-  return type2;
-}
-var schema2;
-var hasRequiredSchema2;
-function requireSchema2() {
-  if (hasRequiredSchema2) return schema2;
-  hasRequiredSchema2 = 1;
-  const YAMLException22 = requireException2();
-  const Type22 = requireType2();
-  function compileList(schema22, name) {
-    const result = [];
-    schema22[name].forEach(function(currentType) {
-      let newIndex = result.length;
-      result.forEach(function(previousType, previousIndex) {
-        if (previousType.tag === currentType.tag && previousType.kind === currentType.kind && previousType.multi === currentType.multi) {
-          newIndex = previousIndex;
-        }
-      });
-      result[newIndex] = currentType;
-    });
-    return result;
-  }
-  function compileMap() {
-    const result = {
-      scalar: {},
-      sequence: {},
-      mapping: {},
-      fallback: {},
-      multi: {
-        scalar: [],
-        sequence: [],
-        mapping: [],
-        fallback: []
-      }
-    };
-    function collectType(type22) {
-      if (type22.multi) {
-        result.multi[type22.kind].push(type22);
-        result.multi["fallback"].push(type22);
-      } else {
-        result[type22.kind][type22.tag] = result["fallback"][type22.tag] = type22;
-      }
-    }
-    for (let index2 = 0, length = arguments.length; index2 < length; index2 += 1) {
-      arguments[index2].forEach(collectType);
-    }
-    return result;
-  }
-  function Schema22(definition) {
-    return this.extend(definition);
-  }
-  Schema22.prototype.extend = function extend(definition) {
-    let implicit = [];
-    let explicit = [];
-    if (definition instanceof Type22) {
-      explicit.push(definition);
-    } else if (Array.isArray(definition)) {
-      explicit = explicit.concat(definition);
-    } else if (definition && (Array.isArray(definition.implicit) || Array.isArray(definition.explicit))) {
-      if (definition.implicit) implicit = implicit.concat(definition.implicit);
-      if (definition.explicit) explicit = explicit.concat(definition.explicit);
-    } else {
-      throw new YAMLException22("Schema.extend argument should be a Type, [ Type ], or a schema definition ({ implicit: [...], explicit: [...] })");
-    }
-    implicit.forEach(function(type22) {
-      if (!(type22 instanceof Type22)) {
-        throw new YAMLException22("Specified list of YAML types (or a single Type object) contains a non-Type object.");
-      }
-      if (type22.loadKind && type22.loadKind !== "scalar") {
-        throw new YAMLException22("There is a non-scalar type in the implicit list of a schema. Implicit resolving of such types is not supported.");
-      }
-      if (type22.multi) {
-        throw new YAMLException22("There is a multi type in the implicit list of a schema. Multi tags can only be listed as explicit.");
-      }
-    });
-    explicit.forEach(function(type22) {
-      if (!(type22 instanceof Type22)) {
-        throw new YAMLException22("Specified list of YAML types (or a single Type object) contains a non-Type object.");
-      }
-    });
-    const result = Object.create(Schema22.prototype);
-    result.implicit = (this.implicit || []).concat(implicit);
-    result.explicit = (this.explicit || []).concat(explicit);
-    result.compiledImplicit = compileList(result, "implicit");
-    result.compiledExplicit = compileList(result, "explicit");
-    result.compiledTypeMap = compileMap(result.compiledImplicit, result.compiledExplicit);
-    return result;
-  };
-  schema2 = Schema22;
-  return schema2;
-}
-var str2;
-var hasRequiredStr2;
-function requireStr2() {
-  if (hasRequiredStr2) return str2;
-  hasRequiredStr2 = 1;
-  const Type22 = requireType2();
-  str2 = new Type22("tag:yaml.org,2002:str", {
-    kind: "scalar",
-    construct: function(data) {
-      return data !== null ? data : "";
-    }
-  });
-  return str2;
-}
-var seq2;
-var hasRequiredSeq2;
-function requireSeq2() {
-  if (hasRequiredSeq2) return seq2;
-  hasRequiredSeq2 = 1;
-  const Type22 = requireType2();
-  seq2 = new Type22("tag:yaml.org,2002:seq", {
-    kind: "sequence",
-    construct: function(data) {
-      return data !== null ? data : [];
-    }
-  });
-  return seq2;
-}
-var map2;
-var hasRequiredMap2;
-function requireMap2() {
-  if (hasRequiredMap2) return map2;
-  hasRequiredMap2 = 1;
-  const Type22 = requireType2();
-  map2 = new Type22("tag:yaml.org,2002:map", {
-    kind: "mapping",
-    construct: function(data) {
-      return data !== null ? data : {};
-    }
-  });
-  return map2;
-}
-var failsafe2;
-var hasRequiredFailsafe2;
-function requireFailsafe2() {
-  if (hasRequiredFailsafe2) return failsafe2;
-  hasRequiredFailsafe2 = 1;
-  const Schema22 = requireSchema2();
-  failsafe2 = new Schema22({
-    explicit: [
-      requireStr2(),
-      requireSeq2(),
-      requireMap2()
-    ]
-  });
-  return failsafe2;
-}
-var _null2;
-var hasRequired_null2;
-function require_null2() {
-  if (hasRequired_null2) return _null2;
-  hasRequired_null2 = 1;
-  const Type22 = requireType2();
-  function resolveYamlNull(data) {
-    if (data === null) return true;
-    const max = data.length;
-    return max === 1 && data === "~" || max === 4 && (data === "null" || data === "Null" || data === "NULL");
-  }
-  function constructYamlNull() {
-    return null;
-  }
-  function isNull(object) {
-    return object === null;
-  }
-  _null2 = new Type22("tag:yaml.org,2002:null", {
-    kind: "scalar",
-    resolve: resolveYamlNull,
-    construct: constructYamlNull,
-    predicate: isNull,
-    represent: {
-      canonical: function() {
-        return "~";
-      },
-      lowercase: function() {
-        return "null";
-      },
-      uppercase: function() {
-        return "NULL";
-      },
-      camelcase: function() {
-        return "Null";
-      },
-      empty: function() {
-        return "";
-      }
-    },
-    defaultStyle: "lowercase"
-  });
-  return _null2;
-}
-var bool2;
-var hasRequiredBool2;
-function requireBool2() {
-  if (hasRequiredBool2) return bool2;
-  hasRequiredBool2 = 1;
-  const Type22 = requireType2();
-  function resolveYamlBoolean(data) {
-    if (data === null) return false;
-    const max = data.length;
-    return max === 4 && (data === "true" || data === "True" || data === "TRUE") || max === 5 && (data === "false" || data === "False" || data === "FALSE");
-  }
-  function constructYamlBoolean(data) {
-    return data === "true" || data === "True" || data === "TRUE";
-  }
-  function isBoolean(object) {
-    return Object.prototype.toString.call(object) === "[object Boolean]";
-  }
-  bool2 = new Type22("tag:yaml.org,2002:bool", {
-    kind: "scalar",
-    resolve: resolveYamlBoolean,
-    construct: constructYamlBoolean,
-    predicate: isBoolean,
-    represent: {
-      lowercase: function(object) {
-        return object ? "true" : "false";
-      },
-      uppercase: function(object) {
-        return object ? "TRUE" : "FALSE";
-      },
-      camelcase: function(object) {
-        return object ? "True" : "False";
-      }
-    },
-    defaultStyle: "lowercase"
-  });
-  return bool2;
-}
-var int2;
-var hasRequiredInt2;
-function requireInt2() {
-  if (hasRequiredInt2) return int2;
-  hasRequiredInt2 = 1;
-  const common22 = requireCommon2();
-  const Type22 = requireType2();
-  function isHexCode(c) {
-    return c >= 48 && c <= 57 || c >= 65 && c <= 70 || c >= 97 && c <= 102;
-  }
-  function isOctCode(c) {
-    return c >= 48 && c <= 55;
-  }
-  function isDecCode(c) {
-    return c >= 48 && c <= 57;
-  }
-  function resolveYamlInteger(data) {
-    if (data === null) return false;
-    const max = data.length;
-    let index2 = 0;
-    let hasDigits = false;
-    if (!max) return false;
-    let ch = data[index2];
-    if (ch === "-" || ch === "+") {
-      ch = data[++index2];
-    }
-    if (ch === "0") {
-      if (index2 + 1 === max) return true;
-      ch = data[++index2];
-      if (ch === "b") {
-        index2++;
-        for (; index2 < max; index2++) {
-          ch = data[index2];
-          if (ch !== "0" && ch !== "1") return false;
-          hasDigits = true;
-        }
-        return hasDigits && isFinite(parseYamlInteger(data));
-      }
-      if (ch === "x") {
-        index2++;
-        for (; index2 < max; index2++) {
-          if (!isHexCode(data.charCodeAt(index2))) return false;
-          hasDigits = true;
-        }
-        return hasDigits && isFinite(parseYamlInteger(data));
-      }
-      if (ch === "o") {
-        index2++;
-        for (; index2 < max; index2++) {
-          if (!isOctCode(data.charCodeAt(index2))) return false;
-          hasDigits = true;
-        }
-        return hasDigits && isFinite(parseYamlInteger(data));
-      }
-    }
-    for (; index2 < max; index2++) {
-      if (!isDecCode(data.charCodeAt(index2))) {
-        return false;
-      }
-      hasDigits = true;
-    }
-    if (!hasDigits) return false;
-    return isFinite(parseYamlInteger(data));
-  }
-  function parseYamlInteger(data) {
-    let value = data;
-    let sign = 1;
-    let ch = value[0];
-    if (ch === "-" || ch === "+") {
-      if (ch === "-") sign = -1;
-      value = value.slice(1);
-      ch = value[0];
-    }
-    if (value === "0") return 0;
-    if (ch === "0") {
-      if (value[1] === "b") return sign * parseInt(value.slice(2), 2);
-      if (value[1] === "x") return sign * parseInt(value.slice(2), 16);
-      if (value[1] === "o") return sign * parseInt(value.slice(2), 8);
-    }
-    return sign * parseInt(value, 10);
-  }
-  function constructYamlInteger(data) {
-    return parseYamlInteger(data);
-  }
-  function isInteger(object) {
-    return Object.prototype.toString.call(object) === "[object Number]" && (object % 1 === 0 && !common22.isNegativeZero(object));
-  }
-  int2 = new Type22("tag:yaml.org,2002:int", {
-    kind: "scalar",
-    resolve: resolveYamlInteger,
-    construct: constructYamlInteger,
-    predicate: isInteger,
-    represent: {
-      binary: function(obj) {
-        return obj >= 0 ? "0b" + obj.toString(2) : "-0b" + obj.toString(2).slice(1);
-      },
-      octal: function(obj) {
-        return obj >= 0 ? "0o" + obj.toString(8) : "-0o" + obj.toString(8).slice(1);
-      },
-      decimal: function(obj) {
-        return obj.toString(10);
-      },
-      hexadecimal: function(obj) {
-        return obj >= 0 ? "0x" + obj.toString(16).toUpperCase() : "-0x" + obj.toString(16).toUpperCase().slice(1);
-      }
-    },
-    defaultStyle: "decimal",
-    styleAliases: {
-      binary: [2, "bin"],
-      octal: [8, "oct"],
-      decimal: [10, "dec"],
-      hexadecimal: [16, "hex"]
-    }
-  });
-  return int2;
-}
-var float2;
-var hasRequiredFloat2;
-function requireFloat2() {
-  if (hasRequiredFloat2) return float2;
-  hasRequiredFloat2 = 1;
-  const common22 = requireCommon2();
-  const Type22 = requireType2();
-  const YAML_FLOAT_PATTERN = new RegExp(
-    // 2.5e4, 2.5 and integers
-    "^(?:[-+]?(?:[0-9]+)(?:\\.[0-9]*)?(?:[eE][-+]?[0-9]+)?|\\.[0-9]+(?:[eE][-+]?[0-9]+)?|[-+]?\\.(?:inf|Inf|INF)|\\.(?:nan|NaN|NAN))$"
-  );
-  const YAML_FLOAT_SPECIAL_PATTERN = new RegExp(
-    "^(?:[-+]?\\.(?:inf|Inf|INF)|\\.(?:nan|NaN|NAN))$"
-  );
-  function resolveYamlFloat(data) {
-    if (data === null) return false;
-    if (!YAML_FLOAT_PATTERN.test(data)) {
-      return false;
-    }
-    if (isFinite(parseFloat(data, 10))) {
-      return true;
-    }
-    return YAML_FLOAT_SPECIAL_PATTERN.test(data);
-  }
-  function constructYamlFloat(data) {
-    let value = data.toLowerCase();
-    const sign = value[0] === "-" ? -1 : 1;
-    if ("+-".indexOf(value[0]) >= 0) {
-      value = value.slice(1);
-    }
-    if (value === ".inf") {
-      return sign === 1 ? Number.POSITIVE_INFINITY : Number.NEGATIVE_INFINITY;
-    } else if (value === ".nan") {
-      return NaN;
-    }
-    return sign * parseFloat(value, 10);
-  }
-  const SCIENTIFIC_WITHOUT_DOT = /^[-+]?[0-9]+e/;
-  function representYamlFloat(object, style) {
-    if (isNaN(object)) {
-      switch (style) {
-        case "lowercase":
-          return ".nan";
-        case "uppercase":
-          return ".NAN";
-        case "camelcase":
-          return ".NaN";
-      }
-    } else if (Number.POSITIVE_INFINITY === object) {
-      switch (style) {
-        case "lowercase":
-          return ".inf";
-        case "uppercase":
-          return ".INF";
-        case "camelcase":
-          return ".Inf";
-      }
-    } else if (Number.NEGATIVE_INFINITY === object) {
-      switch (style) {
-        case "lowercase":
-          return "-.inf";
-        case "uppercase":
-          return "-.INF";
-        case "camelcase":
-          return "-.Inf";
-      }
-    } else if (common22.isNegativeZero(object)) {
-      return "-0.0";
-    }
-    const res = object.toString(10);
-    return SCIENTIFIC_WITHOUT_DOT.test(res) ? res.replace("e", ".e") : res;
-  }
-  function isFloat(object) {
-    return Object.prototype.toString.call(object) === "[object Number]" && (object % 1 !== 0 || common22.isNegativeZero(object));
-  }
-  float2 = new Type22("tag:yaml.org,2002:float", {
-    kind: "scalar",
-    resolve: resolveYamlFloat,
-    construct: constructYamlFloat,
-    predicate: isFloat,
-    represent: representYamlFloat,
-    defaultStyle: "lowercase"
-  });
-  return float2;
-}
-var json2;
-var hasRequiredJson2;
-function requireJson2() {
-  if (hasRequiredJson2) return json2;
-  hasRequiredJson2 = 1;
-  json2 = requireFailsafe2().extend({
-    implicit: [
-      require_null2(),
-      requireBool2(),
-      requireInt2(),
-      requireFloat2()
-    ]
-  });
-  return json2;
-}
-var core2;
-var hasRequiredCore2;
-function requireCore2() {
-  if (hasRequiredCore2) return core2;
-  hasRequiredCore2 = 1;
-  core2 = requireJson2();
-  return core2;
-}
-var timestamp2;
-var hasRequiredTimestamp2;
-function requireTimestamp2() {
-  if (hasRequiredTimestamp2) return timestamp2;
-  hasRequiredTimestamp2 = 1;
-  const Type22 = requireType2();
-  const YAML_DATE_REGEXP = new RegExp(
-    "^([0-9][0-9][0-9][0-9])-([0-9][0-9])-([0-9][0-9])$"
-  );
-  const YAML_TIMESTAMP_REGEXP = new RegExp(
-    "^([0-9][0-9][0-9][0-9])-([0-9][0-9]?)-([0-9][0-9]?)(?:[Tt]|[ \\t]+)([0-9][0-9]?):([0-9][0-9]):([0-9][0-9])(?:\\.([0-9]*))?(?:[ \\t]*(Z|([-+])([0-9][0-9]?)(?::([0-9][0-9]))?))?$"
-  );
-  function resolveYamlTimestamp(data) {
-    if (data === null) return false;
-    if (YAML_DATE_REGEXP.exec(data) !== null) return true;
-    if (YAML_TIMESTAMP_REGEXP.exec(data) !== null) return true;
-    return false;
-  }
-  function constructYamlTimestamp(data) {
-    let fraction = 0;
-    let delta = null;
-    let match = YAML_DATE_REGEXP.exec(data);
-    if (match === null) match = YAML_TIMESTAMP_REGEXP.exec(data);
-    if (match === null) throw new Error("Date resolve error");
-    const year = +match[1];
-    const month = +match[2] - 1;
-    const day = +match[3];
-    if (!match[4]) {
-      return new Date(Date.UTC(year, month, day));
-    }
-    const hour = +match[4];
-    const minute = +match[5];
-    const second = +match[6];
-    if (match[7]) {
-      fraction = match[7].slice(0, 3);
-      while (fraction.length < 3) {
-        fraction += "0";
-      }
-      fraction = +fraction;
-    }
-    if (match[9]) {
-      const tzHour = +match[10];
-      const tzMinute = +(match[11] || 0);
-      delta = (tzHour * 60 + tzMinute) * 6e4;
-      if (match[9] === "-") delta = -delta;
-    }
-    const date = new Date(Date.UTC(year, month, day, hour, minute, second, fraction));
-    if (delta) date.setTime(date.getTime() - delta);
-    return date;
-  }
-  function representYamlTimestamp(object) {
-    return object.toISOString();
-  }
-  timestamp2 = new Type22("tag:yaml.org,2002:timestamp", {
-    kind: "scalar",
-    resolve: resolveYamlTimestamp,
-    construct: constructYamlTimestamp,
-    instanceOf: Date,
-    represent: representYamlTimestamp
-  });
-  return timestamp2;
-}
-var merge2;
-var hasRequiredMerge2;
-function requireMerge2() {
-  if (hasRequiredMerge2) return merge2;
-  hasRequiredMerge2 = 1;
-  const Type22 = requireType2();
-  function resolveYamlMerge(data) {
-    return data === "<<" || data === null;
-  }
-  merge2 = new Type22("tag:yaml.org,2002:merge", {
-    kind: "scalar",
-    resolve: resolveYamlMerge
-  });
-  return merge2;
-}
-var binary2;
-var hasRequiredBinary2;
-function requireBinary2() {
-  if (hasRequiredBinary2) return binary2;
-  hasRequiredBinary2 = 1;
-  const Type22 = requireType2();
-  const BASE64_MAP = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/=\n\r";
-  function resolveYamlBinary(data) {
-    if (data === null) return false;
-    let bitlen = 0;
-    const max = data.length;
-    const map22 = BASE64_MAP;
-    for (let idx = 0; idx < max; idx++) {
-      const code = map22.indexOf(data.charAt(idx));
-      if (code > 64) continue;
-      if (code < 0) return false;
-      bitlen += 6;
-    }
-    return bitlen % 8 === 0;
-  }
-  function constructYamlBinary(data) {
-    const input = data.replace(/[\r\n=]/g, "");
-    const max = input.length;
-    const map22 = BASE64_MAP;
-    let bits = 0;
-    const result = [];
-    for (let idx = 0; idx < max; idx++) {
-      if (idx % 4 === 0 && idx) {
-        result.push(bits >> 16 & 255);
-        result.push(bits >> 8 & 255);
-        result.push(bits & 255);
-      }
-      bits = bits << 6 | map22.indexOf(input.charAt(idx));
-    }
-    const tailbits = max % 4 * 6;
-    if (tailbits === 0) {
-      result.push(bits >> 16 & 255);
-      result.push(bits >> 8 & 255);
-      result.push(bits & 255);
-    } else if (tailbits === 18) {
-      result.push(bits >> 10 & 255);
-      result.push(bits >> 2 & 255);
-    } else if (tailbits === 12) {
-      result.push(bits >> 4 & 255);
-    }
-    return new Uint8Array(result);
-  }
-  function representYamlBinary(object) {
-    let result = "";
-    let bits = 0;
-    const max = object.length;
-    const map22 = BASE64_MAP;
-    for (let idx = 0; idx < max; idx++) {
-      if (idx % 3 === 0 && idx) {
-        result += map22[bits >> 18 & 63];
-        result += map22[bits >> 12 & 63];
-        result += map22[bits >> 6 & 63];
-        result += map22[bits & 63];
-      }
-      bits = (bits << 8) + object[idx];
-    }
-    const tail = max % 3;
-    if (tail === 0) {
-      result += map22[bits >> 18 & 63];
-      result += map22[bits >> 12 & 63];
-      result += map22[bits >> 6 & 63];
-      result += map22[bits & 63];
-    } else if (tail === 2) {
-      result += map22[bits >> 10 & 63];
-      result += map22[bits >> 4 & 63];
-      result += map22[bits << 2 & 63];
-      result += map22[64];
-    } else if (tail === 1) {
-      result += map22[bits >> 2 & 63];
-      result += map22[bits << 4 & 63];
-      result += map22[64];
-      result += map22[64];
-    }
-    return result;
-  }
-  function isBinary(obj) {
-    return Object.prototype.toString.call(obj) === "[object Uint8Array]";
-  }
-  binary2 = new Type22("tag:yaml.org,2002:binary", {
-    kind: "scalar",
-    resolve: resolveYamlBinary,
-    construct: constructYamlBinary,
-    predicate: isBinary,
-    represent: representYamlBinary
-  });
-  return binary2;
-}
-var omap2;
-var hasRequiredOmap2;
-function requireOmap2() {
-  if (hasRequiredOmap2) return omap2;
-  hasRequiredOmap2 = 1;
-  const Type22 = requireType2();
-  const _hasOwnProperty = Object.prototype.hasOwnProperty;
-  const _toString = Object.prototype.toString;
-  function resolveYamlOmap(data) {
-    if (data === null) return true;
-    const objectKeys = {};
-    const object = data;
-    for (let index2 = 0, length = object.length; index2 < length; index2 += 1) {
-      const pair = object[index2];
-      let pairHasKey = false;
-      if (_toString.call(pair) !== "[object Object]") return false;
-      let pairKey;
-      for (pairKey in pair) {
-        if (_hasOwnProperty.call(pair, pairKey)) {
-          if (!pairHasKey) pairHasKey = true;
-          else return false;
-        }
-      }
-      if (!pairHasKey) return false;
-      if (_hasOwnProperty.call(objectKeys, pairKey)) return false;
-      Object.defineProperty(objectKeys, pairKey, { value: true });
-    }
-    return true;
-  }
-  function constructYamlOmap(data) {
-    return data !== null ? data : [];
-  }
-  omap2 = new Type22("tag:yaml.org,2002:omap", {
-    kind: "sequence",
-    resolve: resolveYamlOmap,
-    construct: constructYamlOmap
-  });
-  return omap2;
-}
-var pairs2;
-var hasRequiredPairs2;
-function requirePairs2() {
-  if (hasRequiredPairs2) return pairs2;
-  hasRequiredPairs2 = 1;
-  const Type22 = requireType2();
-  const _toString = Object.prototype.toString;
-  function resolveYamlPairs(data) {
-    if (data === null) return true;
-    const object = data;
-    const result = new Array(object.length);
-    for (let index2 = 0, length = object.length; index2 < length; index2 += 1) {
-      const pair = object[index2];
-      if (_toString.call(pair) !== "[object Object]") return false;
-      const keys = Object.keys(pair);
-      if (keys.length !== 1) return false;
-      result[index2] = [keys[0], pair[keys[0]]];
-    }
-    return true;
-  }
-  function constructYamlPairs(data) {
-    if (data === null) return [];
-    const object = data;
-    const result = new Array(object.length);
-    for (let index2 = 0, length = object.length; index2 < length; index2 += 1) {
-      const pair = object[index2];
-      const keys = Object.keys(pair);
-      result[index2] = [keys[0], pair[keys[0]]];
-    }
-    return result;
-  }
-  pairs2 = new Type22("tag:yaml.org,2002:pairs", {
-    kind: "sequence",
-    resolve: resolveYamlPairs,
-    construct: constructYamlPairs
-  });
-  return pairs2;
-}
-var set2;
-var hasRequiredSet2;
-function requireSet2() {
-  if (hasRequiredSet2) return set2;
-  hasRequiredSet2 = 1;
-  const Type22 = requireType2();
-  const _hasOwnProperty = Object.prototype.hasOwnProperty;
-  function resolveYamlSet(data) {
-    if (data === null) return true;
-    const object = data;
-    for (const key in object) {
-      if (_hasOwnProperty.call(object, key)) {
-        if (object[key] !== null) return false;
-      }
-    }
-    return true;
-  }
-  function constructYamlSet(data) {
-    return data !== null ? data : {};
-  }
-  set2 = new Type22("tag:yaml.org,2002:set", {
-    kind: "mapping",
-    resolve: resolveYamlSet,
-    construct: constructYamlSet
-  });
-  return set2;
-}
-var _default2;
-var hasRequired_default2;
-function require_default2() {
-  if (hasRequired_default2) return _default2;
-  hasRequired_default2 = 1;
-  _default2 = requireCore2().extend({
-    implicit: [
-      requireTimestamp2(),
-      requireMerge2()
-    ],
-    explicit: [
-      requireBinary2(),
-      requireOmap2(),
-      requirePairs2(),
-      requireSet2()
-    ]
-  });
-  return _default2;
-}
-var hasRequiredLoader2;
-function requireLoader2() {
-  if (hasRequiredLoader2) return loader2;
-  hasRequiredLoader2 = 1;
-  const common22 = requireCommon2();
-  const YAMLException22 = requireException2();
-  const makeSnippet = requireSnippet2();
-  const DEFAULT_SCHEMA22 = require_default2();
-  const _hasOwnProperty = Object.prototype.hasOwnProperty;
-  const CONTEXT_FLOW_IN = 1;
-  const CONTEXT_FLOW_OUT = 2;
-  const CONTEXT_BLOCK_IN = 3;
-  const CONTEXT_BLOCK_OUT = 4;
-  const CHOMPING_CLIP = 1;
-  const CHOMPING_STRIP = 2;
-  const CHOMPING_KEEP = 3;
-  const PATTERN_NON_PRINTABLE = /[\x00-\x08\x0B\x0C\x0E-\x1F\x7F-\x84\x86-\x9F\uFFFE\uFFFF]|[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?:[^\uD800-\uDBFF]|^)[\uDC00-\uDFFF]/;
-  const PATTERN_NON_ASCII_LINE_BREAKS = /[\x85\u2028\u2029]/;
-  const PATTERN_FLOW_INDICATORS = /[,\[\]{}]/;
-  const PATTERN_TAG_HANDLE = /^(?:!|!!|![0-9A-Za-z-]+!)$/;
-  const PATTERN_TAG_URI = /^(?:!|[^,\[\]{}])(?:%[0-9a-f]{2}|[0-9a-z\-#;/?:@&=+$,_.!~*'()\[\]])*$/i;
-  function _class(obj) {
-    return Object.prototype.toString.call(obj);
-  }
-  function isEol(c) {
-    return c === 10 || c === 13;
-  }
-  function isWhiteSpace(c) {
-    return c === 9 || c === 32;
-  }
-  function isWsOrEol(c) {
-    return c === 9 || c === 32 || c === 10 || c === 13;
-  }
-  function isFlowIndicator(c) {
-    return c === 44 || c === 91 || c === 93 || c === 123 || c === 125;
-  }
-  function fromHexCode(c) {
-    if (c >= 48 && c <= 57) {
-      return c - 48;
-    }
-    const lc = c | 32;
-    if (lc >= 97 && lc <= 102) {
-      return lc - 97 + 10;
-    }
-    return -1;
-  }
-  function escapedHexLen(c) {
-    if (c === 120) {
-      return 2;
-    }
-    if (c === 117) {
-      return 4;
-    }
-    if (c === 85) {
-      return 8;
-    }
-    return 0;
-  }
-  function fromDecimalCode(c) {
-    if (c >= 48 && c <= 57) {
-      return c - 48;
-    }
-    return -1;
-  }
-  function simpleEscapeSequence(c) {
-    switch (c) {
-      case 48:
-        return "\0";
-      case 97:
-        return "\x07";
-      case 98:
-        return "\b";
-      case 116:
-        return "	";
-      case 9:
-        return "	";
-      case 110:
-        return "\n";
-      case 118:
-        return "\v";
-      case 102:
-        return "\f";
-      case 114:
-        return "\r";
-      case 101:
-        return "\x1B";
-      case 32:
-        return " ";
-      case 34:
-        return '"';
-      case 47:
-        return "/";
-      case 92:
-        return "\\";
-      case 78:
-        return "\x85";
-      case 95:
-        return "\xA0";
-      case 76:
-        return "\u2028";
-      case 80:
-        return "\u2029";
-      default:
-        return "";
-    }
-  }
-  function charFromCodepoint(c) {
-    if (c <= 65535) {
-      return String.fromCharCode(c);
-    }
-    return String.fromCharCode(
-      (c - 65536 >> 10) + 55296,
-      (c - 65536 & 1023) + 56320
-    );
-  }
-  function setProperty(object, key, value) {
-    if (key === "__proto__") {
-      Object.defineProperty(object, key, {
-        configurable: true,
-        enumerable: true,
-        writable: true,
-        value
-      });
-    } else {
-      object[key] = value;
-    }
-  }
-  const simpleEscapeCheck = new Array(256);
-  const simpleEscapeMap = new Array(256);
-  for (let i = 0; i < 256; i++) {
-    simpleEscapeCheck[i] = simpleEscapeSequence(i) ? 1 : 0;
-    simpleEscapeMap[i] = simpleEscapeSequence(i);
-  }
-  function State(input, options) {
-    this.input = input;
-    this.filename = options["filename"] || null;
-    this.schema = options["schema"] || DEFAULT_SCHEMA22;
-    this.onWarning = options["onWarning"] || null;
-    this.legacy = options["legacy"] || false;
-    this.json = options["json"] || false;
-    this.listener = options["listener"] || null;
-    this.maxDepth = typeof options["maxDepth"] === "number" ? options["maxDepth"] : 100;
-    this.maxTotalMergeKeys = typeof options["maxTotalMergeKeys"] === "number" ? options["maxTotalMergeKeys"] : 1e4;
-    this.implicitTypes = this.schema.compiledImplicit;
-    this.typeMap = this.schema.compiledTypeMap;
-    this.length = input.length;
-    this.position = 0;
-    this.line = 0;
-    this.lineStart = 0;
-    this.lineIndent = 0;
-    this.depth = 0;
-    this.totalMergeKeys = 0;
-    this.firstTabInLine = -1;
-    this.documents = [];
-    this.anchorMapTransactions = [];
-  }
-  function generateError(state, message2) {
-    const mark = {
-      name: state.filename,
-      buffer: state.input.slice(0, -1),
-      // omit trailing \0
-      position: state.position,
-      line: state.line,
-      column: state.position - state.lineStart
-    };
-    mark.snippet = makeSnippet(mark);
-    return new YAMLException22(message2, mark);
-  }
-  function throwError(state, message2) {
-    throw generateError(state, message2);
-  }
-  function throwWarning(state, message2) {
-    if (state.onWarning) {
-      state.onWarning.call(null, generateError(state, message2));
-    }
-  }
-  function storeAnchor(state, name, value) {
-    const transactions = state.anchorMapTransactions;
-    if (transactions.length !== 0) {
-      const transaction = transactions[transactions.length - 1];
-      if (!_hasOwnProperty.call(transaction, name)) {
-        transaction[name] = {
-          existed: _hasOwnProperty.call(state.anchorMap, name),
-          value: state.anchorMap[name]
-        };
-      }
-    }
-    state.anchorMap[name] = value;
-  }
-  function beginAnchorTransaction(state) {
-    state.anchorMapTransactions.push(/* @__PURE__ */ Object.create(null));
-  }
-  function commitAnchorTransaction(state) {
-    const transaction = state.anchorMapTransactions.pop();
-    const transactions = state.anchorMapTransactions;
-    if (transactions.length === 0) return;
-    const parent = transactions[transactions.length - 1];
-    const names = Object.keys(transaction);
-    for (let index2 = 0, length = names.length; index2 < length; index2 += 1) {
-      const name = names[index2];
-      if (!_hasOwnProperty.call(parent, name)) {
-        parent[name] = transaction[name];
-      }
-    }
-  }
-  function rollbackAnchorTransaction(state) {
-    const transaction = state.anchorMapTransactions.pop();
-    const names = Object.keys(transaction);
-    for (let index2 = names.length - 1; index2 >= 0; index2 -= 1) {
-      const entry = transaction[names[index2]];
-      if (entry.existed) {
-        state.anchorMap[names[index2]] = entry.value;
-      } else {
-        delete state.anchorMap[names[index2]];
-      }
-    }
-  }
-  function snapshotState(state) {
-    return {
-      position: state.position,
-      line: state.line,
-      lineStart: state.lineStart,
-      lineIndent: state.lineIndent,
-      firstTabInLine: state.firstTabInLine,
-      tag: state.tag,
-      anchor: state.anchor,
-      kind: state.kind,
-      result: state.result
-    };
-  }
-  function restoreState(state, snapshot) {
-    state.position = snapshot.position;
-    state.line = snapshot.line;
-    state.lineStart = snapshot.lineStart;
-    state.lineIndent = snapshot.lineIndent;
-    state.firstTabInLine = snapshot.firstTabInLine;
-    state.tag = snapshot.tag;
-    state.anchor = snapshot.anchor;
-    state.kind = snapshot.kind;
-    state.result = snapshot.result;
-  }
-  const directiveHandlers = {
-    YAML: function handleYamlDirective(state, name, args) {
-      if (state.version !== null) {
-        throwError(state, "duplication of %YAML directive");
-      }
-      if (args.length !== 1) {
-        throwError(state, "YAML directive accepts exactly one argument");
-      }
-      const match = /^([0-9]+)\.([0-9]+)$/.exec(args[0]);
-      if (match === null) {
-        throwError(state, "ill-formed argument of the YAML directive");
-      }
-      const major = parseInt(match[1], 10);
-      const minor = parseInt(match[2], 10);
-      if (major !== 1) {
-        throwError(state, "unacceptable YAML version of the document");
-      }
-      state.version = args[0];
-      state.checkLineBreaks = minor < 2;
-      if (minor !== 1 && minor !== 2) {
-        throwWarning(state, "unsupported YAML version of the document");
-      }
-    },
-    TAG: function handleTagDirective(state, name, args) {
-      let prefix;
-      if (args.length !== 2) {
-        throwError(state, "TAG directive accepts exactly two arguments");
-      }
-      const handle2 = args[0];
-      prefix = args[1];
-      if (!PATTERN_TAG_HANDLE.test(handle2)) {
-        throwError(state, "ill-formed tag handle (first argument) of the TAG directive");
-      }
-      if (_hasOwnProperty.call(state.tagMap, handle2)) {
-        throwError(state, 'there is a previously declared suffix for "' + handle2 + '" tag handle');
-      }
-      if (!PATTERN_TAG_URI.test(prefix)) {
-        throwError(state, "ill-formed tag prefix (second argument) of the TAG directive");
-      }
-      try {
-        prefix = decodeURIComponent(prefix);
-      } catch (err) {
-        throwError(state, "tag prefix is malformed: " + prefix);
-      }
-      state.tagMap[handle2] = prefix;
-    }
-  };
-  function captureSegment(state, start, end, checkJson) {
-    if (start < end) {
-      const _result = state.input.slice(start, end);
-      if (checkJson) {
-        for (let _position = 0, _length = _result.length; _position < _length; _position += 1) {
-          const _character = _result.charCodeAt(_position);
-          if (!(_character === 9 || _character >= 32 && _character <= 1114111)) {
-            throwError(state, "expected valid JSON character");
-          }
-        }
-      } else if (PATTERN_NON_PRINTABLE.test(_result)) {
-        throwError(state, "the stream contains non-printable characters");
-      }
-      state.result += _result;
-    }
-  }
-  function chargeMergeWork(state) {
-    state.totalMergeKeys++;
-    if (state.maxTotalMergeKeys !== -1 && state.totalMergeKeys > state.maxTotalMergeKeys) {
-      throwError(state, "merge keys exceeded maxTotalMergeKeys (" + state.maxTotalMergeKeys + ")");
-    }
-  }
-  function mergeMappings(state, destination, source, overridableKeys) {
-    if (!common22.isObject(source)) {
-      throwError(state, "cannot merge mappings; the provided source object is unacceptable");
-    }
-    chargeMergeWork(state);
-    const sourceKeys = Object.keys(source);
-    for (let index2 = 0, quantity = sourceKeys.length; index2 < quantity; index2 += 1) {
-      const key = sourceKeys[index2];
-      chargeMergeWork(state);
-      if (!_hasOwnProperty.call(destination, key)) {
-        setProperty(destination, key, source[key]);
-        overridableKeys[key] = true;
-      }
-    }
-  }
-  function storeMappingPair(state, _result, overridableKeys, keyTag, keyNode, valueNode, startLine, startLineStart, startPos) {
-    if (Array.isArray(keyNode)) {
-      keyNode = Array.prototype.slice.call(keyNode);
-      for (let index2 = 0, quantity = keyNode.length; index2 < quantity; index2 += 1) {
-        if (Array.isArray(keyNode[index2])) {
-          throwError(state, "nested arrays are not supported inside keys");
-        }
-        if (typeof keyNode === "object" && _class(keyNode[index2]) === "[object Object]") {
-          keyNode[index2] = "[object Object]";
-        }
-      }
-    }
-    if (typeof keyNode === "object" && _class(keyNode) === "[object Object]") {
-      keyNode = "[object Object]";
-    }
-    keyNode = String(keyNode);
-    if (_result === null) {
-      _result = {};
-    }
-    if (keyTag === "tag:yaml.org,2002:merge") {
-      if (Array.isArray(valueNode)) {
-        if (valueNode.length > 100) {
-          throwError(state, "abnormal merge sequence size");
-        }
-        for (let index2 = 0, quantity = valueNode.length; index2 < quantity; index2 += 1) {
-          mergeMappings(state, _result, valueNode[index2], overridableKeys);
-        }
-      } else {
-        mergeMappings(state, _result, valueNode, overridableKeys);
-      }
-    } else {
-      if (!state.json && !_hasOwnProperty.call(overridableKeys, keyNode) && _hasOwnProperty.call(_result, keyNode)) {
-        state.line = startLine || state.line;
-        state.lineStart = startLineStart || state.lineStart;
-        state.position = startPos || state.position;
-        throwError(state, "duplicated mapping key");
-      }
-      setProperty(_result, keyNode, valueNode);
-      delete overridableKeys[keyNode];
-    }
-    return _result;
-  }
-  function readLineBreak(state) {
-    const ch = state.input.charCodeAt(state.position);
-    if (ch === 10) {
-      state.position++;
-    } else if (ch === 13) {
-      state.position++;
-      if (state.input.charCodeAt(state.position) === 10) {
-        state.position++;
-      }
-    } else {
-      throwError(state, "a line break is expected");
-    }
-    state.line += 1;
-    state.lineStart = state.position;
-    state.firstTabInLine = -1;
-  }
-  function skipSeparationSpace(state, allowComments, checkIndent) {
-    let lineBreaks = 0;
-    let ch = state.input.charCodeAt(state.position);
-    while (ch !== 0) {
-      while (isWhiteSpace(ch)) {
-        if (ch === 9 && state.firstTabInLine === -1) {
-          state.firstTabInLine = state.position;
-        }
-        ch = state.input.charCodeAt(++state.position);
-      }
-      if (allowComments && ch === 35) {
-        do {
-          ch = state.input.charCodeAt(++state.position);
-        } while (ch !== 10 && ch !== 13 && ch !== 0);
-      }
-      if (isEol(ch)) {
-        readLineBreak(state);
-        ch = state.input.charCodeAt(state.position);
-        lineBreaks++;
-        state.lineIndent = 0;
-        while (ch === 32) {
-          state.lineIndent++;
-          ch = state.input.charCodeAt(++state.position);
-        }
-      } else {
-        break;
-      }
-    }
-    if (checkIndent !== -1 && lineBreaks !== 0 && state.lineIndent < checkIndent) {
-      throwWarning(state, "deficient indentation");
-    }
-    return lineBreaks;
-  }
-  function testDocumentSeparator(state) {
-    let _position = state.position;
-    let ch = state.input.charCodeAt(_position);
-    if ((ch === 45 || ch === 46) && ch === state.input.charCodeAt(_position + 1) && ch === state.input.charCodeAt(_position + 2)) {
-      _position += 3;
-      ch = state.input.charCodeAt(_position);
-      if (ch === 0 || isWsOrEol(ch)) {
-        return true;
-      }
-    }
-    return false;
-  }
-  function writeFoldedLines(state, count) {
-    if (count === 1) {
-      state.result += " ";
-    } else if (count > 1) {
-      state.result += common22.repeat("\n", count - 1);
-    }
-  }
-  function readPlainScalar(state, nodeIndent, withinFlowCollection) {
-    let captureStart;
-    let captureEnd;
-    let hasPendingContent;
-    let _line;
-    let _lineStart;
-    let _lineIndent;
-    const _kind = state.kind;
-    const _result = state.result;
-    let ch = state.input.charCodeAt(state.position);
-    if (isWsOrEol(ch) || isFlowIndicator(ch) || ch === 35 || ch === 38 || ch === 42 || ch === 33 || ch === 124 || ch === 62 || ch === 39 || ch === 34 || ch === 37 || ch === 64 || ch === 96) {
-      return false;
-    }
-    if (ch === 63 || ch === 45) {
-      const following = state.input.charCodeAt(state.position + 1);
-      if (isWsOrEol(following) || withinFlowCollection && isFlowIndicator(following)) {
-        return false;
-      }
-    }
-    state.kind = "scalar";
-    state.result = "";
-    captureStart = captureEnd = state.position;
-    hasPendingContent = false;
-    while (ch !== 0) {
-      if (ch === 58) {
-        const following = state.input.charCodeAt(state.position + 1);
-        if (isWsOrEol(following) || withinFlowCollection && isFlowIndicator(following)) {
-          break;
-        }
-      } else if (ch === 35) {
-        const preceding = state.input.charCodeAt(state.position - 1);
-        if (isWsOrEol(preceding)) {
-          break;
-        }
-      } else if (state.position === state.lineStart && testDocumentSeparator(state) || withinFlowCollection && isFlowIndicator(ch)) {
-        break;
-      } else if (isEol(ch)) {
-        _line = state.line;
-        _lineStart = state.lineStart;
-        _lineIndent = state.lineIndent;
-        skipSeparationSpace(state, false, -1);
-        if (state.lineIndent >= nodeIndent) {
-          hasPendingContent = true;
-          ch = state.input.charCodeAt(state.position);
-          continue;
-        } else {
-          state.position = captureEnd;
-          state.line = _line;
-          state.lineStart = _lineStart;
-          state.lineIndent = _lineIndent;
-          break;
-        }
-      }
-      if (hasPendingContent) {
-        captureSegment(state, captureStart, captureEnd, false);
-        writeFoldedLines(state, state.line - _line);
-        captureStart = captureEnd = state.position;
-        hasPendingContent = false;
-      }
-      if (!isWhiteSpace(ch)) {
-        captureEnd = state.position + 1;
-      }
-      ch = state.input.charCodeAt(++state.position);
-    }
-    captureSegment(state, captureStart, captureEnd, false);
-    if (state.result) {
-      return true;
-    }
-    state.kind = _kind;
-    state.result = _result;
-    return false;
-  }
-  function readSingleQuotedScalar(state, nodeIndent) {
-    let captureStart;
-    let captureEnd;
-    let ch = state.input.charCodeAt(state.position);
-    if (ch !== 39) {
-      return false;
-    }
-    state.kind = "scalar";
-    state.result = "";
-    state.position++;
-    captureStart = captureEnd = state.position;
-    while ((ch = state.input.charCodeAt(state.position)) !== 0) {
-      if (ch === 39) {
-        captureSegment(state, captureStart, state.position, true);
-        ch = state.input.charCodeAt(++state.position);
-        if (ch === 39) {
-          captureStart = state.position;
-          state.position++;
-          captureEnd = state.position;
-        } else {
-          return true;
-        }
-      } else if (isEol(ch)) {
-        captureSegment(state, captureStart, captureEnd, true);
-        writeFoldedLines(state, skipSeparationSpace(state, false, nodeIndent));
-        captureStart = captureEnd = state.position;
-      } else if (state.position === state.lineStart && testDocumentSeparator(state)) {
-        throwError(state, "unexpected end of the document within a single quoted scalar");
-      } else {
-        state.position++;
-        if (!isWhiteSpace(ch)) {
-          captureEnd = state.position;
-        }
-      }
-    }
-    throwError(state, "unexpected end of the stream within a single quoted scalar");
-  }
-  function readDoubleQuotedScalar(state, nodeIndent) {
-    let captureStart;
-    let captureEnd;
-    let tmp;
-    let ch = state.input.charCodeAt(state.position);
-    if (ch !== 34) {
-      return false;
-    }
-    state.kind = "scalar";
-    state.result = "";
-    state.position++;
-    captureStart = captureEnd = state.position;
-    while ((ch = state.input.charCodeAt(state.position)) !== 0) {
-      if (ch === 34) {
-        captureSegment(state, captureStart, state.position, true);
-        state.position++;
-        return true;
-      } else if (ch === 92) {
-        captureSegment(state, captureStart, state.position, true);
-        ch = state.input.charCodeAt(++state.position);
-        if (isEol(ch)) {
-          skipSeparationSpace(state, false, nodeIndent);
-        } else if (ch < 256 && simpleEscapeCheck[ch]) {
-          state.result += simpleEscapeMap[ch];
-          state.position++;
-        } else if ((tmp = escapedHexLen(ch)) > 0) {
-          let hexLength = tmp;
-          let hexResult = 0;
-          for (; hexLength > 0; hexLength--) {
-            ch = state.input.charCodeAt(++state.position);
-            if ((tmp = fromHexCode(ch)) >= 0) {
-              hexResult = (hexResult << 4) + tmp;
-            } else {
-              throwError(state, "expected hexadecimal character");
-            }
-          }
-          state.result += charFromCodepoint(hexResult);
-          state.position++;
-        } else {
-          throwError(state, "unknown escape sequence");
-        }
-        captureStart = captureEnd = state.position;
-      } else if (isEol(ch)) {
-        captureSegment(state, captureStart, captureEnd, true);
-        writeFoldedLines(state, skipSeparationSpace(state, false, nodeIndent));
-        captureStart = captureEnd = state.position;
-      } else if (state.position === state.lineStart && testDocumentSeparator(state)) {
-        throwError(state, "unexpected end of the document within a double quoted scalar");
-      } else {
-        state.position++;
-        if (!isWhiteSpace(ch)) {
-          captureEnd = state.position;
-        }
-      }
-    }
-    throwError(state, "unexpected end of the stream within a double quoted scalar");
-  }
-  function readFlowCollection(state, nodeIndent) {
-    let readNext = true;
-    let _line;
-    let _lineStart;
-    let _pos;
-    const _tag = state.tag;
-    let _result;
-    const _anchor = state.anchor;
-    let terminator;
-    let isPair;
-    let isExplicitPair;
-    let isMapping;
-    const overridableKeys = /* @__PURE__ */ Object.create(null);
-    let keyNode;
-    let keyTag;
-    let valueNode;
-    let ch = state.input.charCodeAt(state.position);
-    if (ch === 91) {
-      terminator = 93;
-      isMapping = false;
-      _result = [];
-    } else if (ch === 123) {
-      terminator = 125;
-      isMapping = true;
-      _result = {};
-    } else {
-      return false;
-    }
-    if (state.anchor !== null) {
-      storeAnchor(state, state.anchor, _result);
-    }
-    ch = state.input.charCodeAt(++state.position);
-    while (ch !== 0) {
-      skipSeparationSpace(state, true, nodeIndent);
-      ch = state.input.charCodeAt(state.position);
-      if (ch === terminator) {
-        state.position++;
-        state.tag = _tag;
-        state.anchor = _anchor;
-        state.kind = isMapping ? "mapping" : "sequence";
-        state.result = _result;
-        return true;
-      } else if (!readNext) {
-        throwError(state, "missed comma between flow collection entries");
-      } else if (ch === 44) {
-        throwError(state, "expected the node content, but found ','");
-      }
-      keyTag = keyNode = valueNode = null;
-      isPair = isExplicitPair = false;
-      if (ch === 63) {
-        const following = state.input.charCodeAt(state.position + 1);
-        if (isWsOrEol(following)) {
-          isPair = isExplicitPair = true;
-          state.position++;
-          skipSeparationSpace(state, true, nodeIndent);
-        }
-      }
-      _line = state.line;
-      _lineStart = state.lineStart;
-      _pos = state.position;
-      composeNode(state, nodeIndent, CONTEXT_FLOW_IN, false, true);
-      keyTag = state.tag;
-      keyNode = state.result;
-      skipSeparationSpace(state, true, nodeIndent);
-      ch = state.input.charCodeAt(state.position);
-      if ((isExplicitPair || state.line === _line) && ch === 58) {
-        isPair = true;
-        ch = state.input.charCodeAt(++state.position);
-        skipSeparationSpace(state, true, nodeIndent);
-        composeNode(state, nodeIndent, CONTEXT_FLOW_IN, false, true);
-        valueNode = state.result;
-      }
-      if (isMapping) {
-        storeMappingPair(state, _result, overridableKeys, keyTag, keyNode, valueNode, _line, _lineStart, _pos);
-      } else if (isPair) {
-        _result.push(storeMappingPair(state, null, overridableKeys, keyTag, keyNode, valueNode, _line, _lineStart, _pos));
-      } else {
-        _result.push(keyNode);
-      }
-      skipSeparationSpace(state, true, nodeIndent);
-      ch = state.input.charCodeAt(state.position);
-      if (ch === 44) {
-        readNext = true;
-        ch = state.input.charCodeAt(++state.position);
-      } else {
-        readNext = false;
-      }
-    }
-    throwError(state, "unexpected end of the stream within a flow collection");
-  }
-  function readBlockScalar(state, nodeIndent) {
-    let folding;
-    let chomping = CHOMPING_CLIP;
-    let didReadContent = false;
-    let detectedIndent = false;
-    let textIndent = nodeIndent;
-    let emptyLines = 0;
-    let atMoreIndented = false;
-    let tmp;
-    let ch = state.input.charCodeAt(state.position);
-    if (ch === 124) {
-      folding = false;
-    } else if (ch === 62) {
-      folding = true;
-    } else {
-      return false;
-    }
-    state.kind = "scalar";
-    state.result = "";
-    while (ch !== 0) {
-      ch = state.input.charCodeAt(++state.position);
-      if (ch === 43 || ch === 45) {
-        if (CHOMPING_CLIP === chomping) {
-          chomping = ch === 43 ? CHOMPING_KEEP : CHOMPING_STRIP;
-        } else {
-          throwError(state, "repeat of a chomping mode identifier");
-        }
-      } else if ((tmp = fromDecimalCode(ch)) >= 0) {
-        if (tmp === 0) {
-          throwError(state, "bad explicit indentation width of a block scalar; it cannot be less than one");
-        } else if (!detectedIndent) {
-          textIndent = nodeIndent + tmp - 1;
-          detectedIndent = true;
-        } else {
-          throwError(state, "repeat of an indentation width identifier");
-        }
-      } else {
-        break;
-      }
-    }
-    if (isWhiteSpace(ch)) {
-      do {
-        ch = state.input.charCodeAt(++state.position);
-      } while (isWhiteSpace(ch));
-      if (ch === 35) {
-        do {
-          ch = state.input.charCodeAt(++state.position);
-        } while (!isEol(ch) && ch !== 0);
-      }
-    }
-    while (ch !== 0) {
-      readLineBreak(state);
-      state.lineIndent = 0;
-      ch = state.input.charCodeAt(state.position);
-      while ((!detectedIndent || state.lineIndent < textIndent) && ch === 32) {
-        state.lineIndent++;
-        ch = state.input.charCodeAt(++state.position);
-      }
-      if (!detectedIndent && state.lineIndent > textIndent) {
-        textIndent = state.lineIndent;
-      }
-      if (isEol(ch)) {
-        emptyLines++;
-        continue;
-      }
-      if (!detectedIndent && textIndent === 0) {
-        throwError(state, "missing indentation for block scalar");
-      }
-      if (state.lineIndent < textIndent) {
-        if (chomping === CHOMPING_KEEP) {
-          state.result += common22.repeat("\n", didReadContent ? 1 + emptyLines : emptyLines);
-        } else if (chomping === CHOMPING_CLIP) {
-          if (didReadContent) {
-            state.result += "\n";
-          }
-        }
-        break;
-      }
-      if (folding) {
-        if (isWhiteSpace(ch)) {
-          atMoreIndented = true;
-          state.result += common22.repeat("\n", didReadContent ? 1 + emptyLines : emptyLines);
-        } else if (atMoreIndented) {
-          atMoreIndented = false;
-          state.result += common22.repeat("\n", emptyLines + 1);
-        } else if (emptyLines === 0) {
-          if (didReadContent) {
-            state.result += " ";
-          }
-        } else {
-          state.result += common22.repeat("\n", emptyLines);
-        }
-      } else {
-        state.result += common22.repeat("\n", didReadContent ? 1 + emptyLines : emptyLines);
-      }
-      didReadContent = true;
-      detectedIndent = true;
-      emptyLines = 0;
-      const captureStart = state.position;
-      while (!isEol(ch) && ch !== 0) {
-        ch = state.input.charCodeAt(++state.position);
-      }
-      captureSegment(state, captureStart, state.position, false);
-    }
-    return true;
-  }
-  function readBlockSequence(state, nodeIndent) {
-    const _tag = state.tag;
-    const _anchor = state.anchor;
-    const _result = [];
-    let detected = false;
-    if (state.firstTabInLine !== -1) return false;
-    if (state.anchor !== null) {
-      storeAnchor(state, state.anchor, _result);
-    }
-    let ch = state.input.charCodeAt(state.position);
-    while (ch !== 0) {
-      if (state.firstTabInLine !== -1) {
-        state.position = state.firstTabInLine;
-        throwError(state, "tab characters must not be used in indentation");
-      }
-      if (ch !== 45) {
-        break;
-      }
-      const following = state.input.charCodeAt(state.position + 1);
-      if (!isWsOrEol(following)) {
-        break;
-      }
-      detected = true;
-      state.position++;
-      if (skipSeparationSpace(state, true, -1)) {
-        if (state.lineIndent <= nodeIndent) {
-          _result.push(null);
-          ch = state.input.charCodeAt(state.position);
-          continue;
-        }
-      }
-      const _line = state.line;
-      composeNode(state, nodeIndent, CONTEXT_BLOCK_IN, false, true);
-      _result.push(state.result);
-      skipSeparationSpace(state, true, -1);
-      ch = state.input.charCodeAt(state.position);
-      if ((state.line === _line || state.lineIndent > nodeIndent) && ch !== 0) {
-        throwError(state, "bad indentation of a sequence entry");
-      } else if (state.lineIndent < nodeIndent) {
-        break;
-      }
-    }
-    if (detected) {
-      state.tag = _tag;
-      state.anchor = _anchor;
-      state.kind = "sequence";
-      state.result = _result;
-      return true;
-    }
-    return false;
-  }
-  function readBlockMapping(state, nodeIndent, flowIndent) {
-    let allowCompact;
-    let _keyLine;
-    let _keyLineStart;
-    let _keyPos;
-    const _tag = state.tag;
-    const _anchor = state.anchor;
-    const _result = {};
-    const overridableKeys = /* @__PURE__ */ Object.create(null);
-    let keyTag = null;
-    let keyNode = null;
-    let valueNode = null;
-    let atExplicitKey = false;
-    let detected = false;
-    if (state.firstTabInLine !== -1) return false;
-    if (state.anchor !== null) {
-      storeAnchor(state, state.anchor, _result);
-    }
-    let ch = state.input.charCodeAt(state.position);
-    while (ch !== 0) {
-      if (!atExplicitKey && state.firstTabInLine !== -1) {
-        state.position = state.firstTabInLine;
-        throwError(state, "tab characters must not be used in indentation");
-      }
-      const following = state.input.charCodeAt(state.position + 1);
-      const _line = state.line;
-      if ((ch === 63 || ch === 58) && isWsOrEol(following)) {
-        if (ch === 63) {
-          if (atExplicitKey) {
-            storeMappingPair(state, _result, overridableKeys, keyTag, keyNode, null, _keyLine, _keyLineStart, _keyPos);
-            keyTag = keyNode = valueNode = null;
-          }
-          detected = true;
-          atExplicitKey = true;
-          allowCompact = true;
-        } else if (atExplicitKey) {
-          atExplicitKey = false;
-          allowCompact = true;
-        } else {
-          throwError(state, "incomplete explicit mapping pair; a key node is missed; or followed by a non-tabulated empty line");
-        }
-        state.position += 1;
-        ch = following;
-      } else {
-        _keyLine = state.line;
-        _keyLineStart = state.lineStart;
-        _keyPos = state.position;
-        if (!composeNode(state, flowIndent, CONTEXT_FLOW_OUT, false, true)) {
-          break;
-        }
-        if (state.line === _line) {
-          ch = state.input.charCodeAt(state.position);
-          while (isWhiteSpace(ch)) {
-            ch = state.input.charCodeAt(++state.position);
-          }
-          if (ch === 58) {
-            ch = state.input.charCodeAt(++state.position);
-            if (!isWsOrEol(ch)) {
-              throwError(state, "a whitespace character is expected after the key-value separator within a block mapping");
-            }
-            if (atExplicitKey) {
-              storeMappingPair(state, _result, overridableKeys, keyTag, keyNode, null, _keyLine, _keyLineStart, _keyPos);
-              keyTag = keyNode = valueNode = null;
-            }
-            detected = true;
-            atExplicitKey = false;
-            allowCompact = false;
-            keyTag = state.tag;
-            keyNode = state.result;
-          } else if (detected) {
-            throwError(state, "can not read an implicit mapping pair; a colon is missed");
-          } else {
-            state.tag = _tag;
-            state.anchor = _anchor;
-            return true;
-          }
-        } else if (detected) {
-          throwError(state, "can not read a block mapping entry; a multiline key may not be an implicit key");
-        } else {
-          state.tag = _tag;
-          state.anchor = _anchor;
-          return true;
-        }
-      }
-      if (state.line === _line || state.lineIndent > nodeIndent) {
-        if (atExplicitKey) {
-          _keyLine = state.line;
-          _keyLineStart = state.lineStart;
-          _keyPos = state.position;
-        }
-        if (composeNode(state, nodeIndent, CONTEXT_BLOCK_OUT, true, allowCompact)) {
-          if (atExplicitKey) {
-            keyNode = state.result;
-          } else {
-            valueNode = state.result;
-          }
-        }
-        if (!atExplicitKey) {
-          storeMappingPair(state, _result, overridableKeys, keyTag, keyNode, valueNode, _keyLine, _keyLineStart, _keyPos);
-          keyTag = keyNode = valueNode = null;
-        }
-        skipSeparationSpace(state, true, -1);
-        ch = state.input.charCodeAt(state.position);
-      }
-      if ((state.line === _line || state.lineIndent > nodeIndent) && ch !== 0) {
-        throwError(state, "bad indentation of a mapping entry");
-      } else if (state.lineIndent < nodeIndent) {
-        break;
-      }
-    }
-    if (atExplicitKey) {
-      storeMappingPair(state, _result, overridableKeys, keyTag, keyNode, null, _keyLine, _keyLineStart, _keyPos);
-    }
-    if (detected) {
-      state.tag = _tag;
-      state.anchor = _anchor;
-      state.kind = "mapping";
-      state.result = _result;
-    }
-    return detected;
-  }
-  function readTagProperty(state) {
-    let isVerbatim = false;
-    let isNamed = false;
-    let tagHandle;
-    let tagName;
-    let ch = state.input.charCodeAt(state.position);
-    if (ch !== 33) return false;
-    if (state.tag !== null) {
-      throwError(state, "duplication of a tag property");
-    }
-    ch = state.input.charCodeAt(++state.position);
-    if (ch === 60) {
-      isVerbatim = true;
-      ch = state.input.charCodeAt(++state.position);
-    } else if (ch === 33) {
-      isNamed = true;
-      tagHandle = "!!";
-      ch = state.input.charCodeAt(++state.position);
-    } else {
-      tagHandle = "!";
-    }
-    let _position = state.position;
-    if (isVerbatim) {
-      do {
-        ch = state.input.charCodeAt(++state.position);
-      } while (ch !== 0 && ch !== 62);
-      if (state.position < state.length) {
-        tagName = state.input.slice(_position, state.position);
-        ch = state.input.charCodeAt(++state.position);
-      } else {
-        throwError(state, "unexpected end of the stream within a verbatim tag");
-      }
-    } else {
-      while (ch !== 0 && !isWsOrEol(ch)) {
-        if (ch === 33) {
-          if (!isNamed) {
-            tagHandle = state.input.slice(_position - 1, state.position + 1);
-            if (!PATTERN_TAG_HANDLE.test(tagHandle)) {
-              throwError(state, "named tag handle cannot contain such characters");
-            }
-            isNamed = true;
-            _position = state.position + 1;
-          } else {
-            throwError(state, "tag suffix cannot contain exclamation marks");
-          }
-        }
-        ch = state.input.charCodeAt(++state.position);
-      }
-      tagName = state.input.slice(_position, state.position);
-      if (PATTERN_FLOW_INDICATORS.test(tagName)) {
-        throwError(state, "tag suffix cannot contain flow indicator characters");
-      }
-    }
-    if (tagName && !PATTERN_TAG_URI.test(tagName)) {
-      throwError(state, "tag name cannot contain such characters: " + tagName);
-    }
-    try {
-      tagName = decodeURIComponent(tagName);
-    } catch (err) {
-      throwError(state, "tag name is malformed: " + tagName);
-    }
-    if (isVerbatim) {
-      state.tag = tagName;
-    } else if (_hasOwnProperty.call(state.tagMap, tagHandle)) {
-      state.tag = state.tagMap[tagHandle] + tagName;
-    } else if (tagHandle === "!") {
-      state.tag = "!" + tagName;
-    } else if (tagHandle === "!!") {
-      state.tag = "tag:yaml.org,2002:" + tagName;
-    } else {
-      throwError(state, 'undeclared tag handle "' + tagHandle + '"');
-    }
-    return true;
-  }
-  function readAnchorProperty(state) {
-    let ch = state.input.charCodeAt(state.position);
-    if (ch !== 38) return false;
-    if (state.anchor !== null) {
-      throwError(state, "duplication of an anchor property");
-    }
-    ch = state.input.charCodeAt(++state.position);
-    const _position = state.position;
-    while (ch !== 0 && !isWsOrEol(ch) && !isFlowIndicator(ch)) {
-      ch = state.input.charCodeAt(++state.position);
-    }
-    if (state.position === _position) {
-      throwError(state, "name of an anchor node must contain at least one character");
-    }
-    state.anchor = state.input.slice(_position, state.position);
-    return true;
-  }
-  function readAlias(state) {
-    let ch = state.input.charCodeAt(state.position);
-    if (ch !== 42) return false;
-    ch = state.input.charCodeAt(++state.position);
-    const _position = state.position;
-    while (ch !== 0 && !isWsOrEol(ch) && !isFlowIndicator(ch)) {
-      ch = state.input.charCodeAt(++state.position);
-    }
-    if (state.position === _position) {
-      throwError(state, "name of an alias node must contain at least one character");
-    }
-    const alias = state.input.slice(_position, state.position);
-    if (!_hasOwnProperty.call(state.anchorMap, alias)) {
-      throwError(state, 'unidentified alias "' + alias + '"');
-    }
-    state.result = state.anchorMap[alias];
-    skipSeparationSpace(state, true, -1);
-    return true;
-  }
-  function tryReadBlockMappingFromProperty(state, propertyStart, nodeIndent, flowIndent) {
-    const fallbackState = snapshotState(state);
-    beginAnchorTransaction(state);
-    restoreState(state, propertyStart);
-    state.tag = null;
-    state.anchor = null;
-    state.kind = null;
-    state.result = null;
-    if (readBlockMapping(state, nodeIndent, flowIndent) && state.kind === "mapping") {
-      commitAnchorTransaction(state);
-      return true;
-    }
-    rollbackAnchorTransaction(state);
-    restoreState(state, fallbackState);
-    return false;
-  }
-  function composeNode(state, parentIndent, nodeContext, allowToSeek, allowCompact) {
-    let allowBlockScalars;
-    let allowBlockCollections;
-    let indentStatus = 1;
-    let atNewLine = false;
-    let hasContent = false;
-    let propertyStart = null;
-    let type22;
-    let flowIndent;
-    let blockIndent;
-    if (state.depth >= state.maxDepth) {
-      throwError(state, "nesting exceeded maxDepth (" + state.maxDepth + ")");
-    }
-    state.depth += 1;
-    if (state.listener !== null) {
-      state.listener("open", state);
-    }
-    state.tag = null;
-    state.anchor = null;
-    state.kind = null;
-    state.result = null;
-    const allowBlockStyles = allowBlockScalars = allowBlockCollections = CONTEXT_BLOCK_OUT === nodeContext || CONTEXT_BLOCK_IN === nodeContext;
-    if (allowToSeek) {
-      if (skipSeparationSpace(state, true, -1)) {
-        atNewLine = true;
-        if (state.lineIndent > parentIndent) {
-          indentStatus = 1;
-        } else if (state.lineIndent === parentIndent) {
-          indentStatus = 0;
-        } else if (state.lineIndent < parentIndent) {
-          indentStatus = -1;
-        }
-      }
-    }
-    if (indentStatus === 1) {
-      while (true) {
-        const ch = state.input.charCodeAt(state.position);
-        const propertyState = snapshotState(state);
-        if (atNewLine && (ch === 33 && state.tag !== null || ch === 38 && state.anchor !== null)) {
-          break;
-        }
-        if (!readTagProperty(state) && !readAnchorProperty(state)) {
-          break;
-        }
-        if (propertyStart === null) {
-          propertyStart = propertyState;
-        }
-        if (skipSeparationSpace(state, true, -1)) {
-          atNewLine = true;
-          allowBlockCollections = allowBlockStyles;
-          if (state.lineIndent > parentIndent) {
-            indentStatus = 1;
-          } else if (state.lineIndent === parentIndent) {
-            indentStatus = 0;
-          } else if (state.lineIndent < parentIndent) {
-            indentStatus = -1;
-          }
-        } else {
-          allowBlockCollections = false;
-        }
-      }
-    }
-    if (allowBlockCollections) {
-      allowBlockCollections = atNewLine || allowCompact;
-    }
-    if (indentStatus === 1 || CONTEXT_BLOCK_OUT === nodeContext) {
-      if (CONTEXT_FLOW_IN === nodeContext || CONTEXT_FLOW_OUT === nodeContext) {
-        flowIndent = parentIndent;
-      } else {
-        flowIndent = parentIndent + 1;
-      }
-      blockIndent = state.position - state.lineStart;
-      if (indentStatus === 1) {
-        if (allowBlockCollections && (readBlockSequence(state, blockIndent) || readBlockMapping(state, blockIndent, flowIndent)) || readFlowCollection(state, flowIndent)) {
-          hasContent = true;
-        } else {
-          const ch = state.input.charCodeAt(state.position);
-          if (propertyStart !== null && allowBlockStyles && !allowBlockCollections && ch !== 124 && ch !== 62 && tryReadBlockMappingFromProperty(
-            state,
-            propertyStart,
-            propertyStart.position - propertyStart.lineStart,
-            flowIndent
-          )) {
-            hasContent = true;
-          } else if (allowBlockScalars && readBlockScalar(state, flowIndent) || readSingleQuotedScalar(state, flowIndent) || readDoubleQuotedScalar(state, flowIndent)) {
-            hasContent = true;
-          } else if (readAlias(state)) {
-            hasContent = true;
-            if (state.tag !== null || state.anchor !== null) {
-              throwError(state, "alias node should not have any properties");
-            }
-          } else if (readPlainScalar(state, flowIndent, CONTEXT_FLOW_IN === nodeContext)) {
-            hasContent = true;
-            if (state.tag === null) {
-              state.tag = "?";
-            }
-          }
-          if (state.anchor !== null) {
-            storeAnchor(state, state.anchor, state.result);
-          }
-        }
-      } else if (indentStatus === 0) {
-        hasContent = allowBlockCollections && readBlockSequence(state, blockIndent);
-      }
-    }
-    if (state.tag === null) {
-      if (state.anchor !== null) {
-        storeAnchor(state, state.anchor, state.result);
-      }
-    } else if (state.tag === "?") {
-      if (state.result !== null && state.kind !== "scalar") {
-        throwError(state, 'unacceptable node kind for !<?> tag; it should be "scalar", not "' + state.kind + '"');
-      }
-      for (let typeIndex = 0, typeQuantity = state.implicitTypes.length; typeIndex < typeQuantity; typeIndex += 1) {
-        type22 = state.implicitTypes[typeIndex];
-        if (type22.resolve(state.result)) {
-          state.result = type22.construct(state.result);
-          state.tag = type22.tag;
-          if (state.anchor !== null) {
-            storeAnchor(state, state.anchor, state.result);
-          }
-          break;
-        }
-      }
-    } else if (state.tag !== "!") {
-      if (_hasOwnProperty.call(state.typeMap[state.kind || "fallback"], state.tag)) {
-        type22 = state.typeMap[state.kind || "fallback"][state.tag];
-      } else {
-        type22 = null;
-        const typeList = state.typeMap.multi[state.kind || "fallback"];
-        for (let typeIndex = 0, typeQuantity = typeList.length; typeIndex < typeQuantity; typeIndex += 1) {
-          if (state.tag.slice(0, typeList[typeIndex].tag.length) === typeList[typeIndex].tag) {
-            type22 = typeList[typeIndex];
-            break;
-          }
-        }
-      }
-      if (!type22) {
-        throwError(state, "unknown tag !<" + state.tag + ">");
-      }
-      if (state.result !== null && type22.kind !== state.kind) {
-        throwError(state, "unacceptable node kind for !<" + state.tag + '> tag; it should be "' + type22.kind + '", not "' + state.kind + '"');
-      }
-      if (!type22.resolve(state.result, state.tag)) {
-        throwError(state, "cannot resolve a node with !<" + state.tag + "> explicit tag");
-      } else {
-        state.result = type22.construct(state.result, state.tag);
-        if (state.anchor !== null) {
-          storeAnchor(state, state.anchor, state.result);
-        }
-      }
-    }
-    if (state.listener !== null) {
-      state.listener("close", state);
-    }
-    state.depth -= 1;
-    return state.tag !== null || state.anchor !== null || hasContent;
-  }
-  function readDocument(state) {
-    const documentStart = state.position;
-    let hasDirectives = false;
-    let ch;
-    state.version = null;
-    state.checkLineBreaks = state.legacy;
-    state.tagMap = /* @__PURE__ */ Object.create(null);
-    state.anchorMap = /* @__PURE__ */ Object.create(null);
-    while ((ch = state.input.charCodeAt(state.position)) !== 0) {
-      skipSeparationSpace(state, true, -1);
-      ch = state.input.charCodeAt(state.position);
-      if (state.lineIndent > 0 || ch !== 37) {
-        break;
-      }
-      hasDirectives = true;
-      ch = state.input.charCodeAt(++state.position);
-      let _position = state.position;
-      while (ch !== 0 && !isWsOrEol(ch)) {
-        ch = state.input.charCodeAt(++state.position);
-      }
-      const directiveName = state.input.slice(_position, state.position);
-      const directiveArgs = [];
-      if (directiveName.length < 1) {
-        throwError(state, "directive name must not be less than one character in length");
-      }
-      while (ch !== 0) {
-        while (isWhiteSpace(ch)) {
-          ch = state.input.charCodeAt(++state.position);
-        }
-        if (ch === 35) {
-          do {
-            ch = state.input.charCodeAt(++state.position);
-          } while (ch !== 0 && !isEol(ch));
-          break;
-        }
-        if (isEol(ch)) break;
-        _position = state.position;
-        while (ch !== 0 && !isWsOrEol(ch)) {
-          ch = state.input.charCodeAt(++state.position);
-        }
-        directiveArgs.push(state.input.slice(_position, state.position));
-      }
-      if (ch !== 0) readLineBreak(state);
-      if (_hasOwnProperty.call(directiveHandlers, directiveName)) {
-        directiveHandlers[directiveName](state, directiveName, directiveArgs);
-      } else {
-        throwWarning(state, 'unknown document directive "' + directiveName + '"');
-      }
-    }
-    skipSeparationSpace(state, true, -1);
-    if (state.lineIndent === 0 && state.input.charCodeAt(state.position) === 45 && state.input.charCodeAt(state.position + 1) === 45 && state.input.charCodeAt(state.position + 2) === 45) {
-      state.position += 3;
-      skipSeparationSpace(state, true, -1);
-    } else if (hasDirectives) {
-      throwError(state, "directives end mark is expected");
-    }
-    composeNode(state, state.lineIndent - 1, CONTEXT_BLOCK_OUT, false, true);
-    skipSeparationSpace(state, true, -1);
-    if (state.checkLineBreaks && PATTERN_NON_ASCII_LINE_BREAKS.test(state.input.slice(documentStart, state.position))) {
-      throwWarning(state, "non-ASCII line breaks are interpreted as content");
-    }
-    state.documents.push(state.result);
-    if (state.position === state.lineStart && testDocumentSeparator(state)) {
-      if (state.input.charCodeAt(state.position) === 46) {
-        state.position += 3;
-        skipSeparationSpace(state, true, -1);
-      }
-      return;
-    }
-    if (state.position < state.length - 1) {
-      throwError(state, "end of the stream or a document separator is expected");
-    }
-  }
-  function loadDocuments(input, options) {
-    input = String(input);
-    options = options || {};
-    if (input.length !== 0) {
-      if (input.charCodeAt(input.length - 1) !== 10 && input.charCodeAt(input.length - 1) !== 13) {
-        input += "\n";
-      }
-      if (input.charCodeAt(0) === 65279) {
-        input = input.slice(1);
-      }
-    }
-    const state = new State(input, options);
-    const nullpos = input.indexOf("\0");
-    if (nullpos !== -1) {
-      state.position = nullpos;
-      throwError(state, "null byte is not allowed in input");
-    }
-    state.input += "\0";
-    while (state.input.charCodeAt(state.position) === 32) {
-      state.lineIndent += 1;
-      state.position += 1;
-    }
-    while (state.position < state.length - 1) {
-      readDocument(state);
-    }
-    return state.documents;
-  }
-  function loadAll22(input, iterator, options) {
-    if (iterator !== null && typeof iterator === "object" && typeof options === "undefined") {
-      options = iterator;
-      iterator = null;
-    }
-    const documents = loadDocuments(input, options);
-    if (typeof iterator !== "function") {
-      return documents;
-    }
-    for (let index2 = 0, length = documents.length; index2 < length; index2 += 1) {
-      iterator(documents[index2]);
-    }
-  }
-  function load22(input, options) {
-    const documents = loadDocuments(input, options);
-    if (documents.length === 0) {
-      return void 0;
-    } else if (documents.length === 1) {
-      return documents[0];
-    }
-    throw new YAMLException22("expected a single document in the stream, but found more");
-  }
-  loader2.loadAll = loadAll22;
-  loader2.load = load22;
-  return loader2;
-}
-var dumper2 = {};
-var hasRequiredDumper2;
-function requireDumper2() {
-  if (hasRequiredDumper2) return dumper2;
-  hasRequiredDumper2 = 1;
-  const common22 = requireCommon2();
-  const YAMLException22 = requireException2();
-  const DEFAULT_SCHEMA22 = require_default2();
-  const _toString = Object.prototype.toString;
-  const _hasOwnProperty = Object.prototype.hasOwnProperty;
-  const CHAR_BOM = 65279;
-  const CHAR_TAB = 9;
-  const CHAR_LINE_FEED = 10;
-  const CHAR_CARRIAGE_RETURN = 13;
-  const CHAR_SPACE = 32;
-  const CHAR_EXCLAMATION = 33;
-  const CHAR_DOUBLE_QUOTE = 34;
-  const CHAR_SHARP = 35;
-  const CHAR_PERCENT = 37;
-  const CHAR_AMPERSAND = 38;
-  const CHAR_SINGLE_QUOTE = 39;
-  const CHAR_ASTERISK = 42;
-  const CHAR_COMMA = 44;
-  const CHAR_MINUS = 45;
-  const CHAR_COLON = 58;
-  const CHAR_EQUALS = 61;
-  const CHAR_GREATER_THAN = 62;
-  const CHAR_QUESTION = 63;
-  const CHAR_COMMERCIAL_AT = 64;
-  const CHAR_LEFT_SQUARE_BRACKET = 91;
-  const CHAR_RIGHT_SQUARE_BRACKET = 93;
-  const CHAR_GRAVE_ACCENT = 96;
-  const CHAR_LEFT_CURLY_BRACKET = 123;
-  const CHAR_VERTICAL_LINE = 124;
-  const CHAR_RIGHT_CURLY_BRACKET = 125;
-  const ESCAPE_SEQUENCES = {};
-  ESCAPE_SEQUENCES[0] = "\\0";
-  ESCAPE_SEQUENCES[7] = "\\a";
-  ESCAPE_SEQUENCES[8] = "\\b";
-  ESCAPE_SEQUENCES[9] = "\\t";
-  ESCAPE_SEQUENCES[10] = "\\n";
-  ESCAPE_SEQUENCES[11] = "\\v";
-  ESCAPE_SEQUENCES[12] = "\\f";
-  ESCAPE_SEQUENCES[13] = "\\r";
-  ESCAPE_SEQUENCES[27] = "\\e";
-  ESCAPE_SEQUENCES[34] = '\\"';
-  ESCAPE_SEQUENCES[92] = "\\\\";
-  ESCAPE_SEQUENCES[133] = "\\N";
-  ESCAPE_SEQUENCES[160] = "\\_";
-  ESCAPE_SEQUENCES[8232] = "\\L";
-  ESCAPE_SEQUENCES[8233] = "\\P";
-  const DEPRECATED_BOOLEANS_SYNTAX = [
-    "y",
-    "Y",
-    "yes",
-    "Yes",
-    "YES",
-    "on",
-    "On",
-    "ON",
-    "n",
-    "N",
-    "no",
-    "No",
-    "NO",
-    "off",
-    "Off",
-    "OFF"
-  ];
-  const DEPRECATED_BASE60_SYNTAX = /^[-+]?[0-9_]+(?::[0-9_]+)+(?:\.[0-9_]*)?$/;
-  function compileStyleMap(schema22, map22) {
-    if (map22 === null) return {};
-    const result = {};
-    const keys = Object.keys(map22);
-    for (let index2 = 0, length = keys.length; index2 < length; index2 += 1) {
-      let tag = keys[index2];
-      let style = String(map22[tag]);
-      if (tag.slice(0, 2) === "!!") {
-        tag = "tag:yaml.org,2002:" + tag.slice(2);
-      }
-      const type22 = schema22.compiledTypeMap["fallback"][tag];
-      if (type22 && _hasOwnProperty.call(type22.styleAliases, style)) {
-        style = type22.styleAliases[style];
-      }
-      result[tag] = style;
-    }
-    return result;
-  }
-  function encodeHex(character) {
-    let handle2;
-    let length;
-    const string = character.toString(16).toUpperCase();
-    if (character <= 255) {
-      handle2 = "x";
-      length = 2;
-    } else if (character <= 65535) {
-      handle2 = "u";
-      length = 4;
-    } else if (character <= 4294967295) {
-      handle2 = "U";
-      length = 8;
-    } else {
-      throw new YAMLException22("code point within a string may not be greater than 0xFFFFFFFF");
-    }
-    return "\\" + handle2 + common22.repeat("0", length - string.length) + string;
-  }
-  const QUOTING_TYPE_SINGLE = 1;
-  const QUOTING_TYPE_DOUBLE = 2;
-  function State(options) {
-    this.schema = options["schema"] || DEFAULT_SCHEMA22;
-    this.indent = Math.max(1, options["indent"] || 2);
-    this.noArrayIndent = options["noArrayIndent"] || false;
-    this.skipInvalid = options["skipInvalid"] || false;
-    this.flowLevel = common22.isNothing(options["flowLevel"]) ? -1 : options["flowLevel"];
-    this.styleMap = compileStyleMap(this.schema, options["styles"] || null);
-    this.sortKeys = options["sortKeys"] || false;
-    this.lineWidth = options["lineWidth"] || 80;
-    this.noRefs = options["noRefs"] || false;
-    this.noCompatMode = options["noCompatMode"] || false;
-    this.condenseFlow = options["condenseFlow"] || false;
-    this.quotingType = options["quotingType"] === '"' ? QUOTING_TYPE_DOUBLE : QUOTING_TYPE_SINGLE;
-    this.forceQuotes = options["forceQuotes"] || false;
-    this.replacer = typeof options["replacer"] === "function" ? options["replacer"] : null;
-    this.implicitTypes = this.schema.compiledImplicit;
-    this.explicitTypes = this.schema.compiledExplicit;
-    this.tag = null;
-    this.result = "";
-    this.duplicates = [];
-    this.usedDuplicates = null;
-  }
-  function indentString(string, spaces) {
-    const ind = common22.repeat(" ", spaces);
-    let position = 0;
-    let result = "";
-    const length = string.length;
-    while (position < length) {
-      let line;
-      const next = string.indexOf("\n", position);
-      if (next === -1) {
-        line = string.slice(position);
-        position = length;
-      } else {
-        line = string.slice(position, next + 1);
-        position = next + 1;
-      }
-      if (line.length && line !== "\n") result += ind;
-      result += line;
-    }
-    return result;
-  }
-  function generateNextLine(state, level) {
-    return "\n" + common22.repeat(" ", state.indent * level);
-  }
-  function testImplicitResolving(state, str22) {
-    for (let index2 = 0, length = state.implicitTypes.length; index2 < length; index2 += 1) {
-      const type22 = state.implicitTypes[index2];
-      if (type22.resolve(str22)) {
-        return true;
-      }
-    }
-    return false;
-  }
-  function isWhitespace(c) {
-    return c === CHAR_SPACE || c === CHAR_TAB;
-  }
-  function isPrintable(c) {
-    return c >= 32 && c <= 126 || c >= 161 && c <= 55295 && c !== 8232 && c !== 8233 || c >= 57344 && c <= 65533 && c !== CHAR_BOM || c >= 65536 && c <= 1114111;
-  }
-  function isNsCharOrWhitespace(c) {
-    return isPrintable(c) && c !== CHAR_BOM && // - b-char
-    c !== CHAR_CARRIAGE_RETURN && c !== CHAR_LINE_FEED;
-  }
-  function isPlainSafe(c, prev, inblock) {
-    const cIsNsCharOrWhitespace = isNsCharOrWhitespace(c);
-    const cIsNsChar = cIsNsCharOrWhitespace && !isWhitespace(c);
-    return (
-      // ns-plain-safe
-      (inblock ? cIsNsCharOrWhitespace : cIsNsCharOrWhitespace && // - c-flow-indicator
-      c !== CHAR_COMMA && c !== CHAR_LEFT_SQUARE_BRACKET && c !== CHAR_RIGHT_SQUARE_BRACKET && c !== CHAR_LEFT_CURLY_BRACKET && c !== CHAR_RIGHT_CURLY_BRACKET) && // ns-plain-char
-      c !== CHAR_SHARP && // false on '#'
-      !(prev === CHAR_COLON && !cIsNsChar) || // false on ': '
-      isNsCharOrWhitespace(prev) && !isWhitespace(prev) && c === CHAR_SHARP || // change to true on '[^ ]#'
-      prev === CHAR_COLON && cIsNsChar
-    );
-  }
-  function isPlainSafeFirst(c) {
-    return isPrintable(c) && c !== CHAR_BOM && !isWhitespace(c) && // - s-white
-    // - (c-indicator ::=
-    // “-” | “?” | “:” | “,” | “[” | “]” | “{” | “}”
-    c !== CHAR_MINUS && c !== CHAR_QUESTION && c !== CHAR_COLON && c !== CHAR_COMMA && c !== CHAR_LEFT_SQUARE_BRACKET && c !== CHAR_RIGHT_SQUARE_BRACKET && c !== CHAR_LEFT_CURLY_BRACKET && c !== CHAR_RIGHT_CURLY_BRACKET && // | “#” | “&” | “*” | “!” | “|” | “=” | “>” | “'” | “"”
-    c !== CHAR_SHARP && c !== CHAR_AMPERSAND && c !== CHAR_ASTERISK && c !== CHAR_EXCLAMATION && c !== CHAR_VERTICAL_LINE && c !== CHAR_EQUALS && c !== CHAR_GREATER_THAN && c !== CHAR_SINGLE_QUOTE && c !== CHAR_DOUBLE_QUOTE && // | “%” | “@” | “`”)
-    c !== CHAR_PERCENT && c !== CHAR_COMMERCIAL_AT && c !== CHAR_GRAVE_ACCENT;
-  }
-  function isPlainSafeLast(c) {
-    return !isWhitespace(c) && c !== CHAR_COLON;
-  }
-  function codePointAt(string, pos) {
-    const first = string.charCodeAt(pos);
-    let second;
-    if (first >= 55296 && first <= 56319 && pos + 1 < string.length) {
-      second = string.charCodeAt(pos + 1);
-      if (second >= 56320 && second <= 57343) {
-        return (first - 55296) * 1024 + second - 56320 + 65536;
-      }
-    }
-    return first;
-  }
-  function needIndentIndicator(string) {
-    const leadingSpaceRe = /^\n* /;
-    return leadingSpaceRe.test(string);
-  }
-  const STYLE_PLAIN = 1;
-  const STYLE_SINGLE = 2;
-  const STYLE_LITERAL = 3;
-  const STYLE_FOLDED = 4;
-  const STYLE_DOUBLE = 5;
-  function chooseScalarStyle(string, singleLineOnly, indentPerLevel, lineWidth, testAmbiguousType, quotingType, forceQuotes, inblock) {
-    let i;
-    let char = 0;
-    let prevChar = null;
-    let hasLineBreak = false;
-    let hasFoldableLine = false;
-    const shouldTrackWidth = lineWidth !== -1;
-    let previousLineBreak = -1;
-    let plain = isPlainSafeFirst(codePointAt(string, 0)) && isPlainSafeLast(codePointAt(string, string.length - 1));
-    if (singleLineOnly || forceQuotes) {
-      for (i = 0; i < string.length; char >= 65536 ? i += 2 : i++) {
-        char = codePointAt(string, i);
-        if (!isPrintable(char)) {
-          return STYLE_DOUBLE;
-        }
-        plain = plain && isPlainSafe(char, prevChar, inblock);
-        prevChar = char;
-      }
-    } else {
-      for (i = 0; i < string.length; char >= 65536 ? i += 2 : i++) {
-        char = codePointAt(string, i);
-        if (char === CHAR_LINE_FEED) {
-          hasLineBreak = true;
-          if (shouldTrackWidth) {
-            hasFoldableLine = hasFoldableLine || // Foldable line = too long, and not more-indented.
-            i - previousLineBreak - 1 > lineWidth && string[previousLineBreak + 1] !== " ";
-            previousLineBreak = i;
-          }
-        } else if (!isPrintable(char)) {
-          return STYLE_DOUBLE;
-        }
-        plain = plain && isPlainSafe(char, prevChar, inblock);
-        prevChar = char;
-      }
-      hasFoldableLine = hasFoldableLine || shouldTrackWidth && (i - previousLineBreak - 1 > lineWidth && string[previousLineBreak + 1] !== " ");
-    }
-    if (!hasLineBreak && !hasFoldableLine) {
-      if (plain && !forceQuotes && !testAmbiguousType(string)) {
-        return STYLE_PLAIN;
-      }
-      return quotingType === QUOTING_TYPE_DOUBLE ? STYLE_DOUBLE : STYLE_SINGLE;
-    }
-    if (indentPerLevel > 9 && needIndentIndicator(string)) {
-      return STYLE_DOUBLE;
-    }
-    if (!forceQuotes) {
-      return hasFoldableLine ? STYLE_FOLDED : STYLE_LITERAL;
-    }
-    return quotingType === QUOTING_TYPE_DOUBLE ? STYLE_DOUBLE : STYLE_SINGLE;
-  }
-  function writeScalar(state, string, level, iskey, inblock) {
-    state.dump = (function() {
-      if (string.length === 0) {
-        return state.quotingType === QUOTING_TYPE_DOUBLE ? '""' : "''";
-      }
-      if (!state.noCompatMode) {
-        if (DEPRECATED_BOOLEANS_SYNTAX.indexOf(string) !== -1 || DEPRECATED_BASE60_SYNTAX.test(string)) {
-          return state.quotingType === QUOTING_TYPE_DOUBLE ? '"' + string + '"' : "'" + string + "'";
-        }
-      }
-      const indent = state.indent * Math.max(1, level);
-      const lineWidth = state.lineWidth === -1 ? -1 : Math.max(Math.min(state.lineWidth, 40), state.lineWidth - indent);
-      const singleLineOnly = iskey || // No block styles in flow mode.
-      state.flowLevel > -1 && level >= state.flowLevel;
-      function testAmbiguity(string2) {
-        return testImplicitResolving(state, string2);
-      }
-      switch (chooseScalarStyle(
-        string,
-        singleLineOnly,
-        state.indent,
-        lineWidth,
-        testAmbiguity,
-        state.quotingType,
-        state.forceQuotes && !iskey,
-        inblock
-      )) {
-        case STYLE_PLAIN:
-          return string;
-        case STYLE_SINGLE:
-          return "'" + string.replace(/'/g, "''") + "'";
-        case STYLE_LITERAL:
-          return "|" + blockHeader(string, state.indent) + dropEndingNewline(indentString(string, indent));
-        case STYLE_FOLDED:
-          return ">" + blockHeader(string, state.indent) + dropEndingNewline(indentString(foldString(string, lineWidth), indent));
-        case STYLE_DOUBLE:
-          return '"' + escapeString(string) + '"';
-        default:
-          throw new YAMLException22("impossible error: invalid scalar style");
-      }
-    })();
-  }
-  function blockHeader(string, indentPerLevel) {
-    const indentIndicator = needIndentIndicator(string) ? String(indentPerLevel) : "";
-    const clip = string[string.length - 1] === "\n";
-    const keep = clip && (string[string.length - 2] === "\n" || string === "\n");
-    const chomp = keep ? "+" : clip ? "" : "-";
-    return indentIndicator + chomp + "\n";
-  }
-  function dropEndingNewline(string) {
-    return string[string.length - 1] === "\n" ? string.slice(0, -1) : string;
-  }
-  function foldString(string, width) {
-    const lineRe = /(\n+)([^\n]*)/g;
-    let result = (function() {
-      let nextLF = string.indexOf("\n");
-      nextLF = nextLF !== -1 ? nextLF : string.length;
-      lineRe.lastIndex = nextLF;
-      return foldLine(string.slice(0, nextLF), width);
-    })();
-    let prevMoreIndented = string[0] === "\n" || string[0] === " ";
-    let moreIndented;
-    let match;
-    while (match = lineRe.exec(string)) {
-      const prefix = match[1];
-      const line = match[2];
-      moreIndented = line[0] === " ";
-      result += prefix + (!prevMoreIndented && !moreIndented && line !== "" ? "\n" : "") + foldLine(line, width);
-      prevMoreIndented = moreIndented;
-    }
-    return result;
-  }
-  function foldLine(line, width) {
-    if (line === "" || line[0] === " ") return line;
-    const breakRe = / [^ ]/g;
-    let match;
-    let start = 0;
-    let end;
-    let curr = 0;
-    let next = 0;
-    let result = "";
-    while (match = breakRe.exec(line)) {
-      next = match.index;
-      if (next - start > width) {
-        end = curr > start ? curr : next;
-        result += "\n" + line.slice(start, end);
-        start = end + 1;
-      }
-      curr = next;
-    }
-    result += "\n";
-    if (line.length - start > width && curr > start) {
-      result += line.slice(start, curr) + "\n" + line.slice(curr + 1);
-    } else {
-      result += line.slice(start);
-    }
-    return result.slice(1);
-  }
-  function escapeString(string) {
-    let result = "";
-    let char = 0;
-    for (let i = 0; i < string.length; char >= 65536 ? i += 2 : i++) {
-      char = codePointAt(string, i);
-      const escapeSeq = ESCAPE_SEQUENCES[char];
-      if (!escapeSeq && isPrintable(char)) {
-        result += string[i];
-        if (char >= 65536) result += string[i + 1];
-      } else {
-        result += escapeSeq || encodeHex(char);
-      }
-    }
-    return result;
-  }
-  function writeFlowSequence(state, level, object) {
-    let _result = "";
-    const _tag = state.tag;
-    for (let index2 = 0, length = object.length; index2 < length; index2 += 1) {
-      let value = object[index2];
-      if (state.replacer) {
-        value = state.replacer.call(object, String(index2), value);
-      }
-      if (writeNode(state, level, value, false, false) || typeof value === "undefined" && writeNode(state, level, null, false, false)) {
-        if (_result !== "") _result += "," + (!state.condenseFlow ? " " : "");
-        _result += state.dump;
-      }
-    }
-    state.tag = _tag;
-    state.dump = "[" + _result + "]";
-  }
-  function writeBlockSequence(state, level, object, compact) {
-    let _result = "";
-    const _tag = state.tag;
-    for (let index2 = 0, length = object.length; index2 < length; index2 += 1) {
-      let value = object[index2];
-      if (state.replacer) {
-        value = state.replacer.call(object, String(index2), value);
-      }
-      if (writeNode(state, level + 1, value, true, true, false, true) || typeof value === "undefined" && writeNode(state, level + 1, null, true, true, false, true)) {
-        if (!compact || _result !== "") {
-          _result += generateNextLine(state, level);
-        }
-        if (state.dump && CHAR_LINE_FEED === state.dump.charCodeAt(0)) {
-          _result += "-";
-        } else {
-          _result += "- ";
-        }
-        _result += state.dump;
-      }
-    }
-    state.tag = _tag;
-    state.dump = _result || "[]";
-  }
-  function writeFlowMapping(state, level, object) {
-    let _result = "";
-    const _tag = state.tag;
-    const objectKeyList = Object.keys(object);
-    for (let index2 = 0, length = objectKeyList.length; index2 < length; index2 += 1) {
-      let pairBuffer = "";
-      if (_result !== "") pairBuffer += ", ";
-      if (state.condenseFlow) pairBuffer += '"';
-      const objectKey = objectKeyList[index2];
-      let objectValue = object[objectKey];
-      if (state.replacer) {
-        objectValue = state.replacer.call(object, objectKey, objectValue);
-      }
-      if (!writeNode(state, level, objectKey, false, false)) {
-        continue;
-      }
-      if (state.dump.length > 1024) pairBuffer += "? ";
-      pairBuffer += state.dump + (state.condenseFlow ? '"' : "") + ":" + (state.condenseFlow ? "" : " ");
-      if (!writeNode(state, level, objectValue, false, false)) {
-        continue;
-      }
-      pairBuffer += state.dump;
-      _result += pairBuffer;
-    }
-    state.tag = _tag;
-    state.dump = "{" + _result + "}";
-  }
-  function writeBlockMapping(state, level, object, compact) {
-    let _result = "";
-    const _tag = state.tag;
-    const objectKeyList = Object.keys(object);
-    if (state.sortKeys === true) {
-      objectKeyList.sort();
-    } else if (typeof state.sortKeys === "function") {
-      objectKeyList.sort(state.sortKeys);
-    } else if (state.sortKeys) {
-      throw new YAMLException22("sortKeys must be a boolean or a function");
-    }
-    for (let index2 = 0, length = objectKeyList.length; index2 < length; index2 += 1) {
-      let pairBuffer = "";
-      if (!compact || _result !== "") {
-        pairBuffer += generateNextLine(state, level);
-      }
-      const objectKey = objectKeyList[index2];
-      let objectValue = object[objectKey];
-      if (state.replacer) {
-        objectValue = state.replacer.call(object, objectKey, objectValue);
-      }
-      if (!writeNode(state, level + 1, objectKey, true, true, true)) {
-        continue;
-      }
-      const explicitPair = state.tag !== null && state.tag !== "?" || state.dump && state.dump.length > 1024;
-      if (explicitPair) {
-        if (state.dump && CHAR_LINE_FEED === state.dump.charCodeAt(0)) {
-          pairBuffer += "?";
-        } else {
-          pairBuffer += "? ";
-        }
-      }
-      pairBuffer += state.dump;
-      if (explicitPair) {
-        pairBuffer += generateNextLine(state, level);
-      }
-      if (!writeNode(state, level + 1, objectValue, true, explicitPair)) {
-        continue;
-      }
-      if (state.dump && CHAR_LINE_FEED === state.dump.charCodeAt(0)) {
-        pairBuffer += ":";
-      } else {
-        pairBuffer += ": ";
-      }
-      pairBuffer += state.dump;
-      _result += pairBuffer;
-    }
-    state.tag = _tag;
-    state.dump = _result || "{}";
-  }
-  function detectType(state, object, explicit) {
-    const typeList = explicit ? state.explicitTypes : state.implicitTypes;
-    for (let index2 = 0, length = typeList.length; index2 < length; index2 += 1) {
-      const type22 = typeList[index2];
-      if ((type22.instanceOf || type22.predicate) && (!type22.instanceOf || typeof object === "object" && object instanceof type22.instanceOf) && (!type22.predicate || type22.predicate(object))) {
-        if (explicit) {
-          if (type22.multi && type22.representName) {
-            state.tag = type22.representName(object);
-          } else {
-            state.tag = type22.tag;
-          }
-        } else {
-          state.tag = "?";
-        }
-        if (type22.represent) {
-          const style = state.styleMap[type22.tag] || type22.defaultStyle;
-          let _result;
-          if (_toString.call(type22.represent) === "[object Function]") {
-            _result = type22.represent(object, style);
-          } else if (_hasOwnProperty.call(type22.represent, style)) {
-            _result = type22.represent[style](object, style);
-          } else {
-            throw new YAMLException22("!<" + type22.tag + '> tag resolver accepts not "' + style + '" style');
-          }
-          state.dump = _result;
-        }
-        return true;
-      }
-    }
-    return false;
-  }
-  function writeNode(state, level, object, block, compact, iskey, isblockseq) {
-    state.tag = null;
-    state.dump = object;
-    if (!detectType(state, object, false)) {
-      detectType(state, object, true);
-    }
-    const type22 = _toString.call(state.dump);
-    const inblock = block;
-    if (block) {
-      block = state.flowLevel < 0 || state.flowLevel > level;
-    }
-    const objectOrArray = type22 === "[object Object]" || type22 === "[object Array]";
-    let duplicateIndex;
-    let duplicate;
-    if (objectOrArray) {
-      duplicateIndex = state.duplicates.indexOf(object);
-      duplicate = duplicateIndex !== -1;
-    }
-    if (state.tag !== null && state.tag !== "?" || duplicate || state.indent !== 2 && level > 0) {
-      compact = false;
-    }
-    if (duplicate && state.usedDuplicates[duplicateIndex]) {
-      state.dump = "*ref_" + duplicateIndex;
-    } else {
-      if (objectOrArray && duplicate && !state.usedDuplicates[duplicateIndex]) {
-        state.usedDuplicates[duplicateIndex] = true;
-      }
-      if (type22 === "[object Object]") {
-        if (block && Object.keys(state.dump).length !== 0) {
-          writeBlockMapping(state, level, state.dump, compact);
-          if (duplicate) {
-            state.dump = "&ref_" + duplicateIndex + state.dump;
-          }
-        } else {
-          writeFlowMapping(state, level, state.dump);
-          if (duplicate) {
-            state.dump = "&ref_" + duplicateIndex + " " + state.dump;
-          }
-        }
-      } else if (type22 === "[object Array]") {
-        if (block && state.dump.length !== 0) {
-          if (state.noArrayIndent && !isblockseq && level > 0) {
-            writeBlockSequence(state, level - 1, state.dump, compact);
-          } else {
-            writeBlockSequence(state, level, state.dump, compact);
-          }
-          if (duplicate) {
-            state.dump = "&ref_" + duplicateIndex + state.dump;
-          }
-        } else {
-          writeFlowSequence(state, level, state.dump);
-          if (duplicate) {
-            state.dump = "&ref_" + duplicateIndex + " " + state.dump;
-          }
-        }
-      } else if (type22 === "[object String]") {
-        if (state.tag !== "?") {
-          writeScalar(state, state.dump, level, iskey, inblock);
-        }
-      } else if (type22 === "[object Undefined]") {
-        return false;
-      } else {
-        if (state.skipInvalid) return false;
-        throw new YAMLException22("unacceptable kind of an object to dump " + type22);
-      }
-      if (state.tag !== null && state.tag !== "?") {
-        let tagStr = encodeURI(
-          state.tag[0] === "!" ? state.tag.slice(1) : state.tag
-        ).replace(/!/g, "%21");
-        if (state.tag[0] === "!") {
-          tagStr = "!" + tagStr;
-        } else if (tagStr.slice(0, 18) === "tag:yaml.org,2002:") {
-          tagStr = "!!" + tagStr.slice(18);
-        } else {
-          tagStr = "!<" + tagStr + ">";
-        }
-        state.dump = tagStr + " " + state.dump;
-      }
-    }
-    return true;
-  }
-  function getDuplicateReferences(object, state) {
-    const objects = [];
-    const duplicatesIndexes = [];
-    inspectNode(object, objects, duplicatesIndexes);
-    const length = duplicatesIndexes.length;
-    for (let index2 = 0; index2 < length; index2 += 1) {
-      state.duplicates.push(objects[duplicatesIndexes[index2]]);
-    }
-    state.usedDuplicates = new Array(length);
-  }
-  function inspectNode(object, objects, duplicatesIndexes) {
-    if (object !== null && typeof object === "object") {
-      const index2 = objects.indexOf(object);
-      if (index2 !== -1) {
-        if (duplicatesIndexes.indexOf(index2) === -1) {
-          duplicatesIndexes.push(index2);
-        }
-      } else {
-        objects.push(object);
-        if (Array.isArray(object)) {
-          for (let i = 0, length = object.length; i < length; i += 1) {
-            inspectNode(object[i], objects, duplicatesIndexes);
-          }
-        } else {
-          const objectKeyList = Object.keys(object);
-          for (let i = 0, length = objectKeyList.length; i < length; i += 1) {
-            inspectNode(object[objectKeyList[i]], objects, duplicatesIndexes);
-          }
-        }
-      }
-    }
-  }
-  function dump22(input, options) {
-    options = options || {};
-    const state = new State(options);
-    if (!state.noRefs) getDuplicateReferences(input, state);
-    let value = input;
-    if (state.replacer) {
-      value = state.replacer.call({ "": value }, "", value);
-    }
-    if (writeNode(state, 0, value, true, true)) return state.dump + "\n";
-    return "";
-  }
-  dumper2.dump = dump22;
-  return dumper2;
-}
-var hasRequiredJsYaml2;
-function requireJsYaml2() {
-  if (hasRequiredJsYaml2) return jsYaml2;
-  hasRequiredJsYaml2 = 1;
-  const loader22 = requireLoader2();
-  const dumper22 = requireDumper2();
-  function renamed(from, to) {
-    return function() {
-      throw new Error("Function yaml." + from + " is removed in js-yaml 4. Use yaml." + to + " instead, which is now safe by default.");
-    };
-  }
-  jsYaml2.Type = requireType2();
-  jsYaml2.Schema = requireSchema2();
-  jsYaml2.FAILSAFE_SCHEMA = requireFailsafe2();
-  jsYaml2.JSON_SCHEMA = requireJson2();
-  jsYaml2.CORE_SCHEMA = requireCore2();
-  jsYaml2.DEFAULT_SCHEMA = require_default2();
-  jsYaml2.load = loader22.load;
-  jsYaml2.loadAll = loader22.loadAll;
-  jsYaml2.dump = dumper22.dump;
-  jsYaml2.YAMLException = requireException2();
-  jsYaml2.types = {
-    binary: requireBinary2(),
-    float: requireFloat2(),
-    map: requireMap2(),
-    null: require_null2(),
-    pairs: requirePairs2(),
-    set: requireSet2(),
-    timestamp: requireTimestamp2(),
-    bool: requireBool2(),
-    int: requireInt2(),
-    merge: requireMerge2(),
-    omap: requireOmap2(),
-    seq: requireSeq2(),
-    str: requireStr2()
-  };
-  jsYaml2.safeLoad = renamed("safeLoad", "load");
-  jsYaml2.safeLoadAll = renamed("safeLoadAll", "loadAll");
-  jsYaml2.safeDump = renamed("safeDump", "dump");
-  return jsYaml2;
-}
-var jsYamlExports2 = requireJsYaml2();
-var yaml2 = /* @__PURE__ */ getDefaultExportFromCjs2(jsYamlExports2);
-var {
-  Type: Type2,
-  Schema: Schema2,
-  FAILSAFE_SCHEMA: FAILSAFE_SCHEMA2,
-  JSON_SCHEMA: JSON_SCHEMA2,
-  CORE_SCHEMA: CORE_SCHEMA2,
-  DEFAULT_SCHEMA: DEFAULT_SCHEMA2,
-  load: load3,
-  loadAll: loadAll2,
-  dump: dump2,
-  YAMLException: YAMLException2,
-  types: types2,
-  safeLoad: safeLoad2,
-  safeLoadAll: safeLoadAll2,
-  safeDump: safeDump2
-} = yaml2;
-
-// src/propose.ts
-function nextDecisionId(map3, ticket) {
-  const ids = map3.decisions.map((d) => parseDecisionId(d.data.id)).filter((p) => p !== null);
+function nextDecisionId(map2, ticket) {
+  const ids = map2.decisions.map((d) => parseDecisionId(d.data.id)).filter((p) => p !== null);
   const same = ids.filter((p) => (p.ticket ?? "") === (ticket ?? ""));
   const n = Math.max(0, ...same.map((p) => p.n)) + 1;
   return ticket ? `D-${ticket}-${n}` : `D-${n}`;
 }
-function buildProposal(map3, input, today, uid = randomUUID()) {
+function buildProposal(map2, input, today, uid = randomUUID()) {
   const errors = [];
-  const agent = person(map3, input.by);
+  const agent = person(map2, input.by);
   if (!agent?.agent) errors.push(`by: "${input.by}" is not an agent in people of .map/appmap.yaml. Agents propose; only a person answers.`);
   if (!QUESTION_TYPES.includes(input.type)) errors.push(`type: one of ${QUESTION_TYPES.join(", ")}.`);
   if (!input.title?.trim() || !input.question?.trim() || !input.why?.trim()) errors.push("title, question and why are required.");
   if (input.ticket !== void 0 && !/^(\d+|[A-Z][A-Z0-9]*-\d+)$/.test(input.ticket)) errors.push("ticket: an issue number (43) or a tracker key (ENG-123).");
-  if (input.supersedes && !reduceMapDecisions(map3).byUid.has(input.supersedes)) errors.push(`supersedes: no decision has uid ${input.supersedes}.`);
+  if (input.supersedes && !reduceMapDecisions(map2).byUid.has(input.supersedes)) errors.push(`supersedes: no decision has uid ${input.supersedes}.`);
   if (errors.length) return { errors };
   const d = {
     uid,
-    id: nextDecisionId(map3, input.ticket),
+    id: nextDecisionId(map2, input.ticket),
     title: input.title.trim(),
     question: { type: input.type, instructions: input.question.trim(), ...input.criteria && { criteria: input.criteria } },
     scope: input.scope,
@@ -10143,7 +7075,7 @@ function buildProposal(map3, input, today, uid = randomUUID()) {
   };
   const values = answerOptions(d).map((o) => String(o.value));
   if (!values.includes(String(input.value))) errors.push(`value: "${input.value}" is not an option (${values.join(", ") || "none"}).`);
-  const refused = reduceMapDecisions(map3).byUid.get(input.supersedes ?? "")?.refused ?? [];
+  const refused = reduceMapDecisions(map2).byUid.get(input.supersedes ?? "")?.refused ?? [];
   if (refused.some((r) => String(r.value) === String(input.value))) errors.push(`value: "${input.value}" was refused. Do not propose a refused option.`);
   for (const [key, card] of Object.entries(input.options ?? {})) {
     if (!values.includes(key)) errors.push(`options.${key}: not an option of the question.`);
@@ -10151,44 +7083,44 @@ function buildProposal(map3, input, today, uid = randomUUID()) {
   }
   return errors.length ? { errors } : d;
 }
-function writeProposal(root, map3, d) {
+function writeProposal(root, map2, d) {
   const file = `.map/decisions/${d.uid}.yaml`;
-  writeFileSync2(join2(root, file), dump2(d, { lineWidth: 120, noRefs: true }));
-  const withIt = { ...map3, decisions: [...map3.decisions, { file: `decisions/${d.uid}.yaml`, data: d }] };
+  writeFileSync2(join2(root, file), dump(d, { lineWidth: 120, noRefs: true }));
+  const withIt = { ...map2, decisions: [...map2.decisions, { file: `decisions/${d.uid}.yaml`, data: d }] };
   return { file, errors: validate(withIt).errors.filter((e) => e.includes(d.uid) || e.includes(d.id)) };
 }
 
 // src/mcp.ts
-var str3 = (description) => ({ type: "string", description });
-function decisionCardText(map3, d) {
-  const lines = [`## ${d.id} ${d.title}`, d.question.instructions, `Scope: ${d.scope}. ${personName(map3, assigneeFor(map3, d))} answers it.`];
+var str2 = (description) => ({ type: "string", description });
+function decisionCardText(map2, d) {
+  const lines = [`## ${d.id} ${d.title}`, d.question.instructions, `Scope: ${d.scope}. ${personName(map2, assigneeFor(map2, d))} answers it.`];
   for (const { value: v, label } of answerOptions(d)) {
     const value = String(v);
     const card = d.options?.[value];
-    const tags = [d.proposed && String(d.proposed.value) === value ? `recommended by ${personName(map3, d.proposed.by)}` : "", d.refused?.some((r) => String(r.value) === value) ? "refused" : ""].filter(Boolean);
+    const tags = [d.proposed && String(d.proposed.value) === value ? `recommended by ${personName(map2, d.proposed.by)}` : "", d.refused?.some((r) => String(r.value) === value) ? "refused" : ""].filter(Boolean);
     lines.push(`- **${value}**: ${label}${tags.length ? ` (${tags.join(", ")})` : ""}`);
     if (card) {
       lines.push(`  Gain: ${card.gain}`, `  Cost: ${card.cost}`, `  Pick it when: ${card.when}`, `  Example: ${card.example}`, `  Cost to reverse: ${card.reverse.cost}. ${card.reverse.why}`);
     }
   }
   if (d.proposed?.why) lines.push(`Reason for the recommendation: ${d.proposed.why}`);
-  if (d.answer) lines.push(`Answer: ${answerLabel(d, d.answer.value)} (${personName(map3, d.answer.by)}, ${d.answer.at})`);
+  if (d.answer) lines.push(`Answer: ${answerLabel(d, d.answer.value)} (${personName(map2, d.answer.by)}, ${d.answer.at})`);
   return lines.join("\n");
 }
 var TOOLS = [
   {
     name: "get_pack",
     description: "The compact pack of one part, module or flow (code pointers, control, always-ask, tools, proof, decisions). With no target: every part and module, one line each.",
-    inputSchema: { type: "object", properties: { target: str3("feature:<id>, surface:<id>, module:<id>, flow:<id>, or a bare id. Leave out for the index.") } },
-    run: ({ target }, { map: map3 }) => target ? formatPack(map3, pack(map3, target)) : formatIndex(map3, index(map3))
+    inputSchema: { type: "object", properties: { target: str2("feature:<id>, surface:<id>, module:<id>, flow:<id>, or a bare id. Leave out for the index.") } },
+    run: ({ target }, { map: map2 }) => target ? formatPack(map2, pack(map2, target)) : formatIndex(map2, index(map2))
   },
   {
     name: "list_decisions",
     description: "The decisions that wait for an answer (open questions and proposals), each as a decision card with the tradeoffs of each option.",
-    inputSchema: { type: "object", properties: { for: str3("Only those that this person id answers.") } },
-    run: (args, { map: map3 }) => {
-      const open = reduceMapDecisions(map3).current.filter((d) => !d.answer && (!args.for || assigneeFor(map3, d) === args.for)).sort((a, b) => compareDecisionIds(a.id, b.id));
-      return open.length ? open.map((d) => decisionCardText(map3, d)).join("\n\n") : "No decision waits for an answer.";
+    inputSchema: { type: "object", properties: { for: str2("Only those that this person id answers.") } },
+    run: (args, { map: map2 }) => {
+      const open = reduceMapDecisions(map2).current.filter((d) => !d.answer && (!args.for || assigneeFor(map2, d) === args.for)).sort((a, b) => compareDecisionIds(a.id, b.id));
+      return open.length ? open.map((d) => decisionCardText(map2, d)).join("\n\n") : "No decision waits for an answer.";
     }
   },
   {
@@ -10198,24 +7130,24 @@ var TOOLS = [
       type: "object",
       required: ["title", "question", "type", "scope", "by", "value", "why"],
       properties: {
-        title: str3("A short name."),
-        question: str3("The question, complete enough to answer on its own."),
+        title: str2("A short name."),
+        question: str2("The question, complete enough to answer on its own."),
         type: { type: "string", enum: ["choice", "noul", "score"] },
         criteria: { description: 'choice: { "<option id>": "<description>" }. score: levels, lowest first.' },
-        scope: str3("global, or feature:<id>, surface:<id>, module:<id>, flow:<id>, role:<id>."),
-        by: str3("Your agent id from people in .map/appmap.yaml."),
+        scope: str2("global, or feature:<id>, surface:<id>, module:<id>, flow:<id>, role:<id>."),
+        by: str2("Your agent id from people in .map/appmap.yaml."),
         value: { description: "The option you recommend." },
-        why: str3("Why you recommend it."),
+        why: str2("Why you recommend it."),
         options: { type: "object", description: "<option id>: { gain, cost, when, example, reverse: { cost: easy | some-work | hard, why } }" },
-        ticket: str3("The ticket that raised it: 43, or ENG-123. The id is then D-<ticket>-<n>."),
-        raised_in: str3("The URL of that ticket."),
-        supersedes: str3("The uid of an answered decision that the change goes against.")
+        ticket: str2("The ticket that raised it: 43, or ENG-123. The id is then D-<ticket>-<n>."),
+        raised_in: str2("The URL of that ticket."),
+        supersedes: str2("The uid of an answered decision that the change goes against.")
       }
     },
-    run: (args, { map: map3, root }) => {
-      const d = buildProposal(map3, args, (/* @__PURE__ */ new Date()).toISOString().slice(0, 10));
+    run: (args, { map: map2, root }) => {
+      const d = buildProposal(map2, args, (/* @__PURE__ */ new Date()).toISOString().slice(0, 10));
       if ("errors" in d) throw new Error(d.errors.join("\n"));
-      const { file, errors } = writeProposal(root, map3, d);
+      const { file, errors } = writeProposal(root, map2, d);
       return errors.length ? `Wrote ${file} (${d.id}), but map validate reports:
 ${errors.join("\n")}
 Fix the file.` : `Wrote ${file}: ${d.id} ${d.title}, proposed: ${answerLabel(d, d.proposed.value)}. The person who decides answers it before the merge.`;
@@ -10225,28 +7157,28 @@ Fix the file.` : `Wrote ${file}: ${d.id} ${d.title}, proposed: ${answerLabel(d, 
     name: "check_files",
     description: "Before a change: GO, ASK (continue, and record each call that a person owns as a proposal) or REFUSE (do not change the files), for each file.",
     inputSchema: { type: "object", required: ["files"], properties: { files: { type: "array", items: { type: "string" }, description: "Paths, relative to the repo or to the working directory." } } },
-    run: ({ files }, { map: map3, root, cwd }) => {
+    run: ({ files }, { map: map2, root, cwd }) => {
       if (!Array.isArray(files) || files.length === 0) throw new Error("files: give at least one path.");
-      return formatCheck(map3, checkFiles(map3, files.map((f) => relative2(root, resolve2(cwd, f)).split(sep2).join("/"))));
+      return formatCheck(map2, checkFiles(map2, files.map((f) => relative2(root, resolve2(cwd, f)).split(sep2).join("/"))));
     }
   },
   {
     name: "get_control",
     description: "Who decides a path, part or module, and whether it is critical: the control that applies to it.",
-    inputSchema: { type: "object", required: ["path"], properties: { path: str3("A file path, or a subject such as feature:sign-in or module:core.") } },
-    run: ({ path }, { map: map3, root, cwd }) => {
+    inputSchema: { type: "object", required: ["path"], properties: { path: str2("A file path, or a subject such as feature:sign-in or module:core.") } },
+    run: ({ path }, { map: map2, root, cwd }) => {
       if (/^(feature|surface|module|flow|role):/.test(path)) {
-        const c = controlFor(map3, path);
-        return `${path}: ${c.critical ? `critical. ${deciderLabel(map3, c.decides)} decides.` : `not critical. ${deciderLabel(map3, "developer")} decides.`}${c.marks.length ? ` Marks: ${c.marks.map((m) => m.subject).join(", ")}.` : ""}`;
+        const c = controlFor(map2, path);
+        return `${path}: ${c.critical ? `critical. ${deciderLabel(map2, c.decides)} decides.` : `not critical. ${deciderLabel(map2, "developer")} decides.`}${c.marks.length ? ` Marks: ${c.marks.map((m) => m.subject).join(", ")}.` : ""}`;
       }
-      return formatCheck(map3, checkFiles(map3, [relative2(root, resolve2(cwd, path)).split(sep2).join("/")]));
+      return formatCheck(map2, checkFiles(map2, [relative2(root, resolve2(cwd, path)).split(sep2).join("/")]));
     }
   },
   {
     name: "get_proof_template",
     description: "The pull request description template for a change to these parts: the plain summary, the proof bundle and the usage summary.",
     inputSchema: { type: "object", properties: { targets: { type: "array", items: { type: "string" }, description: "Parts and modules that the change touches. Leave out for a map-only change." } } },
-    run: ({ targets }, { map: map3 }) => proofTemplate(map3, Array.isArray(targets) ? targets : [])
+    run: ({ targets }, { map: map2 }) => proofTemplate(map2, Array.isArray(targets) ? targets : [])
   }
 ];
 async function handle(msg, cwd) {
@@ -10269,8 +7201,8 @@ async function handle(msg, cwd) {
       const tool = TOOLS.find((t) => t.name === msg.params?.name);
       if (!tool) return fail(-32602, `Unknown tool: ${msg.params?.name}`);
       try {
-        const { map: map3, root } = await load2(cwd);
-        return reply({ content: [{ type: "text", text: tool.run(msg.params?.arguments ?? {}, { map: map3, root, cwd }) }] });
+        const { map: map2, root } = await load2(cwd);
+        return reply({ content: [{ type: "text", text: tool.run(msg.params?.arguments ?? {}, { map: map2, root, cwd }) }] });
       } catch (error) {
         return reply({ content: [{ type: "text", text: `Error: ${error instanceof Error ? error.message : String(error)}` }], isError: true });
       }
@@ -10502,7 +7434,7 @@ function terminalConfirm(question) {
     done(/^y(es)?$/i.test(a.trim()));
   }));
 }
-var json3 = (res, status, body, headers = {}) => {
+var json2 = (res, status, body, headers = {}) => {
   res.writeHead(status, { "Content-Type": "application/json", ...headers }).end(JSON.stringify(body));
 };
 async function readBody(req, max = 64 * 1024) {
@@ -10574,27 +7506,27 @@ async function startCompanion(o) {
   const server = createServer(async (req, res) => {
     try {
       const host = String(req.headers.host ?? "");
-      if (!new RegExp(`^(127\\.0\\.0\\.1|localhost):${port}$`).test(host)) return json3(res, 403, { error: "Bad host." });
+      if (!new RegExp(`^(127\\.0\\.0\\.1|localhost):${port}$`).test(host)) return json2(res, 403, { error: "Bad host." });
       const url = new URL(req.url ?? "/", `http://${host}`);
       const fromPage = req.headers.origin !== void 0;
       if (url.pathname === "/usage" && req.method === "POST" && !fromPage) {
         const e = await readBody(req, 4096);
         const place = typeof e?.repo === "string" ? { repo: e.repo } : typeof e?.folder === "string" ? { folder: e.folder } : null;
-        if (!USAGE_KINDS.includes(e?.kind) || !place || typeof e?.session !== "string") return json3(res, 400, { error: "Bad event." });
+        if (!USAGE_KINDS.includes(e?.kind) || !place || typeof e?.session !== "string") return json2(res, 400, { error: "Bad event." });
         const harness = typeof e.harness === "string" && HARNESS_ID.test(e.harness) ? e.harness : DEFAULT_HARNESS;
         const event = { kind: e.kind, ...place, session: e.session, at: String(e.at), harness, ...Object.fromEntries(COUNTS.filter((k) => Number.isSafeInteger(e[k])).map((k) => [k, e[k]])) };
         pending.push(event);
         if (pending.length > 1e3) pending.shift();
         const target = usageTarget();
         while (target && pending.length && await sendUsage(pending[0], target)) pending.shift();
-        return json3(res, 202, { queued: pending.length });
+        return json2(res, 202, { queued: pending.length });
       }
-      if (url.pathname === "/usage") return json3(res, 403, { error: "Usage events come from map usage on this machine, not from a page." });
-      if (req.headers.origin !== origin) return json3(res, 403, { error: "Only AppMap can use this companion." });
+      if (url.pathname === "/usage") return json2(res, 403, { error: "Usage events come from map usage on this machine, not from a page." });
+      if (req.headers.origin !== origin) return json2(res, 403, { error: "Only AppMap can use this companion." });
       if (req.method === "OPTIONS") {
         return res.writeHead(204, { ...cors, "Access-Control-Allow-Methods": "GET, POST", "Access-Control-Allow-Headers": "Authorization, Content-Type", "Access-Control-Max-Age": "600" }).end();
       }
-      if (url.pathname === "/hello" && req.method === "GET") return json3(res, 200, { app: "appmap-connect", version: VERSION, repo, paired: tokenHash !== null }, cors);
+      if (url.pathname === "/hello" && req.method === "GET") return json2(res, 200, { app: "appmap-connect", version: VERSION, repo, paired: tokenHash !== null }, cors);
       if (url.pathname === "/pair" && req.method === "POST") {
         const body = await readBody(req);
         if (String(body.code ?? "") !== code) {
@@ -10603,19 +7535,19 @@ async function startCompanion(o) {
             tries = 0;
             log(`Too many wrong codes. The new pairing code is ${code}.`);
           }
-          return json3(res, 403, { error: "Wrong code." }, cors);
+          return json2(res, 403, { error: "Wrong code." }, cors);
         }
-        if (!await confirm(`Pair with AppMap at ${origin} in your browser?`)) return json3(res, 403, { error: "The developer said no in the terminal." }, cors);
+        if (!await confirm(`Pair with AppMap at ${origin} in your browser?`)) return json2(res, 403, { error: "The developer said no in the terminal." }, cors);
         const token = randomBytes(32).toString("hex");
         tokenHash = sha(token);
         save();
         log("Paired.");
-        return json3(res, 200, { token }, cors);
+        return json2(res, 200, { token }, cors);
       }
-      if (!authorized(req)) return json3(res, 401, { error: "Pair this machine first." }, cors);
+      if (!authorized(req)) return json2(res, 401, { error: "Pair this machine first." }, cors);
       if (url.pathname === "/handoff" && req.method === "POST") {
         const body = await readBody(req);
-        if (typeof body.prompt !== "string" || !body.prompt.trim() || body.prompt.length > 2e5) return json3(res, 400, { error: "No prompt." }, cors);
+        if (typeof body.prompt !== "string" || !body.prompt.trim() || body.prompt.length > 2e5) return json2(res, 400, { error: "No prompt." }, cors);
         const tool = body.tool === "claude-desktop" ? "claude-desktop" : "claude-code";
         const dir = handoffDir(o.root);
         if (handoff) {
@@ -10629,22 +7561,22 @@ async function startCompanion(o) {
         open(link);
         handoff = { id, status: "opened", tool, ...Number.isSafeInteger(body.ticket) && { ticket: body.ticket } };
         log(`Handed a prompt to ${tool === "claude-desktop" ? "Claude desktop" : "Claude Code"}. Press Enter there to run it.`);
-        return json3(res, 200, { id, status: "opened" }, cors);
+        return json2(res, 200, { id, status: "opened" }, cors);
       }
       if (url.pathname.startsWith("/handoff/") && req.method === "GET") {
         const id = url.pathname.slice("/handoff/".length);
-        if (!handoff || handoff.id !== id) return json3(res, 200, { status: "replaced" }, cors);
+        if (!handoff || handoff.id !== id) return json2(res, 200, { status: "replaced" }, cors);
         const current = handoff;
-        return json3(res, 200, { status: current.status, tool: current.tool, ...current.ticket !== void 0 ? await ticketWork(o.root, current.ticket) : {} }, cors);
+        return json2(res, 200, { status: current.status, tool: current.tool, ...current.ticket !== void 0 ? await ticketWork(o.root, current.ticket) : {} }, cors);
       }
       if (url.pathname === "/checks" && req.method === "POST") {
-        const map3 = await loadMap(new NodeFSAdapter(), join5(o.root, ".map"));
-        const results = runChecks(o.root, map3.requirements ?? [], process.env, run2);
-        return json3(res, 200, { machine: machineId(), at: (/* @__PURE__ */ new Date()).toISOString(), results }, cors);
+        const map2 = await loadMap(new NodeFSAdapter(), join5(o.root, ".map"));
+        const results = runChecks(o.root, map2.requirements ?? [], process.env, run2);
+        return json2(res, 200, { machine: machineId(), at: (/* @__PURE__ */ new Date()).toISOString(), results }, cors);
       }
-      return json3(res, 404, { error: "Not found." }, cors);
+      return json2(res, 404, { error: "Not found." }, cors);
     } catch (error) {
-      return json3(res, 400, { error: error instanceof Error && error.message === "too large" ? "Too large." : "Bad request." });
+      return json2(res, 400, { error: error instanceof Error && error.message === "too large" ? "Too large." : "Bad request." });
     }
   });
   await new Promise((resolve3, reject) => {
@@ -10786,13 +7718,13 @@ async function main() {
     process.exit(0);
   }
   const [command, ...rest] = args;
-  const json4 = takeFlag(rest, "--json");
+  const json3 = takeFlag(rest, "--json");
   const verbose = takeFlag(rest, "--verbose");
   const cwd = process.cwd();
   try {
     if (command === "validate") {
       const result = await validate2(cwd);
-      if (json4) {
+      if (json3) {
         console.log(JSON.stringify(result, null, 2));
       } else {
         for (const error of result.errors) console.error(error);
@@ -10808,30 +7740,30 @@ async function main() {
       }
       process.exit(result.errors.length > 0 ? 1 : 0);
     } else if (command === "pack") {
-      const { map: map3, result } = await pack2(cwd, rest[0] ?? null);
-      console.log(json4 ? JSON.stringify(result, null, 2) : result.type === "index" ? formatIndex(map3, result) : formatPack(map3, result));
+      const { map: map2, result } = await pack2(cwd, rest[0] ?? null);
+      console.log(json3 ? JSON.stringify(result, null, 2) : result.type === "index" ? formatIndex(map2, result) : formatPack(map2, result));
     } else if (command === "check") {
       if (rest.length === 0) throw new Error("map check needs at least one file");
-      const { map: map3, result } = await check(cwd, rest);
-      console.log(json4 ? JSON.stringify(result, null, 2) : formatCheck(map3, result));
+      const { map: map2, result } = await check(cwd, rest);
+      console.log(json3 ? JSON.stringify(result, null, 2) : formatCheck(map2, result));
       process.exit(result.verdict === "go" ? 0 : result.verdict === "ask" ? 2 : 3);
     } else if (command === "doctor") {
       const rows = await doctor(cwd);
-      console.log(json4 ? JSON.stringify(rows.map((r) => ({ id: r.tool.id, ready: r.ready, missingEnv: r.missingEnv, missingCommands: r.missingCommands })), null, 2) : formatDoctor(rows));
+      console.log(json3 ? JSON.stringify(rows.map((r) => ({ id: r.tool.id, ready: r.ready, missingEnv: r.missingEnv, missingCommands: r.missingCommands })), null, 2) : formatDoctor(rows));
     } else if (command === "decisions" && takeFlag(rest, "--prompt")) {
       console.log(await decisionPrompt(cwd, takeOption(rest, "--for")));
     } else if (command === "decisions") {
-      const { map: map3, current, chain } = await decisions(cwd, rest[0] ?? null);
-      console.log(json4 ? JSON.stringify(chain ?? current, null, 2) : formatDecisions(map3, current, chain));
+      const { map: map2, current, chain } = await decisions(cwd, rest[0] ?? null);
+      console.log(json3 ? JSON.stringify(chain ?? current, null, 2) : formatDecisions(map2, current, chain));
     } else if (command === "gate") {
       const baseRev = takeOption(rest, "--base");
-      const { map: map3, root } = await load2(cwd);
-      const lines = gateLines(map3);
+      const { map: map2, root } = await load2(cwd);
+      const lines = gateLines(map2);
       if (baseRev) {
         const base2 = await loadMap(new GitFS(root, baseRev), ".map");
         const broken = base2.errors.filter((e) => e.fatal);
         if (broken.length) lines.push(`The map at ${baseRev} does not load (${broken[0].file}: ${broken[0].error.split("\n")[0]}). The gate cannot check the parts of the stakeholder. In CI, check out with fetch-depth: 2.`);
-        else lines.push(...approvalLines(base2, map3, changedFiles(root, baseRev)));
+        else lines.push(...approvalLines(base2, map2, changedFiles(root, baseRev)));
       }
       if (lines.length === 0) console.log("\u2713 No open proposals");
       else {

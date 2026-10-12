@@ -91,6 +91,30 @@ describe('buildGlance', () => {
     assert.deepStrictEqual(glance.surfaces.map(s => s.id), ['a']);
   });
 
+  test('flows list their features in step order; internal features are behind the scenes (D-145-4)', () => {
+    const map = makeMap({
+      surfaces: files('surfaces', [createSurface('a', 'Active')]),
+      features: files('features', [
+        createFeature('join', 'a', 'Join'),
+        createFeature('pay', 'a', 'Pay'),
+        createFeature('db', 'a', 'Database', { internal: true }),
+        createFeature('old', 'a', 'Old', { deprecated: true, internal: true }),
+      ]),
+      nodes: files('nodes', [
+        { id: 'join', kind: 'screen', surface: 'a', title: 'Join', feature: 'join' },
+        { id: 'pay', kind: 'screen', surface: 'a', title: 'Pay', feature: 'pay' },
+      ]),
+      flows: files('flows', [
+        { id: 'first', title: 'First week', what: 'A member joins and pays.', steps: [{ node: 'pay' }, { node: 'join' }] },
+        { id: 'gone', title: 'Gone', what: 'x', deprecated: true, steps: [{ node: 'join' }] },
+      ]),
+      control: { critical: [mark('feature:pay')] },
+    } as Partial<AppMap>);
+    const glance = buildGlance(map, []);
+    assert.deepStrictEqual(glance.flows.map(f => [f.id, f.critical, f.features.map(x => x.id)]), [['first', true, ['pay', 'join']]]);
+    assert.deepStrictEqual(glance.internal.map(f => f.id), ['db']);
+  });
+
   test('critical counts marks on present items; decisions are counted', () => {
     const control: Control = {
       developer: 'toni',

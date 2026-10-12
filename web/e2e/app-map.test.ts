@@ -60,7 +60,7 @@ test('Map: the view selector lists the lantern, the whole map and every flow; a 
   await open('map/');
   await page.getByRole('button', { name: 'View', exact: true }).click();
   const items = await page.getByRole('menuitemradio').allInnerTexts();
-  assert.deepEqual(items.map((t) => t.replace('✓', '').trim()), ['Lantern', 'Whole map', 'E2E review', 'Onboarding']);
+  assert.deepEqual(items.map((t) => t.replace('✓', '').trim()), ['Lantern', 'Whole map', 'Answer decisions', 'Control', 'E2E review', 'Onboarding', 'Review and merge', 'Send work to agents', 'Understand the product']);
   await page.getByRole('menuitemradio', { name: 'Onboarding' }).click();
   await page.locator('[data-view="flow:onboarding"]').waitFor();
   assert.equal(await node('product').count(), 1, 'a step of the flow');

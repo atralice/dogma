@@ -8,6 +8,8 @@ steps:
     optional: true
   - node: import-names
     optional: true
+  - node: cli-doctor
+    optional: true
   - node: cli-connect
     optional: true
   - node: pair-companion
