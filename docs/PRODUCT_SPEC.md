@@ -56,7 +56,7 @@ Measured against section 1. Each line names its parts in the map, so the prune d
 
 - **Sign in** with GitHub, or with an invitation link for a person who has no GitHub account. One window for everyone. Roles differ only by the areas each person decides. Parts: sign-in, preview-sign-in.
 - **Home is the app map.** Needs you, what changed with its proof and who approved it, and the decisions hang off its nodes. The developer dashboard and the overseer view merge into this. Parts: map-page, developer-dashboard, overseer-view, github-sync.
-- **Flow pages and feature pages**, in user words, with ask about this, suggest a change, and hand to an agent. Parts: flow-page, feature-actions.
+- **Flow pages and feature pages**, in user words, with ask about this, suggest a change, and hand to an agent. Parts: flow-page, feature-page, feature-actions.
 - **Decisions page** and one page per decision. Answer in the app. The answer is posted on the PR and the agent writes it into the file. Parts: decisions-page.
 - **Control page.** People, critical areas, always ask, sources, setup, proof. Take back or hand off an area. Every change becomes a prompt or a GitHub issue, never a write to git. Parts: control-page, edit-as-prompt.
 - **Tickets**, read from the tracker with its own labels. Pick, groom, batch, mark important, edit the prompt, hand off. Parts: ticket-prompt.
