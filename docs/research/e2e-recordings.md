@@ -45,3 +45,7 @@ The smallest step needs no API work and no CI:
 2. Change the e2e files so that each test file writes to its own subfolder (`.e2e/<test-file>/`). Then any later reader can map files to features with no new field.
 
 After that, and only when a team's CI uploads its e2e output as an artifact: add a read-only "Latest run" link on a feature's E2E tab. The web app fetches the artifact with the App's "Actions: read" permission and shows the images. Before you build this, check that the App has that permission. A person must decide if the App asks for it.
+
+## Status (2026-10-12)
+
+The smallest step is done. `map proof` adds an "E2E steps" line when a changed part has e2e tests: it names the test files, and asks for their step screenshots. Each e2e file in `web/e2e/` writes to its own folder, `.e2e/<test file>/`, so a screenshot links to the features of its file. Still open: reading CI artifacts for a "Latest run" view. That needs the App's "Actions: read" permission, and a person decides it.

@@ -7,7 +7,7 @@ import { tmpdir } from 'os';
 import { dirname, join } from 'path';
 import { fileURLToPath } from 'url';
 import { spawn, execFileSync } from 'child_process';
-import { branchTicket, buildUsageEvent, cleanSplit, folderHash, parseSteps, sendUsage, sessionHash, transcriptUsage, usageKind, usageTarget } from '../usage.js';
+import { branchTicket, buildUsageEvent, cleanSplit, folderHash, grokUsage, parseSteps, sendUsage, sessionHash, transcriptUsage, usageKind, usageTarget } from '../usage.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 const cliPath = join(__dirname, '..', '..', 'dist', 'index.js');
@@ -142,4 +142,32 @@ test('usage - tokens by workflow step and model: map step marks, message models,
   assert.equal(buildUsageEvent('stop', { repo: 'a/b' }, { session_id: 's' }, undefined, TRANSCRIPT).split, undefined);
   assert.deepEqual(cleanSplit([{ step: 'plan', model: 'x', tokens: 3 }]), [{ step: 'plan', model: 'x', tokens: 3 }]);
   assert.equal(cleanSplit([{ step: 'Bad Step', tokens: 3 }]), undefined, 'a step that is not an id is refused');
+});
+
+test('usage - Grok Build: tokens from grok usage, without its cache in input; split by turn step and model (#128)', () => {
+  const json = JSON.stringify({
+    sessionId: 'g1',
+    session: { inputTokens: 1000, outputTokens: 50, cachedReadTokens: 800, cacheCreationTokens: 100, reasoningTokens: 7, totalTokens: 1050, primaryModelId: 'grok-4.7-build' },
+    turns: [
+      { endedAt: '2026-10-12T10:00:00Z', inputTokens: 400, outputTokens: 20, cachedReadTokens: 300, cacheCreationTokens: 50, primaryModelId: 'grok-4.7-build' },
+      { endedAt: '2026-10-12T10:30:00Z', inputTokens: 600, outputTokens: 30, cachedReadTokens: 500, cacheCreationTokens: 50, primaryModelId: 'grok-4.7-build' },
+    ],
+  });
+  // "after" is from an earlier session; plan started before the first turn ended; build before the second.
+  const steps = parseSteps('after\t2026-10-12T08:00:00Z\nplan\t2026-10-12T09:59:00Z\nbuild\t2026-10-12T10:10:00Z\n');
+  // Input 1000 holds 800 cache reads and 100 cache writes: 100 is new input.
+  assert.deepEqual(grokUsage(json, steps), {
+    tokens: 250, input: 100, output: 50, cacheWrite: 100, cacheRead: 800,
+    split: [{ step: 'plan', model: 'grok-4.7-build', tokens: 50 + 20 + 50 }, { step: 'build', model: 'grok-4.7-build', tokens: 50 + 30 + 50 }],
+  });
+  const e = buildUsageEvent('stop', { repo: 'a/b' }, { session_id: 'g1' }, undefined, null, new Date('2026-10-12T10:31:00Z'), 'grok-build', steps, json);
+  assert.deepEqual([e.tokens, e.input, e.output, e.cacheWrite, e.cacheRead, e.harness], [250, 100, 50, 100, 800, 'grok-build']);
+  // Tokens by model, when the turn has them; output with no session totals is unknown, not zero.
+  const two = JSON.stringify({ session: { inputTokens: 10, outputTokens: 1 }, turns: [{ endedAt: '2026-10-12T10:00:00Z', modelUsage: { 'grok-4.7-build': { inputTokens: 6, outputTokens: 1 }, 'grok-mini': { inputTokens: 4 } } }] });
+  assert.deepEqual(grokUsage(two)?.split, [{ model: 'grok-4.7-build', tokens: 7 }, { model: 'grok-mini', tokens: 4 }]);
+  assert.equal(grokUsage('{}'), null);
+  // A mark from before the session started (SessionStart) does not count.
+  assert.deepEqual(grokUsage(two, parseSteps('plan\t2026-10-12T09:00:00Z\n'), Date.parse('2026-10-12T09:30:00Z'))?.split.map((x) => x.step), [undefined, undefined]);
+  // Not JSON (grok missing, or a timeout): no counts, never an error.
+  assert.equal(buildUsageEvent('stop', { repo: 'a/b' }, { session_id: 'g1' }, undefined, null, new Date(), 'grok-build', [], 'no').tokens, undefined);
 });

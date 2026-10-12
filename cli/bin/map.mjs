@@ -6922,6 +6922,7 @@ function proofTemplate(map2, targets, commit) {
   const control = strictest(subjects.flatMap((s) => controlFor(map2, s).marks));
   const critical = control.decides === "stakeholder" ? `yes. ${deciderLabel(map2, "stakeholder")} decides. The developer gets the stakeholder's call before approval.` : control.decides === "off-limits" ? "yes, off limits. Agents must not make this change." : `${control.critical ? "yes" : "no"}. ${deciderLabel(map2, "developer")} approves from this proof.`;
   const plan = proofPlan(map2);
+  const e2e = [...new Set(subjects.flatMap((s) => coverageFor(map2, s).tests))].sort();
   const fill = (s, prompt) => "how" in s ? prompt : `none: ${s.missing}`;
   const partsLine = subjects.length ? subjects.map(title).join(", ") : "none: a change to the map or the repo setup only";
   return [
@@ -6939,6 +6940,8 @@ function proofTemplate(map2, targets, commit) {
     `**Tests:** ${fill(plan.tests, `<which tests ran, and passed or failed> (\`${"how" in plan.tests ? plan.tests.how : ""}\`)`)}`,
     `**Preview:** ${fill(plan.preview, "<link to the change running>")}`,
     `**Screenshots:** ${fill(plan.screenshots, '<before and after, attached below; or "none: no visible change">')}`,
+    // A human sees what the agent tested, by part (#49): the step screenshots of the e2e tests of the changed parts.
+    ...e2e.length ? [`**E2E steps:** <the step screenshots of ${e2e.join(", ")}, attached below; or why there are none>`] : [],
     contradictionLine(map2),
     // A change nobody asked for (#141): the modules of the change that its ticket does not name. A warning, not a block.
     '**Not in the ticket:** <the modules that `map check` names for the changed files and that the Map parts of the ticket do not name, or "none", or "the ticket names no parts">',
@@ -7046,14 +7049,28 @@ var NodeFSAdapter = class {
 // src/usage.ts
 import { createHash } from "crypto";
 import { execFileSync } from "child_process";
-import { existsSync as existsSync2, readFileSync as readFileSync2 } from "fs";
+import { appendFileSync, existsSync as existsSync2, readFileSync as readFileSync2 } from "fs";
 import { join } from "path";
 var USAGE_KINDS = ["session-start", "session-end", "stop", "permission-ask", "control-ask", "control-refuse"];
 var STEPS_FILE = "appmap-steps";
+var stepAt = (steps, at, from) => Number.isNaN(at) ? void 0 : steps.filter((s) => s.at <= at && s.at >= from).pop()?.id;
+function addSplit(split, step2, model, tokens) {
+  const key = `${step2 ?? ""}\0${model ?? ""}`;
+  const s = split.get(key) ?? split.set(key, { ...step2 && { step: step2 }, ...model && { model }, tokens: 0 }).get(key);
+  s.tokens += tokens;
+}
 function parseSteps(text) {
   return text.split("\n").map((line) => line.split("	")).flatMap(([id, at]) => id && STEP_ID.test(id) && !Number.isNaN(Date.parse(at)) ? [{ id, at: Date.parse(at) }] : []).sort((a, b) => a.at - b.at);
 }
 var DEFAULT_HARNESS = "claude-code";
+var GROK = "grok-build";
+var safe = (f) => {
+  try {
+    return f();
+  } catch {
+    return null;
+  }
+};
 var COUNTS = ["ticket", "tokens", "input", "output", "cacheWrite", "cacheRead", "ms"];
 var HARNESS_ID = /^[a-z0-9][a-z0-9-]{0,31}$/;
 function hookPayload(raw) {
@@ -7089,7 +7106,7 @@ function transcriptUsage(jsonl, steps = []) {
     if (entry.type === "assistant" && u) {
       const n = { input: 0, output: 0, cacheWrite: 0, cacheRead: 0 };
       for (const k of Object.keys(FIELDS2)) n[k] = Number(u[FIELDS2[k]]) || 0;
-      const step2 = Number.isNaN(t) ? void 0 : steps.filter((s) => s.at <= t && s.at >= first).pop()?.id;
+      const step2 = stepAt(steps, t, first);
       if (step2) n.step = step2;
       if (typeof entry.message.model === "string" && MODEL_ID.test(entry.message.model)) n.model = entry.message.model;
       byMessage.set(entry.message.id ?? entry.uuid ?? String(byMessage.size), n);
@@ -7098,13 +7115,29 @@ function transcriptUsage(jsonl, steps = []) {
   const sum = (k) => [...byMessage.values()].reduce((a, m) => a + m[k], 0);
   const [input, output, cacheWrite, cacheRead] = [sum("input"), sum("output"), sum("cacheWrite"), sum("cacheRead")];
   const split = /* @__PURE__ */ new Map();
-  for (const m of byMessage.values()) {
-    const key = `${m.step ?? ""}\0${m.model ?? ""}`;
-    const s = split.get(key) ?? split.set(key, { ...m.step && { step: m.step }, ...m.model && { model: m.model }, tokens: 0 }).get(key);
-    s.tokens += m.input + m.output + m.cacheWrite;
-  }
+  for (const m of byMessage.values()) addSplit(split, m.step, m.model, m.input + m.output + m.cacheWrite);
   return { tokens: input + output + cacheWrite, input, output, cacheWrite, cacheRead, ms: last > first ? last - first : 0, split: [...split.values()] };
 }
+function grokUsage(json3, steps = [], start = -Infinity) {
+  const u = JSON.parse(json3);
+  if (!u?.session || typeof u.session !== "object") return null;
+  const kinds = (x) => {
+    const cacheRead = Number(x?.cachedReadTokens) || 0;
+    const cacheWrite = Number(x?.cacheCreationTokens) || 0;
+    const input = Math.max(0, (Number(x?.inputTokens) || 0) - cacheRead - cacheWrite);
+    const output = Number(x?.outputTokens) || 0;
+    return { tokens: input + output + cacheWrite, input, output, cacheWrite, cacheRead };
+  };
+  const split = /* @__PURE__ */ new Map();
+  for (const t of Array.isArray(u.turns) ? u.turns : []) {
+    const step2 = stepAt(steps, Date.parse(t?.endedAt), start);
+    const byModel = t?.modelUsage && typeof t.modelUsage === "object" ? Object.entries(t.modelUsage) : [];
+    if (byModel.length) for (const [model, m] of byModel) addSplit(split, step2, MODEL_ID.test(model) ? model : void 0, kinds(m).tokens);
+    else addSplit(split, step2, typeof t?.primaryModelId === "string" && MODEL_ID.test(t.primaryModelId) ? t.primaryModelId : void 0, kinds(t).tokens);
+  }
+  return { ...kinds(u.session), split: [...split.values()] };
+}
+var SESSIONS_FILE = "appmap-sessions";
 var KIND = { SessionStart: "session-start", SessionEnd: "session-end", Stop: "stop", PermissionRequest: "permission-ask" };
 function usageKind(p) {
   const name = p.hook_event_name ?? "";
@@ -7117,8 +7150,9 @@ function branchTicket(branch) {
   const m = branch?.match(/(?:^|\/)(\d+)-/);
   return m ? Number(m[1]) : void 0;
 }
-function buildUsageEvent(kind, place, p, branch, transcript, now = /* @__PURE__ */ new Date(), harness = DEFAULT_HARNESS, steps = []) {
-  const counted = transcript !== null && harness === DEFAULT_HARNESS && kind !== "session-start" && kind !== "permission-ask" ? transcriptUsage(transcript, steps) : null;
+function buildUsageEvent(kind, place, p, branch, transcript, now = /* @__PURE__ */ new Date(), harness = DEFAULT_HARNESS, steps = [], grok = null, start = -Infinity) {
+  const counts = kind !== "session-start" && kind !== "permission-ask";
+  const counted = !counts ? null : harness === DEFAULT_HARNESS && transcript !== null ? transcriptUsage(transcript, steps) : harness === GROK && grok !== null ? safe(() => grokUsage(grok, steps, start)) : null;
   const { split, ...usage } = counted ?? { split: [] };
   const useful = split.length > 1 || split.some((s) => s.step || s.model);
   const ticket = branchTicket(branch);
@@ -7185,7 +7219,20 @@ async function runUsageHook(p, kindOverride, companion = () => null, harness = D
     if (dir && existsSync2(join(dir, STEPS_FILE))) steps = parseSteps(readFileSync2(join(dir, STEPS_FILE), "utf-8"));
   } catch {
   }
-  await sendUsage(buildUsageEvent(kind, place, p, git(root, "branch", "--show-current"), transcript, /* @__PURE__ */ new Date(), harness, steps), target);
+  let grok = null;
+  let start = -Infinity;
+  if (harness === GROK && p.session_id) {
+    const dir = git(root, "rev-parse", "--absolute-git-dir");
+    const id = sessionHash(p.session_id);
+    if (dir && kind === "session-start") safe(() => appendFileSync(join(dir, SESSIONS_FILE), `${id}	${(/* @__PURE__ */ new Date()).toISOString()}
+`));
+    if (kind === "stop") {
+      grok = safe(() => execFileSync("grok", ["usage", "--", p.session_id], { encoding: "utf-8", timeout: 1500, stdio: ["ignore", "pipe", "ignore"] }));
+      const line = dir && existsSync2(join(dir, SESSIONS_FILE)) ? readFileSync2(join(dir, SESSIONS_FILE), "utf-8").split("\n").find((l) => l.startsWith(`${id}	`)) : void 0;
+      if (line) start = Date.parse(line.split("	")[1]);
+    }
+  }
+  await sendUsage(buildUsageEvent(kind, place, p, git(root, "branch", "--show-current"), transcript, /* @__PURE__ */ new Date(), harness, steps, grok, start), target);
 }
 
 // src/cli-adapter.ts
@@ -7558,7 +7605,7 @@ import { createServer } from "http";
 import { createHash as createHash3, randomBytes, randomInt, timingSafeEqual } from "crypto";
 import { execFile, spawn } from "child_process";
 import { promisify as run } from "util";
-import { appendFileSync, existsSync as existsSync5, mkdirSync as mkdirSync2, readFileSync as readFileSync5, unlinkSync, writeFileSync as writeFileSync3 } from "fs";
+import { appendFileSync as appendFileSync2, existsSync as existsSync5, mkdirSync as mkdirSync2, readFileSync as readFileSync5, unlinkSync, writeFileSync as writeFileSync3 } from "fs";
 import { homedir } from "os";
 import { join as join5 } from "path";
 import { createInterface as createInterface2 } from "readline";
@@ -7653,7 +7700,7 @@ function handoffDir(root) {
   if (existsSync5(join5(root, ".git"))) {
     mkdirSync2(join5(root, ".git", "info"), { recursive: true });
     const text = existsSync5(exclude) ? readFileSync5(exclude, "utf-8") : "";
-    if (!text.split("\n").includes(".appmap/")) appendFileSync(exclude, `${text && !text.endsWith("\n") ? "\n" : ""}.appmap/
+    if (!text.split("\n").includes(".appmap/")) appendFileSync2(exclude, `${text && !text.endsWith("\n") ? "\n" : ""}.appmap/
 `);
   }
   return dir;

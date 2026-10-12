@@ -6,7 +6,8 @@ import { chromium, type Browser, type BrowserContext, type Page } from 'playwrig
 import { servePreview } from '../scripts/preview/serve';
 
 // E2E: the Setup panel of the Control page in the local preview, rendered from this repo's .map/requirements.yaml.
-const outDir = process.env.E2E_OUTPUT || join(resolve(__dirname, '..'), '.e2e');
+// One folder for each test file, so a screenshot links to the features of its file (#49).
+const outDir = join(process.env.E2E_OUTPUT || join(resolve(__dirname, '..'), '.e2e'), 'setup-requirements');
 let preview: Awaited<ReturnType<typeof servePreview>>;
 let browser: Browser;
 let context: BrowserContext;

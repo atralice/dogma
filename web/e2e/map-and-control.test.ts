@@ -6,8 +6,9 @@ import { chromium, type Browser, type Page } from 'playwright';
 import { servePreview } from '../scripts/preview/serve';
 
 // E2E: the Implementation page (the lanes), the Control page, its E2E tests tab, and the E2E tests tab of features, surfaces and modules, in the local preview, rendered from this repo's .map/.
-// Run `npm run test:e2e --workspace=@appmap/web`. Step screenshots go to web/.e2e (E2E_OUTPUT to change it).
-const outDir = process.env.E2E_OUTPUT || join(resolve(__dirname, '..'), '.e2e');
+// Run `npm run test:e2e --workspace=@appmap/web`. Step screenshots go to web/.e2e/<this test file> (E2E_OUTPUT to change web/.e2e).
+// One folder for each test file, so a screenshot links to the features of its file (#49).
+const outDir = join(process.env.E2E_OUTPUT || join(resolve(__dirname, '..'), '.e2e'), 'map-and-control');
 let preview: Awaited<ReturnType<typeof servePreview>>;
 let browser: Browser;
 let page: Page;

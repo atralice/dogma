@@ -1,3 +1,4 @@
+import { coverageFor } from './coverage.js';
 import type { AppMap } from './types.js';
 import { controlFor, deciderLabel, strictest } from './control.js';
 import { proofPlan, resolveSubject } from './packer.js';
@@ -70,6 +71,7 @@ export function proofTemplate(map: AppMap, targets: readonly string[], commit?: 
         : `${control.critical ? 'yes' : 'no'}. ${deciderLabel(map, 'developer')} approves from this proof.`;
 
   const plan = proofPlan(map);
+  const e2e = [...new Set(subjects.flatMap(s => coverageFor(map, s).tests))].sort();
   const fill = (s: typeof plan.tests, prompt: string) => ('how' in s ? prompt : `none: ${s.missing}`);
 
   const partsLine = subjects.length ? subjects.map(title).join(', ') : 'none: a change to the map or the repo setup only';
@@ -88,6 +90,8 @@ export function proofTemplate(map: AppMap, targets: readonly string[], commit?: 
     `**Tests:** ${fill(plan.tests, `<which tests ran, and passed or failed> (\`${'how' in plan.tests ? plan.tests.how : ''}\`)`)}`,
     `**Preview:** ${fill(plan.preview, '<link to the change running>')}`,
     `**Screenshots:** ${fill(plan.screenshots, '<before and after, attached below; or "none: no visible change">')}`,
+    // A human sees what the agent tested, by part (#49): the step screenshots of the e2e tests of the changed parts.
+    ...(e2e.length ? [`**E2E steps:** <the step screenshots of ${e2e.join(', ')}, attached below; or why there are none>`] : []),
     contradictionLine(map),
     // A change nobody asked for (#141): the modules of the change that its ticket does not name. A warning, not a block.
     '**Not in the ticket:** <the modules that `map check` names for the changed files and that the Map parts of the ticket do not name, or "none", or "the ticket names no parts">',
