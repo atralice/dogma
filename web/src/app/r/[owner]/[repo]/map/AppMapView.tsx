@@ -34,7 +34,7 @@ export default function AppMapView({ owner, repo, view, initialSelected, initial
         initialView={initialView}
         syncUrl
         shortcuts
-        hrefs={{ feature: (id) => `${base}/f/${id}`, module: (id) => `${base}/m/${id}`, picture: (path) => (pictureBase !== undefined ? `${pictureBase}${path}` : pictureUrl(owner, repo, branch, path)) }}
+        hrefs={{ feature: (id) => `${base}/f/${id}`, picture: (path) => (pictureBase !== undefined ? `${pictureBase}${path}` : pictureUrl(owner, repo, branch, path)) }}
       />
     </main>
   );

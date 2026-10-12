@@ -19,7 +19,6 @@ export function RepoHeader({ owner, repo, config, branch, overseer, overseerOnly
   const allTabs = [
     { id: 'home', label: 'Product', href: basePath },
     { id: 'map', label: 'Map', href: `${basePath}/map` },
-    { id: 'implementation', label: 'Implementation', href: `${basePath}/implementation` },
     { id: 'decisions', label: 'Decisions', href: `${basePath}/decisions` },
     { id: 'tickets', label: 'Tickets', href: `${basePath}/tickets` },
     { id: 'control', label: 'Control', href: `${basePath}/control` },
@@ -29,8 +28,7 @@ export function RepoHeader({ owner, repo, config, branch, overseer, overseerOnly
   const tabs = overseerOnly ? allTabs.filter((t) => t.id === 'overseer') : allTabs;
   const current =
     pathname === basePath ? 'home'
-    : pathname.startsWith(`${basePath}/m/`) ? 'implementation'
-    : pathname.startsWith(`${basePath}/fl/`) || pathname.startsWith(`${basePath}/ro/`) ? 'map'
+    : pathname.startsWith(`${basePath}/fl/`) || pathname.startsWith(`${basePath}/f/`) ? 'home'
     : tabs.find((t) => t.id !== 'home' && pathname.startsWith(t.href))?.id;
 
   const appName = config?.name || `${owner}/${repo}`;

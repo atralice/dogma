@@ -8,8 +8,6 @@ picture: docs/screenshots/appmap-control.png
 feature: control-page
 door: { address: "/r/:owner/:repo/control", action: open-repo }
 arcs:
-  - { name: E2E tests, to: e2e-dashboard, control: plain, menu: true }
-  - { name: Open E2E tests →, to: e2e-dashboard, control: link }
   - { name: "<critical part>", to: feature, control: row }
   - { name: Invite <name> without GitHub, to: invite-stakeholder, control: button }
   - { name: Grant, to: control.changes, control: button }
@@ -17,7 +15,6 @@ arcs:
   - { name: All repositories, to: repositories, control: faint-link, menu: true }
   - { name: Product, to: product, control: plain, menu: true }
   - { name: Map, to: map, control: plain, menu: true }
-  - { name: Implementation, to: implementation, control: plain, menu: true }
   - { name: Decisions, to: decisions, control: plain, menu: true }
   - { name: Tickets, to: tickets, control: plain, menu: true }
   - { name: Measure, to: measure, control: plain, menu: true }

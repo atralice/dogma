@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { ModeSwitch, Panel, PanelBody, PanelHeader, Text, Checkbox } from '@appmap/ui';
 import { decisionSessionPrompt } from '@appmap/core';
 import type { DecisionsView as DecisionsViewModel } from '@/lib/glance';
-import { MAP_VIEWS, type MapViewKind } from '@/lib/map-graph';
+import { MAP_VIEWS, type MapViewKind } from '@/lib/glance';
 import { buildEditPrompt, type EditActor } from '@/lib/map-edits';
 import { usePendingEdits } from '../usePendingEdits';
 import { PendingChanges } from '../map/MapEdits';

@@ -1,12 +1,12 @@
 id: flow-page
 surface: mission-control
 title: Flow Page
-what: Shows a flow with its features in step order. It shows the surfaces, modules and roles of the flow, how many of its features are critical, and an E2E tests tab.
+what: Shows a flow with its features in step order, in user words. It shows the surfaces and roles of the flow, and how many of its features are critical.
 reach: Select a repository, select Map, then flows. Select a flow, then Open flow page. Or open a feature and select one of its flows.
 entry:
   - 'web/src/app/r/[owner]/[repo]/fl'
   - 'web/src/app/r/[owner]/[repo]/GroupView.tsx'
   - web/src/lib/flows.ts
 modules: [web-map-pages, core]
-tests: [web/e2e/flows-and-roles.test.ts]
+tests: [web/e2e/flows.test.ts]
 owners: [antonio]

@@ -63,7 +63,7 @@ export function BranchBar({ owner, repo, branch }: { owner: string; repo: string
       <Items label="Features changed" items={diff.features.changed} tone="accent" href={feature} />
       <Items label="Features deprecated" items={diff.features.deprecated} tone="pending" href={feature} />
       <Items label="Features removed" items={diff.features.removed} tone="crit" />
-      <Items label="Modules touched" items={diff.modulesTouched} tone="neutral" href={id => `${base}/m/${id}`} />
+      <Items label="Modules touched" items={diff.modulesTouched} tone="neutral" />
       {pull && (
         <Row label="Pull request">
           <a href={pull.url} target="_blank" rel="noreferrer"><Text variant="small">#{pull.number} {pull.title}</Text></a>

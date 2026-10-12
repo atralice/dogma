@@ -66,10 +66,10 @@ test('app map view - the same map gives the same layout, as plain JSON', async (
 
 test('app map view - a flow is a line of its steps, in order', async () => {
   const view = buildAppMapView(await realMap());
-  const line = flowLayout(view, 'e2e-review')!;
-  const xs = ['implementation', 'control', 'e2e-dashboard'].map((id) => line.boxes[id].x);
+  const line = flowLayout(view, 'understand')!;
+  const xs = ['product', 'map', 'feature'].map((id) => line.boxes[id].x);
   assert.deepEqual(xs, [...xs].sort((p, q) => p - q));
-  assert.equal(new Set(['implementation', 'control', 'e2e-dashboard'].map((id) => line.boxes[id].y)).size, 1, 'one line');
+  assert.equal(new Set(['product', 'map', 'feature'].map((id) => line.boxes[id].y)).size, 1, 'one line');
   assert.equal(flowLayout(view, 'nope'), null);
   const onboarding = view.flows.find((f) => f.id === 'onboarding')!;
   assert.equal(onboarding.segments[1].arcs, null, 'a step with no way to the next one shows the gap');

@@ -1,7 +1,7 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert';
 import type { AppMap, Control, Decision, Feature, Surface, Module } from '@appmap/core';
-import { buildDecisionsView, buildGlance, buildSurfaceView, buildFeatureView, buildModuleView, buildControlView } from '../glance';
+import { buildDecisionsView, buildGlance, buildFeatureView, buildControlView } from '../glance';
 
 /** A yes/no decision; `answer` adds an answer by `by` on `at`. */
 const dq = (n: number, scope: string, extra: Partial<Decision> = {}): Decision => ({
@@ -157,36 +157,6 @@ describe('buildGlance', () => {
   });
 });
 
-describe('buildSurfaceView', () => {
-  test('returns null for a deprecated or unknown surface', () => {
-    const map = makeMap({ surfaces: files('surfaces', [createSurface('d', 'Old', { deprecated: true })]) });
-    assert.strictEqual(buildSurfaceView(map, 'd'), null);
-    assert.strictEqual(buildSurfaceView(map, 'nope'), null);
-  });
-
-  test('shows reach, owners as people and control; a missing owner is empty', () => {
-    const map = makeMap({
-      surfaces: files('surfaces', [createSurface('a', 'Payments', { reach: 'Trainer app, then Payments', owners: ['agos'] })]),
-      features: files('features', [
-        createFeature('1', 'a', 'Refunds', { owners: ['toni', 'ghost'] }),
-        createFeature('2', 'a', 'Invoices', { reach: undefined }),
-      ]),
-      control: { developer: 'toni', stakeholder: 'agos', critical: [mark('feature:1')] },
-    });
-    const view = buildSurfaceView(map, 'a')!;
-    assert.strictEqual(view.reach, 'Trainer app, then Payments');
-    assert.deepStrictEqual(view.owners, [{ id: 'agos', name: 'Agos', role: 'Head of Payments' }]);
-    assert.strictEqual(view.control.critical, false);
-    assert.match(view.control.line, /^Not critical\./);
-    const refunds = view.features.find(f => f.id === '1')!;
-    // Unknown person ids fall back to the id.
-    assert.deepStrictEqual(refunds.owners.map(o => [o.id, o.name]), [['toni', 'Toni'], ['ghost', 'ghost']]);
-    assert.strictEqual(refunds.critical, true);
-    const invoices = view.features.find(f => f.id === '2')!;
-    assert.deepStrictEqual(invoices.owners, []);
-    assert.strictEqual(invoices.reach, undefined);
-  });
-});
 
 describe('buildFeatureView', () => {
   test('returns null for a deprecated feature or one on a deprecated surface', () => {
@@ -239,26 +209,6 @@ describe('buildFeatureView', () => {
   });
 });
 
-describe('buildModuleView', () => {
-  test('lists present features using the module, without kind', () => {
-    const map = makeMap({
-      surfaces: files('surfaces', [createSurface('a', 'Surface A'), createSurface('d', 'Old', { deprecated: true })]),
-      features: files('features', [
-        createFeature('1', 'a', 'Feature One', { modules: ['api'] }),
-        createFeature('2', 'a', 'Feature Two', { modules: ['api', 'db'] }),
-        createFeature('3', 'a', 'Feature Three', { modules: ['db'] }),
-        createFeature('4', 'a', 'Deprecated', { modules: ['api'], deprecated: true }),
-        createFeature('5', 'd', 'On old surface', { modules: ['api'] }),
-      ]),
-      modules: files('modules', [createModule('api', 'API Service')]),
-    });
-    const view = buildModuleView(map, 'api')!;
-    assert.deepStrictEqual(view.usedByFeatures.map(f => f.title), ['Feature One', 'Feature Two']);
-    assert.strictEqual(view.usedByFeatures[0].surfaceTitle, 'Surface A');
-    assert.deepStrictEqual(view.paths, ['src/api/**']);
-    assert.ok(!('kind' in view));
-  });
-});
 
 describe('buildControlView', () => {
   test('names people, marks, always-ask defaults and tools without values', () => {
@@ -383,39 +333,6 @@ describe('buildDecisionsView', () => {
   });
 });
 
-describe('e2e coverage', () => {
-  // Payments lists e2e tests; roster does not. Module billing is critical and covered; module admin is critical and has none.
-  const map = makeMap({
-    surfaces: files('surfaces', [createSurface('trainer', 'Trainer')]),
-    features: files('features', [
-      createFeature('payments', 'trainer', 'Payments', { modules: ['billing'], tests: ['e2e/payments.spec.ts'] }),
-      createFeature('roster', 'trainer', 'Roster', { modules: ['admin'] }),
-      createFeature('old', 'trainer', 'Old', { deprecated: true, tests: ['e2e/old.spec.ts'] }),
-    ]),
-    modules: files('modules', [createModule('billing', 'Billing'), createModule('admin', 'Admin')]),
-    control: { developer: 'toni', stakeholder: 'agos', critical: [mark('module:billing'), mark('module:admin'), mark('feature:roster')] },
-  });
-
-  test('a feature shows its files; a surface or module counts its present features', () => {
-    assert.deepStrictEqual(buildFeatureView(map, 'payments')!.e2e, { tests: ['e2e/payments.spec.ts'], line: '1 e2e test file', covered: true, gap: false });
-    assert.deepStrictEqual(buildFeatureView(map, 'roster')!.e2e, { tests: [], line: 'No e2e tests', covered: false, gap: true });
-    assert.equal(buildSurfaceView(map, 'trainer')!.e2e.line, '1 of 2 features have e2e tests', 'a deprecated feature does not count');
-    assert.deepStrictEqual(buildSurfaceView(map, 'trainer')!.features.map(f => [f.id, f.e2e]), [['payments', true], ['roster', false]]);
-    assert.equal(buildModuleView(map, 'admin')!.e2e.line, 'No e2e tests: none of 1 feature has them');
-    assert.equal(buildModuleView(map, 'admin')!.e2e.gap, true);
-  });
-
-  test('the Control page lists critical parts and modules with no e2e tests', () => {
-    assert.deepStrictEqual(buildControlView(map).e2e, {
-      features: 2,
-      covered: 1,
-      gaps: [
-        { subject: 'module:admin', title: 'Admin' },
-        { subject: 'feature:roster', title: 'Roster' },
-      ],
-    });
-  });
-});
 
 describe('decision cards', () => {
   test('each option carries its card and refusal', () => {

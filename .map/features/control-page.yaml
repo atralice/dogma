@@ -9,5 +9,5 @@ entry:
   - 'web/src/lib/names-actions.ts'
   - 'web/src/lib/db/secret-names.ts'
 modules: [web-db, web-control, core]
-tests: [web/e2e/map-and-control.test.ts, web/e2e/setup-requirements.test.ts]
+tests: [web/e2e/setup-requirements.test.ts]
 owners: [antonio]

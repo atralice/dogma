@@ -24,9 +24,7 @@ import { buildEditPrompt, type EditActor } from '@/lib/map-edits';
 import { usePendingEdits } from '../usePendingEdits';
 import { PendingChanges } from '../map/MapEdits';
 import { InlineText } from '../InlineText';
-import { ControlTabs } from './ControlTabs';
 import { InviteStakeholder, type InviteAction } from './InviteStakeholder';
-import { ROUTES } from '../E2ETabs';
 
 interface Props {
   owner: string;
@@ -83,9 +81,10 @@ export default function ControlView({ owner, repo, control, actor, today, names,
   const queuedTools = new Map(edits.flatMap((e) => (e.type === 'tool' ? [[e.id, e.verdict] as const] : [])));
   const basePath = `/r/${owner}/${repo}`;
 
+  // Only a feature has a page: surfaces and modules are plain names (no code views for people, D-46).
   const hrefFor = (subject: string) => {
     const [kind, id] = subject.split(':', 2);
-    return ROUTES[kind] ? `${basePath}/${ROUTES[kind]}/${id}` : undefined;
+    return kind === 'feature' ? `${basePath}/f/${id}` : undefined;
   };
 
   const people: KeyValueItem[] = [
@@ -98,7 +97,6 @@ export default function ControlView({ owner, repo, control, actor, today, names,
       <Text as="h1" variant="title" style={{ marginBottom: '16px' }}>
         Control
       </Text>
-      <ControlTabs owner={owner} repo={repo} current="overview" gaps={control.e2e.gaps.length} />
 
       <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
         {/* Who decides */}
@@ -133,18 +131,6 @@ export default function ControlView({ owner, repo, control, actor, today, names,
           </PanelBody>
         </Panel>
 
-        {/* E2E coverage: the full view is the E2E tests tab */}
-        <Panel>
-          <PanelHeader title="E2E tests" meta={`${control.e2e.covered} of ${control.e2e.features} features`} />
-          <PanelBody>
-            <Text as="p" tone={control.e2e.gaps.length ? 'crit' : 'muted'} style={{ marginBottom: '8px' }}>
-              {control.e2e.gaps.length === 0
-                ? 'Every critical part and module has e2e tests.'
-                : `${control.e2e.gaps.length} critical ${control.e2e.gaps.length === 1 ? 'area has' : 'areas have'} no e2e tests: ${control.e2e.gaps.map((g) => g.title).join(', ')}.`}
-            </Text>
-            <TextLink as={Link} href={`${basePath}/control/e2e`}>Open E2E tests →</TextLink>
-          </PanelBody>
-        </Panel>
 
         {/* Always ask */}
         <Panel>

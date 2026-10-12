@@ -61,7 +61,7 @@ test('Map: the view selector lists the lantern, the whole map and every flow; a 
   await open('map/');
   await page.getByRole('button', { name: 'View', exact: true }).click();
   const items = await page.getByRole('menuitemradio').allInnerTexts();
-  assert.deepEqual(items.map((t) => t.replace('✓', '').trim()), ['Lantern', 'Whole map', 'Answer decisions', 'Control', 'E2E review', 'Onboarding', 'Review and merge', 'Send work to agents', 'Understand the product']);
+  assert.deepEqual(items.map((t) => t.replace('✓', '').trim()), ['Lantern', 'Whole map', 'Answer decisions', 'Control', 'Onboarding', 'Review and merge', 'Send work to agents', 'Understand the product']);
   await page.getByRole('menuitemradio', { name: 'Onboarding' }).click();
   await page.locator('[data-view="flow:onboarding"]').waitFor();
   assert.equal(await node('product').count(), 1, 'a step of the flow');
@@ -106,10 +106,10 @@ test('Map: the check of a door is a dot on the door; open, it shows where it sen
   await page.getByRole('button', { name: 'Close the check of Map' }).click();
   assert.equal(await page.locator('g[data-arc^="check:map>"]').count(), 0, 'closed again');
 
-  await open('map/?view=flow:e2e-review');
+  await open('map/?view=flow:understand');
   await page.getByRole('button', { name: '▶ Walk this flow' }).click();
   const fork = page.locator('[data-fork]');
-  assert.match(await fork.innerText(), /Opening Implementation: what does Open a repository decide\?/i);
+  assert.match(await fork.innerText(), /Opening Product: what does Open a repository decide\?/i);
   assert.match(await fork.getByRole('button').first().innerText(), /The door opens/i, 'the door opens first: the way of the flow');
 });
 
@@ -174,7 +174,8 @@ test('Map: a double-click opens a stack in place; the state selected when it clo
   await page.waitForTimeout(350);
   assert.ok(await lit('overseer'), 'with the arcs of that state, through the action in the stack');
 
-  await open('map/?node=decisions');
+  // Open at the action itself: with the code views gone (D-46), the lantern of Decisions no longer has it in view.
+  await open('map/?node=answer-on-branch');
   await page.getByRole('button', { name: 'Action Answer on the branch' }).dblclick();
   await page.getByRole('button', { name: 'Module Web decisions' }).waitFor();
   assert.ok(await page.getByRole('button', { name: 'Third-party service GitHub API' }).isVisible(), 'and the data source it touches');

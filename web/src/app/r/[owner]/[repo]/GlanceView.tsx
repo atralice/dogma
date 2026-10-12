@@ -220,25 +220,6 @@ export default function GlanceView({ owner, repo, glance, history, activity, wai
         </section>
       )}
 
-      {/* Surface grid */}
-      <section id="surfaces" aria-labelledby="surfaces-title">
-        <Text as="h2" id="surfaces-title" variant="heading" style={{ marginBottom: '16px' }}>
-          Surfaces
-        </Text>
-        {glance.surfaces.length === 0 ? (
-          <Panel>
-            <PanelBody>
-              <Text tone="muted">No surfaces mapped yet.</Text>
-            </PanelBody>
-          </Panel>
-        ) : (
-          <CardGrid>
-            {glance.surfaces.map((surface) => (
-              <PartCard key={surface.id} href={`${basePath}/s/${surface.id}`} basePath={basePath} part={surface} />
-            ))}
-          </CardGrid>
-        )}
-      </section>
 
       {/* Internal features: not a step of any flow (D-145-4). */}
       {glance.internal.length > 0 && (
