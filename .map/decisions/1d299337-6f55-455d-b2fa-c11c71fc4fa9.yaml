@@ -12,6 +12,11 @@ question:
     overlay: AppMap keeps the full template. A project file adds text to the end of it, so the project gets each later change and keeps its additions.
 scope: feature:ticket-prompt
 raised_in: https://github.com/atralice/appmap/issues/149
+answer:
+  value: fallback
+  by: antonio
+  at: "2026-10-12"
+  recorded_by: claude
 proposed:
   value: fallback
   by: claude

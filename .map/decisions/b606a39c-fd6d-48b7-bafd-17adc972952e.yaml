@@ -11,6 +11,11 @@ question:
     none: No checks. AppMap fills the placeholders that it finds.
 scope: feature:map-validate
 raised_in: https://github.com/atralice/appmap/issues/149
+answer:
+  value: strict
+  by: antonio
+  at: "2026-10-12"
+  recorded_by: claude
 proposed:
   value: strict
   by: claude

@@ -12,6 +12,11 @@ question:
     map-yaml: One YAML file .map/prompts.yaml with a text field for each template.
 scope: feature:ticket-prompt
 raised_in: https://github.com/atralice/appmap/issues/149
+answer:
+  value: map-markdown
+  by: antonio
+  at: "2026-10-12"
+  recorded_by: claude
 proposed:
   value: map-markdown
   by: claude
