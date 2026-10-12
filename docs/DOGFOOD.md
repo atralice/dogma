@@ -148,6 +148,12 @@ The app map (docs/design/APP_MAP.md) was built on this branch and drafted on App
 45. **Menu arcs flatten the layout.** With the repo tabs counted, every screen is one step from every other and the columns collapse. The layout ranks places without menu arcs, and uses them only for places that nothing else reaches.
 46. **A colon in map text breaks YAML.** "Zoom has four steps: surfaces…" in a `what` made the file a mapping error. Write map text with no ": " in it, or quote it.
 
+## The product, pruned (2026-10-12)
+
+37. **Antonio could not say what AppMap does.** Ten days after the first dogfood PR, with 36 features, 13 CLI commands and 27 web routes, he said: "I've derailed from AppMap. I don't know what the product does, or how. It does too much, and I haven't tested most of the features." The Phase 1 exit test (A to E above) had never run. AppMap failed its own test on its own repo.
+38. **The definition changed.** Antonio's call (D-46): one user, a person who builds with agents and reads no code, and the same window for an outside stakeholder. The two-role framing of October 4 (a developer who reads code, a stakeholder who does not) is gone. The spec now opens with what AppMap is, the features that stay, and the non-goals (sections 1 to 3). Every feature not on that list leaves, one PR per row. The two rows with a decision behind them went the same way: the E2E dashboard (D-47) and `map connect` (D-48) leave. While this was decided, three PRs merged from parallel sessions (#159 to #161) and built the four idea issues the first draft listed to close, one of them a usage split by step and model (D-107-2) that the draft removed. Antonio's call (D-49): collect every count the existing hooks give, build no new collectors. The usage pipeline and the Measure page stay. Antonio also keeps the env and secret names with their drift list, the deployed UI gallery, and the unused UI components.
+39. **The next acceptance test is the simplest one.** Antonio opens the window and can say what AppMap does from the home page. After that, exit test B: one small change asked in product words, judged from the proof alone.
+
 ## Open items
 
 - Antonio to answer D-12 to D-15 (Claude's suggestions) on the Decisions page.

@@ -1,6 +1,6 @@
 # AppMap
 
-AppMap turns one developer into a one-man software factory. It guides agents working on a project so one developer can move very fast. The people who own the app stay in control of what matters, without reading code and without needing an agent of their own.
+AppMap is rails for agents, generated from the code, and one window where a person who reads no code sees what the app is, what changed, what needs them, and what it costs and how fast it goes. Agents do the work. The tracker owns the future. The definition, the features that stay and the non-goals are sections 1 to 3 of the product spec.
 
 ## Documentation
 
