@@ -29,11 +29,9 @@ after(async () => {
 
 const open = (path: string) => page.goto(`${preview.base}/r/${preview.owner}/${preview.repo}/${path}`, { waitUntil: 'networkidle' });
 const shot = (name: string) => page.screenshot({ path: join(outDir, `${name}.png`), fullPage: true });
-const prompt = () => page.locator('details').filter({ hasText: /Show the (prompt|request)/ });
-const showText = async () => {
-  await prompt().locator('summary').click();
-  return prompt().locator('pre').innerText();
-};
+// Each prompt shows in an editable box before it is handed off (spec 5k2); a change request still opens on demand.
+const showText = () => page.getByLabel('Prompt', { exact: true }).inputValue();
+const request = () => page.locator('details').filter({ hasText: 'Show the request' });
 
 test('Feature page: related decisions by level, each with who answered it', async () => {
   await open('f/map-page/');
@@ -63,7 +61,7 @@ test('Ask about this feature: a prompt in the language of the question, for the 
 
   // The language is a setting of this browser: it wins over the question, and a reload keeps it.
   await page.getByLabel('Answer in').selectOption('es');
-  assert.match(await prompt().locator('pre').innerText(), /Answer in Spanish/);
+  assert.match(await showText(), /Answer in Spanish/);
   await page.reload({ waitUntil: 'networkidle' });
   assert.equal(await page.getByLabel('Answer in').inputValue(), 'es');
   await page.getByLabel('Your question').fill('Why?');
@@ -87,7 +85,8 @@ test('Suggest a change: a GitHub issue with the context; a decision it goes agai
   // Each marked decision: answer now or postpone (D-34). Postpone is the default; the open question goes in the issue.
   const step = page.getByRole('radiogroup', { name: 'What to do about D-10' });
   assert.equal(await step.getByRole('radio', { name: /Postpone/ }).getAttribute('aria-checked'), 'true');
-  let text = await showText();
+  await request().locator('summary').click();
+  let text = await request().locator('pre').innerText();
   assert.match(text, /This change goes against D-10/);
   assert.match(text, /\*\*D-10 .*:\*\* postponed\. The open question waits for /);
   assert.match(text, /\nsupersedes: [0-9a-f-]{36}\n```/);
@@ -95,7 +94,7 @@ test('Suggest a change: a GitHub issue with the context; a decision it goes agai
   const answer = page.getByRole('radiogroup', { name: 'New answer to D-10' });
   assert.ok((await answer.getByRole('radio').count()) >= 1, 'the other answers to D-10');
   await page.getByLabel('Why (D-10)').fill('Roles confuse new users.');
-  text = await prompt().locator('pre').innerText();
+  text = await request().locator('pre').innerText();
   assert.doesNotMatch(text, /D-10 .*postponed/);
   assert.match(text, /why: "Roles confuse new users\."|suggests /, 'an answer by the decider, or a suggestion that waits for them');
   await shot('actions-3-suggest');
@@ -112,5 +111,11 @@ test('Hand to an agent: a ready prompt with the files, critical modules and rule
   assert.match(text, /Rules \(answered decisions\)/);
   await page.getByRole('button', { name: 'Copy prompt' }).click();
   assert.equal(await page.evaluate(() => navigator.clipboard.readText()), text);
+  // Refine before handoff: Copy sends the edited text; a new prompt starts from the template again.
+  await page.getByLabel('Prompt', { exact: true }).fill(`${text}\nAlso keep the old view.`);
+  await page.getByRole('button', { name: 'Copy prompt' }).click();
+  assert.ok((await page.evaluate(() => navigator.clipboard.readText())).endsWith('Also keep the old view.'));
+  await page.getByLabel('Task (optional)').fill('Add a roles view.');
+  assert.doesNotMatch(await showText(), /Also keep the old view/);
   await shot('actions-4-agent');
 });

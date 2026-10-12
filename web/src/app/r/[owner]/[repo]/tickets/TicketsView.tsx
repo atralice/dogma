@@ -1,10 +1,9 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Button, Callout, Checkbox, CopyButton, CriticalMark, LinkButton, ModeSwitch, Panel, PanelHeader, Select, Tag, Text, TextInput } from '@appmap/ui';
-import { buildTicketPrompt, filterTickets, type PickedTicket, type Ticket, type TicketContext, type TicketFilter, type TicketPull, type TicketTemplates } from '@/lib/ticket-prompt';
-import { claudeCliLink, claudeDesktopLink, CLI_PROMPT_LIMIT, DESKTOP_PROMPT_LIMIT } from '@/lib/map-edits';
-import { HandToAgent } from '../HandToAgent';
+import { Button, Callout, Checkbox, CriticalMark, ModeSwitch, Panel, PanelHeader, Select, Tag, Text, TextInput } from '@appmap/ui';
+import { buildGroomPrompt, buildTicketPrompt, filterTickets, type PickedTicket, type Ticket, type TicketContext, type TicketFilter, type TicketPull, type TicketTemplates } from '@/lib/ticket-prompt';
+import { PromptActions } from '../PromptActions';
 
 interface Props {
   owner: string;
@@ -97,6 +96,10 @@ const labelStyle = (label: string) => {
   };
 };
 const STATUSES = ['all', 'to do', 'in progress'] as const;
+/** The tracker's `important` label, in any case, marks a ticket important (spec 5b). */
+const labelledImportant = (t: Ticket) => t.labels.some((l) => l.toLowerCase() === 'important');
+/** One picked ticket can be groomed before it is built (spec 5g). */
+const WORK = ['build', 'groom'] as const;
 const NO_FILTER: TicketFilter = { text: '', author: '', label: '', assignee: '', milestone: '', part: '', status: 'all' };
 
 const options = (any: string, values: Iterable<string>) => [{ value: '', label: any }, ...[...new Set(values)].sort().map((v) => ({ value: v, label: v }))];
@@ -123,16 +126,20 @@ export default function TicketsView({ owner, repo, tickets, contexts, pulls, tem
     order.splice(to, 0, ...order.splice(from, 1));
     update({ ...pick, order });
   };
-  // Drag and drop sets the merge order; the drag handle also takes the arrow keys.
+  // Drag and drop sets the order of the work; the drag handle also takes the arrow keys.
   const [drag, setDrag] = useState<{ from: number; over: number } | null>(null);
   const markImportant = (n: number, on: boolean) =>
     update({ ...pick, important: on ? [...pick.important, n] : pick.important.filter((x) => x !== n) });
 
   const picked: PickedTicket[] = pick.order.flatMap((n) => {
     const ticket = byNumber.get(n);
-    return ticket ? [{ ticket, context: contexts[n] ?? { parts: [], decisions: {} }, important: pick.important.includes(n) }] : [];
+    // The tracker's `important` label marks a ticket too (spec 5b); grooming adds it.
+    return ticket ? [{ ticket, context: contexts[n] ?? { parts: [], decisions: {} }, important: pick.important.includes(n) || labelledImportant(ticket) }] : [];
   });
-  const prompt = buildTicketPrompt(`${owner}/${repo}`, picked, templates);
+  // Groom is for the one ticket it was chosen for: another pick goes back to Build.
+  const [groomFor, setGroomFor] = useState<number | null>(null);
+  const grooming = picked.length === 1 && groomFor === picked[0].ticket.number;
+  const prompt = grooming ? buildGroomPrompt(`${owner}/${repo}`, picked[0], templates) : buildTicketPrompt(`${owner}/${repo}`, picked, templates);
   // Copying or opening the prompt picks the tickets: the start of each ticket clock.
   const recordPick = () => {
     void events?.pick(owner, repo, picked.map((p) => ({ number: p.ticket.number, important: p.important }))).catch(() => {});
@@ -218,7 +225,7 @@ export default function TicketsView({ owner, repo, tickets, contexts, pulls, tem
                           </div>
                         )}
                       </div>
-                      {pos >= 0 && <span style={lineBox}><Text variant="data" tone="accent" aria-label={`Merge order ${pos + 1}`}>{pos + 1}</Text></span>}
+                      {pos >= 0 && <span style={lineBox}><Text variant="data" tone="accent" aria-label={`Order ${pos + 1}`}>{pos + 1}</Text></span>}
                       {pull && (
                         <a href={pull.url} target="_blank" rel="noreferrer" style={{ ...lineBox, textDecoration: 'none' }}>
                           <Tag tone={pull.draft ? 'neutral' : 'pending'}>#{pull.number} {pull.draft ? 'draft' : 'open'}</Tag>
@@ -239,7 +246,7 @@ export default function TicketsView({ owner, repo, tickets, contexts, pulls, tem
                   actions={picked.length > 0 && <Button size="sm" variant="ghost" onClick={() => update({ order: [], important: [] })}>Clear</Button>}
                 />
                 {picked.length === 0 ? (
-                  <Text as="p" variant="small" tone="muted" style={{ padding: '16px' }}>Pick tickets. The order you pick is the merge order. Drag them to change it.</Text>
+                  <Text as="p" variant="small" tone="muted" style={{ padding: '16px' }}>Pick tickets. Several tickets go on one branch with one pull request, in the order you pick. Drag them to change it.</Text>
                 ) : (
                   <>
                     <ol style={{ listStyle: 'none', margin: 0, padding: '0 16px' }}>
@@ -277,7 +284,7 @@ export default function TicketsView({ owner, repo, tickets, contexts, pulls, tem
                             <button
                               type="button"
                               aria-label={`Move #${ticket.number}. Drag it, or use the up and down arrow keys.`}
-                              title="Drag to change the merge order"
+                              title="Drag to change the order"
                               onKeyDown={(e) => {
                                 const to = e.key === 'ArrowUp' ? i - 1 : e.key === 'ArrowDown' ? i + 1 : i;
                                 if (to === i) return;
@@ -296,7 +303,7 @@ export default function TicketsView({ owner, repo, tickets, contexts, pulls, tem
                             <Text variant="small" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={ticket.title}>
                               #{ticket.number} {ticket.title}
                             </Text>
-                            <Checkbox label="Important" title="Plan it with the agent first, and answer its critical calls yourself" checked={important} onChange={(e) => markImportant(ticket.number, e.target.checked)} />
+                            <Checkbox label="Important" title={labelledImportant(ticket) ? 'The tracker labels this ticket important' : 'Plan it with the agent first, and answer its critical calls yourself'} checked={important} disabled={labelledImportant(ticket)} onChange={(e) => markImportant(ticket.number, e.target.checked)} />
                           </div>
                           <div style={{ display: 'flex', gap: '2px', flexShrink: 0 }}>
                             <Button size="sm" variant="ghost" aria-label="Remove this ticket" onClick={() => toggle(ticket.number)}>✕</Button>
@@ -304,14 +311,15 @@ export default function TicketsView({ owner, repo, tickets, contexts, pulls, tem
                         </li>
                       ))}
                     </ol>
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', padding: '16px', borderTop: divider }}>
-                      {prompt.length <= CLI_PROMPT_LIMIT ? (
-                        <LinkButton href={claudeCliLink(`${owner}/${repo}`, prompt)} size="sm" variant="primary" onClick={recordPick}>Open in Claude Code</LinkButton>
-                      ) : (
-                        prompt.length <= DESKTOP_PROMPT_LIMIT && <LinkButton href={claudeDesktopLink(prompt)} size="sm" variant="primary" onClick={recordPick}>Open in Claude desktop</LinkButton>
+                    <div style={{ padding: '16px', borderTop: divider, display: 'flex', flexDirection: 'column', gap: '12px' }}>
+                      {picked.length === 1 && (
+                        <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
+                          <ModeSwitch aria-label="Work" modes={WORK} value={grooming ? 'groom' : 'build'} onChange={(w) => setGroomFor(w === 'groom' ? picked[0].ticket.number : null)} />
+                          {grooming && <Text variant="small" tone="muted">Your agent scopes the ticket with you and writes the goal and the map parts into the issue. Then build it.</Text>}
+                        </div>
                       )}
-                      <CopyButton text={prompt} label="Copy prompt" size="sm" onCopy={recordPick} />
-                      <span onClickCapture={recordPick}><HandToAgent prompt={prompt} ticket={picked.length === 1 ? picked[0].ticket.number : undefined} /></span>
+                      {/* Grooming is not the start of the work: it does not start the ticket clock. */}
+                      <PromptActions repo={`${owner}/${repo}`} prompt={prompt} ticket={picked.length === 1 && !grooming ? picked[0].ticket.number : undefined} onUse={grooming ? undefined : recordPick} />
                     </div>
                   </>
                 )}

@@ -1,9 +1,10 @@
 'use client';
 
+import { useState, type ReactNode } from 'react';
 import Link from 'next/link';
 import { ImportedNames, type ImportAction, type ImportedNamesView } from './ImportedNames';
 import { ConnectPanel, type SaveChecks } from './ConnectPanel';
-import { HandToAgent } from '../HandToAgent';
+import { PromptActions } from '../PromptActions';
 import type { LastCheck } from '@/lib/db/local-checks';
 import {
   Panel,
@@ -18,7 +19,6 @@ import {
   Button,
   InlineCode,
   TextLink,
-  CopyButton,
   type KeyValueItem,
 } from '@appmap/ui';
 import type { ControlView as ControlViewType } from '@/lib/glance';
@@ -54,6 +54,30 @@ function PersonValue({ person, missing }: { person?: { name: string; role?: stri
     <>
       <Text>{person.name}</Text>
       {person.role && <Text tone="muted">· {person.role}</Text>}
+    </>
+  );
+}
+
+/** Buttons that each open a prompt in the editable box below them (spec 5k2: refine before handoff). */
+function PromptChoice({ repo, choices, children }: { repo: string; choices: Array<{ label: string; aria?: string; prompt: string }>; children: ReactNode }) {
+  const [open, setOpen] = useState<number | null>(null);
+  return (
+    <>
+      <div style={{ display: 'flex', gap: '16px', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap' }}>
+        {children}
+        <span style={{ display: 'inline-flex', gap: '6px', flexShrink: 0 }}>
+          {choices.map((c, i) => (
+            <Button key={c.label} size="sm" variant={open === i ? 'primary' : 'secondary'} aria-label={c.aria} aria-expanded={open === i} onClick={() => setOpen(open === i ? null : i)}>
+              {c.label}
+            </Button>
+          ))}
+        </span>
+      </div>
+      {open !== null && (
+        <div role="region" aria-label={choices[open].aria ?? choices[open].label} style={{ marginTop: '8px' }}>
+          <PromptActions repo={repo} prompt={choices[open].prompt} primary={false} />
+        </div>
+      )}
     </>
   );
 }
@@ -210,18 +234,20 @@ export default function ControlView({ owner, repo, control, actor, today, names,
               <Text tone="muted">No requirements recorded. Add them to .map/requirements.yaml.</Text>
             ) : (
               <>
-                <div style={{ display: 'flex', gap: '12px', alignItems: 'center', flexWrap: 'wrap', marginBottom: '16px' }}>
-                  <Text as="p" tone="muted" variant="small" style={{ flex: '1 1 320px' }}>
-                    What a working setup needs, by name only. Copy a prompt for your agent: Check reports present, missing or wrong version; Set up gets it working. AppMap can't see your machine, and never shows or asks for a value.
-                  </Text>
-                  <CopyButton text={control.requirements.checkAll} label="Check all" size="sm" />
+                <div style={{ marginBottom: '16px' }}>
+                  <PromptChoice repo={`${owner}/${repo}`} choices={[{ label: 'Check all', prompt: control.requirements.checkAll }]}>
+                    <Text as="p" tone="muted" variant="small" style={{ flex: '1 1 320px' }}>
+                      What a working setup needs, by name only. Open a prompt for your agent: Check reports present, missing or wrong version; Set up gets it working. AppMap can't see your machine, and never shows or asks for a value.
+                    </Text>
+                  </PromptChoice>
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
                   {control.requirements.groups.map((group) => (
                     <section key={group.kind} aria-label={group.title}>
                       <Text variant="label" as="h3" style={{ marginBottom: '8px' }}>{group.title}</Text>
                       {group.items.map((r) => (
-                        <div key={r.id} data-requirement={r.id} style={{ display: 'flex', gap: '16px', justifyContent: 'space-between', alignItems: 'flex-start', paddingBlock: '10px', borderTop: '1px solid color-mix(in srgb, currentColor 12%, transparent)' }}>
+                        <div key={r.id} data-requirement={r.id} style={{ paddingBlock: '10px', borderTop: '1px solid color-mix(in srgb, currentColor 12%, transparent)' }}>
+                          <PromptChoice repo={`${owner}/${repo}`} choices={[{ label: 'Check', aria: `Check ${r.name}`, prompt: r.checkPrompt }, { label: 'Set up', aria: `Set up ${r.name}`, prompt: r.setupPrompt }]}>
                           <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', minWidth: 0 }}>
                             <span style={{ display: 'inline-flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
                               <InlineCode>{r.name}</InlineCode>
@@ -241,11 +267,7 @@ export default function ControlView({ owner, repo, control, actor, today, names,
                               <Text variant="small" tone="faint">{[r.owner && `Ask ${r.owner}`, r.tool && `Tool: ${r.tool}`].filter(Boolean).join(' · ')}</Text>
                             )}
                           </div>
-                          <span style={{ display: 'inline-flex', gap: '6px', flexShrink: 0 }}>
-                            <CopyButton text={r.checkPrompt} label="Check" size="sm" aria-label={`Check ${r.name}`} />
-                            <CopyButton text={r.setupPrompt} label="Set up" size="sm" aria-label={`Set up ${r.name}`} />
-                            <HandToAgent prompt={r.setupPrompt} />
-                          </span>
+                          </PromptChoice>
                         </div>
                       ))}
                     </section>

@@ -13,6 +13,6 @@ Rules:
 5. Work on a new branch from the default branch. Open one pull request that says "Closes #{{number}}".
 6. Done means: the "Done when" of the ticket is true, new behavior has a test, all tests pass, CI is green, the app runs, and the map shows each feature that you added, changed or deprecated (`map validate` passes). Exception: a question from rule 3 makes `map validate` and CI fail on purpose. Then all other checks pass, and the pull request waits for the person who decides. Do not remove the question to make CI pass.
 7. In the pull request description, write what changed, how to test it, the template from `map proof <part>...` filled in: the plain summary for a person who does not read code, the proof bundle (attach screenshots with `gh pr create --attach`), and the usage summary (each session with start and end times, tokens, agent time and step-ins; unknown when your tool does not give it). Then the decisions that you recorded, with the critical ones first. If proof is missing, say so and say why.
-8. At the end, write one short report: the pull requests in merge order, what is not done and why, and the recorded decisions, critical first. Do not merge. The developer answers each decision and merges.
+8. At the end, write one short report: the pull request, what is not done and why, and the recorded decisions, critical first. Do not merge. The developer answers each decision and merges.
 
 {{involved}}

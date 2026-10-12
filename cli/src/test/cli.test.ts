@@ -1010,7 +1010,7 @@ test('prompts - templates: names, placeholders and credentials are checked; --wr
   const errors = async (files: Record<string, string>) => (await validate(variant(files))).errors.filter(e => e.startsWith('prompts/'));
   assert.deepEqual(await errors({}), [], 'no files: the defaults');
   assert.deepEqual(await errors({ '.map/prompts/ticket.md': 'Do {{ticket}}.\n{{involved}}\n' }), []);
-  assert.deepEqual(await errors({ '.map/prompts/grooming.md': 'x' }), ['prompts/grooming.md [name]: unknown template, expected one of: ticket, tickets, involved, after-review']);
+  assert.deepEqual(await errors({ '.map/prompts/build.md': 'x' }), ['prompts/build.md [name]: unknown template, expected one of: ticket, tickets, involved, after-review, grooming']);
   assert.deepEqual(await errors({ '.map/prompts/ticket.md': 'Do {{repo}} {{nope}}.\n' }), [
     'prompts/ticket.md [{{ticket}}]: missing: AppMap puts data the agent needs here',
     'prompts/ticket.md [{{involved}}]: missing: AppMap puts data the agent needs here',
@@ -1019,8 +1019,8 @@ test('prompts - templates: names, placeholders and credentials are checked; --wr
   assert.ok(has(await errors({ '.map/prompts/involved.md': '{{others}} ghp_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' }), 'prompts/involved.md [text]: looks like'));
 
   const root = variant({ '.map/prompts/ticket.md': 'Mine {{ticket}} {{involved}}\n' });
-  assert.deepEqual((await prompts(root, false)).map(p => [p.name, p.own]), [['ticket', true], ['tickets', false], ['involved', false], ['after-review', false]]);
-  assert.deepEqual((await prompts(root, true)).filter(p => p.written).map(p => p.name), ['tickets', 'involved', 'after-review']);
+  assert.deepEqual((await prompts(root, false)).map(p => [p.name, p.own]), [['ticket', true], ['tickets', false], ['involved', false], ['after-review', false], ['grooming', false]]);
+  assert.deepEqual((await prompts(root, true)).filter(p => p.written).map(p => p.name), ['tickets', 'involved', 'after-review', 'grooming']);
   assert.equal(readFileSync(join(root, '.map/prompts/ticket.md'), 'utf-8'), 'Mine {{ticket}} {{involved}}\n', 'never overwritten');
   assert.equal(readFileSync(join(root, '.map/prompts/tickets.md'), 'utf-8'), DEFAULT_PROMPTS.tickets);
   assert.deepEqual(await errors({}), []);

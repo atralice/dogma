@@ -4,7 +4,8 @@ import { useEffect, useState } from 'react';
 import { Button, Callout, CheckboxGroup, ChoiceGroup, CodeBlock, CopyButton, Field, LinkButton, Panel, PanelBody, PanelHeader, Select, Text, TextArea, TextInput } from '@appmap/ui';
 import type { FeatureView } from '@/lib/glance';
 import { agentPrompt, answersFor, ANSWER_LANGUAGES, askPrompt, changeRequest, type AnswerLanguage, type ContradictionChoice, type RepoRef } from '@/lib/feature-actions';
-import { claudeCliLink, claudeDesktopLink, CLI_PROMPT_LIMIT, DESKTOP_PROMPT_LIMIT, type EditActor as Requester } from '@/lib/map-edits';
+import type { EditActor as Requester } from '@/lib/map-edits';
+import { PromptActions } from '../../PromptActions';
 
 // The next step on a feature page (#38). AppMap runs no model: each action hands text to the person's agent or tracker.
 
@@ -16,21 +17,6 @@ const ACTIONS: Array<{ id: Action; label: string }> = [
 ];
 
 const row = { display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center' } as const;
-
-/** Open the prompt in the developer's Claude, or copy it for any agent. */
-function OpenInAgent({ repo, prompt, disabled }: { repo: string; prompt: string; disabled?: boolean }) {
-  return (
-    <div style={row}>
-      {prompt.length <= CLI_PROMPT_LIMIT && (
-        <LinkButton href={disabled ? undefined : claudeCliLink(repo, prompt)} aria-disabled={disabled} size="sm" variant="primary">Open in Claude Code</LinkButton>
-      )}
-      {prompt.length <= DESKTOP_PROMPT_LIMIT && (
-        <LinkButton href={disabled ? undefined : claudeDesktopLink(prompt)} aria-disabled={disabled} size="sm">Open in Claude desktop</LinkButton>
-      )}
-      <CopyButton text={prompt} label="Copy prompt" size="sm" disabled={disabled} />
-    </div>
-  );
-}
 
 function ShowText({ label, text }: { label: string; text: string }) {
   return (
@@ -74,8 +60,7 @@ function Ask({ feature, repoRef: ref }: { feature: FeatureView; repoRef: RepoRef
         {(p) => <Select {...p} value={lang} onChange={(e) => setLang(e.target.value as AnswerLanguage)} options={ANSWER_LANGUAGES} />}
       </Field>
       <Text variant="small" tone="muted">Your agent answers in the repo, from this feature's map entry, its decisions and its code. AppMap does not run a model.</Text>
-      <OpenInAgent repo={ref.repo} prompt={prompt} disabled={!question.trim()} />
-      <ShowText label="Show the prompt" text={prompt} />
+      <PromptActions repo={ref.repo} prompt={prompt} disabled={!question.trim()} />
     </>
   );
 }
@@ -170,8 +155,7 @@ function HandToAgent({ feature, repoRef: ref }: { feature: FeatureView; repoRef:
       <Field label="Task (optional)" hint="The prompt holds the feature's files, critical modules and decisions. Add the task, or write it in your agent.">
         {(p) => <TextArea {...p} rows={3} value={task} onChange={(e) => setTask(e.target.value)} />}
       </Field>
-      <OpenInAgent repo={ref.repo} prompt={prompt} />
-      <ShowText label="Show the prompt" text={prompt} />
+      <PromptActions repo={ref.repo} prompt={prompt} />
     </>
   );
 }
