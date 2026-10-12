@@ -1,4 +1,4 @@
-import { controlFor, controlLine, deciderLabel, decisionLine, pack, moduleHas, type AppMap } from '@appmap/core';
+import { controlFor, controlLine, deciderLabel, decisionLine, flowsOf, isPresent, pack, moduleHas, type AppMap } from '@appmap/core';
 import { bodySection, type Ticket, type TicketContext, type TicketPart } from './ticket-prompt';
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -9,21 +9,16 @@ const filePaths = (text: string) => [...text.matchAll(/(?:^|[\s`'"(])((?:[\w.@[\
 
 /**
  * The parts a ticket names. A groomed ticket has a "## Map parts" section (spec 5g, D-151-1): its `kind:id` ids that
- * the map has are the parts, and nothing is guessed. Otherwise AppMap guesses: a feature or surface by `kind:id`, id or
+ * the map has are the parts, and nothing is guessed. When none of them is in the map (renamed, deprecated, a typo),
+ * AppMap guesses as for a ticket with no section: a feature or surface by `kind:id`, id or
  * title; a module by `module:id` or a file path in it. Module ids alone (web, core, docs) are common words, so they do
  * not count. This is a hint for the agent, not a limit: the prompt tells it to look for other parts.
  */
 export function ticketParts(map: AppMap, ticket: Pick<Ticket, 'title' | 'body'>): string[] {
-  const groomed = bodySection(ticket.body, /^map parts$/i).section;
-  if (groomed) {
-    const known = new Set([
-      ...map.features.filter(f => !f.data.deprecated).map(f => `feature:${f.data.id}`),
-      ...map.surfaces.filter(s => !s.data.deprecated).map(s => `surface:${s.data.id}`),
-      ...map.modules.map(z => `module:${z.data.id}`),
-      ...map.flows.filter(f => !f.data.deprecated).map(f => `flow:${f.data.id}`),
-    ]);
-    return [...new Set(groomed.match(/\b(feature|surface|module|flow):[\w-]+/g) ?? [])].filter(id => known.has(id));
-  }
+  const groomed = bodySection(ticket.body, /^map parts\b/i).section?.match(/\b(feature|surface|module|flow):[\w-]+/g) ?? [];
+  const present = (id: string) => isPresent(map, id) || flowsOf(map).some(f => `flow:${f.id}` === id);
+  const parts = [...new Set(groomed)].filter(present);
+  if (parts.length) return parts;
   const text = `${ticket.title}\n${ticket.body}`;
   // `feature:map-pack` names `map-pack` as a whole word, so `kind:id` needs no test of its own.
   const named = (id: string, title: string) => mentions(text, id) || mentions(text, title);

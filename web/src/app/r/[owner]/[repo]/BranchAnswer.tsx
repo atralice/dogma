@@ -94,5 +94,5 @@ export function PostedLine({ d }: { d: BranchDecision }) {
 
 /** "Send to your agent": the after-review prompt of one pull request. */
 export function SendToAgent({ repo, prompt }: { repo: string; prompt: string }) {
-  return <PromptActions repo={repo} prompt={prompt} />;
+  return <PromptActions repo={repo} prompt={prompt} label="After-review prompt" />;
 }

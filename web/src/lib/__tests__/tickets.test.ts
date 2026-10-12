@@ -182,4 +182,7 @@ test('tickets - grooming: a prompt for one ticket; a "## Map parts" section repl
   assert.ok(ctx.parts[0].critical, 'a flow is as critical as its strictest step (D-37)');
   // The Done when still reads from the same body.
   assert.equal(doneWhen(groomed.body).doneWhen, 'It works.');
+  // "Map parts:" is the same heading; a section with no id the map has falls back to the guess.
+  assert.deepEqual(ticketParts(map, ticket(10, 'x', '## Map parts:\nsurface:cli')), ['surface:cli']);
+  assert.deepEqual(ticketParts(map, ticket(11, 'Sign In fails', '## Map parts\nTBD, feature:gone')), ['feature:sign-in']);
 });

@@ -5315,7 +5315,7 @@ Rules:
 5. Work on a new branch from the default branch. Open one pull request that says "Closes #{{number}}".
 6. Done means: the "Done when" of the ticket is true, new behavior has a test, all tests pass, CI is green, the app runs, and the map shows each feature that you added, changed or deprecated (\`map validate\` passes). Exception: a question from rule 3 makes \`map validate\` and CI fail on purpose. Then all other checks pass, and the pull request waits for the person who decides. Do not remove the question to make CI pass.
 7. In the pull request description, write what changed, how to test it, the template from \`map proof <part>...\` filled in: the plain summary for a person who does not read code, the proof bundle (attach screenshots with \`gh pr create --attach\`), and the usage summary (each session with start and end times, tokens, agent time and step-ins; unknown when your tool does not give it). Then the decisions that you recorded, with the critical ones first. If proof is missing, say so and say why.
-8. At the end, write one short report: the pull requests in merge order, what is not done and why, and the recorded decisions, critical first. Do not merge. The developer answers each decision and merges.
+8. At the end, write one short report: the pull request, what is not done and why, and the recorded decisions, critical first. Do not merge. The developer answers each decision and merges.
 
 {{involved}}
 `,
@@ -5368,12 +5368,12 @@ Steps:
 1. Read the ticket. Run \`map pack\`, then \`map pack <id>\` for each part that the ticket can touch: its flows, critical marks and decisions.
 2. Propose to the developer, in this session:
    - Goal: what done looks like, in one sentence.
-   - Map parts: the flows, features and modules that the ticket touches, as \`flow:<id>\`, \`feature:<id>\` or \`module:<id>\`.
+   - Map parts: the flows, features, surfaces and modules that the ticket touches, as \`flow:<id>\`, \`feature:<id>\`, \`surface:<id>\` or \`module:<id>\`.
    - Importance: whether the ticket needs the \`important\` label, and why. It needs it when it touches a critical part, or when it can break something that users depend on.
    - Warnings: when the ticket is too big, propose two or three smaller tickets, each with its own goal. When it touches a critical part, say that the agent will record proposals there.
 3. Change the proposal until the developer agrees.
 4. Write the result into the issue body with \`gh issue edit {{number}} --body-file <file>\`. Keep the text that is there, and add or replace two sections: "## Goal" with the goal, and "## Map parts" with one id on each line. AppMap reads the map parts from that section.
-5. If the ticket needs it, run \`gh issue edit {{number}} --add-label important\`. Open new tickets for a split only when the developer asks.
+5. If the ticket needs it, add the label: run \`gh label create important --force\` (it makes the label when the repo has none), then \`gh issue edit {{number}} --add-label important\`. Open new tickets for a split only when the developer asks.
 `
 };
 function promptProblems(name, text) {

@@ -42,7 +42,7 @@ function DecideWithAgent({ repo, prompt, count }: { repo: string; prompt: string
       <Text variant="small" tone="muted" style={{ marginRight: '4px' }}>
         Decide {count} with an agent: it explains each one from the code, suggests an answer, and records only yours.
       </Text>
-      <div style={{ flexBasis: '100%' }}><PromptActions repo={repo} prompt={prompt} /></div>
+      <div style={{ flexBasis: '100%' }}><PromptActions repo={repo} prompt={prompt} label="Prompt to decide with an agent" /></div>
     </div>
   );
 }

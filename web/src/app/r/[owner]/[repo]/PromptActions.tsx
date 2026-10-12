@@ -10,9 +10,11 @@ import { HandToAgent } from './HandToAgent';
  * The prompt shows in an editable box first (spec 5k2, refine before handoff). An edit is for this hand-off only: it is
  * not saved, and a new prompt starts from the template again.
  */
-export function PromptActions({ repo, prompt, primary = true, disabled, ticket, onUse }: {
+export function PromptActions({ repo, prompt, label = 'Prompt', primary = true, disabled, ticket, onUse }: {
   repo: string;
   prompt: string;
+  /** The label of the box: a page with several prompts names each one. */
+  label?: string;
   primary?: boolean;
   disabled?: boolean;
   /** The ticket of a hand-off, so the companion can follow its branch. */
@@ -28,20 +30,23 @@ export function PromptActions({ repo, prompt, primary = true, disabled, ticket, 
     setText(prompt);
   }
   const off = disabled || !text.trim();
+  const use = off ? undefined : onUse;
+  const cli = text.length <= CLI_PROMPT_LIMIT;
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
-      <Field label="Prompt" hint="Change it for this hand-off if you want. Edits are not saved.">
+      <Field label={label} hint="Change it for this hand-off if you want. Edits are not saved.">
         {(p) => <TextArea {...p} value={text} onChange={(e) => setText(e.target.value)} rows={8} style={{ fontSize: '12px', fontFamily: 'ui-monospace, monospace' }} />}
       </Field>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
-        {text.length <= CLI_PROMPT_LIMIT && (
-          <LinkButton href={off ? undefined : claudeCliLink(repo, text)} aria-disabled={off} size="sm" variant={primary ? 'primary' : 'secondary'} onClick={onUse}>Open in Claude Code</LinkButton>
+        {cli && (
+          <LinkButton href={off ? undefined : claudeCliLink(repo, text)} aria-disabled={off} size="sm" variant={primary ? 'primary' : 'secondary'} onClick={use}>Open in Claude Code</LinkButton>
         )}
         {text.length <= DESKTOP_PROMPT_LIMIT && (
-          <LinkButton href={off ? undefined : claudeDesktopLink(text)} aria-disabled={off} size="sm" onClick={onUse}>Open in Claude desktop</LinkButton>
+          // Too long for the Claude Code link: the desktop app is the main way.
+          <LinkButton href={off ? undefined : claudeDesktopLink(text)} aria-disabled={off} size="sm" variant={primary && !cli ? 'primary' : 'secondary'} onClick={use}>Open in Claude desktop</LinkButton>
         )}
-        <CopyButton text={text} label="Copy prompt" size="sm" disabled={off} onCopy={onUse} />
-        {!off && <span onClickCapture={onUse}><HandToAgent prompt={text} ticket={ticket} /></span>}
+        <CopyButton text={text} label="Copy prompt" size="sm" disabled={off} onCopy={use} />
+        {!off && <span onClickCapture={use}><HandToAgent prompt={text} ticket={ticket} /></span>}
       </div>
     </div>
   );

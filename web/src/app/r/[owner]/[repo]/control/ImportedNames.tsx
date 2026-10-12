@@ -65,7 +65,7 @@ export function ImportedNames({ owner, repo, view, importNames }: { owner: strin
               {view.drift.drafts.length > 0 && (
                 <div style={{ marginTop: '8px' }}>
                   <Text as="p" variant="small" tone="muted" style={{ marginBottom: '6px' }}>Add them to the map: your agent drafts each item, and you add the description and confirm it in the review.</Text>
-                  <PromptActions repo={`${owner}/${repo}`} prompt={view.drift.addPrompt} primary={false} />
+                  <PromptActions repo={`${owner}/${repo}`} prompt={view.drift.addPrompt} label="Prompt to add the names" primary={false} />
                 </div>
               )}
             </section>
