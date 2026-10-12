@@ -8,7 +8,7 @@ import { RepoLinks } from '../../app/r/[owner]/[repo]/RepoLinks';
 
 test('decision links - each prompt ends with the production address of the decision pages (#147)', () => {
   const base = 'https://appmap.example/r/o/r';
-  const html = renderToStaticMarkup(createElement(RepoLinks, { production: base }, createElement(PromptActions, { repo: 'o/r', prompt: 'Do it.' })));
+  const html = renderToStaticMarkup(createElement(RepoLinks, { production: base, children: createElement(PromptActions, { repo: 'o/r', prompt: 'Do it.' }) }));
   assert.ok(html.includes('Do it.\n\nDecisions have pages in AppMap: https://appmap.example/r/o/r/decisions/&lt;uid&gt;'));
   assert.ok(decisionLinksLine(base).includes('list the decisions that you applied and the ones that you recorded, as links'));
   // No production address known (local): the prompt is as built.
