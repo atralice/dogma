@@ -26,7 +26,8 @@ export function extractSummary(body: string | null | undefined): string | null {
 export interface ChangeText {
   title: string;
   body?: string | null;
-  /** A pull request: who merged it, and the uids of the decision files it changed (#134). */
+  /** A pull request: when it opened, who merged it, and the uids of the decision files it changed (#134). */
+  createdAt?: string;
   mergedBy?: string | null;
   decisions?: string[];
 }
@@ -70,12 +71,18 @@ export interface WhatChanged {
 }
 
 /**
- * The stakeholder approves by answering her decisions on the branch (D-96-2). Answers are never edited, so the
- * decision files of the map now have the answers that they had at the merge.
+ * The stakeholder approves by answering her decisions on the branch (D-96-2). Answers are never edited, so the map has
+ * the answers of the decision files that the pull request changed. Only an answer given while the pull request was
+ * open counts: not one given later in another pull request, nor an old one in a file that it only touched.
  */
-function stakeholderAnswer(map: AppMap, uids: readonly string[]): Pick<ChangeItem, 'stakeholder'> | undefined {
+function stakeholderAnswer(map: AppMap, uids: readonly string[], opened: string | undefined, merged: string): Pick<ChangeItem, 'stakeholder'> | undefined {
   const her = map.control.stakeholder;
-  const at = map.decisions.flatMap(({ data: d }) => (her && uids.includes(d.uid) && d.answer?.by === her ? [String(d.answer.at)] : [])).sort().pop();
+  const from = opened?.slice(0, 10) ?? '';
+  const to = merged.slice(0, 10);
+  const at = map.decisions
+    .flatMap(({ data: d }) => (her && uids.includes(d.uid) && d.answer?.by === her && String(d.answer.at) >= from && String(d.answer.at) <= to ? [String(d.answer.at)] : []))
+    .sort()
+    .pop();
   return at ? { stakeholder: { name: personName(map, her), at } } : undefined;
 }
 
@@ -96,7 +103,7 @@ export function buildWhatChanged(map: AppMap, changes: readonly ChangeRef[], tex
       ...(c.kind === 'commit' && text?.body ? { message: text.body } : {}),
       approvedBy: (c.approvers ?? []).map((login) => personByGithub(map, login)?.name ?? login),
       ...(text?.mergedBy && { mergedBy: personByGithub(map, text.mergedBy)?.name ?? text.mergedBy }),
-      ...(stakeholderAnswer(map, text?.decisions ?? []) ?? {}),
+      ...(stakeholderAnswer(map, text?.decisions ?? [], text?.createdAt, c.at) ?? {}),
       parts: [],
     };
     const features = c.subjects.filter((s) => s.startsWith('feature:') && map.features.some((f) => `feature:${f.data.id}` === s));
@@ -171,7 +178,7 @@ export function buildNeedsYou(
 /** One GraphQL query for the text of each change: titles and descriptions of pull requests, messages of commits. */
 export function changeTextQuery(changes: readonly ChangeRef[]): string {
   const fields = changes.map((c, i) =>
-    c.kind === 'pr' ? `c${i}: pullRequest(number: ${Number(c.ref)}) { title body mergedBy { login } files(first: 100) { nodes { path } } }` : `c${i}: object(oid: "${c.ref.replace(/[^0-9a-f]/gi, '')}") { ... on Commit { messageHeadline message } }`,
+    c.kind === 'pr' ? `c${i}: pullRequest(number: ${Number(c.ref)}) { title body createdAt mergedBy { login } files(first: 100) { nodes { path } } }` : `c${i}: object(oid: "${c.ref.replace(/[^0-9a-f]/gi, '')}") { ... on Commit { messageHeadline message } }`,
   );
   return `query($owner: String!, $repo: String!) { repository(owner: $owner, name: $repo) { ${fields.join(' ')} } }`;
 }
@@ -187,7 +194,9 @@ export function parseChangeTexts(changes: readonly ChangeRef[], repository: Reco
         ? {
             title: node.title,
             body: node.body,
+            createdAt: node.createdAt,
             mergedBy: node.mergedBy?.login ?? null,
+            // GitHub gives at most 100 files in one page: a decision file after them is not seen.
             decisions: (node.files?.nodes ?? []).flatMap((f: { path: string }) => f.path.match(/^\.map\/decisions\/([0-9a-f-]{36})\.ya?ml$/)?.[1] ?? []),
           }
         : { title: node.messageHeadline, body: node.message };

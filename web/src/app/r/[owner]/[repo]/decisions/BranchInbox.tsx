@@ -36,7 +36,7 @@ export function BranchInbox({ owner, repo, inbox, personId, answer }: { owner: s
                   const mine = !!personId && d.assignee?.id === personId;
                   return (
                     <div key={d.uid}>
-                      <DecisionItem d={d} mine={mine} />
+                      <DecisionItem d={d} mine={mine} branch={g.branch} />
                       <div style={{ paddingLeft: '52px', display: 'flex', flexDirection: 'column', gap: '6px' }}>
                         <Text variant="small" tone="faint">Waiting since {d.since.slice(0, 10)}</Text>
                         {d.posted ? <PostedLine d={d} /> : mine && answer && <BranchAnswerForm owner={owner} repo={repo} pr={g.pr} d={d} answer={answer} />}

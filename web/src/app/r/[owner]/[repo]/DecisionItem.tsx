@@ -131,6 +131,7 @@ export function DecisionItem({
   showScope = true,
   mine,
   defaultOpen = false,
+  branch,
 }: {
   d: DecisionView;
   history?: DecisionView[];
@@ -142,10 +143,12 @@ export function DecisionItem({
   mine?: boolean;
   /** Start open, with the decision card showing. */
   defaultOpen?: boolean;
+  /** A proposal on this branch: its page reads the branch (#147). */
+  branch?: string;
 }) {
   const [open, setOpen] = useState(defaultOpen);
   const [changing, setChanging] = useState(false);
-  const href = useDecisionHref(d.uid);
+  const href = useDecisionHref(d.uid, branch);
   return (
     <div style={{ ...rule, paddingBlock: '10px' }}>
       <div style={{ display: 'flex', gap: '12px', alignItems: 'baseline' }}>

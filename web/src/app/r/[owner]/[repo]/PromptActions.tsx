@@ -25,8 +25,10 @@ export function PromptActions({ repo, prompt, label = 'Prompt', primary = true, 
   onUse?: () => void;
 }) {
   // Each prompt ends with where the decisions have their pages (#147), when the production address is known.
+  // It is left out when it would make the prompt too long for the Claude Code link, and an empty prompt stays empty.
   const base = useProductionBase();
-  const full = base ? `${prompt}\n\n${decisionLinksLine(base)}` : prompt;
+  const withLinks = base && prompt.trim() ? `${prompt}\n\n${decisionLinksLine(base)}` : prompt;
+  const full = withLinks.length > CLI_PROMPT_LIMIT && prompt.length <= CLI_PROMPT_LIMIT ? prompt : withLinks;
   const [text, setText] = useState(full);
   // A new prompt (another ticket, another question) replaces the edits: render-time reset, no effect.
   const [from, setFrom] = useState(full);

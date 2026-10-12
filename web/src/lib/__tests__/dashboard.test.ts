@@ -48,10 +48,11 @@ test('dashboard - What changed groups the changes by feature; a change outside t
 
 test('dashboard - who approved: the stakeholder by her answers, else the reviewers, else who merged (#134)', async () => {
   const map = await ownMap();
-  const prs = changes.slice(1);
+  // PR 12 opened on 2026-10-07 and merged on 2026-10-09; D-145-4 was answered on 2026-10-08, while it was open.
+  const prs = [{ ...changes[1], at: '2026-10-09T09:00:00Z' }, changes[2]];
   // D-145-4 is answered by Antonio, the stakeholder of AppMap's own map.
   const texts = parseChangeTexts(prs, {
-    c0: { title: 'Flows', body: '', mergedBy: { login: 'someone' }, files: { nodes: [{ path: '.map/decisions/3cdce818-9821-4fa7-9930-de8fe866369b.yaml' }, { path: 'web/x.ts' }] } },
+    c0: { title: 'Flows', body: '', createdAt: '2026-10-07T10:00:00Z', mergedBy: { login: 'someone' }, files: { nodes: [{ path: '.map/decisions/3cdce818-9821-4fa7-9930-de8fe866369b.yaml' }, { path: 'web/x.ts' }] } },
     c1: { title: 'Other', body: '', mergedBy: { login: 'atralice' }, files: { nodes: [{ path: 'web/x.ts' }] } },
   });
   assert.deepEqual(texts['pr:12'].decisions, ['3cdce818-9821-4fa7-9930-de8fe866369b']);
@@ -61,12 +62,15 @@ test('dashboard - who approved: the stakeholder by her answers, else the reviewe
   assert.deepEqual(pr12.stakeholder, { name: 'Antonio Tralice', at: '2026-10-08' });
   assert.equal(pr11.stakeholder, undefined);
   assert.equal(pr11.mergedBy, 'Antonio Tralice', 'a GitHub login reads as the person in the map');
+  // An answer given after the merge, or before the pull request opened, is not its approval.
+  const late = buildWhatChanged(map, [{ ...changes[1], at: '2026-10-07T12:00:00Z' }], texts, 'atralice/appmap', new Date('2026-10-04T00:00:00Z'), true);
+  assert.equal(late.groups[0].items[0].stakeholder, undefined);
 });
 
 test('dashboard - one GraphQL query reads every change text', () => {
   const q = changeTextQuery(changes);
   assert.match(q, /c0: object\(oid: "abc1234def"\) \{ \.\.\. on Commit \{ messageHeadline message \} \}/);
-  assert.match(q, /c1: pullRequest\(number: 12\) \{ title body mergedBy \{ login \} files\(first: 100\) \{ nodes \{ path \} \} \}/);
+  assert.match(q, /c1: pullRequest\(number: 12\) \{ title body createdAt mergedBy \{ login \} files\(first: 100\) \{ nodes \{ path \} \} \}/);
   // A sha is hex only: nothing else reaches the query.
   assert.match(changeTextQuery([{ ...changes[0], ref: 'ab") { x }' }]), /oid: "ab"/);
 });

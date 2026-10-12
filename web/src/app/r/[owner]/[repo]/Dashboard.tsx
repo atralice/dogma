@@ -66,7 +66,7 @@ function NeedsYou({ owner, repo, view, answer, plain }: { owner: string; repo: s
               )}
               {g.decisions.map((d) => (
                 <div key={d.uid}>
-                  <DecisionItem d={d} mine defaultOpen />
+                  <DecisionItem d={d} mine defaultOpen branch={g.branch} />
                   {answer && <div style={{ paddingLeft: '52px' }}><BranchAnswerForm owner={owner} repo={repo} pr={g.pr} d={d} answer={answer} /></div>}
                 </div>
               ))}

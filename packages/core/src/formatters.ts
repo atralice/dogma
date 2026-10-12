@@ -169,10 +169,10 @@ export function formatCheck(map: AppMap, result: CheckResult): string {
   return lines.join('\n');
 }
 
-/** The current decisions and open questions, or one decision's chain (oldest first) when `chain` is given. */
 /** The file of a decision: the CLI on its own has no AppMap address, so it names the file (#147). */
 const fileOf = (d: Decision) => ` (.map/decisions/${d.uid}.yaml)`;
 
+/** The current decisions and open questions, or one decision's chain (oldest first) when `chain` is given. */
 export function formatDecisions(map: AppMap, current: Decision[], chain?: Decision[]): string {
   if (chain) {
     return [`# History of ${chain[chain.length - 1].id}`, ...chain.map((d, i) => `${i + 1}. ${decisionLine(map, d)}${fileOf(d)}`)].join('\n');
