@@ -2,16 +2,12 @@
 
 import { useState } from 'react';
 import type { Decider } from '@appmap/core';
-import { Button, LinkButton, Panel, PanelBody, PanelHeader, Text, Field, TextInput, TextArea, Select, CheckboxGroup, CopyButton } from '@appmap/ui';
+import { Button, Panel, PanelBody, PanelHeader, Text, Field, TextInput, TextArea, Select, CheckboxGroup } from '@appmap/ui';
 import type { GraphNode, MapGraph } from '@/lib/map-graph';
 import {
-  claudeCliLink,
-  claudeDesktopLink,
-  CLI_PROMPT_LIMIT,
-  DESKTOP_PROMPT_LIMIT,
   type MapEdit,
 } from '@/lib/map-edits';
-
+import { PromptActions } from '../PromptActions';
 
 const CONTROL_OPTIONS: Array<{ value: Decider | 'none'; label: string }> = [
   { value: 'none', label: 'Not critical: the developer decides' },
@@ -154,7 +150,6 @@ export function PendingChanges({
   onRemove: (index: number) => void;
   onClear: () => void;
 }) {
-  const tooLongForCli = prompt.length > CLI_PROMPT_LIMIT;
 
   return (
     <Panel>
@@ -172,19 +167,7 @@ export function PendingChanges({
           <Text variant="small" tone="muted">
             The web app does not change the repo. Your agent applies these changes, validates the map and opens a pull request.
           </Text>
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
-            {!tooLongForCli && (
-              <LinkButton href={claudeCliLink(repo, prompt)} size="sm" variant="primary">Open in Claude Code</LinkButton>
-            )}
-            {prompt.length <= DESKTOP_PROMPT_LIMIT && (
-              <LinkButton href={claudeDesktopLink(prompt)} size="sm">Open in Claude desktop</LinkButton>
-            )}
-            <CopyButton text={prompt} label="Copy prompt" size="sm" />
-          </div>
-          <details>
-            <summary style={{ cursor: 'pointer' }}><Text variant="small" tone="muted">Show the prompt</Text></summary>
-            <pre style={{ whiteSpace: 'pre-wrap', fontSize: '12px', margin: '8px 0 0' }}>{prompt}</pre>
-          </details>
+          <PromptActions repo={repo} prompt={prompt} />
         </div>
       </PanelBody>
     </Panel>

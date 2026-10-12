@@ -1,17 +1,18 @@
 'use client';
 
 import { useState } from 'react';
-import { Button, LinkButton, ModeSwitch, Panel, PanelBody, PanelHeader, Text, CopyButton, Checkbox } from '@appmap/ui';
+import { ModeSwitch, Panel, PanelBody, PanelHeader, Text, Checkbox } from '@appmap/ui';
 import { decisionSessionPrompt } from '@appmap/core';
 import type { DecisionsView as DecisionsViewModel } from '@/lib/glance';
 import { MAP_VIEWS, type MapViewKind } from '@/lib/map-graph';
-import { buildEditPrompt, claudeCliLink, claudeDesktopLink, CLI_PROMPT_LIMIT, DESKTOP_PROMPT_LIMIT, type EditActor } from '@/lib/map-edits';
+import { buildEditPrompt, type EditActor } from '@/lib/map-edits';
 import { usePendingEdits } from '../usePendingEdits';
 import { PendingChanges } from '../map/MapEdits';
 import { DecisionItem, type AnswerHandler } from '../DecisionItem';
 import { BranchInbox } from './BranchInbox';
 import type { AnswerAction } from '../BranchAnswer';
 import type { BranchDecisions } from '@/lib/branch-inbox';
+import { PromptActions } from '../PromptActions';
 
 interface Props {
   owner: string;
@@ -41,9 +42,7 @@ function DecideWithAgent({ repo, prompt, count }: { repo: string; prompt: string
       <Text variant="small" tone="muted" style={{ marginRight: '4px' }}>
         Decide {count} with an agent: it explains each one from the code, suggests an answer, and records only yours.
       </Text>
-      {prompt.length <= CLI_PROMPT_LIMIT && <LinkButton href={claudeCliLink(repo, prompt)} size="sm" variant="primary">Open in Claude Code</LinkButton>}
-      {prompt.length <= DESKTOP_PROMPT_LIMIT && <LinkButton href={claudeDesktopLink(prompt)} size="sm">Open in Claude desktop</LinkButton>}
-      <CopyButton text={prompt} label="Copy prompt" size="sm" />
+      <div style={{ flexBasis: '100%' }}><PromptActions repo={repo} prompt={prompt} /></div>
     </div>
   );
 }

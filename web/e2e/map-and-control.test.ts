@@ -70,8 +70,7 @@ test('Add e2e tests: a critical gap hands a prompt to an agent, and each feature
   const signIn = gaps.getByRole('listitem').filter({ hasText: 'Sign In' }).filter({ hasNotText: 'Preview' });
   await signIn.getByRole('button', { name: 'Add e2e tests' }).click();
   await signIn.getByRole('button', { name: 'Copy prompt' }).waitFor();
-  await signIn.getByText('Show the prompt').click();
-  assert.match(await signIn.locator('pre').innerText(), /^Add e2e tests for feature:sign-in \(Sign In\)/);
+  assert.match(await signIn.getByLabel('Prompt', { exact: true }).inputValue(), /^Add e2e tests for feature:sign-in \(Sign In\)/);
   await shot('e2e-1-gap-prompt');
 
   await signIn.getByRole('link', { name: 'Sign In' }).click();
@@ -104,8 +103,7 @@ test('Surfaces and modules have the same E2E tests tab, with their features and 
 
   await open('s/cli/e2e/');
   assert.equal(await page.getByRole('navigation', { name: 'Surface' }).getByRole('link', { name: /E2E tests/ }).getAttribute('aria-current'), 'page');
-  await page.getByText('Show the prompt').click();
-  const prompt = await page.locator('pre').innerText();
+  const prompt = await page.getByLabel('Prompt', { exact: true }).inputValue();
   assert.ok(prompt.startsWith('Add e2e tests for surface:cli (Map CLI)'));
   assert.ok(prompt.includes('- Map Pack (feature:map-pack)'), 'the prompt names the features with no e2e tests');
   await shot('e2e-5-surface');

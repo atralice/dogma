@@ -1,25 +1,48 @@
 'use client';
 
-import { CopyButton, LinkButton, Text } from '@appmap/ui';
+import { useState } from 'react';
+import { CopyButton, Field, LinkButton, TextArea } from '@appmap/ui';
 import { claudeCliLink, claudeDesktopLink, CLI_PROMPT_LIMIT, DESKTOP_PROMPT_LIMIT } from '@/lib/map-edits';
 import { HandToAgent } from './HandToAgent';
 
-/** Hands a prompt to an agent: open it in Claude Code or the desktop app, or copy it. The prompt can be read first. */
-export function PromptActions({ repo, prompt, primary = true }: { repo: string; prompt: string; primary?: boolean }) {
+/**
+ * Hands a prompt to an agent: open it in Claude Code or the desktop app, copy it, or hand it to a paired `map connect`.
+ * The prompt shows in an editable box first (spec 5k2, refine before handoff). An edit is for this hand-off only: it is
+ * not saved, and a new prompt starts from the template again.
+ */
+export function PromptActions({ repo, prompt, primary = true, disabled, ticket, onUse }: {
+  repo: string;
+  prompt: string;
+  primary?: boolean;
+  disabled?: boolean;
+  /** The ticket of a hand-off, so the companion can follow its branch. */
+  ticket?: number;
+  /** Runs when the prompt leaves the page: an open, a copy or a hand-off. */
+  onUse?: () => void;
+}) {
+  const [text, setText] = useState(prompt);
+  // A new prompt (another ticket, another question) replaces the edits: render-time reset, no effect.
+  const [from, setFrom] = useState(prompt);
+  if (prompt !== from) {
+    setFrom(prompt);
+    setText(prompt);
+  }
+  const off = disabled || !text.trim();
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+      <Field label="Prompt" hint="Change it for this hand-off if you want. Edits are not saved.">
+        {(p) => <TextArea {...p} value={text} onChange={(e) => setText(e.target.value)} rows={8} style={{ fontSize: '12px', fontFamily: 'ui-monospace, monospace' }} />}
+      </Field>
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
-        {prompt.length <= CLI_PROMPT_LIMIT && (
-          <LinkButton href={claudeCliLink(repo, prompt)} size="sm" variant={primary ? 'primary' : 'secondary'}>Open in Claude Code</LinkButton>
+        {text.length <= CLI_PROMPT_LIMIT && (
+          <LinkButton href={off ? undefined : claudeCliLink(repo, text)} aria-disabled={off} size="sm" variant={primary ? 'primary' : 'secondary'} onClick={onUse}>Open in Claude Code</LinkButton>
         )}
-        {prompt.length <= DESKTOP_PROMPT_LIMIT && <LinkButton href={claudeDesktopLink(prompt)} size="sm">Open in Claude desktop</LinkButton>}
-        <CopyButton text={prompt} label="Copy prompt" size="sm" />
-        <HandToAgent prompt={prompt} />
+        {text.length <= DESKTOP_PROMPT_LIMIT && (
+          <LinkButton href={off ? undefined : claudeDesktopLink(text)} aria-disabled={off} size="sm" onClick={onUse}>Open in Claude desktop</LinkButton>
+        )}
+        <CopyButton text={text} label="Copy prompt" size="sm" disabled={off} onCopy={onUse} />
+        {!off && <span onClickCapture={onUse}><HandToAgent prompt={text} ticket={ticket} /></span>}
       </div>
-      <details>
-        <summary style={{ cursor: 'pointer' }}><Text variant="small" tone="muted">Show the prompt</Text></summary>
-        <pre style={{ whiteSpace: 'pre-wrap', fontSize: '12px', margin: '8px 0 0' }}>{prompt}</pre>
-      </details>
     </div>
   );
 }

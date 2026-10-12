@@ -40,15 +40,18 @@ test('Control: Setup lists requirements by type, required first, with Check, Set
   // No present or missing status: AppMap cannot see the machine.
   for (const item of await page.locator('[data-requirement]').allInnerTexts()) assert.doesNotMatch(item, /\b(present|missing|not set)\b/i);
 
-  await page.getByRole('button', { name: 'Check GITHUB_APP_PRIVATE_KEY' }).click();
+  // Each button opens its prompt in the editable box; Copy prompt copies it (spec 5k2).
+  const copy = async (button: string) => {
+    await page.getByRole('button', { name: button, exact: true }).click();
+    await page.getByRole('region', { name: button, exact: true }).getByRole('button', { name: 'Copy prompt' }).click();
+    return clipboard();
+  };
   assert.equal(
-    await clipboard(),
+    await copy('Check GITHUB_APP_PRIVATE_KEY'),
     'Check if `GITHUB_APP_PRIVATE_KEY` is set up on this machine. Use `test -n "$GITHUB_APP_PRIVATE_KEY"`. If it is not set in the shell, look for GITHUB_APP_PRIVATE_KEY in .env.local, and report only present or missing. Report present, missing, or wrong version. Never print a secret value.'
   );
-  await page.getByRole('button', { name: 'Set up node' }).click();
-  assert.ok((await clipboard()).startsWith('Set up `node` on this machine. Follow `Install Node 22 from nodejs.org'));
-  await page.getByRole('button', { name: 'Check all' }).click();
-  const all = await clipboard();
+  assert.ok((await copy('Set up node')).startsWith('Set up `node` on this machine. Follow `Install Node 22 from nodejs.org'));
+  const all = await copy('Check all');
   assert.ok(all.includes('Never print a secret value') && all.includes('GITHUB_CLIENT_SECRET') && all.includes('Use `node --version`. It needs version 22.x.'));
   await page.locator('section[aria-label="Environment variables"]').locator('xpath=..').locator('xpath=..').screenshot({ path: join(outDir, 'control-setup.png') });
 });

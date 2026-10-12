@@ -1,10 +1,10 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { Button, Callout, Checkbox, CopyButton, CriticalMark, LinkButton, ModeSwitch, Panel, PanelHeader, Select, Tag, Text, TextInput } from '@appmap/ui';
+import { Button, Callout, Checkbox, CriticalMark, ModeSwitch, Panel, PanelHeader, Select, Tag, Text, TextInput } from '@appmap/ui';
 import { buildTicketPrompt, filterTickets, type PickedTicket, type Ticket, type TicketContext, type TicketFilter, type TicketPull, type TicketTemplates } from '@/lib/ticket-prompt';
-import { claudeCliLink, claudeDesktopLink, CLI_PROMPT_LIMIT, DESKTOP_PROMPT_LIMIT } from '@/lib/map-edits';
-import { HandToAgent } from '../HandToAgent';
+
+import { PromptActions } from '../PromptActions';
 
 interface Props {
   owner: string;
@@ -304,14 +304,8 @@ export default function TicketsView({ owner, repo, tickets, contexts, pulls, tem
                         </li>
                       ))}
                     </ol>
-                    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', padding: '16px', borderTop: divider }}>
-                      {prompt.length <= CLI_PROMPT_LIMIT ? (
-                        <LinkButton href={claudeCliLink(`${owner}/${repo}`, prompt)} size="sm" variant="primary" onClick={recordPick}>Open in Claude Code</LinkButton>
-                      ) : (
-                        prompt.length <= DESKTOP_PROMPT_LIMIT && <LinkButton href={claudeDesktopLink(prompt)} size="sm" variant="primary" onClick={recordPick}>Open in Claude desktop</LinkButton>
-                      )}
-                      <CopyButton text={prompt} label="Copy prompt" size="sm" onCopy={recordPick} />
-                      <span onClickCapture={recordPick}><HandToAgent prompt={prompt} ticket={picked.length === 1 ? picked[0].ticket.number : undefined} /></span>
+                    <div style={{ padding: '16px', borderTop: divider }}>
+                      <PromptActions repo={`${owner}/${repo}`} prompt={prompt} ticket={picked.length === 1 ? picked[0].ticket.number : undefined} onUse={recordPick} />
                     </div>
                   </>
                 )}
