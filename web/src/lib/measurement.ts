@@ -155,7 +155,8 @@ export function stepsAndModels(sessions: MeasureData['sessions'], merged: Readon
     }
   }
   return {
-    bySteps: [...steps].map(([step, v]) => ({ step, tokens: v.tokens, sessions: v.sessions.size })),
+    // Steps in the order they were first used; tokens before any step last.
+    bySteps: [...steps].map(([step, v]) => ({ step, tokens: v.tokens, sessions: v.sessions.size })).sort((a, b) => Number(a.step === 'no step') - Number(b.step === 'no step')),
     byModel: [...models].map(([model, v]) => ({ model, tokens: v.tokens, tickets: v.tickets.size, merged: [...v.tickets].filter((t) => merged.has(t)).length })).sort((a, b) => b.tokens - a.tokens),
   };
 }

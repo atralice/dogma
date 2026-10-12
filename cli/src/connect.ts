@@ -161,7 +161,8 @@ export async function startCompanion(o: ConnectOptions): Promise<Companion> {
         const place = typeof e?.repo === 'string' ? { repo: e.repo } : typeof e?.folder === 'string' ? { folder: e.folder } : null;
         if (!USAGE_KINDS.includes(e?.kind) || !place || typeof e?.session !== 'string') return json(res, 400, { error: 'Bad event.' });
         const harness = typeof e.harness === 'string' && HARNESS_ID.test(e.harness) ? e.harness : DEFAULT_HARNESS;
-        const event: UsageEvent = { kind: e.kind, ...place, session: e.session, at: String(e.at), harness, ...Object.fromEntries(COUNTS.filter((k) => Number.isSafeInteger(e[k])).map((k) => [k, e[k]])), ...(cleanSplit(e.split) && { split: cleanSplit(e.split) }) };
+        const split = cleanSplit(e.split);
+        const event: UsageEvent = { kind: e.kind, ...place, session: e.session, at: String(e.at), harness, ...Object.fromEntries(COUNTS.filter((k) => Number.isSafeInteger(e[k])).map((k) => [k, e[k]])), ...(split && { split }) };
         pending.push(event);
         if (pending.length > 1000) pending.shift();
         const target = usageTarget();

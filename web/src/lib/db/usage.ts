@@ -1,3 +1,4 @@
+import { cleanSplit, type UsageSplit } from '@appmap/core';
 import type { Db } from './db';
 
 // Usage events from the harnesses (spec 5f): sessions, permission asks, control-hook asks, tokens and agent time.
@@ -23,19 +24,7 @@ export interface CheckedUsage {
   cacheRead: number | null;
   ms: number | null;
   /** New tokens so far, by workflow step and model (#107). */
-  split: Array<{ step?: string; model?: string; tokens: number }> | null;
-}
-
-/** A split as AppMap takes it: at most 50 parts, step ids as `map step` writes them, model ids, whole counts. */
-function checkSplit(v: unknown): CheckedUsage['split'] {
-  if (!Array.isArray(v) || v.length === 0 || v.length > 50) return null;
-  const ok = v.every((s: any) =>
-    s && Number.isSafeInteger(s.tokens) && s.tokens >= 0 && s.tokens <= 10_000_000_000 &&
-    (s.step === undefined || (typeof s.step === 'string' && /^[a-z][a-z0-9-]{0,31}$/.test(s.step))) &&
-    (s.model === undefined || (typeof s.model === 'string' && /^[A-Za-z0-9._:/[\]-]{1,64}$/.test(s.model))) &&
-    Object.keys(s).every((k) => k === 'step' || k === 'model' || k === 'tokens'),
-  );
-  return ok ? v.map((s: any) => ({ ...(s.step && { step: s.step }), ...(s.model && { model: s.model }), tokens: s.tokens })) : null;
+  split: UsageSplit[] | null;
 }
 
 const HASH = /^[0-9a-f]{8,64}$/;
@@ -68,7 +57,7 @@ export function checkUsage(body: unknown, now: Date = new Date()): CheckedUsage 
     cacheWrite: count(b.cacheWrite, 10_000_000_000),
     cacheRead: count(b.cacheRead, 1_000_000_000_000),
     ms: count(b.ms, 30 * 86_400_000),
-    split: checkSplit(b.split),
+    split: cleanSplit(b.split) ?? null,
   };
 }
 

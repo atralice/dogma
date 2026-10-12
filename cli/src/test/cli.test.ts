@@ -1057,6 +1057,10 @@ test('workflow - .map/workflow.yaml names a model per step; the prompt lists the
   assert.ok(lines.startsWith('Workflow (.map/workflow.yaml). Do these steps in order. When a step starts, run `map step <id>`'));
   assert.ok(lines.includes('- plan: model claude-opus-5-5\n- build: model claude-sonnet-5-5\n- review\n- after: run cleanup, vercel-best-practices, model claude-haiku-5-5'));
   assert.equal(workflowLines(undefined), '');
+  // A broken file gives no steps, never an error; a Vertex model id is a model id.
+  assert.equal(workflowLines({ steps: { plan: 1 } } as any), '');
+  assert.ok(workflowLines({ steps: [{ id: 'after', run: 'cleanup' as any }] }).endsWith('\n- after'));
+  assert.ok(!(await validate(variant({ '.map/workflow.yaml': 'steps:\n  - { id: plan, model: claude-opus-4-1@20250805 }\n' }))).errors.some(e => e.startsWith('workflow.yaml')));
 
   const root = variant({ '.map/workflow.yaml': wf });
   execFileSync('git', ['init', '-q'], { cwd: root });

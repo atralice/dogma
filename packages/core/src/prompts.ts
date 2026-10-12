@@ -1,4 +1,4 @@
-import type { AppMap, Workflow } from './types.js';
+import type { AppMap, Workflow, WorkflowStep } from './types.js';
 
 // Prompt templates (D-145-5, spec 5k2). A project owns a template when it has .map/prompts/<name>.md; otherwise AppMap
 // uses its default below, so a project with no files follows AppMap's changes. `map prompts --write` copies the
@@ -21,18 +21,44 @@ export const decisionLinksLine = (base: string) =>
 
 /** A workflow step id, as `map step <id>` takes it, and a model id as harnesses name them (#107). */
 export const STEP_ID = /^[a-z][a-z0-9-]{0,31}$/;
-export const MODEL_ID = /^[A-Za-z0-9._:/\[\]-]{1,64}$/;
+export const MODEL_ID = /^[A-Za-z0-9._:/@\[\]-]{1,64}$/;
+
+/** New tokens by workflow step and model, as a usage event carries them (D-107-2). */
+export interface UsageSplit {
+  step?: string;
+  model?: string;
+  tokens: number;
+}
+
+/** A split as AppMap takes it, or undefined: at most 50 parts, each with step and model ids and a whole count only. */
+export function cleanSplit(v: unknown): UsageSplit[] | undefined {
+  if (!Array.isArray(v) || v.length === 0 || v.length > 50) return undefined;
+  const ok = v.every(
+    (s: any) =>
+      s && Number.isSafeInteger(s.tokens) && s.tokens >= 0 && s.tokens <= 10_000_000_000 &&
+      (s.step === undefined || (typeof s.step === 'string' && STEP_ID.test(s.step))) &&
+      (s.model === undefined || (typeof s.model === 'string' && MODEL_ID.test(s.model))) &&
+      Object.keys(s).every(k => k === 'step' || k === 'model' || k === 'tokens'),
+  );
+  return ok ? v.map((s: any) => ({ ...(s.step && { step: s.step }), ...(s.model && { model: s.model }), tokens: s.tokens })) : undefined;
+}
 
 /**
  * The workflow part of a work prompt (#107): the steps in order, with the model of each. The agent runs `map step <id>`
  * when a step starts, so AppMap counts the usage of each step (D-107-2). Empty when the repo has no workflow.yaml.
  */
 export function workflowLines(workflow: Workflow | undefined): string {
-  const steps = (workflow?.steps ?? []).filter(s => s && typeof s.id === 'string' && STEP_ID.test(s.id));
+  // A broken file (map validate reports it) gives no steps here, never an error on the page.
+  const steps = (Array.isArray(workflow?.steps) ? workflow.steps : []).filter(s => s && typeof s.id === 'string' && STEP_ID.test(s.id));
   if (!steps.length) return '';
+  const line = (s: WorkflowStep) => {
+    const run = Array.isArray(s.run) && s.run.every(r => typeof r === 'string') ? s.run : [];
+    const model = typeof s.model === 'string' && MODEL_ID.test(s.model) ? s.model : '';
+    return `- ${s.id}${run.length ? `: run ${run.join(', ')}` : ''}${model ? `${run.length ? ',' : ':'} model ${model}` : ''}`;
+  };
   return [
-    'Workflow (.map/workflow.yaml). Do these steps in order. When a step starts, run `map step <id>`, so that AppMap counts the usage of each step. Use the model of the step: in Claude Code, run `/model <model>`. If your agent cannot change the model in a session, end the session after the step, and start the next step in a new session with its model.',
-    ...steps.map(s => `- ${s.id}${s.run?.length ? `: run ${s.run.join(', ')}` : ''}${s.model ? `${s.run?.length ? ',' : ':'} model ${s.model}` : ''}`),
+    'Workflow (.map/workflow.yaml). Do these steps in order. When a step starts, run `map step <id>`, so that AppMap counts the usage of each step. Run a step that names a model in a subagent with that model (in Claude Code, the Agent tool takes a model). If your agent cannot pick a model for a step, do the step with your own model, and say so in the report.',
+    ...steps.map(line),
   ].join('\n');
 }
 

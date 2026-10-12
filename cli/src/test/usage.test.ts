@@ -131,8 +131,9 @@ test('usage - tokens by workflow step and model: map step marks, message models,
     { type: 'assistant', timestamp: '2026-10-05T19:05:00Z', message: { id: 'b', model: 'claude-opus-5-5', usage: { input_tokens: 1, output_tokens: 1 } } },
     { type: 'assistant', timestamp: '2026-10-05T19:20:00Z', message: { id: 'c', model: 'claude-sonnet-5-5', usage: { input_tokens: 100, output_tokens: 50, cache_creation_input_tokens: 10 } } },
   ].map(l => JSON.stringify(l)).join('\n');
-  const steps = parseSteps('plan\t2026-10-05T19:01:00Z\nbuild\t2026-10-05T19:10:00Z\nBad Step\tx\n');
-  assert.deepEqual(steps.map(s => s.id), ['plan', 'build']);
+  // "after" was marked by an earlier session in the same checkout: it does not count in this one.
+  const steps = parseSteps('after\t2026-10-05T18:00:00Z\nplan\t2026-10-05T19:01:00Z\nbuild\t2026-10-05T19:10:00Z\nBad Step\tx\n');
+  assert.deepEqual(steps.map(s => s.id), ['after', 'plan', 'build']);
   // The first message is before any step; the second is in plan; the third in build, on another model.
   assert.deepEqual(transcriptUsage(lines, steps).split, [{ model: 'claude-opus-5-5', tokens: 15 }, { step: 'plan', model: 'claude-opus-5-5', tokens: 2 }, { step: 'build', model: 'claude-sonnet-5-5', tokens: 160 }]);
   const e = buildUsageEvent('stop', { repo: 'a/b' }, { session_id: 's' }, undefined, lines, new Date('2026-10-05T19:21:00Z'), 'claude-code', steps);

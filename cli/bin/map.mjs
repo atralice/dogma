@@ -5295,7 +5295,13 @@ function subjectTitle(map2, subject) {
 // ../packages/core/dist/prompts.js
 var IMPORTANT_TICKET_TEXT = "The developer wants to be involved in";
 var STEP_ID = /^[a-z][a-z0-9-]{0,31}$/;
-var MODEL_ID = /^[A-Za-z0-9._:/\[\]-]{1,64}$/;
+var MODEL_ID = /^[A-Za-z0-9._:/@\[\]-]{1,64}$/;
+function cleanSplit(v) {
+  if (!Array.isArray(v) || v.length === 0 || v.length > 50)
+    return void 0;
+  const ok = v.every((s) => s && Number.isSafeInteger(s.tokens) && s.tokens >= 0 && s.tokens <= 1e10 && (s.step === void 0 || typeof s.step === "string" && STEP_ID.test(s.step)) && (s.model === void 0 || typeof s.model === "string" && MODEL_ID.test(s.model)) && Object.keys(s).every((k) => k === "step" || k === "model" || k === "tokens"));
+  return ok ? v.map((s) => ({ ...s.step && { step: s.step }, ...s.model && { model: s.model }, tokens: s.tokens })) : void 0;
+}
 var PROMPTS = {
   ticket: { required: ["ticket", "involved"], optional: ["repo", "number", "url", "context", "workflow"] },
   tickets: { required: ["tickets", "involved"], optional: ["repo", "count", "context", "workflow"] },
@@ -7012,7 +7018,7 @@ function approvalLines(base2, head, files) {
 
 // src/cli-adapter.ts
 import { execFileSync as execFileSync2 } from "child_process";
-import { appendFileSync, existsSync as existsSync3, mkdirSync, readdirSync as readdirSync2, readFileSync as readFileSync3, writeFileSync } from "fs";
+import { existsSync as existsSync3, mkdirSync, readdirSync as readdirSync2, readFileSync as readFileSync3, writeFileSync } from "fs";
 import { dirname, join as join2, relative, resolve, sep } from "path";
 
 // src/fs-adapter.ts
@@ -7044,15 +7050,8 @@ import { existsSync as existsSync2, readFileSync as readFileSync2 } from "fs";
 import { join } from "path";
 var USAGE_KINDS = ["session-start", "session-end", "stop", "permission-ask", "control-ask", "control-refuse"];
 var STEPS_FILE = "appmap-steps";
-function cleanSplit(v) {
-  if (!Array.isArray(v) || v.length === 0 || v.length > 50) return void 0;
-  const parts = v.flatMap(
-    (s) => s && Number.isSafeInteger(s.tokens) && s.tokens >= 0 && (s.step === void 0 || typeof s.step === "string" && /^[a-z][a-z0-9-]{0,31}$/.test(s.step)) && (s.model === void 0 || typeof s.model === "string" && /^[A-Za-z0-9._:/[\]-]{1,64}$/.test(s.model)) ? [{ ...s.step && { step: s.step }, ...s.model && { model: s.model }, tokens: s.tokens }] : []
-  );
-  return parts.length === v.length ? parts : void 0;
-}
 function parseSteps(text) {
-  return text.split("\n").map((line) => line.split("	")).flatMap(([id, at]) => id && /^[a-z][a-z0-9-]{0,31}$/.test(id) && !Number.isNaN(Date.parse(at)) ? [{ id, at: Date.parse(at) }] : []).sort((a, b) => a.at - b.at);
+  return text.split("\n").map((line) => line.split("	")).flatMap(([id, at]) => id && STEP_ID.test(id) && !Number.isNaN(Date.parse(at)) ? [{ id, at: Date.parse(at) }] : []).sort((a, b) => a.at - b.at);
 }
 var DEFAULT_HARNESS = "claude-code";
 var COUNTS = ["ticket", "tokens", "input", "output", "cacheWrite", "cacheRead", "ms"];
@@ -7090,9 +7089,9 @@ function transcriptUsage(jsonl, steps = []) {
     if (entry.type === "assistant" && u) {
       const n = { input: 0, output: 0, cacheWrite: 0, cacheRead: 0 };
       for (const k of Object.keys(FIELDS2)) n[k] = Number(u[FIELDS2[k]]) || 0;
-      const step2 = Number.isNaN(t) ? void 0 : steps.filter((s) => s.at <= t).pop()?.id;
+      const step2 = Number.isNaN(t) ? void 0 : steps.filter((s) => s.at <= t && s.at >= first).pop()?.id;
       if (step2) n.step = step2;
-      if (typeof entry.message.model === "string" && /^[A-Za-z0-9._:/[\]-]{1,64}$/.test(entry.message.model)) n.model = entry.message.model;
+      if (typeof entry.message.model === "string" && MODEL_ID.test(entry.message.model)) n.model = entry.message.model;
       byMessage.set(entry.message.id ?? entry.uuid ?? String(byMessage.size), n);
     }
   }
@@ -7322,12 +7321,13 @@ async function prompts(cwd, write) {
 async function startStep(cwd, id, now = /* @__PURE__ */ new Date()) {
   const { map: map2, root } = await load2(cwd);
   if (!STEP_ID.test(id)) throw new Error(`"${id}" is not a step id: use a short id in lower case, such as plan.`);
-  const steps = map2.workflow?.steps ?? [];
+  const steps = Array.isArray(map2.workflow?.steps) ? map2.workflow.steps : [];
   const step2 = steps.find((s) => s.id === id);
   if (steps.length && !step2) throw new Error(`.map/workflow.yaml has no step "${id}". Its steps: ${steps.map((s) => s.id).join(", ")}.`);
   const dir = execFileSync2("git", ["rev-parse", "--absolute-git-dir"], { cwd: root, encoding: "utf-8" }).trim();
-  appendFileSync(join2(dir, STEPS_FILE), `${id}	${now.toISOString()}
-`);
+  const file = join2(dir, STEPS_FILE);
+  const kept = existsSync3(file) ? readFileSync3(file, "utf-8").split("\n").filter(Boolean).slice(-199) : [];
+  writeFileSync(file, [...kept, `${id}	${now.toISOString()}`, ""].join("\n"));
   return { id, ...step2?.model && { model: step2.model } };
 }
 async function decisions(cwd, id) {
@@ -7558,7 +7558,7 @@ import { createServer } from "http";
 import { createHash as createHash3, randomBytes, randomInt, timingSafeEqual } from "crypto";
 import { execFile, spawn } from "child_process";
 import { promisify as run } from "util";
-import { appendFileSync as appendFileSync2, existsSync as existsSync5, mkdirSync as mkdirSync2, readFileSync as readFileSync5, unlinkSync, writeFileSync as writeFileSync3 } from "fs";
+import { appendFileSync, existsSync as existsSync5, mkdirSync as mkdirSync2, readFileSync as readFileSync5, unlinkSync, writeFileSync as writeFileSync3 } from "fs";
 import { homedir } from "os";
 import { join as join5 } from "path";
 import { createInterface as createInterface2 } from "readline";
@@ -7653,7 +7653,7 @@ function handoffDir(root) {
   if (existsSync5(join5(root, ".git"))) {
     mkdirSync2(join5(root, ".git", "info"), { recursive: true });
     const text = existsSync5(exclude) ? readFileSync5(exclude, "utf-8") : "";
-    if (!text.split("\n").includes(".appmap/")) appendFileSync2(exclude, `${text && !text.endsWith("\n") ? "\n" : ""}.appmap/
+    if (!text.split("\n").includes(".appmap/")) appendFileSync(exclude, `${text && !text.endsWith("\n") ? "\n" : ""}.appmap/
 `);
   }
   return dir;
@@ -7715,7 +7715,8 @@ async function startCompanion(o) {
         const place = typeof e?.repo === "string" ? { repo: e.repo } : typeof e?.folder === "string" ? { folder: e.folder } : null;
         if (!USAGE_KINDS.includes(e?.kind) || !place || typeof e?.session !== "string") return json2(res, 400, { error: "Bad event." });
         const harness = typeof e.harness === "string" && HARNESS_ID.test(e.harness) ? e.harness : DEFAULT_HARNESS;
-        const event = { kind: e.kind, ...place, session: e.session, at: String(e.at), harness, ...Object.fromEntries(COUNTS.filter((k) => Number.isSafeInteger(e[k])).map((k) => [k, e[k]])), ...cleanSplit(e.split) && { split: cleanSplit(e.split) } };
+        const split = cleanSplit(e.split);
+        const event = { kind: e.kind, ...place, session: e.session, at: String(e.at), harness, ...Object.fromEntries(COUNTS.filter((k) => Number.isSafeInteger(e[k])).map((k) => [k, e[k]])), ...split && { split } };
         pending.push(event);
         if (pending.length > 1e3) pending.shift();
         const target = usageTarget();

@@ -2,6 +2,8 @@ import { createHash } from 'crypto';
 import { execFileSync } from 'child_process';
 import { existsSync, readFileSync } from 'fs';
 import { join } from 'path';
+import { MODEL_ID, STEP_ID, type UsageSplit } from '@appmap/core';
+export { cleanSplit, type UsageSplit } from '@appmap/core';
 
 // Usage events from the agent harness (spec 5f, 5i): the plugin's hooks run `map usage`, which sends one event to
 // AppMap. Counts and times only: never prompts, code, file contents, paths or secret values. A failure never stops the
@@ -44,11 +46,6 @@ export interface UsageEvent {
   split?: UsageSplit[];
 }
 
-export interface UsageSplit {
-  step?: string;
-  model?: string;
-  tokens: number;
-}
 
 /** A step start, from `map step <id>`: one line `<id>\t<ISO time>` in the git directory (D-107-2). */
 export interface StepMark {
@@ -58,22 +55,11 @@ export interface StepMark {
 
 export const STEPS_FILE = 'appmap-steps';
 
-/** A split as AppMap takes it: at most 50 parts, ids as `map step` and harnesses write them, whole counts. */
-export function cleanSplit(v: unknown): UsageSplit[] | undefined {
-  if (!Array.isArray(v) || v.length === 0 || v.length > 50) return undefined;
-  const parts = v.flatMap((s: any) =>
-    s && Number.isSafeInteger(s.tokens) && s.tokens >= 0 && (s.step === undefined || (typeof s.step === 'string' && /^[a-z][a-z0-9-]{0,31}$/.test(s.step))) && (s.model === undefined || (typeof s.model === 'string' && /^[A-Za-z0-9._:/[\]-]{1,64}$/.test(s.model)))
-      ? [{ ...(s.step && { step: s.step }), ...(s.model && { model: s.model }), tokens: s.tokens }]
-      : [],
-  );
-  return parts.length === v.length ? parts : undefined;
-}
-
 export function parseSteps(text: string): StepMark[] {
   return text
     .split('\n')
     .map(line => line.split('\t'))
-    .flatMap(([id, at]) => (id && /^[a-z][a-z0-9-]{0,31}$/.test(id) && !Number.isNaN(Date.parse(at)) ? [{ id, at: Date.parse(at) }] : []))
+    .flatMap(([id, at]) => (id && STEP_ID.test(id) && !Number.isNaN(Date.parse(at)) ? [{ id, at: Date.parse(at) }] : []))
     .sort((a, b) => a.at - b.at);
 }
 
@@ -135,9 +121,10 @@ export function transcriptUsage(jsonl: string, steps: readonly StepMark[] = []):
     if (entry.type === 'assistant' && u) {
       const n: Record<keyof typeof FIELDS, number> & { step?: string; model?: string } = { input: 0, output: 0, cacheWrite: 0, cacheRead: 0 };
       for (const k of Object.keys(FIELDS) as Array<keyof typeof FIELDS>) n[k] = Number(u[FIELDS[k]]) || 0;
-      const step = Number.isNaN(t) ? undefined : steps.filter(s => s.at <= t).pop()?.id;
+      // A mark from before this session started belongs to an earlier session in the same checkout: it does not count.
+      const step = Number.isNaN(t) ? undefined : steps.filter(s => s.at <= t && s.at >= first).pop()?.id;
       if (step) n.step = step;
-      if (typeof entry.message.model === 'string' && /^[A-Za-z0-9._:/[\]-]{1,64}$/.test(entry.message.model)) n.model = entry.message.model;
+      if (typeof entry.message.model === 'string' && MODEL_ID.test(entry.message.model)) n.model = entry.message.model;
       byMessage.set(entry.message.id ?? entry.uuid ?? String(byMessage.size), n);
     }
   }
