@@ -2,7 +2,9 @@
 
 import { useState, type CSSProperties } from 'react';
 import { Button, ChoiceGroup, Tag, Text, TextInput } from '@appmap/ui';
+import Link from 'next/link';
 import type { DecisionView } from '@/lib/glance';
+import { useDecisionHref } from './RepoLinks';
 
 // One decision, as a compact line that opens to the full question. Shared by the Decisions page, the Map
 // panel and the feature page, so a decision reads the same everywhere.
@@ -143,15 +145,18 @@ export function DecisionItem({
 }) {
   const [open, setOpen] = useState(defaultOpen);
   const [changing, setChanging] = useState(false);
+  const href = useDecisionHref(d.uid);
   return (
     <div style={{ ...rule, paddingBlock: '10px' }}>
+      <div style={{ display: 'flex', gap: '12px', alignItems: 'baseline' }}>
+      {/* The id links to the page of the decision (#147); the rest of the row opens it here. */}
+      <Link href={href} style={{ color: 'inherit', minWidth: '40px' }}><Text variant="data" tone="faint">{d.id}</Text></Link>
       <button
         type="button"
         aria-expanded={open}
         onClick={() => setOpen(!open)}
-        style={{ all: 'unset', cursor: 'pointer', display: 'flex', gap: '12px', alignItems: 'baseline', width: '100%', flexWrap: 'wrap' }}
+        style={{ all: 'unset', cursor: 'pointer', display: 'flex', gap: '12px', alignItems: 'baseline', flex: 1, flexWrap: 'wrap' }}
       >
-        <Text variant="data" tone="faint" style={{ minWidth: '40px' }}>{d.id}</Text>
         <Text style={{ fontWeight: 600 }}>{d.title}</Text>
         <span style={{ flex: '1 1 200px', minWidth: 0 }}><Summary d={d} mine={mine} /></span>
         {queued && <Tag tone="pending">in Changes</Tag>}
@@ -160,6 +165,7 @@ export function DecisionItem({
           {showScope && ` · ${d.scopeTitle}`}
         </Text>
       </button>
+      </div>
 
       {open && (
         <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', marginTop: '10px', paddingLeft: '52px' }}>

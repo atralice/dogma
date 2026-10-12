@@ -6768,9 +6768,10 @@ function formatCheck(map2, result) {
   lines.push("", ...alwaysAskSection(map2, result.alwaysAsk));
   return lines.join("\n");
 }
+var fileOf = (d) => ` (.map/decisions/${d.uid}.yaml)`;
 function formatDecisions(map2, current, chain) {
   if (chain) {
-    return [`# History of ${chain[chain.length - 1].id}`, ...chain.map((d, i) => `${i + 1}. ${decisionLine(map2, d)}`)].join("\n");
+    return [`# History of ${chain[chain.length - 1].id}`, ...chain.map((d, i) => `${i + 1}. ${decisionLine(map2, d)}${fileOf(d)}`)].join("\n");
   }
   if (current.length === 0)
     return "no decision recorded";
@@ -6779,8 +6780,8 @@ function formatDecisions(map2, current, chain) {
   const open = current.filter((d) => !d.answer);
   const lines = [`# Decisions (${answered.length} answered, ${open.length} open)`];
   if (open.length)
-    lines.push("", "## Open questions", ...open.map((d) => `- ${decisionLine(map2, d)}`));
-  lines.push("", "## Answered", ...answered.length ? answered.map((d) => `- ${decisionLine(map2, d)}`) : ["none"]);
+    lines.push("", "## Open questions", ...open.map((d) => `- ${decisionLine(map2, d)}${fileOf(d)}`));
+  lines.push("", "## Answered", ...answered.length ? answered.map((d) => `- ${decisionLine(map2, d)}${fileOf(d)}`) : ["none"]);
   return lines.join("\n");
 }
 

@@ -88,7 +88,7 @@ export function BranchBar({ owner, repo, branch }: { owner: string; repo: string
         <Row label="Decisions pending">
           {diff.pendingDecisions.map(d => (
             <Tag key={d.uid} tone="pending">
-              <Link href={`${base}/decisions`} style={{ color: 'inherit' }}>{d.id} {d.title}</Link>
+              <Link href={`${base}/decisions/${d.uid}`} style={{ color: 'inherit' }}>{d.id} {d.title}</Link>
               {d.assignee && <> · {d.assignee}</>}
             </Tag>
           ))}

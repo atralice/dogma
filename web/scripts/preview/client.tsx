@@ -14,6 +14,7 @@ import { ModulesPanel } from '@/app/r/[owner]/[repo]/implementation/Implementati
 import type { AppMapView as AppMapViewModel } from '@appmap/ui';
 import type { Module } from '@appmap/core';
 import DecisionsView from '@/app/r/[owner]/[repo]/decisions/DecisionsView';
+import { DecisionPageView, findDecision } from '@/app/r/[owner]/[repo]/decisions/[uid]/DecisionPageView';
 import ControlView from '@/app/r/[owner]/[repo]/control/ControlView';
 import OverseerView from '@/app/r/[owner]/[repo]/overseer/OverseerView';
 import type { OverseerView as OverseerViewModel } from '@/lib/overseer';
@@ -110,6 +111,7 @@ const body =
   : feature ? <FeatureView {...props} feature={feature} appName={data.config.name} actor={data.actor} today={today} changes={data.changes?.[page.slice(1)]} />
   : page === '/map' ? (data.appMap ? <AppMapView {...props} view={data.appMap} pictureBase="/pictures/" initialSelected={query.get('node') ?? undefined} initialView={query.get('view') ?? undefined} /> : <MapView {...props} graphs={data.graphs} actor={data.actor} today={today} />)
   : page === '/implementation' ? <MapView {...props} graphs={data.graphs} actor={data.actor} today={today} title="Implementation"><ModulesPanel {...props} modules={data.modules} /></MapView>
+  : page.startsWith('/decisions/') ? <DecisionPageView {...props} uid={page.slice('/decisions/'.length)} found={findDecision(data.decisions.all, page.slice('/decisions/'.length))} shown="main" />
   : page === '/decisions' ? <DecisionsView {...props} decisions={data.decisions} actor={data.actor} today={today} inbox={data.inbox ?? undefined} answerOnBranch={answerOnBranch} />
   : page === '/tickets' ? <TicketsView {...props} tickets={data.tickets} contexts={data.ticketContexts} pulls={data.pulls} templates={data.ticketTemplates} events={previewEvents} />
   : page === '/measure' ? <MeasureView m={data.measure} />
