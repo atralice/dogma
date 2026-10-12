@@ -13,6 +13,11 @@ question:
     shared-list: A list of shared modules in the map does not count.
 scope: feature:developer-dashboard
 raised_in: https://github.com/atralice/appmap/issues/141
+answer:
+  value: feature-modules
+  by: antonio
+  at: "2026-10-12"
+  recorded_by: claude
 proposed:
   value: feature-modules
   by: claude

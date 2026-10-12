@@ -11,6 +11,11 @@ question:
     web-only: No new line. Only What changed shows the flag.
 scope: feature:proof-template
 raised_in: https://github.com/atralice/appmap/issues/141
+answer:
+  value: proof-line
+  by: antonio
+  at: "2026-10-12"
+  recorded_by: claude
 proposed:
   value: proof-line
   by: claude

@@ -13,6 +13,11 @@ question:
     flag-all: The Map parts or the guess. A ticket with neither shows each module as not in the ticket.
 scope: feature:developer-dashboard
 raised_in: https://github.com/atralice/appmap/issues/141
+answer:
+  value: groomed-only
+  by: antonio
+  at: "2026-10-12"
+  recorded_by: claude
 proposed:
   value: groomed-only
   by: claude
