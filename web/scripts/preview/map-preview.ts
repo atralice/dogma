@@ -241,7 +241,7 @@ async function main() {
     const changes = (await changesSince(db, await repoId(db, `${owner}/${repo}`), since)).slice(0, 50);
     let texts: Record<string, ChangeText> = {};
     try {
-      if (changes.length && map.config.github) texts = parseChangeTexts(changes, gh('api', 'graphql', '-f', `query=${changeTextQuery(changes)}`, '-F', `owner=${owner}`, '-F', `repo=${repo}`).data.repository);
+      if (changes.length && map.config.github) texts = parseChangeTexts(changes, gh('api', 'graphql', '-f', `query=${changeTextQuery(changes)}`, '-F', `owner=${owner}`, '-F', `repo=${repo}`).data.repository, `${owner}/${repo}`);
     } catch {}
     whatChanged = buildWhatChanged(map, changes, texts, `${owner}/${repo}`, since, false);
   }

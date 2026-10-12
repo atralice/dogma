@@ -25,7 +25,7 @@ const MAX_CHANGES = 50;
 
 /** A token that reads pull request descriptions and commit messages. */
 async function textToken(owner: string, repo: string, repoToken: string): Promise<string> {
-  return isAppMode() ? createAppInstallationToken(owner, repo, { contents: 'read', pull_requests: 'read', metadata: 'read' }) : repoToken;
+  return isAppMode() ? createAppInstallationToken(owner, repo, { contents: 'read', pull_requests: 'read', issues: 'read', metadata: 'read' }) : repoToken;
 }
 
 async function whatChanged(owner: string, repo: string, repoToken: string, map: AppMap, visitor: string | undefined): Promise<WhatChanged | null> {
@@ -41,7 +41,7 @@ async function whatChanged(owner: string, repo: string, repoToken: string, map: 
   if (changes.length) {
     try {
       const res = await github('/graphql', await textToken(owner, repo, repoToken), { method: 'POST', cache: 'no-store', body: JSON.stringify({ query: changeTextQuery(changes), variables: { owner, repo } }) });
-      texts = parseChangeTexts(changes, (await json(res, 'Failed to read the changes')).data?.repository ?? {});
+      texts = parseChangeTexts(changes, (await json(res, 'Failed to read the changes')).data?.repository ?? {}, fullName);
     } catch (error) {
       // The list still shows, with numbers instead of titles and summaries.
       console.warn(`What changed in ${fullName}: ${(error as Error).message}`);

@@ -104,6 +104,8 @@ function Change({ c, plain }: { c: ChangeItem; plain?: boolean }) {
         <Text style={{ fontWeight: 600 }}>{c.title}</Text>
         <Text variant="small" tone="faint">{c.at.slice(0, 10)}{!plain && c.author ? ` · ${c.author}` : ''}{approved ? ` · ${approved}` : ''}</Text>
         {c.kind === 'commit' ? <Tag tone="crit">no proof attached, no summary</Tag> : !c.proof && <Tag tone="crit">no proof attached</Tag>}
+        {/* A change nobody asked for (#141): a warning, not a block. */}
+        {c.unasked.map((m) => <Tag key={m} tone="pending" title="The change touches this module, and its groomed ticket does not name it">not in the ticket: {m}</Tag>)}
       </div>
       {c.summary ? (
         <Text as="p" style={{ whiteSpace: 'pre-wrap' }}>{c.summary}</Text>

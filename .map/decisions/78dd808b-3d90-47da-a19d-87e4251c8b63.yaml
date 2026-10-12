@@ -1,0 +1,52 @@
+uid: 78dd808b-3d90-47da-a19d-87e4251c8b63
+id: D-141-2
+title: Shared code in the not-in-the-ticket flag
+question:
+  type: choice
+  instructions: >-
+    Some modules are shared code, such as the UI components or the core library, and many changes touch them. Does the
+    not-in-the-ticket flag (#141) count these modules?
+  criteria:
+    feature-modules: Only modules that a feature lists count. Map files, CI and docs do not.
+    all-modules: Each module counts. No list of shared code.
+    critical-only: Only critical modules, and modules that the stakeholder kept, count.
+    shared-list: A list of shared modules in the map does not count.
+scope: feature:developer-dashboard
+raised_in: https://github.com/atralice/appmap/issues/141
+answer:
+  value: feature-modules
+  by: antonio
+  at: "2026-10-12"
+  recorded_by: claude
+proposed:
+  value: feature-modules
+  by: claude
+  at: "2026-10-12"
+  why: >-
+    It needs no setting. AppMap's own rules make each change touch the map files, so they would show on each change.
+    Shared product code, such as the UI components or the core library, still counts.
+options:
+  feature-modules:
+    gain: No setting, and the map files and CI never show as noise.
+    cost: A change to code that no feature lists shows no flag.
+    when: Pick it when each change must update the map.
+    example: A ticket about Tickets that also changes the UI components shows a flag. A change to .map/ does not.
+    reverse: { cost: easy, why: "Remove the filter." }
+  all-modules:
+    gain: No setting, and no unasked change is hidden.
+    cost: Changes that touch shared code show a flag more often.
+    when: Pick it while the flag is new and the noise is not known.
+    example: A ticket about Tickets that also changes the UI components shows "not in the ticket - UI components".
+    reverse: { cost: easy, why: "Add a filter." }
+  critical-only:
+    gain: Only the risky modules show, so there is less noise.
+    cost: An unasked change to a module that is not critical shows no flag.
+    when: Pick it when the flag is too noisy.
+    example: The same ticket shows a flag for the core library only.
+    reverse: { cost: easy, why: "Remove the filter." }
+  shared-list:
+    gain: The team says what is shared.
+    cost: A new field in the map that a person must keep.
+    when: Pick it when a few modules cause most of the noise.
+    example: The map marks ui as shared, so a change to it shows no flag.
+    reverse: { cost: some-work, why: "Remove the field from the map." }
