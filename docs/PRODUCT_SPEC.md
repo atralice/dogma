@@ -75,8 +75,8 @@ Everything not on the list above. As of 2026-10-12:
 - Imported secret names from GitHub Actions and env drift.
 - The UI components the window does not use.
 - The ui-gallery deployment, `docs/HANDOFF.md` and the open idea issues.
-
-Two rows need a decision, because an answered decision or a flow stands behind them: the E2E dashboard (D-25, D-26, the e2e-review flow), and the `map connect` companion (5l).
+- The E2E dashboard: the E2E tabs, the coverage count and the e2e-review flow (D-47). The `tests` fields in the map stay, so D-25 and D-26 stand.
+- The `map connect` companion: the pairing, Hand to an agent and the local checks (D-48). Open in Claude Code and Copy prompt stay.
 
 ## 3. Non-goals
 
