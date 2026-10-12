@@ -5,7 +5,6 @@ AppMap turns one developer into a one-man software factory. It guides agents wor
 ## Documentation
 
 - **Product Specification:** [`docs/PRODUCT_SPEC.md`](./docs/PRODUCT_SPEC.md) — the single source of truth for what AppMap is and how it works
-- **Developer Handoff:** [`docs/HANDOFF.md`](./docs/HANDOFF.md) — what's built, what's not, and where to start
 - **Schema Reference:** [`docs/SCHEMA.md`](./docs/SCHEMA.md) — what the code reads and checks (schema v4)
 
 ## Onboard a repo
@@ -28,16 +27,6 @@ The AppMap plugin carries the onboarding and work skills (`skills/`), the contro
 ```
 
 The marketplace is this private repo (`.claude-plugin/`), so it needs read access to `atralice/appmap`. Check the manifests with `claude plugin validate .`.
-
-## Local companion (optional)
-
-`map connect` runs on your machine, in the repo. With it, AppMap can hand a prompt to Claude Code with one click (you press Enter there), and check this machine's setup (present, missing or wrong version, never values). Design: [`docs/design/MAP_CONNECT.md`](./docs/design/MAP_CONNECT.md).
-
-```bash
-npx -y github:atralice/appmap connect --origin https://<your AppMap address>
-```
-
-Then open the Control page and select **Connect this machine**, type the code, and confirm in the terminal.
 
 ## Running locally
 
