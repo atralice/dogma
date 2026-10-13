@@ -177,16 +177,28 @@ export function checkFiles(map: AppMap, files: readonly string[]): CheckResult {
   const worst = strictest(checks.flatMap(c => c.control.marks)).decides;
   const verdict: Verdict = worst === 'off-limits' ? 'refuse' : worst === 'stakeholder' ? 'ask' : 'go';
   const unmapped = checks.filter(c => c.modules.length === 0 && c.features.length === 0 && c.surfaces.length === 0 && c.nodes.length === 0).map(c => c.file);
-  // A feature brings its surface, modules, flows and roles, as in its pack (D-38).
+  // A feature brings its surface, modules, flows and roles, as in its pack (D-38). A module brings the features that use it.
   const scopes = new Set(
     checks.flatMap(c => [
       ...c.modules.map(z => `module:${z.id}`),
+      ...c.modules.flatMap(z => features.filter(f => f.modules?.includes(z.id)).map(f => `feature:${f.id}`)),
       ...c.surfaces.map(s => `surface:${s.id}`),
       ...c.flows.map(f => `flow:${f.id}`),
       ...c.features.flatMap(f => [...featureScopes(map, f)]),
     ])
   );
-  const answered = reduceMapDecisions(map).current.filter(d => d.answer);
+  const log = reduceMapDecisions(map);
+  // While a question that replaces an answer waits, the old answer is still the rule.
+  const inForce = (d: Decision): Decision | undefined => {
+    const seen = new Set<string>();
+    let x: Decision | undefined = d;
+    while (x && !x.answer && x.supersedes && !seen.has(x.uid)) {
+      seen.add(x.uid);
+      x = log.byUid.get(x.supersedes);
+    }
+    return x?.answer ? x : undefined;
+  };
+  const answered = log.current.map(inForce).filter((d): d is Decision => d !== undefined);
   const decisions = answered.filter(d => scopes.has(d.scope)).sort((a, b) => compareDecisionIds(a.id, b.id));
   const globalDecisions = answered.filter(d => d.scope === 'global').length;
   return { verdict, files: checks, unmapped, alwaysAsk: alwaysAsk(map), decisions, globalDecisions };

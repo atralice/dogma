@@ -1,5 +1,7 @@
 import { execFileSync } from 'child_process';
+import { createHash } from 'crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'fs';
+import { tmpdir } from 'os';
 import { dirname, join, relative, resolve, sep } from 'path';
 import {
   loadMap,
@@ -13,8 +15,8 @@ import {
   upsertAgentsBlock,
   DEFAULT_CLI,
   ASK_STEPS,
-  DECISION_RULE,
-  decisionLine,
+  alwaysAskSection,
+  checkDecisionsSection,
   reduceMapDecisions,
   decisionChain,
   findDecision,
@@ -121,6 +123,24 @@ export function repoHasHook(root: string): boolean {
 export interface HookInput {
   tool_input?: { file_path?: string; notebook_path?: string };
   cwd?: string;
+  session_id?: string;
+}
+
+/** What the hook already showed in one agent session: decision uids, and `intro` for the always-ask list and the global count. */
+function shownInSession(sessionId: string | undefined): { seen: Set<string>; save: () => void } {
+  if (!sessionId) return { seen: new Set(), save: () => {} };
+  const file = join(tmpdir(), 'appmap-hook', `${createHash('sha256').update(sessionId).digest('hex').slice(0, 16)}.json`);
+  let seen = new Set<string>();
+  try {
+    seen = new Set(JSON.parse(readFileSync(file, 'utf-8')));
+  } catch {}
+  const save = () => {
+    try {
+      mkdirSync(dirname(file), { recursive: true });
+      writeFileSync(file, JSON.stringify([...seen]));
+    } catch {}
+  };
+  return { seen, save };
 }
 
 export interface HookOutput {
@@ -162,9 +182,22 @@ export async function hookDecision(input: HookInput, options: { fromPlugin?: boo
     };
   }
 
-  const { verdict, files, decisions } = checkFiles(map, [rel]);
-  // The decisions come when the agent edits code in their scope, so it needs no pack read first (D-52).
-  const rules = decisions.length ? ` Decisions for ${rel}: ${decisions.map(d => decisionLine(map, d)).join(' | ')} ${DECISION_RULE}` : '';
+  const result = checkFiles(map, [rel]);
+  const { verdict, files } = result;
+  // The decisions come when the agent edits code in their scope, so it needs no pack read first (D-52). Each one comes
+  // once per session, and the always-ask list and the global count come at the first edit, so a long session does not
+  // repeat them.
+  const shown = shownInSession(input.session_id);
+  const fresh = result.decisions.filter(d => !shown.seen.has(d.uid));
+  const intro = input.session_id !== undefined && !shown.seen.has('intro');
+  const lines = [
+    ...(fresh.length || (intro && result.globalDecisions) ? checkDecisionsSection(map, fresh, intro ? result.globalDecisions : 0) : []),
+    ...(intro ? alwaysAskSection(map, result.alwaysAsk) : []),
+  ];
+  for (const d of fresh) shown.seen.add(d.uid);
+  if (intro) shown.seen.add('intro');
+  shown.save();
+  const rules = lines.length ? `\n${lines.join('\n')}` : '';
   if (verdict === 'go') return rules ? { hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: `AppMap:${rules}` } } : null;
   const areas = files[0].control.marks.map(m => m.subject).join(', ');
   if (verdict === 'refuse') {

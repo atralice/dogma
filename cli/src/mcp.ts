@@ -111,7 +111,7 @@ export const TOOLS: Tool[] = [
   },
   {
     name: 'get_control',
-    description: 'Who decides a path, part or module, and whether it is critical: the control that applies to it.',
+    description: 'Who decides a path, part or module, and whether it is critical: the control that applies to it. For a file path, the full check: control, the answered decisions for the file and the always-ask list.',
     inputSchema: { type: 'object', required: ['path'], properties: { path: str('A file path, or a subject such as feature:sign-in or module:core.') } },
     run: ({ path }, { map, root, cwd }) => {
       if (/^(feature|surface|module|flow|role):/.test(path)) {

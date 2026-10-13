@@ -11,7 +11,7 @@ The repo has an AppMap in `.map/`. It is an index of the code. The code is the d
 
 Find the code as you always do: search it and read it. You do not need to read a pack first.
 
-1. Check the files: MCP `check_files`, or `map check <file>...`. The check shows who decides the files and the answered decisions for them. In Claude Code, the AppMap hook shows the same before each edit.
+1. Check the files: MCP `check_files`, or `map check <file>...`. The check shows who decides the files and the answered decisions for them. In Claude Code, the AppMap hook also shows each decision before the first edit in its scope, and the always-ask list at the first edit of a session. It does not show the rest of the check.
    - REFUSE: do not change the file. Tell the developer.
    - ASK: do not stop. Make your best call, continue, and record each call that you make there as a proposal.
    - GO: continue.

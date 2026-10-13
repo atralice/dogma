@@ -5614,11 +5614,22 @@ function checkFiles(map2, files) {
   const unmapped = checks.filter((c) => c.modules.length === 0 && c.features.length === 0 && c.surfaces.length === 0 && c.nodes.length === 0).map((c) => c.file);
   const scopes = new Set(checks.flatMap((c) => [
     ...c.modules.map((z) => `module:${z.id}`),
+    ...c.modules.flatMap((z) => features.filter((f) => f.modules?.includes(z.id)).map((f) => `feature:${f.id}`)),
     ...c.surfaces.map((s) => `surface:${s.id}`),
     ...c.flows.map((f) => `flow:${f.id}`),
     ...c.features.flatMap((f) => [...featureScopes(map2, f)])
   ]));
-  const answered = reduceMapDecisions(map2).current.filter((d) => d.answer);
+  const log = reduceMapDecisions(map2);
+  const inForce = (d) => {
+    const seen = /* @__PURE__ */ new Set();
+    let x = d;
+    while (x && !x.answer && x.supersedes && !seen.has(x.uid)) {
+      seen.add(x.uid);
+      x = log.byUid.get(x.supersedes);
+    }
+    return x?.answer ? x : void 0;
+  };
+  const answered = log.current.map(inForce).filter((d) => d !== void 0);
   const decisions2 = answered.filter((d) => scopes.has(d.scope)).sort((a, b) => compareDecisionIds(a.id, b.id));
   const globalDecisions = answered.filter((d) => d.scope === "global").length;
   return { verdict, files: checks, unmapped, alwaysAsk: alwaysAsk(map2), decisions: decisions2, globalDecisions };
@@ -6809,15 +6820,17 @@ function formatCheck(map2, result) {
     const status = c.control.critical ? `critical, ${deciderLabel(map2, c.control.decides)}` : "not critical";
     lines.push(`- ${c.file}: ${where.length ? `${where.join(", ")}. ${status}` : "not mapped yet"}`);
   }
-  lines.push("", ...checkDecisionsSection(map2, result), "", ...alwaysAskSection(map2, result.alwaysAsk));
+  lines.push("", ...checkDecisionsSection(map2, result.decisions, result.globalDecisions), "", ...alwaysAskSection(map2, result.alwaysAsk));
   return lines.join("\n");
 }
-function checkDecisionsSection(map2, result) {
+function checkDecisionsSection(map2, decisions2, globalDecisions) {
   const lines = ["## Decisions for these files"];
-  lines.push(...result.decisions.length ? result.decisions.map((d) => `- ${decisionLine(map2, d)}`) : ["no decision for these files"]);
-  if (result.globalDecisions)
-    lines.push(`${result.globalDecisions} more decisions apply to the whole app. Run \`map decisions\` to read them.`);
-  if (result.decisions.length)
+  lines.push(...decisions2.length ? decisions2.map((d) => `- ${decisionLine(map2, d)}`) : ["no decision for these files"]);
+  if (globalDecisions) {
+    const count = globalDecisions === 1 ? "1 decision applies" : `${globalDecisions} decisions apply`;
+    lines.push(`Also, ${count} to the whole app. Run \`map decisions\` to read them.`);
+  }
+  if (decisions2.length)
     lines.push(DECISION_RULE);
   return lines;
 }
@@ -6854,12 +6867,12 @@ Find the code as you always do: search it and read it. Then:
    - REFUSE: do not change the files. Tell the developer.
    - ASK: do not stop. The stakeholder decides this area. Make your best call, continue, and record each call that you make there as a proposal (see Decisions). The stakeholder answers each proposal before the merge.
    - GO: continue.
-2. Read the always-ask list in the check. A change that does one of those things is a critical call: record it as a proposal, as for ASK.
+2. Read the always-ask list in the check (in Claude Code, the AppMap hook also shows it at the first edit of a session). A change that does one of those things is a critical call: record it as a proposal, as for ASK.
 3. Only on an important ticket, stop and ask the developer before a critical call (ASK, or the always-ask list). Your work prompt then says "${IMPORTANT_TICKET_TEXT} #<ticket>".
 
 Tools: \`.map/tools.yaml\` lists the tools. Use only tools with \`status: granted\` and \`who: agents\`. Run \`map doctor\` to see which tools are ready on this machine. In a fresh worktree, run the granted setup tool first. Never print, copy or write secret values. Refer to environment variables by name only.
 
-Decisions: \`.map/decisions/\` is a log of questions and answers (ids like D-12). Run \`map decisions\` to see open questions and current answers. \`map check\` shows the decisions for the files that you change; an open question is not a rule. ${DECISION_RULE} Never change an answer: add a new decision with \`supersedes: <old uid>\`. Never write a reason that a person did not give. Do not record a proposal for a change that does not change behavior and is easy to reverse, for example when you remove code that nothing uses. Write it in the proof. When you make a call that a person owns, or when the code cannot answer a question, do this. ${PROPOSAL_STEPS} The proposal goes to the person who decides that area. Only a person (or Jev) gives an \`answer\`. An answer with \`follow_up\` links the ticket for its code change: while that ticket is open, the code may not follow the answer yet.
+Decisions: \`.map/decisions/\` is a log of questions and answers (ids like D-12). Run \`map decisions\` to see open questions and current answers. \`map check\` shows the decisions for the files that you change; an open question is not a rule. ${DECISION_RULE} Never edit the answer in a decision file. Never write a reason that a person did not give. Do not record a proposal for a change that does not change behavior and is easy to reverse, for example when you remove code that nothing uses. Write it in the proof. When you make a call that a person owns, or when the code cannot answer a question, do this. ${PROPOSAL_STEPS} The proposal goes to the person who decides that area. Only a person (or Jev) gives an \`answer\`. An answer with \`follow_up\` links the ticket for its code change: while that ticket is open, the code may not follow the answer yet.
 
 Proof: every change that you finish must have a proof bundle. Run \`map proof <part>...\` to get the template. Put it in the pull request description, not in the repo. It has three parts: a plain summary for a person who does not read code (in English), the proof bundle, and a usage summary (each agent session with start and end times, tokens, agent time and step-ins; write unknown for what your tool does not give). Attach screenshots with \`gh pr create --attach\` or \`gh pr comment --attach\`. When proof is missing, say so and say why.
 
@@ -7033,7 +7046,9 @@ function approvalLines(base2, head, files) {
 
 // src/cli-adapter.ts
 import { execFileSync as execFileSync2 } from "child_process";
+import { createHash as createHash2 } from "crypto";
 import { existsSync as existsSync3, mkdirSync, readdirSync as readdirSync2, readFileSync as readFileSync3, writeFileSync } from "fs";
+import { tmpdir } from "os";
 import { dirname, join as join2, relative, resolve, sep } from "path";
 
 // src/fs-adapter.ts
@@ -7306,6 +7321,24 @@ function repoHasHook(root) {
     }
   });
 }
+function shownInSession(sessionId) {
+  if (!sessionId) return { seen: /* @__PURE__ */ new Set(), save: () => {
+  } };
+  const file = join2(tmpdir(), "appmap-hook", `${createHash2("sha256").update(sessionId).digest("hex").slice(0, 16)}.json`);
+  let seen = /* @__PURE__ */ new Set();
+  try {
+    seen = new Set(JSON.parse(readFileSync3(file, "utf-8")));
+  } catch {
+  }
+  const save = () => {
+    try {
+      mkdirSync(dirname(file), { recursive: true });
+      writeFileSync(file, JSON.stringify([...seen]));
+    } catch {
+    }
+  };
+  return { seen, save };
+}
 async function hookDecision(input, options = {}) {
   const target = input.tool_input?.file_path ?? input.tool_input?.notebook_path;
   if (!target) return null;
@@ -7327,8 +7360,20 @@ async function hookDecision(input, options = {}) {
       hookSpecificOutput: { hookEventName: "PreToolUse", additionalContext: `${warning} Do not rely on AppMap control until the map loads.` }
     };
   }
-  const { verdict, files, decisions: decisions2 } = checkFiles(map2, [rel]);
-  const rules = decisions2.length ? ` Decisions for ${rel}: ${decisions2.map((d) => decisionLine(map2, d)).join(" | ")} ${DECISION_RULE}` : "";
+  const result = checkFiles(map2, [rel]);
+  const { verdict, files } = result;
+  const shown = shownInSession(input.session_id);
+  const fresh = result.decisions.filter((d) => !shown.seen.has(d.uid));
+  const intro = input.session_id !== void 0 && !shown.seen.has("intro");
+  const lines = [
+    ...fresh.length || intro && result.globalDecisions ? checkDecisionsSection(map2, fresh, intro ? result.globalDecisions : 0) : [],
+    ...intro ? alwaysAskSection(map2, result.alwaysAsk) : []
+  ];
+  for (const d of fresh) shown.seen.add(d.uid);
+  if (intro) shown.seen.add("intro");
+  shown.save();
+  const rules = lines.length ? `
+${lines.join("\n")}` : "";
   if (verdict === "go") return rules ? { hookSpecificOutput: { hookEventName: "PreToolUse", additionalContext: `AppMap:${rules}` } } : null;
   const areas = files[0].control.marks.map((m) => m.subject).join(", ");
   if (verdict === "refuse") {
@@ -7545,7 +7590,7 @@ Fix the file.` : `Wrote ${file}: ${d.id} ${d.title}, proposed: ${answerLabel(d, 
   },
   {
     name: "get_control",
-    description: "Who decides a path, part or module, and whether it is critical: the control that applies to it.",
+    description: "Who decides a path, part or module, and whether it is critical: the control that applies to it. For a file path, the full check: control, the answered decisions for the file and the always-ask list.",
     inputSchema: { type: "object", required: ["path"], properties: { path: str2("A file path, or a subject such as feature:sign-in or module:core.") } },
     run: ({ path }, { map: map2, root, cwd }) => {
       if (/^(feature|surface|module|flow|role):/.test(path)) {
