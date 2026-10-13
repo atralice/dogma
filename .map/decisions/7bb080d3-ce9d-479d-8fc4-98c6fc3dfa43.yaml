@@ -1,0 +1,78 @@
+uid: 7bb080d3-ce9d-479d-8fc4-98c6fc3dfa43
+id: D-51
+title: Pointers to a decision in commits and code
+question:
+  type: choice
+  instructions: >-
+    Decisions stay in .map/decisions/. Where do agents also leave a pointer to a decision, so that the next agent finds
+    it? Agents find code with grep, file reads, git log and git blame. They do not open pull requests or decision files
+    unless something points them there.
+  criteria:
+    trailer-and-comment: >-
+      Two pointers. The commit that follows an answer has the trailer "Decision: D-12". The code that follows the
+      answer has a one-line comment with the id and the rule, for example "// A step names a node (D-42)".
+    trailer-only: Only the commit trailer. The code has no comment.
+    comment-only: Only the code comment. The commit has no trailer.
+    files-only: No pointers. The decision is only in .map/decisions/, as it is today.
+scope: feature:agents-block
+proposed:
+  value: trailer-and-comment
+  by: claude
+  at: "2026-10-13"
+  why: >-
+    In the benchmark of 2026-10-12 and 2026-10-13, agents read code and history with grep, git log and git show in every
+    run. They did not use a tool that was not part of their habits, even when it was loaded. A pointer in the commit and
+    at the line puts the decision where the agent already looks. On Bloc, both agents found the reason for the per-side
+    timer only through git log. This repo already has such comments in some places: packages/core/src/flows.ts names
+    D-30, D-38 and D-42 next to the code that follows them. This option makes that a rule for every agent.
+options:
+  trailer-and-comment:
+    gain: An agent that reads the line, or runs git blame or git log on it, finds the decision.
+    cost: Each answer adds a comment to the code. A comment can become stale when the answer changes.
+    when: Pick it when agents must find a decision before they change the code that follows it.
+    example: >-
+      packages/core/src/flows.ts has "A step names a node (D-42)" above the code that reads flow steps. The commit
+      that made the change has "Decision: D-42".
+    reverse:
+      cost: easy
+      why: Remove the line from the agents block. Old comments and trailers do no harm.
+  trailer-only:
+    gain: No change to the code. git log --grep and git blame find the decision.
+    cost: An agent that reads the file only, without git, does not see it. Squash merges can drop the trailer.
+    when: Pick it when comments in the code are not wanted.
+    example: >-
+      The commit that changes flows.ts has "Decision: D-42". The file has no comment.
+    reverse:
+      cost: easy
+      why: Remove the line from the agents block.
+  comment-only:
+    gain: The pointer is at the line, where grep and file reads find it.
+    cost: The history does not show which commit followed the answer.
+    when: Pick it when commit messages are not reliable, for example with squash merges.
+    example: >-
+      flows.ts has "A step names a node (D-42)". No commit names D-42.
+    reverse:
+      cost: easy
+      why: Remove the line from the agents block.
+  files-only:
+    gain: Nothing changes. The code stays free of decision ids.
+    cost: An agent finds a decision only when it reads the pack or the decision files first.
+    when: Pick it when agents always read the pack before they change code.
+    example: >-
+      An agent changes how flows.ts reads steps and does not see D-42, because nothing in the file or the history points
+      to it.
+    reverse:
+      cost: easy
+      why: Nothing to undo.
+answer:
+  value: comment-only
+  by: antonio
+  at: "2026-10-13"
+  why: git blame on the comment shows the commit that added it, so a trailer adds nothing.
+  said:
+    lang: en
+    text: >-
+      I think its better to only add the comment, rigth? I mean the commit is already included in the when that comment
+      was added.
+  recorded_by: claude
+follow_up: https://github.com/atralice/appmap/issues/166
