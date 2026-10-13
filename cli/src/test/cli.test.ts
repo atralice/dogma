@@ -5,7 +5,7 @@ import { tmpdir } from 'os';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import { execFileSync, spawnSync } from 'child_process';
-import { agentsBlock, workflowLines, DEFAULT_PROMPTS, fillPrompt, loadMap, promptsOf, checkAllPrompt, checkPrompt, requirementGroups, setupPrompt, compareDecisionIds, formatDecisions, parseDecisionId, gateLines, ASK_STEPS, IMPORTANT_TICKET_TEXT, PROPOSAL_STEPS, decisionLine as formatDecisionLine, formatCheck, formatIndex, formatPack, upsertAgentsBlock, AGENTS_END, AGENTS_START, PROOF_END, PROOF_START, SUMMARY_START, SUMMARY_END, USAGE_START, USAGE_END } from '@appmap/core';
+import { agentsBlock, DECISION_RULE, workflowLines, DEFAULT_PROMPTS, fillPrompt, loadMap, promptsOf, checkAllPrompt, checkPrompt, requirementGroups, setupPrompt, compareDecisionIds, formatDecisions, parseDecisionId, gateLines, ASK_STEPS, IMPORTANT_TICKET_TEXT, PROPOSAL_STEPS, decisionLine as formatDecisionLine, formatCheck, formatIndex, formatPack, upsertAgentsBlock, AGENTS_END, AGENTS_START, PROOF_END, PROOF_START, SUMMARY_START, SUMMARY_END, USAGE_START, USAGE_END } from '@appmap/core';
 import type { FeaturePack, Pack } from '@appmap/core';
 import { validate, pack, check, proof, writeAgentsBlock, hookDecision, decisions, doctor, decisionPrompt, load, prompts, startStep } from '../cli-adapter.js';
 import { VERSION } from '../version.js';
@@ -892,6 +892,55 @@ test('hook - tells the agent to record proposals in kept areas, denies off-limit
   });
   assert.equal(run.status, 0);
   assert.equal(JSON.parse(run.stdout).hookSpecificOutput.permissionDecision, 'deny');
+});
+
+/** VALID with decisions on roster: its feature, one of its roles, an open question, an old answer and its successor. */
+const ROSTER_DECISIONS: Files = {
+  ...VALID,
+  ...dec(3, { scope: 'feature:roster', answer: '{ value: "yes", by: agos, at: 2026-10-06 }' }),
+  ...dec(4, { scope: 'role:athlete', answer: '{ value: "no", by: agos, at: 2026-10-06 }' }),
+  ...dec(5, { scope: 'feature:roster' }),
+  ...dec(6, { scope: 'surface:trainer', answer: '{ value: "yes", by: agos, at: 2026-10-06 }' }),
+  ...dec(7, { scope: 'surface:trainer', supersedes: uid(6), answer: '{ value: "no", by: agos, at: 2026-10-07 }' }),
+};
+
+test('check - shows the answered decisions for the files, and only the count of the global ones (D-52, D-168-1)', async () => {
+  const { map, result } = await check(repo(ROSTER_DECISIONS), ['src/app/trainer/roster/page.tsx']);
+  // Its feature, its role and its surface count; the open question, the old answer and the billing decision do not.
+  assert.deepEqual(result.decisions.map(d => d.id), ['D-3', 'D-4', 'D-7']);
+  assert.equal(result.globalDecisions, 1);
+  const text = formatCheck(map, result);
+  assert.ok(text.includes('## Decisions for these files\n- D-3 Rule 3: Yes (Agos, 2026-10-06)'));
+  assert.ok(text.includes('1 more decisions apply to the whole app. Run `map decisions` to read them.'));
+  assert.ok(text.includes(DECISION_RULE));
+
+  const none = await check(repo(VALID), ['src/lib/other/helper.ts']);
+  assert.ok(formatCheck(none.map, none.result).includes('## Decisions for these files\nno decision for these files\n1 more decisions'));
+  assert.ok(!formatCheck(none.map, none.result).includes(DECISION_RULE));
+});
+
+test('hook - gives the decisions for the file on GO and on ASK, and stays silent on GO with none (D-52)', async () => {
+  const root = repo(ROSTER_DECISIONS);
+  const go = await hookDecision({ tool_input: { file_path: join(root, 'src/app/trainer/roster/page.tsx') } });
+  assert.equal(go?.systemMessage, undefined, 'a GO with decisions does not bother the developer');
+  const context = go?.hookSpecificOutput.additionalContext ?? '';
+  assert.match(context, /^AppMap: Decisions for src\/app\/trainer\/roster\/page\.tsx: D-3 Rule 3: Yes/);
+  assert.ok(context.includes(DECISION_RULE));
+  assert.ok(!context.includes('D-5'), 'an open question is not a rule');
+
+  const ask = await hookDecision({ tool_input: { file_path: join(root, 'src/lib/billing/cycle.ts') } });
+  assert.match(ask?.hookSpecificOutput.additionalContext ?? '', /^AppMap ASK: .* Decisions for src\/lib\/billing\/cycle\.ts: D-1 Grace period/);
+
+  assert.equal(await hookDecision({ tool_input: { file_path: join(root, 'src/lib/other/helper.ts') } }), null);
+});
+
+test('agents block - no pack read first; the check gives the decisions, and a comment points to them (D-51, D-52)', () => {
+  const block = agentsBlock('map');
+  assert.ok(!block.includes('Run `map pack`'));
+  assert.ok(!block.includes('decisions in the pack'));
+  assert.ok(block.includes('It shows who decides the files and the answered decisions for them.'));
+  assert.ok(block.includes(DECISION_RULE));
+  for (const name of ['ticket', 'tickets'] as const) assert.ok(!DEFAULT_PROMPTS[name].includes('Run `map pack <id>`'), name);
 });
 
 test('hook - a broken map allows the edit and warns the developer and the agent (D-15)', async () => {

@@ -1,0 +1,52 @@
+uid: cf6a08ff-3c7c-43ba-b0a4-3299cb0c6665
+id: D-168-1
+title: Decisions for the whole app in map check
+question:
+  type: choice
+  instructions: >-
+    D-52 makes map check and the control hook show the answered decisions for the changed files. Some decisions have
+    the scope global: they apply to the whole app, so they apply to every file. This repo has 18 of them. The hook runs
+    before every edit. Does map check show the global decisions too?
+  criteria:
+    count-only: >-
+      Map check shows the decisions for the file's modules, features, surfaces, flows and roles. For global decisions it
+      shows one line with their count and says to run map decisions.
+    list-all: Map check shows every global decision too, in full, on every check.
+    none: Map check shows only the decisions for the file's areas, with no line about global decisions.
+raised_in: https://github.com/atralice/appmap/issues/168
+scope: feature:map-check
+proposed:
+  value: count-only
+  by: claude
+  at: "2026-10-13"
+  why: >-
+    The hook runs before every edit. 18 full decision lines on every edit is the same kind of cost that D-52 removes
+    from the pack. Most global decisions in this repo are about what AppMap is, not about one area of the code. The
+    count line still tells the agent that they exist.
+options:
+  count-only:
+    gain: The check stays short. The agent knows that global decisions exist and how to read them.
+    cost: An agent that does not run map decisions does not see a global decision.
+    when: Pick it when global decisions are about the product as a whole, not about one area of the code.
+    example: >-
+      An agent edits packages/core/src/flows.ts. The check lists D-42 and D-38, then says "18 decisions apply to the
+      whole app. Run map decisions to read them."
+    reverse:
+      cost: easy
+      why: One line in the check formatter.
+  list-all:
+    gain: The agent sees every decision that applies, with no extra step.
+    cost: About 18 more lines on every edit in this repo, before every change.
+    when: Pick it when a repo has few global decisions.
+    example: An agent edits flows.ts. The check lists D-42, D-38 and then all 18 global decisions, such as D-46 "What AppMap is".
+    reverse:
+      cost: easy
+      why: One line in the check formatter.
+  none:
+    gain: The shortest check.
+    cost: The agent does not know that global decisions exist.
+    when: Pick it when global decisions never touch code.
+    example: An agent edits flows.ts. The check lists D-42 and D-38, and nothing about the 18 global decisions.
+    reverse:
+      cost: easy
+      why: One line in the check formatter.

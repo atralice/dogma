@@ -13,6 +13,8 @@ import {
   upsertAgentsBlock,
   DEFAULT_CLI,
   ASK_STEPS,
+  DECISION_RULE,
+  decisionLine,
   reduceMapDecisions,
   decisionChain,
   findDecision,
@@ -160,8 +162,10 @@ export async function hookDecision(input: HookInput, options: { fromPlugin?: boo
     };
   }
 
-  const { verdict, files } = checkFiles(map, [rel]);
-  if (verdict === 'go') return null;
+  const { verdict, files, decisions } = checkFiles(map, [rel]);
+  // The decisions come when the agent edits code in their scope, so it needs no pack read first (D-52).
+  const rules = decisions.length ? ` Decisions for ${rel}: ${decisions.map(d => decisionLine(map, d)).join(' | ')} ${DECISION_RULE}` : '';
+  if (verdict === 'go') return rules ? { hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: `AppMap:${rules}` } } : null;
   const areas = files[0].control.marks.map(m => m.subject).join(', ');
   if (verdict === 'refuse') {
     const reason = `AppMap: ${rel} is in an off-limits area (${areas}). Agents do not change it. Tell the developer.`;
@@ -172,7 +176,7 @@ export async function hookDecision(input: HookInput, options: { fromPlugin?: boo
   const area = `${rel} is in a critical area (${areas}). ${deciderLabel(map, 'stakeholder')} decides it.`;
   return {
     systemMessage: `AppMap: ${area} The agent continues and records its calls there as proposals.`,
-    hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: `AppMap ASK: ${area} ${ASK_STEPS}` },
+    hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: `AppMap ASK: ${area} ${ASK_STEPS}${rules}` },
   };
 }
 

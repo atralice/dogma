@@ -102,7 +102,7 @@ export const TOOLS: Tool[] = [
   },
   {
     name: 'check_files',
-    description: 'Before a change: GO, ASK (continue, and record each call that a person owns as a proposal) or REFUSE (do not change the files), for each file.',
+    description: 'Before a change: GO, ASK (continue, and record each call that a person owns as a proposal) or REFUSE (do not change the files), for each file, and the answered decisions for the files.',
     inputSchema: { type: 'object', required: ['files'], properties: { files: { type: 'array', items: { type: 'string' }, description: 'Paths, relative to the repo or to the working directory.' } } },
     run: ({ files }, { map, root, cwd }) => {
       if (!Array.isArray(files) || files.length === 0) throw new Error('files: give at least one path.');
@@ -142,7 +142,7 @@ export async function handle(msg: Message, cwd: string): Promise<object | null> 
         protocolVersion: msg.params?.protocolVersion ?? '2025-06-18',
         capabilities: { tools: {} },
         serverInfo: { name: 'appmap', version: VERSION },
-        instructions: 'AppMap: the map of this repo (.map/). Read the pack of a part before you change it, check files against control, and record calls that a person owns as proposals.',
+        instructions: 'AppMap: the map of this repo (.map/). Before you change files, check them: the check shows control and the decisions for the files. Record calls that a person owns as proposals.',
       });
     case 'ping':
       return reply({});

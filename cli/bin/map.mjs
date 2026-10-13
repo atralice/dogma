@@ -32,9 +32,9 @@ var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__ge
   mod
 ));
 
-// ../node_modules/picomatch/lib/constants.js
+// ../node_modules/.pnpm/picomatch@4.0.7/node_modules/picomatch/lib/constants.js
 var require_constants = __commonJS({
-  "../node_modules/picomatch/lib/constants.js"(exports, module) {
+  "../node_modules/.pnpm/picomatch@4.0.7/node_modules/picomatch/lib/constants.js"(exports, module) {
     "use strict";
     var WIN_SLASH = "\\\\/";
     var WIN_NO_SLASH = `[^${WIN_SLASH}]`;
@@ -234,9 +234,9 @@ var require_constants = __commonJS({
   }
 });
 
-// ../node_modules/picomatch/lib/utils.js
+// ../node_modules/.pnpm/picomatch@4.0.7/node_modules/picomatch/lib/utils.js
 var require_utils = __commonJS({
-  "../node_modules/picomatch/lib/utils.js"(exports) {
+  "../node_modules/.pnpm/picomatch@4.0.7/node_modules/picomatch/lib/utils.js"(exports) {
     "use strict";
     var {
       REGEX_BACKSLASH,
@@ -298,9 +298,9 @@ var require_utils = __commonJS({
   }
 });
 
-// ../node_modules/picomatch/lib/scan.js
+// ../node_modules/.pnpm/picomatch@4.0.7/node_modules/picomatch/lib/scan.js
 var require_scan = __commonJS({
-  "../node_modules/picomatch/lib/scan.js"(exports, module) {
+  "../node_modules/.pnpm/picomatch@4.0.7/node_modules/picomatch/lib/scan.js"(exports, module) {
     "use strict";
     var utils = require_utils();
     var {
@@ -636,9 +636,9 @@ var require_scan = __commonJS({
   }
 });
 
-// ../node_modules/picomatch/lib/parse.js
+// ../node_modules/.pnpm/picomatch@4.0.7/node_modules/picomatch/lib/parse.js
 var require_parse = __commonJS({
-  "../node_modules/picomatch/lib/parse.js"(exports, module) {
+  "../node_modules/.pnpm/picomatch@4.0.7/node_modules/picomatch/lib/parse.js"(exports, module) {
     "use strict";
     var constants = require_constants();
     var utils = require_utils();
@@ -1651,9 +1651,9 @@ var require_parse = __commonJS({
   }
 });
 
-// ../node_modules/picomatch/lib/picomatch.js
+// ../node_modules/.pnpm/picomatch@4.0.7/node_modules/picomatch/lib/picomatch.js
 var require_picomatch = __commonJS({
-  "../node_modules/picomatch/lib/picomatch.js"(exports, module) {
+  "../node_modules/.pnpm/picomatch@4.0.7/node_modules/picomatch/lib/picomatch.js"(exports, module) {
     "use strict";
     var scan = require_scan();
     var parse2 = require_parse();
@@ -1791,9 +1791,9 @@ var require_picomatch = __commonJS({
   }
 });
 
-// ../node_modules/picomatch/index.js
+// ../node_modules/.pnpm/picomatch@4.0.7/node_modules/picomatch/index.js
 var require_picomatch2 = __commonJS({
-  "../node_modules/picomatch/index.js"(exports, module) {
+  "../node_modules/.pnpm/picomatch@4.0.7/node_modules/picomatch/index.js"(exports, module) {
     "use strict";
     var pico = require_picomatch();
     var utils = require_utils();
@@ -1835,7 +1835,7 @@ var TOOL_STATUSES = ["granted", "missing"];
 var REQUIREMENT_KINDS = ["env", "database", "cli", "service"];
 var ENVIRONMENTS = ["local", "preview", "production"];
 
-// ../node_modules/js-yaml/dist/js-yaml.mjs
+// ../node_modules/.pnpm/js-yaml@4.3.2/node_modules/js-yaml/dist/js-yaml.mjs
 function getDefaultExportFromCjs(x) {
   return x && x.__esModule && Object.prototype.hasOwnProperty.call(x, "default") ? x["default"] : x;
 }
@@ -5292,194 +5292,6 @@ function subjectTitle(map2, subject) {
   return items.find((i) => i.data.id === id)?.data.title ?? id ?? subject;
 }
 
-// ../packages/core/dist/prompts.js
-var IMPORTANT_TICKET_TEXT = "The developer wants to be involved in";
-var STEP_ID = /^[a-z][a-z0-9-]{0,31}$/;
-var MODEL_ID = /^[A-Za-z0-9._:/@\[\]-]{1,64}$/;
-var PROMPTS = {
-  ticket: { required: ["ticket", "involved"], optional: ["repo", "number", "url", "context", "workflow"] },
-  tickets: { required: ["tickets", "involved"], optional: ["repo", "count", "context", "workflow"] },
-  involved: { required: [], optional: ["others"] },
-  "after-review": { required: ["answers"], optional: ["repo", "pr", "branch"] },
-  grooming: { required: ["ticket"], optional: ["repo", "number", "url", "context"] }
-};
-var DEFAULT_PROMPTS = {
-  ticket: `Complete ticket #{{number}} in {{repo}}. Do not stop until the "Done when" of the ticket is true and CI is green.
-
-Ticket #{{number}}: {{url}}
-{{ticket}}
-
-{{context}}{{workflow}}
-
-Rules:
-1. Work to the end without stopping. Do not use plan mode, do not end your turn with a question or an offer, and do not wait for answers. For this work, these rules replace "stop and ask" in AGENTS.md, \`map pack\` and \`map check\`.
-2. Run \`map pack <id>\` for each part above and for each other part you find. Before you change files, run \`map check <file>...\`. REFUSE: do not change the file. ASK (a critical part): do not stop. Make the change, and record each call that you make there as a proposal (rule 4). The person who decides answers each proposal before the merge.
-3. Do not contradict an answered decision. If the ticket needs that, do not do that part. Record a new question with \`supersedes: <old uid>\` (rule 4). \`map validate\` then fails on purpose until the person who decides answers it (D-34). Open the pull request anyway.
-4. When you must make a call that a person owns, make your best call, continue, and record it: add a file in .map/decisions/ with the question, the options (also the ones you did not choose), and no answer. Set \`proposed\` to your call, with \`by\` your agent id from people in .map/appmap.yaml and \`why\`. Add a decision card in \`options\`: for each option, gain, cost, when to pick it, an example in this app, and the cost to reverse (easy, some-work or hard, with why). Name it D-<ticket>-<n> for the ticket that raised it (D-43-1, D-43-2 for #43), and set \`raised_in\` to the ticket URL, so that two branches never make the same id. A person owns the call when it contradicts a decision, touches money, deletes user data or shows it to new people, is in a critical part, or is on the always-ask list (\`map pack\`). Do not record implementation details, calls the ticket already makes, or follow-up work: write those in the pull request.
-5. Work on a new branch from the default branch. Open one pull request that says "Closes #{{number}}".
-6. Done means: the "Done when" of the ticket is true, new behavior has a test, all tests pass, CI is green, the app runs, and the map shows each feature that you added, changed or deprecated (\`map validate\` passes). Exception: a question from rule 3 makes \`map validate\` and CI fail on purpose. Then all other checks pass, and the pull request waits for the person who decides. Do not remove the question to make CI pass.
-7. In the pull request description, write what changed, how to test it, the template from \`map proof <part>...\` filled in: the plain summary for a person who does not read code, the proof bundle (attach screenshots with \`gh pr create --attach\`), and the usage summary (each session with start and end times, tokens, agent time and step-ins; unknown when your tool does not give it). Then the decisions that you recorded, with the critical ones first. If proof is missing, say so and say why.
-8. At the end, write one short report: the pull request, what is not done and why, and the recorded decisions, critical first. Do not merge. The developer answers each decision and merges.
-
-{{involved}}
-`,
-  tickets: `Complete these {{count}} tickets in {{repo}} on one branch, with one pull request. Do not stop until each ticket is done and CI is green on the pull request.
-
-Tickets, in the order to do them:
-
-{{tickets}}
-
-{{context}}{{workflow}}
-
-Rules for each ticket:
-1. Work to the end without stopping. Do not use plan mode, do not end your turn with a question or an offer, and do not wait for answers. For this work, these rules replace "stop and ask" in AGENTS.md, \`map pack\` and \`map check\`.
-2. Run \`map pack <id>\` for each part above and for each other part you find. Before you change files, run \`map check <file>...\`. REFUSE: do not change the file. ASK (a critical part): do not stop. Make the change, and record each call that you make there as a proposal (rule 4). The person who decides answers each proposal before the merge.
-3. Do not contradict an answered decision. If the ticket needs that, do not do that part. Record a new question with \`supersedes: <old uid>\` (rule 4). \`map validate\` then fails on purpose until the person who decides answers it (D-34). Open the pull request anyway.
-4. When you must make a call that a person owns, make your best call, continue, and record it: add a file in .map/decisions/ with the question, the options (also the ones you did not choose), and no answer. Set \`proposed\` to your call, with \`by\` your agent id from people in .map/appmap.yaml and \`why\`. Add a decision card in \`options\`: for each option, gain, cost, when to pick it, an example in this app, and the cost to reverse (easy, some-work or hard, with why). Name it D-<ticket>-<n> for the ticket that raised it (D-43-1, D-43-2 for #43), and set \`raised_in\` to the ticket URL, so that two branches never make the same id. A person owns the call when it contradicts a decision, touches money, deletes user data or shows it to new people, is in a critical part, or is on the always-ask list (\`map pack\`). Do not record implementation details, calls the ticket already makes, or follow-up work: write those in the pull request.
-5. Work on one new branch from the default branch, with the tickets in the order given. Group the commits by ticket: each commit message starts with its ticket number, for example "#12: Add the export button". The app must work and all tests must pass after the commits of each ticket.
-6. Open one pull request for all the tickets. Its description has one section for each ticket, with what changed for it, and one "Closes #N" line for each ticket.
-7. Done means: the "Done when" of the ticket is true, new behavior has a test, all tests pass, CI is green, the app runs, and the map shows each feature that you added, changed or deprecated (\`map validate\` passes). Exception: a question from rule 3 makes \`map validate\` and CI fail on purpose. Then all other checks pass, and the pull request waits for the person who decides. Do not remove the question to make CI pass.
-8. In the pull request description, write what changed, how to test it, the template from \`map proof <part>...\` filled in: the plain summary for a person who does not read code, the proof bundle (attach screenshots with \`gh pr create --attach\`), and the usage summary (each session with start and end times, tokens, agent time and step-ins; unknown when your tool does not give it). Then the decisions that you recorded, with the critical ones first. If proof is missing, say so and say why.
-9. At the end, write one short report: the pull request, what is not done for each ticket and why, and the recorded decisions, critical first. Do not merge. The developer answers each decision and merges.
-
-{{involved}}
-`,
-  involved: `For these tickets, rules 1, 2 and 4 change:
-1. Before you write code, ask the developer one question with AskUserQuestion, not plan mode: your approach, the calls a person owns that you expect, and the critical files that you expect to change. After the answer, continue.
-2. On ASK, and before any other call that a person owns, stop and ask the developer with AskUserQuestion. Do not continue on your best call.
-3. Show progress early: after the first step that works, open a draft pull request with screenshots.
-{{others}}
-`,
-  "after-review": `Pull request #{{pr}} in {{repo}} (branch {{branch}}) has answers that people gave in AppMap. AppMap posted each one on the pull request as a review comment. Write them into the decision files on the branch, then make the code match.
-
-1. Check out the branch {{branch}} and pull it.
-2. For each answer, edit the decision file. Write the values exactly as given. Do not change an answer, and do not add a reason that the person did not give.
-{{answers}}
-3. Where an answer is not the suggested option, change the code to match the answer.
-4. Run \`map validate\` and \`map gate\`, and fix every error. The gate passes when each proposal has an answer.
-5. Commit and push. In the pull request description, list the answers that you recorded. Do not merge.
-`,
-  // Grooming (spec 5g): the agent proposes, the developer agrees, and the agent writes the result into the issue. The
-  // Tickets page reads the "## Map parts" section back (D-151-1).
-  grooming: `Groom ticket #{{number}} in {{repo}} before an agent builds it. Do not change code, and do not open a branch or a pull request.
-
-Ticket #{{number}}: {{url}}
-{{ticket}}
-
-{{context}}
-
-Steps:
-1. Read the ticket. Run \`map pack\`, then \`map pack <id>\` for each part that the ticket can touch: its flows, critical marks and decisions.
-2. Propose to the developer, in this session:
-   - Goal: what done looks like, in one sentence.
-   - Map parts: the flows, features, surfaces and modules that the ticket touches, as \`flow:<id>\`, \`feature:<id>\`, \`surface:<id>\` or \`module:<id>\`.
-   - Importance: whether the ticket needs the \`important\` label, and why. It needs it when it touches a critical part, or when it can break something that users depend on.
-   - Warnings: when the ticket is too big, propose two or three smaller tickets, each with its own goal. When it touches a critical part, say that the agent will record proposals there.
-3. Change the proposal until the developer agrees.
-4. Write the result into the issue body with \`gh issue edit {{number}} --body-file <file>\`. Keep the text that is there, and add or replace two sections: "## Goal" with the goal, and "## Map parts" with one id on each line. AppMap reads the map parts from that section.
-5. If the ticket needs it, add the label: run \`gh label create important --force\` (it makes the label when the repo has none), then \`gh issue edit {{number}} --add-label important\`. Open new tickets for a split only when the developer asks.
-`
-};
-function promptProblems(name, text) {
-  const spec = PROMPTS[name];
-  if (!spec)
-    return [["name", `unknown template, expected one of: ${Object.keys(PROMPTS).join(", ")}`]];
-  const used = new Set([...text.matchAll(PLACEHOLDER)].map((m) => m[1]));
-  return [
-    ...spec.required.filter((p) => !used.has(p)).map((p) => [`{{${p}}}`, "missing: AppMap puts data the agent needs here"]),
-    ...[...used].filter((p) => !spec.required.includes(p) && !spec.optional.includes(p)).map((p) => [`{{${p}}}`, `unknown placeholder, expected one of: ${[...spec.required, ...spec.optional].join(", ")}`])
-  ];
-}
-var PLACEHOLDER = /\{\{([\w-]+)\}\}/g;
-
-// ../packages/core/dist/control.js
-var DEFAULT_ALWAYS_ASK = [
-  { id: "contradicts-decision", text: "The change contradicts a recorded decision.", default: true },
-  { id: "money", text: "The change touches money: prices, payments, fees, billing or payouts.", default: true },
-  { id: "user-data", text: "The change deletes user data, or shows user data to people who could not see it before.", default: true }
-];
-function alwaysAsk(map2) {
-  return [...DEFAULT_ALWAYS_ASK, ...map2.control.always_ask ?? []];
-}
-function person(map2, id) {
-  return id ? map2.config.people?.find((p) => p.id === id) : void 0;
-}
-function labelsFor(map2, feature, key) {
-  const surface = map2.surfaces.find((s) => s.data.id === feature.surface)?.data;
-  const ids = feature[key] ?? surface?.[key] ?? [];
-  const labels = (key === "appears_in" ? map2.config.apps : map2.config.audiences) ?? [];
-  return ids.map((id) => labels.find((l) => l.id === id)).filter((l) => l !== void 0);
-}
-function personName(map2, id) {
-  return person(map2, id)?.name ?? id ?? "nobody";
-}
-function deciderLabel(map2, decides) {
-  if (decides === "off-limits")
-    return "nobody: off limits to agents";
-  const id = decides === "stakeholder" ? map2.control.stakeholder : map2.control.developer;
-  return id ? `${personName(map2, id)} (${decides})` : `the ${decides}`;
-}
-function attribution(map2, a) {
-  let s = `by ${personName(map2, a.by)}${a.at ? ` on ${a.at}` : ""}`;
-  if (a.recorded_by && a.recorded_by !== a.by)
-    s += `, recorded by ${personName(map2, a.recorded_by)}`;
-  return s;
-}
-var RANK = { developer: 0, stakeholder: 1, "off-limits": 2 };
-function strictest(marks) {
-  const sorted = [...marks].sort((a, b) => RANK[b.decides] - RANK[a.decides]);
-  return { critical: sorted.length > 0, decides: sorted[0]?.decides ?? "developer", marks: sorted };
-}
-var marksFor = (map2, subjects) => (map2.control.critical ?? []).filter((m) => subjects.has(m.subject));
-function featureSubjects(feature) {
-  return [`feature:${feature.id}`, `surface:${feature.surface}`, ...(feature.modules ?? []).map((z) => `module:${z}`)];
-}
-function controlFor(map2, subject) {
-  const subjects = /* @__PURE__ */ new Set([subject]);
-  const [kind, id] = subject.split(":", 2);
-  if (kind === "feature") {
-    const feature = map2.features.find((f) => f.data.id === id)?.data;
-    if (feature)
-      for (const s of featureSubjects(feature))
-        subjects.add(s);
-  }
-  if (kind === "flow") {
-    const flow = map2.flows.find((f) => f.data.id === id)?.data;
-    if (flow)
-      for (const { feature } of flowFeatures(map2, flow))
-        for (const s of featureSubjects(feature))
-          subjects.add(s);
-  }
-  return strictest(marksFor(map2, subjects));
-}
-var PROPOSAL_STEPS = "Record the call as a proposal: add .map/decisions/<uid>.yaml, where <uid> is a new UUID. Give it uid, id (on a ticket: D-<ticket>-<n>, for example D-43-1 for issue 43, with raised_in: <ticket URL>; with no ticket: the next free D-number), title, question (type, instructions, and criteria with every option, also the ones that you did not choose), and scope (the part or module). Add proposed: { value, by: <your agent id from people>, at: <YYYY-MM-DD>, why }: your recommendation and its reason. Add a decision card in options: for each option, <option>: { gain, cost, when (when to pick it), example (in this app, in plain words), reverse: { cost: easy | some-work | hard, why } }. The card explains the options; it is never the reason for a behavior. Do not propose an option that is in refused. Do not add an answer: only the person who decides gives it. Then run `map validate`.";
-var ASK_STEPS = `Do not stop. Make your best call, continue, and record each call that you make in this area. ${PROPOSAL_STEPS} A call that an answered decision already makes needs no proposal. Exception: on an important ticket, stop and ask the developer before the change. Your work prompt then says "${IMPORTANT_TICKET_TEXT} #<ticket>".`;
-function checkFiles(map2, files) {
-  const modules = map2.modules.map((z) => z.data);
-  const features = map2.features.map((f) => f.data);
-  const surfaces = map2.surfaces.map((s) => s.data);
-  const flows = flowsOf(map2);
-  const checks = files.map((file) => {
-    const inModules = modules.filter((z) => moduleHas(z, file));
-    const inFeatures = features.filter((f) => entryHas(f, file));
-    const surfaceIds = /* @__PURE__ */ new Set([...surfaces.filter((s) => entryHas(s, file)).map((s) => s.id), ...inFeatures.map((f) => f.surface)]);
-    const inSurfaces = surfaces.filter((s) => surfaceIds.has(s.id));
-    const subjects = /* @__PURE__ */ new Set([
-      ...inModules.map((z) => `module:${z.id}`),
-      ...inFeatures.map((f) => `feature:${f.id}`),
-      ...inSurfaces.map((s) => `surface:${s.id}`)
-    ]);
-    const featureIds = new Set(inFeatures.map((f) => f.id));
-    const inFlows = flows.filter((flow) => flowFeatures(map2, flow).some((s) => featureIds.has(s.feature.id)));
-    const inNodes = (map2.nodes ?? []).map((n) => n.data).filter((n) => entryHas(n, file));
-    return { file, modules: inModules, features: inFeatures, surfaces: inSurfaces, flows: inFlows, nodes: inNodes, control: strictest(marksFor(map2, subjects)) };
-  });
-  const worst = strictest(checks.flatMap((c) => c.control.marks)).decides;
-  const verdict = worst === "off-limits" ? "refuse" : worst === "stakeholder" ? "ask" : "go";
-  const unmapped = checks.filter((c) => c.modules.length === 0 && c.features.length === 0 && c.surfaces.length === 0 && c.nodes.length === 0).map((c) => c.file);
-  return { verdict, files: checks, unmapped, alwaysAsk: alwaysAsk(map2) };
-}
-
 // ../packages/core/dist/decisions.js
 function reduceDecisions(decisions2) {
   const byUid = new Map(decisions2.map((d) => [d.uid, d]));
@@ -5612,6 +5424,204 @@ function openProposals(map2) {
 function gateLines(map2) {
   const broken = map2.errors.filter((e) => e.fatal).map((e) => `${e.file}: does not load (${e.error.split("\n")[0]}). The gate cannot check a map that does not load. Fix it, then run \`map validate\`.`);
   return [...broken, ...openProposals(map2).map(({ file, decision: d, decider }) => `${file}: ${d.id} ${d.title} is a proposal by ${personName(map2, d.proposed.by)} with no answer. ${decider} answers it: the proposed option, or another one. To refuse the proposed option, add it to refused with the reason and answer with another option; the agent then changes the code to match the answer.`)];
+}
+
+// ../packages/core/dist/prompts.js
+var IMPORTANT_TICKET_TEXT = "The developer wants to be involved in";
+var STEP_ID = /^[a-z][a-z0-9-]{0,31}$/;
+var MODEL_ID = /^[A-Za-z0-9._:/@\[\]-]{1,64}$/;
+var PROMPTS = {
+  ticket: { required: ["ticket", "involved"], optional: ["repo", "number", "url", "context", "workflow"] },
+  tickets: { required: ["tickets", "involved"], optional: ["repo", "count", "context", "workflow"] },
+  involved: { required: [], optional: ["others"] },
+  "after-review": { required: ["answers"], optional: ["repo", "pr", "branch"] },
+  grooming: { required: ["ticket"], optional: ["repo", "number", "url", "context"] }
+};
+var DEFAULT_PROMPTS = {
+  ticket: `Complete ticket #{{number}} in {{repo}}. Do not stop until the "Done when" of the ticket is true and CI is green.
+
+Ticket #{{number}}: {{url}}
+{{ticket}}
+
+{{context}}{{workflow}}
+
+Rules:
+1. Work to the end without stopping. Do not use plan mode, do not end your turn with a question or an offer, and do not wait for answers. For this work, these rules replace "stop and ask" in AGENTS.md, \`map pack\` and \`map check\`.
+2. Before you change files, run \`map check <file>...\`. It shows who decides the files and the answered decisions for them. REFUSE: do not change the file. ASK (a critical part): do not stop. Make the change, and record each call that you make there as a proposal (rule 4). The person who decides answers each proposal before the merge.
+3. Do not contradict an answered decision. If the ticket needs that, do not do that part. Record a new question with \`supersedes: <old uid>\` (rule 4). \`map validate\` then fails on purpose until the person who decides answers it (D-34). Open the pull request anyway.
+4. When you must make a call that a person owns, make your best call, continue, and record it: add a file in .map/decisions/ with the question, the options (also the ones you did not choose), and no answer. Set \`proposed\` to your call, with \`by\` your agent id from people in .map/appmap.yaml and \`why\`. Add a decision card in \`options\`: for each option, gain, cost, when to pick it, an example in this app, and the cost to reverse (easy, some-work or hard, with why). Name it D-<ticket>-<n> for the ticket that raised it (D-43-1, D-43-2 for #43), and set \`raised_in\` to the ticket URL, so that two branches never make the same id. A person owns the call when it contradicts a decision, touches money, deletes user data or shows it to new people, is in a critical part, or is on the always-ask list (\`map check\`). Do not record implementation details, calls the ticket already makes, or follow-up work: write those in the pull request.
+5. Work on a new branch from the default branch. Open one pull request that says "Closes #{{number}}".
+6. Done means: the "Done when" of the ticket is true, new behavior has a test, all tests pass, CI is green, the app runs, and the map shows each feature that you added, changed or deprecated (\`map validate\` passes). Exception: a question from rule 3 makes \`map validate\` and CI fail on purpose. Then all other checks pass, and the pull request waits for the person who decides. Do not remove the question to make CI pass.
+7. In the pull request description, write what changed, how to test it, the template from \`map proof <part>...\` filled in: the plain summary for a person who does not read code, the proof bundle (attach screenshots with \`gh pr create --attach\`), and the usage summary (each session with start and end times, tokens, agent time and step-ins; unknown when your tool does not give it). Then the decisions that you recorded, with the critical ones first. If proof is missing, say so and say why.
+8. At the end, write one short report: the pull request, what is not done and why, and the recorded decisions, critical first. Do not merge. The developer answers each decision and merges.
+
+{{involved}}
+`,
+  tickets: `Complete these {{count}} tickets in {{repo}} on one branch, with one pull request. Do not stop until each ticket is done and CI is green on the pull request.
+
+Tickets, in the order to do them:
+
+{{tickets}}
+
+{{context}}{{workflow}}
+
+Rules for each ticket:
+1. Work to the end without stopping. Do not use plan mode, do not end your turn with a question or an offer, and do not wait for answers. For this work, these rules replace "stop and ask" in AGENTS.md, \`map pack\` and \`map check\`.
+2. Before you change files, run \`map check <file>...\`. It shows who decides the files and the answered decisions for them. REFUSE: do not change the file. ASK (a critical part): do not stop. Make the change, and record each call that you make there as a proposal (rule 4). The person who decides answers each proposal before the merge.
+3. Do not contradict an answered decision. If the ticket needs that, do not do that part. Record a new question with \`supersedes: <old uid>\` (rule 4). \`map validate\` then fails on purpose until the person who decides answers it (D-34). Open the pull request anyway.
+4. When you must make a call that a person owns, make your best call, continue, and record it: add a file in .map/decisions/ with the question, the options (also the ones you did not choose), and no answer. Set \`proposed\` to your call, with \`by\` your agent id from people in .map/appmap.yaml and \`why\`. Add a decision card in \`options\`: for each option, gain, cost, when to pick it, an example in this app, and the cost to reverse (easy, some-work or hard, with why). Name it D-<ticket>-<n> for the ticket that raised it (D-43-1, D-43-2 for #43), and set \`raised_in\` to the ticket URL, so that two branches never make the same id. A person owns the call when it contradicts a decision, touches money, deletes user data or shows it to new people, is in a critical part, or is on the always-ask list (\`map check\`). Do not record implementation details, calls the ticket already makes, or follow-up work: write those in the pull request.
+5. Work on one new branch from the default branch, with the tickets in the order given. Group the commits by ticket: each commit message starts with its ticket number, for example "#12: Add the export button". The app must work and all tests must pass after the commits of each ticket.
+6. Open one pull request for all the tickets. Its description has one section for each ticket, with what changed for it, and one "Closes #N" line for each ticket.
+7. Done means: the "Done when" of the ticket is true, new behavior has a test, all tests pass, CI is green, the app runs, and the map shows each feature that you added, changed or deprecated (\`map validate\` passes). Exception: a question from rule 3 makes \`map validate\` and CI fail on purpose. Then all other checks pass, and the pull request waits for the person who decides. Do not remove the question to make CI pass.
+8. In the pull request description, write what changed, how to test it, the template from \`map proof <part>...\` filled in: the plain summary for a person who does not read code, the proof bundle (attach screenshots with \`gh pr create --attach\`), and the usage summary (each session with start and end times, tokens, agent time and step-ins; unknown when your tool does not give it). Then the decisions that you recorded, with the critical ones first. If proof is missing, say so and say why.
+9. At the end, write one short report: the pull request, what is not done for each ticket and why, and the recorded decisions, critical first. Do not merge. The developer answers each decision and merges.
+
+{{involved}}
+`,
+  involved: `For these tickets, rules 1, 2 and 4 change:
+1. Before you write code, ask the developer one question with AskUserQuestion, not plan mode: your approach, the calls a person owns that you expect, and the critical files that you expect to change. After the answer, continue.
+2. On ASK, and before any other call that a person owns, stop and ask the developer with AskUserQuestion. Do not continue on your best call.
+3. Show progress early: after the first step that works, open a draft pull request with screenshots.
+{{others}}
+`,
+  "after-review": `Pull request #{{pr}} in {{repo}} (branch {{branch}}) has answers that people gave in AppMap. AppMap posted each one on the pull request as a review comment. Write them into the decision files on the branch, then make the code match.
+
+1. Check out the branch {{branch}} and pull it.
+2. For each answer, edit the decision file. Write the values exactly as given. Do not change an answer, and do not add a reason that the person did not give.
+{{answers}}
+3. Where an answer is not the suggested option, change the code to match the answer.
+4. Run \`map validate\` and \`map gate\`, and fix every error. The gate passes when each proposal has an answer.
+5. Commit and push. In the pull request description, list the answers that you recorded. Do not merge.
+`,
+  // Grooming (spec 5g): the agent proposes, the developer agrees, and the agent writes the result into the issue. The
+  // Tickets page reads the "## Map parts" section back (D-151-1).
+  grooming: `Groom ticket #{{number}} in {{repo}} before an agent builds it. Do not change code, and do not open a branch or a pull request.
+
+Ticket #{{number}}: {{url}}
+{{ticket}}
+
+{{context}}
+
+Steps:
+1. Read the ticket. Run \`map pack\`, then \`map pack <id>\` for each part that the ticket can touch: its flows, critical marks and decisions.
+2. Propose to the developer, in this session:
+   - Goal: what done looks like, in one sentence.
+   - Map parts: the flows, features, surfaces and modules that the ticket touches, as \`flow:<id>\`, \`feature:<id>\`, \`surface:<id>\` or \`module:<id>\`.
+   - Importance: whether the ticket needs the \`important\` label, and why. It needs it when it touches a critical part, or when it can break something that users depend on.
+   - Warnings: when the ticket is too big, propose two or three smaller tickets, each with its own goal. When it touches a critical part, say that the agent will record proposals there.
+3. Change the proposal until the developer agrees.
+4. Write the result into the issue body with \`gh issue edit {{number}} --body-file <file>\`. Keep the text that is there, and add or replace two sections: "## Goal" with the goal, and "## Map parts" with one id on each line. AppMap reads the map parts from that section.
+5. If the ticket needs it, add the label: run \`gh label create important --force\` (it makes the label when the repo has none), then \`gh issue edit {{number}} --add-label important\`. Open new tickets for a split only when the developer asks.
+`
+};
+function promptProblems(name, text) {
+  const spec = PROMPTS[name];
+  if (!spec)
+    return [["name", `unknown template, expected one of: ${Object.keys(PROMPTS).join(", ")}`]];
+  const used = new Set([...text.matchAll(PLACEHOLDER)].map((m) => m[1]));
+  return [
+    ...spec.required.filter((p) => !used.has(p)).map((p) => [`{{${p}}}`, "missing: AppMap puts data the agent needs here"]),
+    ...[...used].filter((p) => !spec.required.includes(p) && !spec.optional.includes(p)).map((p) => [`{{${p}}}`, `unknown placeholder, expected one of: ${[...spec.required, ...spec.optional].join(", ")}`])
+  ];
+}
+var PLACEHOLDER = /\{\{([\w-]+)\}\}/g;
+
+// ../packages/core/dist/control.js
+var DEFAULT_ALWAYS_ASK = [
+  { id: "contradicts-decision", text: "The change contradicts a recorded decision.", default: true },
+  { id: "money", text: "The change touches money: prices, payments, fees, billing or payouts.", default: true },
+  { id: "user-data", text: "The change deletes user data, or shows user data to people who could not see it before.", default: true }
+];
+function alwaysAsk(map2) {
+  return [...DEFAULT_ALWAYS_ASK, ...map2.control.always_ask ?? []];
+}
+function person(map2, id) {
+  return id ? map2.config.people?.find((p) => p.id === id) : void 0;
+}
+function labelsFor(map2, feature, key) {
+  const surface = map2.surfaces.find((s) => s.data.id === feature.surface)?.data;
+  const ids = feature[key] ?? surface?.[key] ?? [];
+  const labels = (key === "appears_in" ? map2.config.apps : map2.config.audiences) ?? [];
+  return ids.map((id) => labels.find((l) => l.id === id)).filter((l) => l !== void 0);
+}
+function personName(map2, id) {
+  return person(map2, id)?.name ?? id ?? "nobody";
+}
+function deciderLabel(map2, decides) {
+  if (decides === "off-limits")
+    return "nobody: off limits to agents";
+  const id = decides === "stakeholder" ? map2.control.stakeholder : map2.control.developer;
+  return id ? `${personName(map2, id)} (${decides})` : `the ${decides}`;
+}
+function attribution(map2, a) {
+  let s = `by ${personName(map2, a.by)}${a.at ? ` on ${a.at}` : ""}`;
+  if (a.recorded_by && a.recorded_by !== a.by)
+    s += `, recorded by ${personName(map2, a.recorded_by)}`;
+  return s;
+}
+var RANK = { developer: 0, stakeholder: 1, "off-limits": 2 };
+function strictest(marks) {
+  const sorted = [...marks].sort((a, b) => RANK[b.decides] - RANK[a.decides]);
+  return { critical: sorted.length > 0, decides: sorted[0]?.decides ?? "developer", marks: sorted };
+}
+var marksFor = (map2, subjects) => (map2.control.critical ?? []).filter((m) => subjects.has(m.subject));
+function featureSubjects(feature) {
+  return [`feature:${feature.id}`, `surface:${feature.surface}`, ...(feature.modules ?? []).map((z) => `module:${z}`)];
+}
+function controlFor(map2, subject) {
+  const subjects = /* @__PURE__ */ new Set([subject]);
+  const [kind, id] = subject.split(":", 2);
+  if (kind === "feature") {
+    const feature = map2.features.find((f) => f.data.id === id)?.data;
+    if (feature)
+      for (const s of featureSubjects(feature))
+        subjects.add(s);
+  }
+  if (kind === "flow") {
+    const flow = map2.flows.find((f) => f.data.id === id)?.data;
+    if (flow)
+      for (const { feature } of flowFeatures(map2, flow))
+        for (const s of featureSubjects(feature))
+          subjects.add(s);
+  }
+  return strictest(marksFor(map2, subjects));
+}
+var PROPOSAL_STEPS = "Record the call as a proposal: add .map/decisions/<uid>.yaml, where <uid> is a new UUID. Give it uid, id (on a ticket: D-<ticket>-<n>, for example D-43-1 for issue 43, with raised_in: <ticket URL>; with no ticket: the next free D-number), title, question (type, instructions, and criteria with every option, also the ones that you did not choose), and scope (the part or module). Add proposed: { value, by: <your agent id from people>, at: <YYYY-MM-DD>, why }: your recommendation and its reason. Add a decision card in options: for each option, <option>: { gain, cost, when (when to pick it), example (in this app, in plain words), reverse: { cost: easy | some-work | hard, why } }. The card explains the options; it is never the reason for a behavior. Do not propose an option that is in refused. Do not add an answer: only the person who decides gives it. Then run `map validate`.";
+var ASK_STEPS = `Do not stop. Make your best call, continue, and record each call that you make in this area. ${PROPOSAL_STEPS} A call that an answered decision already makes needs no proposal. Exception: on an important ticket, stop and ask the developer before the change. Your work prompt then says "${IMPORTANT_TICKET_TEXT} #<ticket>".`;
+var DECISION_RULE = "An answered decision is a rule: do not change the behavior that it sets. To change it, record a new question with `supersedes: <old uid>`. When your code follows a decision, add a one-line comment there with its id and its rule, for example `// A step names a node (D-42)`.";
+function checkFiles(map2, files) {
+  const modules = map2.modules.map((z) => z.data);
+  const features = map2.features.map((f) => f.data);
+  const surfaces = map2.surfaces.map((s) => s.data);
+  const flows = flowsOf(map2);
+  const checks = files.map((file) => {
+    const inModules = modules.filter((z) => moduleHas(z, file));
+    const inFeatures = features.filter((f) => entryHas(f, file));
+    const surfaceIds = /* @__PURE__ */ new Set([...surfaces.filter((s) => entryHas(s, file)).map((s) => s.id), ...inFeatures.map((f) => f.surface)]);
+    const inSurfaces = surfaces.filter((s) => surfaceIds.has(s.id));
+    const subjects = /* @__PURE__ */ new Set([
+      ...inModules.map((z) => `module:${z.id}`),
+      ...inFeatures.map((f) => `feature:${f.id}`),
+      ...inSurfaces.map((s) => `surface:${s.id}`)
+    ]);
+    const featureIds = new Set(inFeatures.map((f) => f.id));
+    const inFlows = flows.filter((flow) => flowFeatures(map2, flow).some((s) => featureIds.has(s.feature.id)));
+    const inNodes = (map2.nodes ?? []).map((n) => n.data).filter((n) => entryHas(n, file));
+    return { file, modules: inModules, features: inFeatures, surfaces: inSurfaces, flows: inFlows, nodes: inNodes, control: strictest(marksFor(map2, subjects)) };
+  });
+  const worst = strictest(checks.flatMap((c) => c.control.marks)).decides;
+  const verdict = worst === "off-limits" ? "refuse" : worst === "stakeholder" ? "ask" : "go";
+  const unmapped = checks.filter((c) => c.modules.length === 0 && c.features.length === 0 && c.surfaces.length === 0 && c.nodes.length === 0).map((c) => c.file);
+  const scopes = new Set(checks.flatMap((c) => [
+    ...c.modules.map((z) => `module:${z.id}`),
+    ...c.surfaces.map((s) => `surface:${s.id}`),
+    ...c.flows.map((f) => `flow:${f.id}`),
+    ...c.features.flatMap((f) => [...featureScopes(map2, f)])
+  ]));
+  const answered = reduceMapDecisions(map2).current.filter((d) => d.answer);
+  const decisions2 = answered.filter((d) => scopes.has(d.scope)).sort((a, b) => compareDecisionIds(a.id, b.id));
+  const globalDecisions = answered.filter((d) => d.scope === "global").length;
+  return { verdict, files: checks, unmapped, alwaysAsk: alwaysAsk(map2), decisions: decisions2, globalDecisions };
 }
 
 // ../packages/core/dist/doctor.js
@@ -6799,8 +6809,17 @@ function formatCheck(map2, result) {
     const status = c.control.critical ? `critical, ${deciderLabel(map2, c.control.decides)}` : "not critical";
     lines.push(`- ${c.file}: ${where.length ? `${where.join(", ")}. ${status}` : "not mapped yet"}`);
   }
-  lines.push("", ...alwaysAskSection(map2, result.alwaysAsk));
+  lines.push("", ...checkDecisionsSection(map2, result), "", ...alwaysAskSection(map2, result.alwaysAsk));
   return lines.join("\n");
+}
+function checkDecisionsSection(map2, result) {
+  const lines = ["## Decisions for these files"];
+  lines.push(...result.decisions.length ? result.decisions.map((d) => `- ${decisionLine(map2, d)}`) : ["no decision for these files"]);
+  if (result.globalDecisions)
+    lines.push(`${result.globalDecisions} more decisions apply to the whole app. Run \`map decisions\` to read them.`);
+  if (result.decisions.length)
+    lines.push(DECISION_RULE);
+  return lines;
 }
 var fileOf = (d) => ` (.map/decisions/${d.uid}.yaml)`;
 function formatDecisions(map2, current, chain) {
@@ -6830,18 +6849,17 @@ function agentsBlock(cli = DEFAULT_CLI) {
 This repo has an AppMap in \`.map/\`. It is an index of the code. The code is the documentation.
 Run map commands with \`${cli} <command>\`. If you cannot run them, read the YAML files in \`.map/\`.
 
-Before you start a task:
-1. Run \`map pack\` to see all parts. Find the part that the task is about. Then run \`map pack <id>\`.
-2. Before you change files, run \`map check <file>...\`.
+Find the code as you always do: search it and read it. Then:
+1. Before you change files, run \`map check <file>...\`. It shows who decides the files and the answered decisions for them.
    - REFUSE: do not change the files. Tell the developer.
    - ASK: do not stop. The stakeholder decides this area. Make your best call, continue, and record each call that you make there as a proposal (see Decisions). The stakeholder answers each proposal before the merge.
    - GO: continue.
-3. Read the always-ask list. A change that does one of those things is a critical call: record it as a proposal, as for ASK.
-4. Only on an important ticket, stop and ask the developer before a critical call (ASK, or the always-ask list). Your work prompt then says "${IMPORTANT_TICKET_TEXT} #<ticket>".
+2. Read the always-ask list in the check. A change that does one of those things is a critical call: record it as a proposal, as for ASK.
+3. Only on an important ticket, stop and ask the developer before a critical call (ASK, or the always-ask list). Your work prompt then says "${IMPORTANT_TICKET_TEXT} #<ticket>".
 
 Tools: \`.map/tools.yaml\` lists the tools. Use only tools with \`status: granted\` and \`who: agents\`. Run \`map doctor\` to see which tools are ready on this machine. In a fresh worktree, run the granted setup tool first. Never print, copy or write secret values. Refer to environment variables by name only.
 
-Decisions: \`.map/decisions/\` is a log of questions and answers (ids like D-12). Run \`map decisions\` to see open questions and current answers. Read the decisions in the pack before you change a behavior: an answered decision is a rule; an open one is not. Never change an answer: add a new decision with \`supersedes: <old uid>\`. Never write a reason that a person did not give. Do not record a proposal for a change that does not change behavior and is easy to reverse, for example when you remove code that nothing uses. Write it in the proof. When you make a call that a person owns, or when the code cannot answer a question, do this. ${PROPOSAL_STEPS} The proposal goes to the person who decides that area. Only a person (or Jev) gives an \`answer\`. An answer with \`follow_up\` links the ticket for its code change: while that ticket is open, the code may not follow the answer yet.
+Decisions: \`.map/decisions/\` is a log of questions and answers (ids like D-12). Run \`map decisions\` to see open questions and current answers. \`map check\` shows the decisions for the files that you change; an open question is not a rule. ${DECISION_RULE} Never change an answer: add a new decision with \`supersedes: <old uid>\`. Never write a reason that a person did not give. Do not record a proposal for a change that does not change behavior and is easy to reverse, for example when you remove code that nothing uses. Write it in the proof. When you make a call that a person owns, or when the code cannot answer a question, do this. ${PROPOSAL_STEPS} The proposal goes to the person who decides that area. Only a person (or Jev) gives an \`answer\`. An answer with \`follow_up\` links the ticket for its code change: while that ticket is open, the code may not follow the answer yet.
 
 Proof: every change that you finish must have a proof bundle. Run \`map proof <part>...\` to get the template. Put it in the pull request description, not in the repo. It has three parts: a plain summary for a person who does not read code (in English), the proof bundle, and a usage summary (each agent session with start and end times, tokens, agent time and step-ins; write unknown for what your tool does not give). Attach screenshots with \`gh pr create --attach\` or \`gh pr comment --attach\`. When proof is missing, say so and say why.
 
@@ -7309,8 +7327,9 @@ async function hookDecision(input, options = {}) {
       hookSpecificOutput: { hookEventName: "PreToolUse", additionalContext: `${warning} Do not rely on AppMap control until the map loads.` }
     };
   }
-  const { verdict, files } = checkFiles(map2, [rel]);
-  if (verdict === "go") return null;
+  const { verdict, files, decisions: decisions2 } = checkFiles(map2, [rel]);
+  const rules = decisions2.length ? ` Decisions for ${rel}: ${decisions2.map((d) => decisionLine(map2, d)).join(" | ")} ${DECISION_RULE}` : "";
+  if (verdict === "go") return rules ? { hookSpecificOutput: { hookEventName: "PreToolUse", additionalContext: `AppMap:${rules}` } } : null;
   const areas = files[0].control.marks.map((m) => m.subject).join(", ");
   if (verdict === "refuse") {
     const reason = `AppMap: ${rel} is in an off-limits area (${areas}). Agents do not change it. Tell the developer.`;
@@ -7319,7 +7338,7 @@ async function hookDecision(input, options = {}) {
   const area = `${rel} is in a critical area (${areas}). ${deciderLabel(map2, "stakeholder")} decides it.`;
   return {
     systemMessage: `AppMap: ${area} The agent continues and records its calls there as proposals.`,
-    hookSpecificOutput: { hookEventName: "PreToolUse", additionalContext: `AppMap ASK: ${area} ${ASK_STEPS}` }
+    hookSpecificOutput: { hookEventName: "PreToolUse", additionalContext: `AppMap ASK: ${area} ${ASK_STEPS}${rules}` }
   };
 }
 function headCommit(root) {
@@ -7517,7 +7536,7 @@ Fix the file.` : `Wrote ${file}: ${d.id} ${d.title}, proposed: ${answerLabel(d, 
   },
   {
     name: "check_files",
-    description: "Before a change: GO, ASK (continue, and record each call that a person owns as a proposal) or REFUSE (do not change the files), for each file.",
+    description: "Before a change: GO, ASK (continue, and record each call that a person owns as a proposal) or REFUSE (do not change the files), for each file, and the answered decisions for the files.",
     inputSchema: { type: "object", required: ["files"], properties: { files: { type: "array", items: { type: "string" }, description: "Paths, relative to the repo or to the working directory." } } },
     run: ({ files }, { map: map2, root, cwd }) => {
       if (!Array.isArray(files) || files.length === 0) throw new Error("files: give at least one path.");
@@ -7553,7 +7572,7 @@ async function handle(msg, cwd) {
         protocolVersion: msg.params?.protocolVersion ?? "2025-06-18",
         capabilities: { tools: {} },
         serverInfo: { name: "appmap", version: VERSION },
-        instructions: "AppMap: the map of this repo (.map/). Read the pack of a part before you change it, check files against control, and record calls that a person owns as proposals."
+        instructions: "AppMap: the map of this repo (.map/). Before you change files, check them: the check shows control and the decisions for the files. Record calls that a person owns as proposals."
       });
     case "ping":
       return reply({});

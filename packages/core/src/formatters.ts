@@ -1,6 +1,6 @@
 import type { AlwaysAskItem, AppMap, Decision, Person, Tool } from './types.js';
 import type { MapIndex, Pack, ProofStep } from './packer.js';
-import { ASK_STEPS, attribution, deciderLabel, labelsFor, personName, type CheckResult, type EffectiveControl } from './control.js';
+import { ASK_STEPS, DECISION_RULE, attribution, deciderLabel, labelsFor, personName, type CheckResult, type EffectiveControl } from './control.js';
 import { answerLabel, assigneeFor, compareDecisionIds } from './decisions.js';
 import { coverageLine } from './coverage.js';
 
@@ -165,8 +165,17 @@ export function formatCheck(map: AppMap, result: CheckResult): string {
     const status = c.control.critical ? `critical, ${deciderLabel(map, c.control.decides)}` : 'not critical';
     lines.push(`- ${c.file}: ${where.length ? `${where.join(', ')}. ${status}` : 'not mapped yet'}`);
   }
-  lines.push('', ...alwaysAskSection(map, result.alwaysAsk));
+  lines.push('', ...checkDecisionsSection(map, result), '', ...alwaysAskSection(map, result.alwaysAsk));
   return lines.join('\n');
+}
+
+/** The answered decisions for the checked files (D-52), and only the count of the global ones (D-168-1). */
+export function checkDecisionsSection(map: AppMap, result: CheckResult): string[] {
+  const lines = ['## Decisions for these files'];
+  lines.push(...(result.decisions.length ? result.decisions.map(d => `- ${decisionLine(map, d)}`) : ['no decision for these files']));
+  if (result.globalDecisions) lines.push(`${result.globalDecisions} more decisions apply to the whole app. Run \`map decisions\` to read them.`);
+  if (result.decisions.length) lines.push(DECISION_RULE);
+  return lines;
 }
 
 /** The file of a decision: the CLI on its own has no AppMap address, so it names the file (#147). */

@@ -1,6 +1,6 @@
 ---
 name: appmap-work
-description: Work on a change in a repo that has an AppMap (.map/). Find the parts, check control before each edit, record calls that a person owns as proposals, and write the proof bundle. Use for any code change in a repo with a .map/ directory.
+description: Work on a change in a repo that has an AppMap (.map/). Check control and the decisions before each edit, record calls that a person owns as proposals, and write the proof bundle. Use for any code change in a repo with a .map/ directory.
 ---
 
 # Work with AppMap
@@ -9,13 +9,15 @@ The repo has an AppMap in `.map/`. It is an index of the code. The code is the d
 
 ## Before you change files
 
-1. Get the index: MCP `get_pack` with no target, or `map pack`. Find the parts that the task is about. Then get the pack of each part: `get_pack` with the target, or `map pack <id>`.
-2. Read the decisions in each pack. An answered decision is a rule. An open one is not a rule yet.
-3. Check the files: MCP `check_files`, or `map check <file>...`.
+Find the code as you always do: search it and read it. You do not need to read a pack first.
+
+1. Check the files: MCP `check_files`, or `map check <file>...`. The check shows who decides the files and the answered decisions for them. In Claude Code, the AppMap hook shows the same before each edit.
    - REFUSE: do not change the file. Tell the developer.
    - ASK: do not stop. Make your best call, continue, and record each call that you make there as a proposal.
    - GO: continue.
-4. Read the always-ask list in the pack. A change that does one of those things is a call that a person owns.
+2. Read the decisions in the check. An answered decision is a rule: do not change the behavior that it sets. To change it, record a new question with `supersedes: <old uid>`. An open question is not a rule yet.
+3. When your code follows a decision, add a one-line comment there with its id and its rule, for example `// A step names a node (D-42)`. Do not add the id to the commit message: `git blame` on the comment shows the commit.
+4. Read the always-ask list in the check. A change that does one of those things is a call that a person owns.
 
 On an important ticket ("The developer wants to be involved in #<ticket>" in your prompt), stop and ask the developer before each such call.
 
