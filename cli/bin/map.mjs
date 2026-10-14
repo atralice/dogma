@@ -5621,15 +5621,12 @@ function checkFiles(map2, files) {
   ]));
   const log = reduceMapDecisions(map2);
   const inForce = (d) => {
-    const seen = /* @__PURE__ */ new Set();
     let x = d;
-    while (x && !x.answer && x.supersedes && !seen.has(x.uid)) {
-      seen.add(x.uid);
+    for (let i = 0; x && !x.answer && x.supersedes && i < log.byUid.size; i++)
       x = log.byUid.get(x.supersedes);
-    }
     return x?.answer ? x : void 0;
   };
-  const answered = log.current.map(inForce).filter((d) => d !== void 0);
+  const answered = log.current.flatMap((d) => inForce(d) ?? []);
   const decisions2 = answered.filter((d) => scopes.has(d.scope)).sort((a, b) => compareDecisionIds(a.id, b.id));
   const globalDecisions = answered.filter((d) => d.scope === "global").length;
   return { verdict, files: checks, unmapped, alwaysAsk: alwaysAsk(map2), decisions: decisions2, globalDecisions };
@@ -7321,24 +7318,6 @@ function repoHasHook(root) {
     }
   });
 }
-function shownInSession(sessionId) {
-  if (!sessionId) return { seen: /* @__PURE__ */ new Set(), save: () => {
-  } };
-  const file = join2(tmpdir(), "appmap-hook", `${createHash2("sha256").update(sessionId).digest("hex").slice(0, 16)}.json`);
-  let seen = /* @__PURE__ */ new Set();
-  try {
-    seen = new Set(JSON.parse(readFileSync3(file, "utf-8")));
-  } catch {
-  }
-  const save = () => {
-    try {
-      mkdirSync(dirname(file), { recursive: true });
-      writeFileSync(file, JSON.stringify([...seen]));
-    } catch {
-    }
-  };
-  return { seen, save };
-}
 async function hookDecision(input, options = {}) {
   const target = input.tool_input?.file_path ?? input.tool_input?.notebook_path;
   if (!target) return null;
@@ -7361,22 +7340,32 @@ async function hookDecision(input, options = {}) {
     };
   }
   const result = checkFiles(map2, [rel]);
-  const { verdict, files } = result;
-  const shown = shownInSession(input.session_id);
-  const fresh = result.decisions.filter((d) => !shown.seen.has(d.uid));
-  const intro = input.session_id !== void 0 && !shown.seen.has("intro");
+  const shownFile = input.session_id && join2(tmpdir(), "appmap-hook", `${createHash2("sha256").update(input.session_id).digest("hex").slice(0, 16)}.json`);
+  let seen = /* @__PURE__ */ new Set();
+  try {
+    if (shownFile) seen = new Set(JSON.parse(readFileSync3(shownFile, "utf-8")));
+  } catch {
+  }
+  const fresh = result.decisions.filter((d) => !seen.has(d.uid));
+  const intro = input.session_id !== void 0 && !seen.has("intro");
   const lines = [
     ...fresh.length || intro && result.globalDecisions ? checkDecisionsSection(map2, fresh, intro ? result.globalDecisions : 0) : [],
     ...intro ? alwaysAskSection(map2, result.alwaysAsk) : []
   ];
-  for (const d of fresh) shown.seen.add(d.uid);
-  if (intro) shown.seen.add("intro");
-  shown.save();
+  for (const d of fresh) seen.add(d.uid);
+  if (intro) seen.add("intro");
+  try {
+    if (shownFile) {
+      mkdirSync(dirname(shownFile), { recursive: true });
+      writeFileSync(shownFile, JSON.stringify([...seen]));
+    }
+  } catch {
+  }
   const rules = lines.length ? `
 ${lines.join("\n")}` : "";
-  if (verdict === "go") return rules ? { hookSpecificOutput: { hookEventName: "PreToolUse", additionalContext: `AppMap:${rules}` } } : null;
-  const areas = files[0].control.marks.map((m) => m.subject).join(", ");
-  if (verdict === "refuse") {
+  if (result.verdict === "go") return rules ? { hookSpecificOutput: { hookEventName: "PreToolUse", additionalContext: `AppMap:${rules}` } } : null;
+  const areas = result.files[0].control.marks.map((m) => m.subject).join(", ");
+  if (result.verdict === "refuse") {
     const reason = `AppMap: ${rel} is in an off-limits area (${areas}). Agents do not change it. Tell the developer.`;
     return { hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: reason } };
   }
