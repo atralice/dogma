@@ -1,7 +1,5 @@
 import { execFileSync } from 'child_process';
-import { createHash } from 'crypto';
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'fs';
-import { tmpdir } from 'os';
 import { dirname, join, relative, resolve, sep } from 'path';
 import {
   loadMap,
@@ -15,8 +13,6 @@ import {
   upsertAgentsBlock,
   DEFAULT_CLI,
   ASK_STEPS,
-  alwaysAskSection,
-  checkDecisionsSection,
   reduceMapDecisions,
   decisionChain,
   findDecision,
@@ -123,7 +119,6 @@ export function repoHasHook(root: string): boolean {
 export interface HookInput {
   tool_input?: { file_path?: string; notebook_path?: string };
   cwd?: string;
-  session_id?: string;
 }
 
 export interface HookOutput {
@@ -165,34 +160,10 @@ export async function hookDecision(input: HookInput, options: { fromPlugin?: boo
     };
   }
 
-  const result = checkFiles(map, [rel]);
-  // The decisions come when the agent edits code in their scope, so it needs no pack read first (D-52). Each one comes
-  // once per session, and the always-ask list and the global count come at the first edit, so a long session does not
-  // repeat them.
-  // What the hook already showed in this session: decision uids, and `intro` for the always-ask list and the global count.
-  const shownFile = input.session_id && join(tmpdir(), 'appmap-hook', `${createHash('sha256').update(input.session_id).digest('hex').slice(0, 16)}.json`);
-  let seen = new Set<string>();
-  try {
-    if (shownFile) seen = new Set(JSON.parse(readFileSync(shownFile, 'utf-8')));
-  } catch {}
-  const fresh = result.decisions.filter(d => !seen.has(d.uid));
-  const intro = input.session_id !== undefined && !seen.has('intro');
-  const lines = [
-    ...(fresh.length || (intro && result.globalDecisions) ? checkDecisionsSection(map, fresh, intro ? result.globalDecisions : 0) : []),
-    ...(intro ? alwaysAskSection(map, result.alwaysAsk) : []),
-  ];
-  for (const d of fresh) seen.add(d.uid);
-  if (intro) seen.add('intro');
-  try {
-    if (shownFile) {
-      mkdirSync(dirname(shownFile), { recursive: true });
-      writeFileSync(shownFile, JSON.stringify([...seen]));
-    }
-  } catch {}
-  const rules = lines.length ? `\n${lines.join('\n')}` : '';
-  if (result.verdict === 'go') return rules ? { hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: `AppMap:${rules}` } } : null;
-  const areas = result.files[0].control.marks.map(m => m.subject).join(', ');
-  if (result.verdict === 'refuse') {
+  const { verdict, files } = checkFiles(map, [rel]);
+  if (verdict === 'go') return null;
+  const areas = files[0].control.marks.map(m => m.subject).join(', ');
+  if (verdict === 'refuse') {
     const reason = `AppMap: ${rel} is in an off-limits area (${areas}). Agents do not change it. Tell the developer.`;
     return { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: reason } };
   }
@@ -201,7 +172,7 @@ export async function hookDecision(input: HookInput, options: { fromPlugin?: boo
   const area = `${rel} is in a critical area (${areas}). ${deciderLabel(map, 'stakeholder')} decides it.`;
   return {
     systemMessage: `AppMap: ${area} The agent continues and records its calls there as proposals.`,
-    hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: `AppMap ASK: ${area} ${ASK_STEPS}${rules}` },
+    hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: `AppMap ASK: ${area} ${ASK_STEPS}` },
   };
 }
 

@@ -1,0 +1,66 @@
+uid: 152500e0-93a5-40eb-9994-778c3a8cfdac
+id: D-53
+title: Decisions are plain files and code comments
+supersedes: 2f8bc970-fe09-403d-8c96-00c6e147d3a5
+question:
+  type: choice
+  instructions: >-
+    How do agents get the decisions for their work? D-52 chose that map check and the control hook show the decisions
+    for the changed files. A later benchmark (Round 4, 2026-10-14) tested one decision check at the end of a task
+    against a setup with no AppMap step at all.
+  criteria:
+    files-and-comments: >-
+      Decisions are files in .map/decisions/. The code that follows a decision has a one-line comment that names it
+      (D-51). The agents block says where decisions are and how to replace one. Map check and the hook show control
+      only, not decisions. No step during or after the work shows decisions.
+    decisions-in-check: Map check and the control hook show the answered decisions for the changed files (D-52).
+    end-check: One check at the end of the task, for example in map proof, lists the decisions for the changed files.
+    pack-first: Agents read the pack of the part before the task, as before D-52.
+scope: global
+proposed:
+  value: files-and-comments
+  by: claude
+  at: "2026-10-14"
+  why: >-
+    In Round 4, agents with no AppMap block, plugin, pack or hook respected the decision or flagged the change in 12
+    of 12 trap runs. They had only the decision files, the comments and the git history. When a ticket asked for a
+    rejected behavior, each agent recorded a superseding decision in the repo's format with no instruction. The end
+    check found no silent contradiction to catch and changed no code. A step that adds nothing is a cost on every
+    task.
+options:
+  files-and-comments:
+    gain: No AppMap step in the agent's work. The decision is where the agent already looks, in the code it reads.
+    cost: >-
+      A decision with no comment at the code is found only if the agent looks in .map/decisions/. This was not tested
+      on a repo with hundreds of decisions or with a weaker model.
+    when: Pick it when agents are strong and decisions have comments at the code that follows them.
+    example: >-
+      An agent changes how a flow reads its steps. flows.ts says "A step names a node (D-42)", so the agent keeps the
+      rule, or records a new decision that supersedes D-42.
+    reverse:
+      cost: some-work
+      why: The check output from pull request 170 can come back from its history.
+  decisions-in-check:
+    gain: The agent sees every decision for a file before it edits it, also a decision with no comment.
+    cost: Output on many edits. In Round 4 the same results came with no such step.
+    when: Pick it when many decisions have no comment at the code.
+    example: An agent edits flows.ts, and the hook lists 30 decisions for core before the edit.
+    reverse:
+      cost: easy
+      why: Remove the decisions section from the check.
+  end-check:
+    gain: One list per task, at the end.
+    cost: In Round 4 it found nothing to catch, changed no code, and made one trap task slower (426 s against 322 s).
+    when: Pick it only if a later test shows silent contradictions without it.
+    example: Before the agent finishes, a list of the 5 decisions for the changed files asks if the change goes against one.
+    reverse:
+      cost: easy
+      why: Remove the step.
+  pack-first:
+    gain: The agent sees the part's context before it plans.
+    cost: In Rounds 1 to 3 the pack did not make agents faster or better, and each task cost more.
+    when: Pick it only if a benchmark shows that the pack helps.
+    example: The agent runs map pack, then map pack workout-day, then reads the code.
+    reverse:
+      cost: easy
+      why: Put the step back in the agents block.

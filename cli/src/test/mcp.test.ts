@@ -81,14 +81,6 @@ test('mcp - pack, control and the proof template give what the CLI gives', async
   assert.equal(bad.result.isError, true);
 });
 
-test('mcp - check_files and get_control on a file give the decisions for it (D-52)', async () => {
-  const root = repo();
-  const check = (await call(root, 'check_files', { files: ['src/billing/charge.ts'] })).result.content[0].text;
-  assert.ok(check.includes('## Decisions for these files\n- D-43-1 Refunds: Yes (Agos, 2026-10-01)'));
-  // pay.ts is in feature pay, which uses module billing, so the billing decision applies to it too.
-  assert.ok((await call(root, 'get_control', { path: 'src/app/pay.ts' })).result.content[0].text.includes('- D-43-1 Refunds'));
-});
-
 test('mcp - propose_decision writes a proposal with no answer, a decision card and the next ticket id; map validate passes', async () => {
   const root = repo();
   const args = {

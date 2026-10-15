@@ -1,6 +1,6 @@
 import type { AlwaysAskItem, AppMap, Decision, Person, Tool } from './types.js';
 import type { MapIndex, Pack, ProofStep } from './packer.js';
-import { ASK_STEPS, DECISION_RULE, attribution, deciderLabel, labelsFor, personName, type CheckResult, type EffectiveControl } from './control.js';
+import { ASK_STEPS, attribution, deciderLabel, labelsFor, personName, type CheckResult, type EffectiveControl } from './control.js';
 import { answerLabel, assigneeFor, compareDecisionIds } from './decisions.js';
 import { coverageLine } from './coverage.js';
 
@@ -26,7 +26,7 @@ function controlSection(map: AppMap, control: EffectiveControl): string[] {
   return lines;
 }
 
-export function alwaysAskSection(map: AppMap, items: AlwaysAskItem[]): string[] {
+function alwaysAskSection(map: AppMap, items: AlwaysAskItem[]): string[] {
   return [
     '## Always ask',
     'A change that does any of these is a critical call. Record it as a proposal (on an important ticket, stop and ask the developer):',
@@ -165,20 +165,8 @@ export function formatCheck(map: AppMap, result: CheckResult): string {
     const status = c.control.critical ? `critical, ${deciderLabel(map, c.control.decides)}` : 'not critical';
     lines.push(`- ${c.file}: ${where.length ? `${where.join(', ')}. ${status}` : 'not mapped yet'}`);
   }
-  lines.push('', ...checkDecisionsSection(map, result.decisions, result.globalDecisions), '', ...alwaysAskSection(map, result.alwaysAsk));
+  lines.push('', ...alwaysAskSection(map, result.alwaysAsk));
   return lines.join('\n');
-}
-
-/** The answered decisions for the checked files (D-52), and only the count of the global ones (D-168-1). The hook uses it too. */
-export function checkDecisionsSection(map: AppMap, decisions: readonly Decision[], globalDecisions: number): string[] {
-  const lines = ['## Decisions for these files'];
-  lines.push(...(decisions.length ? decisions.map(d => `- ${decisionLine(map, d)}`) : ['no decision for these files']));
-  if (globalDecisions) {
-    const count = globalDecisions === 1 ? '1 decision applies' : `${globalDecisions} decisions apply`;
-    lines.push(`Also, ${count} to the whole app. Run \`map decisions\` to read them.`);
-  }
-  if (decisions.length) lines.push(DECISION_RULE);
-  return lines;
 }
 
 /** The file of a decision: the CLI on its own has no AppMap address, so it names the file (#147). */

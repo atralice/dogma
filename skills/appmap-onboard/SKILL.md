@@ -374,7 +374,7 @@ Run `map validate` one last time. Then tell the developer:
 - the Mission Control steps from step 7 that are still open;
 - the files you changed. You did not commit or push anything.
 
-Then suggest a test. In a fresh session, the developer asks for a small change in product words, without paths. The agent must find the code, run `map check` before each edit and follow the decisions that it shows, use catalog tools, and attach a proof bundle.
+Then suggest a test. In a fresh session, the developer asks for a small change in product words, without paths. The agent must find the code, run `map check` before each edit, follow or flag the recorded decisions, use catalog tools, and attach a proof bundle.
 
 ## Writing map text
 

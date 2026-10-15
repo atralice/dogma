@@ -1,7 +1,6 @@
-import type { AlwaysAskItem, AppMap, AppNode, CriticalMark, Decider, Decision, Feature, Flow, Label, Person, Surface, Module } from './types.js';
+import type { AlwaysAskItem, AppMap, AppNode, CriticalMark, Decider, Feature, Flow, Label, Person, Surface, Module } from './types.js';
 import { entryHas, moduleHas } from './paths.js';
-import { featureScopes, flowFeatures, flowsOf } from './flows.js';
-import { compareDecisionIds, reduceMapDecisions } from './decisions.js';
+import { flowFeatures, flowsOf } from './flows.js';
 import { IMPORTANT_TICKET_TEXT } from './prompts.js';
 
 /** Always on. The stakeholder can add items but can't remove these. */
@@ -118,11 +117,6 @@ export const ASK_STEPS =
   'A call that an answered decision already makes needs no proposal. ' +
   `Exception: on an important ticket, stop and ask the developer before the change. Your work prompt then says "${IMPORTANT_TICKET_TEXT} #<ticket>".`;
 
-/** What an agent does with the decisions that a check shows (D-52), and the pointer it leaves in the code (D-51). */
-export const DECISION_RULE =
-  'An answered decision is a rule: do not change the behavior that it sets. To change it, record a new question with `supersedes: <old uid>`. ' +
-  'When your code follows a decision, add a one-line comment there with its id and its rule, for example `// A step names a node (D-42)`.';
-
 export interface FileCheck {
   file: string;
   modules: Module[];
@@ -142,10 +136,6 @@ export interface CheckResult {
   /** Files no module or entry points to. */
   unmapped: string[];
   alwaysAsk: AlwaysAskItem[];
-  /** Answered decisions whose scope is a module, feature, surface, flow or role of the files (D-52). */
-  decisions: Decision[];
-  /** How many answered decisions have the scope global. The check names only the count (D-168-1). */
-  globalDecisions: number;
 }
 
 /**
@@ -177,26 +167,5 @@ export function checkFiles(map: AppMap, files: readonly string[]): CheckResult {
   const worst = strictest(checks.flatMap(c => c.control.marks)).decides;
   const verdict: Verdict = worst === 'off-limits' ? 'refuse' : worst === 'stakeholder' ? 'ask' : 'go';
   const unmapped = checks.filter(c => c.modules.length === 0 && c.features.length === 0 && c.surfaces.length === 0 && c.nodes.length === 0).map(c => c.file);
-  // A feature brings its surface, modules, flows and roles, as in its pack (D-38). A module brings the features that use it.
-  const scopes = new Set(
-    checks.flatMap(c => [
-      ...c.modules.map(z => `module:${z.id}`),
-      ...c.modules.flatMap(z => features.filter(f => f.modules?.includes(z.id)).map(f => `feature:${f.id}`)),
-      ...c.surfaces.map(s => `surface:${s.id}`),
-      ...c.flows.map(f => `flow:${f.id}`),
-      ...c.features.flatMap(f => [...featureScopes(map, f)]),
-    ])
-  );
-  const log = reduceMapDecisions(map);
-  // While a question that replaces an answer waits, the old answer is still the rule.
-  const inForce = (d: Decision): Decision | undefined => {
-    let x: Decision | undefined = d;
-    // The cap stops a supersedes loop; map validate reports it.
-    for (let i = 0; x && !x.answer && x.supersedes && i < log.byUid.size; i++) x = log.byUid.get(x.supersedes);
-    return x?.answer ? x : undefined;
-  };
-  const answered = log.current.flatMap(d => inForce(d) ?? []);
-  const decisions = answered.filter(d => scopes.has(d.scope)).sort((a, b) => compareDecisionIds(a.id, b.id));
-  const globalDecisions = answered.filter(d => d.scope === 'global').length;
-  return { verdict, files: checks, unmapped, alwaysAsk: alwaysAsk(map), decisions, globalDecisions };
+  return { verdict, files: checks, unmapped, alwaysAsk: alwaysAsk(map) };
 }

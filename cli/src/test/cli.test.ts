@@ -5,7 +5,7 @@ import { tmpdir } from 'os';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import { execFileSync, spawnSync } from 'child_process';
-import { agentsBlock, DECISION_RULE, workflowLines, DEFAULT_PROMPTS, fillPrompt, loadMap, promptsOf, checkAllPrompt, checkPrompt, requirementGroups, setupPrompt, compareDecisionIds, formatDecisions, parseDecisionId, gateLines, ASK_STEPS, IMPORTANT_TICKET_TEXT, PROPOSAL_STEPS, decisionLine as formatDecisionLine, formatCheck, formatIndex, formatPack, upsertAgentsBlock, AGENTS_END, AGENTS_START, PROOF_END, PROOF_START, SUMMARY_START, SUMMARY_END, USAGE_START, USAGE_END } from '@appmap/core';
+import { agentsBlock, workflowLines, DEFAULT_PROMPTS, fillPrompt, loadMap, promptsOf, checkAllPrompt, checkPrompt, requirementGroups, setupPrompt, compareDecisionIds, formatDecisions, parseDecisionId, gateLines, ASK_STEPS, IMPORTANT_TICKET_TEXT, PROPOSAL_STEPS, decisionLine as formatDecisionLine, formatCheck, formatIndex, formatPack, upsertAgentsBlock, AGENTS_END, AGENTS_START, PROOF_END, PROOF_START, SUMMARY_START, SUMMARY_END, USAGE_START, USAGE_END } from '@appmap/core';
 import type { FeaturePack, Pack } from '@appmap/core';
 import { validate, pack, check, proof, writeAgentsBlock, hookDecision, decisions, doctor, decisionPrompt, load, prompts, startStep } from '../cli-adapter.js';
 import { VERSION } from '../version.js';
@@ -894,71 +894,12 @@ test('hook - tells the agent to record proposals in kept areas, denies off-limit
   assert.equal(JSON.parse(run.stdout).hookSpecificOutput.permissionDecision, 'deny');
 });
 
-/** VALID with decisions on roster: its feature, one of its roles, an open question, an old answer and its successor. */
-const ROSTER_DECISIONS: Files = {
-  ...VALID,
-  ...dec(3, { scope: 'feature:roster', answer: '{ value: "yes", by: agos, at: 2026-10-06 }' }),
-  ...dec(4, { scope: 'role:athlete', answer: '{ value: "no", by: agos, at: 2026-10-06 }' }),
-  ...dec(5, { scope: 'feature:roster' }),
-  ...dec(6, { scope: 'surface:trainer', answer: '{ value: "yes", by: agos, at: 2026-10-06 }' }),
-  ...dec(7, { scope: 'surface:trainer', supersedes: uid(6), answer: '{ value: "no", by: agos, at: 2026-10-07 }' }),
-  // An open question that replaces D-4: D-4 stays the rule until it has an answer.
-  ...dec(8, { scope: 'role:athlete', supersedes: uid(4) }),
-  // Feature payments uses module billing, so its decisions apply to billing code too.
-  ...dec(9, { scope: 'feature:payments', answer: '{ value: "yes", by: agos, at: 2026-10-06 }' }),
-};
-
-test('check - shows the answered decisions for the files, and only the count of the global ones (D-52, D-168-1)', async () => {
-  const { map, result } = await check(repo(ROSTER_DECISIONS), ['src/app/trainer/roster/page.tsx']);
-  // Its feature, its role and its surface count; the open question, the old answer and the billing decision do not.
-  // D-4 counts while D-8, which replaces it, waits for an answer.
-  assert.deepEqual(result.decisions.map(d => d.id), ['D-3', 'D-4', 'D-7']);
-  assert.equal(result.globalDecisions, 1);
-  const text = formatCheck(map, result);
-  assert.ok(text.includes('## Decisions for these files\n- D-3 Rule 3: Yes (Agos, 2026-10-06)'));
-  assert.ok(text.includes('Also, 1 decision applies to the whole app. Run `map decisions` to read them.'));
-  assert.ok(text.includes(DECISION_RULE));
-
-  const none = await check(repo(VALID), ['src/lib/other/helper.ts']);
-  assert.ok(formatCheck(none.map, none.result).includes('## Decisions for these files\nno decision for these files\nAlso, 1 decision applies'));
-  assert.ok(!formatCheck(none.map, none.result).includes(DECISION_RULE));
-
-  const billing = await check(repo(ROSTER_DECISIONS), ['src/lib/billing/cycle.ts']);
-  assert.deepEqual(billing.result.decisions.map(d => d.id), ['D-1', 'D-9']);
-});
-
-test('hook - gives the decisions for the file on GO and on ASK, each once per session, and the always-ask list at the first edit (D-52)', async () => {
-  const root = repo(ROSTER_DECISIONS);
-  const roster = join(root, 'src/app/trainer/roster/page.tsx');
-  // With no session, nothing can be remembered: the decisions come on each edit, the always-ask list does not.
-  const go = await hookDecision({ tool_input: { file_path: roster } });
-  assert.equal(go?.systemMessage, undefined, 'a GO with decisions does not bother the developer');
-  const context = go?.hookSpecificOutput.additionalContext ?? '';
-  assert.match(context, /^AppMap:\n## Decisions for these files\n- D-3 Rule 3: Yes/);
-  assert.ok(context.includes(DECISION_RULE));
-  assert.ok(!context.includes('D-5'), 'an open question is not a rule');
-  assert.ok(!context.includes('## Always ask'));
-  assert.equal(await hookDecision({ tool_input: { file_path: join(root, 'src/lib/other/helper.ts') } }), null);
-
-  const session = `test-${Date.now()}-${Math.random()}`;
-  const first = (await hookDecision({ session_id: session, tool_input: { file_path: roster } }))?.hookSpecificOutput.additionalContext ?? '';
-  assert.ok(first.includes('- D-3 Rule 3'));
-  assert.ok(first.includes('Also, 1 decision applies to the whole app.'));
-  assert.ok(first.includes('## Always ask') && first.includes('The change alters what members see on their workout screen.'));
-  // The same file again: nothing new, so the hook stays silent.
-  assert.equal(await hookDecision({ session_id: session, tool_input: { file_path: roster } }), null);
-  // An ASK file brings only its own new decisions.
-  const ask = (await hookDecision({ session_id: session, tool_input: { file_path: join(root, 'src/lib/billing/cycle.ts') } }))?.hookSpecificOutput.additionalContext ?? '';
-  assert.match(ask, /^AppMap ASK: .*\n## Decisions for these files\n- D-1 Grace period/s);
-  assert.ok(!ask.includes('## Always ask') && !ask.includes('D-3 Rule 3'));
-});
-
-test('agents block - no pack read first; the check gives the decisions, and a comment points to them (D-51, D-52)', () => {
+test('agents block - no pack read first; decisions are files and code comments (D-51, D-53)', () => {
   const block = agentsBlock('map');
   assert.ok(!block.includes('Run `map pack`'));
   assert.ok(!block.includes('decisions in the pack'));
-  assert.ok(block.includes('It shows who decides the files and the answered decisions for them.'));
-  assert.ok(block.includes(DECISION_RULE));
+  assert.ok(block.includes('A one-line comment in the code names the decision that the code follows, for example `// A step names a node (D-42)`.'));
+  assert.ok(block.includes('record a new decision with `supersedes: <old uid>`'));
   for (const name of ['ticket', 'tickets'] as const) assert.ok(!DEFAULT_PROMPTS[name].includes('Run `map pack <id>`'), name);
 });
 
