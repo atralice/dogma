@@ -142,7 +142,7 @@ export async function handle(msg: Message, cwd: string): Promise<object | null> 
         protocolVersion: msg.params?.protocolVersion ?? '2025-06-18',
         capabilities: { tools: {} },
         serverInfo: { name: 'appmap', version: VERSION },
-        instructions: 'AppMap: the map of this repo (.map/). Read the pack of a part before you change it, check files against control, and record calls that a person owns as proposals.',
+        instructions: 'AppMap: the map of this repo (.map/). Check files against control before you change them, and record calls that a person owns as proposals. Decisions are in .map/decisions/, and comments in the code name them.',
       });
     case 'ping':
       return reply({});

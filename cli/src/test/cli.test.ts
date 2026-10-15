@@ -894,6 +894,15 @@ test('hook - tells the agent to record proposals in kept areas, denies off-limit
   assert.equal(JSON.parse(run.stdout).hookSpecificOutput.permissionDecision, 'deny');
 });
 
+test('agents block - no pack read first; decisions are files and code comments (D-51, D-53)', () => {
+  const block = agentsBlock('map');
+  assert.ok(!block.includes('Run `map pack`'));
+  assert.ok(!block.includes('decisions in the pack'));
+  assert.ok(block.includes('A one-line comment in the code names the decision that the code follows, for example `// A step names a node (D-42)`.'));
+  assert.ok(block.includes('record a new decision with `supersedes: <old uid>`'));
+  for (const name of ['ticket', 'tickets'] as const) assert.ok(!DEFAULT_PROMPTS[name].includes('Run `map pack <id>`'), name);
+});
+
 test('hook - a broken map allows the edit and warns the developer and the agent (D-15)', async () => {
   const root = variant({ '.map/appmap.yaml': 'schema: [unclosed\n' });
   const out = await hookDecision({ tool_input: { file_path: join(root, 'src/lib/billing/cycle.ts') } });
