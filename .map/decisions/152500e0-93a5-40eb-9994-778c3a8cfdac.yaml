@@ -64,3 +64,11 @@ options:
     reverse:
       cost: easy
       why: Put the step back in the agents block.
+answer:
+  value: files-and-comments
+  by: antonio
+  at: "2026-10-15"
+  said:
+    lang: en
+    text: yes, files-and-comments
+  recorded_by: claude
