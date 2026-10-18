@@ -27,7 +27,7 @@ import { PendingChanges } from '../map/MapEdits';
 import { InlineText } from '../InlineText';
 import { InviteStakeholder, type InviteAction } from './InviteStakeholder';
 import { AddAlwaysAsk, AreaActions, YourChanges, type SendControl } from './ControlEdits';
-import type { AreaRow, ControlAreas } from '@/lib/control-areas';
+import type { AreaRow } from '@/lib/control-areas';
 import type { ControlEdit, ControlRequest } from '@/lib/control-requests';
 
 interface Props {
@@ -41,8 +41,6 @@ interface Props {
   importNames?: ImportAction;
   /** Set for the developer: invite the stakeholder, who has no GitHub account (#93). */
   invite?: InviteAction;
-  /** Who decides each part and module. */
-  areas: ControlAreas;
   /** Set for the stakeholder: send her control changes to the developer as a GitHub issue (#95, D-95-1). */
   send?: SendControl;
   /** What she sent that waits for the developer's agent. Null: unknown (no GitHub App). */
@@ -117,7 +115,7 @@ function PromptChoice({ repo, choices, children }: { repo: string; choices: Arra
   );
 }
 
-export default function ControlView({ owner, repo, control, actor, today, names, importNames, invite, areas, send, pending = null }: Props) {
+export default function ControlView({ owner, repo, control, actor, today, names, importNames, invite, send, pending = null }: Props) {
   const toolStatus = new Map(control.toolGroups.flatMap((g) => g.tools.map((t) => [t.id, t.status] as const)));
   const { edits, add, remove, clear } = usePendingEdits(owner, repo, (e) =>
     e.type === 'tool' && toolStatus.get(e.id) === (e.verdict === 'grant' ? 'granted' : 'missing')
@@ -125,13 +123,15 @@ export default function ControlView({ owner, repo, control, actor, today, names,
   const queuedTools = new Map(edits.flatMap((e) => (e.type === 'tool' ? [[e.id, e.verdict] as const] : [])));
   // The stakeholder's changes to who decides what: take back, hand off, mark, always ask (#95). A change leaves the
   // draft when the map shows it.
-  const marks = new Map([...areas.modules, ...areas.surfaces, ...areas.surfaces.flatMap((s) => s.features)].map((r) => [r.subject, r.own]));
+  const { areas } = control;
+  const rows = [...areas.modules, ...areas.surfaces, ...areas.surfaces.flatMap((s) => s.features)];
+  const marks = new Map(rows.map((r) => [r.subject, r.own]));
   const asked = new Set(control.alwaysAsk.map((i) => i.text));
   const stakeholderEdits = usePendingEdits(owner, repo, (e) => (e.type === 'mark' ? marks.get(e.key) === e.decides : e.type === 'always-ask' && asked.has(e.text)), 'control-edits');
   const controlEdits = stakeholderEdits.edits as ControlEdit[];
   const invited = useInvited();
   const editing = send ? { edits: controlEdits, queue: (e: ControlEdit) => stakeholderEdits.add(e) } : undefined;
-  const criticalCount = [...areas.modules, ...areas.surfaces, ...areas.surfaces.flatMap((s) => s.features)].filter((r) => r.critical).length;
+  const criticalCount = rows.filter((r) => r.critical).length;
 
   const people: KeyValueItem[] = [
     { term: 'Developer', value: <PersonValue person={control.developer} missing="No developer recorded" /> },

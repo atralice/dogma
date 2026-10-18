@@ -138,13 +138,9 @@ describe('buildControlView', () => {
     assert.deepStrictEqual(view.developer, { name: 'Toni', role: 'Developer' });
     assert.deepStrictEqual(view.stakeholder, { name: 'Agos', role: 'Head of Payments' });
 
-    assert.deepStrictEqual(view.critical[0], {
-      subject: 'surface:pay',
-      title: 'Payments',
-      decides: 'Agos (stakeholder)',
-      attribution: 'by Agos on 2026-10-05, recorded by Toni',
-    });
-    assert.strictEqual(view.critical[1].decides, 'nobody: off limits to agents');
+    const pay = view.areas.surfaces.find(s => s.subject === 'surface:pay')!;
+    assert.deepStrictEqual([pay.title, pay.critical, pay.controller, pay.hers], ['Payments', true, 'Agos', true]);
+    assert.strictEqual(pay.marked, 'Marked critical by Agos on 2026-10-05, recorded by Toni');
 
     assert.strictEqual(view.alwaysAsk.filter(a => a.isDefault).length, 3);
     const own = view.alwaysAsk.find(a => a.id === 'emails')!;
@@ -163,7 +159,7 @@ describe('buildControlView', () => {
     const view = buildControlView(makeMap());
     assert.strictEqual(view.developer, undefined);
     assert.strictEqual(view.stakeholder, undefined);
-    assert.deepStrictEqual(view.critical, []);
+    assert.ok([...view.areas.modules, ...view.areas.surfaces].every(r => !r.critical));
     assert.ok(view.toolGroups.every(g => g.tools.length === 0));
     assert.ok(view.alwaysAsk.every(a => a.isDefault));
   });

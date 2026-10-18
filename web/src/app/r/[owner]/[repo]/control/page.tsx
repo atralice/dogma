@@ -3,7 +3,6 @@ import { mapStatus } from '@/lib/map-status';
 import { buildControlView } from '@/lib/glance';
 import { requireUser } from '@/lib/auth';
 import { signedInPerson } from '@/lib/signed-in-person';
-import { buildControlAreas } from '@/lib/control-areas';
 import { sendControlChanges } from '@/lib/control-actions';
 import { loadControlRequests } from '@/lib/control-requests-service';
 import { withTimeout } from '@/lib/with-timeout';
@@ -44,7 +43,7 @@ export default async function ControlPage({ params }: { params: Promise<{ owner:
   return (
     <div>
       <RepoHeader owner={owner} repo={repo} config={map.config} branch={branchView} />
-      <ControlView owner={owner} repo={repo} control={buildControlView(map)} actor={actor} today={new Date().toISOString().slice(0, 10)} names={names} importNames={importActionsNames} invite={person && person.id === map.control.developer ? inviteStakeholder : undefined} areas={buildControlAreas(map)} send={isStakeholder ? sendControlChanges : undefined} pending={pending} />
+      <ControlView owner={owner} repo={repo} control={buildControlView(map)} actor={actor} today={new Date().toISOString().slice(0, 10)} names={names} importNames={importActionsNames} invite={person && person.id === map.control.developer ? inviteStakeholder : undefined} send={isStakeholder ? sendControlChanges : undefined} pending={pending} />
     </div>
   );
 }

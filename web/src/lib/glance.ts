@@ -1,5 +1,6 @@
 import type { AppMap, Decision, Feature, OptionCard, Person, Requirement, Surface, Module } from '@appmap/core';
 import { featureGroupings, type FeatureGroupings } from './flows';
+import { buildControlAreas, type ControlAreas } from './control-areas';
 import { alwaysAsk, featureScopes, flowFeatures, flowsOf, scopeFeatures, subjectTitle, answerLabel, followUpLabel, answerOptions, assigneeFor, attribution, controlFor, controlLine, decisionChain, decisionState, deciderLabel, compareDecisionIds, requirementGroups, checkPrompt, setupPrompt, checkAllPrompt, labelsFor, person, personName, reduceMapDecisions } from '@appmap/core';
 
 // View models for the repo pages. The map is a code index: parts are present unless `deprecated`,
@@ -83,14 +84,8 @@ const levelRank = (level: DecisionLevel) => DECISION_LEVELS.findIndex(l => l.lev
 export interface ControlView {
   developer?: { name: string; role?: string };
   stakeholder?: { name: string; role?: string };
-  critical: Array<{
-    subject: string;
-    title: string;
-    /** "Agos (stakeholder)", "nobody: off limits to agents". */
-    decides: string;
-    /** "by Agos on 2026-10-05, recorded by …". */
-    attribution: string;
-  }>;
+  /** Who decides each part and module: every surface with its features, and every module. */
+  areas: ControlAreas;
   alwaysAsk: Array<{ id: string; text: string; isDefault: boolean; attribution?: string }>;
   /** The tool catalog, grouped by kind. Names only: env var names, never values. */
   toolGroups: Array<{ kind: string; label: string; tools: ToolRow[] }>;
@@ -317,12 +312,7 @@ export function buildControlView(map: AppMap): ControlView {
   return {
     developer: personView(map, control.developer),
     stakeholder: personView(map, control.stakeholder),
-    critical: (control.critical ?? []).map(m => ({
-      subject: m.subject,
-      title: subjectTitle(map, m.subject),
-      decides: deciderLabel(map, m.decides),
-      attribution: attribution(map, m),
-    })),
+    areas: buildControlAreas(map),
     alwaysAsk: alwaysAsk(map).map(a => ({
       id: a.id,
       text: a.text,

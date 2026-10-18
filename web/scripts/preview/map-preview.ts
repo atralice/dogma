@@ -27,7 +27,6 @@ import { repoId } from '@/lib/db/db';
 import { buildBranchInbox, type BranchDecisions } from '@/lib/branch-inbox';
 import { buildWaitingStrip, type OpenPullState, type WaitingStripView } from '@/lib/waiting';
 import { buildNeedsYou, buildWhatChanged, changeTextQuery, parseChangeTexts, type ChangeText } from '@/lib/dashboard';
-import { buildControlAreas } from '@/lib/control-areas';
 import { changesSince } from '@/lib/db/sync';
 import { importedNames } from '@/lib/db/secret-names';
 import { namesDrift } from '@/lib/env-drift';
@@ -220,7 +219,6 @@ async function main() {
     onboardPrompt: ONBOARD_PROMPT,
     decisions: decisionsView,
     control: buildControlView(map),
-    areas: buildControlAreas(map),
     flows,
     features,
     changes: db ? changes : null,
