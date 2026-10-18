@@ -102,6 +102,6 @@ export function invitedAccess(a: { appMode: boolean; sameRepo: boolean; active: 
   if (a.action && !a.actionAllowed) return { kind: 'not-found' };
   const home = `/r/${a.owner}/${a.repo}`;
   const rest = a.path.startsWith(home) ? a.path.slice(home.length).replace(/[?#].*$/, '') : null;
-  const page = rest === null ? null : (rest.match(/^\/[^/]*/)?.[0] ?? '');
+  const page = rest === null || (rest !== '' && !rest.startsWith('/')) ? null : (rest.match(/^\/[^/]*/)?.[0] ?? '');
   return page !== null && INVITED_PAGES.includes(page) ? { kind: 'open' } : { kind: 'redirect', to: home };
 }

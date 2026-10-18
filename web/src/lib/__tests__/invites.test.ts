@@ -62,7 +62,7 @@ test('invites - an invited person opens only the invited repo, the same window w
   for (const path of ['/r/atralice/appmap', '/r/atralice/appmap?node=map', '/r/atralice/appmap/map', '/r/atralice/appmap/f/sign-in', '/r/atralice/appmap/fl/onboarding', '/r/atralice/appmap/decisions', '/r/atralice/appmap/decisions/abc', '/r/atralice/appmap/control', '/r/atralice/appmap/picture/docs/x.png']) {
     assert.deepEqual(invitedAccess({ ...ok, path }), { kind: 'open' }, path);
   }
-  for (const path of ['/r/atralice/appmap/tickets', '/r/atralice/appmap/measure', '/r/atralice/appmap/controlx', '/r/atralice/appmap/overseer', '/r/atralice/other']) {
+  for (const path of ['/r/atralice/appmap/tickets', '/r/atralice/appmap/measure', '/r/atralice/appmap/controlx', '/r/atralice/appmap/overseer', '/r/atralice/other', '/r/atralice/appmapx']) {
     assert.deepEqual(invitedAccess({ ...ok, path }), { kind: 'redirect', to: '/r/atralice/appmap' }, path);
   }
   assert.deepEqual(invitedAccess({ ...ok, sameRepo: false }), { kind: 'not-found' });
