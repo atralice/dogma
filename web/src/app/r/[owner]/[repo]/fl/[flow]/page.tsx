@@ -1,6 +1,5 @@
 import { notFound } from 'next/navigation';
 import { loadRepoView } from '@/lib/repo-view';
-import { requireUser } from '@/lib/auth';
 import { mapStatus } from '@/lib/map-status';
 import { buildFlowView } from '@/lib/flows';
 import { RepoHeader } from '../../RepoHeader';
@@ -9,7 +8,7 @@ import { FlowView } from '../../GroupView';
 
 export default async function Page({ params }: { params: Promise<{ owner: string; repo: string; flow: string }> }) {
   const { owner, repo, flow: id } = await params;
-  const [{ map, branchView }, { token: user }] = await Promise.all([loadRepoView(owner, repo), requireUser()]);
+  const { map, branchView } = await loadRepoView(owner, repo);
 
   const status = mapStatus(map);
   if (status.kind !== 'ok') {
@@ -21,7 +20,7 @@ export default async function Page({ params }: { params: Promise<{ owner: string
 
   return (
     <div>
-      <RepoHeader owner={owner} repo={repo} config={map.config} branch={branchView} invited={!!user?.invited} />
+      <RepoHeader owner={owner} repo={repo} config={map.config} branch={branchView} />
       <FlowView owner={owner} repo={repo} flow={view} appName={map.config.name} />
     </div>
   );

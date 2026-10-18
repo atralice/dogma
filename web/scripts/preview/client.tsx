@@ -95,10 +95,9 @@ const body =
   : page === '/control' ? <ControlView {...props} control={data.control} actor={data.actor} today={today} names={data.names ?? undefined} areas={data.areas} send={query.get('as') === 'stakeholder' ? sendControl : undefined} pending={null} />
   // The home (and the old /map address): what needs you, then the map.
   : (
-    <>
-      <HomeView {...props} waiting={Promise.resolve(data.waiting)} dashboard={Promise.resolve(data.dashboard)} answer={answerOnBranch} />
+    <HomeView {...props} waiting={Promise.resolve(data.waiting)} dashboard={Promise.resolve(data.dashboard)} answer={answerOnBranch}>
       {data.appMap ? <AppMapView {...props} view={data.appMap} pictureBase="/pictures/" initialSelected={query.get('node') ?? undefined} initialView={query.get('view') ?? undefined} /> : <NoAppMap {...props} onboardPrompt={data.onboardPrompt} />}
-    </>
+    </HomeView>
   );
 
 // The theme toggle keeps its cookie here too, as in the app.

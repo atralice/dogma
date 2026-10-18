@@ -4,7 +4,7 @@ import { AppMap, type AppMapView as View } from '@appmap/ui';
 import { pictureUrl } from '@/lib/picture';
 
 // The Map page draws the repo's app map with the design system's AppMap; the local preview draws its example maps with
-// this same file. The page owns what only a page has: its height under the header, the address, the shortcuts and the links.
+// this same file. The page owns what only a page has: the address, the shortcuts and the links.
 
 interface Props {
   owner: string;
@@ -23,12 +23,13 @@ interface Props {
 
 export default function AppMapView({ owner, repo, view, initialSelected, initialView, branch, pictureBase }: Props) {
   const base = `/r/${owner}/${repo}`;
+  // The home's <main> holds it, and gives it the space under the lists.
   return (
-    <main>
+    <div style={{ height: '100%' }}>
       <h1 style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0 0 0 0)', margin: 0 }}>Map</h1>
       <AppMap
         view={view}
-        height="calc(100vh - 104px)"
+        height="100%"
         label={`App map of ${owner}/${repo}`}
         initialSelected={initialSelected}
         initialView={initialView}
@@ -36,6 +37,6 @@ export default function AppMapView({ owner, repo, view, initialSelected, initial
         shortcuts
         hrefs={{ feature: (id) => `${base}/f/${id}`, picture: (path) => (pictureBase !== undefined ? `${pictureBase}${path}` : pictureUrl(owner, repo, branch, path)) }}
       />
-    </main>
+    </div>
   );
 }

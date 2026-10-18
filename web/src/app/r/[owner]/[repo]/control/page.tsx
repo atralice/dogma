@@ -34,13 +34,17 @@ export default async function ControlPage({ params }: { params: Promise<{ owner:
     ? { personId: person.id, name: person.name, login: token?.login }
     : { name: session.user?.name ?? token?.login ?? 'Someone', login: token?.login };
   const isStakeholder = !!person && person.id === map.control.stakeholder;
-  // Her own requests that wait for the developer's agent (#95). The developer sees them in Needs you instead.
-  const pending = isStakeholder ? await withTimeout(loadControlRequests(owner, repo), 8000, null) : null;
+  // Her own requests that wait for the developer's agent (#95). The developer sees them in Needs you instead. Read
+  // together with the imported names: neither waits for the other.
+  const [pending, names] = await Promise.all([
+    isStakeholder ? withTimeout(loadControlRequests(owner, repo), 8000, null) : null,
+    loadNames(owner, repo, map.requirements ?? []),
+  ]);
 
   return (
     <div>
-      <RepoHeader owner={owner} repo={repo} config={map.config} branch={branchView} invited={!!token?.invited} />
-      <ControlView owner={owner} repo={repo} control={buildControlView(map)} actor={actor} today={new Date().toISOString().slice(0, 10)} names={await loadNames(owner, repo, map.requirements ?? [])} importNames={token?.invited ? undefined : importActionsNames} invite={person && person.id === map.control.developer ? inviteStakeholder : undefined} areas={buildControlAreas(map)} send={isStakeholder ? sendControlChanges : undefined} pending={pending} />
+      <RepoHeader owner={owner} repo={repo} config={map.config} branch={branchView} />
+      <ControlView owner={owner} repo={repo} control={buildControlView(map)} actor={actor} today={new Date().toISOString().slice(0, 10)} names={names} importNames={token?.invited ? undefined : importActionsNames} invite={person && person.id === map.control.developer ? inviteStakeholder : undefined} areas={buildControlAreas(map)} send={isStakeholder ? sendControlChanges : undefined} pending={pending} />
     </div>
   );
 }

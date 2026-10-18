@@ -32,7 +32,7 @@ export default async function DecisionsPage({ params }: { params: Promise<{ owne
 
   return (
     <div>
-      <RepoHeader owner={owner} repo={repo} config={map.config} branch={branchView} invited={!!token?.invited} />
+      <RepoHeader owner={owner} repo={repo} config={map.config} branch={branchView} />
       <DecisionsView owner={owner} repo={repo} decisions={decisions} actor={actor} today={new Date().toISOString().slice(0, 10)} inbox={inbox} answerOnBranch={answerOnBranch} />
     </div>
   );

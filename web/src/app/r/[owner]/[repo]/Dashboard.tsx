@@ -75,7 +75,7 @@ function NeedsYou({ owner, repo, view, answer, plain }: { owner: string; repo: s
           {view.main.length > 0 && (
             <section aria-label="Open decisions">
               <Text variant="label" as="p" style={{ marginBottom: '6px' }}>
-                Decide{!plain && <> · <Link href={`/r/${owner}/${repo}/decisions`} style={link}>Decisions page</Link></>}
+                Decide · <Link href={`/r/${owner}/${repo}/decisions`} style={link}>Decisions page</Link>
               </Text>
               {view.main.map((d) => <DecisionItem key={d.uid} d={d} mine defaultOpen />)}
             </section>

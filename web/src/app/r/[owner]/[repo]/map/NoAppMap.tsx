@@ -7,7 +7,7 @@ import { Callout, CopyButton, InlineCode, Panel, PanelBody, PanelHeader, Text } 
 export function NoAppMap({ owner, repo, onboardPrompt }: { owner: string; repo: string; onboardPrompt: string }) {
   const prompt = `This repo has an AppMap in .map/ but no app map yet (.map/nodes/). ${onboardPrompt} The rest of the map is already there: do only the part "The app map" in Step 1 of the skill. Draft the nodes and the sources from the code, rewrite the flows with nodes, run \`map validate\`, and report what you checked and what you guessed. Do not commit.`;
   return (
-    <main style={{ maxWidth: '900px', margin: '0 auto', padding: '32px 24px' }}>
+    <section style={{ maxWidth: '900px', margin: '0 auto', padding: '32px 24px' }}>
       <Panel>
         <PanelHeader title="No app map yet" />
         <PanelBody>
@@ -20,6 +20,6 @@ export function NoAppMap({ owner, repo, onboardPrompt }: { owner: string; repo: 
           <CopyButton text={prompt} label="Copy prompt" size="sm" />
         </PanelBody>
       </Panel>
-    </main>
+    </section>
   );
 }

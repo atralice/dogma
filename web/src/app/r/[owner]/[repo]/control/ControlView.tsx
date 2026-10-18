@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, type ReactNode } from 'react';
+import Link from 'next/link';
 import { ImportedNames, type ImportAction, type ImportedNamesView } from './ImportedNames';
 import { PromptActions } from '../PromptActions';
 import {
@@ -64,11 +65,18 @@ function Controller({ row, editing }: { row: AreaRow; editing?: Editing }) {
   );
 }
 
-function AreaList({ label, rows, editing }: { label: string; rows: AreaRow[]; editing?: Editing }) {
+/** Only a feature has a page: surfaces and modules are plain names (no code views for people, D-46). The title is the
+ * link, so the buttons of the row stay outside it. */
+function AreaList({ label, rows, editing, basePath }: { label: string; rows: AreaRow[]; editing?: Editing; basePath: string }) {
   return (
     <List aria-label={label}>
       {rows.map((r) => (
-        <ListItem key={r.subject} title={r.title} sub={r.marked} meta={<Controller row={r} editing={editing} />} />
+        <ListItem
+          key={r.subject}
+          title={r.subject.startsWith('feature:') ? <Link href={`${basePath}/f/${r.subject.slice('feature:'.length)}`} style={{ color: 'inherit' }}>{r.title}</Link> : r.title}
+          sub={r.marked}
+          meta={<Controller row={r} editing={editing} />}
+        />
       ))}
     </List>
   );
@@ -154,12 +162,12 @@ export default function ControlView({ owner, repo, control, actor, today, names,
                     <Text variant="label" as="h3">{s.title}</Text>
                     <Controller row={s} editing={editing} />
                   </div>
-                  <AreaList label={`Parts of ${s.title}`} rows={s.features} editing={editing} />
+                  <AreaList label={`Parts of ${s.title}`} rows={s.features} editing={editing} basePath={`/r/${owner}/${repo}`} />
                 </section>
               ))}
               <section aria-label="Modules">
                 <Text variant="label" as="h3" style={{ marginBottom: '6px' }}>Modules</Text>
-                <AreaList label="Modules" rows={areas.modules} editing={editing} />
+                <AreaList label="Modules" rows={areas.modules} editing={editing} basePath={`/r/${owner}/${repo}`} />
               </section>
             </div>
           </PanelBody>

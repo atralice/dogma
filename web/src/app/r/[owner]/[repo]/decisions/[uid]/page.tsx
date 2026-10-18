@@ -1,5 +1,4 @@
 import { loadRepoView } from '@/lib/repo-view';
-import { requireUser } from '@/lib/auth';
 import { mapStatus } from '@/lib/map-status';
 import { buildDecisionsView } from '@/lib/glance';
 import { branchSha } from '@/lib/branches';
@@ -16,7 +15,7 @@ import { DecisionPageView, findDecision } from './DecisionPageView';
  */
 export default async function DecisionPage({ params }: { params: Promise<{ owner: string; repo: string; uid: string }> }) {
   const { owner, repo, uid } = await params;
-  const [{ map, branchView, token }, { token: user }] = await Promise.all([loadRepoView(owner, repo), requireUser()]);
+  const { map, branchView, token } = await loadRepoView(owner, repo);
   const status = mapStatus(map);
   if (status.kind !== 'ok') return <MapStatusScreen owner={owner} repo={repo} status={status} config={map.config} branch={branchView} />;
 
@@ -38,7 +37,7 @@ export default async function DecisionPage({ params }: { params: Promise<{ owner
 
   return (
     <div>
-      <RepoHeader owner={owner} repo={repo} config={map.config} branch={branchView} invited={!!user?.invited} />
+      <RepoHeader owner={owner} repo={repo} config={map.config} branch={branchView} />
       <DecisionPageView owner={owner} repo={repo} uid={uid} found={found} shown={current} from={from} also={current !== defaultBranch ? defaultBranch : undefined} />
     </div>
   );

@@ -1,6 +1,6 @@
 'use client';
 
-import { Suspense } from 'react';
+import { Suspense, type ReactNode } from 'react';
 import { Text } from '@appmap/ui';
 import type { WaitingStripView } from '@/lib/waiting';
 import type { DashboardView } from '@/lib/dashboard-service';
@@ -19,12 +19,18 @@ interface Props {
   answer?: AnswerAction;
   /** The stakeholder's lists: no GitHub links and no branch names. */
   plain?: boolean;
+  /** The map, under the lists. */
+  children: ReactNode;
 }
 
-/** What needs you, above the map on the home. */
-export function HomeView({ owner, repo, waiting, dashboard, answer, plain }: Props) {
+/**
+ * The home: what needs you, then the map. One screen under the header: the lists take at most 40% of it and scroll on
+ * their own, and the map fills the rest, so the page never scrolls and the wheel always zooms the map.
+ */
+export function HomeView({ owner, repo, waiting, dashboard, answer, plain, children }: Props) {
   return (
-    <section aria-label="What needs you" style={{ maxWidth: '1200px', margin: '0 auto', padding: '24px 24px 0' }}>
+    <main style={{ display: 'flex', flexDirection: 'column', height: 'calc(100vh - 104px)' }}>
+      <section aria-label="What needs you" style={{ flex: '0 1 auto', maxHeight: '40%', overflowY: 'auto', width: '100%', maxWidth: '1200px', margin: '0 auto', padding: '24px 24px 0', boxSizing: 'border-box' }}>
       {/* The strip links pull requests on GitHub: the developer's work. */}
       {!plain && (
         <Suspense fallback={null}>
@@ -34,6 +40,8 @@ export function HomeView({ owner, repo, waiting, dashboard, answer, plain }: Pro
       <Suspense fallback={<Text as="p" variant="small" tone="faint" style={{ marginBottom: '24px' }}>Loading what needs you…</Text>}>
         <Dashboard owner={owner} repo={repo} dashboard={dashboard} answer={answer} plain={plain} />
       </Suspense>
-    </section>
+      </section>
+      <div style={{ flex: '1 1 0', minHeight: 0 }}>{children}</div>
+    </main>
   );
 }

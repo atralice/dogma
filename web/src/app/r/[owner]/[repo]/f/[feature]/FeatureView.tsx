@@ -7,6 +7,7 @@ import { DecisionItem } from '../../DecisionItem';
 import { flowSteps, Tags } from '../../GroupView';
 import { FeatureActions } from './FeatureActions';
 import { FeatureChanges } from './FeatureChanges';
+import { usePlain } from '../../RepoLinks';
 import type { FeatureChanges as Changes } from '@/lib/db/feature-changes';
 import type { EditActor as Requester } from '@/lib/map-edits';
 
@@ -24,6 +25,8 @@ interface Props {
 
 export default function FeatureView({ owner, repo, feature, appName, actor = null, today, changes }: Props) {
   const basePath = `/r/${owner}/${repo}`;
+  // An invited person sees no code, no GitHub links and no prompts for an agent they do not have (D-172-1).
+  const plain = usePlain();
   const repoLabel = appName || `${owner}/${repo}`;
 
   const items: KeyValueItem[] = [
@@ -31,12 +34,12 @@ export default function FeatureView({ owner, repo, feature, appName, actor = nul
     { term: 'Surface', value: <Text>{feature.surfaceTitle}</Text> },
     { term: 'Description', value: feature.what || 'No description yet' },
     { term: 'Reach', value: feature.reach || <Text tone="muted">No reach recorded</Text> },
-    {
+    ...(plain ? [] : [{
       term: 'Entry',
       value: feature.entry.length > 0
         ? feature.entry.map((path) => <InlineCode key={path}>{path}</InlineCode>)
         : <Text tone="muted">No entry recorded</Text>,
-    },
+    }]),
     {
       term: 'Control',
       value: (
@@ -67,7 +70,7 @@ export default function FeatureView({ owner, repo, feature, appName, actor = nul
         </Text>
       </div>
 
-      <FeatureActions feature={feature} repo={`${owner}/${repo}`} name={appName} actor={actor} today={today} />
+      {!plain && <FeatureActions feature={feature} repo={`${owner}/${repo}`} name={appName} actor={actor} today={today} />}
 
       {/* Details */}
       <Panel style={{ marginBottom: '24px' }}>
@@ -77,10 +80,10 @@ export default function FeatureView({ owner, repo, feature, appName, actor = nul
         </PanelBody>
       </Panel>
 
-      {changes !== undefined && <FeatureChanges owner={owner} repo={repo} changes={changes} />}
+      {changes !== undefined && !plain && <FeatureChanges owner={owner} repo={repo} changes={changes} />}
 
       {/* Modules */}
-      {feature.modules.length > 0 && (
+      {feature.modules.length > 0 && !plain && (
         <Panel style={{ marginBottom: '24px' }}>
           <PanelHeader title="Modules" meta={feature.modules.length} />
           <PanelBody>

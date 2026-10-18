@@ -7,10 +7,12 @@ import type { AppMapConfig } from '@appmap/core';
 import type { BranchView } from '@/lib/branch-view';
 import { BranchBar, BranchPicker } from './BranchBar';
 import { ThemeToggle } from '@/app/ThemeToggle';
+import { usePlain } from './RepoLinks';
 
-/** `invited`: a person with no GitHub account (#93) sees the Map, Decisions and Control (D-172-1), with no branch picker. */
-export function RepoHeader({ owner, repo, config, branch, invited }: { owner: string; repo: string; config?: AppMapConfig; branch?: BranchView; invited?: boolean }) {
+export function RepoHeader({ owner, repo, config, branch }: { owner: string; repo: string; config?: AppMapConfig; branch?: BranchView }) {
   const pathname = usePathname();
+  // A person with no GitHub account (#93) sees the Map, Decisions and Control (D-172-1), with no branch picker.
+  const invited = usePlain();
   const basePath = `/r/${owner}/${repo}`;
   
   const allTabs = [

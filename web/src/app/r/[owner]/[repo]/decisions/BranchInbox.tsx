@@ -4,6 +4,7 @@ import { Panel, PanelBody, PanelHeader, Tag, Text } from '@appmap/ui';
 import type { BranchDecisions } from '@/lib/branch-inbox';
 import { DecisionItem } from '../DecisionItem';
 import { BranchAnswerForm, PostedLine, SendToAgent, type AnswerAction } from '../BranchAnswer';
+import { GitHubLink, usePlain } from '../RepoLinks';
 
 const link = { color: 'inherit' } as const;
 
@@ -12,6 +13,8 @@ const link = { color: 'inherit' } as const;
  * request, so nobody opens a branch to find them. `null`: the open pull requests could not be read.
  */
 export function BranchInbox({ owner, repo, inbox, personId, answer }: { owner: string; repo: string; inbox: BranchDecisions[] | null; personId?: string; answer?: AnswerAction }) {
+  // An invited person sees no branch names and no prompts for an agent (D-172-1).
+  const plain = usePlain();
   const count = inbox?.reduce((n, g) => n + g.decisions.length, 0) ?? 0;
   return (
     <Panel>
@@ -26,11 +29,13 @@ export function BranchInbox({ owner, repo, inbox, personId, answer }: { owner: s
             {inbox.map((g) => (
               <section key={g.pr} aria-label={`Pull request #${g.pr}`}>
                 <div style={{ display: 'flex', gap: '8px', alignItems: 'baseline', flexWrap: 'wrap' }}>
-                  <a href={g.url} target="_blank" rel="noreferrer" style={link}><Text variant="data">#{g.pr}</Text></a>
+                  <GitHubLink href={g.url} style={link}><Text variant="data">#{g.pr}</Text></GitHubLink>
                   {g.title && <Text style={{ fontWeight: 600 }}>{g.title}</Text>}
-                  <a href={`/r/${owner}/${repo}/decisions?branch=${encodeURIComponent(g.branch)}`} style={{ ...link, textDecoration: 'none' }} title="Open the map of this branch">
-                    <Tag>{g.branch}</Tag>
-                  </a>
+                  {!plain && (
+                    <a href={`/r/${owner}/${repo}/decisions?branch=${encodeURIComponent(g.branch)}`} style={{ ...link, textDecoration: 'none' }} title="Open the map of this branch">
+                      <Tag>{g.branch}</Tag>
+                    </a>
+                  )}
                 </div>
                 {g.decisions.map((d) => {
                   const mine = !!personId && d.assignee?.id === personId;
@@ -44,7 +49,7 @@ export function BranchInbox({ owner, repo, inbox, personId, answer }: { owner: s
                     </div>
                   );
                 })}
-                {g.afterReview && (
+                {g.afterReview && !plain && (
                   <div style={{ paddingLeft: '52px', marginTop: '8px' }}>
                     <Text variant="small" tone="muted" as="p" style={{ marginBottom: '6px' }}>Answers wait for the agent. Send the after-review prompt to your agent: it writes them into the decision files on the branch.</Text>
                     <SendToAgent repo={`${owner}/${repo}`} prompt={g.afterReview} />

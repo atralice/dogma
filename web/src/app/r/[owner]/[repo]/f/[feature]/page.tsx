@@ -37,7 +37,7 @@ export default async function FeaturePage({
 
   return (
     <div>
-      <RepoHeader owner={owner} repo={repo} config={map.config} branch={branchView} invited={!!token?.invited} />
+      <RepoHeader owner={owner} repo={repo} config={map.config} branch={branchView} />
       <FeatureView owner={owner} repo={repo} feature={featureView} appName={map.config.name} actor={actor} today={new Date().toISOString().slice(0, 10)} changes={changes} />
     </div>
   );

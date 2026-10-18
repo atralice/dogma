@@ -4,7 +4,7 @@ import { join, resolve } from 'path';
 import { existsSync, readFileSync, readdirSync } from 'fs';
 import { loadMap, type VirtualFS } from '@appmap/core';
 import { arcPoints, CARD_H, flowLayout, LABEL_H, type Box } from '@appmap/ui/app-map';
-import { buildAppMapView } from '../app-map';
+import { buildAppMapView, plainAppMapView } from '../app-map';
 
 // The app map page: positions from the main doors, one shape whatever the selection, and flows as lines.
 // It runs on AppMap's own map, the real one, so a change to the map that breaks the layout shows here.
@@ -161,4 +161,14 @@ test('app map view - the layout entry of the design system is not a client modul
     assert.doesNotMatch(shared.slice(0, 40), /use client/, `${chunk[1]} is shared with the components`);
     assert.doesNotMatch(shared, /from "react/, `${chunk[1]} imports React`);
   }
+});
+
+test('app map view - the map for an invited person has no code: no files, modules or technical layer (D-172-1)', async () => {
+  const view = buildAppMapView(await realMap());
+  const plain = plainAppMapView(view);
+  assert.ok(Object.values(view.details).some((d) => d.entry.length > 0), 'the full map has files');
+  assert.ok(Object.values(plain.details).every((d) => d.entry.length === 0 && d.modules.length === 0));
+  assert.deepEqual(plain.tech, {});
+  assert.deepEqual(plain.nodes, view.nodes, 'the places stay where they are');
+  assert.equal(plain.details.map.feature?.id, view.details.map.feature?.id, 'and keep their feature');
 });
