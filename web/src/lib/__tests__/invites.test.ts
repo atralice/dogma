@@ -7,6 +7,7 @@ import { migrate } from '../db/migrations';
 import { dropAll, dropRepos } from '../db/rebuild';
 import { createInvite, invitedAccess, isInvitedPersonActive, isInvitedRepo, redeemInvite } from '../invites';
 import { signedInPerson, visitorKey } from '../signed-in-person';
+import { isInvitedPage } from '../invited-pages';
 
 const REPO = 'atralice/appmap';
 const NOW = new Date('2026-10-07T10:00:00Z');
@@ -86,4 +87,13 @@ test('invites - the signed-in person of an invited session is the map person, by
   assert.equal(signedInPerson(map, { invited: { personId: 'nobody', repo: REPO } }), undefined);
   assert.equal(visitorKey(invited), 'person:agos');
   assert.equal(visitorKey({ login: 'atralice' }), 'atralice');
+});
+
+test('invites - the header shows an invited person exactly the tabs that the access rule opens (D-172-1)', () => {
+  // The tabs of RepoHeader, after /r/<owner>/<repo>.
+  const tabs = { Map: '', Decisions: '/decisions', Tickets: '/tickets', Control: '/control', Measure: '/measure' };
+  assert.deepEqual(Object.entries(tabs).filter(([, rest]) => isInvitedPage(rest)).map(([name]) => name), ['Map', 'Decisions', 'Control']);
+  // What the home links to: flow and feature pages, a decision, a screenshot of a place, and the old /map address.
+  for (const rest of ['/fl/onboarding', '/f/sign-in', '/decisions/abc?branch=x', '/picture/docs/x.png', '/map?node=map']) assert.ok(isInvitedPage(rest), rest);
+  assert.ok(!isInvitedPage('x'), 'a longer repo name is another repo');
 });

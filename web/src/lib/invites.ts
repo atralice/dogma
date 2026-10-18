@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from 'crypto';
 import type { Db } from './db/db';
 import { repoId } from './db/db';
+import { isInvitedPage } from './invited-pages';
 
 // Sign-in for people with no GitHub account (spec 7 open question 2, #93). The developer invites a person of the map by
 // name. AppMap makes a one-time link; the person opens it and is signed in. The database keeps the login identity (the
@@ -87,9 +88,6 @@ export type InvitedAccess =
   /** A page that an invited person does not open: the home of the repo instead. */
   | { kind: 'redirect'; to: string };
 
-/** The pages of a repo that an invited person opens, after `/r/<owner>/<repo>`: the same window, fewer areas (D-172-1). */
-const INVITED_PAGES = ['', '/map', '/f', '/fl', '/decisions', '/control', '/picture'];
-
 /**
  * What an invited person gets when they open `path` in `owner/repo`. `action`: the request runs a server action. The path
  * of an action is only where it was posted, not what it does, so an invited person runs only the actions that allow it
@@ -101,7 +99,5 @@ export function invitedAccess(a: { appMode: boolean; sameRepo: boolean; active: 
   if (!a.active) return { kind: 'signed-out' };
   if (a.action && !a.actionAllowed) return { kind: 'not-found' };
   const home = `/r/${a.owner}/${a.repo}`;
-  const rest = a.path.startsWith(home) ? a.path.slice(home.length).replace(/[?#].*$/, '') : null;
-  const page = rest === null || (rest !== '' && !rest.startsWith('/')) ? null : (rest.match(/^\/[^/]*/)?.[0] ?? '');
-  return page !== null && INVITED_PAGES.includes(page) ? { kind: 'open' } : { kind: 'redirect', to: home };
+  return a.path.startsWith(home) && isInvitedPage(a.path.slice(home.length)) ? { kind: 'open' } : { kind: 'redirect', to: home };
 }

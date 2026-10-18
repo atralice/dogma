@@ -8,6 +8,7 @@ import type { BranchView } from '@/lib/branch-view';
 import { BranchBar, BranchPicker } from './BranchBar';
 import { ThemeToggle } from '@/app/ThemeToggle';
 import { useInvited } from './RepoLinks';
+import { isInvitedPage } from '@/lib/invited-pages';
 
 export function RepoHeader({ owner, repo, config, branch }: { owner: string; repo: string; config?: AppMapConfig; branch?: BranchView }) {
   const pathname = usePathname();
@@ -22,7 +23,7 @@ export function RepoHeader({ owner, repo, config, branch }: { owner: string; rep
     { id: 'control', label: 'Control', href: `${basePath}/control` },
     { id: 'measure', label: 'Measure', href: `${basePath}/measure` },
   ];
-  const tabs = invited ? allTabs.filter((t) => ['map', 'decisions', 'control'].includes(t.id)) : allTabs;
+  const tabs = invited ? allTabs.filter((t) => isInvitedPage(t.href.slice(basePath.length))) : allTabs;
   const current =
     pathname === basePath || pathname.startsWith(`${basePath}/fl/`) || pathname.startsWith(`${basePath}/f/`) ? 'map'
     : tabs.find((t) => t.id !== 'map' && pathname.startsWith(t.href))?.id;
