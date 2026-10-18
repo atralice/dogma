@@ -1,4 +1,4 @@
 id: plugin
 title: Agent plugin
-paths: ['.claude-plugin/**', 'hooks/**']
+paths: ['.claude-plugin/**', 'hooks/**', 'evals/**']
 deps: [cli, skills]
