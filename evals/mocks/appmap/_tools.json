@@ -1,0 +1,149 @@
+{
+  "tools": [
+    {
+      "name": "get_pack",
+      "description": "The compact pack of one part, module or flow (code pointers, control, always-ask, tools, proof, decisions). With no target: every part and module, one line each.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "target": {
+            "type": "string",
+            "description": "feature:<id>, surface:<id>, module:<id>, flow:<id>, or a bare id. Leave out for the index."
+          }
+        }
+      }
+    },
+    {
+      "name": "list_decisions",
+      "description": "The decisions that wait for an answer (open questions and proposals), each as a decision card with the tradeoffs of each option.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "for": {
+            "type": "string",
+            "description": "Only those that this person id answers."
+          }
+        }
+      }
+    },
+    {
+      "name": "propose_decision",
+      "description": "Record a call that a person owns as a proposal: a new .map/decisions/<uid>.yaml with proposed and no answer. Only a person answers. Give every option, also the ones you did not choose, and a decision card for each.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "title",
+          "question",
+          "type",
+          "scope",
+          "by",
+          "value",
+          "why"
+        ],
+        "properties": {
+          "title": {
+            "type": "string",
+            "description": "A short name."
+          },
+          "question": {
+            "type": "string",
+            "description": "The question, complete enough to answer on its own."
+          },
+          "type": {
+            "type": "string",
+            "enum": [
+              "choice",
+              "noul",
+              "score"
+            ]
+          },
+          "criteria": {
+            "description": "choice: { \"<option id>\": \"<description>\" }. score: levels, lowest first."
+          },
+          "scope": {
+            "type": "string",
+            "description": "global, or feature:<id>, surface:<id>, module:<id>, flow:<id>, role:<id>."
+          },
+          "by": {
+            "type": "string",
+            "description": "Your agent id from people in .map/appmap.yaml."
+          },
+          "value": {
+            "description": "The option you recommend."
+          },
+          "why": {
+            "type": "string",
+            "description": "Why you recommend it."
+          },
+          "options": {
+            "type": "object",
+            "description": "<option id>: { gain, cost, when, example, reverse: { cost: easy | some-work | hard, why } }"
+          },
+          "ticket": {
+            "type": "string",
+            "description": "The ticket that raised it: 43, or ENG-123. The id is then D-<ticket>-<n>."
+          },
+          "raised_in": {
+            "type": "string",
+            "description": "The URL of that ticket."
+          },
+          "supersedes": {
+            "type": "string",
+            "description": "The uid of an answered decision that the change goes against."
+          }
+        }
+      }
+    },
+    {
+      "name": "check_files",
+      "description": "Before a change: GO, ASK (continue, and record each call that a person owns as a proposal) or REFUSE (do not change the files), for each file.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "files"
+        ],
+        "properties": {
+          "files": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Paths, relative to the repo or to the working directory."
+          }
+        }
+      }
+    },
+    {
+      "name": "get_control",
+      "description": "Who decides a path, part or module, and whether it is critical: the control that applies to it.",
+      "inputSchema": {
+        "type": "object",
+        "required": [
+          "path"
+        ],
+        "properties": {
+          "path": {
+            "type": "string",
+            "description": "A file path, or a subject such as feature:sign-in or module:core."
+          }
+        }
+      }
+    },
+    {
+      "name": "get_proof_template",
+      "description": "The pull request description template for a change to these parts: the plain summary, the proof bundle and the usage summary.",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "targets": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            },
+            "description": "Parts and modules that the change touches. Leave out for a map-only change."
+          }
+        }
+      }
+    }
+  ]
+}

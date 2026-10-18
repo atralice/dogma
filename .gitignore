@@ -32,3 +32,6 @@ coverage/
 # Misc
 *.log
 .cache/
+
+# plugin eval runs
+evals/results/
