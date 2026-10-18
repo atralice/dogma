@@ -75,11 +75,15 @@ export const TOOLS: Tool[] = [
       'Record a call that a person owns as a proposal: a new .map/decisions/<uid>.yaml with proposed and no answer. Only a person answers. Give every option, also the ones you did not choose, and a decision card for each.',
     inputSchema: {
       type: 'object',
-      required: ['title', 'question', 'type', 'scope', 'by', 'value', 'why'],
+      required: ['title', 'question', 'scope', 'by', 'value', 'why'],
       properties: {
         title: str('A short name.'),
-        question: str('The question, complete enough to answer on its own.'),
-        type: { type: 'string', enum: ['choice', 'noul', 'score'] },
+        question: {
+          description:
+            'The question, complete enough to answer on its own: its text (question.instructions in the decision file). The question object of the file, { type, instructions, criteria }, works too.',
+          anyOf: [{ type: 'string' }, { type: 'object', required: ['instructions'], properties: { type: { type: 'string', enum: ['choice', 'noul', 'score'] }, instructions: { type: 'string' }, criteria: {} } }],
+        },
+        type: { type: 'string', enum: ['choice', 'noul', 'score'], description: 'Left out when the question object has it.' },
         criteria: { description: 'choice: { "<option id>": "<description>" }. score: levels, lowest first.' },
         scope: str('global, or feature:<id>, surface:<id>, module:<id>, flow:<id>, role:<id>.'),
         by: str('Your agent id from people in .map/appmap.yaml.'),

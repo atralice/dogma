@@ -19,11 +19,19 @@ import {
 // A proposal written by the plugin's MCP server (spec 5i): the same file an agent writes by hand when it records a call
 // that a person owns (AGENTS.md, "Decisions"). It writes proposals only: never an answer.
 
+/** The question as the decision file holds it: an agent that follows the ASK steps may send this shape. */
+export interface QuestionInput {
+  type?: QuestionType;
+  instructions: string;
+  criteria?: Record<string, string> | string[];
+}
+
 export interface ProposalInput {
   title: string;
-  /** The question, complete enough to answer on its own. */
-  question: string;
-  type: QuestionType;
+  /** The question, complete enough to answer on its own: its text, or the `question` of the decision file. */
+  question: string | QuestionInput;
+  /** Can be left out when `question` carries it. */
+  type?: QuestionType;
   /** choice: option id → description. score: levels, lowest first. noul: none. */
   criteria?: Record<string, string> | string[];
   /** `global`, or `feature:<id>`, `surface:<id>`, `module:<id>`, `flow:<id>`, `role:<id>`. */
@@ -51,15 +59,19 @@ export function nextDecisionId(map: AppMap, ticket?: string): string {
 }
 
 /** The decision to write, or the reasons it cannot be written. */
-export function buildProposal(map: AppMap, input: ProposalInput, today: string, uid: string = randomUUID()): Decision | { errors: string[] } {
+export function buildProposal(map: AppMap, given: ProposalInput, today: string, uid: string = randomUUID()): Decision | { errors: string[] } {
+  // The ASK steps describe the file: question { type, instructions, criteria }. Both shapes give the same decision.
+  const q: QuestionInput = typeof given.question === 'string' ? { instructions: given.question } : (given.question ?? { instructions: '' });
+  const input = { ...given, question: q.instructions ?? '', type: given.type ?? q.type, criteria: given.criteria ?? q.criteria };
   const errors: string[] = [];
   const agent = person(map, input.by);
   if (!agent?.agent) errors.push(`by: "${input.by}" is not an agent in people of .map/appmap.yaml. Agents propose; only a person answers.`);
-  if (!QUESTION_TYPES.includes(input.type)) errors.push(`type: one of ${QUESTION_TYPES.join(', ')}.`);
-  if (!input.title?.trim() || !input.question?.trim() || !input.why?.trim()) errors.push('title, question and why are required.');
+  if (!input.type || !QUESTION_TYPES.includes(input.type)) errors.push(`type: one of ${QUESTION_TYPES.join(', ')}.`);
+  if (!input.title?.trim() || !input.question.trim() || !input.why?.trim()) errors.push('title, question and why are required.');
   if (input.ticket !== undefined && !/^(\d+|[A-Z][A-Z0-9]*-\d+)$/.test(input.ticket)) errors.push('ticket: an issue number (43) or a tracker key (ENG-123).');
   if (input.supersedes && !reduceMapDecisions(map).byUid.has(input.supersedes)) errors.push(`supersedes: no decision has uid ${input.supersedes}.`);
-  if (errors.length) return { errors };
+  // `!input.type` is in errors already; it narrows the type for what follows.
+  if (errors.length || !input.type) return { errors };
 
   const d: Decision = {
     uid,

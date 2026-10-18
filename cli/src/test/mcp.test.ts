@@ -117,6 +117,24 @@ test('mcp - propose_decision writes a proposal with no answer, a decision card a
   assert.match(list, /Cost to reverse: some-work\. Remove a screen\./);
 });
 
+test('mcp - propose_decision takes the question object of the decision file too, as the ASK steps describe it', async () => {
+  const root = repo();
+  const res = await call(root, 'propose_decision', {
+    title: 'Partial refunds',
+    question: { type: 'choice', instructions: 'Can a coach refund part of a payment?', criteria: { full: 'Only full refunds.', partial: 'Partial refunds too.' } },
+    scope: 'module:billing',
+    by: 'claude',
+    value: 'full',
+    why: 'Simpler to start.',
+  });
+  assert.match(res.result.content[0].text, /^Wrote \.map\/decisions\/.+\.yaml: D-\d+ Partial refunds, proposed: Only full refunds\./);
+  const file = readdirSync(join(root, '.map/decisions')).find(f => !f.startsWith('1111'))!;
+  const written = loadYaml(readFileSync(join(root, '.map/decisions', file), 'utf-8')) as any;
+  assert.deepEqual(written.question, { type: 'choice', instructions: 'Can a coach refund part of a payment?', criteria: { full: 'Only full refunds.', partial: 'Partial refunds too.' } });
+  // With no type at all, it is refused.
+  assert.match((await call(root, 'propose_decision', { title: 'X', question: 'Y?', scope: 'global', by: 'claude', value: 'yes', why: 'Z.' })).result.content[0].text, /type: one of/);
+});
+
 test('mcp - a proposal by a person, or for an option that does not exist, is refused', async () => {
   const root = repo();
   const base = { title: 'X', question: 'Y?', type: 'noul', scope: 'global', value: 'yes', why: 'Z.' };

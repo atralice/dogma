@@ -6,8 +6,7 @@
     {
       "name": "appmap",
       "source": "./",
-      "description": "AppMap skills, the control hook and the AppMap MCP server for Claude Code. Optional: an agent with no plugin works from .map/ and AGENTS.md.",
-      "version": "0.1.2"
+      "description": "AppMap skills, the control hook and the AppMap MCP server for Claude Code. Optional: an agent with no plugin works from .map/ and AGENTS.md."
     }
   ]
 }
