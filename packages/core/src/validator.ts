@@ -404,7 +404,7 @@ export function validate(map: AppMap, options: ValidateOptions = {}): Validation
     checkSte(file, 'reach', flow.reach);
   }
 
-  // Each present feature is a step of a flow, or is internal (D-145-4). A map with no present flow has no flow view
+  // Each present feature is a step of a flow, or is internal (D-172-2). A map with no present flow has no flow view
   // yet, so the check starts with its first flow (D-148-1).
   const flows = flowsOf(map);
   if (flows.length) {
