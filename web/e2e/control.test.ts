@@ -25,9 +25,14 @@ after(async () => {
 });
 
 const open = (query = '') => page.goto(`${preview.base}/r/${preview.owner}/${preview.repo}/control/${query}`, { waitUntil: 'networkidle' });
+/** The parts of a surface, and the modules, are folded: the summary counts them, and a click opens the list. */
+const unfold = (section: string) => page.locator(`section[aria-label="${section}"] summary`).click();
 
 test('Control: every part and module with who decides; no code or file paths; no buttons for the developer', async () => {
   await open();
+  assert.match(await page.locator('section[aria-label="Modules"] summary').innerText(), /\d+ modules · 1 critical$/, 'folded, with a count');
+  await unfold('Modules');
+  await unfold('Mission Control');
   const core = page.locator('ul[aria-label="Modules"] > li').filter({ hasText: 'Core library' });
   assert.match(await core.innerText(), /critical[\s\S]*Antonio Tralice decides/i);
   assert.match(await page.locator('ul[aria-label="Parts of Mission Control"]').innerText(), /Sign In/);
@@ -38,6 +43,8 @@ test('Control: every part and module with who decides; no code or file paths; no
 
 test('Control: the stakeholder takes a module back, marks a part critical and adds an always-ask item, then sends them', async () => {
   await open('?as=stakeholder');
+  await unfold('Modules');
+  await unfold('Mission Control');
   await page.getByRole('button', { name: 'Take back: Documentation' }).click();
   await page.getByRole('button', { name: 'Mark critical: Theme Toggle' }).click();
   await page.getByRole('textbox', { name: 'New always-ask item' }).fill('The change sends an email to a client.');
@@ -56,7 +63,7 @@ test('Control: the stakeholder takes a module back, marks a part critical and ad
 
 test('Control: an invited person sees who decides and always ask, but no tools, setup or proof (D-172-1)', async () => {
   await open('?as=invited');
-  await page.locator('ul[aria-label="Modules"]').waitFor();
+  await page.locator('section[aria-label="Modules"]').waitFor();
   const text = await page.locator('main').innerText();
   assert.doesNotMatch(text, /^(Tools|Setup|Proof)$/m, 'the developer\'s panels are not there');
   assert.deepEqual(await page.getByRole('navigation', { name: 'Repo' }).getByRole('link').allInnerTexts(), ['Map', 'Decisions', 'Control']);

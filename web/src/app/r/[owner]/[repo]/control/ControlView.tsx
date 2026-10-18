@@ -13,6 +13,7 @@ import {
   List,
   ListItem,
   CriticalMark,
+  Disclosure,
   KeyValue,
   Tag,
   Button,
@@ -66,18 +67,22 @@ function Controller({ row, editing }: { row: AreaRow; editing?: Editing }) {
 
 /** Only a feature has a page: surfaces and modules are plain names (no code views for people, D-46). The title is the
  * link, so the buttons of the row stay outside it. */
-function AreaList({ label, rows, editing, basePath }: { label: string; rows: AreaRow[]; editing?: Editing; basePath: string }) {
+function AreaList({ label, noun, rows, editing, basePath }: { label: string; noun: string; rows: AreaRow[]; editing?: Editing; basePath: string }) {
+  const critical = rows.filter((r) => r.critical).length;
+  // Folded, so the page stays short: the summary counts what is inside.
   return (
-    <List aria-label={label}>
-      {rows.map((r) => (
-        <ListItem
-          key={r.subject}
-          title={r.subject.startsWith('feature:') ? <Link href={`${basePath}/f/${r.subject.slice('feature:'.length)}`} style={{ color: 'inherit' }}>{r.title}</Link> : r.title}
-          sub={r.marked}
-          meta={<Controller row={r} editing={editing} />}
-        />
-      ))}
-    </List>
+    <Disclosure summary={`${rows.length} ${noun}${rows.length === 1 ? '' : 's'}${critical ? ` · ${critical} critical` : ''}`}>
+      <List aria-label={label}>
+        {rows.map((r) => (
+          <ListItem
+            key={r.subject}
+            title={r.subject.startsWith('feature:') ? <Link href={`${basePath}/f/${r.subject.slice('feature:'.length)}`} style={{ color: 'inherit' }}>{r.title}</Link> : r.title}
+            sub={r.marked}
+            meta={<Controller row={r} editing={editing} />}
+          />
+        ))}
+      </List>
+    </Disclosure>
   );
 }
 
@@ -168,12 +173,12 @@ export default function ControlView({ owner, repo, control, actor, today, names,
                     <Text variant="label" as="h3">{s.title}</Text>
                     <Controller row={s} editing={editing} />
                   </div>
-                  <AreaList label={`Parts of ${s.title}`} rows={s.features} editing={editing} basePath={`/r/${owner}/${repo}`} />
+                  <AreaList label={`Parts of ${s.title}`} noun="part" rows={s.features} editing={editing} basePath={`/r/${owner}/${repo}`} />
                 </section>
               ))}
               <section aria-label="Modules">
                 <Text variant="label" as="h3" style={{ marginBottom: '6px' }}>Modules</Text>
-                <AreaList label="Modules" rows={areas.modules} editing={editing} basePath={`/r/${owner}/${repo}`} />
+                <AreaList label="Modules" noun="module" rows={areas.modules} editing={editing} basePath={`/r/${owner}/${repo}`} />
               </section>
             </div>
           </PanelBody>
