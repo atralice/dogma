@@ -24,13 +24,14 @@ interface Props {
 }
 
 /**
- * The home: what needs you, then the map. One screen under the header: the lists take at most 40% of it and scroll on
- * their own, and the map fills the rest, so the page never scrolls and the wheel always zooms the map.
+ * The home: what needs you, then the map. It fills the screen under the header (the page gives it the space): the lists
+ * take at most 40% and scroll on their own, and the map fills the rest, so the page never scrolls and the wheel always
+ * zooms the map.
  */
 export function HomeView({ owner, repo, waiting, dashboard, answer, plain, children }: Props) {
   return (
-    <main style={{ display: 'flex', flexDirection: 'column', height: 'calc(100vh - 104px)' }}>
-      <section aria-label="What needs you" style={{ flex: '0 1 auto', maxHeight: '40%', overflowY: 'auto', width: '100%', maxWidth: '1200px', margin: '0 auto', padding: '24px 24px 0', boxSizing: 'border-box' }}>
+    <main style={{ display: 'flex', flexDirection: 'column', flex: '1 1 0', minHeight: 0 }}>
+      <section aria-label="What needs you" style={{ flex: '0 1 auto', maxHeight: '40%', overflowY: 'auto', width: '100%', maxWidth: '1200px', margin: '0 auto', padding: '24px 24px 8px', boxSizing: 'border-box' }}>
         {/* The strip links pull requests on GitHub: the developer's work. */}
         {!plain && (
           <Suspense fallback={null}>

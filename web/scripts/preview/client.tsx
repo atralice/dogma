@@ -109,8 +109,11 @@ createRoot(document.getElementById('root')!).render(
   <ThemeProvider initial={theme}>
     {/* ?as=invited shows the pages as a person invited with no GitHub account sees them (D-172-1). */}
     <RepoLinks production={null} invited={query.get('as') === 'invited'}>
-      <RepoHeader owner={data.owner} repo={data.repo} config={data.config} branch={data.branch} />
-      {body}
+      {/* As in the app, the home is one screen: the header, then the home fills the rest. */}
+      <div style={body.type === HomeView ? { display: 'flex', flexDirection: 'column', height: '100vh' } : undefined}>
+        <RepoHeader owner={data.owner} repo={data.repo} config={data.config} branch={data.branch} />
+        {body}
+      </div>
     </RepoLinks>
   </ThemeProvider>
 );

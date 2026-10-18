@@ -37,7 +37,8 @@ export default async function RepoPage({ params, searchParams }: { params: Promi
   );
 
   return (
-    <div>
+    // One screen: the header (with the branch bar on a branch), then the home fills the rest.
+    <div style={{ display: 'flex', flexDirection: 'column', height: '100vh' }}>
       <RepoHeader owner={owner} repo={repo} config={map.config} branch={branchView} />
       <HomeView owner={owner} repo={repo} waiting={waiting} dashboard={dashboard} answer={answerOnBranch} plain={plain}>
         {map.nodes?.length ? (

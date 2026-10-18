@@ -44,7 +44,7 @@ export default async function ControlPage({ params }: { params: Promise<{ owner:
   return (
     <div>
       <RepoHeader owner={owner} repo={repo} config={map.config} branch={branchView} />
-      <ControlView owner={owner} repo={repo} control={buildControlView(map)} actor={actor} today={new Date().toISOString().slice(0, 10)} names={names} importNames={token?.invited ? undefined : importActionsNames} invite={person && person.id === map.control.developer ? inviteStakeholder : undefined} areas={buildControlAreas(map)} send={isStakeholder ? sendControlChanges : undefined} pending={pending} />
+      <ControlView owner={owner} repo={repo} control={buildControlView(map)} actor={actor} today={new Date().toISOString().slice(0, 10)} names={names} importNames={importActionsNames} invite={person && person.id === map.control.developer ? inviteStakeholder : undefined} areas={buildControlAreas(map)} send={isStakeholder ? sendControlChanges : undefined} pending={pending} />
     </div>
   );
 }
