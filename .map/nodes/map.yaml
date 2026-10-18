@@ -3,14 +3,27 @@ kind: screen
 surface: mission-control
 zone: map
 title: Map
-entry: ["web/src/app/r/[owner]/[repo]/map/AppMapView.tsx", "web/src/app/r/[owner]/[repo]/map/page.tsx"]
+roles: [developer, stakeholder]
+entry: ["web/src/app/r/[owner]/[repo]/page.tsx", "web/src/app/r/[owner]/[repo]/HomeView.tsx", "web/src/app/r/[owner]/[repo]/Dashboard.tsx", "web/src/app/r/[owner]/[repo]/map/AppMapView.tsx"]
 picture: docs/screenshots/appmap-map.png
 feature: map-page
-door: { address: "/r/:owner/:repo/map", action: open-repo }
+door: { address: "/r/:owner/:repo", action: open-repo }
 arcs:
+  - { name: "<feature>", to: feature, control: row }
+  - { name: Decisions page, to: decisions, control: link }
+  - { name: Answer, to: answer-on-branch, control: cta, inputs: [Answer, Your reason] }
+  - { name: "review #<n>", to: github-pull-request, control: link }
+  - { name: "#<n>", to: github-pull-request, control: link }
+  - { name: Open in Claude Code, to: dashboard-prompt, control: cta }
+  - { name: "<branch>", to: pick-branch, control: plain }
   - { name: All repositories, to: repositories, control: faint-link, menu: true }
-  - { name: Product, to: product, control: plain, menu: true }
   - { name: Decisions, to: decisions, control: plain, menu: true }
   - { name: Tickets, to: tickets, control: plain, menu: true }
   - { name: Control, to: control, control: plain, menu: true }
   - { name: Measure, to: measure, control: plain, menu: true }
+states:
+  - id: install
+    title: Set up map
+    arcs:
+      - { name: Refresh this page, to: map, control: link }
+  - { id: map-error, title: "Couldn't load .map/appmap.yaml", error: true }

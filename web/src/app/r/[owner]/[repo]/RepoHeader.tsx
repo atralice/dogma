@@ -7,29 +7,26 @@ import type { AppMapConfig } from '@appmap/core';
 import type { BranchView } from '@/lib/branch-view';
 import { BranchBar, BranchPicker } from './BranchBar';
 import { ThemeToggle } from '@/app/ThemeToggle';
+import { useInvited } from './RepoLinks';
+import { isInvitedPage } from '@/lib/invited-pages';
 
-/**
- * `overseer`: the signed-in person may open the stakeholder's overseer view, so the tab shows.
- * `overseerOnly`: a person with no GitHub account (#93) sees only that view, with no branch picker.
- */
-export function RepoHeader({ owner, repo, config, branch, overseer, overseerOnly }: { owner: string; repo: string; config?: AppMapConfig; branch?: BranchView; overseer?: boolean; overseerOnly?: boolean }) {
+export function RepoHeader({ owner, repo, config, branch }: { owner: string; repo: string; config?: AppMapConfig; branch?: BranchView }) {
   const pathname = usePathname();
+  // A person with no GitHub account (#93) sees the Map, Decisions and Control (D-172-1), with no branch picker.
+  const invited = useInvited();
   const basePath = `/r/${owner}/${repo}`;
   
   const allTabs = [
-    { id: 'home', label: 'Product', href: basePath },
-    { id: 'map', label: 'Map', href: `${basePath}/map` },
+    { id: 'map', label: 'Map', href: basePath },
     { id: 'decisions', label: 'Decisions', href: `${basePath}/decisions` },
     { id: 'tickets', label: 'Tickets', href: `${basePath}/tickets` },
     { id: 'control', label: 'Control', href: `${basePath}/control` },
     { id: 'measure', label: 'Measure', href: `${basePath}/measure` },
-    ...(overseer || pathname.startsWith(`${basePath}/overseer`) ? [{ id: 'overseer', label: 'Overseer', href: `${basePath}/overseer` }] : []),
   ];
-  const tabs = overseerOnly ? allTabs.filter((t) => t.id === 'overseer') : allTabs;
+  const tabs = invited ? allTabs.filter((t) => isInvitedPage(t.href.slice(basePath.length))) : allTabs;
   const current =
-    pathname === basePath ? 'home'
-    : pathname.startsWith(`${basePath}/fl/`) || pathname.startsWith(`${basePath}/f/`) ? 'map'
-    : tabs.find((t) => t.id !== 'home' && pathname.startsWith(t.href))?.id;
+    pathname === basePath || pathname.startsWith(`${basePath}/fl/`) || pathname.startsWith(`${basePath}/f/`) ? 'map'
+    : tabs.find((t) => t.id !== 'map' && pathname.startsWith(t.href))?.id;
 
   const appName = config?.name || `${owner}/${repo}`;
   // The full name only when the product name does not already say it.
@@ -41,7 +38,7 @@ export function RepoHeader({ owner, repo, config, branch, overseer, overseerOnly
         <Link href="/" aria-label="All repositories" title="All repositories" style={{ color: 'inherit', textDecoration: 'none' }}>
           <Wordmark />
         </Link>
-        <RepoCrumb repo={appName} branch={branch && !overseerOnly && <BranchPicker branch={branch} />} title={`${owner}/${repo}`} />
+        <RepoCrumb repo={appName} branch={branch && !invited && <BranchPicker branch={branch} />} title={`${owner}/${repo}`} />
         {repoPath && <Text variant="small" tone="faint">{repoPath}</Text>}
         <AppBarSpacer />
         <ThemeToggle />
@@ -49,7 +46,7 @@ export function RepoHeader({ owner, repo, config, branch, overseer, overseerOnly
       {config && (
         <NavTabs aria-label="Repo" linkAs={Link} items={tabs} current={current} style={{ paddingInline: '24px' }} />
       )}
-      {branch && !overseerOnly && <BranchBar owner={owner} repo={repo} branch={branch} />}
+      {branch && !invited && <BranchBar owner={owner} repo={repo} branch={branch} />}
     </>
   );
 }

@@ -47,8 +47,8 @@ async function listRepos(accessToken: string, login: string | undefined): Promis
 
 export default async function Home() {
   const { session, token } = await requireUser();
-  // A person with no GitHub account opens one repo, and only its overseer view (#93).
-  if (token?.invited) redirect(`/r/${token.invited.repo}/overseer`);
+  // A person with no GitHub account opens one repo (#93): its home, the map (D-172-1).
+  if (token?.invited) redirect(`/r/${token.invited.repo}`);
   // Outside the try below: redirect() works by throwing, and the catch would swallow it.
   if (!isAppMode() && !token?.accessToken) redirect('/auth/signin');
 

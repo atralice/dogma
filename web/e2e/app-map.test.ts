@@ -36,7 +36,7 @@ const zoomOut = async () => {
 };
 
 test('Map: the lantern opens at the start door, and a click lights the place, its arcs in and out, and the places at their ends', async () => {
-  await open('map/');
+  await open('');
   const signIn = page.getByRole('button', { name: /^Screen Sign in/ });
   await signIn.waitFor();
   assert.equal(await signIn.getAttribute('aria-pressed'), 'true', 'the map opens at its start, the sign-in door');
@@ -50,7 +50,7 @@ test('Map: the lantern opens at the start door, and a click lights the place, it
   await zoomOut();
   await page.getByRole('button', { name: /^Screen Repositories/ }).click();
   await page.waitForTimeout(350);
-  assert.ok(await lit('product'), 'Repositories leads to the Product page');
+  assert.ok(await lit('map'), 'Repositories leads to the Map, the home');
   assert.ok(await lit('github-oauth'), 'and GitHub sign-in leads to it: the ways in are lit too');
   assert.ok(!(await lit('tickets')), 'the rest is dark');
   assert.match(page.url(), /[?&]node=repositories/, 'the address keeps the place');
@@ -58,13 +58,13 @@ test('Map: the lantern opens at the start door, and a click lights the place, it
 });
 
 test('Map: the view selector lists the lantern, the whole map and every flow; a flow is a line', async () => {
-  await open('map/');
+  await open('');
   await page.getByRole('button', { name: 'View', exact: true }).click();
   const items = await page.getByRole('menuitemradio').allInnerTexts();
   assert.deepEqual(items.map((t) => t.replace('✓', '').trim()), ['Lantern', 'Whole map', 'Answer decisions', 'Control', 'Onboarding', 'Review and merge', 'Send work to agents', 'Understand the product']);
   await page.getByRole('menuitemradio', { name: 'Onboarding' }).click();
   await page.locator('[data-view="flow:onboarding"]').waitFor();
-  assert.equal(await node('product').count(), 1, 'a step of the flow');
+  assert.equal(await node('map').count(), 1, 'a step of the flow');
   assert.equal(await node('tickets').count(), 0, 'a place that is not a step is not drawn');
   assert.ok((await page.locator('g[data-arc^="gap:"]').count()) > 0, 'a step with no way to the next shows the gap');
   await shot('app-map-3-flow');
@@ -75,7 +75,7 @@ test('Map: the view selector lists the lantern, the whole map and every flow; a 
 });
 
 test('Map: a walk of a flow: the pointer starts at the first step, a fork asks which way, and Back and Stop undo', async () => {
-  await open('map/?view=flow:onboarding');
+  await open('?view=flow:onboarding');
   assert.equal(await page.locator('[data-pointer]').count(), 0, 'no pointer until you walk');
   await page.getByRole('button', { name: '▶ Walk this flow' }).click();
   const at = () => page.locator('[data-fork]').getAttribute('data-fork');
@@ -96,7 +96,7 @@ test('Map: a walk of a flow: the pointer starts at the first step, a fork asks w
 });
 
 test('Map: the check of a door is a dot on the door; open, it shows where it sends a person instead; a walk asks it first', async () => {
-  await open('map/?node=map');
+  await open('?node=map');
   const dot = page.getByRole('button', { name: /^Check Open a repository, for Map/ });
   await dot.dblclick();
   const arcs = await page.locator('g[data-arc^="check:map>"]').evaluateAll((els) => els.map((e) => e.getAttribute('data-arc')));
@@ -106,15 +106,15 @@ test('Map: the check of a door is a dot on the door; open, it shows where it sen
   await page.getByRole('button', { name: 'Close the check of Map' }).click();
   assert.equal(await page.locator('g[data-arc^="check:map>"]').count(), 0, 'closed again');
 
-  await open('map/?view=flow:understand');
+  await open('?view=flow:understand');
   await page.getByRole('button', { name: '▶ Walk this flow' }).click();
   const fork = page.locator('[data-fork]');
-  assert.match(await fork.innerText(), /Opening Product: what does Open a repository decide\?/i);
+  assert.match(await fork.innerText(), /Opening Map: what does Open a repository decide\?/i);
   assert.match(await fork.getByRole('button').first().innerText(), /The door opens/i, 'the door opens first: the way of the flow');
 });
 
 test('Map: the error layer hides the places that show a failure', async () => {
-  await open('map/?node=repositories');
+  await open('?node=repositories');
   assert.equal(await node('handoff-failed').count(), 1);
   await page.getByRole('button', { name: /^Layers/ }).click();
   await page.getByRole('switch', { name: 'Errors' }).click();
@@ -123,22 +123,22 @@ test('Map: the error layer hides the places that show a failure', async () => {
 });
 
 test('Map: one role at a time; an arc to a place the role does not have is locked', async () => {
-  await open('map/?node=product');
-  // Product leads to Overseer by its menu: a menu line, locked as an arc is.
-  const overseer = page.locator('[data-menu-link="overseer product"]');
-  assert.equal(await overseer.getAttribute('data-locked'), null, 'developers have the Overseer page');
+  await open('?node=map');
+  // Map leads to Measure by its menu: a menu line, locked as an arc is.
+  const measure = page.locator('[data-menu-link="map measure"]');
+  assert.equal(await measure.getAttribute('data-locked'), null, 'developers have the Measure page');
   await page.getByRole('button', { name: /^Layers/ }).click();
   await page.getByRole('radio', { name: 'Coding agents' }).click();
-  assert.equal(await overseer.getAttribute('data-locked'), 'true', 'agents do not: the line is locked');
+  assert.equal(await measure.getAttribute('data-locked'), 'true', 'agents do not: the line is locked');
   await page.keyboard.press('Escape');
   await shot('app-map-4-role');
 });
 
 test('Map: a menu arc is a faint menu line with the menu icon, from the selected place to each place of its menu; the layer hides them', async () => {
-  await open('map/?node=product');
+  await open('?node=map');
   const links = await page.locator('[data-menu-link]').evaluateAll((els) => els.map((e) => e.getAttribute('data-menu-link')));
-  assert.ok(links.includes('product tickets'), 'Product has the menu: a line to Tickets');
-  assert.ok(links.every((l) => l?.split(' ').includes('product')), 'and no line between two other places that have other lines');
+  assert.ok(links.includes('map tickets'), 'Map has the menu: a line to Tickets');
+  assert.ok(links.every((l) => l?.split(' ').includes('map')), 'and no line between two other places that have other lines');
   await page.getByRole('button', { name: /^Layers/ }).click();
   await page.getByRole('switch', { name: 'Menu lines' }).click();
   assert.equal(await page.locator('[data-menu-link]').count(), 0, 'with the layer off, no menu line');
@@ -146,12 +146,12 @@ test('Map: a menu arc is a faint menu line with the menu icon, from the selected
 });
 
 test('Map: the trail keeps the places that you selected, and a step of the trail goes back there', async () => {
-  await open('map/?node=repositories');
-  await page.getByRole('button', { name: /^Screen Product/ }).click();
+  await open('?node=repositories');
+  await page.getByRole('button', { name: /^Screen Map/ }).click();
   await zoomOut();
   await page.getByRole('button', { name: /^Screen Tickets/ }).click();
   const trail = page.getByRole('navigation', { name: 'Trail' });
-  assert.deepEqual((await trail.getByRole('button').allInnerTexts()).map((t) => t.trim()), ['Repositories', 'Product', 'Tickets'], 'any place, with an arc there or not');
+  assert.deepEqual((await trail.getByRole('button').allInnerTexts()).map((t) => t.trim()), ['Repositories', 'Map', 'Tickets'], 'any place, with an arc there or not');
   await shot('app-map-5-trail');
   assert.equal(await page.locator('[data-pointer]').count(), 0, 'no pointer');
   await trail.getByRole('button', { name: 'Repositories' }).click();
@@ -160,7 +160,7 @@ test('Map: the trail keeps the places that you selected, and a step of the trail
 });
 
 test('Map: a double-click opens a stack in place; the state selected when it closes is what its card stands for; an action opens in place', async () => {
-  await open('map/?node=sign-in');
+  await open('?node=sign-in');
   assert.equal(await node('sign-in.invite').count(), 0, 'the stack is closed');
   await page.getByRole('button', { name: /^Screen Sign in/ }).dblclick();
   await node('sign-in.invite').waitFor();
@@ -172,10 +172,10 @@ test('Map: a double-click opens a stack in place; the state selected when it clo
   assert.match(await node('sign-in').innerText(), /state · The developer invited you/, 'the card shows the state selected in it');
   // Accepting the invitation can fail back into Sign in, so the action is in the stack: closed, the card leads on.
   await page.waitForTimeout(350);
-  assert.ok(await lit('overseer'), 'with the arcs of that state, through the action in the stack');
+  assert.ok(await lit('map'), 'with the arcs of that state, through the action in the stack');
 
   // Open at the action itself: with the code views gone (D-46), the lantern of Decisions no longer has it in view.
-  await open('map/?node=answer-on-branch');
+  await open('?node=answer-on-branch');
   await page.getByRole('button', { name: 'Action Answer on the branch' }).dblclick();
   await page.getByRole('button', { name: 'Module Web decisions' }).waitFor();
   assert.ok(await page.getByRole('button', { name: 'Third-party service GitHub API' }).isVisible(), 'and the data source it touches');
@@ -183,7 +183,7 @@ test('Map: a double-click opens a stack in place; the state selected when it clo
 });
 
 test('Map: the technical layer shows the modules of what is lit; details, search and pull', async () => {
-  await open('map/?node=tickets');
+  await open('?node=tickets');
   assert.equal(await page.getByRole('button', { name: /^Module (?!·)/ }).count(), 0, 'nothing technical by default');
   await page.getByRole('button', { name: /^Layers/ }).click();
   await page.getByRole('switch', { name: 'Technical' }).click();
@@ -198,24 +198,29 @@ test('Map: the technical layer shows the modules of what is lit; details, search
   await page.keyboard.press('Escape');
 
   await page.keyboard.press('/');
-  await page.getByPlaceholder('Find a place, a flow or a door…').fill('overseer');
+  await page.getByPlaceholder('Find a place, a flow or a door…').fill('measure');
   await page.keyboard.press('Enter');
-  await page.waitForURL(/node=overseer/);
-  assert.equal(await page.getByRole('button', { name: /^Screen Overseer/ }).getAttribute('aria-pressed'), 'true');
+  await page.waitForURL(/node=measure/);
+  assert.equal(await page.getByRole('button', { name: /^Screen Measure/ }).getAttribute('aria-pressed'), 'true');
 
   // A selection moves nothing: the places keep their place, and a place on the screen does not move the map.
-  await open('map/?node=product');
+  await open('?node=map');
   await page.waitForTimeout(600); // the map eases to where it opens
-  const before = await node('feature').boundingBox();
+  // Where a place is on the map, not on the page: the home scrolls, as what needs you is above the map.
+  const onMap = async () => {
+    const [n, frame] = await Promise.all([node('feature').boundingBox(), page.locator('[role="application"]').boundingBox()]);
+    return { x: n!.x - frame!.x, y: n!.y - frame!.y };
+  };
+  const before = await onMap();
   const map = await page.locator('.react-flow__viewport').getAttribute('style');
-  await page.getByRole('button', { name: /^Screen Product/ }).click();
+  await page.getByRole('button', { name: /^Screen Map/ }).click();
   await page.waitForTimeout(600);
-  assert.deepEqual(await node('feature').boundingBox(), before, 'a lit place far away stays where it is');
+  assert.deepEqual(await onMap(), before, 'a lit place far away stays where it is');
   assert.equal(await page.locator('.react-flow__viewport').getAttribute('style'), map, 'the map does not move');
 });
 
 test('Map: zoom has four steps; far shows the surfaces and their main doors', async () => {
-  await open('map/?node=sign-in');
+  await open('?node=sign-in');
   const zoom = page.getByRole('group', { name: 'Zoom' });
   assert.equal(await zoom.innerText().then((t) => t.includes('Screens')), true, 'it opens at the screens');
   await zoom.getByRole('button', { name: 'Zoom out' }).click();
@@ -236,20 +241,20 @@ test('Map: zoom has four steps; far shows the surfaces and their main doors', as
 });
 
 test('Map: a zone lights its places, with a copy of each place in no zone that leads in or out', async () => {
-  await open('map/?node=decisions');
+  await open('?node=decisions');
   await page.locator('[data-frame="zone"]').getByRole('button', { name: 'Decisions', exact: true }).click();
   const copies = await page.locator('[data-copy-of]').evaluateAll((els) => els.map((e) => e.getAttribute('data-copy-of')));
-  assert.ok(copies.includes('product'), 'Product leads into Decisions, and is in no zone');
+  assert.ok(copies.length > 0, 'a place in no zone leads into Decisions or out of it');
   assert.ok(await lit('decisions'));
   assert.ok(!(await lit('tickets')), 'another zone is dark');
   await shot('app-map-10-zone');
-  await page.locator('[data-copy-of="product"]').getByRole('button').first().click();
+  await page.locator(`[data-copy-of="${copies[0]}"]`).getByRole('button').first().click();
   assert.equal(await page.locator('[data-copy-of]').count(), 0, 'a click on a copy selects the place itself');
-  assert.equal(await page.getByRole('button', { name: /^Screen Product/ }).getAttribute('aria-pressed'), 'true');
+  assert.match(page.url(), new RegExp(`[?&]node=${copies[0]}`));
 });
 
 test('Map: the scroll wheel zooms around the pointer, like a map', async () => {
-  await open('map/?node=decisions');
+  await open('?node=decisions');
   const zoom = page.getByRole('group', { name: 'Zoom' });
   const box = (await page.locator('[role="application"]').boundingBox())!;
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);

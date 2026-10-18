@@ -29,17 +29,11 @@ after(async () => {
 const open = (path: string) => page.goto(`${preview.base}/r/${preview.owner}/${preview.repo}/${path}`, { waitUntil: 'networkidle' });
 const shot = (name: string) => page.screenshot({ path: join(outDir, `${name}.png`), fullPage: true });
 
-test('Home lists the flows first; a flow page has its steps in order', async () => {
-  await open('');
-  const flows = page.locator('#flows');
-  assert.ok((await flows.innerText()).includes('Onboarding'), 'the home page lists the flows');
-  await shot('flows-1-home');
-
-  await flows.getByRole('link', { name: 'Onboarding' }).first().click();
-  await page.waitForURL(/\/fl\/onboarding\/?$/);
+test('A flow page has its steps in order', async () => {
+  await open('fl/onboarding/');
   const steps = page.getByRole('table', { name: 'Onboarding steps' });
   const rows = await steps.getByRole('row').allInnerTexts();
-  assert.deepEqual(rows.slice(1).map((r) => r.split('\t')[1]), ['Onboarding Skill', 'Map Validate', 'Agents Block', 'Control Hook', 'Sign In', 'Repo Glance']);
+  assert.deepEqual(rows.slice(1).map((r) => r.split('\t')[1]), ['Onboarding Skill', 'Map Validate', 'Agents Block', 'Control Hook', 'Sign In', 'Map Page']);
   assert.match(rows[4], /4 \(optional\)/);
   const details = await page.locator('main').innerText();
   assert.match(details, /Coding Agent/);

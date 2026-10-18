@@ -3,16 +3,14 @@ import { ThemeProvider } from '@/app/ThemeProvider';
 import { parseTheme, THEME_COOKIE } from '@/lib/theme';
 import type { AppMapConfig } from '@appmap/core';
 import type { EditActor } from '@/lib/map-edits';
-import type { ControlView as ControlViewModel, DecisionsView as DecisionsViewModel, GlanceView as GlanceViewModel } from '@/lib/glance';
+import type { ControlView as ControlViewModel, DecisionsView as DecisionsViewModel } from '@/lib/glance';
 import { RepoHeader } from '@/app/r/[owner]/[repo]/RepoHeader';
-import GlanceView from '@/app/r/[owner]/[repo]/GlanceView';
+import { HomeView } from '@/app/r/[owner]/[repo]/HomeView';
 import AppMapView from '@/app/r/[owner]/[repo]/map/AppMapView';
 import type { AppMapView as AppMapViewModel } from '@appmap/ui';
 import DecisionsView from '@/app/r/[owner]/[repo]/decisions/DecisionsView';
 import { DecisionPageView, findDecision } from '@/app/r/[owner]/[repo]/decisions/[uid]/DecisionPageView';
 import ControlView from '@/app/r/[owner]/[repo]/control/ControlView';
-import OverseerView from '@/app/r/[owner]/[repo]/overseer/OverseerView';
-import type { OverseerView as OverseerViewModel } from '@/lib/overseer';
 import TicketsView from '@/app/r/[owner]/[repo]/tickets/TicketsView';
 import type { Ticket, TicketContext, TicketPull, TicketTemplates } from '@/lib/ticket-prompt';
 import type { BranchView } from '@/lib/branch-view';
@@ -29,6 +27,7 @@ import FeatureView from '@/app/r/[owner]/[repo]/f/[feature]/FeatureView';
 import { FlowView } from '@/app/r/[owner]/[repo]/GroupView';
 import { NoAppMap } from '@/app/r/[owner]/[repo]/map/NoAppMap';
 import { setPath } from '../screenshots/stubs/navigation';
+import { RepoLinks } from '@/app/r/[owner]/[repo]/RepoLinks';
 
 // Browser entry for the local preview: the same components the app renders, fed from window data.
 type Data = {
@@ -38,16 +37,12 @@ type Data = {
   /** Set when the preview was made with --branch. */
   branch?: BranchView;
   actor: EditActor | null;
-  glance: GlanceViewModel;
   /** The app map, when the repo has .map/nodes/. */
   appMap: AppMapViewModel | null;
-  /** Core's onboarding prompt, for the Map tab of a repo with no app map. */
+  /** Core's onboarding prompt, for the home of a repo with no app map. */
   onboardPrompt: string;
   decisions: DecisionsViewModel;
   control: ControlViewModel;
-  overseer: OverseerViewModel;
-  /** Needs you and What changed for the stakeholder's view. */
-  overseerDashboard: DashboardView;
   /** Pages by path: `fl/<id>`, `f/<id>`. */
   flows: Record<string, FlowViewModel>;
   features: Record<string, FeatureViewModel>;
@@ -63,7 +58,6 @@ type Data = {
   names: ImportedNamesView | null;
   /** The Measure page. Null without --sync. */
   measure: Measurement | null;
-  packs: Record<string, { json: unknown; markdown: string }>;
   tickets: Ticket[] | null | 'failed';
   ticketContexts: Record<number, TicketContext>;
   ticketTemplates: TicketTemplates;
@@ -91,14 +85,18 @@ const feature = data.features[page.slice(1)];
 const body =
   flow ? <FlowView {...props} flow={flow} appName={data.config.name} />
   : feature ? <FeatureView {...props} feature={feature} appName={data.config.name} actor={data.actor} today={today} changes={data.changes?.[page.slice(1)]} />
-  : page === '/map' ? (data.appMap ? <AppMapView {...props} view={data.appMap} pictureBase="/pictures/" initialSelected={query.get('node') ?? undefined} initialView={query.get('view') ?? undefined} /> : <NoAppMap {...props} onboardPrompt={data.onboardPrompt} />)
   : page.startsWith('/decisions/') ? <DecisionPageView {...props} uid={page.slice('/decisions/'.length)} found={findDecision(data.decisions.all, page.slice('/decisions/'.length))} shown="main" />
   : page === '/decisions' ? <DecisionsView {...props} decisions={data.decisions} actor={data.actor} today={today} inbox={data.inbox ?? undefined} answerOnBranch={answerOnBranch} />
   : page === '/tickets' ? <TicketsView {...props} tickets={data.tickets} contexts={data.ticketContexts} pulls={data.pulls} templates={data.ticketTemplates} workflow={data.ticketWorkflow} events={previewEvents} />
   : page === '/measure' ? <MeasureView m={data.measure} />
-  : page === '/overseer' ? <OverseerView {...props} view={data.overseer} isStakeholder /* the preview shows the page as the stakeholder sees it */ dashboard={Promise.resolve(data.overseerDashboard)} answer={answerOnBranch} send={sendControl} pending={null} />
-  : page === '/control' ? <ControlView {...props} control={data.control} actor={data.actor} today={today} names={data.names ?? undefined} />
-  : <GlanceView {...props} glance={data.glance} waiting={data.waiting ? Promise.resolve(data.waiting) : undefined} dashboard={Promise.resolve(data.dashboard)} answer={answerOnBranch} />;
+  // ?as=stakeholder shows the page as the stakeholder sees it: her take back, hand off and Send buttons.
+  : page === '/control' ? <ControlView {...props} control={data.control} actor={data.actor} today={today} names={data.names ?? undefined} send={query.get('as') === 'stakeholder' ? sendControl : undefined} pending={null} />
+  // The home (and the old /map address): what needs you, then the map.
+  : (
+    <HomeView {...props} waiting={Promise.resolve(data.waiting)} dashboard={Promise.resolve(data.dashboard)} answer={answerOnBranch}>
+      {data.appMap ? <AppMapView {...props} view={data.appMap} pictureBase="/pictures/" initialSelected={query.get('node') ?? undefined} initialView={query.get('view') ?? undefined} /> : <NoAppMap {...props} onboardPrompt={data.onboardPrompt} />}
+    </HomeView>
+  );
 
 // The theme toggle keeps its cookie here too, as in the app.
 const theme = parseTheme(document.cookie.match(new RegExp(`(?:^|; )${THEME_COOKIE}=([^;]*)`))?.[1]);
@@ -106,7 +104,13 @@ document.documentElement.style.colorScheme = theme;
 
 createRoot(document.getElementById('root')!).render(
   <ThemeProvider initial={theme}>
-    <RepoHeader owner={data.owner} repo={data.repo} config={data.config} branch={data.branch} overseer />
-    {body}
+    {/* ?as=invited shows the pages as a person invited with no GitHub account sees them (D-172-1). */}
+    <RepoLinks production={null} invited={query.get('as') === 'invited'}>
+      {/* As in the app, the home is one screen: the header, then the home fills the rest. */}
+      <div style={body.type === HomeView ? { display: 'flex', flexDirection: 'column', height: '100vh' } : undefined}>
+        <RepoHeader owner={data.owner} repo={data.repo} config={data.config} branch={data.branch} />
+        {body}
+      </div>
+    </RepoLinks>
   </ThemeProvider>
 );

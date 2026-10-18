@@ -6,4 +6,4 @@ entry: ["web/src/app/r/[owner]/[repo]/BranchBar.tsx"]
 feature: branch-view
 modules: [web-shell]
 arcs:
-  - { to: product }
+  - { to: map }

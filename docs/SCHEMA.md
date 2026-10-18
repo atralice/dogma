@@ -77,7 +77,7 @@ Owners are people, not GitHub handles, and never come from CODEOWNERS.
 | `audiences` | no | Audience ids. Without it, the feature uses its surface's. |
 | `owners` | no | Person ids. |
 | `deprecated` | no | `true` for a feature that is being removed. |
-| `internal` | no | `true` for a feature that is not a step of a user flow, such as a database or a local preview (D-145-4). The repo home lists it under "Behind the scenes". |
+| `internal` | no | `true` for a feature that is not a step of a user flow, such as a database or a local preview (D-172-2). |
 
 ## Flow
 
@@ -105,7 +105,7 @@ steps:
 tests: [e2e/onboarding.spec.ts]
 ```
 
-Flows are part of the core schema (D-30). `loadMap` loads them like the other kinds, and `map validate` checks them: the required fields, the id and the file name, each step names a node, the test files exist, the owners, credentials, and STE. A node listed twice in one flow is a warning. When the map has a flow that is not deprecated, each present feature must be a step of a flow (through one of its nodes) or have `internal: true`; otherwise it is an error (D-145-4, D-148-1). A map with no flows has no such check. A feature is a step of a flow when a node that names it (`feature:` on the node) is a step: packs, control, coverage and decision scopes read the features of a flow through its nodes.
+Flows are part of the core schema (D-30). `loadMap` loads them like the other kinds, and `map validate` checks them: the required fields, the id and the file name, each step names a node, the test files exist, the owners, credentials, and STE. A node listed twice in one flow is a warning. When the map has a flow that is not deprecated, each present feature must be a step of a flow (through one of its nodes) or have `internal: true`; otherwise it is an error (D-172-2, D-148-1). A map with no flows has no such check. A feature is a step of a flow when a node that names it (`feature:` on the node) is a step: packs, control, coverage and decision scopes read the features of a flow through its nodes.
 
 - `map pack flow:<id>` (or a bare id that is not a feature, surface or module) prints the flow: its steps in order, the owners, control, e2e tests and decisions. A feature pack lists the flows of the feature, with its step.
 - `map pack` with no target lists the present flows and their steps.

@@ -1,9 +1,9 @@
-// Local, interactive preview of the Map page for a repo on disk, with no GitHub sign-in.
+// Local, interactive preview of the repo pages for a repo on disk, with no GitHub sign-in.
 // Usage: npm run preview:map --workspace=@appmap/web [-- [/path/to/repo] [--branch=<name>]]   (default: this repo, files on disk)
 // With --branch, the pages show that git branch's map, its difference from the default branch, and its pull request (through `gh`).
 // With --sync[=N], it runs the GitHub sync on the N newest pull requests (default 30) and the recent commits (rebuild window),
 // through `gh`, into an in-process Postgres (PGlite), and the pages show what the database gives them.
-// Writes web/.preview/r/<owner>/<repo>/{,map,decisions,tickets,control,measure,overseer,f/<id>,fl/<id>,decisions/<uid>}/index.html at the app's own paths, so the
+// Writes web/.preview/r/<owner>/<repo>/{,map,decisions,tickets,control,measure,f/<id>,fl/<id>,decisions/<uid>}/index.html at the app's own paths, so the
 // header links work. Serve web/.preview (launch config map-preview) and open http://localhost:5180.
 // With --example, the root address keeps the map it opens (scripts/preview/examples.ts draws the app map examples).
 import { build } from 'esbuild';
@@ -13,10 +13,9 @@ import { flowsOf, loadMap, ONBOARD_PROMPT, personByGithub, promptsOf, workflowLi
 import { execFileSync } from 'child_process';
 import { buildAppMapView } from '@/lib/app-map';
 import { buildFlowView, type FlowView } from '@/lib/flows';
-import { buildControlView, buildDecisionsView, buildFeatureView, buildGlance, type FeatureView } from '@/lib/glance';
+import { buildControlView, buildDecisionsView, buildFeatureView, type FeatureView } from '@/lib/glance';
 import { ticketContext } from '@/lib/ticket-context';
 import { pullsByIssue, type Ticket, type TicketPull } from '@/lib/ticket-prompt';
-import { formatPack, pack, validate } from '@appmap/core';
 import { diffMaps } from '@/lib/map-diff';
 import { orderBranches, summarizeChecks, summarizeReviews, type BranchView } from '@/lib/branch-view';
 import type { Db } from '@/lib/db/db';
@@ -27,8 +26,7 @@ import { inboxOf, openPulls as readOpenPulls, type OpenPull } from '@/lib/open-p
 import { repoId } from '@/lib/db/db';
 import { buildBranchInbox, type BranchDecisions } from '@/lib/branch-inbox';
 import { buildWaitingStrip, type OpenPullState, type WaitingStripView } from '@/lib/waiting';
-import { buildNeedsYou, buildWhatChanged, changeTextQuery, parseChangeTexts, stakeholderNeedsYou, type ChangeText } from '@/lib/dashboard';
-import { buildOverseerView } from '@/lib/overseer';
+import { buildNeedsYou, buildWhatChanged, changeTextQuery, parseChangeTexts, type ChangeText } from '@/lib/dashboard';
 import { changesSince } from '@/lib/db/sync';
 import { importedNames } from '@/lib/db/secret-names';
 import { namesDrift } from '@/lib/env-drift';
@@ -116,8 +114,6 @@ async function main() {
     platform: 'browser',
     format: 'iife',
     jsx: 'automatic',
-    // The server action reads the pack from the page data.
-    plugins: [{ name: 'preview-actions', setup: (b) => b.onResolve({ filter: /^@\/lib\/actions$/ }, () => ({ path: join(webDir, 'scripts/preview/actions.ts') })) }],
     alias: {
       'next/link': join(webDir, 'scripts/screenshots/stubs/link.tsx'),
       'next/navigation': join(webDir, 'scripts/screenshots/stubs/navigation.ts'),
@@ -162,17 +158,14 @@ async function main() {
     );
     pulls = pullsByIssue(prs.map((p: any) => ({ ...p, closingIssuesReferences: { nodes: p.closingIssuesReferences } })));
   } catch {}
-  // Flow pages, and feature pages with the agent pack the server action would build.
+  // Flow pages and feature pages.
   const flows: Record<string, FlowView> = {};
   for (const f of flowsOf(map)) flows[`fl/${f.id}`] = buildFlowView(map, f.id)!;
   const features: Record<string, FeatureView> = {};
-  const packs: Record<string, { json: unknown; markdown: string }> = {};
   for (const { data } of map.features) {
     const view = buildFeatureView(map, data.id);
     if (!view) continue;
     features[`f/${data.id}`] = view;
-    const result = pack(map, `feature:${data.id}`);
-    packs[`feature:${data.id}`] = { json: result, markdown: formatPack(map, result) };
   }
   const db = syncArg ? await syncedDb(map, `${owner}/${repo}`) : null;
   // Open pull requests, read live through `gh` as the app reads them through the GitHub App (with --sync only).
@@ -215,7 +208,6 @@ async function main() {
     measure = buildMeasurement({ ...d, firstEventAt: d.pulls.map((p) => p.createdAt).sort()[0] ?? null });
   }
   const dashboard = { needsYou: buildNeedsYou(person?.id, inbox, decisionsView.all, waiting?.items ?? [], map.control.developer), whatChanged };
-  const warnings = (({ errors, warnings }) => [...errors, ...warnings])(validate(map));
   const branch = branchArg ? await branchView(branchArg, map, `${owner}/${repo}`) : undefined;
   const data = JSON.stringify({
     owner,
@@ -223,13 +215,10 @@ async function main() {
     config: map.config,
     branch,
     actor,
-    glance: buildGlance(map, warnings),
     appMap: map.nodes?.length ? buildAppMapView(map) : null,
     onboardPrompt: ONBOARD_PROMPT,
     decisions: decisionsView,
     control: buildControlView(map),
-    overseer: buildOverseerView(map),
-    overseerDashboard: { ...dashboard, needsYou: stakeholderNeedsYou(dashboard.needsYou) },
     flows,
     features,
     changes: db ? changes : null,
@@ -238,7 +227,6 @@ async function main() {
     dashboard,
     names,
     measure,
-    packs,
     tickets,
     pulls,
     ticketContexts: Object.fromEntries((tickets ?? []).map((t) => [t.number, ticketContext(map, t)])),
@@ -270,7 +258,7 @@ async function main() {
     copyFileSync(join(target, pic), join(outDir, 'pictures', pic));
   }
   const base = join(outDir, 'r', owner, repo);
-  const pages = [['', 'Product'], ['map', 'Map'], ['decisions', 'Decisions'], ['tickets', 'Tickets'], ['control', 'Control'], ['measure', 'Measure'], ['overseer', 'Overseer']];
+  const pages = [['', 'Map'], ['map', 'Map'], ['decisions', 'Decisions'], ['tickets', 'Tickets'], ['control', 'Control'], ['measure', 'Measure']];
   for (const [path, view] of [...Object.entries(flows), ...Object.entries(features)]) pages.push([path, view.title]);
   // Each decision has its own page (#147).
   for (const d of decisionsView.all) pages.push([`decisions/${d.uid}`, `${d.id} ${d.title}`]);
@@ -279,8 +267,8 @@ async function main() {
     writeFileSync(join(base, dir, 'index.html'), html(title));
   }
   // The address of the preview opens the map of the repo it was made for; an example does not take it over.
-  if (!args.includes('--example')) writeFileSync(join(outDir, 'index.html'), `<!DOCTYPE html><meta http-equiv="refresh" content="0; url=/r/${owner}/${repo}/map/">`);
-  console.log(`✓ Preview of ${map.config.name} in ${outDir}. Serve it on port 5180 and open http://localhost:5180/r/${owner}/${repo}/map/`);
+  if (!args.includes('--example')) writeFileSync(join(outDir, 'index.html'), `<!DOCTYPE html><meta http-equiv="refresh" content="0; url=/r/${owner}/${repo}/">`);
+  console.log(`✓ Preview of ${map.config.name} in ${outDir}. Serve it on port 5180 and open http://localhost:5180/r/${owner}/${repo}/`);
 }
 
 /** Waiting on you, from `gh` (the same GraphQL fields the app reads) and, with --sync, the decisions inbox. */

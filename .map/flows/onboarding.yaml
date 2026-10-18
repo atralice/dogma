@@ -9,5 +9,5 @@ steps:
   - node: control-hook
     optional: true
   - node: sign-in
-  - node: product
+  - node: map
 owners: [antonio]

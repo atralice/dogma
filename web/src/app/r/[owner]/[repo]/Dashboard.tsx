@@ -75,7 +75,7 @@ function NeedsYou({ owner, repo, view, answer, plain }: { owner: string; repo: s
           {view.main.length > 0 && (
             <section aria-label="Open decisions">
               <Text variant="label" as="p" style={{ marginBottom: '6px' }}>
-                Decide{!plain && <> · <Link href={`/r/${owner}/${repo}/decisions`} style={link}>Decisions page</Link></>}
+                Decide · <Link href={`/r/${owner}/${repo}/decisions`} style={link}>Decisions page</Link>
               </Text>
               {view.main.map((d) => <DecisionItem key={d.uid} d={d} mine defaultOpen />)}
             </section>
@@ -147,7 +147,7 @@ function WhatChanged({ view, plain }: { view: DashboardView['whatChanged']; plai
 
 /**
  * The developer dashboard: Needs you, then What changed. Nothing while it loads; null (timed out): nothing.
- * `plain`: the stakeholder's overseer view, with no GitHub links, branch names or commit messages.
+ * `plain`: the stakeholder's home, with no GitHub links, branch names or commit messages.
  */
 export function Dashboard({ owner, repo, dashboard, answer, plain }: { owner: string; repo: string; dashboard: Promise<DashboardView | null>; answer?: AnswerAction; plain?: boolean }) {
   const view = use(dashboard);

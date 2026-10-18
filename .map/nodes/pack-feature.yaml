@@ -1,8 +1,0 @@
-id: pack-feature
-kind: action
-title: Copy agent pack
-entry: [web/src/lib/actions.ts]
-feature: agent-pack
-modules: [web-map-pages, core]
-arcs:
-  - { to: feature.pack-error }

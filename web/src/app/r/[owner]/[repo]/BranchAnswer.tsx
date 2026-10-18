@@ -5,6 +5,7 @@ import { Button, Checkbox, ChoiceGroup, Text, TextInput } from '@appmap/ui';
 import type { AnswerInput } from '@/lib/answers';
 import type { BranchDecision } from '@/lib/branch-inbox';
 import { PromptActions } from './PromptActions';
+import { GitHubLink } from './RepoLinks';
 
 export type AnswerResult = { ok: true; url: string } | { ok: false; error: string };
 /** The server action that posts an answer (`answerOnBranch`). The page passes it, so this file imports no server code. */
@@ -25,7 +26,7 @@ export function BranchAnswerForm({ owner, repo, pr, d, answer }: { owner: string
   if (state.url) {
     return (
       <Text variant="small" tone="muted" role="status">
-        Posted on <a href={state.url} target="_blank" rel="noreferrer" style={{ color: 'inherit' }}>#{pr}</a>. The developer sends it to their agent, which writes it into the decision file.
+        Posted on <GitHubLink href={state.url} style={{ color: 'inherit' }}>#{pr}</GitHubLink>. The developer sends it to their agent, which writes it into the decision file.
       </Text>
     );
   }

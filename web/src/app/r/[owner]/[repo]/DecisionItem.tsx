@@ -4,7 +4,7 @@ import { useState, type CSSProperties } from 'react';
 import { Button, ChoiceGroup, Tag, Text, TextInput } from '@appmap/ui';
 import Link from 'next/link';
 import type { DecisionView } from '@/lib/glance';
-import { useDecisionHref } from './RepoLinks';
+import { GitHubLink, useDecisionHref } from './RepoLinks';
 
 // One decision, as a compact line that opens to the full question. Shared by the Decisions page, the Map
 // panel and the feature page, so a decision reads the same everywhere.
@@ -103,9 +103,9 @@ export function DecisionCard({ d }: { d: DecisionView }) {
 function FollowUp({ f }: { f: NonNullable<DecisionView['followUp']> }) {
   const state = f.state === 'closed' ? 'done' : f.state === 'open' ? 'in progress' : undefined;
   return (
-    <a href={f.url} target="_blank" rel="noreferrer" onClick={(e) => e.stopPropagation()} style={{ color: 'inherit', textDecoration: 'none', whiteSpace: 'nowrap' }}>
+    <GitHubLink href={f.url} onClick={(e) => e.stopPropagation()} style={{ color: 'inherit', textDecoration: 'none', whiteSpace: 'nowrap' }}>
       <Tag tone={f.state === 'closed' ? 'confirmed' : 'pending'}>{state ? `code ${state} ${f.label}` : `code change ${f.label}`}</Tag>
-    </a>
+    </GitHubLink>
   );
 }
 
@@ -194,7 +194,7 @@ export function DecisionItem({
           {d.followUp && (
             <Text variant="small" tone="muted">
               The code change for this answer is tracked in{' '}
-              <a href={d.followUp.url} target="_blank" rel="noreferrer" style={{ color: 'inherit' }}>{d.followUp.label}</a>
+              <GitHubLink href={d.followUp.url} style={{ color: 'inherit' }}>{d.followUp.label}</GitHubLink>
               {d.followUp.state === 'closed' ? ' (closed: done).' : d.followUp.state === 'open' ? ' (open: the code does not follow this answer yet).' : '.'}
             </Text>
           )}

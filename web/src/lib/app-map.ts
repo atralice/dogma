@@ -36,3 +36,13 @@ export function buildAppMapView(map: AppMap): AppMapView {
     tech: Object.fromEntries(graph.nodes.map(n => [n.id, technicalSide(graph, n.id)])),
   });
 }
+
+/** The map for an invited person (D-172-1): no code. The places and the ways stay; the files and modules of each place
+ * and the technical layer go. */
+export function plainAppMapView(view: AppMapView): AppMapView {
+  return {
+    ...view,
+    details: Object.fromEntries(Object.entries(view.details).map(([id, d]) => [id, { ...d, entry: [], modules: [] }])),
+    tech: {},
+  };
+}

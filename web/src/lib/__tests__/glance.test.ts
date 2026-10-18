@@ -1,7 +1,7 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert';
 import type { AppMap, Control, Decision, Feature, Surface, Module } from '@appmap/core';
-import { buildDecisionsView, buildGlance, buildFeatureView, buildControlView } from '../glance';
+import { buildDecisionsView, buildFeatureView, buildControlView } from '../glance';
 
 /** A yes/no decision; `answer` adds an answer by `by` on `at`. */
 const dq = (n: number, scope: string, extra: Partial<Decision> = {}): Decision => ({
@@ -64,99 +64,6 @@ const mark = (subject: string, decides: 'stakeholder' | 'developer' | 'off-limit
   by: 'agos',
   at: '2026-10-05',
 });
-
-describe('buildGlance', () => {
-  test('includes name and description', () => {
-    const glance = buildGlance(makeMap(), []);
-    assert.strictEqual(glance.name, 'TestApp');
-    assert.strictEqual(glance.description, 'A test app');
-  });
-
-  test('counts present parts and modules; deprecated items are hidden', () => {
-    const map = makeMap({
-      surfaces: files('surfaces', [createSurface('a', 'Active'), createSurface('d', 'Old', { deprecated: true })]),
-      features: files('features', [
-        createFeature('1', 'a'),
-        createFeature('2', 'a'),
-        createFeature('3', 'a', '3', { deprecated: true }),
-        createFeature('4', 'd'),
-      ]),
-      modules: files('modules', [createModule('api'), createModule('db')]),
-    });
-    const glance = buildGlance(map, []);
-    assert.strictEqual(glance.totals.surfaces, 1);
-    assert.strictEqual(glance.totals.features, 2);
-    assert.strictEqual(glance.totals.modules, 2);
-    assert.strictEqual(glance.totals.deprecatedHidden, 2);
-    assert.deepStrictEqual(glance.surfaces.map(s => s.id), ['a']);
-  });
-
-  test('flows list their features in step order; internal features are behind the scenes (D-145-4)', () => {
-    const map = makeMap({
-      surfaces: files('surfaces', [createSurface('a', 'Active')]),
-      features: files('features', [
-        createFeature('join', 'a', 'Join'),
-        createFeature('pay', 'a', 'Pay'),
-        createFeature('db', 'a', 'Database', { internal: true }),
-        createFeature('old', 'a', 'Old', { deprecated: true, internal: true }),
-      ]),
-      nodes: files('nodes', [
-        { id: 'join', kind: 'screen', surface: 'a', title: 'Join', feature: 'join' },
-        { id: 'pay', kind: 'screen', surface: 'a', title: 'Pay', feature: 'pay' },
-      ]),
-      flows: files('flows', [
-        { id: 'first', title: 'First week', what: 'A member joins and pays.', steps: [{ node: 'pay' }, { node: 'join' }] },
-        { id: 'gone', title: 'Gone', what: 'x', deprecated: true, steps: [{ node: 'join' }] },
-      ]),
-      control: { critical: [mark('feature:pay')] },
-    } as Partial<AppMap>);
-    const glance = buildGlance(map, []);
-    assert.deepStrictEqual(glance.flows.map(f => [f.id, f.critical, f.features.map(x => x.id)]), [['first', true, ['pay', 'join']]]);
-    assert.deepStrictEqual(glance.internal.map(f => f.id), ['db']);
-  });
-
-  test('critical counts marks on present items; decisions are counted', () => {
-    const control: Control = {
-      developer: 'toni',
-      stakeholder: 'agos',
-      critical: [mark('surface:a'), mark('module:api', 'off-limits'), mark('feature:gone')],
-    };
-    const decisions: Decision[] = [dq(1, 'global', { answer: { value: 'yes', by: 'agos', at: '2026-10-05' } })];
-    const map = makeMap({
-      surfaces: files('surfaces', [createSurface('a')]),
-      features: files('features', [createFeature('1', 'a'), createFeature('gone', 'a', 'gone', { deprecated: true })]),
-      modules: files('modules', [createModule('api')]),
-      decisions: files('decisions', decisions),
-      control,
-    });
-    const glance = buildGlance(map, []);
-    assert.strictEqual(glance.totals.critical, 2);
-    assert.strictEqual(glance.totals.decisions, 1);
-    assert.strictEqual(glance.surfaces[0].critical, true);
-    // A feature inherits its surface's mark.
-    assert.strictEqual(glance.surfaces[0].features[0].critical, true);
-  });
-
-  test('surfaces sort by feature count, features by title', () => {
-    const map = makeMap({
-      surfaces: files('surfaces', [createSurface('a', 'Small'), createSurface('b', 'Big')]),
-      features: files('features', [
-        createFeature('1', 'a', 'Only'),
-        createFeature('2', 'b', 'Zebra'),
-        createFeature('3', 'b', 'Apple'),
-      ]),
-    });
-    const glance = buildGlance(map, []);
-    assert.deepStrictEqual(glance.surfaces.map(s => s.title), ['Big', 'Small']);
-    assert.deepStrictEqual(glance.surfaces[0].features.map(f => f.title), ['Apple', 'Zebra']);
-  });
-
-  test('passes load warnings through', () => {
-    const glance = buildGlance(makeMap(), ['load warning']);
-    assert.deepStrictEqual(glance.warnings, ['load warning']);
-  });
-});
-
 
 describe('buildFeatureView', () => {
   test('returns null for a deprecated feature or one on a deprecated surface', () => {
@@ -231,13 +138,9 @@ describe('buildControlView', () => {
     assert.deepStrictEqual(view.developer, { name: 'Toni', role: 'Developer' });
     assert.deepStrictEqual(view.stakeholder, { name: 'Agos', role: 'Head of Payments' });
 
-    assert.deepStrictEqual(view.critical[0], {
-      subject: 'surface:pay',
-      title: 'Payments',
-      decides: 'Agos (stakeholder)',
-      attribution: 'by Agos on 2026-10-05, recorded by Toni',
-    });
-    assert.strictEqual(view.critical[1].decides, 'nobody: off limits to agents');
+    const pay = view.areas.surfaces.find(s => s.subject === 'surface:pay')!;
+    assert.deepStrictEqual([pay.title, pay.critical, pay.controller, pay.hers], ['Payments', true, 'Agos', true]);
+    assert.strictEqual(pay.marked, 'Marked critical by Agos on 2026-10-05, recorded by Toni');
 
     assert.strictEqual(view.alwaysAsk.filter(a => a.isDefault).length, 3);
     const own = view.alwaysAsk.find(a => a.id === 'emails')!;
@@ -256,7 +159,7 @@ describe('buildControlView', () => {
     const view = buildControlView(makeMap());
     assert.strictEqual(view.developer, undefined);
     assert.strictEqual(view.stakeholder, undefined);
-    assert.deepStrictEqual(view.critical, []);
+    assert.ok([...view.areas.modules, ...view.areas.surfaces].every(r => !r.critical));
     assert.ok(view.toolGroups.every(g => g.tools.length === 0));
     assert.ok(view.alwaysAsk.every(a => a.isDefault));
   });

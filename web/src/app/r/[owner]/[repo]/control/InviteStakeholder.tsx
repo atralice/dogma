@@ -16,7 +16,7 @@ export function InviteStakeholder({ owner, repo, name, invite }: { owner: string
         <Button size="sm" variant="secondary" disabled={pending} onClick={() => start(async () => setResult(await invite(owner, repo)))}>
           {pending ? 'Making a link…' : `Invite ${name} without GitHub`}
         </Button>
-        <Text variant="small" tone="muted">{name} signs in with a one-time link and sees only the Overseer view.</Text>
+        <Text variant="small" tone="muted">{name} signs in with a one-time link and sees the Map, Decisions and Control.</Text>
       </div>
       {result?.ok === false && <Text tone="crit" variant="small">{result.error}</Text>}
       {result?.ok && (

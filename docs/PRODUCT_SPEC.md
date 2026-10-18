@@ -37,11 +37,11 @@ Measured against section 1. Each line names its parts in the map, so the prune d
 
 - **The map** in `.map/`: surfaces, features, flows, nodes and zones, modules, control, sources, requirements, decisions and prompt templates. Module: map-files.
 - **Onboarding.** An agent generates the map from the code, proposes the first round of control, drafts the registry and adds the AGENTS block. Parts: onboard-skill, agents-block.
-- **The pack.** One compact slice of the map for a feature or a flow, readable with nothing installed. Parts: map-pack, agent-pack.
+- **The pack.** One compact slice of the map for a feature or a flow, readable with nothing installed. Parts: map-pack.
 - **Control.** Critical marks, who decides each area, the always-ask floor. An agent records a proposal and keeps going. Only an `important` ticket stops it. Parts: map-check, control-hook.
 - **Decisions.** Questions with answers, proposals from agents, supersede chains, the merge gate, links from every prompt and PR. A decision named to a person always carries its id, its title and its answer in one line, never a bare id (D-50, #163). Parts: map-decisions, map-gate.
 - **Proof.** Tests, preview, screenshots and a plain summary in the PR description, from one template. Parts: proof-template.
-- **Prompt templates** in the repo: ticket, batch, involved, after review, grooming, and one new one, analyze, which carries the sources and the map parts for a data question. No feature of its own yet: `map prompts` and the `.map/prompts/` folder shipped in #156 under ticket-prompt. Parts: ticket-prompt.
+- **Prompt templates** in the repo: ticket, tickets (several tickets in one prompt, D-145-1), involved, after review, grooming, and one new one, analyze, which carries the sources and the map parts for a data question. No feature of its own yet: `map prompts` and the `.map/prompts/` folder shipped in #156 under ticket-prompt. Parts: ticket-prompt.
 - **Validate and doctor.** The map is checked on every PR, and the machine is checked once. Parts: map-validate, map-doctor.
 - **The plugin.** The hook and the MCP server. Optional, on top of the files. Parts: claude-plugin, mcp-server.
 - **Local preview**, internal, so agents can take the screenshots for proof. Parts: local-preview.
@@ -54,12 +54,12 @@ Measured against section 1. Each line names its parts in the map, so the prune d
 
 ### Window: hosted. Paid.
 
-- **Sign in** with GitHub, or with an invitation link for a person who has no GitHub account. One window for everyone. Roles differ only by the areas each person decides. Parts: sign-in, preview-sign-in.
-- **Home is the app map.** Needs you, what changed with its proof and who approved it, and the decisions hang off its nodes. The developer dashboard and the overseer view merge into this. Parts: map-page, developer-dashboard, overseer-view, github-sync.
+- **Sign in** with GitHub, or with an invitation link for a person who has no GitHub account. One window for everyone. Roles differ only by the areas each person decides. An invited person opens the Map, the flow and feature pages, Decisions and Control (D-172-1). Parts: sign-in, preview-sign-in.
+- **Home is the app map.** Waiting on you, Needs you, and what changed with its proof and who approved it are above the map, and the decisions hang off its nodes. The stakeholder sees only her decisions, with no GitHub links. Parts: map-page, developer-dashboard, github-sync.
 - **Flow pages and feature pages**, in user words, with ask about this, suggest a change, and hand to an agent. Parts: flow-page, feature-page, feature-actions.
 - **Decisions page** and one page per decision. Answer in the app. The answer is posted on the PR and the agent writes it into the file. Parts: decisions-page.
-- **Control page.** People, critical areas, always ask, sources, setup, proof. Take back or hand off an area. Every change becomes a prompt or a GitHub issue, never a write to git. Parts: control-page, edit-as-prompt.
-- **Tickets**, read from the tracker with its own labels. Pick, groom, batch, mark important, edit the prompt, hand off. Parts: ticket-prompt.
+- **Control page.** People, who decides each part and module, always ask, sources, setup, proof. The stakeholder takes back or hands off an area, marks it critical and adds always-ask items; Send to the developer opens a GitHub issue (D-95-1). Every change becomes a prompt or a GitHub issue, never a write to git. Parts: control-page, edit-as-prompt.
+- **Tickets**, read from the tracker with its own labels. Pick one or several tickets (one prompt, one branch and one pull request, D-145-1), groom, mark important, edit the prompt, hand off. No batch names or lanes. Parts: ticket-prompt.
 - **Measure.** Cost and speed, from GitHub, the usage table in each PR, and the usage events the plugin's hooks already send, by step and model (D-107-2, D-49). Collect everything the existing hooks and GitHub give. Build no new collection without a decision. Parts: measure-page.
 - **Branch view**, so a PR preview and the decisions on a branch open in the window. Parts: branch-view.
 - **Theme toggle**, internal. Parts: theme-toggle.
@@ -75,6 +75,12 @@ Everything not on the list above. As of 2026-10-12:
 - `docs/HANDOFF.md`. The four idea issues (#49, #107, #128, #141) were built and closed on 2026-10-12, so nothing to close.
 - The E2E dashboard: the E2E tabs, the coverage count and the e2e-review flow (D-47). The `tests` fields in the map stay, so D-25 and D-26 stand.
 - The `map connect` companion: the pairing, Hand to an agent and the local checks (D-48). Open in Claude Code and Copy prompt stay.
+
+As of 2026-10-18 (#172):
+
+- The Product page, with its flow cards and the Behind the scenes list (D-172-2). The home is the map.
+- The Overseer view (D-172-1). Who decides each part is on the Control page, and Needs you is on the home. Her decisions has no list of its own: the Decisions page lists the answers.
+- The Copy agent pack button on the feature page. `map pack` stays.
 
 ## 3. Non-goals
 
@@ -189,7 +195,7 @@ Phase 1 work that isn't done yet continues in parallel. The manual environment r
 What the onboarding skill does:
 
 1. **Draft.** It reads the repo and drafts flows, features and zones with pointers.
-2. **Validate.** It checks that every pointer resolves, every feature is a step of at least one flow or is marked internal (D-145-4; the check turns on only after the map has its flows and internal marks, #148), and that features are either present in the code or deprecated (being phased out, and hidden). Validate also checks for drift: a feature whose files no longer exist is an error. Code that no feature points to is shown as "not mapped yet," which is a normal gap and not an error.
+2. **Validate.** It checks that every pointer resolves, every feature is a step of at least one flow or is marked internal (D-172-2; the check turns on only after the map has its flows and internal marks, #148), and that features are either present in the code or deprecated (being phased out, and hidden). Validate also checks for drift: a feature whose files no longer exist is an error. Code that no feature points to is shown as "not mapped yet," which is a normal gap and not an error.
 3. **Checked versus guessed.** It lists what it verified in code and what it assumed (an idea from a kloss_xyz post). Guesses about the map's structure (is this one feature or two, where does X start, which flow does this feature belong to) become a short list of questions the developer answers or snoozes in the session.
 4. **First round of control** (5b).
 5. **Config block.** It adds a short marked block to `AGENTS.md` or `CLAUDE.md` that points agents to the map, the critical marks, the tooling catalog and the proof loop. It never commits or pushes.
@@ -511,7 +517,7 @@ The full product requirement for the stakeholder is in section 7. This section c
 
 ### 6a. Inbox
 
-Part of the stakeholder's overseer view (section 7). It has two parts:
+Part of the home, above the map (section 2). It has two parts:
 
 - **Needs you:** PRs in zones she kept, and always-ask cases, waiting for her decision approval, each with its proof and plain summary (in her language). Decision questions only she can answer, from every open branch (5i), each shown as a decision card (6c).
 - **What changed:** changes finished since her last visit, each with its plain summary, the part it touched, and who approved it (her, or the developer).
@@ -613,7 +619,8 @@ Trust ramp (Phase 3). The risk list (Phase 3). Full map dashboard (Phase 3). Ema
 
 ### Her web view (Antonio's decision)
 
-- **Her decisions:** every decision she made, with when she made it and its scope (global, part or zone).
+Since #172 she uses the same pages as the developer (D-172-1): Needs you and What changed on the home, who decides and always ask on the Control page, and her answers on the Decisions page.
+
 - **Zones and parts:** all of them, by plain name.
 - **Control:** for each zone, who controls it (her or the developer) and whether it's critical.
 - **Her always-ask items:** next to the three defaults, which she can see but not remove.
@@ -830,7 +837,7 @@ Resolved on 2026-10-05:
 - **Dogfood:** AppMap on itself. Every exit test runs on AppMap. Bloc is tested later, when the product is stable enough (section 4)
 
 Resolved on 2026-10-07, refined on 2026-10-08 (PR #145):
-- **Flows first:** the repo home shows flows (what users can do, in user words). Features, zones and surfaces are one click deeper. Every feature is a step of at least one flow, or is marked internal (5a, D-145-4).
+- **Flows first:** the repo home shows flows (what users can do, in user words). Features, zones and surfaces are one click deeper. Every feature is a step of at least one flow, or is marked internal (5a, D-145-4). Since #172 the home is the map, and the flows are on the map (D-172-2).
 - **Decisions stay as they are:** agents record only critical calls as proposals (D-14). About three proposals for each PR is fine. No auto-accepted entries (D-145-3).
 - **Decision links:** every decision named in a prompt, a PR or a page is a link to its page in AppMap. The prompt carries AppMap's address (6c, D-145-2).
 - **Grooming:** a grooming prompt scopes a ticket. The developer's agent writes the result into the ticket (5g).

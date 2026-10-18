@@ -1,14 +1,18 @@
 id: map-page
 surface: mission-control
 title: Map Page
-what: Shows the app map, the screens and actions of the app and the ways between them. It opens at a main door, in the lantern. The selected place, its arcs and the places they reach are lit, and the rest stays in place, dark. It also shows the whole map, or one flow as a line. Layers show errors, side effects and menu arcs. One role at a time locks the arcs of the other roles. A double-click opens a stack of states, or an action with the modules that it runs through. The pointer walks the arcs, and the trail keeps the path. The technical layer shows the modules of what is lit. Zoom has four steps. They show the surfaces, the zones, the screens, and the inside of a screen. A zone shows a copy of each place in no zone that leads in or out.
-reach: Select a repository, then select Map.
+what: The home of a repository. At the top, the live strip Waiting on you shows the finished work that waits for your review or decision, and the age of the oldest item. With the AppMap plugin, it shows the agents that run now. Needs you and What changed come next. Under them, it shows the app map, the screens and actions of the app and the ways between them. It opens at a main door, in the lantern. The selected place, its arcs and the places they reach are lit, and the rest stays in place, dark. It also shows the whole map, or one flow as a line. Layers show errors, side effects and menu arcs. One role at a time locks the arcs of the other roles. A double-click opens a stack of states, or an action with the modules that it runs through. The pointer walks the arcs, and the trail keeps the path. The technical layer shows the modules of what is lit. Zoom has four steps. They show the surfaces, the zones, the screens, and the inside of a screen. A zone shows a copy of each place in no zone that leads in or out.
+reach: Sign in, then select a repository.
 entry:
+  - 'web/src/app/r/[owner]/[repo]/page.tsx'
+  - 'web/src/app/r/[owner]/[repo]/HomeView.tsx'
   - 'web/src/app/r/[owner]/[repo]/map/AppMapView.tsx'
-  - 'web/src/app/r/[owner]/[repo]/map/page.tsx'
+  - 'web/src/lib/waiting.ts'
+  - 'web/src/lib/waiting-service.ts'
   - 'web/src/lib/app-map.ts'
   - 'web/src/app/r/[owner]/[repo]/picture/route.ts'
   - 'ui/src/components/AppMap/AppMap.tsx'
-modules: [web-map-pages, core, ui]
+modules: [web-map-pages, web-product, web-github, web-db, core, ui]
 tests: [web/e2e/app-map.test.ts]
+audiences: [developer, stakeholder]
 owners: [antonio]

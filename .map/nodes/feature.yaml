@@ -3,19 +3,18 @@ kind: screen
 surface: mission-control
 zone: map
 title: Feature
+roles: [developer, stakeholder]
 entry: ["web/src/app/r/[owner]/[repo]/f/[feature]"]
 feature: feature-page
 modules: [web-map-pages, web-github]
 door: { address: "/r/:owner/:repo/f/:feature", action: open-repo }
 arcs:
-  - { name: Copy agent pack, to: pack-feature, control: button }
   - { name: Suggest a change, to: feature.suggest, control: button }
   - { name: Hand to an agent, to: feature.hand-off, control: button }
   - { name: Open in Claude Code, to: feature-prompt, control: cta, inputs: [Your question] }
   - { name: "<flow>", to: flow-page, control: link }
   - { name: "#<n> open", to: github-pull-request, control: link }
   - { name: All repositories, to: repositories, control: faint-link, menu: true }
-  - { name: Product, to: product, control: plain, menu: true }
   - { name: Map, to: map, control: plain, menu: true }
   - { name: Decisions, to: decisions, control: plain, menu: true }
   - { name: Tickets, to: tickets, control: plain, menu: true }
@@ -33,4 +32,3 @@ states:
     arcs:
       - { name: Open in Claude Code, to: feature-prompt, control: cta, inputs: [Task] }
       - { name: Ask about this feature, to: feature, control: button }
-  - { id: pack-error, title: "Couldn't build the agent pack", error: true }

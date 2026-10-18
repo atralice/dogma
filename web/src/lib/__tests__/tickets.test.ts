@@ -19,7 +19,7 @@ const pick = (t: Ticket, important = false): PickedTicket => ({ ticket: t, conte
 test('tickets - parts come from ids, titles, kind:id and file paths, not from common module words', async () => {
   const map = await loadOwnMap();
   assert.deepEqual(ticketParts(map, ticket(1, 'Sign In fails on Safari')), ['feature:sign-in']);
-  assert.deepEqual(ticketParts(map, ticket(2, 'Fix map-check output', 'See feature:agent-pack too.')), ['feature:agent-pack', 'feature:map-check']);
+  assert.deepEqual(ticketParts(map, ticket(2, 'Fix map-check output', 'See feature:control-hook too.')), ['feature:control-hook', 'feature:map-check']);
   // "core" and "web" alone are words, not modules; a path in the module counts.
   assert.deepEqual(ticketParts(map, ticket(3, 'Speed up the core of the web app')), []);
   assert.deepEqual(ticketParts(map, ticket(4, 'Bug', 'It breaks in `packages/core/src/loader.ts`.')), ['module:core']);
@@ -31,8 +31,8 @@ test('tickets - parts come from ids, titles, kind:id and file paths, not from co
 
 test('tickets - the context has the control line and the decisions of each part', async () => {
   const map = await loadOwnMap();
-  const ctx = ticketContext(map, ticket(5, 'Agent Pack: copy as JSON'));
-  assert.equal(ctx.parts[0].subject, 'feature:agent-pack');
+  const ctx = ticketContext(map, ticket(5, 'Map Pack: copy as JSON'));
+  assert.equal(ctx.parts[0].subject, 'feature:map-pack');
   assert.equal(ctx.parts[0].critical, true);
   assert.match(ctx.parts[0].control, /^Critical\./);
   assert.ok(!ctx.parts[0].control.includes('Stop and ask'));

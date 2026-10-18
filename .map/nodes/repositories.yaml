@@ -7,7 +7,7 @@ picture: docs/screenshots/appmap-home.png
 modules: [web-shell]
 door: { address: /, main: true, action: check-session }
 arcs:
-  - { name: "<owner>/<repo>", to: product, control: row }
+  - { name: "<owner>/<repo>", to: map, control: row }
   - { name: Sign out, to: sign-out, control: button }
 states:
   - { id: empty, title: No repositories found }

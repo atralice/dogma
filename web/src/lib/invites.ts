@@ -1,6 +1,7 @@
 import { createHash, randomBytes } from 'crypto';
 import type { Db } from './db/db';
 import { repoId } from './db/db';
+import { isInvitedPage } from './invited-pages';
 
 // Sign-in for people with no GitHub account (spec 7 open question 2, #93). The developer invites a person of the map by
 // name. AppMap makes a one-time link; the person opens it and is signed in. The database keeps the login identity (the
@@ -84,19 +85,19 @@ export type InvitedAccess =
   | { kind: 'not-found' }
   /** The invited person row is gone (a rebuild, or removed): sign in again with a new invitation. */
   | { kind: 'signed-out' }
-  /** An invited person sees only the overseer view (spec 7): no code, diffs or file paths. */
+  /** A page that an invited person does not open: the home of the repo instead. */
   | { kind: 'redirect'; to: string };
 
 /**
  * What an invited person gets when they open `path` in `owner/repo`. `action`: the request runs a server action. The path
  * of an action is only where it was posted, not what it does, so an invited person runs only the actions that allow it
- * (`actionAllowed`: answering a decision, sending control changes). Any other action is refused. A private repo opens too
- * (D-93-1).
+ * (`actionAllowed`: answering a decision, sending control changes). Any other action is refused. A private repo opens too.
+ * The person opens the Map, the flow and feature pages, Decisions and Control (D-172-1).
  */
 export function invitedAccess(a: { appMode: boolean; sameRepo: boolean; active: boolean; inInstallation: boolean; owner: string; repo: string; path: string; action?: boolean; actionAllowed?: boolean }): InvitedAccess {
   if (!a.appMode || !a.sameRepo || !a.inInstallation) return { kind: 'not-found' };
   if (!a.active) return { kind: 'signed-out' };
   if (a.action && !a.actionAllowed) return { kind: 'not-found' };
-  const overseer = `/r/${a.owner}/${a.repo}/overseer`;
-  return a.path === overseer || a.path.startsWith(`${overseer}/`) || a.path.startsWith(`${overseer}?`) ? { kind: 'open' } : { kind: 'redirect', to: overseer };
+  const home = `/r/${a.owner}/${a.repo}`;
+  return a.path.startsWith(home) && isInvitedPage(a.path.slice(home.length)) ? { kind: 'open' } : { kind: 'redirect', to: home };
 }

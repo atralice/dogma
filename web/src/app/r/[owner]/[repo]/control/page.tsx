@@ -2,7 +2,10 @@ import { loadRepoView } from '@/lib/repo-view';
 import { mapStatus } from '@/lib/map-status';
 import { buildControlView } from '@/lib/glance';
 import { requireUser } from '@/lib/auth';
-import { personByGithub } from '@appmap/core';
+import { signedInPerson } from '@/lib/signed-in-person';
+import { sendControlChanges } from '@/lib/control-actions';
+import { loadControlRequests } from '@/lib/control-requests-service';
+import { withTimeout } from '@/lib/with-timeout';
 import { RepoHeader } from '../RepoHeader';
 import { MapStatusScreen } from '../MapStatusScreen';
 import ControlView from './ControlView';
@@ -24,15 +27,23 @@ export default async function ControlPage({ params }: { params: Promise<{ owner:
     return <MapStatusScreen owner={owner} repo={repo} status={status} config={map.config} branch={branchView} />;
   }
 
-  const person = personByGithub(map, token?.login);
+  // The invited person too (D-172-1): by person id, not by GitHub login.
+  const person = signedInPerson(map, token);
   const actor = person
     ? { personId: person.id, name: person.name, login: token?.login }
     : { name: session.user?.name ?? token?.login ?? 'Someone', login: token?.login };
+  const isStakeholder = !!person && person.id === map.control.stakeholder;
+  // Her own requests that wait for the developer's agent (#95). The developer sees them in Needs you instead. Read
+  // together with the imported names: neither waits for the other.
+  const [pending, names] = await Promise.all([
+    isStakeholder ? withTimeout(loadControlRequests(owner, repo), 8000, null) : null,
+    loadNames(owner, repo, map.requirements ?? []),
+  ]);
 
   return (
     <div>
       <RepoHeader owner={owner} repo={repo} config={map.config} branch={branchView} />
-      <ControlView owner={owner} repo={repo} control={buildControlView(map)} actor={actor} today={new Date().toISOString().slice(0, 10)} names={await loadNames(owner, repo, map.requirements ?? [])} importNames={importActionsNames} invite={person && person.id === map.control.developer ? inviteStakeholder : undefined} />
+      <ControlView owner={owner} repo={repo} control={buildControlView(map)} actor={actor} today={new Date().toISOString().slice(0, 10)} names={names} importNames={importActionsNames} invite={person && person.id === map.control.developer ? inviteStakeholder : undefined} send={isStakeholder ? sendControlChanges : undefined} pending={pending} />
     </div>
   );
 }

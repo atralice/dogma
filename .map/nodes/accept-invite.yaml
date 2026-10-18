@@ -5,5 +5,5 @@ entry: [web/src/lib/invites.ts]
 feature: sign-in
 modules: [web-auth]
 arcs:
-  - { to: overseer }
+  - { to: map }
   - { to: sign-in.bad-invite }

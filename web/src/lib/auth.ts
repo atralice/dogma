@@ -86,7 +86,7 @@ export const requireRepoToken = cache(async (owner: string, repo: string, invite
 
 /**
  * A token for a person with no GitHub account (#93): the App installation's, for the one repo of the invitation only,
- * and only on the overseer view. A private repo opens too (D-93-1).
+ * and only on the pages that an invited person opens (D-172-1). A private repo opens too.
  */
 async function invitedRepoToken(invited: InvitedIdentity, owner: string, repo: string, actionAllowed: boolean): Promise<string> {
   const h = await headers();
