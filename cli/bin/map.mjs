@@ -7414,15 +7414,17 @@ function nextDecisionId(map2, ticket) {
   const n = Math.max(0, ...same.map((p) => p.n)) + 1;
   return ticket ? `D-${ticket}-${n}` : `D-${n}`;
 }
-function buildProposal(map2, input, today, uid = randomUUID()) {
+function buildProposal(map2, given, today, uid = randomUUID()) {
+  const q = typeof given.question === "string" ? { instructions: given.question } : given.question ?? { instructions: "" };
+  const input = { ...given, question: q.instructions ?? "", type: given.type ?? q.type, criteria: given.criteria ?? q.criteria };
   const errors = [];
   const agent = person(map2, input.by);
   if (!agent?.agent) errors.push(`by: "${input.by}" is not an agent in people of .map/appmap.yaml. Agents propose; only a person answers.`);
-  if (!QUESTION_TYPES.includes(input.type)) errors.push(`type: one of ${QUESTION_TYPES.join(", ")}.`);
-  if (!input.title?.trim() || !input.question?.trim() || !input.why?.trim()) errors.push("title, question and why are required.");
+  if (!input.type || !QUESTION_TYPES.includes(input.type)) errors.push(`type: one of ${QUESTION_TYPES.join(", ")}.`);
+  if (!input.title?.trim() || !input.question.trim() || !input.why?.trim()) errors.push("title, question and why are required.");
   if (input.ticket !== void 0 && !/^(\d+|[A-Z][A-Z0-9]*-\d+)$/.test(input.ticket)) errors.push("ticket: an issue number (43) or a tracker key (ENG-123).");
   if (input.supersedes && !reduceMapDecisions(map2).byUid.has(input.supersedes)) errors.push(`supersedes: no decision has uid ${input.supersedes}.`);
-  if (errors.length) return { errors };
+  if (errors.length || !input.type) return { errors };
   const d = {
     uid,
     id: nextDecisionId(map2, input.ticket),
@@ -7489,11 +7491,14 @@ var TOOLS = [
     description: "Record a call that a person owns as a proposal: a new .map/decisions/<uid>.yaml with proposed and no answer. Only a person answers. Give every option, also the ones you did not choose, and a decision card for each.",
     inputSchema: {
       type: "object",
-      required: ["title", "question", "type", "scope", "by", "value", "why"],
+      required: ["title", "question", "scope", "by", "value", "why"],
       properties: {
         title: str2("A short name."),
-        question: str2("The question, complete enough to answer on its own."),
-        type: { type: "string", enum: ["choice", "noul", "score"] },
+        question: {
+          description: "The question, complete enough to answer on its own: its text (question.instructions in the decision file). The question object of the file, { type, instructions, criteria }, works too.",
+          anyOf: [{ type: "string" }, { type: "object", required: ["instructions"], properties: { type: { type: "string", enum: ["choice", "noul", "score"] }, instructions: { type: "string" }, criteria: {} } }]
+        },
+        type: { type: "string", enum: ["choice", "noul", "score"], description: "Left out when the question object has it." },
         criteria: { description: 'choice: { "<option id>": "<description>" }. score: levels, lowest first.' },
         scope: str2("global, or feature:<id>, surface:<id>, module:<id>, flow:<id>, role:<id>."),
         by: str2("Your agent id from people in .map/appmap.yaml."),
