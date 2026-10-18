@@ -60,7 +60,6 @@ type Data = {
   names: ImportedNamesView | null;
   /** The Measure page. Null without --sync. */
   measure: Measurement | null;
-  packs: Record<string, { json: unknown; markdown: string }>;
   tickets: Ticket[] | null | 'failed';
   ticketContexts: Record<number, TicketContext>;
   ticketTemplates: TicketTemplates;

@@ -1,10 +1,8 @@
 'use client';
 
-import { useState } from 'react';
 import Link from 'next/link';
-import { Callout, Panel, PanelBody, PanelHeader, Text, KeyValue, type KeyValueItem, CriticalMark, InlineCode, Button, Modal, CodeBlock, Tag, SubjectId, Breadcrumb, OwnerList } from '@appmap/ui';
+import { Panel, PanelBody, PanelHeader, Text, KeyValue, type KeyValueItem, CriticalMark, InlineCode, Tag, Breadcrumb, OwnerList } from '@appmap/ui';
 import { DECISION_LEVELS, type FeatureView as FeatureViewType } from '@/lib/glance';
-import { packFeature } from '@/lib/actions';
 import { DecisionItem } from '../../DecisionItem';
 import { flowSteps, Tags } from '../../GroupView';
 import { FeatureActions } from './FeatureActions';
@@ -26,28 +24,7 @@ interface Props {
 
 export default function FeatureView({ owner, repo, feature, appName, actor = null, today, changes }: Props) {
   const basePath = `/r/${owner}/${repo}`;
-  const [packOpen, setPackOpen] = useState(false);
-  const [packData, setPackData] = useState<{ json: any; markdown: string } | null>(null);
-  const [loading, setLoading] = useState(false);
-  const [packError, setPackError] = useState(false);
-
   const repoLabel = appName || `${owner}/${repo}`;
-
-  const handleCopyPack = async () => {
-    setLoading(true);
-    setPackError(false);
-    try {
-      const result = await packFeature(owner, repo, `feature:${feature.id}`);
-      setPackData(result);
-      setPackOpen(true);
-    } catch (error) {
-      console.error('Failed to load pack:', error);
-      // Next hides server-action error messages in production, so the note does not repeat them.
-      setPackError(true);
-    } finally {
-      setLoading(false);
-    }
-  };
 
   const items: KeyValueItem[] = [
     { term: 'ID', value: <InlineCode>{`feature:${feature.id}`}</InlineCode> },
@@ -84,22 +61,11 @@ export default function FeatureView({ owner, repo, feature, appName, actor = nul
       />
 
       {/* Feature header */}
-      <div style={{ marginBottom: '16px', display: 'flex', justifyContent: 'space-between', alignItems: 'start' }}>
-        <div>
-          <Text as="h1" variant="title" style={{ marginBottom: '8px' }}>
-            {feature.title}
-          </Text>
-        </div>
-        <Button size="sm" variant="secondary" onClick={handleCopyPack} disabled={loading}>
-          {loading ? 'Loading...' : 'Copy agent pack'}
-        </Button>
+      <div style={{ marginBottom: '16px' }}>
+        <Text as="h1" variant="title" style={{ marginBottom: '8px' }}>
+          {feature.title}
+        </Text>
       </div>
-
-      {packError && (
-        <Callout tone="crit" title="Couldn't build the agent pack" role="alert" style={{ marginBottom: '24px' }}>
-          AppMap could not read the map or build the pack. Try again in a moment.
-        </Callout>
-      )}
 
       <FeatureActions feature={feature} repo={`${owner}/${repo}`} name={appName} actor={actor} today={today} />
 

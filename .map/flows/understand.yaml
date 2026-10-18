@@ -9,7 +9,5 @@ steps:
   - node: measure
     optional: true
   - node: feature
-  - node: pack-feature
-    optional: true
   - node: feature-prompt
 owners: [antonio]

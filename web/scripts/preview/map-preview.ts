@@ -16,7 +16,6 @@ import { buildFlowView, type FlowView } from '@/lib/flows';
 import { buildControlView, buildDecisionsView, buildFeatureView, type FeatureView } from '@/lib/glance';
 import { ticketContext } from '@/lib/ticket-context';
 import { pullsByIssue, type Ticket, type TicketPull } from '@/lib/ticket-prompt';
-import { formatPack, pack } from '@appmap/core';
 import { diffMaps } from '@/lib/map-diff';
 import { orderBranches, summarizeChecks, summarizeReviews, type BranchView } from '@/lib/branch-view';
 import type { Db } from '@/lib/db/db';
@@ -116,8 +115,6 @@ async function main() {
     platform: 'browser',
     format: 'iife',
     jsx: 'automatic',
-    // The server action reads the pack from the page data.
-    plugins: [{ name: 'preview-actions', setup: (b) => b.onResolve({ filter: /^@\/lib\/actions$/ }, () => ({ path: join(webDir, 'scripts/preview/actions.ts') })) }],
     alias: {
       'next/link': join(webDir, 'scripts/screenshots/stubs/link.tsx'),
       'next/navigation': join(webDir, 'scripts/screenshots/stubs/navigation.ts'),
@@ -162,17 +159,14 @@ async function main() {
     );
     pulls = pullsByIssue(prs.map((p: any) => ({ ...p, closingIssuesReferences: { nodes: p.closingIssuesReferences } })));
   } catch {}
-  // Flow pages, and feature pages with the agent pack the server action would build.
+  // Flow pages and feature pages.
   const flows: Record<string, FlowView> = {};
   for (const f of flowsOf(map)) flows[`fl/${f.id}`] = buildFlowView(map, f.id)!;
   const features: Record<string, FeatureView> = {};
-  const packs: Record<string, { json: unknown; markdown: string }> = {};
   for (const { data } of map.features) {
     const view = buildFeatureView(map, data.id);
     if (!view) continue;
     features[`f/${data.id}`] = view;
-    const result = pack(map, `feature:${data.id}`);
-    packs[`feature:${data.id}`] = { json: result, markdown: formatPack(map, result) };
   }
   const db = syncArg ? await syncedDb(map, `${owner}/${repo}`) : null;
   // Open pull requests, read live through `gh` as the app reads them through the GitHub App (with --sync only).
@@ -235,7 +229,6 @@ async function main() {
     dashboard,
     names,
     measure,
-    packs,
     tickets,
     pulls,
     ticketContexts: Object.fromEntries((tickets ?? []).map((t) => [t.number, ticketContext(map, t)])),
