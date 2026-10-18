@@ -216,8 +216,8 @@ export function parseChangeTexts(changes: readonly ChangeRef[], repository: Reco
 }
 
 /**
- * Needs you for the stakeholder's overseer view (spec 7): only her decisions. Pull request reviews and hand-offs to an
- * agent (answers and control changes) are the developer's work, and they show code, so the view leaves them out.
+ * Needs you for the stakeholder (spec 7): only her decisions. Pull request reviews and hand-offs to an agent (answers and
+ * control changes) are the developer's work, and they show code, so her home leaves them out.
  */
 export function stakeholderNeedsYou(n: NeedsYou): NeedsYou {
   return { ...n, reviews: [], handoffs: [], controlRequests: [], count: n.count - n.reviews.length - n.handoffs.length - n.controlRequests.length };

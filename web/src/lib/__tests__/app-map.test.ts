@@ -42,7 +42,7 @@ test('app map view - the start is in the first column, and each place sits by it
   const first = Math.min(...view.nodes.filter((n) => n.box?.shape === 'card').map((n) => n.box!.x));
   assert.equal(x('sign-in'), first, 'the start is in the first column');
   assert.ok(x('repositories') > x('sign-in'), 'a main door that the start leads to sits after it');
-  assert.ok(x('map') > x('repositories'), 'a place sits by how it connects to the doors');
+  assert.ok(x('map') > x('sign-in'), 'a place sits by how it connects to the doors: the session check leads from Sign in to the Map');
   // Measure is reached by menu arcs only: it sits one column after the nearest place whose menu leads to it.
   const cols = [...new Set(view.nodes.filter((n) => n.box?.shape === 'card').map((n) => n.box!.x))].sort((p, q) => p - q);
   const col = (id: string) => cols.indexOf(x(id));

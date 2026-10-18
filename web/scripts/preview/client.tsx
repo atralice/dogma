@@ -11,8 +11,7 @@ import type { AppMapView as AppMapViewModel } from '@appmap/ui';
 import DecisionsView from '@/app/r/[owner]/[repo]/decisions/DecisionsView';
 import { DecisionPageView, findDecision } from '@/app/r/[owner]/[repo]/decisions/[uid]/DecisionPageView';
 import ControlView from '@/app/r/[owner]/[repo]/control/ControlView';
-import OverseerView from '@/app/r/[owner]/[repo]/overseer/OverseerView';
-import type { OverseerView as OverseerViewModel } from '@/lib/overseer';
+import type { ControlAreas } from '@/lib/control-areas';
 import TicketsView from '@/app/r/[owner]/[repo]/tickets/TicketsView';
 import type { Ticket, TicketContext, TicketPull, TicketTemplates } from '@/lib/ticket-prompt';
 import type { BranchView } from '@/lib/branch-view';
@@ -44,9 +43,8 @@ type Data = {
   onboardPrompt: string;
   decisions: DecisionsViewModel;
   control: ControlViewModel;
-  overseer: OverseerViewModel;
-  /** Needs you and What changed for the stakeholder's view. */
-  overseerDashboard: DashboardView;
+  /** Who decides each part and module, on the Control page. */
+  areas: ControlAreas;
   /** Pages by path: `fl/<id>`, `f/<id>`. */
   flows: Record<string, FlowViewModel>;
   features: Record<string, FeatureViewModel>;
@@ -94,8 +92,8 @@ const body =
   : page === '/decisions' ? <DecisionsView {...props} decisions={data.decisions} actor={data.actor} today={today} inbox={data.inbox ?? undefined} answerOnBranch={answerOnBranch} />
   : page === '/tickets' ? <TicketsView {...props} tickets={data.tickets} contexts={data.ticketContexts} pulls={data.pulls} templates={data.ticketTemplates} workflow={data.ticketWorkflow} events={previewEvents} />
   : page === '/measure' ? <MeasureView m={data.measure} />
-  : page === '/overseer' ? <OverseerView {...props} view={data.overseer} isStakeholder /* the preview shows the page as the stakeholder sees it */ dashboard={Promise.resolve(data.overseerDashboard)} answer={answerOnBranch} send={sendControl} pending={null} />
-  : page === '/control' ? <ControlView {...props} control={data.control} actor={data.actor} today={today} names={data.names ?? undefined} />
+  // ?as=stakeholder shows the page as the stakeholder sees it: her take back, hand off and Send buttons.
+  : page === '/control' ? <ControlView {...props} control={data.control} actor={data.actor} today={today} names={data.names ?? undefined} areas={data.areas} send={query.get('as') === 'stakeholder' ? sendControl : undefined} pending={null} />
   // The home (and the old /map address): what needs you, then the map.
   : (
     <>
@@ -110,7 +108,7 @@ document.documentElement.style.colorScheme = theme;
 
 createRoot(document.getElementById('root')!).render(
   <ThemeProvider initial={theme}>
-    <RepoHeader owner={data.owner} repo={data.repo} config={data.config} branch={data.branch} overseer />
+    <RepoHeader owner={data.owner} repo={data.repo} config={data.config} branch={data.branch} />
     {body}
   </ThemeProvider>
 );

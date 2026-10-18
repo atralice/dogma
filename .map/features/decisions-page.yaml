@@ -12,6 +12,7 @@ entry:
   - 'web/src/lib/answer-actions.ts'
   - 'web/src/app/r/[owner]/[repo]/BranchAnswer.tsx'
 modules: [web-db, web-decisions, core]
+audiences: [developer, stakeholder]
 owners: [antonio]
 tests:
   - web/e2e/decision-cards.test.ts

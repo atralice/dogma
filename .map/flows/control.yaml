@@ -12,7 +12,7 @@ steps:
     optional: true
   - node: control.changes
   - node: changes-prompt
-  - node: overseer
+  - node: control.your-changes
     optional: true
   - node: send-control-changes
     optional: true

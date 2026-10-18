@@ -3,7 +3,7 @@
 import { useState, useTransition } from 'react';
 import { Button, List, ListItem, Panel, PanelBody, PanelHeader, Text, TextInput } from '@appmap/ui';
 import type { Decider } from '@appmap/core';
-import type { AreaRow } from '@/lib/overseer';
+import type { AreaRow } from '@/lib/control-areas';
 import { addEdit } from '@/lib/map-edits';
 import { plainEdit, type ControlEdit, type ControlRequest } from '@/lib/control-requests';
 import type { ControlResult } from '@/lib/control-actions';

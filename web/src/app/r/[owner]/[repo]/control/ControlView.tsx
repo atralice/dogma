@@ -1,7 +1,6 @@
 'use client';
 
 import { useState, type ReactNode } from 'react';
-import Link from 'next/link';
 import { ImportedNames, type ImportAction, type ImportedNamesView } from './ImportedNames';
 import { PromptActions } from '../PromptActions';
 import {
@@ -25,6 +24,9 @@ import { usePendingEdits } from '../usePendingEdits';
 import { PendingChanges } from '../map/MapEdits';
 import { InlineText } from '../InlineText';
 import { InviteStakeholder, type InviteAction } from './InviteStakeholder';
+import { AddAlwaysAsk, AreaActions, useControlEdits, YourChanges, type SendControl } from './ControlEdits';
+import type { AreaRow, ControlAreas } from '@/lib/control-areas';
+import type { ControlEdit, ControlRequest } from '@/lib/control-requests';
 
 interface Props {
   owner: string;
@@ -37,6 +39,39 @@ interface Props {
   importNames?: ImportAction;
   /** Set for the developer: invite the stakeholder, who has no GitHub account (#93). */
   invite?: InviteAction;
+  /** Who decides each part and module. */
+  areas: ControlAreas;
+  /** Set for the stakeholder: send her control changes to the developer as a GitHub issue (#95, D-95-1). */
+  send?: SendControl;
+  /** What she sent that waits for the developer's agent. Null: unknown (no GitHub App). */
+  pending?: ControlRequest[] | null;
+}
+
+interface Editing {
+  edits: ControlEdit[];
+  queue: (e: ControlEdit) => void;
+}
+
+function Controller({ row, editing }: { row: AreaRow; editing?: Editing }) {
+  return (
+    <span style={{ display: 'inline-flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap', justifyContent: 'flex-end' }}>
+      {editing && <AreaActions row={row} queue={editing.queue} queued={editing.edits.find((e) => e.type === 'mark' && e.key === row.subject)} />}
+      {row.critical ? <CriticalMark /> : <Text variant="small" tone="faint">Not critical</Text>}
+      <Tag tone={row.decides === 'off-limits' ? 'crit' : row.hers ? 'accent' : 'neutral'}>
+        {row.decides === 'off-limits' ? row.controller : `${row.controller} decides`}
+      </Tag>
+    </span>
+  );
+}
+
+function AreaList({ label, rows, editing }: { label: string; rows: AreaRow[]; editing?: Editing }) {
+  return (
+    <List aria-label={label}>
+      {rows.map((r) => (
+        <ListItem key={r.subject} title={r.title} sub={r.marked} meta={<Controller row={r} editing={editing} />} />
+      ))}
+    </List>
+  );
 }
 
 function PersonValue({ person, missing }: { person?: { name: string; role?: string }; missing: string }) {
@@ -73,19 +108,16 @@ function PromptChoice({ repo, choices, children }: { repo: string; choices: Arra
   );
 }
 
-export default function ControlView({ owner, repo, control, actor, today, names, importNames, invite }: Props) {
+export default function ControlView({ owner, repo, control, actor, today, names, importNames, invite, areas, send, pending = null }: Props) {
   const toolStatus = new Map(control.toolGroups.flatMap((g) => g.tools.map((t) => [t.id, t.status] as const)));
   const { edits, add, remove, clear } = usePendingEdits(owner, repo, (e) =>
     e.type === 'tool' && toolStatus.get(e.id) === (e.verdict === 'grant' ? 'granted' : 'missing')
   );
   const queuedTools = new Map(edits.flatMap((e) => (e.type === 'tool' ? [[e.id, e.verdict] as const] : [])));
-  const basePath = `/r/${owner}/${repo}`;
-
-  // Only a feature has a page: surfaces and modules are plain names (no code views for people, D-46).
-  const hrefFor = (subject: string) => {
-    const [kind, id] = subject.split(':', 2);
-    return kind === 'feature' ? `${basePath}/f/${id}` : undefined;
-  };
+  // The stakeholder's changes to who decides what: take back, hand off, mark, always ask (#95).
+  const stakeholderEdits = useControlEdits();
+  const editing = send ? { edits: stakeholderEdits.edits, queue: stakeholderEdits.queue } : undefined;
+  const criticalCount = [...areas.modules, ...areas.surfaces, ...areas.surfaces.flatMap((s) => s.features)].filter((r) => r.critical).length;
 
   const people: KeyValueItem[] = [
     { term: 'Developer', value: <PersonValue person={control.developer} missing="No developer recorded" /> },
@@ -108,29 +140,30 @@ export default function ControlView({ owner, repo, control, actor, today, names,
           </PanelBody>
         </Panel>
 
-        {/* Critical marks */}
+        {/* Who decides each part and module. The stakeholder takes back, hands off and marks here. */}
         <Panel>
-          <PanelHeader title="Critical" meta={control.critical.length} />
+          <PanelHeader title="Who decides" meta={`${criticalCount} critical`} />
           <PanelBody>
-            {control.critical.length === 0 ? (
-              <Text tone="muted">Nothing marked critical yet.</Text>
-            ) : (
-              <List aria-label="Critical items">
-                {control.critical.map((mark) => (
-                  <ListItem
-                    key={mark.subject}
-                    title={mark.title}
-                    sub={`${mark.decides} · marked ${mark.attribution}`}
-                    meta={<CriticalMark hideLabel />}
-                    href={hrefFor(mark.subject)}
-                    linkAs={Link}
-                  />
-                ))}
-              </List>
-            )}
+            <Text as="p" variant="small" tone="muted" style={{ marginBottom: '12px' }}>
+              A critical part or module is one that a person decides. Agents record each call there as a question for that person, and the change cannot merge until that person answers.
+            </Text>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
+              {areas.surfaces.map((s) => (
+                <section key={s.subject} aria-label={s.title}>
+                  <div style={{ display: 'flex', justifyContent: 'space-between', gap: '12px', alignItems: 'center', marginBottom: '6px', flexWrap: 'wrap' }}>
+                    <Text variant="label" as="h3">{s.title}</Text>
+                    <Controller row={s} editing={editing} />
+                  </div>
+                  <AreaList label={`Parts of ${s.title}`} rows={s.features} editing={editing} />
+                </section>
+              ))}
+              <section aria-label="Modules">
+                <Text variant="label" as="h3" style={{ marginBottom: '6px' }}>Modules</Text>
+                <AreaList label="Modules" rows={areas.modules} editing={editing} />
+              </section>
+            </div>
           </PanelBody>
         </Panel>
-
 
         {/* Always ask */}
         <Panel>
@@ -148,7 +181,11 @@ export default function ControlView({ owner, repo, control, actor, today, names,
                   meta={item.isDefault && <Tag>default</Tag>}
                 />
               ))}
+              {stakeholderEdits.edits.filter((e) => e.type === 'always-ask').map((e) => (
+                <ListItem key={`queued:${e.text}`} title={e.text} meta={<Text variant="small" tone="accent">queued</Text>} />
+              ))}
             </List>
+            {editing && <AddAlwaysAsk queue={stakeholderEdits.queue} />}
           </PanelBody>
         </Panel>
 
@@ -272,6 +309,12 @@ export default function ControlView({ owner, repo, control, actor, today, names,
           <PendingChanges repo={`${owner}/${repo}`} edits={edits} prompt={buildEditPrompt(`${owner}/${repo}`, edits, actor, today)} onRemove={remove} onClear={clear} />
         )}
       </div>
+      {send && (
+        // In view while she scrolls through the parts: the queue and the Send button.
+        <div style={{ position: 'sticky', bottom: 0, paddingTop: '16px' }}>
+          <YourChanges owner={owner} repo={repo} edits={stakeholderEdits.edits} remove={stakeholderEdits.remove} clear={stakeholderEdits.clear} send={send} pending={pending} />
+        </div>
+      )}
     </main>
   );
 }

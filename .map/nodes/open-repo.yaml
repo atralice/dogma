@@ -7,6 +7,5 @@ modules: [web-auth, web-github]
 arcs:
   - { to: sign-in }
   - { to: not-found }
-  - { to: overseer }
   - { to: map.install }
   - { to: map.map-error }

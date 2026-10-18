@@ -13,9 +13,9 @@ async function main() {
   const page = await browser.newPage({ viewport: { width: 1280, height: 1024 }, colorScheme: 'dark' });
   mkdirSync(outDir, { recursive: true });
   // The home is the map. It opens at a place by address: Decisions, with its one hop lit.
-  for (const name of ['map', 'decisions', 'tickets', 'control', 'overseer']) {
+  for (const name of ['map', 'decisions', 'tickets', 'control']) {
     const file = `${repo}-${name}.png`;
-    const query = name === 'map' ? '?node=decisions' : '';
+    const query = name === 'map' ? '?node=decisions' : name === 'control' ? '?as=stakeholder' : '';
     await page.goto(`${base}/r/${owner}/${repo}/${name === 'map' ? '' : `${name}/`}${query}`, { waitUntil: 'networkidle' });
     await page.screenshot({ path: join(outDir, file), fullPage: true });
     console.log(file);

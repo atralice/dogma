@@ -3,6 +3,7 @@ kind: screen
 surface: mission-control
 zone: decisions
 title: Decisions
+roles: [developer, stakeholder]
 entry: ["web/src/app/r/[owner]/[repo]/decisions"]
 picture: docs/screenshots/appmap-decisions.png
 feature: decisions-page

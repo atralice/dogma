@@ -3,6 +3,7 @@ kind: screen
 surface: mission-control
 zone: map
 title: Feature
+roles: [developer, stakeholder]
 entry: ["web/src/app/r/[owner]/[repo]/f/[feature]"]
 feature: feature-page
 modules: [web-map-pages, web-github]

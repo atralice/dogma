@@ -3,7 +3,7 @@ import { mapStatus } from '@/lib/map-status';
 import { buildDecisionsView } from '@/lib/glance';
 import { followUpStates } from '@/lib/follow-ups';
 import { requireUser } from '@/lib/auth';
-import { personByGithub } from '@appmap/core';
+import { signedInPerson } from '@/lib/signed-in-person';
 import { RepoHeader } from '../RepoHeader';
 import { MapStatusScreen } from '../MapStatusScreen';
 import DecisionsView from './DecisionsView';
@@ -20,7 +20,7 @@ export default async function DecisionsPage({ params }: { params: Promise<{ owne
     return <MapStatusScreen owner={owner} repo={repo} status={status} config={map.config} branch={branchView} />;
   }
 
-  const person = personByGithub(map, token?.login);
+  const person = signedInPerson(map, token);
   const actor = person
     ? { personId: person.id, name: person.name, login: token?.login }
     : { name: session.user?.name ?? token?.login ?? 'Someone', login: token?.login };
@@ -32,7 +32,7 @@ export default async function DecisionsPage({ params }: { params: Promise<{ owne
 
   return (
     <div>
-      <RepoHeader owner={owner} repo={repo} config={map.config} branch={branchView} />
+      <RepoHeader owner={owner} repo={repo} config={map.config} branch={branchView} invited={!!token?.invited} />
       <DecisionsView owner={owner} repo={repo} decisions={decisions} actor={actor} today={new Date().toISOString().slice(0, 10)} inbox={inbox} answerOnBranch={answerOnBranch} />
     </div>
   );

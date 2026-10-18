@@ -84,19 +84,24 @@ export type InvitedAccess =
   | { kind: 'not-found' }
   /** The invited person row is gone (a rebuild, or removed): sign in again with a new invitation. */
   | { kind: 'signed-out' }
-  /** An invited person sees only the overseer view (spec 7): no code, diffs or file paths. */
+  /** A page that an invited person does not open: the home of the repo instead. */
   | { kind: 'redirect'; to: string };
+
+/** The pages of a repo that an invited person opens, after `/r/<owner>/<repo>`: the same window, fewer areas (D-172-1). */
+const INVITED_PAGES = ['', '/map', '/f', '/fl', '/decisions', '/control', '/picture'];
 
 /**
  * What an invited person gets when they open `path` in `owner/repo`. `action`: the request runs a server action. The path
  * of an action is only where it was posted, not what it does, so an invited person runs only the actions that allow it
- * (`actionAllowed`: answering a decision, sending control changes). Any other action is refused. A private repo opens too
- * (D-93-1).
+ * (`actionAllowed`: answering a decision, sending control changes). Any other action is refused. A private repo opens too.
+ * The person opens the Map, the flow and feature pages, Decisions and Control (D-172-1).
  */
 export function invitedAccess(a: { appMode: boolean; sameRepo: boolean; active: boolean; inInstallation: boolean; owner: string; repo: string; path: string; action?: boolean; actionAllowed?: boolean }): InvitedAccess {
   if (!a.appMode || !a.sameRepo || !a.inInstallation) return { kind: 'not-found' };
   if (!a.active) return { kind: 'signed-out' };
   if (a.action && !a.actionAllowed) return { kind: 'not-found' };
-  const overseer = `/r/${a.owner}/${a.repo}/overseer`;
-  return a.path === overseer || a.path.startsWith(`${overseer}/`) || a.path.startsWith(`${overseer}?`) ? { kind: 'open' } : { kind: 'redirect', to: overseer };
+  const home = `/r/${a.owner}/${a.repo}`;
+  const rest = a.path.startsWith(home) ? a.path.slice(home.length).replace(/[?#].*$/, '') : null;
+  const page = rest === null ? null : (rest.match(/^\/[^/]*/)?.[0] ?? '');
+  return page !== null && INVITED_PAGES.includes(page) ? { kind: 'open' } : { kind: 'redirect', to: home };
 }

@@ -3,6 +3,7 @@ kind: screen
 surface: mission-control
 zone: map
 title: Flow
+roles: [developer, stakeholder]
 entry: ["web/src/app/r/[owner]/[repo]/fl/[flow]"]
 feature: flow-page
 door: { address: "/r/:owner/:repo/fl/:flow", action: open-repo }

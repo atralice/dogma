@@ -21,8 +21,3 @@ export function signedInPerson(map: AppMap, identity: SessionIdentity | null | u
 export function visitorKey(identity: SessionIdentity | null | undefined): string | undefined {
   return identity?.invited ? `person:${identity.invited.personId}` : identity?.login;
 }
-
-/** The stakeholder sees the overseer view; the developer sees it too, to know what she sees. */
-export function canOversee(map: AppMap, p: Person | undefined): boolean {
-  return !!p && !p.agent && (p.id === map.control.stakeholder || p.id === map.control.developer);
-}

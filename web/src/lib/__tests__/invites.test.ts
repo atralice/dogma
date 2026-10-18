@@ -6,7 +6,7 @@ import { ownMap } from './fake-github';
 import { migrate } from '../db/migrations';
 import { dropAll, dropRepos } from '../db/rebuild';
 import { createInvite, invitedAccess, isInvitedPersonActive, isInvitedRepo, redeemInvite } from '../invites';
-import { canOversee, signedInPerson, visitorKey } from '../signed-in-person';
+import { signedInPerson, visitorKey } from '../signed-in-person';
 
 const REPO = 'atralice/appmap';
 const NOW = new Date('2026-10-07T10:00:00Z');
@@ -57,13 +57,14 @@ test('invites - a rebuild ends every invited session: people are invited again (
   assert.equal(await isInvitedPersonActive(db, { ...fresh, since: undefined as unknown as string }), false);
 });
 
-test('invites - an invited person opens only the invited repo, only the overseer view, also when the repo is private (D-93-1)', () => {
-  const ok = { appMode: true, sameRepo: true, active: true, inInstallation: true, owner: 'atralice', repo: 'appmap', path: '/r/atralice/appmap/overseer' };
-  assert.deepEqual(invitedAccess(ok), { kind: 'open' });
-  assert.deepEqual(invitedAccess({ ...ok, path: '/r/atralice/appmap/overseer?x=1' }), { kind: 'open' });
-  assert.deepEqual(invitedAccess({ ...ok, path: '/r/atralice/appmap' }), { kind: 'redirect', to: '/r/atralice/appmap/overseer' });
-  assert.deepEqual(invitedAccess({ ...ok, path: '/r/atralice/appmap/control' }), { kind: 'redirect', to: '/r/atralice/appmap/overseer' });
-  assert.deepEqual(invitedAccess({ ...ok, path: '/r/atralice/appmap/overseerx' }), { kind: 'redirect', to: '/r/atralice/appmap/overseer' });
+test('invites - an invited person opens only the invited repo, the same window with fewer areas, also when the repo is private (D-172-1)', () => {
+  const ok = { appMode: true, sameRepo: true, active: true, inInstallation: true, owner: 'atralice', repo: 'appmap', path: '/r/atralice/appmap' };
+  for (const path of ['/r/atralice/appmap', '/r/atralice/appmap?node=map', '/r/atralice/appmap/map', '/r/atralice/appmap/f/sign-in', '/r/atralice/appmap/fl/onboarding', '/r/atralice/appmap/decisions', '/r/atralice/appmap/decisions/abc', '/r/atralice/appmap/control', '/r/atralice/appmap/picture/docs/x.png']) {
+    assert.deepEqual(invitedAccess({ ...ok, path }), { kind: 'open' }, path);
+  }
+  for (const path of ['/r/atralice/appmap/tickets', '/r/atralice/appmap/measure', '/r/atralice/appmap/controlx', '/r/atralice/appmap/overseer', '/r/atralice/other']) {
+    assert.deepEqual(invitedAccess({ ...ok, path }), { kind: 'redirect', to: '/r/atralice/appmap' }, path);
+  }
   assert.deepEqual(invitedAccess({ ...ok, sameRepo: false }), { kind: 'not-found' });
   assert.deepEqual(invitedAccess({ ...ok, appMode: false }), { kind: 'not-found' });
   assert.deepEqual(invitedAccess({ ...ok, inInstallation: false }), { kind: 'not-found' });
@@ -81,7 +82,6 @@ test('invites - the signed-in person of an invited session is the map person, by
   const map = { ...base, config: { ...base.config, people: [...base.config.people!, { id: 'agos', name: 'Agos', role: 'Stakeholder' }] }, control: { ...base.control, stakeholder: 'agos' } } as AppMap;
   const invited = { invited: { personId: 'agos', repo: REPO } };
   assert.equal(signedInPerson(map, invited)?.name, 'Agos');
-  assert.ok(canOversee(map, signedInPerson(map, invited)));
   assert.equal(signedInPerson(map, { invited: { personId: 'claude', repo: REPO } }), undefined);
   assert.equal(signedInPerson(map, { invited: { personId: 'nobody', repo: REPO } }), undefined);
   assert.equal(visitorKey(invited), 'person:agos');

@@ -3,12 +3,16 @@ kind: screen
 surface: mission-control
 zone: control
 title: Control
-entry: ["web/src/app/r/[owner]/[repo]/control/page.tsx", "web/src/app/r/[owner]/[repo]/control/ControlView.tsx"]
+roles: [developer, stakeholder]
+entry: ["web/src/app/r/[owner]/[repo]/control/page.tsx", "web/src/app/r/[owner]/[repo]/control/ControlView.tsx", "web/src/app/r/[owner]/[repo]/control/ControlEdits.tsx"]
 picture: docs/screenshots/appmap-control.png
 feature: control-page
 door: { address: "/r/:owner/:repo/control", action: open-repo }
 arcs:
-  - { name: "<critical part>", to: feature, control: row }
+  - { name: Take back, to: control.your-changes, control: button }
+  - { name: Hand off, to: control.your-changes, control: button }
+  - { name: Mark critical, to: control.your-changes, control: button }
+  - { name: Add, to: control.your-changes, control: button, inputs: [New always-ask item] }
   - { name: Invite <name> without GitHub, to: invite-stakeholder, control: button }
   - { name: Grant, to: control.changes, control: button }
   - { name: Import names, to: import-names, control: button }
@@ -23,3 +27,8 @@ states:
     title: Changes
     arcs:
       - { name: Open in Claude Code, to: changes-prompt, control: cta }
+  - id: your-changes
+    title: Your changes
+    arcs:
+      - { name: Send to the developer, to: send-control-changes, control: cta }
+  - { id: sent, title: "Sent, waiting for the developer" }

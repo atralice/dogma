@@ -3,8 +3,8 @@ kind: action
 title: Send to the developer
 what: "Opens a GitHub issue as the AppMap GitHub App, with the changes and a prompt."
 entry: [web/src/lib/control-actions.ts]
-feature: overseer-view
+feature: control-page
 modules: [web-control]
 arcs:
-  - { to: overseer.sent }
+  - { to: control.sent }
   - { name: opens an issue, to: control-change-issue, kind: side-effect }

@@ -10,6 +10,8 @@ import { loadWaitingStrip } from '@/lib/waiting-service';
 import { loadBranchInbox } from '@/lib/inbox-service';
 import { loadDashboard } from '@/lib/dashboard-service';
 import { answerOnBranch } from '@/lib/answer-actions';
+import { stakeholderNeedsYou } from '@/lib/dashboard';
+import { signedInPerson } from '@/lib/signed-in-person';
 import { HomeView } from './HomeView';
 import AppMapView from './map/AppMapView';
 import { NoAppMap } from './map/NoAppMap';
@@ -26,12 +28,18 @@ export default async function RepoPage({ params, searchParams }: { params: Promi
 
   // Not awaited: the page shows at once, and the lists stream in when GitHub answers. After 8 s a slow GitHub cannot hold the page open.
   const waiting = withTimeout(loadWaitingStrip(owner, repo, map, user?.login), 8000, null);
-  const dashboard = withTimeout(loadDashboard(owner, repo, token, map, user, loadBranchInbox(owner, repo), waiting), 10000, null);
+  // The stakeholder sees only her decisions, with no GitHub links and no branch names: reviews and hand-offs to an agent
+  // are the developer's work, and they show code.
+  const me = signedInPerson(map, user);
+  const plain = !!user?.invited || (!!me && me.id === map.control.stakeholder && me.id !== map.control.developer);
+  const dashboard = withTimeout(loadDashboard(owner, repo, token, map, user, loadBranchInbox(owner, repo), waiting), 10000, null).then(
+    (v) => (v && plain ? { ...v, needsYou: stakeholderNeedsYou(v.needsYou) } : v),
+  );
 
   return (
     <div>
-      <RepoHeader owner={owner} repo={repo} config={map.config} branch={branchView} />
-      <HomeView owner={owner} repo={repo} waiting={waiting} dashboard={dashboard} answer={answerOnBranch} />
+      <RepoHeader owner={owner} repo={repo} config={map.config} branch={branchView} invited={!!user?.invited} />
+      <HomeView owner={owner} repo={repo} waiting={waiting} dashboard={dashboard} answer={answerOnBranch} plain={plain} />
       {map.nodes?.length ? (
         <AppMapView owner={owner} repo={repo} view={buildAppMapView(map)} branch={branchView.current} initialSelected={query.node} initialView={query.view} />
       ) : (

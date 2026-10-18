@@ -3,6 +3,7 @@ kind: screen
 surface: mission-control
 zone: map
 title: Map
+roles: [developer, stakeholder]
 entry: ["web/src/app/r/[owner]/[repo]/page.tsx", "web/src/app/r/[owner]/[repo]/HomeView.tsx", "web/src/app/r/[owner]/[repo]/Dashboard.tsx", "web/src/app/r/[owner]/[repo]/map/AppMapView.tsx"]
 picture: docs/screenshots/appmap-map.png
 feature: map-page
@@ -20,7 +21,6 @@ arcs:
   - { name: Tickets, to: tickets, control: plain, menu: true }
   - { name: Control, to: control, control: plain, menu: true }
   - { name: Measure, to: measure, control: plain, menu: true }
-  - { name: Overseer, to: overseer, control: plain, menu: true }
 states:
   - id: install
     title: Set up map

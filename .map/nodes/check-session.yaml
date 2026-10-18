@@ -6,4 +6,4 @@ feature: sign-in
 modules: [web-auth]
 arcs:
   - { to: sign-in }
-  - { to: overseer }
+  - { to: map }
