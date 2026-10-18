@@ -19,7 +19,7 @@ for (const e of examples) {
 
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;');
 const cards = examples
-  .map((e) => `<li><a href="/r/local/${e.slug}/map/${e.open ?? ''}">${esc(e.title)}</a><p>${esc(e.note)}</p><ul>${e.tryIt.map((t) => `<li>${esc(t)}</li>`).join('')}</ul></li>`)
+  .map((e) => `<li><a href="/r/local/${e.slug}/${e.open ?? ''}">${esc(e.title)}</a><p>${esc(e.note)}</p><ul>${e.tryIt.map((t) => `<li>${esc(t)}</li>`).join('')}</ul></li>`)
   .join('\n');
 mkdirSync(join(webDir, '.preview', 'examples'), { recursive: true });
 writeFileSync(

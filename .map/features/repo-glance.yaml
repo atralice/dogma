@@ -1,12 +1,6 @@
 id: repo-glance
 surface: mission-control
 title: Repo Glance
-what: Shows one repository at a glance. First, the live strip Waiting on you shows the finished work that waits for your review or decision, and the age of the oldest item. It reads GitHub on each view. The developer reviews each open pull request that is not a draft and that they did not approve or send back after its last commit. The strip also shows the decisions on open branches that you answer. With the AppMap plugin, it shows the agents that run now. Then it shows the name, the description and the flows, in user words. Each flow lists its first features. Internal features are under Behind the scenes. Surfaces have no section and no page. The Map shows them.
-reach: Sign in, then select a repository.
-entry:
-  - 'web/src/app/r/[owner]/[repo]/page.tsx'
-  - 'web/src/lib/glance.ts'
-  - 'web/src/lib/waiting.ts'
-  - 'web/src/lib/waiting-service.ts'
-modules: [web-github, web-db, web-product, core]
+what: The old home page of a repository, with the flows as cards and the internal features under Behind the scenes. The home is the Map now (ticket 172).
+deprecated: true
 owners: [antonio]

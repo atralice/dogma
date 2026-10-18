@@ -17,8 +17,7 @@ export function RepoHeader({ owner, repo, config, branch, overseer, overseerOnly
   const basePath = `/r/${owner}/${repo}`;
   
   const allTabs = [
-    { id: 'home', label: 'Product', href: basePath },
-    { id: 'map', label: 'Map', href: `${basePath}/map` },
+    { id: 'map', label: 'Map', href: basePath },
     { id: 'decisions', label: 'Decisions', href: `${basePath}/decisions` },
     { id: 'tickets', label: 'Tickets', href: `${basePath}/tickets` },
     { id: 'control', label: 'Control', href: `${basePath}/control` },
@@ -27,9 +26,8 @@ export function RepoHeader({ owner, repo, config, branch, overseer, overseerOnly
   ];
   const tabs = overseerOnly ? allTabs.filter((t) => t.id === 'overseer') : allTabs;
   const current =
-    pathname === basePath ? 'home'
-    : pathname.startsWith(`${basePath}/fl/`) || pathname.startsWith(`${basePath}/f/`) ? 'map'
-    : tabs.find((t) => t.id !== 'home' && pathname.startsWith(t.href))?.id;
+    pathname === basePath || pathname.startsWith(`${basePath}/fl/`) || pathname.startsWith(`${basePath}/f/`) ? 'map'
+    : tabs.find((t) => t.id !== 'map' && pathname.startsWith(t.href))?.id;
 
   const appName = config?.name || `${owner}/${repo}`;
   // The full name only when the product name does not already say it.

@@ -42,13 +42,13 @@ test('app map view - the start is in the first column, and each place sits by it
   const first = Math.min(...view.nodes.filter((n) => n.box?.shape === 'card').map((n) => n.box!.x));
   assert.equal(x('sign-in'), first, 'the start is in the first column');
   assert.ok(x('repositories') > x('sign-in'), 'a main door that the start leads to sits after it');
-  assert.ok(x('product') > x('repositories'), 'a place sits by how it connects to the doors');
-  // Map is reached by menu arcs only: it sits one column after the nearest place whose menu leads to it.
+  assert.ok(x('map') > x('repositories'), 'a place sits by how it connects to the doors');
+  // Measure is reached by menu arcs only: it sits one column after the nearest place whose menu leads to it.
   const cols = [...new Set(view.nodes.filter((n) => n.box?.shape === 'card').map((n) => n.box!.x))].sort((p, q) => p - q);
   const col = (id: string) => cols.indexOf(x(id));
-  const into = view.arcs.filter((a) => a.to === 'map' && a.from && view.nodes.find((n) => n.id === a.from)?.box?.shape === 'card');
-  assert.ok(into.length > 0 && into.every((a) => a.menu), 'only menu arcs lead to Map');
-  assert.equal(col('map'), Math.min(...into.map((a) => col(a.from!))) + 1, 'a place that only a menu reaches sits one column after the nearest place with that menu');
+  const into = view.arcs.filter((a) => a.to === 'measure' && a.from && view.nodes.find((n) => n.id === a.from)?.box?.shape === 'card');
+  assert.ok(into.length > 0 && into.every((a) => a.menu), 'only menu arcs lead to Measure');
+  assert.equal(col('measure'), Math.min(...into.map((a) => col(a.from!))) + 1, 'a place that only a menu reaches sits one column after the nearest place with that menu');
   // An action that only a door goes through is the dot of that door, not a place.
   assert.equal(view.nodes.find((n) => n.id === 'open-repo')!.box, undefined);
   assert.equal(view.nodes.find((n) => n.id === 'answer-on-branch')!.box?.shape, 'dot');
@@ -67,9 +67,9 @@ test('app map view - the same map gives the same layout, as plain JSON', async (
 test('app map view - a flow is a line of its steps, in order', async () => {
   const view = buildAppMapView(await realMap());
   const line = flowLayout(view, 'understand')!;
-  const xs = ['product', 'map', 'feature'].map((id) => line.boxes[id].x);
+  const xs = ['map', 'flow-page', 'feature'].map((id) => line.boxes[id].x);
   assert.deepEqual(xs, [...xs].sort((p, q) => p - q));
-  assert.equal(new Set(['product', 'map', 'feature'].map((id) => line.boxes[id].y)).size, 1, 'one line');
+  assert.equal(new Set(['map', 'flow-page', 'feature'].map((id) => line.boxes[id].y)).size, 1, 'one line');
   assert.equal(flowLayout(view, 'nope'), null);
   const onboarding = view.flows.find((f) => f.id === 'onboarding')!;
   assert.equal(onboarding.segments[1].arcs, null, 'a step with no way to the next one shows the gap');
@@ -105,7 +105,7 @@ test('lantern - a node lights its arcs and the places they reach, through action
   const noErrors = drawnArcs(view, { ...DEFAULT_LAYERS, errors: false });
   assert.ok(!noErrors.some((a) => a.error), 'with the error layer off, no error arc is drawn');
   const arc = arcs.find((a) => a.from === 'repositories')!;
-  assert.deepEqual([...lanternLight(view, arcs, { kind: 'arc', id: arc.id }).nodes].sort(), ['product', 'repositories']);
+  assert.deepEqual([...lanternLight(view, arcs, { kind: 'arc', id: arc.id }).nodes].sort(), ['map', 'repositories']);
   // Two arcs between the same two places (two controls that lead there) get two lanes, so both lines show.
   const groups = new Map<string, string[]>();
   for (const a of arcs) {

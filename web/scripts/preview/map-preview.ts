@@ -1,4 +1,4 @@
-// Local, interactive preview of the Map page for a repo on disk, with no GitHub sign-in.
+// Local, interactive preview of the repo pages for a repo on disk, with no GitHub sign-in.
 // Usage: npm run preview:map --workspace=@appmap/web [-- [/path/to/repo] [--branch=<name>]]   (default: this repo, files on disk)
 // With --branch, the pages show that git branch's map, its difference from the default branch, and its pull request (through `gh`).
 // With --sync[=N], it runs the GitHub sync on the N newest pull requests (default 30) and the recent commits (rebuild window),
@@ -13,10 +13,10 @@ import { flowsOf, loadMap, ONBOARD_PROMPT, personByGithub, promptsOf, workflowLi
 import { execFileSync } from 'child_process';
 import { buildAppMapView } from '@/lib/app-map';
 import { buildFlowView, type FlowView } from '@/lib/flows';
-import { buildControlView, buildDecisionsView, buildFeatureView, buildGlance, type FeatureView } from '@/lib/glance';
+import { buildControlView, buildDecisionsView, buildFeatureView, type FeatureView } from '@/lib/glance';
 import { ticketContext } from '@/lib/ticket-context';
 import { pullsByIssue, type Ticket, type TicketPull } from '@/lib/ticket-prompt';
-import { formatPack, pack, validate } from '@appmap/core';
+import { formatPack, pack } from '@appmap/core';
 import { diffMaps } from '@/lib/map-diff';
 import { orderBranches, summarizeChecks, summarizeReviews, type BranchView } from '@/lib/branch-view';
 import type { Db } from '@/lib/db/db';
@@ -215,7 +215,6 @@ async function main() {
     measure = buildMeasurement({ ...d, firstEventAt: d.pulls.map((p) => p.createdAt).sort()[0] ?? null });
   }
   const dashboard = { needsYou: buildNeedsYou(person?.id, inbox, decisionsView.all, waiting?.items ?? [], map.control.developer), whatChanged };
-  const warnings = (({ errors, warnings }) => [...errors, ...warnings])(validate(map));
   const branch = branchArg ? await branchView(branchArg, map, `${owner}/${repo}`) : undefined;
   const data = JSON.stringify({
     owner,
@@ -223,7 +222,6 @@ async function main() {
     config: map.config,
     branch,
     actor,
-    glance: buildGlance(map, warnings),
     appMap: map.nodes?.length ? buildAppMapView(map) : null,
     onboardPrompt: ONBOARD_PROMPT,
     decisions: decisionsView,
@@ -270,7 +268,7 @@ async function main() {
     copyFileSync(join(target, pic), join(outDir, 'pictures', pic));
   }
   const base = join(outDir, 'r', owner, repo);
-  const pages = [['', 'Product'], ['map', 'Map'], ['decisions', 'Decisions'], ['tickets', 'Tickets'], ['control', 'Control'], ['measure', 'Measure'], ['overseer', 'Overseer']];
+  const pages = [['', 'Map'], ['map', 'Map'], ['decisions', 'Decisions'], ['tickets', 'Tickets'], ['control', 'Control'], ['measure', 'Measure'], ['overseer', 'Overseer']];
   for (const [path, view] of [...Object.entries(flows), ...Object.entries(features)]) pages.push([path, view.title]);
   // Each decision has its own page (#147).
   for (const d of decisionsView.all) pages.push([`decisions/${d.uid}`, `${d.id} ${d.title}`]);
@@ -279,8 +277,8 @@ async function main() {
     writeFileSync(join(base, dir, 'index.html'), html(title));
   }
   // The address of the preview opens the map of the repo it was made for; an example does not take it over.
-  if (!args.includes('--example')) writeFileSync(join(outDir, 'index.html'), `<!DOCTYPE html><meta http-equiv="refresh" content="0; url=/r/${owner}/${repo}/map/">`);
-  console.log(`✓ Preview of ${map.config.name} in ${outDir}. Serve it on port 5180 and open http://localhost:5180/r/${owner}/${repo}/map/`);
+  if (!args.includes('--example')) writeFileSync(join(outDir, 'index.html'), `<!DOCTYPE html><meta http-equiv="refresh" content="0; url=/r/${owner}/${repo}/">`);
+  console.log(`✓ Preview of ${map.config.name} in ${outDir}. Serve it on port 5180 and open http://localhost:5180/r/${owner}/${repo}/`);
 }
 
 /** Waiting on you, from `gh` (the same GraphQL fields the app reads) and, with --sync, the decisions inbox. */

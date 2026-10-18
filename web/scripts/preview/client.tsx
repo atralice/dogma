@@ -3,9 +3,9 @@ import { ThemeProvider } from '@/app/ThemeProvider';
 import { parseTheme, THEME_COOKIE } from '@/lib/theme';
 import type { AppMapConfig } from '@appmap/core';
 import type { EditActor } from '@/lib/map-edits';
-import type { ControlView as ControlViewModel, DecisionsView as DecisionsViewModel, GlanceView as GlanceViewModel } from '@/lib/glance';
+import type { ControlView as ControlViewModel, DecisionsView as DecisionsViewModel } from '@/lib/glance';
 import { RepoHeader } from '@/app/r/[owner]/[repo]/RepoHeader';
-import GlanceView from '@/app/r/[owner]/[repo]/GlanceView';
+import { HomeView } from '@/app/r/[owner]/[repo]/HomeView';
 import AppMapView from '@/app/r/[owner]/[repo]/map/AppMapView';
 import type { AppMapView as AppMapViewModel } from '@appmap/ui';
 import DecisionsView from '@/app/r/[owner]/[repo]/decisions/DecisionsView';
@@ -38,10 +38,9 @@ type Data = {
   /** Set when the preview was made with --branch. */
   branch?: BranchView;
   actor: EditActor | null;
-  glance: GlanceViewModel;
   /** The app map, when the repo has .map/nodes/. */
   appMap: AppMapViewModel | null;
-  /** Core's onboarding prompt, for the Map tab of a repo with no app map. */
+  /** Core's onboarding prompt, for the home of a repo with no app map. */
   onboardPrompt: string;
   decisions: DecisionsViewModel;
   control: ControlViewModel;
@@ -91,14 +90,19 @@ const feature = data.features[page.slice(1)];
 const body =
   flow ? <FlowView {...props} flow={flow} appName={data.config.name} />
   : feature ? <FeatureView {...props} feature={feature} appName={data.config.name} actor={data.actor} today={today} changes={data.changes?.[page.slice(1)]} />
-  : page === '/map' ? (data.appMap ? <AppMapView {...props} view={data.appMap} pictureBase="/pictures/" initialSelected={query.get('node') ?? undefined} initialView={query.get('view') ?? undefined} /> : <NoAppMap {...props} onboardPrompt={data.onboardPrompt} />)
   : page.startsWith('/decisions/') ? <DecisionPageView {...props} uid={page.slice('/decisions/'.length)} found={findDecision(data.decisions.all, page.slice('/decisions/'.length))} shown="main" />
   : page === '/decisions' ? <DecisionsView {...props} decisions={data.decisions} actor={data.actor} today={today} inbox={data.inbox ?? undefined} answerOnBranch={answerOnBranch} />
   : page === '/tickets' ? <TicketsView {...props} tickets={data.tickets} contexts={data.ticketContexts} pulls={data.pulls} templates={data.ticketTemplates} workflow={data.ticketWorkflow} events={previewEvents} />
   : page === '/measure' ? <MeasureView m={data.measure} />
   : page === '/overseer' ? <OverseerView {...props} view={data.overseer} isStakeholder /* the preview shows the page as the stakeholder sees it */ dashboard={Promise.resolve(data.overseerDashboard)} answer={answerOnBranch} send={sendControl} pending={null} />
   : page === '/control' ? <ControlView {...props} control={data.control} actor={data.actor} today={today} names={data.names ?? undefined} />
-  : <GlanceView {...props} glance={data.glance} waiting={data.waiting ? Promise.resolve(data.waiting) : undefined} dashboard={Promise.resolve(data.dashboard)} answer={answerOnBranch} />;
+  // The home (and the old /map address): what needs you, then the map.
+  : (
+    <>
+      <HomeView {...props} waiting={Promise.resolve(data.waiting)} dashboard={Promise.resolve(data.dashboard)} answer={answerOnBranch} />
+      {data.appMap ? <AppMapView {...props} view={data.appMap} pictureBase="/pictures/" initialSelected={query.get('node') ?? undefined} initialView={query.get('view') ?? undefined} /> : <NoAppMap {...props} onboardPrompt={data.onboardPrompt} />}
+    </>
+  );
 
 // The theme toggle keeps its cookie here too, as in the app.
 const theme = parseTheme(document.cookie.match(new RegExp(`(?:^|; )${THEME_COOKIE}=([^;]*)`))?.[1]);

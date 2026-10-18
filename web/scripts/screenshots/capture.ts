@@ -12,11 +12,11 @@ async function main() {
   const browser = await chromium.launch();
   const page = await browser.newPage({ viewport: { width: 1280, height: 1024 }, colorScheme: 'dark' });
   mkdirSync(outDir, { recursive: true });
-  // The Map opens at a place by address: Decisions, with its one hop lit.
-  for (const name of ['product', 'map', 'decisions', 'tickets', 'control', 'overseer']) {
+  // The home is the map. It opens at a place by address: Decisions, with its one hop lit.
+  for (const name of ['map', 'decisions', 'tickets', 'control', 'overseer']) {
     const file = `${repo}-${name}.png`;
     const query = name === 'map' ? '?node=decisions' : '';
-    await page.goto(`${base}/r/${owner}/${repo}/${name === 'product' ? '' : `${name}/`}${query}`, { waitUntil: 'networkidle' });
+    await page.goto(`${base}/r/${owner}/${repo}/${name === 'map' ? '' : `${name}/`}${query}`, { waitUntil: 'networkidle' });
     await page.screenshot({ path: join(outDir, file), fullPage: true });
     console.log(file);
   }

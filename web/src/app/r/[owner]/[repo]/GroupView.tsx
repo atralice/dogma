@@ -62,7 +62,7 @@ export function FlowView({ owner, repo, flow, appName }: { owner: string; repo: 
   ];
   return (
     <main style={{ maxWidth: '1200px', margin: '0 auto', padding: '32px 24px' }}>
-      <Breadcrumb linkAs={Link} style={{ marginBottom: '16px' }} items={[{ label: appName || `${owner}/${repo}`, href: basePath }, { label: 'Flows', href: `${basePath}#flows` }, { label: flow.title }]} />
+      <Breadcrumb linkAs={Link} style={{ marginBottom: '16px' }} items={[{ label: appName || `${owner}/${repo}`, href: basePath }, { label: flow.title }]} />
       <div style={{ marginBottom: '16px' }}>
         <Text as="h1" variant="title" style={{ marginBottom: '8px' }}>{flow.title}</Text>
         {flow.what && <Text as="p" tone="muted" style={{ fontSize: '16px' }}>{flow.what}</Text>}

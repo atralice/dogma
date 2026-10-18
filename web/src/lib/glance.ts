@@ -1,6 +1,6 @@
 import type { AppMap, Decision, Feature, OptionCard, Person, Requirement, Surface, Module } from '@appmap/core';
 import { featureGroupings, type FeatureGroupings } from './flows';
-import { alwaysAsk, featureScopes, flowFeatures, flowsOf, scopeFeatures, subjectTitle, answerLabel, followUpLabel, answerOptions, assigneeFor, attribution, controlFor, controlLine, decisionChain, decisionState, deciderLabel, compareDecisionIds, requirementGroups, checkPrompt, setupPrompt, checkAllPrompt, index, labelsFor, person, personName, reduceMapDecisions } from '@appmap/core';
+import { alwaysAsk, featureScopes, flowFeatures, flowsOf, scopeFeatures, subjectTitle, answerLabel, followUpLabel, answerOptions, assigneeFor, attribution, controlFor, controlLine, decisionChain, decisionState, deciderLabel, compareDecisionIds, requirementGroups, checkPrompt, setupPrompt, checkAllPrompt, labelsFor, person, personName, reduceMapDecisions } from '@appmap/core';
 
 // View models for the repo pages. The map is a code index: parts are present unless `deprecated`,
 // and deprecated parts are hidden. There is no work status to show.
@@ -8,46 +8,6 @@ import { alwaysAsk, featureScopes, flowFeatures, flowsOf, scopeFeatures, subject
 /** How the Decisions page groups decisions: like the map, by surface, flow, role or app. */
 export const MAP_VIEWS = ['surfaces', 'flows', 'roles', 'apps'] as const;
 export type MapViewKind = (typeof MAP_VIEWS)[number];
-
-export interface GlanceView {
-  name: string;
-  description?: string;
-  totals: {
-    surfaces: number;
-    features: number;
-    modules: number;
-    /** Present surfaces, features and modules with a critical mark of their own. */
-    critical: number;
-    decisions: number;
-    deprecatedHidden: number;
-  };
-  /** Present flows, by title: what users can do. Each lists its features in step order. */
-  flows: Array<{
-    id: string;
-    title: string;
-    what: string;
-    /** The strictest mark of its steps (D-37). */
-    critical: boolean;
-    features: GlanceFeature[];
-  }>;
-  surfaces: Array<{
-    id: string;
-    title: string;
-    what: string;
-    critical: boolean;
-    features: GlanceFeature[];
-  }>;
-  /** Present features with `internal: true`, by title: "Behind the scenes" (D-145-4). */
-  internal: GlanceFeature[];
-  warnings: string[];
-}
-
-interface GlanceFeature {
-  id: string;
-  title: string;
-  what: string;
-  critical: boolean;
-}
 
 /** Whether a part or module is critical, and what an agent must do before changing it. */
 export interface ControlSummary {
@@ -169,7 +129,6 @@ const TOOL_GROUPS: Array<{ kind: string; label: string }> = [
   { kind: 'other', label: 'Other' },
 ];
 
-const byTitle = <T extends { title: string }>(a: T, b: T) => a.title.localeCompare(b.title);
 
 export const ownerViews = (map: AppMap, ids: string[] | undefined): OwnerView[] =>
   (ids ?? []).map(id => person(map, id) ?? { id, name: id });
@@ -190,57 +149,6 @@ function presentFeature(map: AppMap, featureId: string): Feature | null {
   if (!feature || feature.deprecated || !presentSurfaces(map).has(feature.surface)) return null;
   return feature;
 }
-
-export function buildGlance(map: AppMap, warnings: string[]): GlanceView {
-  // `index` already hides deprecated parts and features on deprecated surfaces.
-  const idx = index(map);
-  const features = idx.surfaces.flatMap(s => s.features);
-
-  const present = new Set([
-    ...idx.surfaces.map(s => `surface:${s.surface.id}`),
-    ...features.map(f => `feature:${f.feature.id}`),
-    ...idx.modules.map(z => `module:${z.module.id}`),
-  ]);
-  const critical = new Set((map.control.critical ?? []).map(m => m.subject).filter(s => present.has(s)));
-
-  const surfaces = idx.surfaces
-    .map(({ surface, critical, features }) => ({
-      id: surface.id,
-      title: surface.title,
-      what: surface.what,
-      critical,
-      features: features
-        .map(({ feature, critical }) => ({ id: feature.id, title: feature.title, what: feature.what, critical }))
-        .sort(byTitle),
-    }))
-    // Most features first, then by title.
-    .sort((a, b) => b.features.length - a.features.length || byTitle(a, b));
-
-  const byId = new Map(surfaces.flatMap(s => s.features).map(f => [f.id, f]));
-  const flows = flowsOf(map).map(flow => {
-    const steps = flowFeatures(map, flow).flatMap(s => byId.get(s.feature.id) ?? []);
-    return { id: flow.id, title: flow.title, what: flow.what, critical: steps.some(f => f.critical), features: steps };
-  });
-  const internal = features.filter(f => f.feature.internal === true).flatMap(f => byId.get(f.feature.id) ?? []).sort(byTitle);
-
-  return {
-    name: map.config.name,
-    description: map.config.description,
-    totals: {
-      surfaces: idx.surfaces.length,
-      features: features.length,
-      modules: idx.modules.length,
-      critical: critical.size,
-      decisions: idx.decisionCount,
-      deprecatedHidden: map.features.length - features.length,
-    },
-    flows,
-    surfaces,
-    internal,
-    warnings,
-  };
-}
-
 
 export function decisionView(map: AppMap, d: Decision, followUpStates: Record<string, 'open' | 'closed'> = {}): DecisionView {
   const name = (id?: string) => (id === 'jev' ? 'Jev' : personName(map, id));
