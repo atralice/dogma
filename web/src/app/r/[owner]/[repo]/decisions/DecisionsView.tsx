@@ -8,6 +8,7 @@ import { MAP_VIEWS, type MapViewKind } from '@/lib/glance';
 import { buildEditPrompt, type EditActor } from '@/lib/map-edits';
 import { usePendingEdits } from '../usePendingEdits';
 import { PendingChanges } from '../map/MapEdits';
+import { useInvited } from '../RepoLinks';
 import { DecisionItem, type AnswerHandler } from '../DecisionItem';
 import { BranchInbox } from './BranchInbox';
 import type { AnswerAction } from '../BranchAnswer';
@@ -47,6 +48,8 @@ function DecideWithAgent({ repo, prompt, count }: { repo: string; prompt: string
 }
 
 export default function DecisionsView({ owner, repo, decisions, actor, today, inbox, answerOnBranch }: Props) {
+  // An invited person has no agent: they answer on a branch, where AppMap posts the answer (D-172-1), and get no prompts.
+  const invited = useInvited();
   const [view, setView] = useState<MapViewKind>('surfaces');
   const byUid = new Map(decisions.all.map((d) => [d.uid, d]));
   // An answer leaves the draft when the map shows it: the question is answered, or the old answer was replaced.
@@ -54,7 +57,7 @@ export default function DecisionsView({ owner, repo, decisions, actor, today, in
     e.type === 'answer' && (e.change ? !byUid.has(e.uid) : byUid.get(e.uid)?.state === 'answered')
   );
   const queued = new Set(edits.flatMap((e) => (e.type === 'answer' ? [e.uid] : [])));
-  const answer = (uid: string): AnswerHandler => (value, label, why, change) => {
+  const answer = (uid: string): AnswerHandler | undefined => invited ? undefined : (value, label, why, change) => {
     const d = byUid.get(uid)!;
     add({ type: 'answer', uid, id: d.id, title: d.title, value, label, why, change });
   };
@@ -85,7 +88,7 @@ export default function DecisionsView({ owner, repo, decisions, actor, today, in
       <div style={{ display: 'flex', flexWrap: 'wrap', gap: '24px', alignItems: 'flex-start' }}>
         <div style={{ flex: '1 1 600px', minWidth: 0, display: 'flex', flexDirection: 'column', gap: '24px' }}>
           {inbox !== undefined && <BranchInbox owner={owner} repo={repo} inbox={inbox} personId={actor?.personId} answer={answerOnBranch} />}
-          {mine.length > 0 && (
+          {mine.length > 0 && !invited && (
             <Panel>
               <PanelHeader title="Waiting for you" meta={mine.length} />
               <PanelBody>

@@ -31,15 +31,15 @@ export function HomeView({ owner, repo, waiting, dashboard, answer, plain, child
   return (
     <main style={{ display: 'flex', flexDirection: 'column', height: 'calc(100vh - 104px)' }}>
       <section aria-label="What needs you" style={{ flex: '0 1 auto', maxHeight: '40%', overflowY: 'auto', width: '100%', maxWidth: '1200px', margin: '0 auto', padding: '24px 24px 0', boxSizing: 'border-box' }}>
-      {/* The strip links pull requests on GitHub: the developer's work. */}
-      {!plain && (
-        <Suspense fallback={null}>
-          <WaitingStrip waiting={waiting} />
+        {/* The strip links pull requests on GitHub: the developer's work. */}
+        {!plain && (
+          <Suspense fallback={null}>
+            <WaitingStrip waiting={waiting} />
+          </Suspense>
+        )}
+        <Suspense fallback={<Text as="p" variant="small" tone="faint" style={{ marginBottom: '24px' }}>Loading what needs you…</Text>}>
+          <Dashboard owner={owner} repo={repo} dashboard={dashboard} answer={answer} plain={plain} />
         </Suspense>
-      )}
-      <Suspense fallback={<Text as="p" variant="small" tone="faint" style={{ marginBottom: '24px' }}>Loading what needs you…</Text>}>
-        <Dashboard owner={owner} repo={repo} dashboard={dashboard} answer={answer} plain={plain} />
-      </Suspense>
       </section>
       <div style={{ flex: '1 1 0', minHeight: 0 }}>{children}</div>
     </main>

@@ -8,5 +8,5 @@ import { RepoLinks } from './RepoLinks';
 export default async function RepoLayout({ children, params }: { children: ReactNode; params: Promise<{ owner: string; repo: string }> }) {
   const [{ owner, repo }, { token }] = await Promise.all([params, requireUser()]);
   const origin = appmapOrigin();
-  return <RepoLinks production={origin && `${origin}/r/${owner}/${repo}`} plain={!!token?.invited}>{children}</RepoLinks>;
+  return <RepoLinks production={origin && `${origin}/r/${owner}/${repo}`} invited={!!token?.invited}>{children}</RepoLinks>;
 }

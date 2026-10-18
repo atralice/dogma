@@ -28,6 +28,7 @@ import FeatureView from '@/app/r/[owner]/[repo]/f/[feature]/FeatureView';
 import { FlowView } from '@/app/r/[owner]/[repo]/GroupView';
 import { NoAppMap } from '@/app/r/[owner]/[repo]/map/NoAppMap';
 import { setPath } from '../screenshots/stubs/navigation';
+import { RepoLinks } from '@/app/r/[owner]/[repo]/RepoLinks';
 
 // Browser entry for the local preview: the same components the app renders, fed from window data.
 type Data = {
@@ -106,7 +107,10 @@ document.documentElement.style.colorScheme = theme;
 
 createRoot(document.getElementById('root')!).render(
   <ThemeProvider initial={theme}>
-    <RepoHeader owner={data.owner} repo={data.repo} config={data.config} branch={data.branch} />
-    {body}
+    {/* ?as=invited shows the pages as a person invited with no GitHub account sees them (D-172-1). */}
+    <RepoLinks production={null} invited={query.get('as') === 'invited'}>
+      <RepoHeader owner={data.owner} repo={data.repo} config={data.config} branch={data.branch} />
+      {body}
+    </RepoLinks>
   </ThemeProvider>
 );

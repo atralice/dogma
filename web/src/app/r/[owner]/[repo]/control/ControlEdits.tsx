@@ -4,7 +4,6 @@ import { useState, useTransition } from 'react';
 import { Button, List, ListItem, Panel, PanelBody, PanelHeader, Text, TextInput } from '@appmap/ui';
 import type { Decider } from '@appmap/core';
 import type { AreaRow } from '@/lib/control-areas';
-import { addEdit } from '@/lib/map-edits';
 import { plainEdit, type ControlEdit, type ControlRequest } from '@/lib/control-requests';
 import type { ControlResult } from '@/lib/control-actions';
 import { age } from '@/lib/waiting';
@@ -13,16 +12,6 @@ import { age } from '@/lib/waiting';
 // always-ask items. They queue here, then AppMap sends them to the developer as one request.
 
 export type SendControl = (owner: string, repo: string, edits: ControlEdit[]) => Promise<ControlResult>;
-
-export function useControlEdits() {
-  const [edits, setEdits] = useState<ControlEdit[]>([]);
-  return {
-    edits,
-    queue: (e: ControlEdit) => setEdits((prev) => addEdit(prev, e) as ControlEdit[]),
-    remove: (i: number) => setEdits((prev) => prev.filter((_, j) => j !== i)),
-    clear: () => setEdits([]),
-  };
-}
 
 const mark = (row: AreaRow, decides: Decider | null): ControlEdit => ({
   type: 'mark',
