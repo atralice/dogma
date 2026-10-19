@@ -15,22 +15,17 @@ interface Props {
   pulls: Record<number, TicketPull> | null;
 }
 
-// The pick is a draft for a prompt in this browser only. The `important` mark stays in AppMap: it is not a label.
+// The pick is a draft for a prompt in this browser only. No ticket is marked important (D-185-2).
 const storageKey = (owner: string, repo: string) => `appmap:tickets:v1:${owner}/${repo}`;
-type Pick = { order: number[]; important: number[] };
+type Pick = { order: number[] };
 
 function usePick(owner: string, repo: string, pickable: ReadonlySet<number>) {
-  const [pick, setPick] = useState<Pick>({ order: [], important: [] });
+  const [pick, setPick] = useState<Pick>({ order: [] });
   useEffect(() => {
     try {
       const saved = JSON.parse(localStorage.getItem(storageKey(owner, repo)) ?? 'null');
       // A ticket that was closed, or that is now in progress, leaves the pick.
-      if (saved && Array.isArray(saved.order)) {
-        setPick({
-          order: saved.order.filter((n: unknown) => pickable.has(n as number)),
-          important: (saved.important ?? []).filter((n: unknown) => pickable.has(n as number)),
-        });
-      }
+      if (saved && Array.isArray(saved.order)) setPick({ order: saved.order.filter((n: unknown) => pickable.has(n as number)) });
     } catch {}
     // `pickable` comes from the page's data, which only changes on navigation.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -62,8 +57,6 @@ const labelStyle = (label: string) => {
   };
 };
 const STATUSES = ['all', 'to do', 'in progress'] as const;
-/** The tracker's `important` label, in any case, marks a ticket important (spec 5b). */
-const labelledImportant = (t: Ticket) => t.labels.some((l) => l.toLowerCase() === 'important');
 const NO_FILTER: TicketFilter = { text: '', author: '', label: '', assignee: '', milestone: '', part: '', status: 'all' };
 
 const options = (any: string, values: Iterable<string>) => [{ value: '', label: any }, ...[...new Set(values)].sort().map((v) => ({ value: v, label: v }))];
@@ -81,8 +74,8 @@ export default function TicketsView({ owner, repo, tickets, contexts, pulls }: P
   const toggle = (n: number) =>
     update(
       pick.order.includes(n)
-        ? { order: pick.order.filter((x) => x !== n), important: pick.important.filter((x) => x !== n) }
-        : { ...pick, order: [...pick.order, n] }
+        ? { order: pick.order.filter((x) => x !== n) }
+        : { order: [...pick.order, n] }
     );
   const moveTo = (from: number, to: number) => {
     if (from === to || to < 0 || to >= pick.order.length) return;
@@ -92,13 +85,10 @@ export default function TicketsView({ owner, repo, tickets, contexts, pulls }: P
   };
   // Drag and drop sets the order of the work; the drag handle also takes the arrow keys.
   const [drag, setDrag] = useState<{ from: number; over: number } | null>(null);
-  const markImportant = (n: number, on: boolean) =>
-    update({ ...pick, important: on ? [...pick.important, n] : pick.important.filter((x) => x !== n) });
 
   const picked: PickedTicket[] = pick.order.flatMap((n) => {
     const ticket = byNumber.get(n);
-    // The tracker's `important` label marks a ticket too (spec 5b).
-    return ticket ? [{ ticket, context: contexts[n] ?? { parts: [], decisions: {} }, important: pick.important.includes(n) || labelledImportant(ticket) }] : [];
+    return ticket ? [{ ticket, context: contexts[n] ?? { parts: [], decisions: {} } }] : [];
   });
   const prompt = buildTicketPrompt(`${owner}/${repo}`, picked);
   const shown = filterTickets(all, filter, pullOf, contexts);
@@ -199,14 +189,14 @@ export default function TicketsView({ owner, repo, tickets, contexts, pulls }: P
                 <PanelHeader
                   title="Work prompt"
                   meta={picked.length}
-                  actions={picked.length > 0 && <Button size="sm" variant="ghost" onClick={() => update({ order: [], important: [] })}>Clear</Button>}
+                  actions={picked.length > 0 && <Button size="sm" variant="ghost" onClick={() => update({ order: [] })}>Clear</Button>}
                 />
                 {picked.length === 0 ? (
                   <Text as="p" variant="small" tone="muted" style={{ padding: '16px' }}>Pick tickets. Several tickets go on one branch with one pull request, in the order you pick. Drag them to change it.</Text>
                 ) : (
                   <>
                     <ol style={{ listStyle: 'none', margin: 0, padding: '0 16px' }}>
-                      {picked.map(({ ticket, important }, i) => (
+                      {picked.map(({ ticket }, i) => (
                         <li
                           key={ticket.number}
                           draggable={picked.length > 1}
@@ -255,12 +245,9 @@ export default function TicketsView({ owner, repo, tickets, contexts, pulls }: P
                             </button>
                           )}
                           <Text variant="data" tone="faint" style={{ width: '16px', paddingTop: '1px' }}>{i + 1}</Text>
-                          <div style={{ flex: 1, minWidth: 0, display: 'flex', flexDirection: 'column', gap: '6px' }}>
-                            <Text variant="small" style={{ whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={ticket.title}>
-                              #{ticket.number} {ticket.title}
-                            </Text>
-                            <Checkbox label="Important" title={labelledImportant(ticket) ? 'The tracker labels this ticket important' : 'Plan it with the agent first, and answer its critical calls yourself'} checked={important} disabled={labelledImportant(ticket)} onChange={(e) => markImportant(ticket.number, e.target.checked)} />
-                          </div>
+                          <Text variant="small" style={{ flex: 1, minWidth: 0, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' }} title={ticket.title}>
+                            #{ticket.number} {ticket.title}
+                          </Text>
                           <div style={{ display: 'flex', gap: '2px', flexShrink: 0 }}>
                             <Button size="sm" variant="ghost" aria-label="Remove this ticket" onClick={() => toggle(ticket.number)}>✕</Button>
                           </div>

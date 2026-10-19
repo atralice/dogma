@@ -1,9 +1,6 @@
 id: map-decisions
 surface: cli
 title: Map Decisions
-what: Lists the current decisions, which are the head of each chain. With an id, it shows the history of one decision.
-reach: Run `map decisions`, or `map decisions <id>`.
-entry:
-  - 'packages/core/src/decisions.ts'
-modules: [cli, core]
+what: The old map decisions command, which listed the current decisions or the history of one. It left with ticket 185 (D-185-3). Agents read .map/decisions/, and people use the Decisions page.
+deprecated: true
 owners: [antonio]

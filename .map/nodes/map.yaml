@@ -12,7 +12,6 @@ arcs:
   - { name: "<feature>", to: feature, control: row }
   - { name: Decisions page, to: decisions, control: link }
   - { name: Answer, to: answer-on-branch, control: cta, inputs: [Answer, Your reason] }
-  - { name: "review #<n>", to: github-pull-request, control: link }
   - { name: "#<n>", to: github-pull-request, control: link }
   - { name: Open in Claude Code, to: dashboard-prompt, control: cta }
   - { name: All repositories, to: repositories, control: faint-link, menu: true }

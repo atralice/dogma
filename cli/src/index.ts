@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
-import { agentsBlock, approvalLines, loadMap, gateLines, formatCheck, formatDecisions, summarizeByDir, DEFAULT_CLI, SCHEMA_VERSION } from '@appmap/core';
-import { validate, check, proof, writeAgentsBlock, hookDecision, decisions, load } from './cli-adapter.js';
+import { agentsBlock, approvalLines, loadMap, gateLines, formatCheck, summarizeByDir, DEFAULT_CLI, SCHEMA_VERSION } from '@appmap/core';
+import { validate, check, proof, writeAgentsBlock, hookDecision, load } from './cli-adapter.js';
 import { VERSION } from './version.js';
 import { GitFS, changedFiles } from './git-fs.js';
 
@@ -13,7 +13,6 @@ Usage:
   map validate [--json] [--verbose]  Check .map/: fields, pointers, drift, control, credentials
                                      (--verbose lists every file that is not mapped yet)
   map check <file>... [--json]       Before a change: GO, ASK (continue and record proposals) or REFUSE
-  map decisions [D-n] [--json]       Open questions and current answers (the head of each chain), or one decision's history
   map gate [--base <rev>]            The merge gate for CI: fails while a decision has a proposal and
                                      no answer (no open proposal reaches the default branch). With --base,
                                      also fails when the changes since <rev> touch the stakeholder's parts
@@ -93,9 +92,6 @@ async function main() {
       console.log(json ? JSON.stringify(result, null, 2) : formatCheck(map, result));
       // Exit codes let scripts and hooks act on the verdict: 0 go, 2 ask, 3 refuse.
       process.exit(result.verdict === 'go' ? 0 : result.verdict === 'ask' ? 2 : 3);
-    } else if (command === 'decisions') {
-      const { map, current, chain } = await decisions(cwd, rest[0] ?? null);
-      console.log(json ? JSON.stringify(chain ?? current, null, 2) : formatDecisions(map, current, chain));
     } else if (command === 'gate') {
       const baseRev = takeOption(rest, '--base');
       const { map, root } = await load(cwd);

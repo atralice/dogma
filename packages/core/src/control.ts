@@ -1,7 +1,6 @@
 import type { AlwaysAskItem, AppMap, AppNode, CriticalMark, Decider, Feature, Flow, Label, Person, Surface, Module } from './types.js';
 import { entryHas, moduleHas } from './paths.js';
 import { flowFeatures, flowsOf } from './flows.js';
-import { IMPORTANT_TICKET_TEXT } from './prompts.js';
 
 /** Always on. The stakeholder can add items but can't remove these. */
 export const DEFAULT_ALWAYS_ASK: readonly AlwaysAskItem[] = [
@@ -97,8 +96,6 @@ export function controlFor(map: AppMap, subject: string): EffectiveControl {
 
 export type Verdict = 'go' | 'ask' | 'refuse';
 
-/** The work prompt of an important ticket says this, then the ticket ("#43"). The Tickets page writes it. */
-
 /** How an agent records a call that a person owns: a decision with `proposed` and no `answer`. */
 export const PROPOSAL_STEPS =
   'Record the call as a proposal: add .map/decisions/<uid>.yaml, where <uid> is a new UUID. ' +
@@ -110,12 +107,11 @@ export const PROPOSAL_STEPS =
 
 /**
  * What an agent does on ASK (spec 5b). It does not stop: it makes its best call, continues, and records the call.
- * The person who decides answers each proposal before the merge. Only an important ticket stops the agent.
+ * The person who decides answers each proposal before the merge. No ticket stops the agent (D-185-2).
  */
 export const ASK_STEPS =
   `Do not stop. Make your best call, continue, and record each call that you make in this area. ${PROPOSAL_STEPS} ` +
-  'A call that an answered decision already makes needs no proposal. ' +
-  `Exception: on an important ticket, stop and ask the developer before the change. Your work prompt then says "${IMPORTANT_TICKET_TEXT} #<ticket>".`;
+  'A call that an answered decision already makes needs no proposal.';
 
 export interface FileCheck {
   file: string;

@@ -13,7 +13,8 @@ const link = { color: 'inherit' } as const;
 const rule = { borderTop: '1px solid color-mix(in srgb, currentColor 12%, transparent)', paddingTop: '12px' } as const;
 
 /**
- * Needs you (spec 5h): what waits on this person, with a count. Each decision is a decision card.
+ * Needs you (spec 5h): the one list of what waits on this person (D-185-1), with a count. Each item shows how long it
+ * waits. Each decision is a decision card.
  * `plain` (the stakeholder's view): no links to GitHub and no branch names, so nothing asks her to read code.
  */
 function NeedsYou({ owner, repo, view, answer, plain }: { owner: string; repo: string; view: DashboardView['needsYou']; answer?: AnswerAction; plain?: boolean }) {
@@ -21,7 +22,8 @@ function NeedsYou({ owner, repo, view, answer, plain }: { owner: string; repo: s
     <Panel style={{ marginBottom: '24px' }}>
       <PanelHeader title="Needs you" meta={view.count} />
       <PanelBody>
-        {view.count === 0 && <Text tone="muted">Nothing waits for your decision or approval.</Text>}
+        {view.count === 0 && <Text tone="muted">Nothing waits for your decision or review.</Text>}
+        {view.notes.map((n) => <Text key={n} as="p" variant="small" tone="faint">{n}</Text>)}
         <div style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
           {view.reviews.length > 0 && (
             <section aria-label="Pull requests to review">
@@ -41,6 +43,7 @@ function NeedsYou({ owner, repo, view, answer, plain }: { owner: string; repo: s
                 Send to your agent · <a href={h.url} target="_blank" rel="noreferrer" style={link}>#{h.pr}</a> · {h.branch}
               </Text>
               {h.lines.map((l) => <Text key={l} as="p">{l}, send to your agent.</Text>)}
+              {h.since && <Text variant="small" tone="faint" as="p">waiting {age(h.since)}</Text>}
               <div style={{ marginTop: '6px' }}><SendToAgent repo={`${owner}/${repo}`} prompt={h.prompt} /></div>
             </section>
           ))}
@@ -50,7 +53,7 @@ function NeedsYou({ owner, repo, view, answer, plain }: { owner: string; repo: s
                 Send to your agent · <a href={c.url} target="_blank" rel="noreferrer" style={link}>#{c.issue}</a> · control changes
               </Text>
               <Text as="p">{c.title}</Text>
-              <Text variant="small" tone="faint" as="p">Sent in AppMap {age(c.at)} ago. Agents follow it when its pull request merges.</Text>
+              <Text variant="small" tone="faint" as="p">Sent in AppMap, waiting {age(c.at)}. Agents follow it when its pull request merges.</Text>
               <div style={{ marginTop: '6px' }}><SendToAgent repo={`${owner}/${repo}`} prompt={c.prompt} /></div>
             </section>
           ))}
@@ -65,7 +68,7 @@ function NeedsYou({ owner, repo, view, answer, plain }: { owner: string; repo: s
               )}
               {g.decisions.map((d) => (
                 <div key={d.uid}>
-                  <DecisionItem d={d} mine defaultOpen branch={g.branch} />
+                  <DecisionItem d={d} mine defaultOpen branch={g.branch} waiting={age(d.since)} />
                   {answer && <div style={{ paddingLeft: '52px' }}><BranchAnswerForm owner={owner} repo={repo} pr={g.pr} d={d} answer={answer} /></div>}
                 </div>
               ))}
@@ -76,7 +79,8 @@ function NeedsYou({ owner, repo, view, answer, plain }: { owner: string; repo: s
               <Text variant="label" as="p" style={{ marginBottom: '6px' }}>
                 Decide · <Link href={`/r/${owner}/${repo}/decisions`} style={link}>Decisions page</Link>
               </Text>
-              {view.main.map((d) => <DecisionItem key={d.uid} d={d} mine defaultOpen />)}
+              {/* A question with no proposal has no day: it shows no age. */}
+              {view.main.map((d) => <DecisionItem key={d.uid} d={d} mine defaultOpen waiting={d.proposed?.at && age(d.proposed.at)} />)}
             </section>
           )}
         </div>

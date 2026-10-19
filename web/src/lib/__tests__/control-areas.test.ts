@@ -50,9 +50,9 @@ test('control areas - no code, diffs or file paths anywhere (spec 7, AC 2)', asy
 });
 
 test('home - Needs you for the stakeholder leaves out pull request reviews and hand-offs to an agent', () => {
-  const n = { count: 5, branches: [], main: [{}, {}] as any, reviews: [{}] as any, handoffs: [{}] as any, controlRequests: [{}] as any } as NeedsYou;
+  const n = { count: 5, branches: [], main: [{}, {}] as any, reviews: [{}] as any, handoffs: [{}] as any, controlRequests: [{}] as any, notes: ['GitHub'] } as NeedsYou;
   const plain = stakeholderNeedsYou(n);
-  assert.deepEqual([plain.count, plain.reviews.length, plain.handoffs.length, plain.controlRequests.length, plain.main.length], [2, 0, 0, 0, 2]);
+  assert.deepEqual([plain.count, plain.reviews.length, plain.handoffs.length, plain.controlRequests.length, plain.notes.length, plain.main.length], [2, 0, 0, 0, 0, 2]);
 });
 
 test('home - What changed names who approved each change, and the parts it touched', async () => {

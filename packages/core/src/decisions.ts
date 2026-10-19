@@ -55,12 +55,6 @@ export function compareDecisionIds(a: string, b: string): number {
   return pa.n - pb.n;
 }
 
-
-/** A decision by uid or by its `D-` id. */
-export function findDecision(log: DecisionLog, ref: string): Decision | undefined {
-  return log.byUid.get(ref) ?? [...log.byUid.values()].find(d => d.id.toLowerCase() === ref.toLowerCase());
-}
-
 /** The whole chain that `uid` belongs to, oldest first. Stops on a loop. */
 export function decisionChain(log: DecisionLog, uid: string): Decision[] {
   const seen = new Set<string>();

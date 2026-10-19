@@ -2,7 +2,7 @@ import { SUMMARY_END, SUMMARY_START, personByGithub, personName, subjectTitle, t
 import type { ChangeRef } from './db/sync';
 import type { BranchDecisions } from './branch-inbox';
 import type { DecisionView } from './glance';
-import type { WaitingItem } from './waiting';
+import type { Review, Reviews } from './waiting';
 import type { ControlRequest } from './control-requests';
 
 // The developer dashboard (spec 5h, 6c): Needs you and What changed, in the app only (no email, no Slack). Text comes
@@ -117,7 +117,10 @@ export function buildWhatChanged(map: AppMap, changes: readonly ChangeRef[], tex
   return { since: since.toISOString(), lastVisit, groups: list, count: changes.length };
 }
 
-/** What waits on this person, at the top of the dashboard, with a count. Each decision is a decision card. */
+/**
+ * What waits on this person, at the top of the home, with a count. It is the one list of what waits (D-185-1): each item
+ * shows how long it waits. Each decision is a decision card.
+ */
 export interface NeedsYou {
   count: number;
   /** Decisions on open branches that this person answers, grouped by pull request. */
@@ -125,11 +128,13 @@ export interface NeedsYou {
   /** Open decisions on the default branch that this person answers. */
   main: DecisionView[];
   /** Pull requests that wait for this person's review (the developer only). */
-  reviews: WaitingItem[];
+  reviews: Review[];
   /** For the developer: answers given in AppMap that wait to go to the agent ("Agos answered D-43-1, send to your agent"). */
   handoffs: Handoff[];
   /** For the developer: control changes that the stakeholder sent in AppMap, waiting to go to the agent (#95). */
   controlRequests: ControlRequest[];
+  /** What AppMap could not read, e.g. the open pull requests. */
+  notes: string[];
 }
 
 export interface Handoff {
@@ -139,13 +144,15 @@ export interface Handoff {
   /** "Antonio Tralice answered D-80-1" */
   lines: string[];
   prompt: string;
+  /** The first answer: since when it waits. */
+  since?: string;
 }
 
 export function buildNeedsYou(
   personId: string | undefined,
   inbox: readonly BranchDecisions[] | null,
   main: readonly DecisionView[],
-  reviews: readonly WaitingItem[],
+  reviews: Reviews | null,
   developerId?: string,
   controlRequests: readonly ControlRequest[] = [],
 ): NeedsYou {
@@ -155,14 +162,15 @@ export function buildNeedsYou(
   // On a pull request preview, `main` is that branch's map: its pending decisions are already in the inbox.
   const inInbox = new Set((inbox ?? []).flatMap((g) => g.decisions.map((d) => d.uid)));
   const onMain = main.filter((d) => d.state !== 'answered' && mine(d) && !inInbox.has(d.uid));
-  const prs = reviews.filter((r) => r.kind === 'review');
+  const prs = reviews?.reviews ?? [];
   const handoffs: Handoff[] =
     personId && personId === developerId
-      ? (inbox ?? []).flatMap((g) =>
-          g.afterReview
-            ? [{ pr: g.pr, url: g.url, branch: g.branch, prompt: g.afterReview, lines: g.decisions.flatMap((d) => (d.posted ? [`${d.posted.name} answered ${d.id}`] : [])) }]
-            : [],
-        )
+      ? (inbox ?? []).flatMap((g) => {
+          if (!g.afterReview) return [];
+          const posted = g.decisions.flatMap((d) => (d.posted ? [{ ...d.posted, id: d.id }] : []));
+          const since = posted.map((p) => p.at).sort()[0];
+          return [{ pr: g.pr, url: g.url, branch: g.branch, prompt: g.afterReview, lines: posted.map((p) => `${p.name} answered ${p.id}`), ...(since && { since }) }];
+        })
       : [];
   const control = personId && personId === developerId ? [...controlRequests] : [];
   return {
@@ -172,6 +180,7 @@ export function buildNeedsYou(
     reviews: prs,
     handoffs,
     controlRequests: control,
+    notes: reviews?.notes ?? [],
   };
 }
 
@@ -209,5 +218,5 @@ export function parseChangeTexts(changes: readonly ChangeRef[], repository: Reco
  * control changes) are the developer's work, and they show code, so her home leaves them out.
  */
 export function stakeholderNeedsYou(n: NeedsYou): NeedsYou {
-  return { ...n, reviews: [], handoffs: [], controlRequests: [], count: n.count - n.reviews.length - n.handoffs.length - n.controlRequests.length };
+  return { ...n, reviews: [], handoffs: [], controlRequests: [], notes: [], count:n.count - n.reviews.length - n.handoffs.length - n.controlRequests.length };
 }

@@ -65,7 +65,7 @@ test('exit test 1b - 2. Needs you: a branch proposal shows as a decision card, A
 
   // The inbox, read live, with no branch opened: a card with both options and their tradeoffs.
   const inbox = buildBranchInbox(REPO, items, (sha) => maps[sha]);
-  const needs = buildNeedsYou('antonio', inbox, buildDecisionsView(await ownMap()).all, [], 'antonio');
+  const needs = buildNeedsYou('antonio', inbox, buildDecisionsView(await ownMap()).all, null, 'antonio');
   const card = needs.branches[0].decisions[0];
   assert.equal(card.id, 'D-91-1');
   assert.deepEqual(card.options.map((o) => [o.value, o.card?.gain]), [['hide', 'A short list.'], ['show', 'History is one search away.']]);
@@ -77,7 +77,7 @@ test('exit test 1b - 2. Needs you: a branch proposal shows as a decision card, A
   const posted = parseAnswers([review], BOT);
   const after = buildBranchInbox(REPO, items, (sha) => maps[sha], {}, { 202: posted });
   // It leaves his list, and comes back to him as the developer: send to your agent.
-  const dev = buildNeedsYou('antonio', after, [], [], 'antonio');
+  const dev = buildNeedsYou('antonio', after, [], null, 'antonio');
   assert.equal(dev.branches.length, 0);
   assert.deepEqual(dev.handoffs[0].lines, ['Antonio Tralice answered D-91-1']);
   assert.ok(dev.handoffs[0].prompt.includes('answer: { value: "show", by: antonio, at: "2026-10-06", why: "Clients come back after a break."'));

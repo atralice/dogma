@@ -38,7 +38,8 @@ export interface DecisionView {
     why?: string;
     said?: { lang: string; text: string };
   };
-  proposed?: { value: string | number; label: string; by: string; why?: string };
+  /** `at`: the day of the proposal, so Needs you shows how long it waits. */
+  proposed?: { value: string | number; label: string; by: string; why?: string; at?: string };
   /** Who must answer. */
   assignee?: { id: string; name: string };
   scope: string;
@@ -130,7 +131,7 @@ export function decisionView(map: AppMap, d: Decision, followUpStates: Record<st
       why: a.why,
       said: a.said,
     },
-    proposed: d.proposed && { value: d.proposed.value, label: answerLabel(d, d.proposed.value), by: name(d.proposed.by), why: d.proposed.why },
+    proposed: d.proposed && { value: d.proposed.value, label: answerLabel(d, d.proposed.value), by: name(d.proposed.by), why: d.proposed.why, ...(d.proposed.at && { at: String(d.proposed.at) }) },
     assignee: assignee ? { id: assignee, name: name(assignee) } : undefined,
     scope: d.scope,
     scopeTitle: scopeTitle(map, d.scope),

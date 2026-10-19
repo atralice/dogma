@@ -132,6 +132,7 @@ export function DecisionItem({
   mine,
   defaultOpen = false,
   branch,
+  waiting,
 }: {
   d: DecisionView;
   history?: DecisionView[];
@@ -145,6 +146,8 @@ export function DecisionItem({
   defaultOpen?: boolean;
   /** A proposal on this branch: its page reads the branch (#147). */
   branch?: string;
+  /** In Needs you: how long it waits, for example "2 h". */
+  waiting?: string;
 }) {
   const [open, setOpen] = useState(defaultOpen);
   const [changing, setChanging] = useState(false);
@@ -165,6 +168,7 @@ export function DecisionItem({
         {queued && <Tag tone="pending">in Changes</Tag>}
         <Text variant="small" tone="faint">
           {d.answer ? d.answer.byline.split(',')[0] : d.state === 'proposed' ? 'proposed' : 'open'}
+          {waiting && ` · waiting ${waiting}`}
           {showScope && ` · ${d.scopeTitle}`}
         </Text>
       </button>

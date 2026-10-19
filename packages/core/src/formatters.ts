@@ -1,6 +1,6 @@
 import type { AlwaysAskItem, AppMap, Decision } from './types.js';
 import { ASK_STEPS, attribution, deciderLabel, personName, type CheckResult, type EffectiveControl } from './control.js';
-import { answerLabel, assigneeFor, compareDecisionIds } from './decisions.js';
+import { answerLabel, assigneeFor } from './decisions.js';
 
 // Compact text for agents and people. It reads as plain text in a terminal and as Markdown in the web app.
 
@@ -8,7 +8,7 @@ import { answerLabel, assigneeFor, compareDecisionIds } from './decisions.js';
 export function controlLine(map: AppMap, control: EffectiveControl): string {
   if (control.decides === 'off-limits') return 'Off limits. Refuse: agents do not change this area.';
   if (control.decides === 'stakeholder') {
-    return `Critical. ${deciderLabel(map, 'stakeholder')} decides. Do not stop: record each call that you make here as a proposal for them. On an important ticket, stop and ask the developer.`;
+    return `Critical. ${deciderLabel(map, 'stakeholder')} decides. Do not stop: record each call that you make here as a proposal for them.`;
   }
   const who = deciderLabel(map, 'developer');
   const Who = who.charAt(0).toUpperCase() + who.slice(1);
@@ -18,7 +18,7 @@ export function controlLine(map: AppMap, control: EffectiveControl): string {
 function alwaysAskSection(map: AppMap, items: AlwaysAskItem[]): string[] {
   return [
     '## Always ask',
-    'A change that does any of these is a critical call. Record it as a proposal (on an important ticket, stop and ask the developer):',
+    'A change that does any of these is a critical call. Record it as a proposal:',
     ...items.map(a => `- ${a.text}${a.default ? ' (default)' : ` (added ${attribution(map, a)})`}`),
   ];
 }
@@ -60,23 +60,5 @@ export function formatCheck(map: AppMap, result: CheckResult): string {
     lines.push(`- ${c.file}: ${where.length ? `${where.join(', ')}. ${status}` : 'not mapped yet'}`);
   }
   lines.push('', ...alwaysAskSection(map, result.alwaysAsk));
-  return lines.join('\n');
-}
-
-/** The file of a decision: the CLI on its own has no AppMap address, so it names the file (#147). */
-const fileOf = (d: Decision) => ` (.map/decisions/${d.uid}.yaml)`;
-
-/** The current decisions and open questions, or one decision's chain (oldest first) when `chain` is given. */
-export function formatDecisions(map: AppMap, current: Decision[], chain?: Decision[]): string {
-  if (chain) {
-    return [`# History of ${chain[chain.length - 1].id}`, ...chain.map((d, i) => `${i + 1}. ${decisionLine(map, d)}${fileOf(d)}`)].join('\n');
-  }
-  if (current.length === 0) return 'no decision recorded';
-  current = [...current].sort((a, b) => compareDecisionIds(a.id, b.id));
-  const answered = current.filter(d => d.answer);
-  const open = current.filter(d => !d.answer);
-  const lines = [`# Decisions (${answered.length} answered, ${open.length} open)`];
-  if (open.length) lines.push('', '## Open questions', ...open.map(d => `- ${decisionLine(map, d)}${fileOf(d)}`));
-  lines.push('', '## Answered', ...(answered.length ? answered.map(d => `- ${decisionLine(map, d)}${fileOf(d)}`) : ['none']));
   return lines.join('\n');
 }

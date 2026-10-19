@@ -99,8 +99,8 @@ test('control requests - the change the agent writes passes the merge gate only 
 
 test('control requests - they wait in the developer\'s Needs you, never in anyone else\'s', () => {
   const request = { issue: 140, url: 'u', title: 'Agos: Take back Web app', at: AT.toISOString(), prompt: 'p' };
-  const dev = buildNeedsYou('antonio', null, [], [], 'antonio', [request]);
+  const dev = buildNeedsYou('antonio', null, [], null, 'antonio', [request]);
   assert.deepEqual([dev.count, dev.controlRequests.length], [1, 1]);
-  const her = buildNeedsYou('agos', null, [], [], 'antonio', [request]);
+  const her = buildNeedsYou('agos', null, [], null, 'antonio', [request]);
   assert.deepEqual([her.count, her.controlRequests.length], [0, 0]);
 });

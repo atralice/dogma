@@ -1,7 +1,7 @@
 id: ticket-prompt
 surface: mission-control
 title: Ticket Prompt
-what: Turns the open issues that you pick into one work prompt for your agent. The prompt comes from the AppMap defaults. Several tickets go on one branch with one pull request, in the order that you set. You mark tickets as important. You can change the prompt before you copy it or hand it off. The change is not saved. The prompt adds the map parts that AppMap guesses from the ticket text, with their control and decisions. These events have IDs, counts and times only.
+what: Turns the open issues that you pick into one work prompt for your agent. The prompt comes from the AppMap defaults. Several tickets go on one branch with one pull request, in the order that you set. You can change the prompt before you copy it or hand it off. The change is not saved. The prompt adds the map parts that AppMap guesses from the ticket text, with their control and decisions. These events have IDs, counts and times only.
 reach: Select a repository, then select Tickets.
 entry:
   - 'web/src/lib/ticket-prompt.ts'

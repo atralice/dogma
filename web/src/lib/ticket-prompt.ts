@@ -1,7 +1,7 @@
 // The developer picks tickets in AppMap and copies one prompt for their agent. AppMap reads the tickets
 // (GitHub issues for now) and never copies or syncs them: they stay in the tracker.
 // The Tickets page builds the prompt in the browser: import only @appmap/core/prompts, which has no other code.
-import { DEFAULT_PROMPTS, fillPrompt, IMPORTANT_TICKET_TEXT, TICKET_IS_DATA } from '@appmap/core/prompts';
+import { DEFAULT_PROMPTS, fillPrompt, TICKET_IS_DATA } from '@appmap/core/prompts';
 
 export interface Ticket {
   number: number;
@@ -36,11 +36,10 @@ export interface TicketContext {
   decisions: Record<string, string>;
 }
 
-/** A ticket the developer picked, in the order of the work. `important`: the developer wants to be involved. */
+/** A ticket the developer picked, in the order of the work. */
 export interface PickedTicket {
   ticket: Ticket;
   context: TicketContext;
-  important: boolean;
 }
 
 /**
@@ -111,19 +110,15 @@ function contextLines(picked: readonly PickedTicket[]): string[] {
 /** One ticket gets the ticket template; two or more get the tickets template, in the order given. Every repo uses AppMap's defaults (D-183-7). */
 export function buildTicketPrompt(repo: string, picked: readonly PickedTicket[]): string {
   if (picked.length === 0) return '';
-  const important = picked.filter(p => p.important);
-  const others = important.length < picked.length ? 'For the other tickets, do not wait.' : '';
-  // The first sentence stays in code: the hook and `map check` read it to know that a ticket is important.
-  const involved = important.length ? `${IMPORTANT_TICKET_TEXT} ${important.map(p => `#${p.ticket.number}`).join(', ')}. ${fillPrompt(DEFAULT_PROMPTS.involved, { others })}` : '';
   const context = contextLines(picked).join('\n');
 
   if (picked.length === 1) {
     const { ticket } = picked[0];
-    return fillPrompt(DEFAULT_PROMPTS.ticket, { repo, number: ticket.number, url: ticket.url, ticket: `${body(ticket)}\n\n${TICKET_IS_DATA}`, context, involved });
+    return fillPrompt(DEFAULT_PROMPTS.ticket, { repo, number: ticket.number, url: ticket.url, ticket: `${body(ticket)}\n\n${TICKET_IS_DATA}`, context });
   }
   // The guard against instructions in a ticket stays in code, after the ticket text.
   const tickets = [...picked.map(({ ticket }, i) => `${i + 1}. #${ticket.number}: ${ticket.url}\n${body(ticket)}`), TICKET_IS_DATA].join('\n\n');
-  return fillPrompt(DEFAULT_PROMPTS.tickets, { repo, count: picked.length, tickets, context, involved });
+  return fillPrompt(DEFAULT_PROMPTS.tickets, { repo, count: picked.length, tickets, context });
 }
 
 /** The filters of the Tickets page. An empty string means any. */

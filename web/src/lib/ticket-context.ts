@@ -1,4 +1,4 @@
-import { controlFor, controlLine, deciderLabel, decisionLine, featureScopes, flowFeatures, moduleHas, reduceMapDecisions, subjectTitle, type AppMap } from '@appmap/core';
+import { controlFor, controlLine, decisionLine, featureScopes, flowFeatures, moduleHas, reduceMapDecisions, subjectTitle, type AppMap } from '@appmap/core';
 import { type Ticket, type TicketContext, type TicketPart } from './ticket-prompt';
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -53,9 +53,7 @@ export function ticketContext(map: AppMap, ticket: Pick<Ticket, 'title' | 'body'
   for (const subject of ticketParts(map, ticket)) {
     const title = subjectTitle(map, subject);
     const control = controlFor(map, subject);
-    // The core line says "stop and ask" for a stakeholder part; the prompt's rule 2 replaces it.
-    const line = control.decides === 'stakeholder' ? `Critical. ${deciderLabel(map, 'stakeholder')} decides. Follow rule 2 for ASK.` : controlLine(map, control);
-    parts.push({ subject, title, control: line, critical: control.critical });
+    parts.push({ subject, title, control: controlLine(map, control), critical: control.critical });
     const related = relatedScopes(map, subject);
     for (const d of current) if (d.scope === 'global' || related.has(d.scope)) decisions[d.uid] = decisionLine(map, d);
   }

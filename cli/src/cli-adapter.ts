@@ -10,12 +10,9 @@ import {
   agentsBlock,
   upsertAgentsBlock,
   DEFAULT_CLI,
-  ASK_STEPS,
-  reduceMapDecisions,
-  decisionChain,
-  findDecision
+  ASK_STEPS
 } from '@appmap/core';
-import type { AppMap, CheckResult, Decision, ValidationResult } from '@appmap/core';
+import type { AppMap, CheckResult, ValidationResult } from '@appmap/core';
 import { NodeFSAdapter } from './fs-adapter.js';
 
 const NOT_FOUND = '.map/ directory not found (searched up from current directory)';
@@ -133,7 +130,7 @@ export async function hookDecision(input: HookInput): Promise<HookOutput | null>
     return { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: reason } };
   }
   // ASK does not stop the agent (spec 5b): the edit goes on, and the agent records its calls as proposals that the
-  // person who decides answers before the merge. Only an important ticket stops, and the ticket prompt says so.
+  // person who decides answers before the merge. No ticket stops the agent (D-185-2).
   const area = `${rel} is in a critical area (${areas}). ${deciderLabel(map, 'stakeholder')} decides it.`;
   return {
     systemMessage: `AppMap: ${area} The agent continues and records its calls there as proposals.`,
@@ -168,14 +165,4 @@ export async function writeAgentsBlock(cwd: string, file?: string, cli: string =
   const content = existsSync(path) ? readFileSync(path, 'utf-8') : '';
   writeFileSync(path, upsertAgentsBlock(content, agentsBlock(cli)));
   return path;
-}
-
-/** Current decisions, or the chain of one decision. */
-export async function decisions(cwd: string, id: string | null): Promise<{ map: AppMap; current: Decision[]; chain?: Decision[] }> {
-  const { map } = await load(cwd);
-  const log = reduceMapDecisions(map);
-  if (!id) return { map, current: log.current };
-  const found = findDecision(log, id);
-  if (!found) throw new Error(`Not found: decision ${id}. Run \`map decisions\` to list them.`);
-  return { map, current: log.current, chain: decisionChain(log, found.uid) };
 }

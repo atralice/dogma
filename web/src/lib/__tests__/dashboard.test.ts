@@ -84,15 +84,17 @@ test('dashboard - Needs you counts the decisions and approvals that wait on this
     'antonio',
     [{ pr: 9, branch: 'b', url: 'u', decisions: [{ ...view('D-9-1', 'antonio'), since: 's' }, { ...view('D-9-2', 'agos'), since: 's' }] }],
     [view('D-30', 'antonio', 'open'), view('D-31', 'antonio', 'answered'), view('D-32', 'agos', 'open')],
-    [{ kind: 'review', ref: '#9', label: 'x', url: 'u', since: 's' }, { kind: 'decision', ref: 'D-9-1', label: 'on #9', url: 'u', since: 's' }],
+    { reviews: [{ ref: '#9', label: 'x', url: 'u', since: 's' }], notes: ['AppMap could not read something.'] },
   );
+  // One list (D-185-1): decisions, reviews and what AppMap could not read.
   assert.equal(needs.count, 3);
   assert.deepEqual(needs.branches[0].decisions.map((d) => d.id), ['D-9-1']);
   assert.deepEqual(needs.main.map((d) => d.id), ['D-30']);
   assert.deepEqual(needs.reviews.map((r) => r.ref), ['#9']);
-  assert.equal(buildNeedsYou(undefined, null, [view('D-30', 'antonio', 'open')], []).count, 0);
+  assert.deepEqual(needs.notes, ['AppMap could not read something.']);
+  assert.equal(buildNeedsYou(undefined, null, [view('D-30', 'antonio', 'open')], null).count, 0);
   // On a branch view the branch's map has D-9-1 too: it shows once, from the inbox.
-  const onBranch = buildNeedsYou('antonio', [{ pr: 9, branch: 'b', url: 'u', decisions: [{ ...view('D-9-1', 'antonio'), since: 's' }] }], [view('D-9-1', 'antonio')], []);
+  const onBranch = buildNeedsYou('antonio', [{ pr: 9, branch: 'b', url: 'u', decisions: [{ ...view('D-9-1', 'antonio'), since: 's' }] }], [view('D-9-1', 'antonio')], null);
   assert.deepEqual([onBranch.count, onBranch.main.length], [1, 0]);
   assert.deepEqual(needs.handoffs, []);
 });
@@ -100,9 +102,10 @@ test('dashboard - Needs you counts the decisions and approvals that wait on this
 test('dashboard - an answer posted in AppMap leaves the list of the person and goes to the developer: send to your agent', () => {
   const posted = { ...view('D-9-1', 'agos'), since: 's', posted: { name: 'Agos', at: '2026-10-05', label: 'Show them' } };
   const inbox = [{ pr: 9, branch: 'b', url: 'u', decisions: [posted], afterReview: 'PROMPT' }];
-  assert.equal(buildNeedsYou('agos', inbox, [], [], 'antonio').count, 0);
-  const dev = buildNeedsYou('antonio', inbox, [], [], 'antonio');
-  assert.deepEqual(dev.handoffs, [{ pr: 9, url: 'u', branch: 'b', prompt: 'PROMPT', lines: ['Agos answered D-9-1'] }]);
+  assert.equal(buildNeedsYou('agos', inbox, [], null, 'antonio').count, 0);
+  const dev = buildNeedsYou('antonio', inbox, [], null, 'antonio');
+  // It waits since the answer.
+  assert.deepEqual(dev.handoffs, [{ pr: 9, url: 'u', branch: 'b', prompt: 'PROMPT', lines: ['Agos answered D-9-1'], since: '2026-10-05' }]);
   assert.equal(dev.count, 1);
 });
 
