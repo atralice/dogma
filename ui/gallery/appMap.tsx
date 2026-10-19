@@ -14,7 +14,6 @@ import {
   MapFrame,
   MapMenu,
   MapPointer,
-  TechBox,
   Text,
   ViewSelector,
   ZoomSteps,
@@ -60,7 +59,7 @@ export function AppMapSheets() {
   const [view, setView] = useState('lantern');
   const [zoom, setZoom] = useState(2);
   const [role, setRole] = useState('member');
-  const [layers, setLayers] = useState({ errors: true, effects: true, menu: false, technical: false });
+  const [layers, setLayers] = useState({ errors: true, effects: true, menu: false });
   const toggle = (id: string) => setLayers(l => ({ ...l, [id]: !l[id as keyof typeof l] }));
   const lit = (id: string) => selected === null || ['landing', 'sign-up', 'pricing'].includes(id) || selected !== 'landing';
 
@@ -84,7 +83,7 @@ export function AppMapSheets() {
 
   return (
     <div {...stylex.props(g.sheets)}>
-      <Sheet title="1 · Nodes: screen, error, message, third-party page, CLI, action, data source, module" height={250}>
+      <Sheet title="1 · Nodes: screen, error, message, third-party page, CLI, action" height={250}>
         <AppMapNode kind="screen" wireframe="app" title="Billing" meta="/app/settings/billing" x={30} y={40} width={W} label="Screen Billing" door={{ locked: true }} />
         <AppMapNode kind="screen" error title="Card declined" x={190} y={40} width={W} label="Screen Card declined, error" />
         <AppMapNode kind="message" title="Email: invitation" meta="outside the app" x={350} y={40} width={W} label="Message invitation" />
@@ -93,8 +92,6 @@ export function AppMapSheets() {
         <MapArcs width={980} height={250} arcs={[{ id: 'x', points: [{ x: 820, y: 190 }, { x: 960, y: 190 }], width: arcWidth(10) }]} />
         <ArcLabel name="Log in" control="cta" x={860} y={190} inputs={['email', 'password']} label="Log in" />
         <ActionDot x={915} y={190} label="Action Log in" />
-        <TechBox tag="ours" title="Our database" what="users · sessions" x={830} y={40} width={140} label="Data source Our database" />
-        <TechBox tag="module" title="auth" what="sign-in and sessions" x={830} y={100} width={140} label="Module auth" />
       </Sheet>
 
       <Sheet title="2 · A screen and its states: closed, and open with the error layer on" height={250}>
@@ -153,7 +150,6 @@ export function AppMapSheets() {
                 { id: 'errors', label: 'Errors', on: layers.errors, sample: <span {...stylex.props(g.sampleLine, g.sampleError)} /> },
                 { id: 'effects', label: 'Side effects', on: layers.effects, sample: <span {...stylex.props(g.sampleLine, g.sampleDotted)} /> },
                 { id: 'menu', label: 'Menu arcs', on: layers.menu, sample: <span {...stylex.props(g.sampleLine, g.sampleMenu)} /> },
-                { id: 'technical', label: 'Technical', on: layers.technical, sample: '</>' },
               ]}
               onToggle={toggle}
               roles={[{ id: 'anonymous', title: 'Anonymous' }, { id: 'member', title: 'Member' }, { id: 'owner', title: 'Owner' }]}
@@ -172,18 +168,6 @@ export function AppMapSheets() {
           <ArcLabel name="Start free" control="cta" x={250} y={80} selected={selected === 'landing'} label="Start free" />
           <ArcLabel name="See pricing" control="link" x={250} y={160} label="See pricing" />
         </div>
-      </Sheet>
-
-      <Sheet title="7 · The technical side follows what is lit" height={270}>
-        <MapFrame variant="lane" label="Client" x={20} y={14} width={940} height={80} />
-        <MapFrame variant="lane" label="Server" x={20} y={150} width={940} height={60} />
-        <MapFrame variant="lane" label="Data" x={20} y={210} width={460} height={60} />
-        <MapFrame variant="lane" label="Third parties" x={500} y={210} width={460} height={60} />
-        <TechBox tag="module" title="auth pages" what="sign-up and log-in" x={120} y={30} width={170} label="Module auth pages" />
-        <TechBox tag="module" title="accounts" what="users and sessions" x={330} y={160} width={170} label="Module accounts" />
-        <TechBox tag="module" title="email" what="templates and sending" x={560} y={160} width={170} label="Module email" />
-        <TechBox tag="ours" title="Our database" what="users · sessions" x={330} y={222} width={170} label="Data source" />
-        <TechBox tag="third-party" title="Email provider" x={560} y={222} width={170} label="Service" />
       </Sheet>
 
       <Sheet title="8 · Zoom: surfaces, zones, and a node in no zone with a copy at the edge of each zone" height={260}>
