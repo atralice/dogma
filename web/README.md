@@ -8,7 +8,7 @@ Read-only web interface for AppMap with GitHub App least-privilege access.
 - **Auth:** GitHub App (Contents:Read) OR OAuth fallback
 - **Data:** Loads `.map/` from default branch via GitHub Contents API
 - **Cache:** In-memory MapModel with 5-minute TTL, keyed by `owner/repo@sha`
-- **Core:** Shared `@appmap/core` package (types, loader, pack, control, validate, formatters)
+- **Core:** Shared `@appmap/core` package (types, loader, control, validate, formatters)
 
 ## Authentication Modes
 
@@ -55,7 +55,6 @@ Loading an unchanged map costs one call (the branch's head commit). Issues, pull
   - **Control:** Developer and stakeholder, critical marks, always-ask list, tool catalog (names only)
 - **Empty-state:** When `.map/appmap.yaml` missing → the one onboarding prompt to paste into an agent
 - `/r/:owner/:repo/map` — **Map:** surfaces → features → zones on one canvas. Select a node to light up its path and see reach, entry points, who decides (with who marked it and when), owners and decisions
-- Feature detail with **Copy pack** (Markdown primary / JSON secondary)
 
 ## Preview the map locally
 

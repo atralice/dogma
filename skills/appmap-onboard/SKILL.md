@@ -219,7 +219,7 @@ Run `map validate`. Fix every error. Errors include missing fields, unknown refe
 
 Read the "Not mapped yet" line. If a large directory is product code, add it to a module or a part. Leave the rest.
 
-Run `map pack` and read the list of parts. A new agent must be able to find the right part from a request in product words. If two parts are hard to tell apart, make their titles and `reach` clearer.
+Read the list of parts in `.map/features/` and `.map/surfaces/`. A new agent must be able to find the right part from a request in product words. If two parts are hard to tell apart, make their titles and `reach` clearer.
 
 ## Step 3. Checked versus guessed
 
@@ -268,7 +268,7 @@ always_ask:                          # the stakeholder's own items; the three de
     at: 2026-10-05
 ```
 
-A feature inherits the marks of its surface and its modules. A mark on a shared module, such as a core library, makes every feature that lists the module critical. Tell the stakeholder this before they mark a shared module. Run `map pack <id>` on a critical part and check that the control line is correct. Run `map check <file>` on one file inside the area and one outside it: the first must say ASK (or REFUSE), the second GO.
+A feature inherits the marks of its surface and its modules. A mark on a shared module, such as a core library, makes every feature that lists the module critical. Tell the stakeholder this before they mark a shared module. Run `map check <file>` on one file inside the area and one outside it: the first must say ASK (or REFUSE) with the right person, the second GO.
 
 ## Step 5. Tool catalog
 

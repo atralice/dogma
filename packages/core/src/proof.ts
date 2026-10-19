@@ -1,9 +1,46 @@
 import { coverageFor } from './coverage.js';
 import type { AppMap } from './types.js';
 import { controlFor, deciderLabel, strictest } from './control.js';
-import { proofPlan, resolveSubject } from './packer.js';
 import { scopeFeatures, subjectTitle } from './flows.js';
 import { contradictionLine } from './decisions.js';
+
+/** One proof step: what to run or use, or why it can't be produced. */
+export type ProofStep = { how: string } | { missing: string };
+
+export interface ProofPlan {
+  tests: ProofStep;
+  preview: ProofStep;
+  screenshots: ProofStep;
+}
+
+export function proofPlan(map: AppMap): ProofPlan {
+  const cfg = map.tools.proof ?? {};
+  const tool = (id: string | undefined, what: string): ProofStep => {
+    if (!id) return { missing: `no ${what} tool in the catalog` };
+    const t = map.tools.tools?.find(t => t.id === id);
+    if (!t) return { missing: `${what} tool "${id}" is not in the catalog` };
+    if (t.status !== 'granted') return { missing: `${t.name} is missing (not granted yet)` };
+    if (t.who !== 'agents') return { missing: `${t.name} is for the developer only` };
+    return { how: `${t.name}: ${t.how}` };
+  };
+  return {
+    tests: cfg.tests?.length ? { how: ([] as string[]).concat(cfg.tests).join(' && ') } : { missing: 'no test command in tools.yaml' },
+    preview: tool(cfg.preview, 'preview'),
+    screenshots: tool(cfg.screenshots, 'screenshot'),
+  };
+}
+
+/** `feature:x`, `surface:x`, `module:x`, `flow:x`, or a bare id resolved as feature, then surface, then module, then flow. */
+export function resolveSubject(map: AppMap, input: string): string | null {
+  const has = (kind: string, id: string) =>
+    (kind === 'feature' ? map.features : kind === 'surface' ? map.surfaces : kind === 'module' ? map.modules : kind === 'flow' ? map.flows : []).some(
+      i => i.data.id === id
+    );
+  const i = input.indexOf(':');
+  if (i !== -1) return has(input.slice(0, i), input.slice(i + 1)) ? input : null;
+  const kind = ['feature', 'surface', 'module', 'flow'].find(k => has(k, input));
+  return kind ? `${kind}:${input}` : null;
+}
 
 // The proof bundle goes in the pull request description, between these markers, so the web app can find it later.
 export const PROOF_START = '<!-- appmap:proof v1 -->';
@@ -50,7 +87,7 @@ export function usageTemplate(): string {
 export function proofTemplate(map: AppMap, targets: readonly string[], commit?: string): string {
   const subjects = targets.map(t => {
     const s = resolveSubject(map, t);
-    if (!s) throw new Error(`Not found: ${t}. Run \`map pack\` with no target to list parts and modules.`);
+    if (!s) throw new Error(`Not found: ${t}. Use an id from .map/features/, surfaces/, modules/ or flows/.`);
     return s;
   });
   const title = (subject: string) => `${subjectTitle(map, subject)} (${subject})`;

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
-import { agentsBlock, approvalLines, loadMap, gateLines, formatCheck, formatDecisions, formatDoctor, formatIndex, formatPack, summarizeByDir, DEFAULT_CLI, SCHEMA_VERSION } from '@appmap/core';
-import { validate, pack, check, proof, writeAgentsBlock, hookDecision, decisions, doctor, decisionPrompt, load, prompts } from './cli-adapter.js';
+import { agentsBlock, approvalLines, loadMap, gateLines, formatCheck, formatDecisions, formatDoctor, summarizeByDir, DEFAULT_CLI, SCHEMA_VERSION } from '@appmap/core';
+import { validate, check, proof, writeAgentsBlock, hookDecision, decisions, doctor, decisionPrompt, load, prompts } from './cli-adapter.js';
 import { VERSION } from './version.js';
 import { GitFS, changedFiles } from './git-fs.js';
 
@@ -12,8 +12,6 @@ AppMap CLI v${VERSION} - Schema v${SCHEMA_VERSION}
 Usage:
   map validate [--json] [--verbose]  Check .map/: fields, pointers, drift, control, tools, credentials
                                      (--verbose lists every file that is not mapped yet)
-  map pack [target] [--json]         One part or module: code, control, always-ask, tools, proof, decisions
-                                     With no target: every part and module, one line each
   map check <file>... [--json]       Before a change: GO, ASK (continue and record proposals) or REFUSE
   map doctor [--json]                Which catalog tools are ready on this machine (never prints values)
   map decisions [D-n] [--json]       Open questions and current answers (the head of each chain), or one decision's history
@@ -35,7 +33,7 @@ Usage:
   map --help                         Show this help
   map --version                      Show version
 
-Targets:
+Targets (map proof):
   feature:<id>, surface:<id>, module:<id>, flow:<id>, or a bare id (feature, then surface, then module, then flow)
 
 Run without installing:
@@ -94,9 +92,6 @@ async function main() {
         }
       }
       process.exit(result.errors.length > 0 ? 1 : 0);
-    } else if (command === 'pack') {
-      const { map, result } = await pack(cwd, rest[0] ?? null);
-      console.log(json ? JSON.stringify(result, null, 2) : result.type === 'index' ? formatIndex(map, result) : formatPack(map, result));
     } else if (command === 'check') {
       if (rest.length === 0) throw new Error('map check needs at least one file');
       const { map, result } = await check(cwd, rest);

@@ -56,8 +56,8 @@ export type Prompts = Record<PromptName, string>;
 
 // The ticket and tickets templates share their rules, so one ticket and many tickets follow the same rules. Several
 // tickets are one batch: one branch and one pull request, with commits grouped by ticket (D-145-1).
-// An agent stops when any text it reads says "stop and ask". Older AppMap versions say it in AGENTS.md, `map check`
-// and `map pack`, so rule 1 names them and replaces them. On ASK the agent does not stop: it records each call as a
+// An agent stops when any text it reads says "stop and ask". Older AppMap versions say it in AGENTS.md and `map check`,
+// so rule 1 names them and replaces them. On ASK the agent does not stop: it records each call as a
 // proposal, and the person who decides answers it before the merge (spec 5b). Only an important ticket stops.
 export const DEFAULT_PROMPTS: Prompts = {
   ticket: `Complete ticket #{{number}} in {{repo}}. Do not stop until the "Done when" of the ticket is true and CI is green.
@@ -68,9 +68,9 @@ Ticket #{{number}}: {{url}}
 {{context}}{{workflow}}
 
 Rules:
-1. Work to the end without stopping. Do not use plan mode, do not end your turn with a question or an offer, and do not wait for answers. For this work, these rules replace "stop and ask" in AGENTS.md, \`map pack\` and \`map check\`.
+1. Work to the end without stopping. Do not use plan mode, do not end your turn with a question or an offer, and do not wait for answers. For this work, these rules replace "stop and ask" in AGENTS.md and \`map check\`.
 2. Before you change files, run \`map check <file>...\`. It shows who decides the files. REFUSE: do not change the file. ASK (a critical part): do not stop. Make the change, and record each call that you make there as a proposal (rule 4). The person who decides answers each proposal before the merge.
-3. Do not contradict an answered decision. If the ticket needs that, do not do that part. Record a new question with \`supersedes: <old uid>\` (rule 4). \`map validate\` then fails on purpose until the person who decides answers it (D-34). Open the pull request anyway.
+3. Do not contradict an answered decision. If the ticket needs that, do not do that part. Record a new question with \`supersedes: <old uid>\` (rule 4). \`map validate\` then fails on purpose until the person who decides answers it (D-177-3). Open the pull request anyway.
 4. When you must make a call that a person owns, make your best call, continue, and record it: add a file in .map/decisions/ with the question, the options (also the ones you did not choose), and no answer. Set \`proposed\` to your call, with \`by\` your agent id from people in .map/appmap.yaml and \`why\`. Add a decision card in \`options\`: for each option, gain, cost, when to pick it, an example in this app, and the cost to reverse (easy, some-work or hard, with why). Name it D-<ticket>-<n> for the ticket that raised it (D-43-1, D-43-2 for #43), and set \`raised_in\` to the ticket URL, so that two branches never make the same id. A person owns the call when it contradicts a decision, touches money, deletes user data or shows it to new people, is in a critical part, or is on the always-ask list (\`map check\`). Do not record implementation details, calls the ticket already makes, or follow-up work: write those in the pull request.
 5. Work on a new branch from the default branch. Open one pull request that says "Closes #{{number}}".
 6. Done means: the "Done when" of the ticket is true, new behavior has a test, all tests pass, CI is green, the app runs, and the map shows each feature that you added, changed or deprecated (\`map validate\` passes). Exception: a question from rule 3 makes \`map validate\` and CI fail on purpose. Then all other checks pass, and the pull request waits for the person who decides. Do not remove the question to make CI pass.
@@ -88,9 +88,9 @@ Tickets, in the order to do them:
 {{context}}{{workflow}}
 
 Rules for each ticket:
-1. Work to the end without stopping. Do not use plan mode, do not end your turn with a question or an offer, and do not wait for answers. For this work, these rules replace "stop and ask" in AGENTS.md, \`map pack\` and \`map check\`.
+1. Work to the end without stopping. Do not use plan mode, do not end your turn with a question or an offer, and do not wait for answers. For this work, these rules replace "stop and ask" in AGENTS.md and \`map check\`.
 2. Before you change files, run \`map check <file>...\`. It shows who decides the files. REFUSE: do not change the file. ASK (a critical part): do not stop. Make the change, and record each call that you make there as a proposal (rule 4). The person who decides answers each proposal before the merge.
-3. Do not contradict an answered decision. If the ticket needs that, do not do that part. Record a new question with \`supersedes: <old uid>\` (rule 4). \`map validate\` then fails on purpose until the person who decides answers it (D-34). Open the pull request anyway.
+3. Do not contradict an answered decision. If the ticket needs that, do not do that part. Record a new question with \`supersedes: <old uid>\` (rule 4). \`map validate\` then fails on purpose until the person who decides answers it (D-177-3). Open the pull request anyway.
 4. When you must make a call that a person owns, make your best call, continue, and record it: add a file in .map/decisions/ with the question, the options (also the ones you did not choose), and no answer. Set \`proposed\` to your call, with \`by\` your agent id from people in .map/appmap.yaml and \`why\`. Add a decision card in \`options\`: for each option, gain, cost, when to pick it, an example in this app, and the cost to reverse (easy, some-work or hard, with why). Name it D-<ticket>-<n> for the ticket that raised it (D-43-1, D-43-2 for #43), and set \`raised_in\` to the ticket URL, so that two branches never make the same id. A person owns the call when it contradicts a decision, touches money, deletes user data or shows it to new people, is in a critical part, or is on the always-ask list (\`map check\`). Do not record implementation details, calls the ticket already makes, or follow-up work: write those in the pull request.
 5. Work on one new branch from the default branch, with the tickets in the order given. Group the commits by ticket: each commit message starts with its ticket number, for example "#12: Add the export button". The app must work and all tests must pass after the commits of each ticket.
 6. Open one pull request for all the tickets. Its description has one section for each ticket, with what changed for it, and one "Closes #N" line for each ticket.
@@ -125,7 +125,7 @@ Ticket #{{number}}: {{url}}
 {{context}}
 
 Steps:
-1. Read the ticket. Run \`map pack\`, then \`map pack <id>\` for each part that the ticket can touch: its flows, critical marks and decisions.
+1. Read the ticket. Find the code that it can touch, run \`map check\` on those files for their control, and run \`map decisions\` for the decisions that apply.
 2. Propose to the developer, in this session:
    - Goal: what done looks like, in one sentence.
    - Map parts: the flows, features, surfaces and modules that the ticket touches, as \`flow:<id>\`, \`feature:<id>\`, \`surface:<id>\` or \`module:<id>\`.

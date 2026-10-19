@@ -74,28 +74,10 @@ export function coverageFor(map: AppMap, subject: string): Coverage {
 
 export const isCovered = (c: Coverage) => c.covered > 0;
 
-/** "e2e/sign-in.spec.ts (flow onboarding)", "2 of 5 features", or "none". */
-export function coverageLine(c: Coverage, kind: 'feature' | 'surface' | 'module' | 'flow'): string {
-  const fromFlows = (t: string) => c.flows.filter(f => f.tests.includes(t)).map(f => f.id);
-  if (kind === 'feature') {
-    if (!c.tests.length) return 'none';
-    return c.tests.map(t => (fromFlows(t).length ? `${t} (flow ${fromFlows(t).join(', ')})` : t)).join(', ');
-  }
-  const flowTests = c.flows.length ? `; flow tests: ${c.flows.map(f => `${f.tests.join(', ')} (${f.id})`).join('; ')}` : '';
-  if (c.features === 0) return `none (no features)${flowTests}`;
-  return (c.covered ? `${c.covered} of ${c.features} features` : `none (0 of ${c.features} features)`) + flowTests;
-}
-
 /**
  * A gap: a present subject with its own critical mark (not one it inherits from its surface or modules) and no e2e tests.
- * `map validate`, the gap lists and the E2E tests tabs all use this rule.
+ * `map validate` uses this rule.
  */
 export function isGap(map: AppMap, subject: string): boolean {
   return (map.control.critical ?? []).some(m => m?.subject === subject) && isPresent(map, subject) && !isCovered(coverageFor(map, subject));
-}
-
-/** Present subjects marked critical in control.yaml that have no e2e tests, in control order. */
-export function coverageGaps(map: AppMap): string[] {
-  const subjects = [...new Set((map.control.critical ?? []).map(m => m?.subject).filter((s): s is string => typeof s === 'string'))];
-  return subjects.filter(s => isGap(map, s));
 }

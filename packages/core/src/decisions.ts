@@ -157,7 +157,7 @@ export function decisionSessionPrompt(
   lines.push(
     '',
     'For each question:',
-    `- Read the code it is about first (run \`${cli} pack <scope>\`, then open the entry files). Do not change any code.`,
+    `- Read the code it is about first (search for it; \`${cli} check <file>\` shows who decides a file). Do not change any code.`,
     '- Explain in a few plain sentences what the question is about and what each option would mean in this code, with the tradeoffs. Give your recommendation and why, and say what you could not check.',
     '- Then ask me. I can answer, ask for more context or other options, or skip. Wait for my answer before the next question.',
     `- Record only the answers that I give. In the decision file, add answer: { value, ${by}, at: ${date} }. Add why only with the reason that I said, in my words. Never answer for me; a skipped question stays open.`,
