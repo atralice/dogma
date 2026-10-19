@@ -1,5 +1,7 @@
 # App map: design brief
 
+> The technical layer, the modules inside an open action and the files and modules in the details left the app map with #177 (D-177-1: the map shows no code). This document is design history: it still describes them.
+
 Oct 10, 2026 · Antonio Tralice · source: https://claude.ai/code/artifact/7c7b05c1-78d4-4421-9979-e50e34c07f1d
 
 ## Goal

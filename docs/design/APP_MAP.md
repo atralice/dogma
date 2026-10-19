@@ -1,5 +1,7 @@
 # Design: the app map
 
+> The technical layer, the modules inside an open action and the files and modules in the details left the app map with #177 (D-177-1: the map shows no code). This document is design history: it still describes them.
+
 **Status:** built on branch `claude/appmap-map-feature-eac942`, steps 1 to 8, one commit each. Antonio answered the five decisions on 2026-10-10 (section 9). There is no ticket.
 
 What the build changed from this plan:
