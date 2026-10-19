@@ -34,25 +34,24 @@ Measured against section 1. Each line names its parts in the map, so the prune d
 
 ### Rails: files in the repo, the CLI and the skills. Free.
 
-- **The map** in `.map/`: surfaces, features, flows, nodes and zones, modules, control, sources, requirements, decisions and prompt templates. Module: map-files.
+- **The map** in `.map/`: surfaces, features, flows, nodes and zones, modules, control, sources and decisions. Module: map-files.
 - **Onboarding.** An agent generates the map from the code, proposes the first round of control and adds the AGENTS block. Parts: onboard-skill, agents-block.
 - **Control.** Critical marks, who decides each area, the always-ask floor. An agent records a proposal and keeps going. Only an `important` ticket stops it. The control hook runs `map hook` before each edit, from the repo's own `.claude/settings.json`. Parts: map-check, control-hook.
 - **Decisions.** Questions with answers, proposals from agents, supersede chains, the merge gate, links from every prompt and PR. A decision named to a person always carries its id, its title and its answer in one line, never a bare id (D-50, #163). Parts: map-decisions, map-gate.
 - **Proof.** Tests, preview, screenshots and a plain summary in the PR description, from one template. Parts: proof-template.
-- **Prompt templates** in the repo: ticket, tickets (several tickets in one prompt, D-145-1), involved, after review, grooming, and one new one, analyze, which carries the sources and the map parts for a data question. No feature of its own yet: `map prompts` and the `.map/prompts/` folder shipped in #156 under ticket-prompt. Parts: ticket-prompt.
+- **Prompts.** AppMap's default prompts for one ticket, several tickets (D-145-1), an involved ticket and after review. No repo copies and no workflow file (D-183-5, D-183-9). Parts: ticket-prompt.
 - **Validate.** The map is checked on every PR. Parts: map-validate.
-- **Setup requirements.** Every env variable and secret the app needs, by name, with where to get it, and what a working machine needs, with check and set-up prompts. The import of names from GitHub Actions and the drift list stay, so the list of what we need is complete (Antonio, 2026-10-12). Parts: control-page (the Setup panel).
 - **Local preview**, internal, so agents can take the screenshots for proof. Parts: local-preview.
 - **UI gallery**, internal and deployed, to iterate on designs and the map examples. Its unused components stay for later use (Antonio, 2026-10-12). Parts: component-gallery.
 
 ### Window: hosted. Paid.
 
-- **Sign in** with GitHub, or with an invitation link for a person who has no GitHub account. One window for everyone. Roles differ only by the areas each person decides. An invited person opens the Map, the flow and feature pages, Decisions and Control (D-172-1). Parts: sign-in, preview-sign-in.
+- **Sign in** with GitHub, or with an invitation link for a person who has no GitHub account. One window for everyone. Roles differ only by the areas each person decides. An invited person opens the Map, the feature pages, Decisions and Control (D-172-1). Parts: sign-in, preview-sign-in.
 - **Home is the app map.** Waiting on you, Needs you, and what changed with its proof and who approved it are above the map, and the decisions hang off its nodes. The stakeholder sees only her decisions, with no GitHub links. Parts: map-page, developer-dashboard, github-sync.
 - **Feature pages**, in user words: what it does, who decides it, its flows and its decisions. No code: no files or modules (non-goal 3). Flows have no page: the map draws them (D-181-1). Parts: feature-page.
 - **Decisions page** and one page per decision. Answer in the app. The answer is posted on the PR and the agent writes it into the file. Parts: decisions-page.
-- **Control page.** People, who decides each part and module, always ask, setup. The stakeholder takes back or hands off an area, marks it critical and adds always-ask items; Send to the developer opens a GitHub issue (D-95-1). Every change becomes a prompt or a GitHub issue, never a write to git. Parts: control-page, edit-as-prompt.
-- **Tickets**, read from the tracker with its own labels. Pick one or several tickets (one prompt, one branch and one pull request, D-145-1), groom, mark important, edit the prompt, hand off. No batch names or lanes. Parts: ticket-prompt.
+- **Control page.** People, who decides each part and module, always ask. The stakeholder takes back or hands off an area, marks it critical and adds always-ask items; Send to the developer opens a GitHub issue (D-95-1). Every change becomes a prompt or a GitHub issue, never a write to git. Parts: control-page, edit-as-prompt.
+- **Tickets**, read from the tracker with its own labels. Pick one or several tickets (one prompt, one branch and one pull request, D-145-1), mark important, edit the prompt, hand off. AppMap guesses the parts of a ticket from its text (D-183-2). No batch names or lanes. Parts: ticket-prompt.
 - **PR previews and branch decisions.** A pull request preview shows the map of its branch, and a decision page opens a proposal from its branch (`?branch=`, D-145-2). There is no branch picker (D-179-1). Parts: decisions-page.
 - **Theme toggle**, internal. Parts: theme-toggle.
 - **Database, webhook sync and rebuild**, internal. The database holds IDs, counts and times only, and can be rebuilt from git and GitHub (4d). Parts: database.
@@ -96,6 +95,13 @@ As of 2026-10-19 (#181):
 - `map decisions --prompt` and Decide with an agent (D-181-2). People answer in the app.
 - The Changes panel of the feature page (D-181-3). What changed on the home stays.
 - The tools catalog: `.map/tools.yaml`, `map doctor`, the Tools and Proof panels on Control (D-181-4). The proof template asks which tests ran. AppMap is rails and a window, with no registry (D-181-5).
+
+As of 2026-10-19 (#183):
+
+- Setup requirements: `.map/requirements.yaml`, the Setup panel with its Check and Set up prompts, and the import of GitHub Actions names with its drift list (D-183-1). The env names live in the app's `.env.example` and README.
+- Grooming and the Map parts section (D-183-2), the not-in-the-ticket flag (D-183-3) and its proof line (D-183-4).
+- Repo-owned prompt templates: `map prompts` and `.map/prompts/` (D-183-5 to D-183-8). Every repo uses the defaults.
+- `.map/workflow.yaml` and the step list in the work prompt (D-183-9, D-183-10).
 
 ## 3. Non-goals
 
