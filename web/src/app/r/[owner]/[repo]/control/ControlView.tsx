@@ -144,7 +144,7 @@ export default function ControlView({ owner, repo, control, invite, send, pendin
           <PanelHeader title="Always ask" meta={control.alwaysAsk.length} />
           <PanelBody>
             <Text as="p" tone="muted" variant="small" style={{ marginBottom: '12px' }}>
-              A change that does any of these is a critical call. Agents record it as a proposal for the person who decides, and stop only on an important ticket.
+              A change that does any of these is a critical call. Agents record it as a proposal for the person who decides, and continue.
             </Text>
             <List aria-label="Always ask">
               {control.alwaysAsk.map((item) => (

@@ -5,7 +5,7 @@ import { tmpdir } from 'os';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import { execFileSync, spawnSync } from 'child_process';
-import { agentsBlock, coverageFor, featureScopes, reduceMapDecisions, DEFAULT_PROMPTS, fillPrompt, compareDecisionIds, formatDecisions, parseDecisionId, gateLines, ASK_STEPS, IMPORTANT_TICKET_TEXT, PROPOSAL_STEPS, decisionLine as formatDecisionLine, formatCheck, upsertAgentsBlock, AGENTS_END, AGENTS_START, PROOF_END, PROOF_START, SUMMARY_START, SUMMARY_END, USAGE_START, USAGE_END } from '@appmap/core';
+import { agentsBlock, coverageFor, featureScopes, reduceMapDecisions, DEFAULT_PROMPTS, fillPrompt, compareDecisionIds, formatDecisions, parseDecisionId, gateLines, ASK_STEPS, PROPOSAL_STEPS, controlFor, controlLine, decisionLine as formatDecisionLine, formatCheck, upsertAgentsBlock, AGENTS_END, AGENTS_START, PROOF_END, PROOF_START, SUMMARY_START, SUMMARY_END, USAGE_START, USAGE_END } from '@appmap/core';
 import { validate, check, proof, writeAgentsBlock, hookDecision, decisions, load } from '../cli-adapter.js';
 import { VERSION } from '../version.js';
 
@@ -778,7 +778,7 @@ test('proof - with no target, a template for a map-only change', async () => {
   assert.ok(text.includes('**Critical:** no.'));
 });
 
-test('ASK - the hook, map check and the agents block give the same steps: record a proposal and continue; only important tickets stop', async () => {
+test('ASK - the hook, map check and the agents block give the same steps: record a proposal and continue; no ticket stops (D-185-2)', async () => {
   const root = repo(VALID);
   const { map, result } = await check(root, ['src/lib/billing/cycle.ts']);
   const checkText = formatCheck(map, result);
@@ -786,10 +786,9 @@ test('ASK - the hook, map check and the agents block give the same steps: record
   const block = agentsBlock('map');
   for (const text of [checkText, hook, block]) {
     assert.ok(text.includes(PROPOSAL_STEPS), text);
-    // The work prompt of an important ticket says this; the Tickets page writes it.
-    assert.ok(text.includes(`"${IMPORTANT_TICKET_TEXT} #<ticket>"`), text);
-    assert.ok(!/stop and ask the developer before you change/i.test(text));
+    assert.ok(!/important|stop and ask|wants to be involved/i.test(text), text);
   }
+  assert.ok(!/important|stop and ask/i.test(controlLine(map, controlFor(map, 'module:billing'))));
   // The file shape an agent needs: a uid file name, an id, the options, and proposed with no answer.
   for (const field of ['.map/decisions/<uid>.yaml', 'criteria', 'proposed: { value, by:', 'Do not add an answer']) assert.ok(PROPOSAL_STEPS.includes(field), field);
   assert.ok(block.includes('- ASK: do not stop.'));
@@ -798,8 +797,9 @@ test('ASK - the hook, map check and the agents block give the same steps: record
 
 test('prompts - fillPrompt fills only own keys; the defaults have no workflow and no grooming (D-183-5, D-183-9)', () => {
   assert.equal(fillPrompt('{{constructor}} {{repo}}', { repo: 'o/r' }), '{{constructor}} o/r');
-  assert.deepEqual(Object.keys(DEFAULT_PROMPTS), ['ticket', 'tickets', 'involved', 'after-review']);
-  for (const text of Object.values(DEFAULT_PROMPTS)) assert.ok(!text.includes('{{workflow}}'));
+  // No involved prompt: no ticket is important (D-185-2).
+  assert.deepEqual(Object.keys(DEFAULT_PROMPTS), ['ticket', 'tickets', 'after-review']);
+  for (const text of Object.values(DEFAULT_PROMPTS)) assert.ok(!text.includes('{{workflow}}') && !text.includes('{{involved}}'));
 });
 
 test('agents - the block is appended once, replaced in place, and text around it is kept', async () => {

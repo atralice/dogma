@@ -133,7 +133,7 @@ export async function hookDecision(input: HookInput): Promise<HookOutput | null>
     return { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: reason } };
   }
   // ASK does not stop the agent (spec 5b): the edit goes on, and the agent records its calls as proposals that the
-  // person who decides answers before the merge. Only an important ticket stops, and the ticket prompt says so.
+  // person who decides answers before the merge. No ticket stops the agent (D-185-2).
   const area = `${rel} is in a critical area (${areas}). ${deciderLabel(map, 'stakeholder')} decides it.`;
   return {
     systemMessage: `AppMap: ${area} The agent continues and records its calls there as proposals.`,

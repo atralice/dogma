@@ -18,7 +18,7 @@ states:
   - id: picked
     title: Work prompt
     arcs:
-      - { name: Open in Claude Code, to: claude-code, control: cta, inputs: [Important] }
+      - { name: Open in Claude Code, to: claude-code, control: cta }
       - { name: Copy prompt, to: claude-code, control: button }
   - { id: issues-unreadable, title: AppMap cannot read the issues, error: true }
   - { id: github-failed, title: GitHub did not return the issues, error: true }

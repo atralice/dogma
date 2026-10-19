@@ -8,7 +8,7 @@ import { answerLabel, assigneeFor, compareDecisionIds } from './decisions.js';
 export function controlLine(map: AppMap, control: EffectiveControl): string {
   if (control.decides === 'off-limits') return 'Off limits. Refuse: agents do not change this area.';
   if (control.decides === 'stakeholder') {
-    return `Critical. ${deciderLabel(map, 'stakeholder')} decides. Do not stop: record each call that you make here as a proposal for them. On an important ticket, stop and ask the developer.`;
+    return `Critical. ${deciderLabel(map, 'stakeholder')} decides. Do not stop: record each call that you make here as a proposal for them.`;
   }
   const who = deciderLabel(map, 'developer');
   const Who = who.charAt(0).toUpperCase() + who.slice(1);
@@ -18,7 +18,7 @@ export function controlLine(map: AppMap, control: EffectiveControl): string {
 function alwaysAskSection(map: AppMap, items: AlwaysAskItem[]): string[] {
   return [
     '## Always ask',
-    'A change that does any of these is a critical call. Record it as a proposal (on an important ticket, stop and ask the developer):',
+    'A change that does any of these is a critical call. Record it as a proposal:',
     ...items.map(a => `- ${a.text}${a.default ? ' (default)' : ` (added ${attribution(map, a)})`}`),
   ];
 }

@@ -236,7 +236,7 @@ The stakeholder makes these calls. Before agents start, record them.
 
 1. **Propose critical candidates.** From the code, list the parts and modules that look critical: money (prices, payments, billing), sign-in and sessions, user data (personal data, deletion, exports, sharing), permissions, and destructive database migrations. For each candidate, give the evidence (the file) and say that it is a guess.
 2. **The developer walks the stakeholder through the list.** For each candidate, the stakeholder says whether it is critical. For each critical area, the stakeholder chooses who decides:
-   - `stakeholder`: the stakeholder decides. Agents do not stop: they record each call there as a proposal, and the stakeholder answers it before the merge. On an important ticket, agents stop and ask the developer.
+   - `stakeholder`: the stakeholder decides. Agents do not stop: they record each call there as a proposal, and the stakeholder answers it before the merge.
    - `developer`: the developer decides and approves from the proof.
    - `off-limits`: agents do not change it.
    Everything that is not critical is the developer's to decide.

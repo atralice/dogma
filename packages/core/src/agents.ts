@@ -2,7 +2,6 @@
 // control, the decisions and the proof loop. Text outside the markers is never touched.
 
 import { PROPOSAL_STEPS } from './control.js';
-import { IMPORTANT_TICKET_TEXT } from './prompts.js';
 
 export const DEFAULT_CLI = 'npx -y github:atralice/appmap';
 
@@ -25,7 +24,6 @@ Find the code as you always do: search it and read it. Then:
    - ASK: do not stop. The stakeholder decides this area. Make your best call, continue, and record each call that you make there as a proposal (see Decisions). The stakeholder answers each proposal before the merge.
    - GO: continue.
 2. Read the always-ask list in the check. A change that does one of those things is a critical call: record it as a proposal, as for ASK.
-3. Only on an important ticket, stop and ask the developer before a critical call (ASK, or the always-ask list). Your work prompt then says "${IMPORTANT_TICKET_TEXT} #<ticket>".
 
 Never print, copy or write secret values. Refer to environment variables by name only.
 
