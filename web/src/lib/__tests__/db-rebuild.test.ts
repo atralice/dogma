@@ -60,13 +60,12 @@ test('db - every text column holds an id, never text from the code (spec 4d)', a
   const IDS = new Set([
     'full_name', 'login', 'page', 'kind', 'ref', 'source', 'actor', 'sha', 'session', 'delivery', 'state', 'author',
     'head_ref', 'head_sha', 'base_ref', 'action', 'id', 'subject', 'name', 'machine', 'requirement', 'status',
-    'harness', 'repo', 'folder', 'person_id', 'invited_by', 'code_hash',
+    'person_id', 'invited_by', 'code_hash',
   ]);
   const { rows } = await db.query<{ table_name: string; column_name: string }>(
-    `SELECT table_name, column_name FROM information_schema.columns WHERE table_schema IN ('appmap', 'appmap_usage') AND data_type IN ('text', 'character varying', 'json', 'jsonb', 'ARRAY')`,
+    `SELECT table_name, column_name FROM information_schema.columns WHERE table_schema = 'appmap' AND data_type IN ('text', 'character varying', 'json', 'jsonb', 'ARRAY')`,
   );
-  // The usage split holds step ids, model ids and counts, which checkUsage checks one by one (#107).
-  const bad = rows.filter((r) => !IDS.has(r.column_name) && !(r.table_name === 'pull_requests' && r.column_name === 'closes') && !(r.table_name === 'events' && r.column_name === 'split'));
+  const bad = rows.filter((r) => !IDS.has(r.column_name) && !(r.table_name === 'pull_requests' && r.column_name === 'closes'));
   assert.deepEqual(bad, []);
 });
 
@@ -136,4 +135,10 @@ test('db - a rebuild of named repos deletes and rebuilds only those; other repos
   assert.equal((await db.query('SELECT count(*)::int AS n FROM appmap.events WHERE repo_id = $1', [gb])).rows[0].n, 1);
   assert.equal((await db.query('SELECT count(*)::int AS n FROM appmap.users')).rows[0].n, 1);
   assert.equal((await pullMetrics(db, await repoId(db, REPO))).merged, 2);
+});
+
+test('db - the usage tables are gone after the migrations (D-175-4)', async () => {
+  const db = await testDb();
+  const { rows } = await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM information_schema.schemata WHERE schema_name = 'appmap_usage'`);
+  assert.equal(rows[0].n, 0);
 });

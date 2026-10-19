@@ -245,10 +245,10 @@ var require_utils = __commonJS({
       REGEX_SPECIAL_CHARS_GLOBAL
     } = require_constants();
     exports.isObject = (val) => val !== null && typeof val === "object" && !Array.isArray(val);
-    exports.hasRegexChars = (str3) => REGEX_SPECIAL_CHARS.test(str3);
-    exports.isRegexChar = (str3) => str3.length === 1 && exports.hasRegexChars(str3);
-    exports.escapeRegex = (str3) => str3.replace(REGEX_SPECIAL_CHARS_GLOBAL, "\\$1");
-    exports.toPosixSlashes = (str3) => str3.replace(REGEX_BACKSLASH, "/");
+    exports.hasRegexChars = (str2) => REGEX_SPECIAL_CHARS.test(str2);
+    exports.isRegexChar = (str2) => str2.length === 1 && exports.hasRegexChars(str2);
+    exports.escapeRegex = (str2) => str2.replace(REGEX_SPECIAL_CHARS_GLOBAL, "\\$1");
+    exports.toPosixSlashes = (str2) => str2.replace(REGEX_BACKSLASH, "/");
     exports.isWindows = () => {
       if (typeof navigator !== "undefined" && navigator.platform) {
         const platform = navigator.platform.toLowerCase();
@@ -259,8 +259,8 @@ var require_utils = __commonJS({
       }
       return false;
     };
-    exports.removeBackslashes = (str3) => {
-      return str3.replace(REGEX_REMOVE_BACKSLASH, (match) => {
+    exports.removeBackslashes = (str2) => {
+      return str2.replace(REGEX_REMOVE_BACKSLASH, (match) => {
         return match === "\\" ? "" : match;
       });
     };
@@ -350,7 +350,7 @@ var require_scan = __commonJS({
       const slashes = [];
       const tokens = [];
       const parts = [];
-      let str3 = input;
+      let str2 = input;
       let index2 = -1;
       let start = 0;
       let lastIndex = 0;
@@ -369,10 +369,10 @@ var require_scan = __commonJS({
       let code;
       let token = { value: "", depth: 0, isGlob: false };
       const eos = () => index2 >= length;
-      const peek = () => str3.charCodeAt(index2 + 1);
+      const peek = () => str2.charCodeAt(index2 + 1);
       const advance = () => {
         prev = code;
-        return str3.charCodeAt(++index2);
+        return str2.charCodeAt(++index2);
       };
       while (index2 < length) {
         code = advance();
@@ -549,24 +549,24 @@ var require_scan = __commonJS({
         isExtglob = false;
         isGlob = false;
       }
-      let base2 = str3;
+      let base2 = str2;
       let prefix = "";
       let glob = "";
       if (start > 0) {
-        prefix = str3.slice(0, start);
-        str3 = str3.slice(start);
+        prefix = str2.slice(0, start);
+        str2 = str2.slice(start);
         lastIndex -= start;
       }
       if (base2 && isGlob === true && lastIndex > 0) {
-        base2 = str3.slice(0, lastIndex);
-        glob = str3.slice(lastIndex);
+        base2 = str2.slice(0, lastIndex);
+        glob = str2.slice(lastIndex);
       } else if (isGlob === true) {
         base2 = "";
-        glob = str3;
+        glob = str2;
       } else {
-        base2 = str3;
+        base2 = str2;
       }
-      if (base2 && base2 !== "" && base2 !== "/" && base2 !== str3) {
+      if (base2 && base2 !== "" && base2 !== "/" && base2 !== str2) {
         if (isPathSeparator(base2.charCodeAt(base2.length - 1))) {
           base2 = base2.slice(0, -1);
         }
@@ -1613,8 +1613,8 @@ var require_parse = __commonJS({
         if (opts2.noglobstar === true) return star;
         return `(${capture}(?:(?!${START_ANCHOR}${opts2.dot ? DOTS_SLASH : DOT_LITERAL}).)*?)`;
       };
-      const create = (str3) => {
-        switch (str3) {
+      const create = (str2) => {
+        switch (str2) {
           case "*":
             return `${nodot}${ONE_CHAR}${star}`;
           case ".*":
@@ -1632,7 +1632,7 @@ var require_parse = __commonJS({
           case "**/.*":
             return `(?:${nodot}${globstar(opts)}${SLASH_LITERAL})?${DOT_LITERAL}${ONE_CHAR}${star}`;
           default: {
-            const match = /^(.*?)\.(\w+)$/.exec(str3);
+            const match = /^(.*?)\.(\w+)$/.exec(str2);
             if (!match) return;
             const source2 = create(match[1]);
             if (!source2) return;
@@ -1663,9 +1663,9 @@ var require_picomatch = __commonJS({
     var picomatch2 = (glob, options, returnState = false) => {
       if (Array.isArray(glob)) {
         const fns = glob.map((input) => picomatch2(input, options, returnState));
-        const arrayMatcher = (str3) => {
+        const arrayMatcher = (str2) => {
           for (const isMatch of fns) {
-            const state2 = isMatch(str3);
+            const state2 = isMatch(str2);
             if (state2) return state2;
           }
           return false;
@@ -1741,7 +1741,7 @@ var require_picomatch = __commonJS({
       const regex = glob instanceof RegExp ? glob : picomatch2.makeRe(glob, options);
       return regex.test(utils.basename(input, { windows: posix }));
     };
-    picomatch2.isMatch = (str3, patterns, options) => picomatch2(patterns, options)(str3);
+    picomatch2.isMatch = (str2, patterns, options) => picomatch2(patterns, options)(str2);
     picomatch2.parse = (pattern, options) => {
       if (Array.isArray(pattern)) return pattern.map((p) => picomatch2.parse(p, options));
       return parse2(pattern, { ...options, fastpaths: false });
@@ -3078,13 +3078,13 @@ function requireLoader() {
       if (args.length !== 2) {
         throwError(state, "TAG directive accepts exactly two arguments");
       }
-      const handle2 = args[0];
+      const handle = args[0];
       prefix = args[1];
-      if (!PATTERN_TAG_HANDLE.test(handle2)) {
+      if (!PATTERN_TAG_HANDLE.test(handle)) {
         throwError(state, "ill-formed tag handle (first argument) of the TAG directive");
       }
-      if (_hasOwnProperty.call(state.tagMap, handle2)) {
-        throwError(state, 'there is a previously declared suffix for "' + handle2 + '" tag handle');
+      if (_hasOwnProperty.call(state.tagMap, handle)) {
+        throwError(state, 'there is a previously declared suffix for "' + handle + '" tag handle');
       }
       if (!PATTERN_TAG_URI.test(prefix)) {
         throwError(state, "ill-formed tag prefix (second argument) of the TAG directive");
@@ -3094,7 +3094,7 @@ function requireLoader() {
       } catch (err) {
         throwError(state, "tag prefix is malformed: " + prefix);
       }
-      state.tagMap[handle2] = prefix;
+      state.tagMap[handle] = prefix;
     }
   };
   function captureSegment(state, start, end, checkJson) {
@@ -4277,22 +4277,22 @@ function requireDumper() {
     return result;
   }
   function encodeHex(character) {
-    let handle2;
+    let handle;
     let length;
     const string = character.toString(16).toUpperCase();
     if (character <= 255) {
-      handle2 = "x";
+      handle = "x";
       length = 2;
     } else if (character <= 65535) {
-      handle2 = "u";
+      handle = "u";
       length = 4;
     } else if (character <= 4294967295) {
-      handle2 = "U";
+      handle = "U";
       length = 8;
     } else {
       throw new YAMLException2("code point within a string may not be greater than 0xFFFFFFFF");
     }
-    return "\\" + handle2 + common2.repeat("0", length - string.length) + string;
+    return "\\" + handle + common2.repeat("0", length - string.length) + string;
   }
   const QUOTING_TYPE_SINGLE = 1;
   const QUOTING_TYPE_DOUBLE = 2;
@@ -4341,10 +4341,10 @@ function requireDumper() {
   function generateNextLine(state, level) {
     return "\n" + common2.repeat(" ", state.indent * level);
   }
-  function testImplicitResolving(state, str22) {
+  function testImplicitResolving(state, str2) {
     for (let index2 = 0, length = state.implicitTypes.length; index2 < length; index2 += 1) {
       const type2 = state.implicitTypes[index2];
-      if (type2.resolve(str22)) {
+      if (type2.resolve(str2)) {
         return true;
       }
     }
@@ -7013,9 +7013,9 @@ function approvalLines(base2, head, files) {
 }
 
 // src/cli-adapter.ts
-import { execFileSync as execFileSync2 } from "child_process";
-import { existsSync as existsSync3, mkdirSync, readdirSync as readdirSync2, readFileSync as readFileSync3, writeFileSync } from "fs";
-import { dirname, join as join2, relative, resolve, sep } from "path";
+import { execFileSync } from "child_process";
+import { existsSync as existsSync2, mkdirSync, readdirSync as readdirSync2, readFileSync as readFileSync2, writeFileSync } from "fs";
+import { dirname, join, relative, resolve, sep } from "path";
 
 // src/fs-adapter.ts
 import { existsSync, readFileSync, readdirSync } from "fs";
@@ -7039,197 +7039,11 @@ var NodeFSAdapter = class {
   }
 };
 
-// src/usage.ts
-import { createHash } from "crypto";
-import { execFileSync } from "child_process";
-import { appendFileSync, existsSync as existsSync2, readFileSync as readFileSync2 } from "fs";
-import { join } from "path";
-var STEPS_FILE = "appmap-steps";
-var stepAt = (steps, at, from) => Number.isNaN(at) ? void 0 : steps.filter((s) => s.at <= at && s.at >= from).pop()?.id;
-function addSplit(split, step2, model, tokens) {
-  const key = `${step2 ?? ""}\0${model ?? ""}`;
-  const s = split.get(key) ?? split.set(key, { ...step2 && { step: step2 }, ...model && { model }, tokens: 0 }).get(key);
-  s.tokens += tokens;
-}
-function parseSteps(text) {
-  return text.split("\n").map((line) => line.split("	")).flatMap(([id, at]) => id && STEP_ID.test(id) && !Number.isNaN(Date.parse(at)) ? [{ id, at: Date.parse(at) }] : []).sort((a, b) => a.at - b.at);
-}
-var DEFAULT_HARNESS = "claude-code";
-var GROK = "grok-build";
-var safe = (f) => {
-  try {
-    return f();
-  } catch {
-    return null;
-  }
-};
-var HARNESS_ID = /^[a-z0-9][a-z0-9-]{0,31}$/;
-function hookPayload(raw) {
-  const pick = (snake, camel) => typeof raw[snake] === "string" ? raw[snake] : typeof raw[camel] === "string" ? raw[camel] : void 0;
-  return {
-    hook_event_name: pick("hook_event_name", "hookEventName"),
-    session_id: pick("session_id", "sessionId"),
-    transcript_path: pick("transcript_path", "transcriptPath"),
-    cwd: pick("cwd", "cwd"),
-    notification_type: pick("notification_type", "notificationType"),
-    message: pick("message", "message")
-  };
-}
-var FIELDS2 = { input: "input_tokens", output: "output_tokens", cacheWrite: "cache_creation_input_tokens", cacheRead: "cache_read_input_tokens" };
-function transcriptUsage(jsonl, steps = []) {
-  const byMessage = /* @__PURE__ */ new Map();
-  let first = Infinity;
-  let last = -Infinity;
-  for (const line of jsonl.split("\n")) {
-    if (!line.trim()) continue;
-    let entry;
-    try {
-      entry = JSON.parse(line);
-    } catch {
-      continue;
-    }
-    const t = Date.parse(entry.timestamp);
-    if (!Number.isNaN(t)) {
-      first = Math.min(first, t);
-      last = Math.max(last, t);
-    }
-    const u = entry.message?.usage;
-    if (entry.type === "assistant" && u) {
-      const n = { input: 0, output: 0, cacheWrite: 0, cacheRead: 0 };
-      for (const k of Object.keys(FIELDS2)) n[k] = Number(u[FIELDS2[k]]) || 0;
-      const step2 = stepAt(steps, t, first);
-      if (step2) n.step = step2;
-      if (typeof entry.message.model === "string" && MODEL_ID.test(entry.message.model)) n.model = entry.message.model;
-      byMessage.set(entry.message.id ?? entry.uuid ?? String(byMessage.size), n);
-    }
-  }
-  const sum = (k) => [...byMessage.values()].reduce((a, m) => a + m[k], 0);
-  const [input, output, cacheWrite, cacheRead] = [sum("input"), sum("output"), sum("cacheWrite"), sum("cacheRead")];
-  const split = /* @__PURE__ */ new Map();
-  for (const m of byMessage.values()) addSplit(split, m.step, m.model, m.input + m.output + m.cacheWrite);
-  return { tokens: input + output + cacheWrite, input, output, cacheWrite, cacheRead, ms: last > first ? last - first : 0, split: [...split.values()] };
-}
-function grokUsage(json2, steps = [], start = -Infinity) {
-  const u = JSON.parse(json2);
-  if (!u?.session || typeof u.session !== "object") return null;
-  const kinds = (x) => {
-    const cacheRead = Number(x?.cachedReadTokens) || 0;
-    const cacheWrite = Number(x?.cacheCreationTokens) || 0;
-    const input = Math.max(0, (Number(x?.inputTokens) || 0) - cacheRead - cacheWrite);
-    const output = Number(x?.outputTokens) || 0;
-    return { tokens: input + output + cacheWrite, input, output, cacheWrite, cacheRead };
-  };
-  const split = /* @__PURE__ */ new Map();
-  for (const t of Array.isArray(u.turns) ? u.turns : []) {
-    const step2 = stepAt(steps, Date.parse(t?.endedAt), start);
-    const byModel = t?.modelUsage && typeof t.modelUsage === "object" ? Object.entries(t.modelUsage) : [];
-    if (byModel.length) for (const [model, m] of byModel) addSplit(split, step2, MODEL_ID.test(model) ? model : void 0, kinds(m).tokens);
-    else addSplit(split, step2, typeof t?.primaryModelId === "string" && MODEL_ID.test(t.primaryModelId) ? t.primaryModelId : void 0, kinds(t).tokens);
-  }
-  return { ...kinds(u.session), split: [...split.values()] };
-}
-var SESSIONS_FILE = "appmap-sessions";
-var KIND = { SessionStart: "session-start", SessionEnd: "session-end", Stop: "stop", PermissionRequest: "permission-ask" };
-function usageKind(p) {
-  const name = p.hook_event_name ?? "";
-  if (name === "Notification") return p.notification_type === "permission_prompt" || /permission/i.test(p.message ?? "") ? "permission-ask" : null;
-  return KIND[name] ?? null;
-}
-var sessionHash = (id) => createHash("sha256").update(`appmap:${id}`).digest("hex").slice(0, 32);
-var folderHash = (path) => createHash("sha256").update(`appmap-folder:${path}`).digest("hex").slice(0, 32);
-function branchTicket(branch) {
-  const m = branch?.match(/(?:^|\/)(\d+)-/);
-  return m ? Number(m[1]) : void 0;
-}
-function buildUsageEvent(kind, place, p, branch, transcript, now = /* @__PURE__ */ new Date(), harness = DEFAULT_HARNESS, steps = [], grok = null, start = -Infinity) {
-  const counts = kind !== "session-start" && kind !== "permission-ask";
-  const counted = !counts ? null : harness === DEFAULT_HARNESS && transcript !== null ? transcriptUsage(transcript, steps) : harness === GROK && grok !== null ? safe(() => grokUsage(grok, steps, start)) : null;
-  const { split, ...usage } = counted ?? { split: [] };
-  const useful = split.length > 1 || split.some((s) => s.step || s.model);
-  const ticket = branchTicket(branch);
-  return {
-    kind,
-    ..."repo" in place ? { repo: place.repo.toLowerCase() } : { folder: place.folder },
-    session: sessionHash(p.session_id ?? "unknown"),
-    at: now.toISOString(),
-    ...ticket !== void 0 && { ticket },
-    ...usage,
-    harness,
-    ...useful && { split }
-  };
-}
-function usageTarget(env = process.env) {
-  const base2 = env.APPMAP_URL?.replace(/\/+$/, "");
-  const token = env.APPMAP_USAGE_TOKEN;
-  return base2 && token ? { url: `${base2}/api/usage`, token } : null;
-}
-async function sendUsage(event, target) {
-  try {
-    const res = await fetch(target.url, {
-      method: "POST",
-      headers: { "Content-Type": "application/json", Authorization: `Bearer ${target.token}` },
-      body: JSON.stringify(event),
-      signal: AbortSignal.timeout(2e3)
-    });
-    return res.ok;
-  } catch {
-    return false;
-  }
-}
-var git = (cwd, ...args) => {
-  try {
-    return execFileSync("git", ["-C", cwd, ...args], { encoding: "utf-8", stdio: ["ignore", "pipe", "ignore"] }).trim();
-  } catch {
-    return void 0;
-  }
-};
-function repoName(root) {
-  const config = join(root, ".map", "appmap.yaml");
-  const fromMap = existsSync2(config) ? readFileSync2(config, "utf-8").match(/^github:\s*['"]?([\w.-]+\/[\w.-]+)/m)?.[1] : void 0;
-  if (fromMap) return fromMap;
-  return git(root, "remote", "get-url", "origin")?.match(/github\.com[:/]([\w.-]+\/[\w.-]+?)(?:\.git)?$/)?.[1];
-}
-async function runUsageHook(p, kindOverride, harness = DEFAULT_HARNESS) {
-  const kind = kindOverride ?? usageKind(p);
-  if (!kind) return;
-  const cwd = p.cwd ?? process.cwd();
-  const root = git(cwd, "rev-parse", "--show-toplevel") ?? cwd;
-  const target = usageTarget();
-  if (!target) return;
-  const repo = repoName(root);
-  let transcript = null;
-  try {
-    if (p.transcript_path && existsSync2(p.transcript_path)) transcript = readFileSync2(p.transcript_path, "utf-8");
-  } catch {
-  }
-  const place = repo ? { repo } : { folder: folderHash(root) };
-  let steps = [];
-  try {
-    const dir = git(root, "rev-parse", "--absolute-git-dir");
-    if (dir && existsSync2(join(dir, STEPS_FILE))) steps = parseSteps(readFileSync2(join(dir, STEPS_FILE), "utf-8"));
-  } catch {
-  }
-  let grok = null;
-  let start = -Infinity;
-  if (harness === GROK && p.session_id) {
-    const dir = git(root, "rev-parse", "--absolute-git-dir");
-    const id = sessionHash(p.session_id);
-    if (dir && kind === "session-start") safe(() => appendFileSync(join(dir, SESSIONS_FILE), `${id}	${(/* @__PURE__ */ new Date()).toISOString()}
-`));
-    if (kind === "stop") {
-      grok = safe(() => execFileSync("grok", ["usage", "--", p.session_id], { encoding: "utf-8", timeout: 1500, stdio: ["ignore", "pipe", "ignore"] }));
-      const line = dir && existsSync2(join(dir, SESSIONS_FILE)) ? readFileSync2(join(dir, SESSIONS_FILE), "utf-8").split("\n").find((l) => l.startsWith(`${id}	`)) : void 0;
-      if (line) start = Date.parse(line.split("	")[1]);
-    }
-  }
-  await sendUsage(buildUsageEvent(kind, place, p, git(root, "branch", "--show-current"), transcript, /* @__PURE__ */ new Date(), harness, steps, grok, start), target);
-}
-
 // src/cli-adapter.ts
 var NOT_FOUND = ".map/ directory not found (searched up from current directory)";
 function findMapDir(start) {
   for (let dir = start; ; dir = dirname(dir)) {
-    if (existsSync3(join2(dir, ".map"))) return join2(dir, ".map");
+    if (existsSync2(join(dir, ".map"))) return join(dir, ".map");
     if (dirname(dir) === dir) return null;
   }
 }
@@ -7241,20 +7055,20 @@ async function load2(cwd) {
 var SKIP_DIRS = /* @__PURE__ */ new Set([".git", "node_modules", "dist", ".next", "build", "coverage"]);
 function listFiles(root) {
   try {
-    const git2 = (...args) => execFileSync2("git", ["-C", root, "ls-files", ...args, "-z"], {
+    const git = (...args) => execFileSync("git", ["-C", root, "ls-files", ...args, "-z"], {
       encoding: "utf-8",
       stdio: ["ignore", "pipe", "ignore"],
       maxBuffer: 64 * 1024 * 1024
     }).split("\0").filter(Boolean);
-    const deleted = new Set(git2("-d"));
-    return git2("-co", "--exclude-standard").filter((f) => !deleted.has(f));
+    const deleted = new Set(git("-d"));
+    return git("-co", "--exclude-standard").filter((f) => !deleted.has(f));
   } catch {
     const files = [];
     const walk = (dir) => {
       for (const entry of readdirSync2(dir, { withFileTypes: true })) {
         if (entry.isDirectory()) {
-          if (!SKIP_DIRS.has(entry.name)) walk(join2(dir, entry.name));
-        } else files.push(relative(root, join2(dir, entry.name)).split(sep).join("/"));
+          if (!SKIP_DIRS.has(entry.name)) walk(join(dir, entry.name));
+        } else files.push(relative(root, join(dir, entry.name)).split(sep).join("/"));
       }
     };
     walk(root);
@@ -7275,26 +7089,13 @@ async function check(cwd, files) {
   const rel = files.map((f) => relative(root, resolve(cwd, f)).split(sep).join("/"));
   return { map: map2, result: checkFiles(map2, rel) };
 }
-var MAP_HOOK = /(map\.mjs"?|github:atralice\/appmap|(^|\s)map)\s+hook(\s|$)/;
-function repoHasHook(root) {
-  return ["settings.json", "settings.local.json"].some((name) => {
-    try {
-      const settings = JSON.parse(readFileSync3(join2(root, ".claude", name), "utf-8"));
-      const groups = settings?.hooks?.PreToolUse ?? [];
-      return groups.some((g) => (g.hooks ?? []).some((h) => typeof h.command === "string" && MAP_HOOK.test(h.command)));
-    } catch {
-      return false;
-    }
-  });
-}
-async function hookDecision(input, options = {}) {
+async function hookDecision(input) {
   const target = input.tool_input?.file_path ?? input.tool_input?.notebook_path;
   if (!target) return null;
   const file = resolve(input.cwd ?? process.cwd(), target);
   const mapDir = findMapDir(dirname(file));
   if (!mapDir) return null;
   const root = dirname(mapDir);
-  if (options.fromPlugin && repoHasHook(root)) return null;
   const rel = relative(root, file).split(sep).join("/");
   if (rel.startsWith("../")) return null;
   const map2 = await loadMap(new NodeFSAdapter(), mapDir);
@@ -7323,7 +7124,7 @@ async function hookDecision(input, options = {}) {
 }
 function headCommit(root) {
   try {
-    return execFileSync2("git", ["-C", root, "rev-parse", "--short", "HEAD"], { encoding: "utf-8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+    return execFileSync("git", ["-C", root, "rev-parse", "--short", "HEAD"], { encoding: "utf-8", stdio: ["ignore", "pipe", "ignore"] }).trim();
   } catch {
     return void 0;
   }
@@ -7334,38 +7135,26 @@ async function proof(cwd, targets, commit) {
 }
 function agentsFile(root, file) {
   if (file) return resolve(root, file);
-  const found = ["AGENTS.md", "CLAUDE.md"].find((f) => existsSync3(join2(root, f)));
-  return join2(root, found ?? "AGENTS.md");
+  const found = ["AGENTS.md", "CLAUDE.md"].find((f) => existsSync2(join(root, f)));
+  return join(root, found ?? "AGENTS.md");
 }
 async function writeAgentsBlock(cwd, file, cli = DEFAULT_CLI) {
   const { root } = await load2(cwd);
   const path = agentsFile(root, file);
-  const content = existsSync3(path) ? readFileSync3(path, "utf-8") : "";
+  const content = existsSync2(path) ? readFileSync2(path, "utf-8") : "";
   writeFileSync(path, upsertAgentsBlock(content, agentsBlock(cli)));
   return path;
 }
 async function prompts(cwd, write) {
   const { map: map2, root } = await load2(cwd);
-  const dir = join2(root, ".map", "prompts");
+  const dir = join(root, ".map", "prompts");
   return Object.entries(DEFAULT_PROMPTS).map(([name, text]) => {
     const own = map2.prompts?.[name] !== void 0;
     if (!write || own) return { name, own, written: false };
     mkdirSync(dir, { recursive: true });
-    writeFileSync(join2(dir, `${name}.md`), text);
+    writeFileSync(join(dir, `${name}.md`), text);
     return { name, own: true, written: true };
   });
-}
-async function startStep(cwd, id, now = /* @__PURE__ */ new Date()) {
-  const { map: map2, root } = await load2(cwd);
-  if (!STEP_ID.test(id)) throw new Error(`"${id}" is not a step id: use a short id in lower case, such as plan.`);
-  const steps = Array.isArray(map2.workflow?.steps) ? map2.workflow.steps : [];
-  const step2 = steps.find((s) => s.id === id);
-  if (steps.length && !step2) throw new Error(`.map/workflow.yaml has no step "${id}". Its steps: ${steps.map((s) => s.id).join(", ")}.`);
-  const dir = execFileSync2("git", ["rev-parse", "--absolute-git-dir"], { cwd: root, encoding: "utf-8" }).trim();
-  const file = join2(dir, STEPS_FILE);
-  const kept = existsSync3(file) ? readFileSync3(file, "utf-8").split("\n").filter(Boolean).slice(-199) : [];
-  writeFileSync(file, [...kept, `${id}	${now.toISOString()}`, ""].join("\n"));
-  return { id, ...step2?.model && { model: step2.model } };
 }
 async function decisions(cwd, id) {
   const { map: map2 } = await load2(cwd);
@@ -7377,7 +7166,7 @@ async function decisions(cwd, id) {
 }
 function commandExists(name) {
   try {
-    execFileSync2(process.platform === "win32" ? "where" : "which", [name], { stdio: "ignore" });
+    execFileSync(process.platform === "win32" ? "where" : "which", [name], { stdio: "ignore" });
     return true;
   } catch {
     return false;
@@ -7400,203 +7189,8 @@ async function decisionPrompt(cwd, forPerson) {
 // src/version.ts
 var VERSION = "0.2.0";
 
-// src/mcp.ts
-import { createInterface } from "readline";
-import { relative as relative2, resolve as resolve2, sep as sep2 } from "path";
-
-// src/propose.ts
-import { randomUUID } from "crypto";
-import { writeFileSync as writeFileSync2 } from "fs";
-import { join as join3 } from "path";
-function nextDecisionId(map2, ticket) {
-  const ids = map2.decisions.map((d) => parseDecisionId(d.data.id)).filter((p) => p !== null);
-  const same = ids.filter((p) => (p.ticket ?? "") === (ticket ?? ""));
-  const n = Math.max(0, ...same.map((p) => p.n)) + 1;
-  return ticket ? `D-${ticket}-${n}` : `D-${n}`;
-}
-function buildProposal(map2, given, today, uid = randomUUID()) {
-  const q = typeof given.question === "string" ? { instructions: given.question } : given.question ?? { instructions: "" };
-  const input = { ...given, question: q.instructions ?? "", type: given.type ?? q.type, criteria: given.criteria ?? q.criteria };
-  const errors = [];
-  const agent = person(map2, input.by);
-  if (!agent?.agent) errors.push(`by: "${input.by}" is not an agent in people of .map/appmap.yaml. Agents propose; only a person answers.`);
-  if (!input.type || !QUESTION_TYPES.includes(input.type)) errors.push(`type: one of ${QUESTION_TYPES.join(", ")}.`);
-  if (!input.title?.trim() || !input.question.trim() || !input.why?.trim()) errors.push("title, question and why are required.");
-  if (input.ticket !== void 0 && !/^(\d+|[A-Z][A-Z0-9]*-\d+)$/.test(input.ticket)) errors.push("ticket: an issue number (43) or a tracker key (ENG-123).");
-  if (input.supersedes && !reduceMapDecisions(map2).byUid.has(input.supersedes)) errors.push(`supersedes: no decision has uid ${input.supersedes}.`);
-  if (errors.length || !input.type) return { errors };
-  const d = {
-    uid,
-    id: nextDecisionId(map2, input.ticket),
-    title: input.title.trim(),
-    question: { type: input.type, instructions: input.question.trim(), ...input.criteria && { criteria: input.criteria } },
-    scope: input.scope,
-    ...input.raised_in && { raised_in: input.raised_in },
-    ...input.supersedes && { supersedes: input.supersedes },
-    proposed: { value: input.value, by: input.by, at: today, why: input.why.trim() },
-    ...input.options && { options: input.options }
-  };
-  const values = answerOptions(d).map((o) => String(o.value));
-  if (!values.includes(String(input.value))) errors.push(`value: "${input.value}" is not an option (${values.join(", ") || "none"}).`);
-  const refused = reduceMapDecisions(map2).byUid.get(input.supersedes ?? "")?.refused ?? [];
-  if (refused.some((r) => String(r.value) === String(input.value))) errors.push(`value: "${input.value}" was refused. Do not propose a refused option.`);
-  for (const [key, card] of Object.entries(input.options ?? {})) {
-    if (!values.includes(key)) errors.push(`options.${key}: not an option of the question.`);
-    if (!card || !REVERSE_COSTS.includes(card.reverse?.cost)) errors.push(`options.${key}.reverse.cost: one of ${REVERSE_COSTS.join(", ")}.`);
-  }
-  return errors.length ? { errors } : d;
-}
-function writeProposal(root, map2, d) {
-  const file = `.map/decisions/${d.uid}.yaml`;
-  writeFileSync2(join3(root, file), dump(d, { lineWidth: 120, noRefs: true }));
-  const withIt = { ...map2, decisions: [...map2.decisions, { file: `decisions/${d.uid}.yaml`, data: d }] };
-  return { file, errors: validate(withIt).errors.filter((e) => e.includes(d.uid) || e.includes(d.id)) };
-}
-
-// src/mcp.ts
-var str2 = (description) => ({ type: "string", description });
-function decisionCardText(map2, d) {
-  const lines = [`## ${d.id} ${d.title}`, d.question.instructions, `Scope: ${d.scope}. ${personName(map2, assigneeFor(map2, d))} answers it.`];
-  for (const { value: v, label } of answerOptions(d)) {
-    const value = String(v);
-    const card = d.options?.[value];
-    const tags = [d.proposed && String(d.proposed.value) === value ? `recommended by ${personName(map2, d.proposed.by)}` : "", d.refused?.some((r) => String(r.value) === value) ? "refused" : ""].filter(Boolean);
-    lines.push(`- **${value}**: ${label}${tags.length ? ` (${tags.join(", ")})` : ""}`);
-    if (card) {
-      lines.push(`  Gain: ${card.gain}`, `  Cost: ${card.cost}`, `  Pick it when: ${card.when}`, `  Example: ${card.example}`, `  Cost to reverse: ${card.reverse.cost}. ${card.reverse.why}`);
-    }
-  }
-  if (d.proposed?.why) lines.push(`Reason for the recommendation: ${d.proposed.why}`);
-  if (d.answer) lines.push(`Answer: ${answerLabel(d, d.answer.value)} (${personName(map2, d.answer.by)}, ${d.answer.at})`);
-  return lines.join("\n");
-}
-var TOOLS = [
-  {
-    name: "get_pack",
-    description: "The compact pack of one part, module or flow (code pointers, control, always-ask, tools, proof, decisions). With no target: every part and module, one line each.",
-    inputSchema: { type: "object", properties: { target: str2("feature:<id>, surface:<id>, module:<id>, flow:<id>, or a bare id. Leave out for the index.") } },
-    run: ({ target }, { map: map2 }) => target ? formatPack(map2, pack(map2, target)) : formatIndex(map2, index(map2))
-  },
-  {
-    name: "list_decisions",
-    description: "The decisions that wait for an answer (open questions and proposals), each as a decision card with the tradeoffs of each option.",
-    inputSchema: { type: "object", properties: { for: str2("Only those that this person id answers.") } },
-    run: (args, { map: map2 }) => {
-      const open = reduceMapDecisions(map2).current.filter((d) => !d.answer && (!args.for || assigneeFor(map2, d) === args.for)).sort((a, b) => compareDecisionIds(a.id, b.id));
-      return open.length ? open.map((d) => decisionCardText(map2, d)).join("\n\n") : "No decision waits for an answer.";
-    }
-  },
-  {
-    name: "propose_decision",
-    description: "Record a call that a person owns as a proposal: a new .map/decisions/<uid>.yaml with proposed and no answer. Only a person answers. Give every option, also the ones you did not choose, and a decision card for each.",
-    inputSchema: {
-      type: "object",
-      required: ["title", "question", "scope", "by", "value", "why"],
-      properties: {
-        title: str2("A short name."),
-        question: {
-          description: "The question, complete enough to answer on its own: its text (question.instructions in the decision file). The question object of the file, { type, instructions, criteria }, works too.",
-          anyOf: [{ type: "string" }, { type: "object", required: ["instructions"], properties: { type: { type: "string", enum: ["choice", "noul", "score"] }, instructions: { type: "string" }, criteria: {} } }]
-        },
-        type: { type: "string", enum: ["choice", "noul", "score"], description: "Left out when the question object has it." },
-        criteria: { description: 'choice: { "<option id>": "<description>" }. score: levels, lowest first.' },
-        scope: str2("global, or feature:<id>, surface:<id>, module:<id>, flow:<id>, role:<id>."),
-        by: str2("Your agent id from people in .map/appmap.yaml."),
-        value: { description: "The option you recommend." },
-        why: str2("Why you recommend it."),
-        options: { type: "object", description: "<option id>: { gain, cost, when, example, reverse: { cost: easy | some-work | hard, why } }" },
-        ticket: str2("The ticket that raised it: 43, or ENG-123. The id is then D-<ticket>-<n>."),
-        raised_in: str2("The URL of that ticket."),
-        supersedes: str2("The uid of an answered decision that the change goes against.")
-      }
-    },
-    run: (args, { map: map2, root }) => {
-      const d = buildProposal(map2, args, (/* @__PURE__ */ new Date()).toISOString().slice(0, 10));
-      if ("errors" in d) throw new Error(d.errors.join("\n"));
-      const { file, errors } = writeProposal(root, map2, d);
-      return errors.length ? `Wrote ${file} (${d.id}), but map validate reports:
-${errors.join("\n")}
-Fix the file.` : `Wrote ${file}: ${d.id} ${d.title}, proposed: ${answerLabel(d, d.proposed.value)}. The person who decides answers it before the merge.`;
-    }
-  },
-  {
-    name: "check_files",
-    description: "Before a change: GO, ASK (continue, and record each call that a person owns as a proposal) or REFUSE (do not change the files), for each file.",
-    inputSchema: { type: "object", required: ["files"], properties: { files: { type: "array", items: { type: "string" }, description: "Paths, relative to the repo or to the working directory." } } },
-    run: ({ files }, { map: map2, root, cwd }) => {
-      if (!Array.isArray(files) || files.length === 0) throw new Error("files: give at least one path.");
-      return formatCheck(map2, checkFiles(map2, files.map((f) => relative2(root, resolve2(cwd, f)).split(sep2).join("/"))));
-    }
-  },
-  {
-    name: "get_control",
-    description: "Who decides a path, part or module, and whether it is critical: the control that applies to it.",
-    inputSchema: { type: "object", required: ["path"], properties: { path: str2("A file path, or a subject such as feature:sign-in or module:core.") } },
-    run: ({ path }, { map: map2, root, cwd }) => {
-      if (/^(feature|surface|module|flow|role):/.test(path)) {
-        const c = controlFor(map2, path);
-        return `${path}: ${c.critical ? `critical. ${deciderLabel(map2, c.decides)} decides.` : `not critical. ${deciderLabel(map2, "developer")} decides.`}${c.marks.length ? ` Marks: ${c.marks.map((m) => m.subject).join(", ")}.` : ""}`;
-      }
-      return formatCheck(map2, checkFiles(map2, [relative2(root, resolve2(cwd, path)).split(sep2).join("/")]));
-    }
-  },
-  {
-    name: "get_proof_template",
-    description: "The pull request description template for a change to these parts: the plain summary, the proof bundle and the usage summary.",
-    inputSchema: { type: "object", properties: { targets: { type: "array", items: { type: "string" }, description: "Parts and modules that the change touches. Leave out for a map-only change." } } },
-    run: ({ targets }, { map: map2 }) => proofTemplate(map2, Array.isArray(targets) ? targets : [])
-  }
-];
-async function handle(msg, cwd) {
-  const reply = (result) => ({ jsonrpc: "2.0", id: msg.id ?? null, result });
-  const fail = (code, message2) => ({ jsonrpc: "2.0", id: msg.id ?? null, error: { code, message: message2 } });
-  if (msg.id === void 0 || msg.id === null) return null;
-  switch (msg.method) {
-    case "initialize":
-      return reply({
-        protocolVersion: msg.params?.protocolVersion ?? "2025-06-18",
-        capabilities: { tools: {} },
-        serverInfo: { name: "appmap", version: VERSION },
-        instructions: "AppMap: the map of this repo (.map/). Check files against control before you change them, and record calls that a person owns as proposals. Decisions are in .map/decisions/, and comments in the code name them."
-      });
-    case "ping":
-      return reply({});
-    case "tools/list":
-      return reply({ tools: TOOLS.map(({ name, description, inputSchema }) => ({ name, description, inputSchema })) });
-    case "tools/call": {
-      const tool = TOOLS.find((t) => t.name === msg.params?.name);
-      if (!tool) return fail(-32602, `Unknown tool: ${msg.params?.name}`);
-      try {
-        const { map: map2, root } = await load2(cwd);
-        return reply({ content: [{ type: "text", text: tool.run(msg.params?.arguments ?? {}, { map: map2, root, cwd }) }] });
-      } catch (error) {
-        return reply({ content: [{ type: "text", text: `Error: ${error instanceof Error ? error.message : String(error)}` }], isError: true });
-      }
-    }
-    default:
-      return fail(-32601, `Method not found: ${msg.method}`);
-  }
-}
-async function serve(cwd) {
-  const lines = createInterface({ input: process.stdin });
-  for await (const line of lines) {
-    if (!line.trim()) continue;
-    let msg;
-    try {
-      msg = JSON.parse(line);
-    } catch {
-      process.stdout.write(`${JSON.stringify({ jsonrpc: "2.0", id: null, error: { code: -32700, message: "Parse error" } })}
-`);
-      continue;
-    }
-    const out = await handle(msg, cwd);
-    if (out) process.stdout.write(`${JSON.stringify(out)}
-`);
-  }
-}
-
 // src/git-fs.ts
-import { execFileSync as execFileSync3 } from "child_process";
+import { execFileSync as execFileSync2 } from "child_process";
 var GitFS = class {
   constructor(root, rev) {
     this.root = root;
@@ -7605,7 +7199,7 @@ var GitFS = class {
   root;
   rev;
   git(...args) {
-    return execFileSync3("git", ["-C", this.root, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], maxBuffer: 64 * 1024 * 1024 });
+    return execFileSync2("git", ["-C", this.root, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], maxBuffer: 64 * 1024 * 1024 });
   }
   async readFile(path) {
     try {
@@ -7631,7 +7225,7 @@ var GitFS = class {
   }
 };
 function changedFiles(root, rev) {
-  const out = execFileSync3("git", ["-C", root, "diff", "--name-only", "--no-renames", rev, "HEAD"], { encoding: "utf8" });
+  const out = execFileSync2("git", ["-C", root, "diff", "--name-only", "--no-renames", rev, "HEAD"], { encoding: "utf8" });
   return out.split("\n").filter(Boolean);
 }
 
@@ -7658,15 +7252,9 @@ Usage:
                                      A proof bundle template for a change to these parts (none: a map-only change)
   map agents [--write] [--file <path>] [--cli <command>]
                                      The AppMap block for AGENTS.md or CLAUDE.md
-  map step <id>                      Mark the start of a workflow step, so usage counts by step
   map prompts [--write]              The prompt templates: the repo's own (.map/prompts/<name>.md) or
                                      AppMap's default. --write copies the missing defaults into the repo
-  map mcp                            The AppMap MCP server for agent plugins, on stdio: pack, waiting
-                                     decisions, propose a decision, check files, control, proof template
-  map usage [--harness <id>]         Agent hook: sends one usage event (session, permission ask,
-                                     tokens, agent time) to APPMAP_URL. Counts and times only.
-                                     The harness is claude-code unless --harness names another
-  map hook [--plugin]                Claude Code PreToolUse hook: reads the hook JSON on stdin,
+  map hook                           Claude Code PreToolUse hook: reads the hook JSON on stdin,
                                      tells the agent to record proposals (ASK) or blocks the edit
                                      (REFUSE); warns when the map does not load
   map --help                         Show this help
@@ -7764,33 +7352,15 @@ async function main() {
       const cli = takeOption(rest, "--cli") ?? DEFAULT_CLI;
       if (takeFlag(rest, "--write")) console.log(`\u2713 AppMap block written to ${await writeAgentsBlock(cwd, file, cli)}`);
       else console.log(agentsBlock(cli));
-    } else if (command === "step") {
-      const step2 = await startStep(cwd, rest[0] ?? "");
-      console.log(`Step ${step2.id} started.${step2.model ? ` Use the model ${step2.model}.` : ""}`);
     } else if (command === "prompts") {
       for (const p of await prompts(cwd, takeFlag(rest, "--write"))) {
         console.log(`${p.name}: ${p.written ? "written to .map/prompts/" : p.own ? "the repo's own file" : "AppMap's default"}`);
       }
-    } else if (command === "mcp") {
-      await serve(cwd);
-    } else if (command === "usage") {
-      try {
-        let stdin = "";
-        for await (const chunk of process.stdin) stdin += chunk;
-        const harness = takeOption(rest, "--harness") ?? DEFAULT_HARNESS;
-        if (HARNESS_ID.test(harness)) await runUsageHook(hookPayload(JSON.parse(stdin || "{}")), void 0, harness);
-      } catch {
-      }
-      process.exit(0);
     } else if (command === "hook") {
       let stdin = "";
       for await (const chunk of process.stdin) stdin += chunk;
-      const input = JSON.parse(stdin || "{}");
-      const decision = await hookDecision(input, { fromPlugin: takeFlag(rest, "--plugin") });
+      const decision = await hookDecision(JSON.parse(stdin || "{}"));
       if (decision) console.log(JSON.stringify(decision));
-      const verdict = decision?.hookSpecificOutput.permissionDecision === "deny" ? "control-refuse" : decision?.hookSpecificOutput.additionalContext?.startsWith("AppMap ASK") ? "control-ask" : null;
-      if (verdict) await runUsageHook({ ...input, hook_event_name: "PreToolUse" }, verdict).catch(() => {
-      });
     } else {
       console.error(`Unknown command: ${command}`);
       printHelp();

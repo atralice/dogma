@@ -323,7 +323,7 @@ steps:
 | `steps[].model` | no | The model id as the harness names it. None: the agent keeps its model. |
 | `steps[].run` | no | After-steps: the passes that the agent runs in the step. |
 
-The ticket prompts list the steps after the context (`{{workflow}}`). When a step starts, the agent runs `map step <id>`: it appends the step and the time to a file in the git directory. `map usage` then splits the new tokens of the session by step and by model, from the times and the models of the transcript (D-107-2). The Measure page shows the tokens of each step and each model, and the tickets that merged. Ids and counts only.
+The ticket prompts list the steps after the context (`{{workflow}}`). AppMap counts no usage by step (D-175-3).
 
 ## requirements.yaml
 

@@ -17,38 +17,6 @@ interface Props {
   templates: TicketTemplates;
   /** The steps of .map/workflow.yaml for the work prompt (#107). Empty: no workflow. */
   workflow?: string;
-  /** Records ticket picks and step-ins (server actions). Left out: nothing is recorded. */
-  events?: TicketEvents;
-}
-
-/** AppMap's own events (spec 5f): a pick starts the ticket clock; "I stepped in" counts a step-in no hook sees. */
-export interface TicketEvents {
-  pick(owner: string, repo: string, tickets: Array<{ number: number; important: boolean }>): Promise<{ recorded: boolean }>;
-  stepIn(owner: string, repo: string, ticket: number, pr: number | null): Promise<{ recorded: boolean }>;
-}
-
-/** "I stepped in": one click on a ticket in progress. */
-function StepIn({ onClick }: { onClick: () => Promise<{ recorded: boolean }> }) {
-  const [state, setState] = useState<'idle' | 'busy' | 'done' | 'off'>('idle');
-  return (
-    <Button
-      size="sm"
-      variant="ghost"
-      disabled={state === 'busy'}
-      title="Count a step-in that no hook sees: you answered a question, fixed the direction, or restarted the agent"
-      onClick={async (e) => {
-        // The row is a label: a click here must not reach the checkbox.
-        e.preventDefault();
-        e.stopPropagation();
-        setState('busy');
-        const { recorded } = await onClick().catch(() => ({ recorded: false }));
-        setState(recorded ? 'done' : 'off');
-        setTimeout(() => setState('idle'), 2000);
-      }}
-    >
-      {state === 'done' ? 'Recorded' : state === 'off' ? 'Not recorded' : 'I stepped in'}
-    </Button>
-  );
 }
 
 // The pick is a draft for a prompt in this browser only. The `important` mark stays in AppMap: it is not a label.
@@ -106,7 +74,7 @@ const NO_FILTER: TicketFilter = { text: '', author: '', label: '', assignee: '',
 
 const options = (any: string, values: Iterable<string>) => [{ value: '', label: any }, ...[...new Set(values)].sort().map((v) => ({ value: v, label: v }))];
 
-export default function TicketsView({ owner, repo, tickets, contexts, pulls, templates, workflow, events }: Props) {
+export default function TicketsView({ owner, repo, tickets, contexts, pulls, templates, workflow }: Props) {
   const all = Array.isArray(tickets) ? tickets : [];
   const pullOf = pulls ?? {};
   const byNumber = new Map(all.map((t) => [t.number, t]));
@@ -142,10 +110,6 @@ export default function TicketsView({ owner, repo, tickets, contexts, pulls, tem
   const [groomFor, setGroomFor] = useState<number | null>(null);
   const grooming = picked.length === 1 && groomFor === picked[0].ticket.number;
   const prompt = grooming ? buildGroomPrompt(`${owner}/${repo}`, picked[0], templates) : buildTicketPrompt(`${owner}/${repo}`, picked, templates, workflow);
-  // Copying or opening the prompt picks the tickets: the start of each ticket clock.
-  const recordPick = () => {
-    void events?.pick(owner, repo, picked.map((p) => ({ number: p.ticket.number, important: p.important }))).catch(() => {});
-  };
   const shown = filterTickets(all, filter, pullOf, contexts);
   const select = { style: { width: 'auto' } };
 
@@ -233,7 +197,6 @@ export default function TicketsView({ owner, repo, tickets, contexts, pulls, tem
                           <Tag tone={pull.draft ? 'neutral' : 'pending'}>#{pull.number} {pull.draft ? 'draft' : 'open'}</Tag>
                         </a>
                       )}
-                      {pull && events && <span style={lineBox}><StepIn onClick={() => events.stepIn(owner, repo, t.number, pull.number)} /></span>}
                     </label>
                   );
                 })}
@@ -321,7 +284,7 @@ export default function TicketsView({ owner, repo, tickets, contexts, pulls, tem
                         </div>
                       )}
                       {/* Grooming is not the start of the work: it does not start the ticket clock. */}
-                      <PromptActions repo={`${owner}/${repo}`} prompt={prompt} onUse={grooming ? undefined : recordPick} />
+                      <PromptActions repo={`${owner}/${repo}`} prompt={prompt} />
                     </div>
                   </>
                 )}

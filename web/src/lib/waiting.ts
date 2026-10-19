@@ -1,5 +1,5 @@
 // The live "waiting on you" strip (spec 5f): at the top of Mission Control, the finished work that waits for the
-// developer's review or decision, and the age of the oldest item. From GitHub data only, so it works before the plugin.
+// developer's review or decision, and the age of the oldest item. From GitHub data only.
 // No @appmap/core imports: plain data in, plain data out, so the local preview can build it too.
 
 /** An open pull request as GitHub gives it, with the latest review of each reviewer. */
@@ -38,8 +38,6 @@ export interface WaitingStripView {
   oldest?: string;
   /** Why some items could not be read, e.g. a missing GitHub App permission. */
   notes: string[];
-  /** Agent sessions running now, from the plugin's usage events. Absent without them. */
-  agentsRunning?: number;
 }
 
 /**
@@ -53,7 +51,6 @@ export function buildWaitingStrip(input: {
   viewer: { personId?: string; login?: string };
   developer: { personId?: string; login?: string };
   notes?: string[];
-  agentsRunning?: number | null;
 }): WaitingStripView {
   const { fullName, viewer, developer } = input;
   const isDeveloper =
@@ -74,7 +71,7 @@ export function buildWaitingStrip(input: {
     items.push({ kind: 'decision', ref: d.decisionId, label: `on #${d.pr}`, url: `https://github.com/${fullName}/pull/${d.pr}`, since: d.since });
   }
   items.sort((a, b) => a.since.localeCompare(b.since));
-  return { items, oldest: items[0]?.since, notes: input.notes ?? [], ...(input.agentsRunning != null && { agentsRunning: input.agentsRunning }) };
+  return { items, oldest: items[0]?.since, notes: input.notes ?? [] };
 }
 
 /** "3 h", "2 d": how long since `iso`. */

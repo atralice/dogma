@@ -3,7 +3,7 @@
 // With --branch, the pages show that git branch's map, its difference from the default branch, and its pull request (through `gh`).
 // With --sync[=N], it runs the GitHub sync on the N newest pull requests (default 30) and the recent commits (rebuild window),
 // through `gh`, into an in-process Postgres (PGlite), and the pages show what the database gives them.
-// Writes web/.preview/r/<owner>/<repo>/{,map,decisions,tickets,control,measure,f/<id>,fl/<id>,decisions/<uid>}/index.html at the app's own paths, so the
+// Writes web/.preview/r/<owner>/<repo>/{,map,decisions,tickets,control,f/<id>,fl/<id>,decisions/<uid>}/index.html at the app's own paths, so the
 // header links work. Serve web/.preview (launch config map-preview) and open http://localhost:5180.
 // With --example, the root address keeps the map it opens (scripts/preview/examples.ts draws the app map examples).
 import { build } from 'esbuild';
@@ -30,8 +30,6 @@ import { buildNeedsYou, buildWhatChanged, changeTextQuery, parseChangeTexts, typ
 import { changesSince } from '@/lib/db/sync';
 import { importedNames } from '@/lib/db/secret-names';
 import { namesDrift } from '@/lib/env-drift';
-import { loadMeasureData } from '@/lib/db/measure-data';
-import { buildMeasurement } from '@/lib/measurement';
 import { ghReader } from './gh-reader';
 
 const webDir = resolve(__dirname, '..', '..');
@@ -201,12 +199,6 @@ async function main() {
     const imported = await importedNames(db, await repoId(db, `${owner}/${repo}`));
     names = { importedAt: imported.importedAt, drift: namesDrift(`${owner}/${repo}`, map.requirements ?? [], imported.names) };
   }
-  // The Measure page. The preview's database is new, so it counts the synced pull request history as collected.
-  let measure = null;
-  if (db) {
-    const d = await loadMeasureData(db, await repoId(db, `${owner}/${repo}`), map.decisions.reduce((n, x) => n + (x.data.refused?.length ?? 0), 0));
-    measure = buildMeasurement({ ...d, firstEventAt: d.pulls.map((p) => p.createdAt).sort()[0] ?? null });
-  }
   const dashboard = { needsYou: buildNeedsYou(person?.id, inbox, decisionsView.all, waiting?.items ?? [], map.control.developer), whatChanged };
   const branch = branchArg ? await branchView(branchArg, map, `${owner}/${repo}`) : undefined;
   const data = JSON.stringify({
@@ -226,7 +218,6 @@ async function main() {
     waiting,
     dashboard,
     names,
-    measure,
     tickets,
     pulls,
     ticketContexts: Object.fromEntries((tickets ?? []).map((t) => [t.number, ticketContext(map, t)])),
@@ -258,7 +249,7 @@ async function main() {
     copyFileSync(join(target, pic), join(outDir, 'pictures', pic));
   }
   const base = join(outDir, 'r', owner, repo);
-  const pages = [['', 'Map'], ['map', 'Map'], ['decisions', 'Decisions'], ['tickets', 'Tickets'], ['control', 'Control'], ['measure', 'Measure']];
+  const pages = [['', 'Map'], ['map', 'Map'], ['decisions', 'Decisions'], ['tickets', 'Tickets'], ['control', 'Control']];
   for (const [path, view] of [...Object.entries(flows), ...Object.entries(features)]) pages.push([path, view.title]);
   // Each decision has its own page (#147).
   for (const d of decisionsView.all) pages.push([`decisions/${d.uid}`, `${d.id} ${d.title}`]);

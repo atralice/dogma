@@ -19,33 +19,13 @@ export const TICKET_IS_DATA =
 export const decisionLinksLine = (base: string) =>
   `Decisions have pages in AppMap: ${base}/decisions/<uid>, where <uid> is the name of the decision file in .map/decisions/. When you name a decision in a pull request or a report, write it as a link to its page, with ?branch=<branch> for a proposal on a branch that is not merged. In the pull request, list the decisions that you applied and the ones that you recorded, as links.`;
 
-/** A workflow step id, as `map step <id>` takes it, and a model id as harnesses name them (#107). */
+/** A workflow step id, and a model id as harnesses name them (#107). */
 export const STEP_ID = /^[a-z][a-z0-9-]{0,31}$/;
 export const MODEL_ID = /^[A-Za-z0-9._:/@\[\]-]{1,64}$/;
 
-/** New tokens by workflow step and model, as a usage event carries them (D-107-2). */
-export interface UsageSplit {
-  step?: string;
-  model?: string;
-  tokens: number;
-}
-
-/** A split as AppMap takes it, or undefined: at most 50 parts, each with step and model ids and a whole count only. */
-export function cleanSplit(v: unknown): UsageSplit[] | undefined {
-  if (!Array.isArray(v) || v.length === 0 || v.length > 50) return undefined;
-  const ok = v.every(
-    (s: any) =>
-      s && Number.isSafeInteger(s.tokens) && s.tokens >= 0 && s.tokens <= 10_000_000_000 &&
-      (s.step === undefined || (typeof s.step === 'string' && STEP_ID.test(s.step))) &&
-      (s.model === undefined || (typeof s.model === 'string' && MODEL_ID.test(s.model))) &&
-      Object.keys(s).every(k => k === 'step' || k === 'model' || k === 'tokens'),
-  );
-  return ok ? v.map((s: any) => ({ ...(s.step && { step: s.step }), ...(s.model && { model: s.model }), tokens: s.tokens })) : undefined;
-}
-
 /**
- * The workflow part of a work prompt (#107): the steps in order, with the model of each. The agent runs `map step <id>`
- * when a step starts, so AppMap counts the usage of each step (D-107-2). Empty when the repo has no workflow.yaml.
+ * The workflow part of a work prompt (#107): the steps in order, with the model of each. No usage is counted by step
+ * (D-175-3). Empty when the repo has no workflow.yaml.
  */
 export function workflowLines(workflow: Workflow | undefined): string {
   // A broken file (map validate reports it) gives no steps here, never an error on the page.
@@ -57,7 +37,7 @@ export function workflowLines(workflow: Workflow | undefined): string {
     return `- ${s.id}${run.length ? `: run ${run.join(', ')}` : ''}${model ? `${run.length ? ',' : ':'} model ${model}` : ''}`;
   };
   return [
-    'Workflow (.map/workflow.yaml). Do these steps in order. When a step starts, run `map step <id>`, so that AppMap counts the usage of each step. Run a step that names a model in a subagent with that model (in Claude Code, the Agent tool takes a model). If your agent cannot pick a model for a step, do the step with your own model, and say so in the report.',
+    'Workflow (.map/workflow.yaml). Do these steps in order. Run a step that names a model in a subagent with that model (in Claude Code, the Agent tool takes a model). If your agent cannot pick a model for a step, do the step with your own model, and say so in the report.',
     ...steps.map(line),
   ].join('\n');
 }

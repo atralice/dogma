@@ -6,8 +6,6 @@ steps:
   - node: map
   - node: flow-page
     optional: true
-  - node: measure
-    optional: true
   - node: feature
   - node: feature-prompt
 owners: [antonio]

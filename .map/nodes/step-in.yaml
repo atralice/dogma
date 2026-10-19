@@ -1,6 +1,0 @@
-id: step-in
-kind: action
-title: I stepped in
-entry: [web/src/lib/event-actions.ts]
-feature: ticket-prompt
-modules: [web-tickets, web-db]

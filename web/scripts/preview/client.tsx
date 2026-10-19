@@ -20,8 +20,6 @@ import type { BranchDecisions } from '@/lib/branch-inbox';
 import type { WaitingStripView } from '@/lib/waiting';
 import type { DashboardView } from '@/lib/dashboard-service';
 import type { ImportedNamesView } from '@/app/r/[owner]/[repo]/control/ImportedNames';
-import type { Measurement } from '@/lib/measurement';
-import MeasureView from '@/app/r/[owner]/[repo]/measure/MeasureView';
 import type { FlowView as FlowViewModel } from '@/lib/flows';
 import FeatureView from '@/app/r/[owner]/[repo]/f/[feature]/FeatureView';
 import { FlowView } from '@/app/r/[owner]/[repo]/GroupView';
@@ -56,8 +54,6 @@ type Data = {
   dashboard: DashboardView;
   /** Names from GitHub Actions. Null without --sync: no panel. */
   names: ImportedNamesView | null;
-  /** The Measure page. Null without --sync. */
-  measure: Measurement | null;
   tickets: Ticket[] | null | 'failed';
   ticketContexts: Record<number, TicketContext>;
   ticketTemplates: TicketTemplates;
@@ -72,8 +68,6 @@ const today = new Date().toISOString().slice(0, 10);
 const query = new URLSearchParams(location.search);
 const props = { owner: data.owner, repo: data.repo };
 
-// The preview has no database: picks and step-ins show their buttons and record nothing.
-const previewEvents = { pick: async () => ({ recorded: false }), stepIn: async () => ({ recorded: false }) };
 // The preview has no GitHub App: an answer cannot be posted from here.
 const answerOnBranch = async () => ({ ok: false as const, error: 'The local preview cannot post answers. Open the web app to answer.' });
 // Nor send control changes: the stakeholder sees the buttons, and Send says why it cannot.
@@ -87,8 +81,7 @@ const body =
   : feature ? <FeatureView {...props} feature={feature} appName={data.config.name} actor={data.actor} today={today} changes={data.changes?.[page.slice(1)]} />
   : page.startsWith('/decisions/') ? <DecisionPageView {...props} uid={page.slice('/decisions/'.length)} found={findDecision(data.decisions.all, page.slice('/decisions/'.length))} shown="main" />
   : page === '/decisions' ? <DecisionsView {...props} decisions={data.decisions} actor={data.actor} today={today} inbox={data.inbox ?? undefined} answerOnBranch={answerOnBranch} />
-  : page === '/tickets' ? <TicketsView {...props} tickets={data.tickets} contexts={data.ticketContexts} pulls={data.pulls} templates={data.ticketTemplates} workflow={data.ticketWorkflow} events={previewEvents} />
-  : page === '/measure' ? <MeasureView m={data.measure} />
+  : page === '/tickets' ? <TicketsView {...props} tickets={data.tickets} contexts={data.ticketContexts} pulls={data.pulls} templates={data.ticketTemplates} workflow={data.ticketWorkflow} />
   // ?as=stakeholder shows the page as the stakeholder sees it: her take back, hand off and Send buttons.
   : page === '/control' ? <ControlView {...props} control={data.control} actor={data.actor} today={today} names={data.names ?? undefined} send={query.get('as') === 'stakeholder' ? sendControl : undefined} pending={null} />
   // The home (and the old /map address): what needs you, then the map.

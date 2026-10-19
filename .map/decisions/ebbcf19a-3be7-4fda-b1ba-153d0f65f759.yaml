@@ -1,0 +1,36 @@
+uid: ebbcf19a-3be7-4fda-b1ba-153d0f65f759
+id: D-175-4
+title: The usage tables in the database
+question:
+  type: choice
+  instructions: >-
+    D-175-2 removes usage collection. The database still has the schema appmap_usage with the usage events (counts and
+    times, no prompts or code). Nothing writes or reads it after ticket 175. Does a migration drop it?
+  criteria:
+    drop: A new migration drops the schema appmap_usage and its events.
+    keep: The schema stays as it is. Nothing writes or reads it.
+scope: module:web-db
+raised_in: https://github.com/atralice/appmap/issues/175
+answer:
+  value: drop
+  by: antonio
+  at: "2026-10-18"
+  recorded_by: claude
+proposed:
+  value: drop
+  by: claude
+  at: "2026-10-18"
+  why: Nothing reads the tables after ticket 175, and a schema that nothing uses is a trap for the next change.
+options:
+  drop:
+    gain: The database holds only what the window uses.
+    cost: The usage events of the past are gone for good.
+    when: Pick it when nobody needs the old usage numbers.
+    example: The next deploy runs the migration, and appmap_usage is gone.
+    reverse: { cost: hard, why: "The events cannot come back, and the hooks no longer send them." }
+  keep:
+    gain: The old numbers stay, for a later use.
+    cost: A schema that nothing uses stays in each database.
+    when: Pick it when the old numbers can matter later.
+    example: The schema stays, and a later ticket can read it.
+    reverse: { cost: easy, why: "A later migration drops it." }

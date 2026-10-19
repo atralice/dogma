@@ -8,14 +8,10 @@ import { changesSince, handleWebhook } from '../db/sync';
 import { inboxOf, openPulls } from '../open-pulls';
 import { pullMetrics } from '../db/pulls';
 import { rebuild } from '../db/rebuild';
-import { recordTicketPick } from '../db/appmap-events';
-import { recordUsage, checkUsage } from '../db/usage';
-import { loadMeasureData } from '../db/measure-data';
 import { buildBranchInbox } from '../branch-inbox';
 import { buildNeedsYou, buildWhatChanged, parseChangeTexts } from '../dashboard';
 import { buildDecisionsView } from '../glance';
 import { afterReviewPrompt, answerComment, checkAnswer, parseAnswers } from '../answers';
-import { buildMeasurement } from '../measurement';
 
 // A rehearsal of the Phase 1b exit test (spec 5, "Exit test (AppMap)") on fakes of GitHub, with a real Postgres in the
 // process. It checks that the parts fit together. It does not replace the test with Antonio on the deployed app:
@@ -98,29 +94,6 @@ test('exit test 1b - 2. Needs you: a branch proposal shows as a decision card, A
   assert.deepEqual(gateLines(maps.h2), baseLines);
   assert.equal(maps.h2.decisions.at(-1)!.data.answer!.by, 'antonio');
   assert.ok(afterReviewPrompt(DEFAULT_PROMPTS['after-review'], REPO, 202, 'claude/91-search', posted).includes('Do not merge.'));
-});
-
-test('exit test 1b - 3. Data is collected: after two weeks of picks, sessions and merges, the measurement page shows numbers', async () => {
-  const db = await testDb();
-  const id = await repoId(db, REPO);
-  const day = (n: number, h = 9) => new Date(Date.UTC(2026, 9, 1 + n, h));
-  for (let n = 0; n < 15; n++) {
-    const ticket = 300 + n;
-    await recordTicketPick(db, id, 'atralice', [{ number: ticket, important: n % 3 === 0 }], day(n, 8));
-    for (const [kind, h, tokens] of [['session-start', 9, null], ['session-end', 11, 50_000 + n]] as const) {
-      await recordUsage(db, checkUsage({ kind, repo: REPO, session: `${n}`.padStart(8, '0'), at: day(n, h).toISOString(), ticket, tokens }, day(n, h)) as any);
-    }
-    await handleWebhook(db, new FakeGitHub({ firstCommits: { [ticket]: day(n, 10).toISOString() } }), 'pull_request', `m${n}`, {
-      repository,
-      action: 'closed',
-      pull_request: pull(ticket, { created_at: day(n, 11).toISOString(), merged_at: day(n, 15).toISOString(), closed_at: day(n, 15).toISOString(), body: `Closes #${ticket}` }),
-    });
-  }
-  const m = buildMeasurement(await loadMeasureData(db, id, 0), day(15, 12));
-  assert.equal(m.collecting, null);
-  const week = m.weeks.find((w) => w.throughput > 0)!;
-  assert.ok(week.ticketToMerge.total !== null && week.tokensPerMergedChange !== null);
-  assert.equal(m.parallel.agents.length, 15);
 });
 
 test('exit test 1b - 4. Rebuild drill: the database is deleted and rebuilt; nothing decided is lost, and the PR metrics match', async () => {

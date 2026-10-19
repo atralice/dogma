@@ -19,7 +19,6 @@ arcs:
   - { name: Decisions, to: decisions, control: plain, menu: true }
   - { name: Tickets, to: tickets, control: plain, menu: true }
   - { name: Control, to: control, control: plain, menu: true }
-  - { name: Measure, to: measure, control: plain, menu: true }
 states:
   - id: suggest
     title: Suggest a change

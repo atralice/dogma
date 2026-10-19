@@ -200,21 +200,3 @@ requirements:
     get: Make a new one with `openssl rand -hex 32`. Paste it into the webhook settings of the AppMap GitHub App and into the production variables on Railway. Only the developer sets it.
     owner: antonio
     tool: railway
-  - id: appmap-url
-    kind: env
-    name: APPMAP_URL
-    description: The address of the AppMap web app. The AppMap plugin sends its usage events there. Without it, the plugin sends nothing.
-    required: false
-    environments: [local]
-    secret: false
-    get: The production address of the AppMap web app. Set it in your shell profile, next to APPMAP_USAGE_TOKEN.
-    owner: antonio
-  - id: appmap-usage-token
-    kind: env
-    name: APPMAP_USAGE_TOKEN
-    description: The token that lets the AppMap plugin send usage events (counts and times only) to the web app. The web app refuses usage events without it.
-    required: false
-    environments: [local, production]
-    secret: true
-    get: Ask Antonio. The production variable is on Railway. Paste it into your shell profile yourself.
-    owner: antonio

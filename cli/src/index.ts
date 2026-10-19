@@ -1,10 +1,8 @@
 #!/usr/bin/env node
 
 import { agentsBlock, approvalLines, loadMap, gateLines, formatCheck, formatDecisions, formatDoctor, formatIndex, formatPack, summarizeByDir, DEFAULT_CLI, SCHEMA_VERSION } from '@appmap/core';
-import { validate, pack, check, proof, writeAgentsBlock, hookDecision, decisions, doctor, decisionPrompt, load, prompts, startStep } from './cli-adapter.js';
+import { validate, pack, check, proof, writeAgentsBlock, hookDecision, decisions, doctor, decisionPrompt, load, prompts } from './cli-adapter.js';
 import { VERSION } from './version.js';
-import { serve } from './mcp.js';
-import { DEFAULT_HARNESS, HARNESS_ID, hookPayload, runUsageHook } from './usage.js';
 import { GitFS, changedFiles } from './git-fs.js';
 
 function printHelp() {
@@ -29,15 +27,9 @@ Usage:
                                      A proof bundle template for a change to these parts (none: a map-only change)
   map agents [--write] [--file <path>] [--cli <command>]
                                      The AppMap block for AGENTS.md or CLAUDE.md
-  map step <id>                      Mark the start of a workflow step, so usage counts by step
   map prompts [--write]              The prompt templates: the repo's own (.map/prompts/<name>.md) or
                                      AppMap's default. --write copies the missing defaults into the repo
-  map mcp                            The AppMap MCP server for agent plugins, on stdio: pack, waiting
-                                     decisions, propose a decision, check files, control, proof template
-  map usage [--harness <id>]         Agent hook: sends one usage event (session, permission ask,
-                                     tokens, agent time) to APPMAP_URL. Counts and times only.
-                                     The harness is claude-code unless --harness names another
-  map hook [--plugin]                Claude Code PreToolUse hook: reads the hook JSON on stdin,
+  map hook                           Claude Code PreToolUse hook: reads the hook JSON on stdin,
                                      tells the agent to record proposals (ASK) or blocks the edit
                                      (REFUSE); warns when the map does not load
   map --help                         Show this help
@@ -145,34 +137,15 @@ async function main() {
       const cli = takeOption(rest, '--cli') ?? DEFAULT_CLI;
       if (takeFlag(rest, '--write')) console.log(`✓ AppMap block written to ${await writeAgentsBlock(cwd, file, cli)}`);
       else console.log(agentsBlock(cli));
-    } else if (command === 'step') {
-      const step = await startStep(cwd, rest[0] ?? '');
-      console.log(`Step ${step.id} started.${step.model ? ` Use the model ${step.model}.` : ''}`);
     } else if (command === 'prompts') {
       for (const p of await prompts(cwd, takeFlag(rest, '--write'))) {
         console.log(`${p.name}: ${p.written ? 'written to .map/prompts/' : p.own ? "the repo's own file" : "AppMap's default"}`);
       }
-    } else if (command === 'mcp') {
-      await serve(cwd);
-    } else if (command === 'usage') {
-      // Never fails the agent's hook: no output, exit 0.
-      try {
-        let stdin = '';
-        for await (const chunk of process.stdin) stdin += chunk;
-        const harness = takeOption(rest, '--harness') ?? DEFAULT_HARNESS;
-        if (HARNESS_ID.test(harness)) await runUsageHook(hookPayload(JSON.parse(stdin || '{}')), undefined, harness);
-      } catch {}
-      process.exit(0);
     } else if (command === 'hook') {
       let stdin = '';
       for await (const chunk of process.stdin) stdin += chunk;
-      const input = JSON.parse(stdin || '{}');
-      // The plugin passes --plugin: its hook then gives way to a hook that the repo has itself.
-      const decision = await hookDecision(input, { fromPlugin: takeFlag(rest, '--plugin') });
+      const decision = await hookDecision(JSON.parse(stdin || '{}'));
       if (decision) console.log(JSON.stringify(decision));
-      // A control-hook ask or refusal is a usage event too (spec 5f).
-      const verdict = decision?.hookSpecificOutput.permissionDecision === 'deny' ? 'control-refuse' : decision?.hookSpecificOutput.additionalContext?.startsWith('AppMap ASK') ? 'control-ask' : null;
-      if (verdict) await runUsageHook({ ...input, hook_event_name: 'PreToolUse' }, verdict).catch(() => {});
     } else {
       console.error(`Unknown command: ${command}`);
       printHelp();

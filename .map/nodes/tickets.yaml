@@ -10,17 +10,15 @@ door: { address: "/r/:owner/:repo/tickets", action: open-repo }
 arcs:
   - { name: "Pick #<n>", to: tickets.picked, control: plain }
   - { name: "#<n>", to: github-issue, control: link }
-  - { name: I stepped in, to: step-in, control: plain }
   - { name: All repositories, to: repositories, control: faint-link, menu: true }
   - { name: Map, to: map, control: plain, menu: true }
   - { name: Decisions, to: decisions, control: plain, menu: true }
   - { name: Control, to: control, control: plain, menu: true }
-  - { name: Measure, to: measure, control: plain, menu: true }
 states:
   - id: picked
     title: Work prompt
     arcs:
-      - { name: Open in Claude Code, to: pick-tickets, control: cta, inputs: [Important] }
-      - { name: Copy prompt, to: pick-tickets, control: button }
+      - { name: Open in Claude Code, to: claude-code, control: cta, inputs: [Important] }
+      - { name: Copy prompt, to: claude-code, control: button }
   - { id: issues-unreadable, title: AppMap cannot read the issues, error: true }
   - { id: github-failed, title: GitHub did not return the issues, error: true }

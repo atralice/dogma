@@ -8,8 +8,7 @@ import { ACTIONS, saveNames, type ProviderName } from './secret-names';
 // The rebuild (spec 4d, 5g): delete the database and rebuild it from git and GitHub. What comes from git and GitHub
 // comes back the same: closed pull requests and their metrics, and commits on the default branch.
 // Operational state starts fresh: users and visits (sign-in sessions and read state), local check
-// results, and events that only the database had (ticket picks, step-ins). Usage from the harnesses has no other copy:
-// it lives in the appmap_usage schema, which a rebuild keeps.
+// results, and the webhook log. AppMap collects no usage (D-175-2).
 
 /** What a rebuild reads from GitHub. The web app reads it with the GitHub App; tests use a fake. */
 export interface GitHubReader {

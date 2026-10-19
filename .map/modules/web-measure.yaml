@@ -1,4 +1,0 @@
-id: web-measure
-title: Web measure page
-paths: ["web/src/app/r/*/*/measure/**", web/src/lib/measurement.ts]
-deps: [ui, web-db]
