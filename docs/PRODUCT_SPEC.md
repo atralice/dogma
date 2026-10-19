@@ -37,7 +37,7 @@ Measured against section 1. Each line names its parts in the map, so the prune d
 - **The map** in `.map/`: surfaces, features, flows, nodes and zones, modules, control, sources and decisions. Module: map-files.
 - **Onboarding.** An agent generates the map from the code, proposes the first round of control and adds the AGENTS block. Parts: onboard-skill, agents-block.
 - **Control.** Critical marks, who decides each area, the always-ask floor. An agent records a proposal and keeps going, on every ticket (D-185-2). The control hook runs `map hook` before each edit, from the repo's own `.claude/settings.json`. Parts: map-check, control-hook.
-- **Decisions.** Questions with answers, proposals from agents, supersede chains, the merge gate, links from every prompt and PR. A decision named to a person always carries its id, its title and its answer in one line, never a bare id (D-50, #163). Parts: map-decisions, map-gate.
+- **Decisions.** Questions with answers, proposals from agents, supersede chains, the merge gate, links from every prompt and PR. A decision named to a person always carries its id, its title and its answer in one line, never a bare id (D-50, #163). Parts: map-gate, decisions-page.
 - **Proof.** Tests, preview, screenshots and a plain summary in the PR description, from one template. Parts: proof-template.
 - **Prompts.** AppMap's default prompts for one ticket, several tickets (D-145-1) and after review. No repo copies and no workflow file (D-183-5, D-183-9). Parts: ticket-prompt.
 - **Validate.** The map is checked on every PR. Parts: map-validate.
