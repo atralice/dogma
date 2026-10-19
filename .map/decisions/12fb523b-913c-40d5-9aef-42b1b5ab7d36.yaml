@@ -1,0 +1,47 @@
+uid: 12fb523b-913c-40d5-9aef-42b1b5ab7d36
+id: D-177-1
+title: The technical layer of the app map
+question:
+  type: choice
+  instructions: >-
+    The app map has a technical layer: a switch that shows the modules and data sources behind what is lit, the files
+    and modules of each place in the details, and the modules that an action runs through when it opens. The feature
+    page shows its entry files and modules. Non-goal 3 says no code views for people. Does this stay?
+  criteria:
+    remove: >-
+      The technical layer, the files and modules in the details, the modules inside an opened action, and the Entry row
+      and Modules panel of the feature page leave. The map shows places, ways, flows and doors. The modules stay in the
+      map files for map check.
+    switch-only: The Technical switch leaves. An opened action still shows its modules.
+    keep: The technical layer stays.
+scope: feature:map-page
+raised_in: https://github.com/atralice/appmap/issues/177
+answer:
+  value: remove
+  by: antonio
+  at: "2026-10-18"
+  recorded_by: claude
+proposed:
+  value: remove
+  by: claude
+  at: "2026-10-18"
+  why: It is a code view for people (non-goal 3), and agents read the files. The map data then carries no file paths.
+options:
+  remove:
+    gain: The map shows what a person judges. No file paths go to the browser, also for an invited person.
+    cost: A developer cannot see on the map which modules a screen or an action touches.
+    when: Pick it when people do not read code.
+    example: Antonio double-clicks an action and sees where it sends a person, not the modules it runs through.
+    reverse: { cost: some-work, why: "The layer comes back from git history, in the map component and the graph." }
+  switch-only:
+    gain: The developer still sees the modules of an action.
+    cost: A code view stays on the map.
+    when: Pick it when developers use the action modules.
+    example: A double-click on Answer on the branch shows Web decisions and GitHub API.
+    reverse: { cost: easy, why: "Remove the rest later." }
+  keep:
+    gain: Nothing to remove.
+    cost: Goes against non-goal 3, and file paths go to the browser.
+    when: Pick it when people read code on the map.
+    example: The Technical switch shows the modules of what is lit.
+    reverse: { cost: easy, why: "Remove it later." }
