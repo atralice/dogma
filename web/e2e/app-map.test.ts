@@ -198,10 +198,10 @@ test('Map: the technical layer shows the modules of what is lit; details, search
   await page.keyboard.press('Escape');
 
   await page.keyboard.press('/');
-  await page.getByPlaceholder('Find a place, a flow or a door…').fill('control');
+  await page.getByPlaceholder('Find a place, a flow or a door…').fill('repositories');
   await page.keyboard.press('Enter');
-  await page.waitForURL(/node=control/);
-  assert.equal(await page.getByRole('button', { name: /^Screen Control/ }).getAttribute('aria-pressed'), 'true');
+  await page.waitForURL(/node=repositories/);
+  assert.equal(await page.getByRole('button', { name: /^Screen Repositories/ }).getAttribute('aria-pressed'), 'true');
 
   // A selection moves nothing: the places keep their place, and a place on the screen does not move the map.
   await open('?node=map');
