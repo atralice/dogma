@@ -1,4 +1,4 @@
-import { answerLabel, answerOptions, fillPrompt, type AnswerValue, type Decision } from '@appmap/core';
+import { answerLabel, answerOptions, DEFAULT_PROMPTS, fillPrompt, type AnswerValue, type Decision } from '@appmap/core';
 
 // An answer given in AppMap (spec 6c, "How an answer reaches the branch"). AppMap posts it on the pull request as a
 // review comment under its own identity, so GitHub holds the record at once. The developer then hands the after-review
@@ -84,9 +84,9 @@ const yaml = (v: AnswerValue) => (typeof v === 'number' ? String(v) : JSON.strin
 
 /**
  * The after-review prompt (#43): the developer hands it to their agent, which writes the answers on the branch.
- * `template` is the repo's after-review template, or AppMap's default (D-145-5).
+ * Every repo uses AppMap's default template (D-183-7).
  */
-export function afterReviewPrompt(template: string, repo: string, pr: number, branch: string, answers: readonly AppAnswer[]): string {
+export function afterReviewPrompt(repo: string, pr: number, branch: string, answers: readonly AppAnswer[]): string {
   const lines: string[] = [];
   for (const a of answers) {
     lines.push(`   - ${a.id} (.map/decisions/${a.uid}.yaml):`);
@@ -99,5 +99,5 @@ export function afterReviewPrompt(template: string, repo: string, pr: number, br
       if (a.value === undefined) lines.push('     There is no answer yet: make the change that the reason asks for, and propose another option (keep `proposed`, with a new value and why).');
     }
   }
-  return fillPrompt(template, { repo, pr, branch, answers: lines.join('\n') });
+  return fillPrompt(DEFAULT_PROMPTS['after-review'], { repo, pr, branch, answers: lines.join('\n') });
 }

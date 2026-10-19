@@ -5,8 +5,8 @@ import { tmpdir } from 'os';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import { execFileSync, spawnSync } from 'child_process';
-import { agentsBlock, coverageFor, featureScopes, reduceMapDecisions, workflowLines, DEFAULT_PROMPTS, fillPrompt, loadMap, promptsOf, compareDecisionIds, formatDecisions, parseDecisionId, gateLines, ASK_STEPS, IMPORTANT_TICKET_TEXT, PROPOSAL_STEPS, decisionLine as formatDecisionLine, formatCheck, upsertAgentsBlock, AGENTS_END, AGENTS_START, PROOF_END, PROOF_START, SUMMARY_START, SUMMARY_END, USAGE_START, USAGE_END } from '@appmap/core';
-import { validate, check, proof, writeAgentsBlock, hookDecision, decisions, load, prompts } from '../cli-adapter.js';
+import { agentsBlock, coverageFor, featureScopes, reduceMapDecisions, workflowLines, DEFAULT_PROMPTS, fillPrompt, compareDecisionIds, formatDecisions, parseDecisionId, gateLines, ASK_STEPS, IMPORTANT_TICKET_TEXT, PROPOSAL_STEPS, decisionLine as formatDecisionLine, formatCheck, upsertAgentsBlock, AGENTS_END, AGENTS_START, PROOF_END, PROOF_START, SUMMARY_START, SUMMARY_END, USAGE_START, USAGE_END } from '@appmap/core';
+import { validate, check, proof, writeAgentsBlock, hookDecision, decisions, load } from '../cli-adapter.js';
 import { VERSION } from '../version.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -796,39 +796,9 @@ test('ASK - the hook, map check and the agents block give the same steps: record
   assert.ok(checkText.startsWith('ASK. The stakeholder decides at least one of these areas. Do not stop.'));
 });
 
-test('prompts - templates: names, placeholders and credentials are checked; --write copies the defaults once (D-145-5)', async () => {
-  const errors = async (files: Record<string, string>) => (await validate(variant(files))).errors.filter(e => e.startsWith('prompts/'));
-  assert.deepEqual(await errors({}), [], 'no files: the defaults');
-  assert.deepEqual(await errors({ '.map/prompts/ticket.md': 'Do {{ticket}}.\n{{involved}}\n' }), []);
-  assert.deepEqual(await errors({ '.map/prompts/build.md': 'x' }), ['prompts/build.md [name]: unknown template, expected one of: ticket, tickets, involved, after-review, grooming']);
-  assert.deepEqual(await errors({ '.map/prompts/ticket.md': 'Do {{repo}} {{nope}}.\n' }), [
-    'prompts/ticket.md [{{ticket}}]: missing: AppMap puts data the agent needs here',
-    'prompts/ticket.md [{{involved}}]: missing: AppMap puts data the agent needs here',
-    'prompts/ticket.md [{{nope}}]: unknown placeholder, expected one of: ticket, involved, repo, number, url, context, workflow',
-  ]);
-  assert.ok(has(await errors({ '.map/prompts/involved.md': '{{others}} ghp_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' }), 'prompts/involved.md [text]: looks like'));
-
-  const root = variant({ '.map/prompts/ticket.md': 'Mine {{ticket}} {{involved}}\n' });
-  assert.deepEqual((await prompts(root, false)).map(p => [p.name, p.own]), [['ticket', true], ['tickets', false], ['involved', false], ['after-review', false], ['grooming', false]]);
-  assert.deepEqual((await prompts(root, true)).filter(p => p.written).map(p => p.name), ['tickets', 'involved', 'after-review', 'grooming']);
-  assert.equal(readFileSync(join(root, '.map/prompts/ticket.md'), 'utf-8'), 'Mine {{ticket}} {{involved}}\n', 'never overwritten');
-  assert.equal(readFileSync(join(root, '.map/prompts/tickets.md'), 'utf-8'), DEFAULT_PROMPTS.tickets);
-  assert.deepEqual(await errors({}), []);
-  assert.ok((await validate(root)).errors.every(e => !e.startsWith('prompts/')), 'the written defaults pass');
-});
-
-test('prompts - a broken template is not used, a failed read is a load error, and values are only own keys', async () => {
-  assert.equal(promptsOf({ prompts: { ticket: 'no placeholders' } }).ticket, DEFAULT_PROMPTS.ticket, 'a template with a problem falls back to the default');
-  assert.equal(promptsOf({ prompts: { ticket: 'Mine {{ticket}} {{involved}}' } }).ticket, 'Mine {{ticket}} {{involved}}');
+test('prompts - fillPrompt fills only own keys; the defaults have no grooming (D-183-5)', () => {
   assert.equal(fillPrompt('{{constructor}} {{repo}}', { repo: 'o/r' }), '{{constructor}} o/r');
-  const fs = {
-    readFile: async (p: string) => { if (p.endsWith('ticket.md')) throw new Error('GitHub 502'); return p.endsWith('appmap.yaml') ? 'schema_version: 5\nname: x\n' : null; },
-    exists: async () => true,
-    readDir: async (p: string) => (p.endsWith('prompts') ? ['ticket.md'] : []),
-  };
-  const map = await loadMap(fs, '.map');
-  assert.deepEqual(map.errors, [{ file: 'prompts/ticket.md', error: 'GitHub 502', fatal: false }]);
-  assert.deepEqual(map.prompts, {});
+  assert.deepEqual(Object.keys(DEFAULT_PROMPTS), ['ticket', 'tickets', 'involved', 'after-review']);
 });
 
 test('workflow - .map/workflow.yaml names a model per step; the prompt lists them (#107)', async () => {

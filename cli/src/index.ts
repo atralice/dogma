@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 import { agentsBlock, approvalLines, loadMap, gateLines, formatCheck, formatDecisions, summarizeByDir, DEFAULT_CLI, SCHEMA_VERSION } from '@appmap/core';
-import { validate, check, proof, writeAgentsBlock, hookDecision, decisions, load, prompts } from './cli-adapter.js';
+import { validate, check, proof, writeAgentsBlock, hookDecision, decisions, load } from './cli-adapter.js';
 import { VERSION } from './version.js';
 import { GitFS, changedFiles } from './git-fs.js';
 
@@ -22,8 +22,6 @@ Usage:
                                      A proof bundle template for a change to these parts (none: a map-only change)
   map agents [--write] [--file <path>] [--cli <command>]
                                      The AppMap block for AGENTS.md or CLAUDE.md
-  map prompts [--write]              The prompt templates: the repo's own (.map/prompts/<name>.md) or
-                                     AppMap's default. --write copies the missing defaults into the repo
   map hook                           Claude Code PreToolUse hook: reads the hook JSON on stdin,
                                      tells the agent to record proposals (ASK) or blocks the edit
                                      (REFUSE); warns when the map does not load
@@ -124,10 +122,6 @@ async function main() {
       const cli = takeOption(rest, '--cli') ?? DEFAULT_CLI;
       if (takeFlag(rest, '--write')) console.log(`✓ AppMap block written to ${await writeAgentsBlock(cwd, file, cli)}`);
       else console.log(agentsBlock(cli));
-    } else if (command === 'prompts') {
-      for (const p of await prompts(cwd, takeFlag(rest, '--write'))) {
-        console.log(`${p.name}: ${p.written ? 'written to .map/prompts/' : p.own ? "the repo's own file" : "AppMap's default"}`);
-      }
     } else if (command === 'hook') {
       let stdin = '';
       for await (const chunk of process.stdin) stdin += chunk;

@@ -1,8 +1,7 @@
-import type { AppMap, Workflow, WorkflowStep } from './types.js';
+import type { Workflow, WorkflowStep } from './types.js';
 
-// Prompt templates (D-145-5, spec 5k2). A project owns a template when it has .map/prompts/<name>.md; otherwise AppMap
-// uses its default below, so a project with no files follows AppMap's changes. `map prompts --write` copies the
-// defaults into a repo. A template is Markdown with {{placeholders}} that AppMap fills: no logic, no other syntax.
+// Prompt templates. Every repo uses these defaults, and a new AppMap version updates them (D-183-5, D-183-6, D-183-7).
+// A template is Markdown with {{placeholders}} that AppMap fills: no logic, no other syntax.
 
 /** The start of the involved block. The hook, `map check` and AGENTS.md tell agents that it marks an important ticket. */
 export const IMPORTANT_TICKET_TEXT = 'The developer wants to be involved in';
@@ -42,23 +41,12 @@ export function workflowLines(workflow: Workflow | undefined): string {
   ].join('\n');
 }
 
-/** Each template, with its placeholders. The required ones carry the data the agent needs. */
-export const PROMPTS = {
-  ticket: { required: ['ticket', 'involved'], optional: ['repo', 'number', 'url', 'context', 'workflow'] },
-  tickets: { required: ['tickets', 'involved'], optional: ['repo', 'count', 'context', 'workflow'] },
-  involved: { required: [], optional: ['others'] },
-  'after-review': { required: ['answers'], optional: ['repo', 'pr', 'branch'] },
-} as const satisfies Record<string, { required: readonly string[]; optional: readonly string[] }>;
-
-export type PromptName = keyof typeof PROMPTS;
-export type Prompts = Record<PromptName, string>;
-
 // The ticket and tickets templates share their rules, so one ticket and many tickets follow the same rules. Several
 // tickets are one batch: one branch and one pull request, with commits grouped by ticket (D-145-1).
 // An agent stops when any text it reads says "stop and ask". Older AppMap versions say it in AGENTS.md and `map check`,
 // so rule 1 names them and replaces them. On ASK the agent does not stop: it records each call as a
 // proposal, and the person who decides answers it before the merge (spec 5b). Only an important ticket stops.
-export const DEFAULT_PROMPTS: Prompts = {
+export const DEFAULT_PROMPTS = {
   ticket: `Complete ticket #{{number}} in {{repo}}. Do not stop until the "Done when" of the ticket is true and CI is green.
 
 Ticket #{{number}}: {{url}}
@@ -116,22 +104,8 @@ Rules for each ticket:
 `,
 };
 
-/** What is wrong with a repo template: `[field, message]` pairs. Empty for a good one. */
-export function promptProblems(name: string, text: string): Array<[string, string]> {
-  const spec = (PROMPTS as Record<string, { required: readonly string[]; optional: readonly string[] }>)[name];
-  if (!spec) return [['name', `unknown template, expected one of: ${Object.keys(PROMPTS).join(', ')}`]];
-  const used = new Set([...text.matchAll(PLACEHOLDER)].map(m => m[1]));
-  return [
-    ...spec.required.filter(p => !used.has(p)).map((p): [string, string] => [`{{${p}}}`, 'missing: AppMap puts data the agent needs here']),
-    ...[...used].filter(p => !spec.required.includes(p) && !spec.optional.includes(p)).map((p): [string, string] => [`{{${p}}}`, `unknown placeholder, expected one of: ${[...spec.required, ...spec.optional].join(', ')}`]),
-  ];
-}
-
-/** The template of each name: the repo's own file when it is good, else AppMap's default. A branch can hold a broken one. */
-export function promptsOf(map: Pick<AppMap, 'prompts'>): Prompts {
-  const own = Object.entries(map.prompts ?? {}).filter(([name, text]) => promptProblems(name, text).length === 0);
-  return { ...DEFAULT_PROMPTS, ...Object.fromEntries(own) };
-}
+export type PromptName = keyof typeof DEFAULT_PROMPTS;
+export type Prompts = Record<PromptName, string>;
 
 const PLACEHOLDER = /\{\{([\w-]+)\}\}/g;
 

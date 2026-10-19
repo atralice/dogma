@@ -3,7 +3,7 @@ import { ARC_KINDS, CONTROL_KINDS, DECIDERS, MESSAGE_CHANNELS, NODE_KINDS, PREVI
 import { DEFAULT_ALWAYS_ASK } from './control.js';
 import { isGap, presentFeatures } from './coverage.js';
 import { flowFeatures, flowsOf } from './flows.js';
-import { MODEL_ID, promptProblems, STEP_ID } from './prompts.js';
+import { MODEL_ID, STEP_ID } from './prompts.js';
 import { answerOptions, contradictionErrors, parseDecisionId } from './decisions.js';
 import { globMatcher, pathExists, unmappedFiles } from './paths.js';
 import { findCredentials } from './secrets.js';
@@ -587,13 +587,6 @@ export function validate(map: AppMap, options: ValidateOptions = {}): Validation
     checkPerson('control.yaml', `${field}.recorded_by`, a?.recorded_by, false);
     if (!isDate(a?.at)) err('control.yaml', `${field}.at`, 'missing or not a YYYY-MM-DD date');
     checkSte('control.yaml', `${field}.text`, a?.text);
-  }
-
-  // Prompt templates (D-145-5): a known name, its required placeholders, and no unknown ones (D-149-3).
-  for (const [name, text] of Object.entries(map.prompts ?? {})) {
-    const file = `prompts/${name}.md`;
-    for (const [field, msg] of promptProblems(name, text)) err(file, field, msg);
-    for (const c of findCredentials(text)) err(file, 'text', `looks like ${c.kind}. Record environment variable names only, never values`);
   }
 
   // The agent workflow (D-107-1): steps in order, each with an id, and a model and after-steps when it has them.

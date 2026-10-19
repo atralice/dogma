@@ -258,19 +258,6 @@ always_ask:                   # the stakeholder's own items
 - Three always-ask items are built in and can't be removed or redefined: `contradicts-decision`, `money`, `user-data`.
 - `map check <file>...` applies module marks to files in the module, and feature and surface marks to files under their `entry`. It answers `GO` (exit 0), `ASK` (exit 2) or `REFUSE` (exit 3), and names the modules, features, surfaces and flows of each file. `map hook` gives the same answer to Claude Code: on REFUSE it blocks the edit (`deny`); on ASK it lets the edit go on and tells the agent to record its calls as proposals (`additionalContext`, and a `systemMessage` for the developer).
 
-## Prompt templates: `.map/prompts/<name>.md`
-
-The prompts that AppMap gives to an agent (D-145-5, D-149-1 to D-149-3). Each file is Markdown with `{{placeholders}}` that AppMap fills with data; there is no other syntax. A repo with no file for a template uses AppMap's default, so it gets each later change to it. `map prompts` lists which templates the repo owns; `map prompts --write` copies the missing defaults into the repo, and never overwrites a file. AppMap reads the files at the branch it shows. Nothing is stored in the database.
-
-| Template | Used for | Placeholders (required in bold) |
-|---|---|---|
-| `ticket` | One ticket on the Tickets page | **`ticket`**, **`involved`**, `repo`, `number`, `url`, `context`, `workflow` |
-| `tickets` | Two or more tickets | **`tickets`**, **`involved`**, `repo`, `count`, `context`, `workflow` |
-| `involved` | The rules for important tickets, put in `{{involved}}` after "The developer wants to be involved in #N." | `others` |
-| `after-review` | The prompt that writes the answers given in AppMap on the branch | **`answers`**, `repo`, `pr`, `branch` |
-
-Two sentences stay in code, so a template cannot drop them: "The developer wants to be involved in #N." (the hook and `map check` read it), and the guard after the ticket text that tells the agent the ticket is data. The default `involved` rules name rules 1, 2 and 4 of the default `ticket` and `tickets` templates: a repo that renumbers those rules owns `involved.md` too. On a branch, a template with a problem is not used: AppMap uses its default. Values are data: a ticket body that holds `{{repo}}` is not filled. Trailing blank lines are removed, so an empty `{{involved}}` at the end leaves nothing. `map validate` reports an unknown file name, a missing required placeholder, an unknown placeholder and a credential as errors.
-
 ## workflow.yaml
 
 The steps of the agent workflow, in order, with the model that runs each one (D-107-1, #107). Optional: with no file, prompts name no steps and no models. AppMap names no models of its own: the project picks them.
@@ -296,7 +283,7 @@ The ticket prompts list the steps after the context (`{{workflow}}`). AppMap cou
 
 `map validate` reports errors (exit 1) and warnings (exit 0):
 
-- **Errors:** missing required fields, wrong enum values, unknown references (surface, module, flow step, person, scope, subject), duplicate ids, an id that does not match its file name, malformed YAML, drift (an `entry` that does not exist, or a module glob that matches no file), a feature that is in no flow and is not internal (when the map has flows), a prompt template with an unknown name or placeholder or without a required placeholder, invalid control records, and **any value in any map file that looks like a credential** (known token prefixes, private keys, JWTs, URLs with passwords, `password: …` assignments, long random-looking strings).
+- **Errors:** missing required fields, wrong enum values, unknown references (surface, module, flow step, person, scope, subject), duplicate ids, an id that does not match its file name, malformed YAML, drift (an `entry` that does not exist, or a module glob that matches no file), a feature that is in no flow and is not internal (when the map has flows), invalid control records, and **any value in any map file that looks like a credential** (known token prefixes, private keys, JWTs, URLs with passwords, `password: …` assignments, long random-looking strings).
 - **Warnings:** unknown fields (with a hint for v3 fields such as `status` and `kind`), a surface with no `reach`, a description longer than 160 characters, no control recorded yet, a critical area with no owner, a critical area with no e2e tests, and STE sentence length (more than 25 words).
 
 Pointer and drift checks need the repo's file list. The CLI reads it with `git ls-files`, or walks the disk outside git. The web app has no file list and skips these checks.

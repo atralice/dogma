@@ -16,12 +16,10 @@ describe('GitHubFS', () => {
       'surfaces/api.yml': 'id: api',
       'surfaces/README.md': 'notes',
       'surfaces/old/x.yaml': 'id: x',
-      'prompts/ticket.md': 'Do {{ticket}}',
     });
     const fs = fsAt('one', 'c1');
-    // The loader picks the kind it reads: YAML for the map, Markdown for the prompt templates (D-149-1).
+    // The loader picks the kind it reads: other files in a folder are listed too.
     assert.deepStrictEqual((await fs.readDir('.map/surfaces')).sort(), ['README.md', 'api.yml', 'core.yaml']);
-    assert.deepStrictEqual(await fs.readDir('.map/prompts'), ['ticket.md']);
     assert.ok(await fs.exists('.map/surfaces'));
     assert.ok(await fs.exists('.map/appmap.yaml'));
     assert.strictEqual(await fs.exists('.map/nonexistent'), false);

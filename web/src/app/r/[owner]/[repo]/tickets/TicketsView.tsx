@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { Button, Callout, Checkbox, CriticalMark, ModeSwitch, Panel, PanelHeader, Select, Tag, Text, TextInput } from '@appmap/ui';
-import { buildTicketPrompt, filterTickets, type PickedTicket, type Ticket, type TicketContext, type TicketFilter, type TicketPull, type TicketTemplates } from '@/lib/ticket-prompt';
+import { buildTicketPrompt, filterTickets, type PickedTicket, type Ticket, type TicketContext, type TicketFilter, type TicketPull } from '@/lib/ticket-prompt';
 import { PromptActions } from '../PromptActions';
 
 interface Props {
@@ -13,8 +13,6 @@ interface Props {
   contexts: Record<number, TicketContext>;
   /** The open pull request of each ticket in progress. `null`: the token cannot read pull requests. */
   pulls: Record<number, TicketPull> | null;
-  /** The prompt templates: the repo's own, or AppMap's defaults (D-145-5). */
-  templates: TicketTemplates;
   /** The steps of .map/workflow.yaml for the work prompt (#107). Empty: no workflow. */
   workflow?: string;
 }
@@ -72,7 +70,7 @@ const NO_FILTER: TicketFilter = { text: '', author: '', label: '', assignee: '',
 
 const options = (any: string, values: Iterable<string>) => [{ value: '', label: any }, ...[...new Set(values)].sort().map((v) => ({ value: v, label: v }))];
 
-export default function TicketsView({ owner, repo, tickets, contexts, pulls, templates, workflow }: Props) {
+export default function TicketsView({ owner, repo, tickets, contexts, pulls, workflow }: Props) {
   const all = Array.isArray(tickets) ? tickets : [];
   const pullOf = pulls ?? {};
   const byNumber = new Map(all.map((t) => [t.number, t]));
@@ -104,7 +102,7 @@ export default function TicketsView({ owner, repo, tickets, contexts, pulls, tem
     // The tracker's `important` label marks a ticket too (spec 5b).
     return ticket ? [{ ticket, context: contexts[n] ?? { parts: [], decisions: {} }, important: pick.important.includes(n) || labelledImportant(ticket) }] : [];
   });
-  const prompt = buildTicketPrompt(`${owner}/${repo}`, picked, templates, workflow);
+  const prompt = buildTicketPrompt(`${owner}/${repo}`, picked, workflow);
   const shown = filterTickets(all, filter, pullOf, contexts);
   const select = { style: { width: 'auto' } };
 

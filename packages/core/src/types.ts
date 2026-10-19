@@ -410,8 +410,6 @@ export interface AppMap {
   control: Control;
   /** The steps of the agent workflow, with a model for each (D-107-1). None when there is no workflow.yaml. */
   workflow?: Workflow;
-  /** The repo's own prompt templates, by file name without `.md` (D-145-5). AppMap's defaults fill the rest. */
-  prompts?: Record<string, string>;
   /** Raw parsed content of every file, for checks that scan all values (credentials). */
   raw: LoadedFile<unknown>[];
   errors: LoadError[];
