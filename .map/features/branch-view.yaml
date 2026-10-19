@@ -1,13 +1,6 @@
 id: branch-view
 surface: mission-control
 title: Branch View
-what: Shows the map of a branch that you pick. On another branch, it shows the features added, changed or deprecated, the modules touched, and the pull request status.
-reach: Select a repository, then select the branch next to the repository name in the top bar.
-entry:
-  - 'web/src/app/r/[owner]/[repo]/BranchBar.tsx'
-  - 'web/src/lib/branch-view.ts'
-  - 'web/src/lib/branches.ts'
-  - 'web/src/lib/map-diff.ts'
-  - 'ui/src/components/BranchSwitcher'
-modules: [web-github, web-shell, web-map-pages, ui]
+what: The old branch picker and branch bar, which showed the map of another branch. They left with ticket 179 (D-179-1). A decision page still opens a proposal from its branch.
+deprecated: true
 owners: [antonio]

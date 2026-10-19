@@ -1,7 +1,6 @@
 import { afterEach, test } from 'node:test';
 import { strict as assert } from 'node:assert';
-import { branchSha } from '../branches';
-import { defaultBranchOf, loadMapAt } from '../map-service';
+import { branchSha, defaultBranchOf, loadMapAt } from '../map-service';
 
 const realFetch = globalThis.fetch;
 afterEach(() => { globalThis.fetch = realFetch; });
@@ -23,7 +22,7 @@ function fakeRepo(sha: string) {
   return calls;
 }
 
-/** What a page view asks for: the default branch, its head, and the map at that head. (The branch cookie needs a request.) */
+/** What a page view asks for: the default branch, its head, and the map at that head. (The deploy may prefer another branch.) */
 async function pageView() {
   const branch = await defaultBranchOf('acme', 'app', 't');
   const sha = await branchSha('acme', 'app', branch, 't');

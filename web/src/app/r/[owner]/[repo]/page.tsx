@@ -21,10 +21,10 @@ export default async function RepoPage({ params, searchParams }: { params: Promi
   const { owner, repo } = await params;
   // The map and the signed-in user don't depend on each other: load them together.
   const [loaded, { token: user }, query] = await Promise.all([loadRepoView(owner, repo), requireUser(), searchParams]);
-  const { map, branchView, token } = loaded;
+  const { map, token } = loaded;
 
   const status = mapStatus(map);
-  if (status.kind !== 'ok') return <MapStatusScreen owner={owner} repo={repo} status={status} config={map.config} branch={branchView} />;
+  if (status.kind !== 'ok') return <MapStatusScreen owner={owner} repo={repo} status={status} config={map.config} />;
 
   // Not awaited: the page shows at once, and the lists stream in when GitHub answers. After 8 s a slow GitHub cannot hold the page open.
   const waiting = withTimeout(loadWaitingStrip(owner, repo, map, user?.login), 8000, null);
@@ -37,12 +37,12 @@ export default async function RepoPage({ params, searchParams }: { params: Promi
   );
 
   return (
-    // One screen: the header (with the branch bar on a branch), then the home fills the rest.
+    // One screen: the header, then the home fills the rest.
     <div style={{ display: 'flex', flexDirection: 'column', height: '100vh' }}>
-      <RepoHeader owner={owner} repo={repo} config={map.config} branch={branchView} />
+      <RepoHeader owner={owner} repo={repo} config={map.config} />
       <HomeView owner={owner} repo={repo} waiting={waiting} dashboard={dashboard} answer={answerOnBranch} plain={plain}>
         {map.nodes?.length ? (
-          <AppMapView owner={owner} repo={repo} view={buildAppMapView(map)} branch={branchView.current} initialSelected={query.node} initialView={query.view} />
+          <AppMapView owner={owner} repo={repo} view={buildAppMapView(map)} branch={loaded.branch} initialSelected={query.node} initialView={query.view} />
         ) : (
           <NoAppMap owner={owner} repo={repo} onboardPrompt={ONBOARD_PROMPT} />
         )}

@@ -17,11 +17,11 @@ export default async function FeaturePage({
   const { owner, repo, feature: featureId } = await params;
   // The map and the signed-in user don't depend on each other: load them together.
   // loadRepoView signs the person in and checks their access.
-  const { map, branchView } = await loadRepoView(owner, repo);
+  const { map } = await loadRepoView(owner, repo);
 
   const status = mapStatus(map);
   if (status.kind !== 'ok') {
-    return <MapStatusScreen owner={owner} repo={repo} status={status} config={map.config} branch={branchView} />;
+    return <MapStatusScreen owner={owner} repo={repo} status={status} config={map.config} />;
   }
 
   // Hidden when the feature or its surface is deprecated.
@@ -34,7 +34,7 @@ export default async function FeaturePage({
 
   return (
     <div>
-      <RepoHeader owner={owner} repo={repo} config={map.config} branch={branchView} />
+      <RepoHeader owner={owner} repo={repo} config={map.config} />
       <FeatureView owner={owner} repo={repo} feature={featureView} appName={map.config.name} changes={changes} />
     </div>
   );

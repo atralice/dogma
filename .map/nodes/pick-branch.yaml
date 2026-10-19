@@ -1,9 +1,0 @@
-id: pick-branch
-kind: action
-title: Pick a branch
-what: Opens the map of the branch, with what the branch adds, changes or deprecates.
-entry: ["web/src/app/r/[owner]/[repo]/BranchBar.tsx"]
-feature: branch-view
-modules: [web-shell]
-arcs:
-  - { to: map }

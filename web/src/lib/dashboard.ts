@@ -159,7 +159,7 @@ export function buildNeedsYou(
   const mine = (d: DecisionView) => !!personId && d.assignee?.id === personId;
   // An answer that AppMap posted no longer waits on the person: it waits on the agent.
   const branches = (inbox ?? []).map((g) => ({ ...g, decisions: g.decisions.filter((d) => mine(d) && !d.posted) })).filter((g) => g.decisions.length > 0);
-  // On a branch view, `main` is that branch's map: its pending decisions are already in the inbox.
+  // On a pull request preview, `main` is that branch's map: its pending decisions are already in the inbox.
   const inInbox = new Set((inbox ?? []).flatMap((g) => g.decisions.map((d) => d.uid)));
   const onMain = main.filter((d) => d.state !== 'answered' && mine(d) && !inInbox.has(d.uid));
   const prs = reviews.filter((r) => r.kind === 'review');

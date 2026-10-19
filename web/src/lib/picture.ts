@@ -1,4 +1,4 @@
-import { isBranchName } from './branch-view';
+import { isBranchName } from './branch-name';
 
 // The picture of a place on the app map (a screenshot in the repo). The repo can be private, so the browser cannot load
 // it from GitHub: the Map page asks this app, which reads it with the reader's own access.

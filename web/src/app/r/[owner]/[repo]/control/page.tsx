@@ -20,11 +20,11 @@ import { inviteStakeholder } from '@/lib/invite-actions';
 export default async function ControlPage({ params }: { params: Promise<{ owner: string; repo: string }> }) {
   const { owner, repo } = await params;
   // The map and the signed-in user don't depend on each other: load them together.
-  const [{ map, branchView }, { session, token }] = await Promise.all([loadRepoView(owner, repo), requireUser()]);
+  const [{ map }, { session, token }] = await Promise.all([loadRepoView(owner, repo), requireUser()]);
 
   const status = mapStatus(map);
   if (status.kind !== 'ok') {
-    return <MapStatusScreen owner={owner} repo={repo} status={status} config={map.config} branch={branchView} />;
+    return <MapStatusScreen owner={owner} repo={repo} status={status} config={map.config} />;
   }
 
   // The invited person too (D-172-1): by person id, not by GitHub login.
@@ -42,7 +42,7 @@ export default async function ControlPage({ params }: { params: Promise<{ owner:
 
   return (
     <div>
-      <RepoHeader owner={owner} repo={repo} config={map.config} branch={branchView} />
+      <RepoHeader owner={owner} repo={repo} config={map.config} />
       <ControlView owner={owner} repo={repo} control={buildControlView(map)} actor={actor} today={new Date().toISOString().slice(0, 10)} names={names} importNames={importActionsNames} invite={person && person.id === map.control.developer ? inviteStakeholder : undefined} send={isStakeholder ? sendControlChanges : undefined} pending={pending} />
     </div>
   );

@@ -8,11 +8,11 @@ import { FlowView } from '../../GroupView';
 
 export default async function Page({ params }: { params: Promise<{ owner: string; repo: string; flow: string }> }) {
   const { owner, repo, flow: id } = await params;
-  const { map, branchView } = await loadRepoView(owner, repo);
+  const { map } = await loadRepoView(owner, repo);
 
   const status = mapStatus(map);
   if (status.kind !== 'ok') {
-    return <MapStatusScreen owner={owner} repo={repo} status={status} config={map.config} branch={branchView} />;
+    return <MapStatusScreen owner={owner} repo={repo} status={status} config={map.config} />;
   }
 
   const view = buildFlowView(map, id);
@@ -20,7 +20,7 @@ export default async function Page({ params }: { params: Promise<{ owner: string
 
   return (
     <div>
-      <RepoHeader owner={owner} repo={repo} config={map.config} branch={branchView} />
+      <RepoHeader owner={owner} repo={repo} config={map.config} />
       <FlowView owner={owner} repo={repo} flow={view} appName={map.config.name} />
     </div>
   );

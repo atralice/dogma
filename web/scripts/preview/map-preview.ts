@@ -1,6 +1,6 @@
 // Local, interactive preview of the repo pages for a repo on disk, with no GitHub sign-in.
 // Usage: npm run preview:map --workspace=@appmap/web [-- [/path/to/repo] [--branch=<name>]]   (default: this repo, files on disk)
-// With --branch, the pages show that git branch's map, its difference from the default branch, and its pull request (through `gh`).
+// With --branch, the pages show the map on that git branch.
 // With --sync[=N], it runs the GitHub sync on the N newest pull requests (default 30) and the recent commits (rebuild window),
 // through `gh`, into an in-process Postgres (PGlite), and the pages show what the database gives them.
 // Writes web/.preview/r/<owner>/<repo>/{,map,decisions,tickets,control,f/<id>,fl/<id>,decisions/<uid>}/index.html at the app's own paths, so the
@@ -16,8 +16,6 @@ import { buildFlowView, type FlowView } from '@/lib/flows';
 import { buildControlView, buildDecisionsView, buildFeatureView, type FeatureView } from '@/lib/glance';
 import { ticketContext } from '@/lib/ticket-context';
 import { pullsByIssue, type Ticket, type TicketPull } from '@/lib/ticket-prompt';
-import { diffMaps } from '@/lib/map-diff';
-import { orderBranches, summarizeChecks, summarizeReviews, type BranchView } from '@/lib/branch-view';
 import type { Db } from '@/lib/db/db';
 import { migrate } from '@/lib/db/migrations';
 import { syncRepo, COMMIT_WINDOW_DAYS } from '@/lib/db/rebuild';
@@ -69,34 +67,6 @@ const gitFS = (ref: string): VirtualFS => ({
     try { return git('ls-tree', '--name-only', `${ref}:${path}`).split('\n').filter(Boolean); } catch { return []; }
   },
 });
-
-/** The branch picker and branch bar data, from git and `gh`, as the app reads them from the GitHub API. */
-async function branchView(branch: string, map: Awaited<ReturnType<typeof loadMap>>, repoSlug: string): Promise<BranchView> {
-  let defaultBranch = 'main';
-  try { defaultBranch = git('symbolic-ref', '--short', 'refs/remotes/origin/HEAD').trim().replace(/^origin\//, ''); } catch {}
-  const names = git('branch', '--format=%(refname:short)').split('\n').filter(Boolean);
-  let pulls: Array<{ number: number; title: string; url: string; head: string }> = [];
-  try {
-    pulls = gh('pr', 'list', '--repo', repoSlug, '--state', 'open', '--json', 'number,title,url,headRefName').map((p: any) => ({ number: p.number, title: p.title, url: p.url, head: p.headRefName }));
-  } catch {}
-  const view: BranchView = { current: branch, defaultBranch, branches: orderBranches([defaultBranch, branch, ...names], pulls, defaultBranch) };
-  if (branch === defaultBranch) return view;
-  const baseRef = (() => { try { git('rev-parse', '--verify', `origin/${defaultBranch}`); return `origin/${defaultBranch}`; } catch { return defaultBranch; } })();
-  view.diff = diffMaps(await loadMap(gitFS(baseRef), '.map'), map);
-  const open = pulls.find((p) => p.head === branch);
-  if (open) {
-    try {
-      const pr = gh('pr', 'view', String(open.number), '--repo', repoSlug, '--json', 'isDraft,statusCheckRollup,latestReviews');
-      view.pull = {
-        number: open.number, title: open.title, url: open.url, draft: pr.isDraft,
-        // Commit statuses have a state, not a status: a pending one is not completed.
-        checks: summarizeChecks(pr.statusCheckRollup.map((c: any) => c.state ? { status: c.state === 'PENDING' ? 'queued' : 'completed', conclusion: c.state === 'SUCCESS' ? 'success' : 'failure' } : { status: String(c.status).toLowerCase(), conclusion: c.conclusion ? String(c.conclusion).toLowerCase() : null })),
-        reviews: summarizeReviews(pr.latestReviews.map((r: any) => ({ user: r.author, state: r.state }))),
-      };
-    } catch {}
-  }
-  return view;
-}
 
 async function main() {
   const map = branchArg ? await loadMap(gitFS(branchArg), '.map') : await loadMap(diskFS, join(target, '.map'));
@@ -200,12 +170,10 @@ async function main() {
     names = { importedAt: imported.importedAt, drift: namesDrift(`${owner}/${repo}`, map.requirements ?? [], imported.names) };
   }
   const dashboard = { needsYou: buildNeedsYou(person?.id, inbox, decisionsView.all, waiting?.items ?? [], map.control.developer), whatChanged };
-  const branch = branchArg ? await branchView(branchArg, map, `${owner}/${repo}`) : undefined;
   const data = JSON.stringify({
     owner,
     repo,
     config: map.config,
-    branch,
     actor,
     appMap: map.nodes?.length ? buildAppMapView(map) : null,
     onboardPrompt: ONBOARD_PROMPT,

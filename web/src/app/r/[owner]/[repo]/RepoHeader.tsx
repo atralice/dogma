@@ -4,15 +4,13 @@ import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { AppBar, AppBarSpacer, RepoCrumb, Wordmark, Text, NavTabs } from '@appmap/ui';
 import type { AppMapConfig } from '@appmap/core';
-import type { BranchView } from '@/lib/branch-view';
-import { BranchBar, BranchPicker } from './BranchBar';
 import { ThemeToggle } from '@/app/ThemeToggle';
 import { useInvited } from './RepoLinks';
 import { isInvitedPage } from '@/lib/invited-pages';
 
-export function RepoHeader({ owner, repo, config, branch }: { owner: string; repo: string; config?: AppMapConfig; branch?: BranchView }) {
+export function RepoHeader({ owner, repo, config }: { owner: string; repo: string; config?: AppMapConfig }) {
   const pathname = usePathname();
-  // A person with no GitHub account (#93) sees the Map, Decisions and Control (D-172-1), with no branch picker.
+  // A person with no GitHub account (#93) sees the Map, Decisions and Control (D-172-1).
   const invited = useInvited();
   const basePath = `/r/${owner}/${repo}`;
   
@@ -37,7 +35,7 @@ export function RepoHeader({ owner, repo, config, branch }: { owner: string; rep
         <Link href="/" aria-label="All repositories" title="All repositories" style={{ color: 'inherit', textDecoration: 'none' }}>
           <Wordmark />
         </Link>
-        <RepoCrumb repo={appName} branch={branch && !invited && <BranchPicker branch={branch} />} title={`${owner}/${repo}`} />
+        <RepoCrumb repo={appName} title={`${owner}/${repo}`} />
         {repoPath && <Text variant="small" tone="faint">{repoPath}</Text>}
         <AppBarSpacer />
         <ThemeToggle />
@@ -45,7 +43,6 @@ export function RepoHeader({ owner, repo, config, branch }: { owner: string; rep
       {config && (
         <NavTabs aria-label="Repo" linkAs={Link} items={tabs} current={current} style={{ paddingInline: '24px' }} />
       )}
-      {branch && !invited && <BranchBar owner={owner} repo={repo} branch={branch} />}
     </>
   );
 }

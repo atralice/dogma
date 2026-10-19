@@ -16,7 +16,7 @@ export function DecisionPageView({ owner, repo, uid, found, shown, from, also }:
   found?: Found;
   shown: string;
   from?: string;
-  /** The default branch, also searched when the shown branch does not have the decision. */
+  /** The branch of the window, also searched when the shown branch does not have the decision. */
   also?: string;
 }) {
   return (
