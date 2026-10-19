@@ -5,7 +5,7 @@ supersedes: 09739ffa-ace6-47f0-bf86-043c7a076aee
 question:
   type: choice
   instructions: >-
-    D-75-1 keeps the setup requirements of the app in .map/requirements.yaml, shown on Control with Check and Set up prompts, with the names imported from GitHub Actions and their drift list. Ticket 183 cuts AppMap to the minimum. Do they stay?
+    D-75-1 keeps the setup requirements of the app in .map/requirements.yaml. Control shows them with Check and Set up prompts, and with the names imported from GitHub Actions and their drift list. Ticket 183 cuts AppMap to the minimum. Do they stay?
   criteria:
     remove: >-
       requirements.yaml, the Setup panel, its prompts and the GitHub Actions names import leave. A migration drops the tables of imported names. The env names stay in the app's own .env.example and README.
