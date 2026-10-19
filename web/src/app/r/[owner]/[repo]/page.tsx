@@ -1,6 +1,6 @@
 import { loadRepoView } from '@/lib/repo-view';
 import { mapStatus } from '@/lib/map-status';
-import { buildAppMapView, plainAppMapView } from '@/lib/app-map';
+import { buildAppMapView } from '@/lib/app-map';
 import { ONBOARD_PROMPT } from '@appmap/core';
 import { MapStatusScreen } from './MapStatusScreen';
 import { RepoHeader } from './RepoHeader';
@@ -42,7 +42,7 @@ export default async function RepoPage({ params, searchParams }: { params: Promi
       <RepoHeader owner={owner} repo={repo} config={map.config} branch={branchView} />
       <HomeView owner={owner} repo={repo} waiting={waiting} dashboard={dashboard} answer={answerOnBranch} plain={plain}>
         {map.nodes?.length ? (
-          <AppMapView owner={owner} repo={repo} view={user?.invited ? plainAppMapView(buildAppMapView(map)) : buildAppMapView(map)} branch={branchView.current} initialSelected={query.node} initialView={query.view} />
+          <AppMapView owner={owner} repo={repo} view={buildAppMapView(map)} branch={branchView.current} initialSelected={query.node} initialView={query.view} />
         ) : (
           <NoAppMap owner={owner} repo={repo} onboardPrompt={ONBOARD_PROMPT} />
         )}
