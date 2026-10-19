@@ -4921,7 +4921,7 @@ async function loadMap(fs, basePath = "") {
     return { config: { schema_version: 0, name: "" }, ...empty, raw, errors };
   }
   const v4 = config.schema_version === PREVIOUS_SCHEMA_VERSION;
-  const [surfaces, features, modules, flows, decisions2, nodes, sources, zones, control] = await Promise.all([
+  const [surfaces, features, modules, flows, decisions, nodes, sources, zones, control] = await Promise.all([
     loadYamlDir(fs, at("surfaces"), "surfaces"),
     loadYamlDir(fs, at("features"), "features"),
     v4 ? loadYamlDir(fs, at("zones"), "zones") : loadYamlDir(fs, at("modules"), "modules"),
@@ -4934,7 +4934,7 @@ async function loadMap(fs, basePath = "") {
     v4 ? { items: [], errors: [] } : loadYamlDir(fs, at("zones"), "zones"),
     loadObjectFile(fs, at("control.yaml"), "control.yaml")
   ]);
-  for (const r of [surfaces, features, modules, flows, decisions2, nodes, sources, zones]) {
+  for (const r of [surfaces, features, modules, flows, decisions, nodes, sources, zones]) {
     errors.push(...r.errors);
     raw.push(...r.items);
   }
@@ -4942,14 +4942,14 @@ async function loadMap(fs, basePath = "") {
   if (control.file)
     raw.push(control.file);
   if (v4)
-    readV4(features.items, control.value, decisions2.items);
+    readV4(features.items, control.value, decisions.items);
   return {
     config,
     surfaces: surfaces.items,
     features: features.items,
     modules: modules.items,
     flows: flows.items,
-    decisions: decisions2.items,
+    decisions: decisions.items,
     nodes: nodes.items,
     sources: sources.items,
     zones: zones.items,
@@ -4993,7 +4993,7 @@ async function loadObjectFile(fs, filePath, fileName) {
   }
 }
 var toModule = (id) => typeof id === "string" && id.startsWith("zone:") ? `module:${id.slice(5)}` : id;
-function readV4(features, control, decisions2) {
+function readV4(features, control, decisions) {
   for (const { data } of features) {
     const f = data;
     if (f.zones !== void 0 && f.modules === void 0)
@@ -5003,7 +5003,7 @@ function readV4(features, control, decisions2) {
   for (const m of control.critical ?? [])
     if (m && typeof m === "object")
       m.subject = toModule(m.subject);
-  for (const { data } of decisions2)
+  for (const { data } of decisions)
     data.scope = toModule(data.scope);
 }
 
@@ -5302,38 +5302,22 @@ function checkFiles(map2, files) {
 }
 
 // ../packages/core/dist/decisions.js
-function reduceDecisions(decisions2) {
-  const byUid = new Map(decisions2.map((d) => [d.uid, d]));
+function reduceDecisions(decisions) {
+  const byUid = new Map(decisions.map((d) => [d.uid, d]));
   const supersededBy = /* @__PURE__ */ new Map();
-  for (const d of decisions2) {
+  for (const d of decisions) {
     const prev = d.supersedes;
     if (!prev || prev === d.uid || !byUid.has(prev) || supersededBy.has(prev))
       continue;
     supersededBy.set(prev, d.uid);
   }
-  return { current: decisions2.filter((d) => !supersededBy.has(d.uid)), supersededBy, byUid };
+  return { current: decisions.filter((d) => !supersededBy.has(d.uid)), supersededBy, byUid };
 }
 var reduceMapDecisions = (map2) => reduceDecisions(map2.decisions.map((d) => d.data));
 var DECISION_ID = /^D-(?:(\d+|[A-Z][A-Z0-9]*-\d+)-)?(\d+)$/;
 function parseDecisionId(id) {
   const m = typeof id === "string" ? DECISION_ID.exec(id) : null;
   return m ? { ticket: m[1], n: Number(m[2]) } : null;
-}
-function compareDecisionIds(a, b) {
-  const pa = parseDecisionId(a), pb = parseDecisionId(b);
-  if (!pa || !pb)
-    return pa ? -1 : pb ? 1 : a.localeCompare(b);
-  if (pa.ticket !== pb.ticket) {
-    if (!pa.ticket)
-      return -1;
-    if (!pb.ticket)
-      return 1;
-    return pa.ticket.localeCompare(pb.ticket, "en", { numeric: true });
-  }
-  return pa.n - pb.n;
-}
-function findDecision(log, ref) {
-  return log.byUid.get(ref) ?? [...log.byUid.values()].find((d) => d.id.toLowerCase() === ref.toLowerCase());
 }
 function decisionChain(log, uid) {
   const seen = /* @__PURE__ */ new Set();
@@ -5360,11 +5344,6 @@ function answerOptions(d) {
   if (type2 === "score" && Array.isArray(criteria))
     return criteria.map((label, i) => ({ value: i + 1, label }));
   return [];
-}
-function answerLabel(d, value) {
-  if (value === void 0)
-    return "no answer yet";
-  return answerOptions(d).find((o) => String(o.value) === String(value))?.label ?? String(value);
 }
 function assigneeFor(map2, d) {
   if (d.assignee)
@@ -6159,20 +6138,6 @@ function alwaysAskSection(map2, items) {
     ...items.map((a) => `- ${a.text}${a.default ? " (default)" : ` (added ${attribution(map2, a)})`}`)
   ];
 }
-function decisionLine(map2, d) {
-  const head = `${d.id} ${d.title}`;
-  const refusals = (d.refused ?? []).map((r) => ` Refused: ${answerLabel(d, r.value)} (${personName(map2, r.by)}: ${r.why}). Do not propose it again.`).join("");
-  if (!d.answer) {
-    const who = personName(map2, assigneeFor(map2, d));
-    const label = d.proposed ? answerLabel(d, d.proposed.value) : "";
-    const proposal = d.proposed ? ` Proposed by ${personName(map2, d.proposed.by)}: ${label}${/[.!?]$/.test(label) ? "" : "."}` : "";
-    return `${head}: OPEN, waiting for ${who}. ${d.question.instructions}${proposal} Not a rule yet: ask the developer before you rely on it.${refusals}`;
-  }
-  const a = d.answer;
-  const why = a.why ? ` Why: ${a.why}` : "";
-  const followUp = d.follow_up ? ` Code change: ${d.follow_up}. While that ticket is open, the code may not follow this answer yet.` : "";
-  return `${head}: ${answerLabel(d, a.value)}${why} (${a.by === "jev" ? "Jev" : personName(map2, a.by)}, ${a.at})${followUp}${refusals}`;
-}
 var VERDICT_TEXT = {
   refuse: "REFUSE. At least one file is in an off-limits area. Do not change it.",
   ask: `ASK. The stakeholder decides at least one of these areas. ${ASK_STEPS}`,
@@ -6192,22 +6157,6 @@ function formatCheck(map2, result) {
     lines.push(`- ${c.file}: ${where.length ? `${where.join(", ")}. ${status}` : "not mapped yet"}`);
   }
   lines.push("", ...alwaysAskSection(map2, result.alwaysAsk));
-  return lines.join("\n");
-}
-var fileOf = (d) => ` (.map/decisions/${d.uid}.yaml)`;
-function formatDecisions(map2, current, chain) {
-  if (chain) {
-    return [`# History of ${chain[chain.length - 1].id}`, ...chain.map((d, i) => `${i + 1}. ${decisionLine(map2, d)}${fileOf(d)}`)].join("\n");
-  }
-  if (current.length === 0)
-    return "no decision recorded";
-  current = [...current].sort((a, b) => compareDecisionIds(a.id, b.id));
-  const answered = current.filter((d) => d.answer);
-  const open = current.filter((d) => !d.answer);
-  const lines = [`# Decisions (${answered.length} answered, ${open.length} open)`];
-  if (open.length)
-    lines.push("", "## Open questions", ...open.map((d) => `- ${decisionLine(map2, d)}${fileOf(d)}`));
-  lines.push("", "## Answered", ...answered.length ? answered.map((d) => `- ${decisionLine(map2, d)}${fileOf(d)}`) : ["none"]);
   return lines.join("\n");
 }
 
@@ -6231,7 +6180,7 @@ Find the code as you always do: search it and read it. Then:
 
 Never print, copy or write secret values. Refer to environment variables by name only.
 
-Decisions: \`.map/decisions/\` is a log of questions and answers (ids like D-12). Run \`map decisions\` to see open questions and current answers. A one-line comment in the code names the decision that the code follows, for example \`// A step names a node (D-42)\`. An answered decision is a rule; an open question is not. Do not change the behavior that an answered decision sets without saying so: record a new decision with \`supersedes: <old uid>\`. When your code follows a decision, add such a comment there. Never edit the answer in a decision file. Never write a reason that a person did not give. Do not record a proposal for a change that does not change behavior and is easy to reverse, for example when you remove code that nothing uses. Write it in the proof. When you make a call that a person owns, or when the code cannot answer a question, do this. ${PROPOSAL_STEPS} The proposal goes to the person who decides that area. Only a person (or Jev) gives an \`answer\`. An answer with \`follow_up\` links the ticket for its code change: while that ticket is open, the code may not follow the answer yet.
+Decisions: \`.map/decisions/\` is a log of questions and answers (ids like D-12). A one-line comment in the code names the decision that the code follows, for example \`// A step names a node (D-42)\`. An answered decision is a rule; an open question is not. Do not change the behavior that an answered decision sets without saying so: record a new decision with \`supersedes: <old uid>\`. When your code follows a decision, add such a comment there. Never edit the answer in a decision file. Never write a reason that a person did not give. Do not record a proposal for a change that does not change behavior and is easy to reverse, for example when you remove code that nothing uses. Write it in the proof. When you make a call that a person owns, or when the code cannot answer a question, do this. ${PROPOSAL_STEPS} The proposal goes to the person who decides that area. Only a person (or Jev) gives an \`answer\`. An answer with \`follow_up\` links the ticket for its code change: while that ticket is open, the code may not follow the answer yet.
 
 Proof: every change that you finish must have a proof bundle. Run \`map proof <part>...\` to get the template. Put it in the pull request description, not in the repo. It has three parts: a plain summary for a person who does not read code (in English), the proof bundle, and a usage summary (each agent session with start and end times, tokens, agent time and step-ins; write unknown for what your tool does not give). Attach screenshots with \`gh pr create --attach\` or \`gh pr comment --attach\`. When proof is missing, say so and say why.
 
@@ -6536,14 +6485,6 @@ async function writeAgentsBlock(cwd, file, cli = DEFAULT_CLI) {
   writeFileSync(path, upsertAgentsBlock(content, agentsBlock(cli)));
   return path;
 }
-async function decisions(cwd, id) {
-  const { map: map2 } = await load2(cwd);
-  const log = reduceMapDecisions(map2);
-  if (!id) return { map: map2, current: log.current };
-  const found = findDecision(log, id);
-  if (!found) throw new Error(`Not found: decision ${id}. Run \`map decisions\` to list them.`);
-  return { map: map2, current: log.current, chain: decisionChain(log, found.uid) };
-}
 
 // src/version.ts
 var VERSION = "0.2.0";
@@ -6597,7 +6538,6 @@ Usage:
   map validate [--json] [--verbose]  Check .map/: fields, pointers, drift, control, credentials
                                      (--verbose lists every file that is not mapped yet)
   map check <file>... [--json]       Before a change: GO, ASK (continue and record proposals) or REFUSE
-  map decisions [D-n] [--json]       Open questions and current answers (the head of each chain), or one decision's history
   map gate [--base <rev>]            The merge gate for CI: fails while a decision has a proposal and
                                      no answer (no open proposal reaches the default branch). With --base,
                                      also fails when the changes since <rev> touch the stakeholder's parts
@@ -6669,9 +6609,6 @@ async function main() {
       const { map: map2, result } = await check(cwd, rest);
       console.log(json2 ? JSON.stringify(result, null, 2) : formatCheck(map2, result));
       process.exit(result.verdict === "go" ? 0 : result.verdict === "ask" ? 2 : 3);
-    } else if (command === "decisions") {
-      const { map: map2, current, chain } = await decisions(cwd, rest[0] ?? null);
-      console.log(json2 ? JSON.stringify(chain ?? current, null, 2) : formatDecisions(map2, current, chain));
     } else if (command === "gate") {
       const baseRev = takeOption(rest, "--base");
       const { map: map2, root } = await load2(cwd);

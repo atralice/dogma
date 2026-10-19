@@ -5,8 +5,8 @@ import { tmpdir } from 'os';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import { execFileSync, spawnSync } from 'child_process';
-import { agentsBlock, coverageFor, featureScopes, reduceMapDecisions, DEFAULT_PROMPTS, fillPrompt, compareDecisionIds, formatDecisions, parseDecisionId, gateLines, ASK_STEPS, PROPOSAL_STEPS, controlFor, controlLine, decisionLine as formatDecisionLine, formatCheck, upsertAgentsBlock, AGENTS_END, AGENTS_START, PROOF_END, PROOF_START, SUMMARY_START, SUMMARY_END, USAGE_START, USAGE_END } from '@appmap/core';
-import { validate, check, proof, writeAgentsBlock, hookDecision, decisions, load } from '../cli-adapter.js';
+import { agentsBlock, coverageFor, featureScopes, reduceMapDecisions, DEFAULT_PROMPTS, fillPrompt, compareDecisionIds, decisionChain, parseDecisionId, gateLines, ASK_STEPS, PROPOSAL_STEPS, controlFor, controlLine, decisionLine as formatDecisionLine, formatCheck, upsertAgentsBlock, AGENTS_END, AGENTS_START, PROOF_END, PROOF_START, SUMMARY_START, SUMMARY_END, USAGE_START, USAGE_END } from '@appmap/core';
+import { validate, check, proof, writeAgentsBlock, hookDecision, load } from '../cli-adapter.js';
 import { VERSION } from '../version.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -426,9 +426,10 @@ test('decisions - scope flow:<id> and role:<id>: validate checks them, and they 
   assert.deepEqual(decisionsOf('roster'), ['D-2', 'D-3', 'D-4'], 'roster is in the flow and athletes see it');
   assert.deepEqual(decisionsOf('payments'), ['D-1', 'D-2', 'D-3'], 'only trainers see payments');
   // A flow decision waits for the stakeholder when a step is critical; a role decision waits for the developer.
-  const open = await decisions(root, null);
-  assert.ok(has(open.current.filter(d => d.id === 'D-3').map(d => formatDecisionLine(open.map, d)), 'waiting for Agos'));
-  assert.ok(has(open.current.filter(d => d.id === 'D-4').map(d => formatDecisionLine(open.map, d)), 'waiting for Antonio'));
+  const open = await load(root);
+  const current = reduceMapDecisions(open.map).current;
+  assert.ok(has(current.filter(d => d.id === 'D-3').map(d => formatDecisionLine(open.map, d)), 'waiting for Agos'));
+  assert.ok(has(current.filter(d => d.id === 'D-4').map(d => formatDecisionLine(open.map, d)), 'waiting for Antonio'));
 
   const bad = await validate(variant({ ...dec(3, { scope: 'flow:nope' }), ...dec(4, { scope: 'role:Trainer' }), ...dec(5, { scope: 'team:x' }) }));
   assert.ok(has(bad.errors, `${uid(3)}.yaml [scope]: unknown flow "nope"`));
@@ -449,17 +450,14 @@ test('decisions - a chain keeps history; only its head counts; open questions wa
     ...dec(4, { proposed: '{ value: "yes", by: claude, at: 2026-10-06, why: It is faster. }', scope: 'feature:roster' }),
   });
   assert.deepEqual((await validate(root)).errors, []);
-  const { current } = await decisions(root, null);
-  assert.deepEqual(current.map(d => d.id).sort(), ['D-2', 'D-3', 'D-4']);
-  const { chain } = await decisions(root, 'd-1');
-  assert.deepEqual(chain?.map(d => d.id), ['D-1', 'D-3']);
+  const { map } = await load(root);
+  const log = reduceMapDecisions(map);
+  assert.deepEqual(log.current.map(d => d.id).sort(), ['D-2', 'D-3', 'D-4'], 'only the head of the chain counts');
+  assert.deepEqual(decisionChain(log, U1).map(d => d.id), ['D-1', 'D-3']);
 
-  const { map } = await decisions(root, null);
-  const text = formatDecisions(map, current);
-  assert.ok(text.includes('D-3 Rule 3: Seven days. Why: Members asked for more time. (Agos, 2026-11-01)'));
-  assert.ok(!text.includes('Five days'), 'only the head of the chain counts');
-  assert.ok(text.includes('## Open questions'));
-  assert.ok(text.includes('D-4 Rule 4: OPEN, waiting for Antonio. Is rule 4 on? Proposed by Claude: Yes.'));
+  const line = (id: string) => formatDecisionLine(map, log.current.find(d => d.id === id)!);
+  assert.equal(line('D-3'), 'D-3 Rule 3: Seven days. Why: Members asked for more time. (Agos, 2026-11-01)');
+  assert.ok(line('D-4').startsWith('D-4 Rule 4: OPEN, waiting for Antonio. Is rule 4 on? Proposed by Claude: Yes.'));
 });
 
 test('decisions - answers must fit the question; links must not fork, loop or go back in time; agents never answer', async () => {
@@ -528,14 +526,6 @@ test('decisions - ticket ids D-{ticket}-{n} and raised_in: validate checks the f
   assert.deepEqual([...ids].sort(compareDecisionIds), ['D-2', 'D-10', 'D-9-1', 'D-43-1', 'D-43-2', 'D-ENG-7-1', 'D-ENG-123-1']);
   assert.deepEqual(parseDecisionId('D-ENG-123-1'), { ticket: 'ENG-123', n: 1 });
   assert.deepEqual(parseDecisionId('D-12'), { ticket: undefined, n: 12 });
-
-  const root = variant({ ...dec(30, { id: 'D-43-1', raised_in: issue(43) }), ...dec(31, { id: 'D-3' }) });
-  const { map, current } = await decisions(root, null);
-  const text = formatDecisions(map, current);
-  assert.ok(text.indexOf('D-3 Rule 31') < text.indexOf('D-43-1 Rule 30'));
-  // The CLI on its own names the file of each decision (#147).
-  assert.ok(text.includes(`(.map/decisions/${uid(31)}.yaml)`));
-  assert.equal((await decisions(root, 'd-43-1')).chain?.[0].id, 'D-43-1');
 });
 
 test('decisions - a decision card: each option with gain, cost, when, example and cost to reverse; refused options keep the reason', async () => {
@@ -566,10 +556,11 @@ test('decisions - a decision card: each option with gain, cost, when, example an
   // A refusal alone keeps the gate failing: the code needs an answer to match. Packs tell agents not to propose it again.
   const refusal = '[{ value: hide, why: Coaches need old history., by: agos, at: 2026-10-06 }]';
   const root = variant(dec(40, { question: choice, proposed, options: `{ hide: ${card()}, show: ${card()} }`, refused: refusal }));
-  const { map, current } = await decisions(root, null);
+  const { map } = await load(root);
+  const current = reduceMapDecisions(map).current;
   assert.equal(gateLines(map).length, 1);
   const answered = variant(dec(40, { question: choice, proposed, refused: refusal, answer: '{ value: show, by: agos, at: 2026-10-06 }' }));
-  assert.deepEqual(gateLines((await decisions(answered, null)).map), []);
+  assert.deepEqual(gateLines((await load(answered)).map), []);
   assert.ok(formatDecisionLine(map, current.find(d => d.id === 'D-40')!).includes('Refused: Hide them. (Agos: Coaches need old history.). Do not propose it again.'));
   // The Phase 1 minimal entry stays valid: no card for a decision a person recorded.
   assert.deepEqual((await validate(variant(dec(43, { answer: '{ value: "yes", by: agos, at: 2026-10-06, why: Confirmed by Agos. }' })))).errors, []);
@@ -582,8 +573,9 @@ test('decisions - follow_up links the ticket for the code change, and must be a 
   });
   const result = await validate(root);
   assert.ok(has(result.errors, '[follow_up]: must be the URL of the ticket'));
-  const { map, current } = await decisions(root, null);
-  assert.ok(formatDecisions(map, current).includes('D-3 Rule 3: Yes (Agos, 2026-10-06) Code change: https://github.com/atralice/gb/issues/27. While that ticket is open, the code may not follow this answer yet.'));
+  const { map } = await load(root);
+  const d3 = reduceMapDecisions(map).current.find(d => d.id === 'D-3')!;
+  assert.ok(formatDecisionLine(map, d3).includes('D-3 Rule 3: Yes (Agos, 2026-10-06) Code change: https://github.com/atralice/gb/issues/27. While that ticket is open, the code may not follow this answer yet.'));
 });
 
 test('validate - long sentences get an STE warning', async () => {
@@ -670,6 +662,9 @@ test('agents block - no pack read first; decisions are files and code comments (
   const block = agentsBlock('map');
   assert.ok(!block.includes('Run `map pack`'));
   assert.ok(!block.includes('decisions in the pack'));
+  // Agents read the decision files: no `map decisions` command (D-185-3).
+  assert.ok(!block.includes('map decisions'));
+  assert.equal(spawnSync('node', [cliPath, 'decisions'], { cwd: repo(VALID), encoding: 'utf8' }).status, 1);
   assert.ok(block.includes('A one-line comment in the code names the decision that the code follows, for example `// A step names a node (D-42)`.'));
   assert.ok(block.includes('record a new decision with `supersedes: <old uid>`'));
   for (const name of ['ticket', 'tickets'] as const) assert.ok(!DEFAULT_PROMPTS[name].includes('Run `map pack <id>`'), name);
@@ -730,7 +725,7 @@ test('decisions - an open question that supersedes an answered decision fails va
 test('gate - fails while a decision has a proposal and no answer; passes once it is answered or removed', async () => {
   const proposed = `{ value: "yes", by: claude, at: 2026-10-05, why: It is simpler. }`;
   const open = variant(dec(7, { proposed }));
-  const { map } = await decisions(open, null);
+  const { map } = await load(open);
   const lines = gateLines(map);
   assert.equal(lines.length, 1);
   assert.ok(lines[0].includes('D-7 Rule 7 is a proposal by Claude with no answer. Agos answers it'));

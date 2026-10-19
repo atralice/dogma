@@ -10,12 +10,9 @@ import {
   agentsBlock,
   upsertAgentsBlock,
   DEFAULT_CLI,
-  ASK_STEPS,
-  reduceMapDecisions,
-  decisionChain,
-  findDecision
+  ASK_STEPS
 } from '@appmap/core';
-import type { AppMap, CheckResult, Decision, ValidationResult } from '@appmap/core';
+import type { AppMap, CheckResult, ValidationResult } from '@appmap/core';
 import { NodeFSAdapter } from './fs-adapter.js';
 
 const NOT_FOUND = '.map/ directory not found (searched up from current directory)';
@@ -168,14 +165,4 @@ export async function writeAgentsBlock(cwd: string, file?: string, cli: string =
   const content = existsSync(path) ? readFileSync(path, 'utf-8') : '';
   writeFileSync(path, upsertAgentsBlock(content, agentsBlock(cli)));
   return path;
-}
-
-/** Current decisions, or the chain of one decision. */
-export async function decisions(cwd: string, id: string | null): Promise<{ map: AppMap; current: Decision[]; chain?: Decision[] }> {
-  const { map } = await load(cwd);
-  const log = reduceMapDecisions(map);
-  if (!id) return { map, current: log.current };
-  const found = findDecision(log, id);
-  if (!found) throw new Error(`Not found: decision ${id}. Run \`map decisions\` to list them.`);
-  return { map, current: log.current, chain: decisionChain(log, found.uid) };
 }

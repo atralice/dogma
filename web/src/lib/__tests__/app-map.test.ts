@@ -25,7 +25,7 @@ const overlap = (a: Box, b: Box) => {
 test('app map view - every place has a position, and no two of them overlap', async () => {
   const view = buildAppMapView(await realMap());
   const placed = view.nodes.filter((n) => n.box);
-  assert.ok(placed.length > 35, `AppMap has many places, got ${placed.length}`);
+  assert.ok(placed.length > 30, `AppMap has many places, got ${placed.length}`);
   for (const n of view.nodes) {
     if (n.kind === 'state') assert.equal(n.box, undefined, `${n.id}: a state is in its closed stack`);
     else if (n.kind !== 'action') assert.ok(n.box, `${n.id} has a position`);

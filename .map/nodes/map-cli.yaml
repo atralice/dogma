@@ -8,7 +8,6 @@ door: { address: "npx -y github:atralice/appmap", main: true }
 arcs:
   - { name: map validate, to: cli-validate, control: plain }
   - { name: map check, to: cli-check, control: plain }
-  - { name: map decisions, to: cli-decisions, control: plain }
   - { name: map gate, to: cli-gate, control: plain }
   - { name: map proof, to: cli-proof, control: plain }
   - { name: map agents, to: cli-agents, control: plain }
