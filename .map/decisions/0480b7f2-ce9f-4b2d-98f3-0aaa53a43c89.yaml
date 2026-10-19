@@ -1,0 +1,36 @@
+uid: 0480b7f2-ce9f-4b2d-98f3-0aaa53a43c89
+id: D-181-1
+title: Flow pages
+question:
+  type: choice
+  instructions: >-
+    Each flow has its own page with its steps in a table. The app map draws each flow as a line, and non-goal 4 says
+    one map: a second view of the same thing is a prune. Do flow pages stay?
+  criteria:
+    remove: Flow pages leave. The map shows each flow as a line, and a feature page names its flows as plain words.
+    keep: Flow pages stay.
+scope: feature:flow-page
+raised_in: https://github.com/atralice/appmap/issues/181
+answer:
+  value: remove
+  by: antonio
+  at: "2026-10-19"
+  recorded_by: claude
+proposed:
+  value: remove
+  by: claude
+  at: "2026-10-19"
+  why: A flow page shows again what the map shows as a line (non-goal 4).
+options:
+  remove:
+    gain: One view of a flow, on the map.
+    cost: No table of the steps of a flow in the window.
+    when: Pick it when the map line is enough.
+    example: Antonio picks Onboarding in the view menu and the map shows its steps as a line.
+    reverse: { cost: some-work, why: "The page comes back from git history." }
+  keep:
+    gain: A plain list of the steps.
+    cost: A second view of the same flow.
+    when: Pick it when people read flows as lists.
+    example: Antonio opens the Onboarding page and reads six steps.
+    reverse: { cost: easy, why: "Remove it later." }

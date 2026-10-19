@@ -1,0 +1,39 @@
+uid: 0135a1fc-4a1b-4306-8b6f-81de9ba2a468
+id: D-181-5
+title: What AppMap is, with no registry
+supersedes: 9186abfe-9aaf-42c7-b0b2-5da403a07005
+question:
+  type: choice
+  instructions: >-
+    D-46 says AppMap is rails for agents, a registry of the sources that agents may connect to, and one window. D-181-4
+    removes the tools catalog, which was the registry. What is AppMap now?
+  criteria:
+    rails-and-window: >-
+      Rails for agents, generated from the code, and one window where a person who reads no code keeps track. One user.
+      An outside stakeholder sees the same window with fewer areas. No registry: .map/sources stays as places on the map.
+    keep-registry: The registry stays as .map/sources, with grants.
+scope: global
+raised_in: https://github.com/atralice/appmap/issues/181
+answer:
+  value: rails-and-window
+  by: antonio
+  at: "2026-10-19"
+  recorded_by: claude
+proposed:
+  value: rails-and-window
+  by: claude
+  at: "2026-10-19"
+  why: Antonio chose to cut the tools catalog when it was named as the registry job.
+options:
+  rails-and-window:
+    gain: Two jobs, not three. The bare minimum for people and agents.
+    cost: AppMap does not tell agents which outside sources they may use.
+    when: Pick it when the repo and its instructions say that.
+    example: The spec lists the rails and the window, and no registry.
+    reverse: { cost: some-work, why: "A registry comes back as a new feature." }
+  keep-registry:
+    gain: The sources say who may use them.
+    cost: Grants to keep on the sources.
+    when: Pick it when agents need a list of granted sources.
+    example: The staging database source says agents may read it.
+    reverse: { cost: easy, why: "Remove the grants later." }
