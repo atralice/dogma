@@ -22,7 +22,7 @@ export function RepoHeader({ owner, repo, config }: { owner: string; repo: strin
   ];
   const tabs = invited ? allTabs.filter((t) => isInvitedPage(t.href.slice(basePath.length))) : allTabs;
   const current =
-    pathname === basePath || pathname.startsWith(`${basePath}/fl/`) || pathname.startsWith(`${basePath}/f/`) ? 'map'
+    pathname === basePath || pathname.startsWith(`${basePath}/f/`) ? 'map'
     : tabs.find((t) => t.id !== 'map' && pathname.startsWith(t.href))?.id;
 
   const appName = config?.name || `${owner}/${repo}`;

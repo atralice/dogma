@@ -41,20 +41,3 @@ export async function openPulls(github: GitHubReader, fullName: string): Promise
 /** Every inbox item of the open pull requests, oldest waiting first. */
 export const inboxOf = (open: readonly OpenPull[]): InboxItem[] =>
   open.flatMap((p) => p.inbox).sort((a, b) => a.since.localeCompare(b.since) || a.pr - b.pr || a.decisionId.localeCompare(b.decisionId));
-
-/** An open pull request that touches a feature's modules: the feature is in flight (D-3). */
-export interface InFlight {
-  number: number;
-  draft: boolean;
-  /** It changes files under the feature's entry, not only files in its modules. */
-  direct: boolean;
-}
-
-/** Derived from the open pull requests, never stored (spec 5g). Newest first. */
-export function inFlightOf(open: readonly OpenPull[], feature: { id: string; modules?: string[] }): InFlight[] {
-  const modules = new Set((feature.modules ?? []).map((z) => `module:${z}`));
-  return open
-    .filter((p) => p.subjects.some((s) => modules.has(s) || s === `feature:${feature.id}`))
-    .map((p) => ({ number: p.number, draft: p.draft, direct: p.subjects.includes(`feature:${feature.id}`) }))
-    .sort((a, b) => b.number - a.number);
-}

@@ -29,27 +29,11 @@ after(async () => {
 const open = (path: string) => page.goto(`${preview.base}/r/${preview.owner}/${preview.repo}/${path}`, { waitUntil: 'networkidle' });
 const shot = (name: string) => page.screenshot({ path: join(outDir, `${name}.png`), fullPage: true });
 
-test('A flow page has its steps in order', async () => {
-  await open('fl/onboarding/');
-  const steps = page.getByRole('table', { name: 'Onboarding steps' });
-  const rows = await steps.getByRole('row').allInnerTexts();
-  assert.deepEqual(rows.slice(1).map((r) => r.split('\t')[1]), ['Onboarding Skill', 'Map Validate', 'Agents Block', 'Control Hook', 'Sign In', 'Map Page']);
-  assert.match(rows[4], /4 \(optional\)/);
-  const details = await page.locator('main').innerText();
-  assert.match(details, /Coding Agent/);
-  assert.match(details, /Mission Control/, 'the flow crosses surfaces');
-  assert.match(details, /of 6 features are critical\./);
-  await shot('flows-2-flow-page');
-});
-
-test('A feature links to its flows; surfaces, modules and roles are plain text (no code views for people, D-46)', async () => {
-  await open('fl/onboarding/');
-  await page.getByRole('table', { name: 'Onboarding steps' }).getByRole('link', { name: 'Map Validate' }).click();
-  await page.waitForURL(/\/f\/map-validate\/?$/);
+test('A feature names its flows; flows, surfaces, modules and roles are plain text (D-46, D-181-1)', async () => {
+  await open('f/map-validate/');
   const main = page.locator('main');
   assert.match(await main.innerText(), /Onboarding \(step 2 of 6\)/);
-  assert.equal(await main.getByRole('link', { name: 'Developers' }).count(), 0, 'a role has no page');
-  assert.equal(await main.getByRole('link', { name: 'Map CLI' }).count(), 0, 'a surface has no page');
+  for (const name of [/Onboarding/, 'Developers', 'Map CLI']) assert.equal(await main.getByRole('link', { name }).count(), 0, `${name} has no page`);
   await shot('flows-3-feature');
 });
 

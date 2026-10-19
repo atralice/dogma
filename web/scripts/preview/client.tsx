@@ -14,14 +14,11 @@ import ControlView from '@/app/r/[owner]/[repo]/control/ControlView';
 import TicketsView from '@/app/r/[owner]/[repo]/tickets/TicketsView';
 import type { Ticket, TicketContext, TicketPull, TicketTemplates } from '@/lib/ticket-prompt';
 import type { FeatureView as FeatureViewModel } from '@/lib/glance';
-import type { FeatureChanges } from '@/lib/db/feature-changes';
 import type { BranchDecisions } from '@/lib/branch-inbox';
 import type { WaitingStripView } from '@/lib/waiting';
 import type { DashboardView } from '@/lib/dashboard-service';
 import type { ImportedNamesView } from '@/app/r/[owner]/[repo]/control/ImportedNames';
-import type { FlowView as FlowViewModel } from '@/lib/flows';
 import FeatureView from '@/app/r/[owner]/[repo]/f/[feature]/FeatureView';
-import { FlowView } from '@/app/r/[owner]/[repo]/GroupView';
 import { NoAppMap } from '@/app/r/[owner]/[repo]/map/NoAppMap';
 import { setPath } from '../screenshots/stubs/navigation';
 import { RepoLinks } from '@/app/r/[owner]/[repo]/RepoLinks';
@@ -38,11 +35,8 @@ type Data = {
   onboardPrompt: string;
   decisions: DecisionsViewModel;
   control: ControlViewModel;
-  /** Pages by path: `fl/<id>`, `f/<id>`. */
-  flows: Record<string, FlowViewModel>;
+  /** Feature pages by path: `f/<id>`. */
   features: Record<string, FeatureViewModel>;
-  /** The feature pages' Changes panel, by path. Null without --sync: no panel. */
-  changes: Record<string, FeatureChanges> | null;
   /** The decisions inbox across branches. Null without --sync: no panel. */
   inbox: BranchDecisions[] | null;
   /** Waiting on you. Null without `gh`. */
@@ -70,12 +64,10 @@ const answerOnBranch = async () => ({ ok: false as const, error: 'The local prev
 // Nor send control changes: the stakeholder sees the buttons, and Send says why it cannot.
 const sendControl = async () => ({ ok: false as const, error: 'The local preview cannot send changes. Open the web app to send them.' });
 
-const flow = data.flows[page.slice(1)];
 const feature = data.features[page.slice(1)];
 
 const body =
-  flow ? <FlowView {...props} flow={flow} appName={data.config.name} />
-  : feature ? <FeatureView {...props} feature={feature} appName={data.config.name} changes={data.changes?.[page.slice(1)]} />
+  feature ? <FeatureView {...props} feature={feature} appName={data.config.name} />
   : page.startsWith('/decisions/') ? <DecisionPageView {...props} uid={page.slice('/decisions/'.length)} found={findDecision(data.decisions.all, page.slice('/decisions/'.length))} shown="main" />
   : page === '/decisions' ? <DecisionsView {...props} decisions={data.decisions} actor={data.actor} today={today} inbox={data.inbox ?? undefined} answerOnBranch={answerOnBranch} />
   : page === '/tickets' ? <TicketsView {...props} tickets={data.tickets} contexts={data.ticketContexts} pulls={data.pulls} templates={data.ticketTemplates} workflow={data.ticketWorkflow} />

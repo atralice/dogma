@@ -177,7 +177,7 @@ export interface ChangeRef {
 }
 
 /** Changes on the default branch since `since`, newest first, each with the parts and modules it touched. */
-export async function changesSince(db: Db, repo: number, since: Date, subject?: string): Promise<ChangeRef[]> {
+export async function changesSince(db: Db, repo: number, since: Date): Promise<ChangeRef[]> {
   const pulls = await db.query<{ number: number; merged_at: Date; author: string | null; has_proof: boolean; has_summary: boolean; subjects: string[] | null; approvers: string[] | null }>(
     `SELECT p.number, p.merged_at, p.author, p.has_proof, p.has_summary,
             array_remove(array_agg(s.subject ORDER BY s.subject), NULL) AS subjects,
@@ -198,5 +198,5 @@ export async function changesSince(db: Db, repo: number, since: Date, subject?: 
     ...pulls.rows.map((p) => ({ kind: 'pr' as const, ref: String(p.number), at: new Date(p.merged_at).toISOString(), author: p.author, proof: p.has_proof, summary: p.has_summary, subjects: p.subjects ?? [], approvers: p.approvers ?? [] })),
     ...commits.rows.map((c) => ({ kind: 'commit' as const, ref: c.sha, at: new Date(c.at).toISOString(), author: c.author, proof: false, summary: false, subjects: c.subjects ?? [] })),
   ];
-  return all.filter((c) => !subject || c.subjects.includes(subject)).sort((a, b) => b.at.localeCompare(a.at));
+  return all.sort((a, b) => b.at.localeCompare(a.at));
 }
