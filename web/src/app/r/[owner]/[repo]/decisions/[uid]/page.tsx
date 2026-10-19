@@ -2,7 +2,7 @@ import { loadRepoView } from '@/lib/repo-view';
 import { mapStatus } from '@/lib/map-status';
 import { buildDecisionsView } from '@/lib/glance';
 import { branchSha, loadMapAt } from '@/lib/map-service';
-import { isBranchName } from '@/lib/branch-name';
+import { decisionOnBranch } from '@/lib/decision-branch';
 import { followUpStates } from '@/lib/follow-ups';
 import type { AppMap } from '@appmap/core';
 import { RepoHeader } from '../../RepoHeader';
@@ -25,23 +25,20 @@ export default async function DecisionPage({ params, searchParams }: { params: P
     const urls = m.decisions.flatMap((d) => (d.data.follow_up ? [d.data.follow_up] : []));
     return findDecision(buildDecisionsView(m, urls.length ? await followUpStates(urls, owner, repo, token) : {}).all, uid);
   };
-  // The name goes into a GitHub API path: only a name that git allows. A failed read is "not found", not an error.
-  const other = asked && asked !== current && isBranchName(asked) ? asked : undefined;
-  let found = other
-    ? await branchSha(owner, repo, other, token)
-        .then((sha) => (sha ? loadMapAt(owner, repo, token, other, sha).then((b) => view(b.map)) : undefined))
-        .catch(() => undefined)
-    : undefined;
-  let from: string | undefined;
-  if (!found) {
-    found = await view(map);
-    from = other && found ? current : undefined;
-  }
+  const where = await decisionOnBranch(
+    asked,
+    current,
+    async (branch) => {
+      const sha = await branchSha(owner, repo, branch, token);
+      return sha ? view((await loadMapAt(owner, repo, token, branch, sha)).map) : undefined;
+    },
+    () => view(map),
+  );
 
   return (
     <div>
       <RepoHeader owner={owner} repo={repo} config={map.config} />
-      <DecisionPageView owner={owner} repo={repo} uid={uid} found={found} shown={other ?? current} from={from} also={other ? current : undefined} />
+      <DecisionPageView owner={owner} repo={repo} uid={uid} {...where} />
     </div>
   );
 }
