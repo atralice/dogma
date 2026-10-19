@@ -68,7 +68,7 @@ function NeedsYou({ owner, repo, view, answer, plain }: { owner: string; repo: s
               )}
               {g.decisions.map((d) => (
                 <div key={d.uid}>
-                  <DecisionItem d={d} mine defaultOpen branch={g.branch} since={d.since} />
+                  <DecisionItem d={d} mine defaultOpen branch={g.branch} waiting={age(d.since)} />
                   {answer && <div style={{ paddingLeft: '52px' }}><BranchAnswerForm owner={owner} repo={repo} pr={g.pr} d={d} answer={answer} /></div>}
                 </div>
               ))}
@@ -80,7 +80,7 @@ function NeedsYou({ owner, repo, view, answer, plain }: { owner: string; repo: s
                 Decide · <Link href={`/r/${owner}/${repo}/decisions`} style={link}>Decisions page</Link>
               </Text>
               {/* A question with no proposal has no day: it shows no age. */}
-              {view.main.map((d) => <DecisionItem key={d.uid} d={d} mine defaultOpen since={d.proposed?.at} />)}
+              {view.main.map((d) => <DecisionItem key={d.uid} d={d} mine defaultOpen waiting={d.proposed?.at && age(d.proposed.at)} />)}
             </section>
           )}
         </div>
