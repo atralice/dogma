@@ -5,7 +5,7 @@ import { tmpdir } from 'os';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import { execFileSync, spawnSync } from 'child_process';
-import { agentsBlock, coverageFor, featureScopes, reduceMapDecisions, workflowLines, DEFAULT_PROMPTS, fillPrompt, compareDecisionIds, formatDecisions, parseDecisionId, gateLines, ASK_STEPS, IMPORTANT_TICKET_TEXT, PROPOSAL_STEPS, decisionLine as formatDecisionLine, formatCheck, upsertAgentsBlock, AGENTS_END, AGENTS_START, PROOF_END, PROOF_START, SUMMARY_START, SUMMARY_END, USAGE_START, USAGE_END } from '@appmap/core';
+import { agentsBlock, coverageFor, featureScopes, reduceMapDecisions, DEFAULT_PROMPTS, fillPrompt, compareDecisionIds, formatDecisions, parseDecisionId, gateLines, ASK_STEPS, IMPORTANT_TICKET_TEXT, PROPOSAL_STEPS, decisionLine as formatDecisionLine, formatCheck, upsertAgentsBlock, AGENTS_END, AGENTS_START, PROOF_END, PROOF_START, SUMMARY_START, SUMMARY_END, USAGE_START, USAGE_END } from '@appmap/core';
 import { validate, check, proof, writeAgentsBlock, hookDecision, decisions, load } from '../cli-adapter.js';
 import { VERSION } from '../version.js';
 
@@ -796,31 +796,10 @@ test('ASK - the hook, map check and the agents block give the same steps: record
   assert.ok(checkText.startsWith('ASK. The stakeholder decides at least one of these areas. Do not stop.'));
 });
 
-test('prompts - fillPrompt fills only own keys; the defaults have no grooming (D-183-5)', () => {
+test('prompts - fillPrompt fills only own keys; the defaults have no workflow and no grooming (D-183-5, D-183-9)', () => {
   assert.equal(fillPrompt('{{constructor}} {{repo}}', { repo: 'o/r' }), '{{constructor}} o/r');
   assert.deepEqual(Object.keys(DEFAULT_PROMPTS), ['ticket', 'tickets', 'involved', 'after-review']);
-});
-
-test('workflow - .map/workflow.yaml names a model per step; the prompt lists them (#107)', async () => {
-  const wf = 'steps:\n  - { id: plan, model: claude-opus-5-5 }\n  - { id: build, model: claude-sonnet-5-5 }\n  - { id: review }\n  - { id: after, run: [cleanup, vercel-best-practices], model: claude-haiku-5-5 }\n';
-  const ok = await validate(variant({ '.map/workflow.yaml': wf }));
-  assert.ok(!ok.errors.some(e => e.startsWith('workflow.yaml')), ok.errors.join('\n'));
-  const bad = await validate(variant({ '.map/workflow.yaml': 'steps:\n  - { id: Plan }\n  - { id: build, model: "a b" }\n  - { id: build }\n  - { id: x, run: [1], extra: 2 }\nother: 1\n' }));
-  for (const e of ['workflow.yaml [steps[0].id]: expected a short id', 'workflow.yaml [steps[1].model]: expected a model id', 'workflow.yaml [steps[2].id]: duplicate step "build"', 'workflow.yaml [steps[3].run]: expected a list']) assert.ok(has(bad.errors, e), e);
-  assert.ok(has(bad.warnings, 'workflow.yaml [steps[3].extra]: unknown field') && has(bad.warnings, 'workflow.yaml [other]: unknown field'));
-  assert.ok(has((await validate(variant({ '.map/workflow.yaml': 'steps: []\n' }))).errors, 'workflow.yaml [steps]: missing'));
-
-  const { map } = await load(variant({ '.map/workflow.yaml': wf }));
-  const lines = workflowLines(map.workflow);
-  assert.ok(lines.startsWith('Workflow (.map/workflow.yaml). Do these steps in order. Run a step'));
-  assert.ok(!lines.includes('map step'), 'no usage by step (D-175-3)');
-  assert.ok(lines.includes('- plan: model claude-opus-5-5\n- build: model claude-sonnet-5-5\n- review\n- after: run cleanup, vercel-best-practices, model claude-haiku-5-5'));
-  assert.equal(workflowLines(undefined), '');
-  // A broken file gives no steps, never an error; a Vertex model id is a model id.
-  assert.equal(workflowLines({ steps: { plan: 1 } } as any), '');
-  assert.ok(workflowLines({ steps: [{ id: 'after', run: 'cleanup' as any }] }).endsWith('\n- after'));
-  assert.ok(!(await validate(variant({ '.map/workflow.yaml': 'steps:\n  - { id: plan, model: claude-opus-4-1@20250805 }\n' }))).errors.some(e => e.startsWith('workflow.yaml')));
-
+  for (const text of Object.values(DEFAULT_PROMPTS)) assert.ok(!text.includes('{{workflow}}'));
 });
 
 test('agents - the block is appended once, replaced in place, and text around it is kept', async () => {

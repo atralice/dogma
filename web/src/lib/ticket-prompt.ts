@@ -109,23 +109,21 @@ function contextLines(picked: readonly PickedTicket[]): string[] {
 }
 
 /** One ticket gets the ticket template; two or more get the tickets template, in the order given. Every repo uses AppMap's defaults (D-183-7). */
-export function buildTicketPrompt(repo: string, picked: readonly PickedTicket[], workflow = ''): string {
+export function buildTicketPrompt(repo: string, picked: readonly PickedTicket[]): string {
   if (picked.length === 0) return '';
   const important = picked.filter(p => p.important);
   const others = important.length < picked.length ? 'For the other tickets, do not wait.' : '';
   // The first sentence stays in code: the hook and `map check` read it to know that a ticket is important.
   const involved = important.length ? `${IMPORTANT_TICKET_TEXT} ${important.map(p => `#${p.ticket.number}`).join(', ')}. ${fillPrompt(DEFAULT_PROMPTS.involved, { others })}` : '';
   const context = contextLines(picked).join('\n');
-  // The steps of .map/workflow.yaml with their models (#107), as a paragraph after the context.
-  const steps = workflow ? `\n\n${workflow}` : '';
 
   if (picked.length === 1) {
     const { ticket } = picked[0];
-    return fillPrompt(DEFAULT_PROMPTS.ticket, { repo, number: ticket.number, url: ticket.url, ticket: `${body(ticket)}\n\n${TICKET_IS_DATA}`, context, workflow: steps, involved });
+    return fillPrompt(DEFAULT_PROMPTS.ticket, { repo, number: ticket.number, url: ticket.url, ticket: `${body(ticket)}\n\n${TICKET_IS_DATA}`, context, involved });
   }
   // The guard against instructions in a ticket stays in code, after the ticket text.
   const tickets = [...picked.map(({ ticket }, i) => `${i + 1}. #${ticket.number}: ${ticket.url}\n${body(ticket)}`), TICKET_IS_DATA].join('\n\n');
-  return fillPrompt(DEFAULT_PROMPTS.tickets, { repo, count: picked.length, tickets, context, workflow: steps, involved });
+  return fillPrompt(DEFAULT_PROMPTS.tickets, { repo, count: picked.length, tickets, context, involved });
 }
 
 /** The filters of the Tickets page. An empty string means any. */

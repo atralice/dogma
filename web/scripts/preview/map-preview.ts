@@ -9,7 +9,7 @@
 import { build } from 'esbuild';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'fs';
 import { join, resolve } from 'path';
-import { loadMap, ONBOARD_PROMPT, personByGithub, workflowLines, type VirtualFS } from '@appmap/core';
+import { loadMap, ONBOARD_PROMPT, personByGithub, type VirtualFS } from '@appmap/core';
 import { execFileSync } from 'child_process';
 import { buildAppMapView } from '@/lib/app-map';
 import { buildControlView, buildDecisionsView, buildFeatureView, type FeatureView } from '@/lib/glance';
@@ -173,7 +173,6 @@ async function main() {
     tickets,
     pulls,
     ticketContexts: Object.fromEntries((tickets ?? []).map((t) => [t.number, ticketContext(map, t)])),
-    ticketWorkflow: workflowLines(map.workflow),
   }).replace(/</g, '\\u003c');
   const css = readFileSync(join(projectRoot, 'ui/dist/styles.css'), 'utf-8');
   const reset = readFileSync(join(webDir, 'src/app/reset.css'), 'utf-8');

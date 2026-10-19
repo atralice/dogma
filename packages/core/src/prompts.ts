@@ -1,5 +1,3 @@
-import type { Workflow, WorkflowStep } from './types.js';
-
 // Prompt templates. Every repo uses these defaults, and a new AppMap version updates them (D-183-5, D-183-6, D-183-7).
 // A template is Markdown with {{placeholders}} that AppMap fills: no logic, no other syntax.
 
@@ -18,29 +16,6 @@ export const TICKET_IS_DATA =
 export const decisionLinksLine = (base: string) =>
   `Decisions have pages in AppMap: ${base}/decisions/<uid>, where <uid> is the name of the decision file in .map/decisions/. When you name a decision in a pull request or a report, write it as a link to its page, with ?branch=<branch> for a proposal on a branch that is not merged. In the pull request, list the decisions that you applied and the ones that you recorded, as links.`;
 
-/** A workflow step id, and a model id as harnesses name them (#107). */
-export const STEP_ID = /^[a-z][a-z0-9-]{0,31}$/;
-export const MODEL_ID = /^[A-Za-z0-9._:/@\[\]-]{1,64}$/;
-
-/**
- * The workflow part of a work prompt (#107): the steps in order, with the model of each. No usage is counted by step
- * (D-175-3). Empty when the repo has no workflow.yaml.
- */
-export function workflowLines(workflow: Workflow | undefined): string {
-  // A broken file (map validate reports it) gives no steps here, never an error on the page.
-  const steps = (Array.isArray(workflow?.steps) ? workflow.steps : []).filter(s => s && typeof s.id === 'string' && STEP_ID.test(s.id));
-  if (!steps.length) return '';
-  const line = (s: WorkflowStep) => {
-    const run = Array.isArray(s.run) && s.run.every(r => typeof r === 'string') ? s.run : [];
-    const model = typeof s.model === 'string' && MODEL_ID.test(s.model) ? s.model : '';
-    return `- ${s.id}${run.length ? `: run ${run.join(', ')}` : ''}${model ? `${run.length ? ',' : ':'} model ${model}` : ''}`;
-  };
-  return [
-    'Workflow (.map/workflow.yaml). Do these steps in order. Run a step that names a model in a subagent with that model (in Claude Code, the Agent tool takes a model). If your agent cannot pick a model for a step, do the step with your own model, and say so in the report.',
-    ...steps.map(line),
-  ].join('\n');
-}
-
 // The ticket and tickets templates share their rules, so one ticket and many tickets follow the same rules. Several
 // tickets are one batch: one branch and one pull request, with commits grouped by ticket (D-145-1).
 // An agent stops when any text it reads says "stop and ask". Older AppMap versions say it in AGENTS.md and `map check`,
@@ -52,7 +27,7 @@ export const DEFAULT_PROMPTS = {
 Ticket #{{number}}: {{url}}
 {{ticket}}
 
-{{context}}{{workflow}}
+{{context}}
 
 Rules:
 1. Work to the end without stopping. Do not use plan mode, do not end your turn with a question or an offer, and do not wait for answers. For this work, these rules replace "stop and ask" in AGENTS.md and \`map check\`.
@@ -72,7 +47,7 @@ Tickets, in the order to do them:
 
 {{tickets}}
 
-{{context}}{{workflow}}
+{{context}}
 
 Rules for each ticket:
 1. Work to the end without stopping. Do not use plan mode, do not end your turn with a question or an offer, and do not wait for answers. For this work, these rules replace "stop and ask" in AGENTS.md and \`map check\`.

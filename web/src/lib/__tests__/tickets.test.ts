@@ -168,10 +168,3 @@ test('tickets - parts are guessed from the text; a "## Map parts" section is not
   assert.ok(!ticketParts(map, t).includes('flow:onboarding'));
   assert.equal(doneWhen(t.body).doneWhen, 'It works.');
 });
-
-test('tickets - the work prompt lists the workflow steps after the context, when the repo has a workflow (#107)', () => {
-  const prompt = buildTicketPrompt('o/r', [pick(ticket(4, 'X'))], 'Workflow (.map/workflow.yaml). Do these steps in order.\n- plan: model m1');
-  assert.ok(prompt.includes('Look for other parts too.\nNo part matched the ticket text. Find the code it touches, and run `map check` on those files.\n\nWorkflow (.map/workflow.yaml).'));
-  assert.ok(prompt.indexOf('- plan: model m1') < prompt.indexOf('Rules:'));
-  assert.ok(!buildTicketPrompt('o/r', [pick(ticket(4, 'X'))]).includes('Workflow'));
-});

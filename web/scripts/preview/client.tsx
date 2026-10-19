@@ -44,7 +44,6 @@ type Data = {
   dashboard: DashboardView;
   tickets: Ticket[] | null | 'failed';
   ticketContexts: Record<number, TicketContext>;
-  ticketWorkflow?: string;
   pulls: Record<number, TicketPull> | null;
 };
 const data = (window as unknown as { __APPMAP_PREVIEW__: Data }).__APPMAP_PREVIEW__;
@@ -66,7 +65,7 @@ const body =
   feature ? <FeatureView {...props} feature={feature} appName={data.config.name} />
   : page.startsWith('/decisions/') ? <DecisionPageView {...props} uid={page.slice('/decisions/'.length)} found={findDecision(data.decisions.all, page.slice('/decisions/'.length))} shown="main" />
   : page === '/decisions' ? <DecisionsView {...props} decisions={data.decisions} actor={data.actor} today={today} inbox={data.inbox ?? undefined} answerOnBranch={answerOnBranch} />
-  : page === '/tickets' ? <TicketsView {...props} tickets={data.tickets} contexts={data.ticketContexts} pulls={data.pulls} workflow={data.ticketWorkflow} />
+  : page === '/tickets' ? <TicketsView {...props} tickets={data.tickets} contexts={data.ticketContexts} pulls={data.pulls} />
   // ?as=stakeholder shows the page as the stakeholder sees it: her take back, hand off and Send buttons.
   : page === '/control' ? <ControlView {...props} control={data.control} send={query.get('as') === 'stakeholder' ? sendControl : undefined} pending={null} />
   // The home (and the old /map address): what needs you, then the map.

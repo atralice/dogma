@@ -258,27 +258,6 @@ always_ask:                   # the stakeholder's own items
 - Three always-ask items are built in and can't be removed or redefined: `contradicts-decision`, `money`, `user-data`.
 - `map check <file>...` applies module marks to files in the module, and feature and surface marks to files under their `entry`. It answers `GO` (exit 0), `ASK` (exit 2) or `REFUSE` (exit 3), and names the modules, features, surfaces and flows of each file. `map hook` gives the same answer to Claude Code: on REFUSE it blocks the edit (`deny`); on ASK it lets the edit go on and tells the agent to record its calls as proposals (`additionalContext`, and a `systemMessage` for the developer).
 
-## workflow.yaml
-
-The steps of the agent workflow, in order, with the model that runs each one (D-107-1, #107). Optional: with no file, prompts name no steps and no models. AppMap names no models of its own: the project picks them.
-
-```yaml
-steps:
-  - { id: plan, model: <model id> }
-  - { id: build, model: <model id> }
-  - { id: review }
-  - { id: after, run: [cleanup, vercel-best-practices], model: <model id> }
-```
-
-| Field | Required | Notes |
-|---|---|---|
-| `steps` | yes | The steps, in order. |
-| `steps[].id` | yes | A short id in lower case. Unique. |
-| `steps[].model` | no | The model id as the harness names it. None: the agent keeps its model. |
-| `steps[].run` | no | After-steps: the passes that the agent runs in the step. |
-
-The ticket prompts list the steps after the context (`{{workflow}}`). AppMap counts no usage by step (D-175-3).
-
 ## Checks
 
 `map validate` reports errors (exit 1) and warnings (exit 0):

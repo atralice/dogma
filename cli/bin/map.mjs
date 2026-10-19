@@ -1828,8 +1828,6 @@ var SOURCE_KINDS = ["data", "service"];
 var QUESTION_TYPES = ["noul", "choice", "score"];
 var REVERSE_COSTS = ["easy", "some-work", "hard"];
 var DECIDERS = ["stakeholder", "developer", "off-limits"];
-var REQUIREMENT_KINDS = ["env", "database", "cli", "service"];
-var ENVIRONMENTS = ["local", "preview", "production"];
 
 // ../node_modules/js-yaml/dist/js-yaml.mjs
 function getDefaultExportFromCjs(x) {
@@ -4916,14 +4914,14 @@ async function loadMap(fs, basePath = "") {
   } catch (error) {
     errors.push({ file: "appmap.yaml", error: message(error), fatal: true });
   }
-  const empty = { surfaces: [], features: [], modules: [], flows: [], decisions: [], nodes: [], sources: [], zones: [], control: {}, requirements: [] };
+  const empty = { surfaces: [], features: [], modules: [], flows: [], decisions: [], nodes: [], sources: [], zones: [], control: {} };
   if (!config || typeof config !== "object") {
     if (config !== null)
       errors.push({ file: "appmap.yaml", error: "expected a mapping", fatal: true });
     return { config: { schema_version: 0, name: "" }, ...empty, raw, errors };
   }
   const v4 = config.schema_version === PREVIOUS_SCHEMA_VERSION;
-  const [surfaces, features, modules, flows, decisions2, nodes, sources, zones, control, requirements, prompts2, workflow] = await Promise.all([
+  const [surfaces, features, modules, flows, decisions2, nodes, sources, zones, control] = await Promise.all([
     loadYamlDir(fs, at("surfaces"), "surfaces"),
     loadYamlDir(fs, at("features"), "features"),
     v4 ? loadYamlDir(fs, at("zones"), "zones") : loadYamlDir(fs, at("modules"), "modules"),
@@ -4934,24 +4932,15 @@ async function loadMap(fs, basePath = "") {
     loadYamlDir(fs, at("nodes"), "nodes"),
     loadYamlDir(fs, at("sources"), "sources"),
     v4 ? { items: [], errors: [] } : loadYamlDir(fs, at("zones"), "zones"),
-    loadObjectFile(fs, at("control.yaml"), "control.yaml"),
-    loadObjectFile(fs, at("requirements.yaml"), "requirements.yaml"),
-    loadPrompts(fs, at("prompts")),
-    loadObjectFile(fs, at("workflow.yaml"), "workflow.yaml")
+    loadObjectFile(fs, at("control.yaml"), "control.yaml")
   ]);
-  errors.push(...prompts2.errors);
   for (const r of [surfaces, features, modules, flows, decisions2, nodes, sources, zones]) {
     errors.push(...r.errors);
     raw.push(...r.items);
   }
-  if (requirements.value.requirements !== void 0 && !Array.isArray(requirements.value.requirements)) {
-    errors.push({ file: "requirements.yaml", error: "requirements must be a list of items", fatal: false });
-  }
-  for (const r of [control, requirements, workflow]) {
-    errors.push(...r.errors);
-    if (r.file)
-      raw.push(r.file);
-  }
+  errors.push(...control.errors);
+  if (control.file)
+    raw.push(control.file);
   if (v4)
     readV4(features.items, control.value, decisions2.items);
   return {
@@ -4965,18 +4954,9 @@ async function loadMap(fs, basePath = "") {
     sources: sources.items,
     zones: zones.items,
     control: control.value,
-    requirements: Array.isArray(requirements.value.requirements) ? requirements.value.requirements : [],
-    prompts: prompts2.value,
-    ...workflow.file && { workflow: workflow.value },
     raw,
     errors
   };
-}
-async function loadPrompts(fs, dir) {
-  const files = (await fs.readDir(dir)).filter((f) => f.endsWith(".md")).sort();
-  const errors = [];
-  const texts = await Promise.all(files.map((f) => fs.readFile(`${dir}/${f}`).catch((error) => (errors.push({ file: `prompts/${f}`, error: message(error), fatal: false }), null))));
-  return { value: Object.fromEntries(files.flatMap((f, i) => texts[i] === null ? [] : [[f.slice(0, -3), texts[i]]])), errors };
 }
 async function loadYamlDir(fs, dir, subdir, key = "id") {
   const files = (await fs.readDir(dir)).filter((f) => /\.ya?ml$/.test(f)).sort();
@@ -5114,7 +5094,6 @@ function findCredentials(data, path = "") {
   }
   return [];
 }
-var ENV_NAME = /^[A-Z][A-Z0-9_]*$/;
 
 // ../packages/core/dist/ste.js
 var STE_MAX_WORDS = 25;
@@ -5236,103 +5215,6 @@ function subjectTitle(map2, subject) {
 
 // ../packages/core/dist/prompts.js
 var IMPORTANT_TICKET_TEXT = "The developer wants to be involved in";
-var STEP_ID = /^[a-z][a-z0-9-]{0,31}$/;
-var MODEL_ID = /^[A-Za-z0-9._:/@\[\]-]{1,64}$/;
-var PROMPTS = {
-  ticket: { required: ["ticket", "involved"], optional: ["repo", "number", "url", "context", "workflow"] },
-  tickets: { required: ["tickets", "involved"], optional: ["repo", "count", "context", "workflow"] },
-  involved: { required: [], optional: ["others"] },
-  "after-review": { required: ["answers"], optional: ["repo", "pr", "branch"] },
-  grooming: { required: ["ticket"], optional: ["repo", "number", "url", "context"] }
-};
-var DEFAULT_PROMPTS = {
-  ticket: `Complete ticket #{{number}} in {{repo}}. Do not stop until the "Done when" of the ticket is true and CI is green.
-
-Ticket #{{number}}: {{url}}
-{{ticket}}
-
-{{context}}{{workflow}}
-
-Rules:
-1. Work to the end without stopping. Do not use plan mode, do not end your turn with a question or an offer, and do not wait for answers. For this work, these rules replace "stop and ask" in AGENTS.md and \`map check\`.
-2. Before you change files, run \`map check <file>...\`. It shows who decides the files. REFUSE: do not change the file. ASK (a critical part): do not stop. Make the change, and record each call that you make there as a proposal (rule 4). The person who decides answers each proposal before the merge.
-3. Do not contradict an answered decision. If the ticket needs that, do not do that part. Record a new question with \`supersedes: <old uid>\` (rule 4). \`map validate\` then fails on purpose until the person who decides answers it (D-177-3). Open the pull request anyway.
-4. When you must make a call that a person owns, make your best call, continue, and record it: add a file in .map/decisions/ with the question, the options (also the ones you did not choose), and no answer. Set \`proposed\` to your call, with \`by\` your agent id from people in .map/appmap.yaml and \`why\`. Add a decision card in \`options\`: for each option, gain, cost, when to pick it, an example in this app, and the cost to reverse (easy, some-work or hard, with why). Name it D-<ticket>-<n> for the ticket that raised it (D-43-1, D-43-2 for #43), and set \`raised_in\` to the ticket URL, so that two branches never make the same id. A person owns the call when it contradicts a decision, touches money, deletes user data or shows it to new people, is in a critical part, or is on the always-ask list (\`map check\`). Do not record implementation details, calls the ticket already makes, or follow-up work: write those in the pull request.
-5. Work on a new branch from the default branch. Open one pull request that says "Closes #{{number}}".
-6. Done means: the "Done when" of the ticket is true, new behavior has a test, all tests pass, CI is green, the app runs, and the map shows each feature that you added, changed or deprecated (\`map validate\` passes). Exception: a question from rule 3 makes \`map validate\` and CI fail on purpose. Then all other checks pass, and the pull request waits for the person who decides. Do not remove the question to make CI pass.
-7. In the pull request description, write what changed, how to test it, the template from \`map proof <part>...\` filled in: the plain summary for a person who does not read code, the proof bundle (attach screenshots with \`gh pr create --attach\`), and the usage summary (each session with start and end times, tokens, agent time and step-ins; unknown when your tool does not give it). Then the decisions that you recorded, with the critical ones first. If proof is missing, say so and say why.
-8. At the end, write one short report: the pull request, what is not done and why, and the recorded decisions, critical first. Do not merge. The developer answers each decision and merges.
-
-{{involved}}
-`,
-  tickets: `Complete these {{count}} tickets in {{repo}} on one branch, with one pull request. Do not stop until each ticket is done and CI is green on the pull request.
-
-Tickets, in the order to do them:
-
-{{tickets}}
-
-{{context}}{{workflow}}
-
-Rules for each ticket:
-1. Work to the end without stopping. Do not use plan mode, do not end your turn with a question or an offer, and do not wait for answers. For this work, these rules replace "stop and ask" in AGENTS.md and \`map check\`.
-2. Before you change files, run \`map check <file>...\`. It shows who decides the files. REFUSE: do not change the file. ASK (a critical part): do not stop. Make the change, and record each call that you make there as a proposal (rule 4). The person who decides answers each proposal before the merge.
-3. Do not contradict an answered decision. If the ticket needs that, do not do that part. Record a new question with \`supersedes: <old uid>\` (rule 4). \`map validate\` then fails on purpose until the person who decides answers it (D-177-3). Open the pull request anyway.
-4. When you must make a call that a person owns, make your best call, continue, and record it: add a file in .map/decisions/ with the question, the options (also the ones you did not choose), and no answer. Set \`proposed\` to your call, with \`by\` your agent id from people in .map/appmap.yaml and \`why\`. Add a decision card in \`options\`: for each option, gain, cost, when to pick it, an example in this app, and the cost to reverse (easy, some-work or hard, with why). Name it D-<ticket>-<n> for the ticket that raised it (D-43-1, D-43-2 for #43), and set \`raised_in\` to the ticket URL, so that two branches never make the same id. A person owns the call when it contradicts a decision, touches money, deletes user data or shows it to new people, is in a critical part, or is on the always-ask list (\`map check\`). Do not record implementation details, calls the ticket already makes, or follow-up work: write those in the pull request.
-5. Work on one new branch from the default branch, with the tickets in the order given. Group the commits by ticket: each commit message starts with its ticket number, for example "#12: Add the export button". The app must work and all tests must pass after the commits of each ticket.
-6. Open one pull request for all the tickets. Its description has one section for each ticket, with what changed for it, and one "Closes #N" line for each ticket.
-7. Done means: the "Done when" of the ticket is true, new behavior has a test, all tests pass, CI is green, the app runs, and the map shows each feature that you added, changed or deprecated (\`map validate\` passes). Exception: a question from rule 3 makes \`map validate\` and CI fail on purpose. Then all other checks pass, and the pull request waits for the person who decides. Do not remove the question to make CI pass.
-8. In the pull request description, write what changed, how to test it, the template from \`map proof <part>...\` filled in: the plain summary for a person who does not read code, the proof bundle (attach screenshots with \`gh pr create --attach\`), and the usage summary (each session with start and end times, tokens, agent time and step-ins; unknown when your tool does not give it). Then the decisions that you recorded, with the critical ones first. If proof is missing, say so and say why.
-9. At the end, write one short report: the pull request, what is not done for each ticket and why, and the recorded decisions, critical first. Do not merge. The developer answers each decision and merges.
-
-{{involved}}
-`,
-  involved: `For these tickets, rules 1, 2 and 4 change:
-1. Before you write code, ask the developer one question with AskUserQuestion, not plan mode: your approach, the calls a person owns that you expect, and the critical files that you expect to change. After the answer, continue.
-2. On ASK, and before any other call that a person owns, stop and ask the developer with AskUserQuestion. Do not continue on your best call.
-3. Show progress early: after the first step that works, open a draft pull request with screenshots.
-{{others}}
-`,
-  "after-review": `Pull request #{{pr}} in {{repo}} (branch {{branch}}) has answers that people gave in AppMap. AppMap posted each one on the pull request as a review comment. Write them into the decision files on the branch, then make the code match.
-
-1. Check out the branch {{branch}} and pull it.
-2. For each answer, edit the decision file. Write the values exactly as given. Do not change an answer, and do not add a reason that the person did not give.
-{{answers}}
-3. Where an answer is not the suggested option, change the code to match the answer.
-4. Run \`map validate\` and \`map gate\`, and fix every error. The gate passes when each proposal has an answer.
-5. Commit and push. In the pull request description, list the answers that you recorded. Do not merge.
-`,
-  // Grooming (spec 5g): the agent proposes, the developer agrees, and the agent writes the result into the issue. The
-  // Tickets page reads the "## Map parts" section back (D-151-1).
-  grooming: `Groom ticket #{{number}} in {{repo}} before an agent builds it. Do not change code, and do not open a branch or a pull request.
-
-Ticket #{{number}}: {{url}}
-{{ticket}}
-
-{{context}}
-
-Steps:
-1. Read the ticket. Find the code that it can touch, run \`map check\` on those files for their control, and run \`map decisions\` for the decisions that apply.
-2. Propose to the developer, in this session:
-   - Goal: what done looks like, in one sentence.
-   - Map parts: the flows, features, surfaces and modules that the ticket touches, as \`flow:<id>\`, \`feature:<id>\`, \`surface:<id>\` or \`module:<id>\`.
-   - Importance: whether the ticket needs the \`important\` label, and why. It needs it when it touches a critical part, or when it can break something that users depend on.
-   - Warnings: when the ticket is too big, propose two or three smaller tickets, each with its own goal. When it touches a critical part, say that the agent will record proposals there.
-3. Change the proposal until the developer agrees.
-4. Write the result into the issue body with \`gh issue edit {{number}} --body-file <file>\`. Keep the text that is there, and add or replace two sections: "## Goal" with the goal, and "## Map parts" with one id on each line. AppMap reads the map parts from that section.
-5. If the ticket needs it, add the label: run \`gh label create important --force\` (it makes the label when the repo has none), then \`gh issue edit {{number}} --add-label important\`. Open new tickets for a split only when the developer asks.
-`
-};
-function promptProblems(name, text) {
-  const spec = PROMPTS[name];
-  if (!spec)
-    return [["name", `unknown template, expected one of: ${Object.keys(PROMPTS).join(", ")}`]];
-  const used = new Set([...text.matchAll(PLACEHOLDER)].map((m) => m[1]));
-  return [
-    ...spec.required.filter((p) => !used.has(p)).map((p) => [`{{${p}}}`, "missing: AppMap puts data the agent needs here"]),
-    ...[...used].filter((p) => !spec.required.includes(p) && !spec.optional.includes(p)).map((p) => [`{{${p}}}`, `unknown placeholder, expected one of: ${[...spec.required, ...spec.optional].join(", ")}`])
-  ];
-}
-var PLACEHOLDER = /\{\{([\w-]+)\}\}/g;
 
 // ../packages/core/dist/control.js
 var DEFAULT_ALWAYS_ASK = [
@@ -5534,7 +5416,7 @@ var FIELDS = {
   states: ["id", "title", "error", "picture", "arcs"],
   arcs: ["name", "to", "control", "weight", "kind", "inputs", "menu", "data"],
   door: ["address", "schedule", "main", "single_use", "action"],
-  sources: ["id", "kind", "title", "what", "owner", "requirement"],
+  sources: ["id", "kind", "title", "what", "owner"],
   zones: ["id", "title", "surface", "what"],
   flows: ["id", "title", "what", "reach", "steps", "tests", "owners", "deprecated"],
   decisions: ["uid", "id", "title", "question", "scope", "assignee", "answer", "proposed", "supersedes", "follow_up", "raised_in", "options", "refused"]
@@ -5801,8 +5683,6 @@ function validate(map2, options = {}) {
       err(file, "kind", `expected one of: ${SOURCE_KINDS.join(", ")}`);
     if (src.owner !== void 0 && src.owner !== "ours" && src.owner !== "third-party")
       err(file, "owner", "expected ours or third-party");
-    if (src.requirement !== void 0 && !(map2.requirements ?? []).some((r) => r?.id === src.requirement))
-      err(file, "requirement", `unknown requirement "${String(src.requirement)}"`);
     checkSte(file, "what", src.what);
   }
   const appNodes = map2.nodes ?? [];
@@ -6266,97 +6146,6 @@ function validate(map2, options = {}) {
       err("control.yaml", `${field}.at`, "missing or not a YYYY-MM-DD date");
     checkSte("control.yaml", `${field}.text`, a?.text);
   }
-  const reqIds = /* @__PURE__ */ new Set();
-  const REQ_FIELDS = ["id", "kind", "name", "description", "required", "get", "check", "owner", "environments", "secret", "engine", "version", "install"];
-  for (const [i, r] of (map2.requirements ?? []).entries()) {
-    const f = "requirements.yaml", field = `requirements[${i}]`;
-    if (!r || typeof r !== "object") {
-      err(f, field, "expected a requirement");
-      continue;
-    }
-    for (const key of Object.keys(r))
-      if (!REQ_FIELDS.includes(key))
-        warn(f, `${field}.${key}`, "unknown field");
-    if (!isText(r.id) || !/^[a-z0-9][a-z0-9-]*$/.test(r.id))
-      err(f, `${field}.id`, "id must be lowercase letters, digits and dashes");
-    else if (reqIds.has(r.id))
-      err(f, `${field}.id`, `duplicate id "${r.id}"`);
-    else
-      reqIds.add(r.id);
-    if (!REQUIREMENT_KINDS.includes(r.kind))
-      err(f, `${field}.kind`, `expected one of: ${REQUIREMENT_KINDS.join(", ")}`);
-    for (const key of ["name", "description", "get"])
-      if (!isText(r[key]))
-        err(f, `${field}.${key}`, "missing required field");
-    if (typeof r.required !== "boolean")
-      err(f, `${field}.required`, "expected true (required) or false (optional)");
-    if (r.kind === "env") {
-      if (isText(r.name) && !ENV_NAME.test(r.name))
-        err(f, `${field}.name`, `"${r.name}" is not a variable name (names only, never values)`);
-      if (typeof r.secret !== "boolean")
-        err(f, `${field}.secret`, "say if the value is a secret: true or false");
-      if (!Array.isArray(r.environments) || r.environments.length === 0)
-        err(f, `${field}.environments`, `list where it is used: ${ENVIRONMENTS.join(", ")}`);
-      else
-        for (const e of r.environments)
-          if (!ENVIRONMENTS.includes(e))
-            err(f, `${field}.environments`, `"${String(e)}" is not one of: ${ENVIRONMENTS.join(", ")}`);
-    } else if (r.secret !== void 0 || r.environments !== void 0)
-      warn(f, field, "secret and environments are for env variables");
-    if (r.kind === "cli") {
-      if (!isText(r.install))
-        err(f, `${field}.install`, "missing: the install command");
-      if (!isText(r.check))
-        err(f, `${field}.check`, "missing: the command that checks it, e.g. `node --version`");
-    }
-    if (r.kind === "database" && !isText(r.engine))
-      err(f, `${field}.engine`, "missing: the engine, e.g. Postgres");
-    checkPerson(f, `${field}.owner`, r.owner, false);
-    if (r.secret) {
-      for (const key of ["description", "get"]) {
-        if (typeof r[key] === "string" && /\b(starts|begins|ends) with\b|\bprefix(ed)?\b|\blooks like\b/i.test(r[key]))
-          err(f, `${field}.${key}`, "describes the value of a secret. Record names and where to get them only, never values or parts of them");
-      }
-    }
-    checkSte(f, `${field}.description`, r.description);
-  }
-  for (const [name, text] of Object.entries(map2.prompts ?? {})) {
-    const file = `prompts/${name}.md`;
-    for (const [field, msg] of promptProblems(name, text))
-      err(file, field, msg);
-    for (const c of findCredentials(text))
-      err(file, "text", `looks like ${c.kind}. Record environment variable names only, never values`);
-  }
-  if (map2.workflow) {
-    const file = "workflow.yaml";
-    const steps = map2.workflow.steps;
-    for (const key of Object.keys(map2.workflow))
-      if (key !== "steps")
-        warn(file, key, "unknown field");
-    if (!Array.isArray(steps) || steps.length === 0)
-      err(file, "steps", "missing: list the steps, in order, such as plan, build and review");
-    else {
-      const seen = /* @__PURE__ */ new Set();
-      steps.forEach((s, i) => {
-        const field = `steps[${i}]`;
-        if (!s || typeof s !== "object")
-          return err(file, field, "expected { id, model?, run? }");
-        if (typeof s.id !== "string" || !STEP_ID.test(s.id))
-          err(file, `${field}.id`, "expected a short id in lower case, such as plan");
-        else if (seen.has(s.id))
-          err(file, `${field}.id`, `duplicate step "${s.id}"`);
-        else
-          seen.add(s.id);
-        if (s.model !== void 0 && (typeof s.model !== "string" || !MODEL_ID.test(s.model)))
-          err(file, `${field}.model`, "expected a model id, as the harness names it");
-        if (s.run !== void 0 && (!Array.isArray(s.run) || s.run.some((r) => typeof r !== "string" || !r.trim())))
-          err(file, `${field}.run`, "expected a list of the passes to run");
-        for (const key of Object.keys(s))
-          if (!["id", "model", "run"].includes(key))
-            warn(file, `${field}.${key}`, "unknown field");
-      });
-    }
-  }
   for (const { file, data } of map2.raw) {
     for (const c of findCredentials(data)) {
       err(file, c.path || "value", `looks like ${c.kind}. Record environment variable names only, never values`);
@@ -6548,8 +6337,6 @@ function proofTemplate(map2, targets, commit) {
     // A human sees what the agent tested, by part (#49): the step screenshots of the e2e tests of the changed parts.
     ...e2e.length ? [`**E2E steps:** <the step screenshots of ${e2e.join(", ")}, attached below; or why there are none>`] : [],
     contradictionLine(map2),
-    // A change nobody asked for (#141): the modules of the change that its ticket does not name. A warning, not a block.
-    '**Not in the ticket:** <the modules that `map check` names for the changed files and that the Map parts of the ticket do not name, or "none", or "the ticket names no parts">',
     '**Not verified:** <anything you could not check, or "nothing">',
     "",
     `Proof for commit ${commit ?? "<sha>"}. Approve with \`gh pr review --approve --body "Approved from proof at <sha>"\`.`,
@@ -6626,7 +6413,7 @@ function approvalLines(base, head, files) {
 
 // src/cli-adapter.ts
 import { execFileSync } from "child_process";
-import { existsSync as existsSync2, mkdirSync, readdirSync as readdirSync2, readFileSync as readFileSync2, writeFileSync } from "fs";
+import { existsSync as existsSync2, readdirSync as readdirSync2, readFileSync as readFileSync2, writeFileSync } from "fs";
 import { dirname, join, relative, resolve, sep } from "path";
 
 // src/fs-adapter.ts
@@ -6753,17 +6540,6 @@ async function writeAgentsBlock(cwd, file, cli = DEFAULT_CLI) {
   writeFileSync(path, upsertAgentsBlock(content, agentsBlock(cli)));
   return path;
 }
-async function prompts(cwd, write) {
-  const { map: map2, root } = await load2(cwd);
-  const dir = join(root, ".map", "prompts");
-  return Object.entries(DEFAULT_PROMPTS).map(([name, text]) => {
-    const own = map2.prompts?.[name] !== void 0;
-    if (!write || own) return { name, own, written: false };
-    mkdirSync(dir, { recursive: true });
-    writeFileSync(join(dir, `${name}.md`), text);
-    return { name, own: true, written: true };
-  });
-}
 async function decisions(cwd, id) {
   const { map: map2 } = await load2(cwd);
   const log = reduceMapDecisions(map2);
@@ -6834,8 +6610,6 @@ Usage:
                                      A proof bundle template for a change to these parts (none: a map-only change)
   map agents [--write] [--file <path>] [--cli <command>]
                                      The AppMap block for AGENTS.md or CLAUDE.md
-  map prompts [--write]              The prompt templates: the repo's own (.map/prompts/<name>.md) or
-                                     AppMap's default. --write copies the missing defaults into the repo
   map hook                           Claude Code PreToolUse hook: reads the hook JSON on stdin,
                                      tells the agent to record proposals (ASK) or blocks the edit
                                      (REFUSE); warns when the map does not load
@@ -6926,10 +6700,6 @@ async function main() {
       const cli = takeOption(rest, "--cli") ?? DEFAULT_CLI;
       if (takeFlag(rest, "--write")) console.log(`\u2713 AppMap block written to ${await writeAgentsBlock(cwd, file, cli)}`);
       else console.log(agentsBlock(cli));
-    } else if (command === "prompts") {
-      for (const p of await prompts(cwd, takeFlag(rest, "--write"))) {
-        console.log(`${p.name}: ${p.written ? "written to .map/prompts/" : p.own ? "the repo's own file" : "AppMap's default"}`);
-      }
     } else if (command === "hook") {
       let stdin = "";
       for await (const chunk of process.stdin) stdin += chunk;

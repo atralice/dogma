@@ -408,25 +408,9 @@ export interface AppMap {
   /** Areas of the app map (D-40). */
   zones?: LoadedFile<Zone>[];
   control: Control;
-  /** The steps of the agent workflow, with a model for each (D-107-1). None when there is no workflow.yaml. */
-  workflow?: Workflow;
   /** Raw parsed content of every file, for checks that scan all values (credentials). */
   raw: LoadedFile<unknown>[];
   errors: LoadError[];
-}
-
-/** One step of the agent workflow: plan, build, review, or after-steps (#107). */
-export interface WorkflowStep {
-  id: string;
-  /** The model that runs the step, as the harness names it. None: the agent keeps its model. */
-  model?: string;
-  /** After-steps: the names of the passes the agent runs, such as a cleanup pass. */
-  run?: string[];
-}
-
-/** `.map/workflow.yaml` (D-107-1). */
-export interface Workflow {
-  steps?: WorkflowStep[];
 }
 
 export interface VirtualFS {

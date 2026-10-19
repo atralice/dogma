@@ -13,8 +13,7 @@ import type {
   LoadedFile,
   LoadError,
   AppMap,
-  VirtualFS,
-  Workflow
+  VirtualFS
 } from './types.js';
 import { PREVIOUS_SCHEMA_VERSION } from './types.js';
 
@@ -49,7 +48,7 @@ export async function loadMap(fs: VirtualFS, basePath: string = ''): Promise<App
   // A v4 map keeps its areas of the code in zones/. In v5 they are modules, and zones/ holds the areas of the app map (D-40).
   const v4 = config.schema_version === PREVIOUS_SCHEMA_VERSION;
   // Missing directories and files read as empty. Everything loads in parallel; errors keep file order.
-  const [surfaces, features, modules, flows, decisions, nodes, sources, zones, control, workflow] = await Promise.all([
+  const [surfaces, features, modules, flows, decisions, nodes, sources, zones, control] = await Promise.all([
     loadYamlDir<Surface>(fs, at('surfaces'), 'surfaces'),
     loadYamlDir<Feature>(fs, at('features'), 'features'),
     v4 ? loadYamlDir<Module>(fs, at('zones'), 'zones') : loadYamlDir<Module>(fs, at('modules'), 'modules'),
@@ -61,16 +60,13 @@ export async function loadMap(fs: VirtualFS, basePath: string = ''): Promise<App
     loadYamlDir<Source>(fs, at('sources'), 'sources'),
     v4 ? { items: [], errors: [] } : loadYamlDir<Zone>(fs, at('zones'), 'zones'),
     loadObjectFile<Control>(fs, at('control.yaml'), 'control.yaml'),
-    loadObjectFile<Workflow>(fs, at('workflow.yaml'), 'workflow.yaml'),
   ]);
   for (const r of [surfaces, features, modules, flows, decisions, nodes, sources, zones]) {
     errors.push(...r.errors);
     raw.push(...r.items);
   }
-  for (const r of [control, workflow]) {
-    errors.push(...r.errors);
-    if (r.file) raw.push(r.file);
-  }
+  errors.push(...control.errors);
+  if (control.file) raw.push(control.file);
 
   if (v4) readV4(features.items, control.value, decisions.items);
 
@@ -85,7 +81,6 @@ export async function loadMap(fs: VirtualFS, basePath: string = ''): Promise<App
     sources: sources.items,
     zones: zones.items,
     control: control.value,
-    ...(workflow.file && { workflow: workflow.value }),
     raw,
     errors
   };
