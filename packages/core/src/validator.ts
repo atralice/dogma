@@ -1,5 +1,5 @@
 import type { AppMap, Decision } from './types.js';
-import { ARC_KINDS, CONTROL_KINDS, DECIDERS, ENVIRONMENTS, MESSAGE_CHANNELS, NODE_KINDS, PREVIOUS_SCHEMA_VERSION, SOURCE_KINDS, QUESTION_TYPES, REQUIREMENT_KINDS, REVERSE_COSTS, SCHEMA_VERSION, TOOL_KINDS, TOOL_MODES, TOOL_STATUSES, TOOL_USERS } from './types.js';
+import { ARC_KINDS, CONTROL_KINDS, DECIDERS, ENVIRONMENTS, MESSAGE_CHANNELS, NODE_KINDS, PREVIOUS_SCHEMA_VERSION, SOURCE_KINDS, QUESTION_TYPES, REQUIREMENT_KINDS, REVERSE_COSTS, SCHEMA_VERSION } from './types.js';
 import { DEFAULT_ALWAYS_ASK } from './control.js';
 import { isGap, presentFeatures } from './coverage.js';
 import { flowFeatures, flowsOf } from './flows.js';
@@ -590,39 +590,9 @@ export function validate(map: AppMap, options: ValidateOptions = {}): Validation
     checkSte('control.yaml', `${field}.text`, a?.text);
   }
 
-  const toolIds = new Set<string>();
-  for (const [i, t] of (map.tools.tools ?? []).entries()) {
-    const field = `tools[${i}]`;
-    if (!isText(t?.id)) err('tools.yaml', field, 'missing id');
-    else if (toolIds.has(t.id)) err('tools.yaml', field, `duplicate id "${t.id}"`);
-    else toolIds.add(t.id);
-    for (const key of ['name', 'reaches', 'how'] as const) if (!isText(t?.[key])) err('tools.yaml', `${field}.${key}`, 'missing required field');
-    const enums = [['kind', TOOL_KINDS], ['mode', TOOL_MODES], ['who', TOOL_USERS], ['status', TOOL_STATUSES]] as const;
-    for (const [key, values] of enums) {
-      if (!(values as readonly unknown[]).includes(t?.[key])) err('tools.yaml', `${field}.${key}`, `expected one of: ${values.join(', ')}`);
-    }
-    if (t?.env !== undefined) {
-      if (!Array.isArray(t.env)) err('tools.yaml', `${field}.env`, 'expected a list of variable names');
-      else for (const v of t.env) if (typeof v !== 'string' || !ENV_NAME.test(v)) err('tools.yaml', `${field}.env`, `"${String(v)}" is not a variable name (names only, never values)`);
-    }
-    if (t?.requires !== undefined) {
-      if (!Array.isArray(t.requires)) err('tools.yaml', `${field}.requires`, 'expected a list of command names');
-      else for (const c of t.requires) if (typeof c !== 'string' || !/^[A-Za-z0-9._-]+$/.test(c)) err('tools.yaml', `${field}.requires`, `"${String(c)}" is not a command name`);
-    }
-    checkPerson('tools.yaml', `${field}.granted_by`, t?.granted_by, false);
-    if (t?.granted_at !== undefined && !isDate(t.granted_at)) err('tools.yaml', `${field}.granted_at`, 'not a YYYY-MM-DD date');
-  }
-  const proof = map.tools.proof;
-  if (proof?.tests !== undefined && !(isText(proof.tests) || (Array.isArray(proof.tests) && proof.tests.every(isText)))) {
-    err('tools.yaml', 'proof.tests', 'expected a command, or a list of commands');
-  }
-  for (const key of ['preview', 'screenshots'] as const) {
-    if (proof?.[key] !== undefined && !toolIds.has(proof[key]!)) err('tools.yaml', `proof.${key}`, `unknown tool "${proof[key]}"`);
-  }
-
   // Environment requirements (spec 5e): names and descriptions only, never values, examples or partial values.
   const reqIds = new Set<string>();
-  const REQ_FIELDS = ['id', 'kind', 'name', 'description', 'required', 'get', 'check', 'owner', 'tool', 'environments', 'secret', 'engine', 'version', 'install'];
+  const REQ_FIELDS = ['id', 'kind', 'name', 'description', 'required', 'get', 'check', 'owner', 'environments', 'secret', 'engine', 'version', 'install'];
   for (const [i, r] of (map.requirements ?? []).entries()) {
     const f = 'requirements.yaml', field = `requirements[${i}]`;
     if (!r || typeof r !== 'object') { err(f, field, 'expected a requirement'); continue; }
@@ -645,7 +615,6 @@ export function validate(map: AppMap, options: ValidateOptions = {}): Validation
     }
     if (r.kind === 'database' && !isText(r.engine)) err(f, `${field}.engine`, 'missing: the engine, e.g. Postgres');
     checkPerson(f, `${field}.owner`, r.owner, false);
-    if (r.tool !== undefined && !toolIds.has(r.tool)) err(f, `${field}.tool`, `unknown tool "${r.tool}"`);
     // A hint at a secret value ("starts with sk_") is a partial value.
     if (r.secret) {
       for (const key of ['description', 'get'] as const) {

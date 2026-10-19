@@ -20,7 +20,7 @@ import { inviteStakeholder } from '@/lib/invite-actions';
 export default async function ControlPage({ params }: { params: Promise<{ owner: string; repo: string }> }) {
   const { owner, repo } = await params;
   // The map and the signed-in user don't depend on each other: load them together.
-  const [{ map }, { session, token }] = await Promise.all([loadRepoView(owner, repo), requireUser()]);
+  const [{ map }, { token }] = await Promise.all([loadRepoView(owner, repo), requireUser()]);
 
   const status = mapStatus(map);
   if (status.kind !== 'ok') {
@@ -29,9 +29,6 @@ export default async function ControlPage({ params }: { params: Promise<{ owner:
 
   // The invited person too (D-172-1): by person id, not by GitHub login.
   const person = signedInPerson(map, token);
-  const actor = person
-    ? { personId: person.id, name: person.name, login: token?.login }
-    : { name: session.user?.name ?? token?.login ?? 'Someone', login: token?.login };
   const isStakeholder = !!person && person.id === map.control.stakeholder;
   // Her own requests that wait for the developer's agent (#95). The developer sees them in Needs you instead. Read
   // together with the imported names: neither waits for the other.
@@ -43,7 +40,7 @@ export default async function ControlPage({ params }: { params: Promise<{ owner:
   return (
     <div>
       <RepoHeader owner={owner} repo={repo} config={map.config} />
-      <ControlView owner={owner} repo={repo} control={buildControlView(map)} actor={actor} today={new Date().toISOString().slice(0, 10)} names={names} importNames={importActionsNames} invite={person && person.id === map.control.developer ? inviteStakeholder : undefined} send={isStakeholder ? sendControlChanges : undefined} pending={pending} />
+      <ControlView owner={owner} repo={repo} control={buildControlView(map)} names={names} importNames={importActionsNames} invite={person && person.id === map.control.developer ? inviteStakeholder : undefined} send={isStakeholder ? sendControlChanges : undefined} pending={pending} />
     </div>
   );
 }

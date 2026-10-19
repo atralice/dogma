@@ -13,13 +13,12 @@ Examples are from AppMap or made up. None come from a client.
 
 Antonio's framing (2026-10-12): "like Ruby on Rails, but agents on rails". Agents build so fast that it is hard to keep track of what you are building, and easy to derail. The rails make agents faster on the code (to benchmark: the same ticket, a fresh agent, with and without `.map/`), and they keep a person in control without reading it.
 
-Three jobs:
+Two jobs (D-181-5: the registry left with the tools catalog):
 
 | # | Job | What it is | Where it lives |
 |---|---|---|---|
 | 1 | **Rails** | The map, control, decisions, proof and prompt templates. An agent generates them from the code. | Files in the repo, the CLI and the skills. Free. |
-| 2 | **Registry** | Every source an agent may connect to, by name: databases, analytics, feedback, deploys, review tools. Who may use it, read or write, granted or missing. Never the data. | Files in the repo, shown in the window. Free. |
-| 3 | **Window** | The app map at the centre. What changed with its proof, what needs you, decisions, control, and tickets from the tracker. | Hosted. Paid. |
+| 2 | **Window** | The app map at the centre. What changed with its proof, what needs you, decisions, control, and tickets from the tracker. | Hosted. Paid. |
 
 ### Who it's for
 
@@ -36,27 +35,23 @@ Measured against section 1. Each line names its parts in the map, so the prune d
 ### Rails: files in the repo, the CLI and the skills. Free.
 
 - **The map** in `.map/`: surfaces, features, flows, nodes and zones, modules, control, sources, requirements, decisions and prompt templates. Module: map-files.
-- **Onboarding.** An agent generates the map from the code, proposes the first round of control, drafts the registry and adds the AGENTS block. Parts: onboard-skill, agents-block.
+- **Onboarding.** An agent generates the map from the code, proposes the first round of control and adds the AGENTS block. Parts: onboard-skill, agents-block.
 - **Control.** Critical marks, who decides each area, the always-ask floor. An agent records a proposal and keeps going. Only an `important` ticket stops it. The control hook runs `map hook` before each edit, from the repo's own `.claude/settings.json`. Parts: map-check, control-hook.
 - **Decisions.** Questions with answers, proposals from agents, supersede chains, the merge gate, links from every prompt and PR. A decision named to a person always carries its id, its title and its answer in one line, never a bare id (D-50, #163). Parts: map-decisions, map-gate.
 - **Proof.** Tests, preview, screenshots and a plain summary in the PR description, from one template. Parts: proof-template.
 - **Prompt templates** in the repo: ticket, tickets (several tickets in one prompt, D-145-1), involved, after review, grooming, and one new one, analyze, which carries the sources and the map parts for a data question. No feature of its own yet: `map prompts` and the `.map/prompts/` folder shipped in #156 under ticket-prompt. Parts: ticket-prompt.
-- **Validate and doctor.** The map is checked on every PR, and the machine is checked once. Parts: map-validate, map-doctor.
+- **Validate.** The map is checked on every PR. Parts: map-validate.
+- **Setup requirements.** Every env variable and secret the app needs, by name, with where to get it, and what a working machine needs, with check and set-up prompts. The import of names from GitHub Actions and the drift list stay, so the list of what we need is complete (Antonio, 2026-10-12). Parts: control-page (the Setup panel).
 - **Local preview**, internal, so agents can take the screenshots for proof. Parts: local-preview.
 - **UI gallery**, internal and deployed, to iterate on designs and the map examples. Its unused components stay for later use (Antonio, 2026-10-12). Parts: component-gallery.
-
-### Registry: files, shown in the window. Free.
-
-- **Sources.** Every source an agent may connect to, by name: databases, analytics, feedback, deploys, review tools. Reach, read or write, who may use it, granted or missing. Env vars by name only. The validator rejects credentials. Today this is `tools.yaml`; it is renamed Sources in the window.
-- **Setup requirements.** Every env variable and secret the app needs, by name, with where to get it, and what a working machine needs, with check and set-up prompts. The import of names from GitHub Actions and the drift list stay, so the list of what we need is complete (Antonio, 2026-10-12). Parts: control-page (the Setup panel).
 
 ### Window: hosted. Paid.
 
 - **Sign in** with GitHub, or with an invitation link for a person who has no GitHub account. One window for everyone. Roles differ only by the areas each person decides. An invited person opens the Map, the flow and feature pages, Decisions and Control (D-172-1). Parts: sign-in, preview-sign-in.
 - **Home is the app map.** Waiting on you, Needs you, and what changed with its proof and who approved it are above the map, and the decisions hang off its nodes. The stakeholder sees only her decisions, with no GitHub links. Parts: map-page, developer-dashboard, github-sync.
-- **Flow pages and feature pages**, in user words: what it does, who decides it, its flows and its decisions. No code: no files or modules (non-goal 3). Parts: flow-page, feature-page.
+- **Feature pages**, in user words: what it does, who decides it, its flows and its decisions. No code: no files or modules (non-goal 3). Flows have no page: the map draws them (D-181-1). Parts: feature-page.
 - **Decisions page** and one page per decision. Answer in the app. The answer is posted on the PR and the agent writes it into the file. Parts: decisions-page.
-- **Control page.** People, who decides each part and module, always ask, sources, setup, proof. The stakeholder takes back or hands off an area, marks it critical and adds always-ask items; Send to the developer opens a GitHub issue (D-95-1). Every change becomes a prompt or a GitHub issue, never a write to git. Parts: control-page, edit-as-prompt.
+- **Control page.** People, who decides each part and module, always ask, setup. The stakeholder takes back or hands off an area, marks it critical and adds always-ask items; Send to the developer opens a GitHub issue (D-95-1). Every change becomes a prompt or a GitHub issue, never a write to git. Parts: control-page, edit-as-prompt.
 - **Tickets**, read from the tracker with its own labels. Pick one or several tickets (one prompt, one branch and one pull request, D-145-1), groom, mark important, edit the prompt, hand off. No batch names or lanes. Parts: ticket-prompt.
 - **PR previews and branch decisions.** A pull request preview shows the map of its branch, and a decision page opens a proposal from its branch (`?branch=`, D-145-2). There is no branch picker (D-179-1). Parts: decisions-page.
 - **Theme toggle**, internal. Parts: theme-toggle.
@@ -95,12 +90,19 @@ As of 2026-10-19 (#179):
 
 - The branch view: the branch picker in the top bar, the branch bar and the window on another branch (D-179-1). Needs you lists the decisions on open branches, and each pull request has its preview.
 
+As of 2026-10-19 (#181):
+
+- Flow pages (D-181-1). The map draws each flow as a line.
+- `map decisions --prompt` and Decide with an agent (D-181-2). People answer in the app.
+- The Changes panel of the feature page (D-181-3). What changed on the home stays.
+- The tools catalog: `.map/tools.yaml`, `map doctor`, the Tools and Proof panels on Control (D-181-4). The proof template asks which tests ran. AppMap is rails and a window, with no registry (D-181-5).
+
 ## 3. Non-goals
 
 For future decisions. A proposal that does one of these goes against this section.
 
 1. **Not a tracker.** No tasks, statuses, priorities or roadmap. The tracker owns the future. AppMap reads it and shows its labels as they are.
-2. **No data of the app, ever.** The registry holds names and grants. AppMap never stores, queries or charts a source's data. Analysis runs in the person's agent and ends as a decision.
+2. **No data of the app, ever.** The map holds names only. AppMap never stores, queries or charts a source's data. Analysis runs in the person's agent and ends as a decision.
 3. **No code views for people.** No diffs, file paths, module pages or coverage by file in the window. Agents read the files.
 4. **One map.** One visualization of the app. A second view of the same thing is a prune, not a feature.
 5. **No collectors.** AppMap collects no usage data (D-175-2). A new event type, chart or metric is a decision. No targets, scores, rankings or benchmarks of people.

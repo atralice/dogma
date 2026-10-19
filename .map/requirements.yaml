@@ -12,7 +12,6 @@ requirements:
     check: node --version
     get: Install Node 22 from nodejs.org, or run `nvm install 22`. Then run `bash scripts/worktree-init.sh`.
     owner: antonio
-    tool: worktree-init
   - id: gh
     kind: cli
     name: gh
@@ -22,7 +21,6 @@ requirements:
     check: gh auth status
     get: Install it from cli.github.com, then run `gh auth login` with your own GitHub account.
     owner: antonio
-    tool: github
   - id: python3
     kind: cli
     name: python3
@@ -32,7 +30,6 @@ requirements:
     check: python3 --version
     get: Install Python 3 from python.org.
     owner: antonio
-    tool: map-preview
   - id: railway-cli
     kind: cli
     name: railway
@@ -42,7 +39,6 @@ requirements:
     check: railway whoami
     get: Run `npm install -g @railway/cli`, then `railway login`. Ask Antonio for access to the Railway project appmap.
     owner: antonio
-    tool: railway
   - id: playwright-chromium
     kind: service
     name: Playwright Chromium
@@ -51,7 +47,6 @@ requirements:
     check: npx playwright --version
     get: Run `npx playwright install chromium`.
     owner: antonio
-    tool: web-screenshots
   - id: github-app
     kind: service
     name: AppMap GitHub App
@@ -140,7 +135,6 @@ requirements:
     secret: true
     get: Railway project appmap, shared variables. Only the developer sets it.
     owner: antonio
-    tool: railway
   - id: auth-base-url
     kind: env
     name: AUTH_BASE_URL
@@ -150,7 +144,6 @@ requirements:
     secret: false
     get: Railway project appmap, preview environments.
     owner: antonio
-    tool: railway
   - id: preview-return-allowlist
     kind: env
     name: PREVIEW_RETURN_ALLOWLIST
@@ -160,7 +153,6 @@ requirements:
     secret: false
     get: Railway project appmap, production environment.
     owner: antonio
-    tool: railway
   - id: appmap-map-branch
     kind: env
     name: APPMAP_MAP_BRANCH
@@ -179,7 +171,6 @@ requirements:
     secret: true
     get: Railway project appmap, the Postgres service, variable DATABASE_URL. Only the developer sets it. For a local database, paste your own address into web/.env.local yourself.
     owner: antonio
-    tool: database
   - id: postgres
     kind: database
     name: AppMap database
@@ -189,7 +180,6 @@ requirements:
     version: "16"
     get: Add a Postgres service to the Railway project appmap and give the web service its DATABASE_URL. The web app applies the migrations when it starts. To make a full copy from GitHub, run `npm run db:rebuild --workspace=@appmap/web -- --yes`.
     owner: antonio
-    tool: database
   - id: github-webhook-secret
     kind: env
     name: GITHUB_WEBHOOK_SECRET
@@ -199,4 +189,3 @@ requirements:
     secret: true
     get: Make a new one with `openssl rand -hex 32`. Paste it into the webhook settings of the AppMap GitHub App and into the production variables on Railway. Only the developer sets it.
     owner: antonio
-    tool: railway

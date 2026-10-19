@@ -5,9 +5,6 @@ import { RepoHeader } from '../../RepoHeader';
 import { MapStatusScreen } from '../../MapStatusScreen';
 import FeatureView from './FeatureView';
 import { buildFeatureView } from '@/lib/glance';
-import { tryDb } from '@/lib/db/client';
-import { featureChanges, type FeatureChanges } from '@/lib/db/feature-changes';
-import { loadOpenPulls } from '@/lib/open-pulls-service';
 
 export default async function FeaturePage({ 
   params 
@@ -30,25 +27,10 @@ export default async function FeaturePage({
     return notFound();
   }
 
-  const changes = await loadChanges(`${owner}/${repo}`, { id: featureView.id, modules: featureView.modules.map((z) => z.id) });
-
   return (
     <div>
       <RepoHeader owner={owner} repo={repo} config={map.config} />
-      <FeatureView owner={owner} repo={repo} feature={featureView} appName={map.config.name} changes={changes} />
+      <FeatureView owner={owner} repo={repo} feature={featureView} appName={map.config.name} />
     </div>
   );
-}
-
-/** Null when there is no database, or it does not answer: the panel then says how the sync gets there. */
-async function loadChanges(fullName: string, feature: { id: string; modules: string[] }): Promise<FeatureChanges | null> {
-  const db = await tryDb();
-  if (!db) return null;
-  try {
-    const [owner, repo] = fullName.split('/');
-    return await featureChanges(db, fullName, feature, await loadOpenPulls(owner, repo));
-  } catch (error) {
-    console.warn(`Feature changes for ${fullName}: ${(error as Error).message}`);
-    return null;
-  }
 }

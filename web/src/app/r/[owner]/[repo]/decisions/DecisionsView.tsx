@@ -1,8 +1,7 @@
 'use client';
 
 import { useState } from 'react';
-import { ModeSwitch, Panel, PanelBody, PanelHeader, Text, Checkbox } from '@appmap/ui';
-import { decisionSessionPrompt } from '@appmap/core';
+import { ModeSwitch, Panel, PanelBody, PanelHeader, Text } from '@appmap/ui';
 import type { DecisionsView as DecisionsViewModel } from '@/lib/glance';
 import { MAP_VIEWS, type MapViewKind } from '@/lib/glance';
 import { buildEditPrompt, type EditActor } from '@/lib/map-edits';
@@ -13,7 +12,6 @@ import { DecisionItem, type AnswerHandler } from '../DecisionItem';
 import { BranchInbox } from './BranchInbox';
 import type { AnswerAction } from '../BranchAnswer';
 import type { BranchDecisions } from '@/lib/branch-inbox';
-import { PromptActions } from '../PromptActions';
 
 interface Props {
   owner: string;
@@ -34,19 +32,6 @@ const VIEW_HINT: Record<MapViewKind, string> = {
   apps: 'Grouped by the app each decision applies to.',
 };
 
-/** Hands the chosen open questions to an agent that explains each one, recommends, and records only your answers. */
-function DecideWithAgent({ repo, prompt, count }: { repo: string; prompt: string; count: number }) {
-  if (count === 0) return null;
-  return (
-    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', alignItems: 'center', paddingTop: '12px', borderTop: '1px solid color-mix(in srgb, currentColor 12%, transparent)' }}>
-      <Text variant="small" tone="muted" style={{ marginRight: '4px' }}>
-        Decide {count} with an agent: it explains each one from the code, suggests an answer, and records only yours.
-      </Text>
-      <div style={{ flexBasis: '100%' }}><PromptActions repo={repo} prompt={prompt} label="Prompt to decide with an agent" /></div>
-    </div>
-  );
-}
-
 export default function DecisionsView({ owner, repo, decisions, actor, today, inbox, answerOnBranch }: Props) {
   // An invited person has no agent: they answer on a branch, where AppMap posts the answer (D-172-1), and get no prompts.
   const invited = useInvited();
@@ -65,17 +50,6 @@ export default function DecisionsView({ owner, repo, decisions, actor, today, in
   const waiting = decisions.all.filter((d) => d.state !== 'answered');
   const mine = waiting.filter((d) => actor?.personId && d.assignee?.id === actor.personId);
   const others = waiting.filter((d) => !mine.includes(d));
-  // Questions to take to an agent: all of yours, until you untick some.
-  const [skipped, setSkipped] = useState<Set<string>>(new Set());
-  const chosen = mine.filter((d) => !skipped.has(d.uid));
-  const toggle = (uid: string) =>
-    setSkipped((s) => {
-      const next = new Set(s);
-      if (next.has(uid)) next.delete(uid);
-      else next.add(uid);
-      return next;
-    });
-  const sessionPrompt = decisionSessionPrompt(`${owner}/${repo}`, chosen, { id: actor?.personId, name: actor?.name ?? 'the developer' }, today);
   const answered = decisions.all.length - waiting.length;
 
   return (
@@ -92,23 +66,9 @@ export default function DecisionsView({ owner, repo, decisions, actor, today, in
             <Panel>
               <PanelHeader title="Waiting for you" meta={mine.length} />
               <PanelBody>
-                <Text variant="small" tone="muted" as="p" style={{ marginBottom: '4px' }}>
-                  Answer the ones you can here. For the ones that need context or suggestions, keep them ticked and decide them with an agent.
-                </Text>
                 {mine.map((d) => (
-                  <div key={d.uid} style={{ display: 'flex', gap: '10px', alignItems: 'flex-start' }}>
-                    <Checkbox
-                      checked={!skipped.has(d.uid)}
-                      onChange={() => toggle(d.uid)}
-                      aria-label={`Take ${d.id} to an agent`}
-                      style={{ marginTop: '12px' }}
-                    />
-                    <div style={{ flex: 1, minWidth: 0 }}>
-                      <DecisionItem d={d} history={d.history} onAnswer={answer(d.uid)} queued={queued.has(d.uid)} mine />
-                    </div>
-                  </div>
+                  <DecisionItem key={d.uid} d={d} history={d.history} onAnswer={answer(d.uid)} queued={queued.has(d.uid)} mine />
                 ))}
-                <DecideWithAgent repo={`${owner}/${repo}`} prompt={sessionPrompt} count={chosen.length} />
               </PanelBody>
             </Panel>
           )}

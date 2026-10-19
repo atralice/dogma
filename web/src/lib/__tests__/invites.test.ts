@@ -60,10 +60,10 @@ test('invites - a rebuild ends every invited session: people are invited again (
 
 test('invites - an invited person opens only the invited repo, the same window with fewer areas, also when the repo is private (D-172-1)', () => {
   const ok = { appMode: true, sameRepo: true, active: true, inInstallation: true, owner: 'atralice', repo: 'appmap', path: '/r/atralice/appmap' };
-  for (const path of ['/r/atralice/appmap', '/r/atralice/appmap?node=map', '/r/atralice/appmap/map', '/r/atralice/appmap/f/sign-in', '/r/atralice/appmap/fl/onboarding', '/r/atralice/appmap/decisions', '/r/atralice/appmap/decisions/abc', '/r/atralice/appmap/control', '/r/atralice/appmap/picture/docs/x.png']) {
+  for (const path of ['/r/atralice/appmap', '/r/atralice/appmap?node=map', '/r/atralice/appmap/map', '/r/atralice/appmap/f/sign-in', '/r/atralice/appmap/decisions', '/r/atralice/appmap/decisions/abc', '/r/atralice/appmap/control', '/r/atralice/appmap/picture/docs/x.png']) {
     assert.deepEqual(invitedAccess({ ...ok, path }), { kind: 'open' }, path);
   }
-  for (const path of ['/r/atralice/appmap/tickets', '/r/atralice/appmap/measure', '/r/atralice/appmap/controlx', '/r/atralice/appmap/overseer', '/r/atralice/other', '/r/atralice/appmapx']) {
+  for (const path of ['/r/atralice/appmap/fl/onboarding', '/r/atralice/appmap/tickets', '/r/atralice/appmap/measure', '/r/atralice/appmap/controlx', '/r/atralice/appmap/overseer', '/r/atralice/other', '/r/atralice/appmapx']) {
     assert.deepEqual(invitedAccess({ ...ok, path }), { kind: 'redirect', to: '/r/atralice/appmap' }, path);
   }
   assert.deepEqual(invitedAccess({ ...ok, sameRepo: false }), { kind: 'not-found' });
@@ -94,6 +94,6 @@ test('invites - the header shows an invited person exactly the tabs that the acc
   const tabs = { Map: '', Decisions: '/decisions', Tickets: '/tickets', Control: '/control' };
   assert.deepEqual(Object.entries(tabs).filter(([, rest]) => isInvitedPage(rest)).map(([name]) => name), ['Map', 'Decisions', 'Control']);
   // What the home links to: flow and feature pages, a decision, a screenshot of a place, and the old /map address.
-  for (const rest of ['/fl/onboarding', '/f/sign-in', '/decisions/abc?branch=x', '/picture/docs/x.png', '/map?node=map']) assert.ok(isInvitedPage(rest), rest);
+  for (const rest of ['/f/sign-in', '/decisions/abc?branch=x', '/picture/docs/x.png', '/map?node=map']) assert.ok(isInvitedPage(rest), rest);
   assert.ok(!isInvitedPage('x'), 'a longer repo name is another repo');
 });

@@ -1,11 +1,11 @@
 ---
 name: appmap-onboard
-description: Set up AppMap in a repo. Drafts the map (parts and modules with code pointers) and the app map (screens, actions and the ways between them), validates it, lists what was checked and what was guessed, records the first round of control, drafts the tool catalog, and adds the AppMap block to AGENTS.md or CLAUDE.md. Use when the developer asks to set up, onboard or refresh AppMap in a repo.
+description: Set up AppMap in a repo. Drafts the map (parts and modules with code pointers) and the app map (screens, actions and the ways between them), validates it, lists what was checked and what was guessed, records the first round of control, and adds the AppMap block to AGENTS.md or CLAUDE.md. Use when the developer asks to set up, onboard or refresh AppMap in a repo.
 ---
 
 # AppMap onboarding
 
-You set up AppMap in the repo that you are working in. Onboarding is done when the developer can confidently start calling agents on this project. At that point a fresh agent session can find its way, knows which tools exist, knows what is critical and who decides it, and attaches proof to every change.
+You set up AppMap in the repo that you are working in. Onboarding is done when the developer can confidently start calling agents on this project. At that point a fresh agent session can find its way, knows what is critical and who decides it, and attaches proof to every change.
 
 ## Rules
 
@@ -270,45 +270,20 @@ always_ask:                          # the stakeholder's own items; the three de
 
 A feature inherits the marks of its surface and its modules. A mark on a shared module, such as a core library, makes every feature that lists the module critical. Tell the stakeholder this before they mark a shared module. Run `map check <file>` on one file inside the area and one outside it: the first must say ASK (or REFUSE) with the right person, the second GO.
 
-## Step 5. Tool catalog
+## Step 5. Setup requirements
 
-List what agents and the developer can connect to: databases, test and preview environments, deploys, review tools and screenshot tools. Look at:
+Write `.map/requirements.yaml`: what a working setup needs, so any developer or agent can get it working without asking. Look at:
 - environment variable names: `.env.example`, env schema files, and code that reads `process.env` or the same in other languages;
 - SDKs and clients in the package manifests (for example Prisma, Stripe, Sentry, Playwright);
-- MCP configuration: `.mcp.json`, `.claude/settings.json`, `.cursor/mcp.json`;
 - CI workflows in `.github/workflows/`;
-- deploy configuration: `railway.json`, `vercel.json`, `fly.toml`, `Dockerfile`.
+- deploy configuration: `railway.json`, `vercel.json`, `fly.toml`, `Dockerfile`;
+- the README setup steps.
 
-Write `.map/tools.yaml`. Every entry is `status: missing` until the developer grants it. Use `kind: plugin` for MCP servers and agent plugins, and `kind: setup` for a script that prepares a fresh clone or worktree (make one if the repo needs several commands before work can start). In `requires`, list the commands a tool needs on the PATH. In `env`, list only the variables that must be set in the agent's shell to use the tool; leave out variables that the app reads from its own env files or that only the deploy needs. Then run `map doctor`: it shows which tools are ready on this machine. Default `who` to `developer` for anything that writes to production or deploys. Use `agents` for read-only test databases, previews and screenshot tools.
-
-```yaml
-# .map/tools.yaml
-tools:
-  - id: test-db
-    name: Test database
-    kind: database                   # database | environment | deploy | review | screenshot | other
-    reaches: The local Postgres test database, gb_test
-    mode: read                       # read | write | read-write
-    who: agents                      # agents | developer (developer only)
-    how: Load .env.test, then run psql "$DATABASE_URL".
-    env: [DATABASE_URL]              # names only, never values: what must be set in the agent's shell
-    requires: [psql]                 # commands it needs on the PATH; map doctor checks them
-    status: missing                  # missing | granted
-    # granted_by: antonio            # add both when the developer grants it
-    # granted_at: 2026-10-05
-proof:
-  tests: pnpm test                   # the command, or a list of commands, that runs the tests
-  preview: railway-preview           # tool id of the preview environment
-  screenshots: playwright            # tool id of the screenshot tool
-```
-
-Show the developer the missing tools as a day-one access checklist. Change an entry to `granted` only when the developer says so. Then add `granted_by` and `granted_at`.
-
-Then write `.map/requirements.yaml`: what a working setup needs, so any developer or agent can get it working without asking. Use the same sources (env names, manifests, CI, deploy files, the README setup steps). One item for each env variable, database, command-line tool, and other dependency or service. Names and descriptions only: never a value, an example of a value, or a part of a value ("starts with sk_" is a part). `map validate` fails on credential-like text. See "requirements.yaml" in docs/SCHEMA.md for the fields. Ask the developer which items are required and who to ask for each one. The Control page then lists them with Check and Set up prompts.
+One item for each env variable, database, command-line tool, and other dependency or service. Names and descriptions only: never a value, an example of a value, or a part of a value ("starts with sk_" is a part). `map validate` fails on credential-like text. See "requirements.yaml" in docs/SCHEMA.md for the fields. Ask the developer which items are required and who to ask for each one. The Control page then lists them with Check and Set up prompts.
 
 ## Step 6. Agent instructions
 
-Run `map agents --write`. It adds a marked block to `AGENTS.md`, or to `CLAUDE.md` when only that file exists. The block points agents to the map, control, the tool catalog and the proof loop. It changes nothing outside its markers. To pick the file, use `--file CLAUDE.md`.
+Run `map agents --write`. It adds a marked block to `AGENTS.md`, or to `CLAUDE.md` when only that file exists. The block points agents to the map, control, the decisions and the proof loop. It changes nothing outside its markers. To pick the file, use `--file CLAUDE.md`.
 
 If the developer uses Claude Code, do two more things:
 1. Claude Code reads `CLAUDE.md`, not `AGENTS.md`. When the block went into `AGENTS.md`, add the line `@AGENTS.md` to `CLAUDE.md` (create the file if needed).
@@ -359,7 +334,7 @@ On a pull request, the gate also checks the stakeholder's parts: a pull request 
 
 ## Step 7. Connect Mission Control
 
-Mission Control is the AppMap web app, at https://web-production-c47e8.up.railway.app. It shows the map, the control record and the tool catalog. It reads `.map/` from the default branch on GitHub. Tell the developer to do these steps. You cannot do them, because they need the developer's GitHub account:
+Mission Control is the AppMap web app, at https://web-production-c47e8.up.railway.app. It shows the map, the control record and the decisions. It reads `.map/` from the default branch on GitHub. Tell the developer to do these steps. You cannot do them, because they need the developer's GitHub account:
 1. Install the AppMap GitHub App on the account that owns the repo. Select only this repo. The app needs read access to contents and metadata, and nothing more. Antonio has the install link.
 2. Ask Antonio to add the developer's GitHub login to the sign-in allowlist.
 3. When the map is on the default branch, open `https://web-production-c47e8.up.railway.app/r/<owner>/<repo>/map`.
@@ -370,11 +345,10 @@ Run `map validate` one last time. Then tell the developer:
 - the number of surfaces, features and modules, and of nodes and main doors in the app map, and the main "not mapped yet" gaps;
 - the checked and guessed lists, with the questions that are still snoozed;
 - the control status: recorded, or open and waiting for the stakeholder;
-- the missing tools checklist;
 - the Mission Control steps from step 7 that are still open;
 - the files you changed. You did not commit or push anything.
 
-Then suggest a test. In a fresh session, the developer asks for a small change in product words, without paths. The agent must find the code, run `map check` before each edit, follow or flag the recorded decisions, use catalog tools, and attach a proof bundle.
+Then suggest a test. In a fresh session, the developer asks for a small change in product words, without paths. The agent must find the code, run `map check` before each edit, follow or flag the recorded decisions, and attach a proof bundle.
 
 ## Writing map text
 
@@ -401,8 +375,8 @@ v5 calls the areas of the code modules (D-40). A zone is now an area of the app 
 - `appmap.yaml`: set `schema_version: 5`. Remove `modes`. Add `people`.
 - Features: remove `status`. `shipped` and `building` become present. Delete `candidate` features: they are not in the code. `deprecated` becomes `deprecated: true`. Remove `depends_on`, `phases`, `linear_links` and `why`. Use `journey` steps to write `reach`. Add `entry`.
 - Surfaces: remove `status`. A `planned` surface is not in the code: delete it.
-- Modules: remove `kind`. A module with no paths is not code: delete it, or move it to the tool catalog.
+- Modules: remove `kind`. A module with no paths is not code: delete it.
 - Owners: change GitHub handles to person ids in `people`. `ownership.yaml` goes away: put owners on the items.
 - `criticality.yaml` goes away. Its marks have no person or date, so do not copy them into `control.yaml`. Use them as candidates in step 4.
 - Decisions: the v4 shape is `what`, `why` (optional), `who`, `when` and `scope`. Keep an old decision only when the developer names the person who made it and the date. Otherwise ask the developer, or drop it.
-- `env/catalog.yaml`, `tooling/caps.yaml` and `tooling/clis.yaml` go away. Use their variable names and tools to draft `tools.yaml`.
+- `env/catalog.yaml`, `tooling/caps.yaml` and `tooling/clis.yaml` go away. Use their variable names and commands to draft `requirements.yaml`.

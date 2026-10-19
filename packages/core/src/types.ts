@@ -1,6 +1,6 @@
 // Schema v5. See docs/SCHEMA.md. v5 renames the areas of the code from zones to modules (D-40).
 // The map is a code index: parts (surfaces, features) and modules help agents find code.
-// Control records who decides what. The tool catalog lists what agents can reach, by name only.
+// Control records who decides what.
 
 export const SCHEMA_VERSION = 5;
 /** The schema before modules (D-40). `loadMap` still reads it, so old commits and base maps load; `validate` asks to migrate. */
@@ -387,54 +387,6 @@ export interface Control {
 }
 
 /**
- * `plugin`: an MCP server or agent plugin. `setup`: a script that prepares a fresh clone or worktree.
- */
-export type ToolKind = 'database' | 'environment' | 'deploy' | 'review' | 'screenshot' | 'plugin' | 'setup' | 'other';
-export const TOOL_KINDS: readonly ToolKind[] = ['database', 'environment', 'deploy', 'review', 'screenshot', 'plugin', 'setup', 'other'];
-export type ToolMode = 'read' | 'write' | 'read-write';
-export const TOOL_MODES: readonly ToolMode[] = ['read', 'write', 'read-write'];
-/** `agents`: agents and the developer may use it. `developer`: only the developer. */
-export type ToolUser = 'agents' | 'developer';
-export const TOOL_USERS: readonly ToolUser[] = ['agents', 'developer'];
-export type ToolStatus = 'granted' | 'missing';
-export const TOOL_STATUSES: readonly ToolStatus[] = ['granted', 'missing'];
-
-/** Something agents or the developer can connect to. Names only, never secret values. */
-export interface Tool {
-  id: string;
-  name: string;
-  kind: ToolKind;
-  /** What it reaches, in plain words. */
-  reaches: string;
-  mode: ToolMode;
-  who: ToolUser;
-  /** How an agent uses it. Commands reference env vars by name only. */
-  how: string;
-  /** Environment variable names it needs. */
-  env?: string[];
-  /** Commands it needs on the PATH, e.g. `gh` or `railway`. `map doctor` checks them. */
-  requires?: string[];
-  status: ToolStatus;
-  granted_by?: string;
-  granted_at?: string;
-}
-
-/** How a change produces proof in this project. */
-export interface ProofConfig {
-  /** The command, or commands, that run the tests. */
-  tests?: string | string[];
-  /** Tool id of the preview or test environment. */
-  preview?: string;
-  /** Tool id of the screenshot tool. */
-  screenshots?: string;
-}
-
-export interface ToolCatalog {
-  tools?: Tool[];
-  proof?: ProofConfig;
-}
-
-/**
  * Environment requirements (spec 5e): what a working setup needs. Names and descriptions only, never values,
  * examples of values, or partial values. `.map/requirements.yaml`.
  */
@@ -457,8 +409,6 @@ export interface Requirement {
   check?: string;
   /** Person id of who to ask. */
   owner?: string;
-  /** Tool id in tools.yaml, when the catalog has an entry for it. */
-  tool?: string;
   /** env: where it is used. */
   environments?: Environment[];
   /** env: the value is a secret. */
@@ -499,7 +449,6 @@ export interface AppMap {
   /** Areas of the app map (D-40). */
   zones?: LoadedFile<Zone>[];
   control: Control;
-  tools: ToolCatalog;
   /** Environment requirements. Empty when there is no requirements.yaml. */
   requirements?: Requirement[];
   /** The steps of the agent workflow, with a model for each (D-107-1). None when there is no workflow.yaml. */

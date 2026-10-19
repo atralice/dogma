@@ -7,7 +7,7 @@ import { FakeGitHub, pull } from './fake-github';
 import { repoId } from '../db/db';
 import { rebuild } from '../db/rebuild';
 import { changesSince, changeSubjects, handleWebhook, verifySignature } from '../db/sync';
-import { inFlightOf, openPulls } from '../open-pulls';
+import { openPulls } from '../open-pulls';
 import { ownMap } from './fake-github';
 
 const REPO = 'atralice/appmap';
@@ -105,17 +105,6 @@ test('sync - a merged pull request links its commits, whichever webhook comes fi
     const changes = await changesSince(db, await repoId(db, REPO), new Date('2026-10-01'));
     assert.deepEqual(changes.map((c) => [c.kind, c.ref]), [['pr', '7']], order.join(' then '));
   }
-});
-
-test('sync - in flight is derived live from open pull requests that touch the modules of a feature (D-3)', async () => {
-  const open = await openPulls(github(), REPO);
-  // #6 changes the Tickets page: the Ticket Prompt feature directly, and every feature in module web-tickets through its module.
-  assert.deepEqual(inFlightOf(open, { id: 'ticket-prompt', modules: ['web-tickets'] }), [{ number: 6, draft: false, direct: true }]);
-  assert.deepEqual(inFlightOf(open, { id: 'database', modules: ['web-tickets'] }), [{ number: 6, draft: false, direct: false }]);
-  assert.deepEqual(inFlightOf(open, { id: 'map-check', modules: ['cli', 'core'] }), []);
-  // When #6 merges, GitHub no longer lists it as open: the feature is no longer in flight.
-  const after = await openPulls(new FakeGitHub({ pulls: [merged, { ...pull(6), merged_at: '2026-10-05T00:00:00Z' }] }), REPO);
-  assert.deepEqual(inFlightOf(after, { id: 'ticket-prompt', modules: ['web-tickets'] }), []);
 });
 
 test('sync - a rebuild gives the same index as the webhooks did', async () => {

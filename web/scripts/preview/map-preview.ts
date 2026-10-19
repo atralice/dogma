@@ -3,23 +3,21 @@
 // With --branch, the pages show the map on that git branch.
 // With --sync[=N], it runs the GitHub sync on the N newest pull requests (default 30) and the recent commits (rebuild window),
 // through `gh`, into an in-process Postgres (PGlite), and the pages show what the database gives them.
-// Writes web/.preview/r/<owner>/<repo>/{,map,decisions,tickets,control,f/<id>,fl/<id>,decisions/<uid>}/index.html at the app's own paths, so the
+// Writes web/.preview/r/<owner>/<repo>/{,map,decisions,tickets,control,f/<id>,decisions/<uid>}/index.html at the app's own paths, so the
 // header links work. Serve web/.preview (launch config map-preview) and open http://localhost:5180.
 // With --example, the root address keeps the map it opens (scripts/preview/examples.ts draws the app map examples).
 import { build } from 'esbuild';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'fs';
 import { join, resolve } from 'path';
-import { flowsOf, loadMap, ONBOARD_PROMPT, personByGithub, promptsOf, workflowLines, type VirtualFS } from '@appmap/core';
+import { loadMap, ONBOARD_PROMPT, personByGithub, promptsOf, workflowLines, type VirtualFS } from '@appmap/core';
 import { execFileSync } from 'child_process';
 import { buildAppMapView } from '@/lib/app-map';
-import { buildFlowView, type FlowView } from '@/lib/flows';
 import { buildControlView, buildDecisionsView, buildFeatureView, type FeatureView } from '@/lib/glance';
 import { ticketContext } from '@/lib/ticket-context';
 import { pullsByIssue, type Ticket, type TicketPull } from '@/lib/ticket-prompt';
 import type { Db } from '@/lib/db/db';
 import { migrate } from '@/lib/db/migrations';
 import { syncRepo, COMMIT_WINDOW_DAYS } from '@/lib/db/rebuild';
-import { featureChanges, type FeatureChanges } from '@/lib/db/feature-changes';
 import { inboxOf, openPulls as readOpenPulls, type OpenPull } from '@/lib/open-pulls';
 import { repoId } from '@/lib/db/db';
 import { buildBranchInbox, type BranchDecisions } from '@/lib/branch-inbox';
@@ -126,9 +124,7 @@ async function main() {
     );
     pulls = pullsByIssue(prs.map((p: any) => ({ ...p, closingIssuesReferences: { nodes: p.closingIssuesReferences } })));
   } catch {}
-  // Flow pages and feature pages.
-  const flows: Record<string, FlowView> = {};
-  for (const f of flowsOf(map)) flows[`fl/${f.id}`] = buildFlowView(map, f.id)!;
+  // Feature pages.
   const features: Record<string, FeatureView> = {};
   for (const { data } of map.features) {
     const view = buildFeatureView(map, data.id);
@@ -143,8 +139,6 @@ async function main() {
       open = await readOpenPulls(ghReader(`${owner}/${repo}`, (sha) => mapAtSha(sha, map), syncLimit), `${owner}/${repo}`);
     } catch {}
   }
-  const changes: Record<string, FeatureChanges> = {};
-  if (db) for (const [path, f] of Object.entries(features)) changes[path] = await featureChanges(db, `${owner}/${repo}`, { id: f.id, modules: f.modules.map((z) => z.id) }, open);
   let inbox: BranchDecisions[] | null = null;
   if (open) {
     const maps = new Map(open.map((p) => [p.headSha, p.map]));
@@ -179,9 +173,7 @@ async function main() {
     onboardPrompt: ONBOARD_PROMPT,
     decisions: decisionsView,
     control: buildControlView(map),
-    flows,
     features,
-    changes: db ? changes : null,
     inbox,
     waiting,
     dashboard,
@@ -218,7 +210,7 @@ async function main() {
   }
   const base = join(outDir, 'r', owner, repo);
   const pages = [['', 'Map'], ['map', 'Map'], ['decisions', 'Decisions'], ['tickets', 'Tickets'], ['control', 'Control']];
-  for (const [path, view] of [...Object.entries(flows), ...Object.entries(features)]) pages.push([path, view.title]);
+  for (const [path, view] of Object.entries(features)) pages.push([path, view.title]);
   // Each decision has its own page (#147).
   for (const d of decisionsView.all) pages.push([`decisions/${d.uid}`, `${d.id} ${d.title}`]);
   for (const [dir, title] of pages) {

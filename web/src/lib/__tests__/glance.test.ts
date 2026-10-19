@@ -31,7 +31,6 @@ const makeMap = (partial: Partial<AppMap> = {}): AppMap => ({
   flows: [],
   decisions: [],
   control: {},
-  tools: {},
   raw: [],
   errors: [],
   ...partial,
@@ -117,7 +116,7 @@ describe('buildFeatureView', () => {
 
 
 describe('buildControlView', () => {
-  test('names people, marks, always-ask defaults and tools without values', () => {
+  test('names people, marks and always-ask defaults', () => {
     const map = makeMap({
       surfaces: files('surfaces', [createSurface('pay', 'Payments')]),
       control: {
@@ -125,12 +124,6 @@ describe('buildControlView', () => {
         stakeholder: 'agos',
         critical: [{ ...mark('surface:pay'), recorded_by: 'toni' }, mark('module:secrets', 'off-limits')],
         always_ask: [{ id: 'emails', text: 'The change sends email to users.', by: 'agos', at: '2026-10-05' }],
-      },
-      tools: {
-        tools: [
-          { id: 'db', name: 'Staging DB', kind: 'database', reaches: 'staging data', mode: 'read', who: 'agents', how: 'psql $DATABASE_URL', env: ['DATABASE_URL'], status: 'granted' },
-          { id: 'deploy', name: 'Deploy', kind: 'deploy', reaches: 'production', mode: 'write', who: 'developer', how: 'railway up', status: 'missing' },
-        ],
       },
     });
     const view = buildControlView(map);
@@ -145,13 +138,6 @@ describe('buildControlView', () => {
     const own = view.alwaysAsk.find(a => a.id === 'emails')!;
     assert.strictEqual(own.isDefault, false);
     assert.strictEqual(own.attribution, 'by Agos on 2026-10-05');
-
-    const tools = view.toolGroups.flatMap(g => g.tools);
-    assert.strictEqual(view.toolGroups[0].label, 'Databases');
-    assert.deepStrictEqual(view.toolGroups[0].tools.map(t => [t.id, t.who, t.status]), [['db', 'Agents', 'granted']]);
-    assert.strictEqual(tools[1].who, 'Developer only');
-    // Env var names are shown so a developer can set them up; values never exist in the map.
-    assert.deepStrictEqual(tools[0].env, ['DATABASE_URL']);
   });
 
   test('a map without control has no people and only the default always-ask items', () => {
@@ -159,7 +145,6 @@ describe('buildControlView', () => {
     assert.strictEqual(view.developer, undefined);
     assert.strictEqual(view.stakeholder, undefined);
     assert.ok([...view.areas.modules, ...view.areas.surfaces].every(r => !r.critical));
-    assert.ok(view.toolGroups.every(g => g.tools.length === 0));
     assert.ok(view.alwaysAsk.every(a => a.isDefault));
   });
 });

@@ -1,12 +1,11 @@
 id: github-sync
 surface: mission-control
 title: GitHub Sync
-what: Keeps a record of finished work. The GitHub App sends two webhooks, one when a pull request closes and one for a push to the default branch. AppMap attaches each closed pull request and each commit on the default branch to the parts and modules that it touched. A commit that no pull request brought is outside the proof loop and has the mark "no proof attached". AppMap reads open pull requests from GitHub when a page asks, and never stores them. A feature is in flight when an open pull request touches its modules. A repo with no webhook still has every page that works from the map files.
-reach: Install the AppMap GitHub App with its webhook. Then open a feature and see Changes.
+what: Keeps a record of finished work. The GitHub App sends two webhooks, one when a pull request closes and one for a push to the default branch. AppMap attaches each closed pull request and each commit on the default branch to the parts and modules that it touched. A commit that no pull request brought is outside the proof loop and has the mark "no proof attached". AppMap reads open pull requests from GitHub when a page asks, and never stores them. A repo with no webhook still has every page that works from the map files.
+reach: Install the AppMap GitHub App with its webhook. Then see What changed on the home.
 entry:
   - 'web/src/lib/db/sync.ts'
   - 'web/src/lib/db/github-reader.ts'
-  - 'web/src/lib/db/feature-changes.ts'
   - 'web/src/lib/open-pulls.ts'
   - 'web/src/lib/open-pulls-service.ts'
   - 'web/src/app/api/github/webhook'

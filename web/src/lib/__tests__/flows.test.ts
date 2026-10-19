@@ -1,7 +1,6 @@
 import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
-import { featureScopes, flowsOf, loadMap, validate, type AppMap, type VirtualFS } from '@appmap/core';
-import { buildFlowView } from '../flows';
+import { featureScopes, flowFeatures, flowsOf, loadMap, validate, type AppMap, type VirtualFS } from '@appmap/core';
 import { buildFeatureView } from '../glance';
 
 const file = <T,>(data: T) => ({ file: 'x.yaml', data });
@@ -31,7 +30,6 @@ const map: AppMap = {
   ],
   decisions: [],
   control: { developer: 'antonio', critical: [{ subject: 'module:billing', decides: 'developer', by: 'antonio', at: '2026-10-04' }] },
-  tools: {},
   raw: [],
   errors: [],
   flows: [
@@ -41,21 +39,12 @@ const map: AppMap = {
   ],
 };
 
-test('flows - a flow page lists its present features in step order, the surfaces and modules it crosses, and its risk', () => {
-  const v = buildFlowView(map, 'onboarding')!;
-  assert.deepEqual(v.steps.map((s) => [s.step, s.id, s.optional]), [[1, 'invite', false], [2, 'signup', false], [3, 'pay', true]]);
-  assert.deepEqual(v.surfaces.map((s) => s.id), ['email', 'web']);
-  assert.deepEqual(v.modules.map((z) => z.id), ['auth', 'db', 'billing']);
-  assert.deepEqual(v.roles, [{ id: 'member', title: 'Gym members' }]);
-  assert.equal(v.risk, '1 of 3 features are critical.');
-  assert.deepEqual(v.owners, [{ id: 'antonio', name: 'Antonio' }]);
-  assert.equal(buildFlowView(map, 'old'), null, 'a deprecated flow is hidden');
+test('flows - a deprecated flow is hidden', () => {
   assert.deepEqual(flowsOf(map).map((f) => f.id), ['onboarding']);
 });
 
 test('flows - a feature listed twice in a flow is one step, at its first place', () => {
   const twice = { ...map, flows: [file({ id: 'loop', title: 'Loop', what: 'x', steps: [{ feature: 'invite' }, { feature: 'signup' }, { feature: 'invite', optional: true }] })] };
-  assert.deepEqual(buildFlowView(twice, 'loop')!.steps.map((s) => [s.step, s.id, s.optional]), [[1, 'invite', false], [2, 'signup', false]]);
   assert.deepEqual(buildFeatureView(twice, 'invite')!.groupings.flows, [{ id: 'loop', title: 'Loop', step: 1, steps: 2, optional: false }]);
 });
 
@@ -83,7 +72,7 @@ test('flows - core loads .map/flows/*.yaml with the map; a flow file that does n
   };
   const loaded = await loadMap(fs, '.map');
   assert.deepEqual(loaded.flows.map((f) => f.file), ['flows/a.yaml']);
-  assert.deepEqual(buildFlowView(loaded, 'a')!.steps.map((s) => s.id), ['signup'], 'a malformed step is skipped in the views');
+  assert.deepEqual(flowFeatures(loaded, loaded.flows[0].data).map((s) => s.feature.id), ['signup'], 'a malformed step is skipped');
   assert.ok(validate(loaded).errors.some((e) => e.includes('flows/a.yaml [steps[1]]: expected { node: <id> }')));
 
   files['.map/flows/broken.yaml'] = 'id: [';

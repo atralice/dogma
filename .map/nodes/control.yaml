@@ -14,7 +14,6 @@ arcs:
   - { name: Mark critical, to: control.your-changes, control: button }
   - { name: Add, to: control.your-changes, control: button, inputs: [New always-ask item] }
   - { name: Invite <name> without GitHub, to: invite-stakeholder, control: button }
-  - { name: Grant, to: control.changes, control: button }
   - { name: Import names, to: import-names, control: button }
   - { name: All repositories, to: repositories, control: faint-link, menu: true }
   - { name: Map, to: map, control: plain, menu: true }
@@ -22,10 +21,6 @@ arcs:
   - { name: Tickets, to: tickets, control: plain, menu: true }
 states:
   - { id: invite-link, title: Copy the invitation link }
-  - id: changes
-    title: Changes
-    arcs:
-      - { name: Open in Claude Code, to: changes-prompt, control: cta }
   - id: your-changes
     title: Your changes
     arcs:

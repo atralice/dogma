@@ -9,8 +9,6 @@ feature: feature-page
 modules: [web-map-pages, web-github]
 door: { address: "/r/:owner/:repo/f/:feature", action: open-repo }
 arcs:
-  - { name: "<flow>", to: flow-page, control: link }
-  - { name: "#<n> open", to: github-pull-request, control: link }
   - { name: All repositories, to: repositories, control: faint-link, menu: true }
   - { name: Map, to: map, control: plain, menu: true }
   - { name: Decisions, to: decisions, control: plain, menu: true }

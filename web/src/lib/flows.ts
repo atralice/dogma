@@ -1,10 +1,10 @@
-import type { AppMap, Feature, Person } from '@appmap/core';
-import { controlFor, featureFlows, flowFeatures, flowsOf, labelsFor, person, roleFeatures } from '@appmap/core';
+import type { AppMap, Feature } from '@appmap/core';
+import { featureFlows, labelsFor } from '@appmap/core';
 
-// Flow and role pages, and where a feature sits in each grouping (#42).
+// Where a feature sits in each grouping (#42). Flows have no page: the map draws them (D-181-1).
 // A flow is an ordered path a user follows to a goal, across surfaces: `.map/flows/<id>.yaml`.
 // A role is a kind of user of the mapped app: the `audiences` in appmap.yaml.
-// Core loads and checks flows (D-30); this file only builds the views.
+// Core loads and checks flows (D-30).
 
 /** Where a feature sits in each grouping: its flows (with the step), roles and apps. */
 export interface FeatureGroupings {
@@ -16,72 +16,3 @@ export interface FeatureGroupings {
 export function featureGroupings(map: AppMap, feature: Feature): FeatureGroupings {
   return { flows: featureFlows(map, feature.id), roles: labelsFor(map, feature, 'audiences'), apps: labelsFor(map, feature, 'appears_in') };
 }
-
-/** A feature as a row on a flow or role page. */
-export interface GroupFeature {
-  id: string;
-  title: string;
-  what: string;
-  critical: boolean;
-  surfaceId: string;
-  surfaceTitle: string;
-  modules: Array<{ id: string; title: string }>;
-}
-
-function groupFeature(map: AppMap, f: Feature, moduleTitles: Map<string, string>): GroupFeature {
-  return {
-    id: f.id,
-    title: f.title,
-    what: f.what,
-    critical: controlFor(map, `feature:${f.id}`).critical,
-    surfaceId: f.surface,
-    surfaceTitle: map.surfaces.find(s => s.data.id === f.surface)?.data.title ?? f.surface,
-    modules: (f.modules ?? []).flatMap(id => (moduleTitles.has(id) ? [{ id, title: moduleTitles.get(id)! }] : [])),
-  };
-}
-
-const moduleTitles = (map: AppMap) => new Map(map.modules.map(z => [z.data.id, z.data.title]));
-
-const unique = <T extends { id: string }>(items: T[]): T[] => [...new Map(items.map(i => [i.id, i])).values()];
-
-/** "2 of 5 features are critical." The line that tells how risky a change in this group is. */
-function riskLine(features: GroupFeature[]): string {
-  const critical = features.filter(f => f.critical).length;
-  if (features.length === 0) return 'No features yet.';
-  if (critical === 0) return 'No feature here is critical.';
-  return `${critical} of ${features.length} ${features.length === 1 ? 'feature is' : 'features are'} critical.`;
-}
-
-export interface FlowView {
-  id: string;
-  title: string;
-  what: string;
-  reach?: string;
-  owners: Person[];
-  steps: Array<GroupFeature & { step: number; optional: boolean }>;
-  /** The surfaces and modules the flow crosses, and the roles who use its features. */
-  surfaces: Array<{ id: string; title: string }>;
-  modules: Array<{ id: string; title: string }>;
-  roles: Array<{ id: string; title: string }>;
-  risk: string;
-}
-
-export function buildFlowView(map: AppMap, flowId: string): FlowView | null {
-  const flow = flowsOf(map).find(f => f.id === flowId);
-  if (!flow) return null;
-  const titles = moduleTitles(map);
-  const steps = flowFeatures(map, flow).map((s, i) => ({ ...groupFeature(map, s.feature, titles), step: i + 1, optional: s.optional }));
-  return {
-    id: flow.id,
-    title: flow.title,
-    what: flow.what,
-    reach: flow.reach,
-    owners: (flow.owners ?? []).map(id => person(map, id) ?? { id, name: id }),
-    steps,
-    surfaces: unique(steps.map(s => ({ id: s.surfaceId, title: s.surfaceTitle }))),
-    modules: unique(steps.flatMap(s => s.modules)),
-    roles: unique(flowFeatures(map, flow).flatMap(s => labelsFor(map, s.feature, 'audiences'))),
-    risk: riskLine(steps),
-  };
-}
-

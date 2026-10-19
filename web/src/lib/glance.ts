@@ -86,43 +86,12 @@ export interface ControlView {
   /** Who decides each part and module: every surface with its features, and every module. */
   areas: ControlAreas;
   alwaysAsk: Array<{ id: string; text: string; isDefault: boolean; attribution?: string }>;
-  /** The tool catalog, grouped by kind. Names only: env var names, never values. */
-  toolGroups: Array<{ kind: string; label: string; tools: ToolRow[] }>;
-  /** How a change produces proof: the test command, and the preview and screenshot tools. */
-  proof: { tests?: string; preview?: string; screenshots?: string };
   /** Environment requirements, grouped by kind, required first. Names only. No present or missing status: AppMap cannot see the machine. */
   requirements: { groups: Array<{ kind: string; title: string; items: RequirementRow[] }>; checkAll: string };
 }
 
-/** A requirement as the map has it, with the owner's and the tool's names, and its two prompts. */
+/** A requirement as the map has it, with the owner's name, and its two prompts. */
 export type RequirementRow = Requirement & { checkPrompt: string; setupPrompt: string };
-
-export interface ToolRow {
-  id: string;
-  name: string;
-  kind: string;
-  reaches: string;
-  how: string;
-  mode: string;
-  who: string;
-  status: 'granted' | 'missing';
-  env: string[];
-  requires: string[];
-  /** "by Antonio Tralice on 2026-10-03" */
-  granted?: string;
-}
-
-const TOOL_GROUPS: Array<{ kind: string; label: string }> = [
-  { kind: 'database', label: 'Databases' },
-  { kind: 'environment', label: 'Environments and previews' },
-  { kind: 'deploy', label: 'Deploys' },
-  { kind: 'review', label: 'Review' },
-  { kind: 'screenshot', label: 'Screenshots' },
-  { kind: 'plugin', label: 'Plugins and MCP servers' },
-  { kind: 'setup', label: 'Setup scripts' },
-  { kind: 'other', label: 'Other' },
-];
-
 
 export const ownerViews = (map: AppMap, ids: string[] | undefined): OwnerView[] =>
   (ids ?? []).map(id => person(map, id) ?? { id, name: id });
@@ -317,36 +286,12 @@ export function buildControlView(map: AppMap): ControlView {
       isDefault: a.default === true,
       attribution: a.default ? undefined : attribution(map, a),
     })),
-    toolGroups: TOOL_GROUPS.map(g => ({
-      ...g,
-      tools: (map.tools.tools ?? [])
-        .filter(t => t.kind === g.kind)
-        .map(t => ({
-          id: t.id,
-          name: t.name,
-          kind: t.kind,
-          reaches: t.reaches,
-          how: t.how,
-          mode: t.mode,
-          who: t.who === 'agents' ? 'Agents' : 'Developer only',
-          status: t.status,
-          env: t.env ?? [],
-          requires: t.requires ?? [],
-          granted: t.status === 'granted' && t.granted_by ? attribution(map, { by: t.granted_by, at: t.granted_at }) : undefined,
-        })),
-    })),
-    proof: (() => {
-      const p = map.tools.proof ?? {};
-      const name = (id?: string) => (id ? (map.tools.tools?.find(t => t.id === id)?.name ?? id) : undefined);
-      return { tests: p.tests === undefined ? undefined : ([] as string[]).concat(p.tests).join(" && "), preview: name(p.preview), screenshots: name(p.screenshots) };
-    })(),
     requirements: {
       groups: groups.map(g => ({
         ...g,
         items: g.items.map(r => ({
           ...r,
           owner: r.owner && personName(map, r.owner),
-          tool: r.tool && (map.tools.tools?.find(t => t.id === r.tool)?.name ?? r.tool),
           checkPrompt: checkPrompt(r),
           setupPrompt: setupPrompt(r),
         })),

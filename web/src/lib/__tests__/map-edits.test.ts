@@ -52,12 +52,3 @@ test('edits - answering an open question, and changing an answer with a new deci
   assert.ok(change.includes('Do not edit D-6: add a new file .map/decisions/<new UUID>.yaml with the next free D-number'));
   assert.ok(change.includes(`supersedes: ${uid}`));
 });
-
-test('edits - granting and revoking a tool records who did it', () => {
-  const actor = { personId: 'antonio', name: 'Antonio', login: 'atralice' };
-  const grant = buildEditPrompt('a/b', [{ type: 'tool', id: 'worktree-init', name: 'Worktree setup', verdict: 'grant' }], actor, '2026-10-04');
-  assert.ok(grant.includes('grant the tool worktree-init ("Worktree setup"): set status: granted, and add granted_by and granted_at'));
-  assert.ok(grant.includes('by: antonio and at: 2026-10-04'));
-  const revoke = buildEditPrompt('a/b', [{ type: 'tool', id: 'railway', name: 'Railway', verdict: 'revoke' }], actor, '2026-10-04');
-  assert.ok(revoke.includes('revoke the tool railway ("Railway"): set status: missing'));
-});

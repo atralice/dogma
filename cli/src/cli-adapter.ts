@@ -14,15 +14,9 @@ import {
   reduceMapDecisions,
   decisionChain,
   findDecision,
-  decisionBrief,
-  decisionSessionPrompt,
-  assigneeFor,
-  compareDecisionIds,
-  personName,
-  toolReadiness,
   DEFAULT_PROMPTS
 } from '@appmap/core';
-import type { AppMap, CheckResult, Decision, ToolReadiness, ValidationResult } from '@appmap/core';
+import type { AppMap, CheckResult, Decision, ValidationResult } from '@appmap/core';
 import { NodeFSAdapter } from './fs-adapter.js';
 
 const NOT_FOUND = '.map/ directory not found (searched up from current directory)';
@@ -201,30 +195,4 @@ export async function decisions(cwd: string, id: string | null): Promise<{ map: 
   const found = findDecision(log, id);
   if (!found) throw new Error(`Not found: decision ${id}. Run \`map decisions\` to list them.`);
   return { map, current: log.current, chain: decisionChain(log, found.uid) };
-}
-
-function commandExists(name: string): boolean {
-  try {
-    execFileSync(process.platform === 'win32' ? 'where' : 'which', [name], { stdio: 'ignore' });
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-/** Which catalog tools are ready here: granted, commands on the PATH, env vars set (presence only). */
-export async function doctor(cwd: string): Promise<ToolReadiness[]> {
-  const { map } = await load(cwd);
-  return toolReadiness(map, name => Boolean(process.env[name]), commandExists);
-}
-
-/** A decision-session prompt for the open questions, optionally only those waiting for one person. */
-export async function decisionPrompt(cwd: string, forPerson?: string): Promise<string> {
-  const { map } = await load(cwd);
-  const open = reduceMapDecisions(map).current.filter(d => !d.answer && (!forPerson || assigneeFor(map, d) === forPerson));
-  if (open.length === 0) return forPerson ? `No open questions wait for ${forPerson}.` : 'No open questions.';
-  const name = (id?: string) => personName(map, id);
-  const briefs = open.sort((a, b) => compareDecisionIds(a.id, b.id)).map(d => decisionBrief(d, name));
-  const person = forPerson ? { id: forPerson, name: name(forPerson) } : { name: 'the developer' };
-  return decisionSessionPrompt(map.config.github ?? map.config.name, briefs, person, new Date().toISOString().slice(0, 10));
 }

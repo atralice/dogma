@@ -11,9 +11,7 @@ export type MapEdit =
    * A person answers an open question, or (`change`) replaces an existing answer with a new decision
    * that supersedes it. `value` is `yes`/`no`, an option id, or a level.
    */
-  | { type: 'answer'; uid: string; id: string; title: string; value: string | number; label: string; why?: string; change?: boolean }
-  /** The developer grants or revokes a catalog tool. */
-  | { type: 'tool'; id: string; name: string; verdict: 'grant' | 'revoke' };
+  | { type: 'answer'; uid: string; id: string; title: string; value: string | number; label: string; why?: string; change?: boolean };
 
 /** Who is making the edits: a person in `.map/appmap.yaml`, or only a GitHub login. */
 export interface EditActor {
@@ -23,7 +21,7 @@ export interface EditActor {
 }
 
 const identity = (e: MapEdit) =>
-  e.type === 'mark' ? `mark:${e.key}` : e.type === 'answer' ? `answer:${e.uid}` : e.type === 'tool' ? `tool:${e.id}` : `ask:${e.text}`;
+  e.type === 'mark' ? `mark:${e.key}` : e.type === 'answer' ? `answer:${e.uid}` : `ask:${e.text}`;
 
 /** Adds `edit`, replacing an earlier edit of the same thing. An edit back to the original value cancels it. */
 export function addEdit(edits: readonly MapEdit[], edit: MapEdit): MapEdit[] {
@@ -46,11 +44,6 @@ const DECIDES_TEXT: Record<Decider, string> = {
 
 function describe(e: MapEdit, who: string): string {
   if (e.type === 'always-ask') return `Add an always-ask item: ${quoteEnd(e.text)}`;
-  if (e.type === 'tool') {
-    return e.verdict === 'grant'
-      ? `In .map/tools.yaml, grant the tool ${e.id} (${quote(e.name)}): set status: granted, and add granted_by and granted_at for the person below.`
-      : `In .map/tools.yaml, revoke the tool ${e.id} (${quote(e.name)}): set status: missing, and remove granted_by and granted_at.`;
-  }
   if (e.type === 'answer') {
     const value = typeof e.value === 'number' ? String(e.value) : `"${e.value}"`;
     const reason = e.why ? `, and why: ${quote(e.why)} (their words)` : ' (they gave no reason, so leave out why)';

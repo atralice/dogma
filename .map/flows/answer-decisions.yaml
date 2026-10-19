@@ -8,6 +8,10 @@ steps:
   - node: accept-invite
     optional: true
   - node: decisions
+  - node: decisions.changes
+    optional: true
+  - node: changes-prompt
+    optional: true
   - node: answer-on-branch
   - node: answer-comment
 owners: [antonio]

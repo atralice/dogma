@@ -1,9 +1,6 @@
 id: map-doctor
 surface: cli
 title: Map Doctor
-what: Shows which catalog tools are ready on this machine. It checks commands on the PATH and environment variable names, never values.
-reach: Run `map doctor`.
-entry:
-  - 'packages/core/src/doctor.ts'
-modules: [cli, core]
+what: The old command that showed which catalog tools were ready on a machine. It left with ticket 181 (D-181-4).
+deprecated: true
 owners: [antonio]

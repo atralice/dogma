@@ -52,7 +52,7 @@ Loading an unchanged map costs one call (the branch's head commit). Issues, pull
 - `/r/:owner/:repo` — Map home with three lens tabs:
   - **Product:** Surfaces → Features (critical badge from `control.yaml`)
   - **Implementation:** Zones
-  - **Control:** Developer and stakeholder, critical marks, always-ask list, tool catalog (names only)
+  - **Control:** Developer and stakeholder, critical marks, always-ask list, setup requirements (names only)
 - **Empty-state:** When `.map/appmap.yaml` missing → the one onboarding prompt to paste into an agent
 - `/r/:owner/:repo/map` — **Map:** surfaces → features → zones on one canvas. Select a node to light up its path and see reach, entry points, who decides (with who marked it and when), owners and decisions
 

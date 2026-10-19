@@ -6,7 +6,7 @@ import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import { execFileSync, spawnSync } from 'child_process';
 import { agentsBlock, coverageFor, featureScopes, reduceMapDecisions, workflowLines, DEFAULT_PROMPTS, fillPrompt, loadMap, promptsOf, checkAllPrompt, checkPrompt, requirementGroups, setupPrompt, compareDecisionIds, formatDecisions, parseDecisionId, gateLines, ASK_STEPS, IMPORTANT_TICKET_TEXT, PROPOSAL_STEPS, decisionLine as formatDecisionLine, formatCheck, upsertAgentsBlock, AGENTS_END, AGENTS_START, PROOF_END, PROOF_START, SUMMARY_START, SUMMARY_END, USAGE_START, USAGE_END } from '@appmap/core';
-import { validate, check, proof, writeAgentsBlock, hookDecision, decisions, doctor, decisionPrompt, load, prompts } from '../cli-adapter.js';
+import { validate, check, proof, writeAgentsBlock, hookDecision, decisions, load, prompts } from '../cli-adapter.js';
 import { VERSION } from '../version.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -43,7 +43,7 @@ function repo(files: Files): string {
   return root;
 }
 
-/** A valid map: one stakeholder-kept module, a custom always-ask item, a decision, and a tool catalog. */
+/** A valid map: one stakeholder-kept module, a custom always-ask item, and a decision. */
 const VALID: Files = {
   '.map/appmap.yaml': `schema_version: 5
 name: bloc
@@ -131,30 +131,6 @@ always_ask:
     by: agos
     recorded_by: antonio
     at: 2026-10-05
-`,
-  '.map/tools.yaml': `tools:
-  - id: test-db
-    name: Test database
-    kind: database
-    reaches: The local test database
-    mode: read
-    who: agents
-    how: Run psql "$DATABASE_URL" after you load .env.test
-    env: [DATABASE_URL]
-    status: granted
-    granted_by: antonio
-    granted_at: 2026-10-05
-  - id: preview
-    name: Railway preview
-    kind: environment
-    reaches: A preview of the pull request
-    mode: read
-    who: agents
-    how: Open the preview URL from the pull request
-    status: missing
-proof:
-  tests: pnpm test
-  preview: preview
 `,
   'src/app/trainer/payments/page.tsx': 'export default 1;\n',
   'src/app/trainer/roster/page.tsx': 'export default 1;\n',
@@ -326,21 +302,21 @@ test('validate - credential-like values fail; variable names pass', async () => 
   const token = 'ghp_' + 'a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8';
   const result = await validate(
     variant({
-      '.map/tools.yaml': `tools:
+      '.map/requirements.yaml': `requirements:
   - id: db
-    name: Database
-    kind: database
-    reaches: postgres://admin:hunter22@db.example.com/app
-    mode: read
-    who: agents
-    how: Use token ${token}
-    env: [DATABASE_URL, database_url]
-    status: missing
+    kind: env
+    name: database_url
+    description: postgres://admin:hunter22@db.example.com/app
+    required: true
+    environments: [local]
+    secret: false
+    get: Use token ${token}
+  - { id: db-url, kind: env, name: DATABASE_URL, description: The database., required: true, environments: [local], secret: false, get: Ask Antonio }
 `,
     })
   );
-  assert.ok(has(result.errors, 'tools.yaml [tools[0].reaches]: looks like a URL with a password'));
-  assert.ok(has(result.errors, 'tools.yaml [tools[0].how]: looks like a GitHub token'));
+  assert.ok(has(result.errors, 'requirements.yaml [requirements[0].description]: looks like a URL with a password'));
+  assert.ok(has(result.errors, 'requirements.yaml [requirements[0].get]: looks like a GitHub token'));
   assert.ok(has(result.errors, '"database_url" is not a variable name'));
   assert.ok(!has(result.errors, '"DATABASE_URL"'));
 });
@@ -609,24 +585,6 @@ test('decisions - a decision card: each option with gain, cost, when, example an
   assert.deepEqual((await validate(variant(dec(43, { answer: '{ value: "yes", by: agos, at: 2026-10-06, why: Confirmed by Agos. }' })))).errors, []);
 });
 
-test('decisions - a session prompt for open questions, filtered by assignee', async () => {
-  const root = variant({
-    ...dec(4, { proposed: '{ value: "yes", by: claude, at: 2026-10-06, why: It is faster. }', scope: 'feature:roster' }),
-    ...dec(5, { scope: 'module:billing' }),
-  });
-  const all = await decisionPrompt(root);
-  assert.ok(all.startsWith('Help me decide open AppMap decisions in atralice/gb.'));
-  assert.ok(all.includes(`1. D-4 Rule 4 (scope feature:roster; file .map/decisions/${uid(4)}.yaml)`));
-  assert.ok(all.includes('Options: "yes" = Yes | "no" = No'));
-  assert.ok(all.includes('Suggested by Claude: Yes. Their reason: It is faster.'));
-  assert.ok(all.includes('Never answer for me; a skipped question stays open.'));
-  // module:billing is kept by the stakeholder (agos); feature:roster is the developer's (antonio).
-  const agos = await decisionPrompt(root, 'agos');
-  assert.ok(agos.includes('D-5') && !agos.includes('D-4'));
-  assert.ok(agos.includes('I am Agos.') && agos.includes('by: agos'));
-  assert.equal(await decisionPrompt(repo(VALID), 'agos'), 'No open questions wait for agos.');
-});
-
 test('decisions - follow_up links the ticket for the code change, and must be a URL', async () => {
   const root = variant({
     ...dec(3, { answer: '{ value: "yes", by: agos, at: 2026-10-06 }', follow_up: 'https://github.com/atralice/gb/issues/27' }),
@@ -636,12 +594,11 @@ test('decisions - follow_up links the ticket for the code change, and must be a 
   assert.ok(has(result.errors, '[follow_up]: must be the URL of the ticket'));
   const { map, current } = await decisions(root, null);
   assert.ok(formatDecisions(map, current).includes('D-3 Rule 3: Yes (Agos, 2026-10-06) Code change: https://github.com/atralice/gb/issues/27. While that ticket is open, the code may not follow this answer yet.'));
-  assert.ok((await decisionPrompt(root)).includes('If an answer needs a code change, do not change the code. Open a ticket'));
 });
 
 test('requirements - names only: kinds, fields, credentials and partial values fail; prompts are the exact text; groups put required first', async () => {
   const reqs = (items: string) => ({ '.map/requirements.yaml': `requirements:\n${items}` });
-  const good = `  - { id: stripe-key, kind: env, name: STRIPE_SECRET_KEY, description: Charges cards., required: true, environments: [local, preview], secret: true, get: Stripe dashboard test keys, owner: antonio, tool: test-db }
+  const good = `  - { id: stripe-key, kind: env, name: STRIPE_SECRET_KEY, description: Charges cards., required: true, environments: [local, preview], secret: true, get: Stripe dashboard test keys, owner: antonio }
   - { id: sentry, kind: env, name: SENTRY_DSN, description: Sends errors., required: false, environments: [production], secret: false, get: Sentry project settings }
   - { id: node, kind: cli, name: node, description: Runs the app., required: true, version: "22", install: nvm install 22, check: node --version, get: nvm install 22 }
   - { id: db, kind: database, name: Bloc database, description: The app data., required: true, engine: Postgres, version: "16", get: Run pnpm db:seed }
@@ -667,7 +624,7 @@ test('requirements - names only: kinds, fields, credentials and partial values f
       reqs(`  - { id: a, kind: env, name: sk_live_abcdefghijklmnop, description: x, required: yes, get: y }
   - { id: b, kind: env, name: API_KEY, description: The key starts with sk_live., required: true, environments: [staging], secret: true, get: Ask }
   - { id: c, kind: cli, name: psql, description: x, required: true, get: brew install postgresql }
-  - { id: d, kind: database, name: x, description: x, required: true, get: x, tool: nope }
+  - { id: d, kind: database, name: x, description: x, required: true, get: x }
   - { id: e, kind: env, name: TOKEN, description: x, required: true, environments: [local], secret: true, get: "password: hunter2hunter2" }
 `)
     )
@@ -681,29 +638,12 @@ test('requirements - names only: kinds, fields, credentials and partial values f
   assert.ok(has(bad.errors, '[requirements[2].install]: missing: the install command'));
   assert.ok(has(bad.errors, '[requirements[2].check]: missing: the command that checks it'));
   assert.ok(has(bad.errors, '[requirements[3].engine]: missing: the engine'));
-  assert.ok(has(bad.errors, '[requirements[3].tool]: unknown tool "nope"'));
   assert.ok(has(bad.errors, 'looks like a secret value'));
 });
 
 test('requirements - a requirements value that is not a list is an error', async () => {
   const result = await validate(variant({ '.map/requirements.yaml': 'requirements: { id: node }\n' }));
   assert.ok(has(result.errors, 'requirements.yaml: requirements must be a list of items'));
-});
-
-test('doctor - checks env names and commands, never values', async () => {
-  const root = variant({
-    '.map/tools.yaml': `tools:
-  - { id: db, name: Test database, kind: database, reaches: The test DB, mode: read, who: agents, how: psql, env: [APPMAP_TEST_DB_URL], requires: [node], status: granted }
-  - { id: deploy, name: Deploy, kind: deploy, reaches: Prod, mode: write, who: developer, how: x, requires: [no-such-command-xyz], status: granted }
-  - { id: init, name: Worktree setup, kind: setup, reaches: A fresh worktree, mode: write, who: agents, how: bash scripts/init.sh, status: missing }
-`,
-  });
-  process.env.APPMAP_TEST_DB_URL = 'postgres://secret';
-  const rows = await doctor(root);
-  delete process.env.APPMAP_TEST_DB_URL;
-  assert.deepEqual(rows.map(r => [r.tool.id, r.ready]), [['db', true], ['deploy', false], ['init', false]]);
-  assert.deepEqual(rows[1].missingCommands, ['no-such-command-xyz']);
-  assert.ok(!JSON.stringify(rows).includes('secret'));
 });
 
 test('validate - long sentences get an STE warning', async () => {
@@ -814,16 +754,16 @@ test('hook - a broken map allows the edit and warns the developer and the agent 
   assert.equal(json.hookSpecificOutput.permissionDecision, undefined);
 });
 
-test('proof - template has markers, control, and the reason for each missing proof', async () => {
+test('proof - template has markers and control, and asks which tests ran with no default command (D-181-4)', async () => {
   const text = await proof(repo(VALID), ['payments'], 'abc1234');
   assert.ok(text.startsWith(SUMMARY_START) && text.endsWith(USAGE_END));
   assert.ok(text.indexOf(SUMMARY_END) < text.indexOf(PROOF_START) && text.indexOf(PROOF_END) < text.indexOf(USAGE_START));
   assert.ok(text.includes('**Parts:** Membership payments (feature:payments)'));
   assert.ok(text.includes('**Modules:** billing'));
   assert.ok(text.includes('**Critical:** yes. Agos (stakeholder) decides.'));
-  assert.ok(text.includes('**Preview:** none: Railway preview is missing (not granted yet)'));
-  assert.ok(text.includes('**Screenshots:** none: no screenshot tool in the catalog'));
-  assert.ok(text.includes('(`pnpm test`)'));
+  assert.ok(text.includes('**Tests:** <which tests ran, and passed or failed>\n'));
+  assert.ok(text.includes('**Preview:** <link to the change running, or "none: <why>">'));
+  assert.ok(text.includes('**Screenshots:** <before and after, attached below; or "none: no visible change">'));
   assert.ok(text.includes('Proof for commit abc1234.'));
 });
 

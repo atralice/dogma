@@ -1,27 +1,34 @@
 'use client';
 
 import Link from 'next/link';
-import { Panel, PanelBody, PanelHeader, Text, KeyValue, type KeyValueItem, CriticalMark, InlineCode, Breadcrumb, OwnerList } from '@appmap/ui';
+import { Panel, PanelBody, PanelHeader, Text, KeyValue, type KeyValueItem, CriticalMark, InlineCode, Breadcrumb, OwnerList, Tag } from '@appmap/ui';
 import { DECISION_LEVELS, type FeatureView as FeatureViewType } from '@/lib/glance';
 import { DecisionItem } from '../../DecisionItem';
-import { flowSteps, Tags } from '../../GroupView';
-import { FeatureChanges } from './FeatureChanges';
-import { useInvited } from '../../RepoLinks';
-import type { FeatureChanges as Changes } from '@/lib/db/feature-changes';
 
 interface Props {
   owner: string;
   repo: string;
   feature: FeatureViewType;
   appName?: string;
-  /** From the GitHub sync. Null: no database. Left out (the local preview): no Changes panel. */
-  changes?: Changes | null;
 }
 
-export default function FeatureView({ owner, repo, feature, appName, changes }: Props) {
+/** A feature's flows as tags: "Onboarding (step 2 of 6)". Flows have no page: the map shows them (D-181-1). */
+const flowSteps = (flows: FeatureViewType['groupings']['flows']) =>
+  flows.map((f) => ({ id: f.id, title: `${f.title} (step ${f.step} of ${f.steps}${f.optional ? ', optional' : ''})` }));
+
+/** Plain tags: flows, roles and surfaces have no page (D-46, D-181-1). */
+function Tags({ items, none }: { items: Array<{ id: string; title: string }>; none: string }) {
+  if (items.length === 0) return <Text tone="muted">{none}</Text>;
+  return (
+    <span style={{ display: 'inline-flex', flexWrap: 'wrap', gap: '8px' }}>
+      {items.map((x) => <Tag key={x.id}>{x.title}</Tag>)}
+    </span>
+  );
+}
+
+export default function FeatureView({ owner, repo, feature, appName }: Props) {
   const basePath = `/r/${owner}/${repo}`;
-  // An invited person sees no GitHub links (D-172-1). Nobody sees code: no files or modules (D-177-1).
-  const invited = useInvited();
+  // Nobody sees code here: no files or modules (D-177-1), and no pull requests by module (D-181-3).
   const repoLabel = appName || `${owner}/${repo}`;
 
   const items: KeyValueItem[] = [
@@ -38,7 +45,7 @@ export default function FeatureView({ owner, repo, feature, appName, changes }: 
         </>
       ),
     },
-    { term: 'Flows', value: <Tags href={`${basePath}/fl`} items={flowSteps(feature.groupings.flows)} none="In no flow" /> },
+    { term: 'Flows', value: <Tags items={flowSteps(feature.groupings.flows)} none="In no flow" /> },
     { term: 'Roles', value: <Tags items={feature.groupings.roles} none="No role recorded" /> },
     { term: 'Apps', value: feature.groupings.apps.length > 0 ? feature.groupings.apps.map((a) => a.title).join(', ') : <Text tone="muted">No app recorded</Text> },
     { term: 'Owners', value: <OwnerList people={feature.owners} showRoles /> },
@@ -66,8 +73,6 @@ export default function FeatureView({ owner, repo, feature, appName, changes }: 
           <KeyValue items={items} />
         </PanelBody>
       </Panel>
-
-      {changes !== undefined && !invited && <FeatureChanges owner={owner} repo={repo} changes={changes} />}
 
       {/* Every decision that applies, narrowest first. Each shows who answered it, or who it waits for. */}
       <Panel>
