@@ -9,7 +9,7 @@ Examples are from AppMap or made up. None come from a client.
 
 ## 1. What AppMap is
 
-**AppMap is rails for agents, generated from the code, and one window where a person who reads no code sees what the app is, what changed, what needs them, and what it costs and how fast it goes.** Agents do the work and the analysis. The tracker owns the future.
+**AppMap is rails for agents, generated from the code, and one window where a person who reads no code sees what the app is, what changed and what needs them.** (Cost and speed left with #175, D-175-2: the cost of each change is in its pull request.) Agents do the work and the analysis. The tracker owns the future.
 
 Antonio's framing (2026-10-12): "like Ruby on Rails, but agents on rails". Agents build so fast that it is hard to keep track of what you are building, and easy to derail. The rails make agents faster on the code (to benchmark: the same ticket, a fresh agent, with and without `.map/`), and they keep a person in control without reading it.
 
@@ -19,7 +19,7 @@ Three jobs:
 |---|---|---|---|
 | 1 | **Rails** | The map, control, decisions, proof and prompt templates. An agent generates them from the code. | Files in the repo, the CLI and the skills. Free. |
 | 2 | **Registry** | Every source an agent may connect to, by name: databases, analytics, feedback, deploys, review tools. Who may use it, read or write, granted or missing. Never the data. | Files in the repo, shown in the window. Free. |
-| 3 | **Window** | The app map at the centre. What changed with its proof, what needs you, decisions, control, tickets from the tracker, and the numbers on cost and speed. | Hosted. Paid. |
+| 3 | **Window** | The app map at the centre. What changed with its proof, what needs you, decisions, control, and tickets from the tracker. | Hosted. Paid. |
 
 ### Who it's for
 
@@ -38,12 +38,11 @@ Measured against section 1. Each line names its parts in the map, so the prune d
 - **The map** in `.map/`: surfaces, features, flows, nodes and zones, modules, control, sources, requirements, decisions and prompt templates. Module: map-files.
 - **Onboarding.** An agent generates the map from the code, proposes the first round of control, drafts the registry and adds the AGENTS block. Parts: onboard-skill, agents-block.
 - **The pack.** One compact slice of the map for a feature or a flow, readable with nothing installed. Parts: map-pack.
-- **Control.** Critical marks, who decides each area, the always-ask floor. An agent records a proposal and keeps going. Only an `important` ticket stops it. Parts: map-check, control-hook.
+- **Control.** Critical marks, who decides each area, the always-ask floor. An agent records a proposal and keeps going. Only an `important` ticket stops it. The control hook runs `map hook` before each edit, from the repo's own `.claude/settings.json`. Parts: map-check, control-hook.
 - **Decisions.** Questions with answers, proposals from agents, supersede chains, the merge gate, links from every prompt and PR. A decision named to a person always carries its id, its title and its answer in one line, never a bare id (D-50, #163). Parts: map-decisions, map-gate.
 - **Proof.** Tests, preview, screenshots and a plain summary in the PR description, from one template. Parts: proof-template.
 - **Prompt templates** in the repo: ticket, tickets (several tickets in one prompt, D-145-1), involved, after review, grooming, and one new one, analyze, which carries the sources and the map parts for a data question. No feature of its own yet: `map prompts` and the `.map/prompts/` folder shipped in #156 under ticket-prompt. Parts: ticket-prompt.
 - **Validate and doctor.** The map is checked on every PR, and the machine is checked once. Parts: map-validate, map-doctor.
-- **The plugin.** The hook and the MCP server. Optional, on top of the files. Parts: claude-plugin, mcp-server.
 - **Local preview**, internal, so agents can take the screenshots for proof. Parts: local-preview.
 - **UI gallery**, internal and deployed, to iterate on designs and the map examples. Its unused components stay for later use (Antonio, 2026-10-12). Parts: component-gallery.
 
@@ -60,7 +59,6 @@ Measured against section 1. Each line names its parts in the map, so the prune d
 - **Decisions page** and one page per decision. Answer in the app. The answer is posted on the PR and the agent writes it into the file. Parts: decisions-page.
 - **Control page.** People, who decides each part and module, always ask, sources, setup, proof. The stakeholder takes back or hands off an area, marks it critical and adds always-ask items; Send to the developer opens a GitHub issue (D-95-1). Every change becomes a prompt or a GitHub issue, never a write to git. Parts: control-page, edit-as-prompt.
 - **Tickets**, read from the tracker with its own labels. Pick one or several tickets (one prompt, one branch and one pull request, D-145-1), groom, mark important, edit the prompt, hand off. No batch names or lanes. Parts: ticket-prompt.
-- **Measure.** Cost and speed, from GitHub, the usage table in each PR, and the usage events the plugin's hooks already send, by step and model (D-107-2, D-49). Collect everything the existing hooks and GitHub give. Build no new collection without a decision. Parts: measure-page.
 - **Branch view**, so a PR preview and the decisions on a branch open in the window. Parts: branch-view.
 - **Theme toggle**, internal. Parts: theme-toggle.
 - **Database, webhook sync and rebuild**, internal. The database holds IDs, counts and times only, and can be rebuilt from git and GitHub (4d). Parts: database.
@@ -82,6 +80,12 @@ As of 2026-10-18 (#172):
 - The Overseer view (D-172-1). Who decides each part is on the Control page, and Needs you is on the home. Her decisions has no list of its own: the Decisions page lists the answers.
 - The Copy agent pack button on the feature page. `map pack` stays.
 
+As of 2026-10-18 (#175), the bare minimum that helps people and works for agents:
+
+- The Claude Code plugin, its MCP server and the appmap-work skill (D-175-1). The control hook runs from the repo's own settings, and the onboarding skill stays.
+- Usage collection: `map usage`, `map step` (D-175-3), the usage endpoint, Agents running now, ticket picks and I stepped in (D-175-2).
+- The Measure page (D-175-2). The usage table in the proof of each pull request stays.
+
 ## 3. Non-goals
 
 For future decisions. A proposal that does one of these goes against this section.
@@ -90,7 +94,7 @@ For future decisions. A proposal that does one of these goes against this sectio
 2. **No data of the app, ever.** The registry holds names and grants. AppMap never stores, queries or charts a source's data. Analysis runs in the person's agent and ends as a decision.
 3. **No code views for people.** No diffs, file paths, module pages or coverage by file in the window. Agents read the files.
 4. **One map.** One visualization of the app. A second view of the same thing is a prune, not a feature.
-5. **Collect data, build no collectors.** Keep every count and time the existing hooks and GitHub give (D-49). A new event type, chart or metric that needs code is a decision. No targets, scores, rankings or benchmarks of people.
+5. **No collectors.** AppMap collects no usage data (D-175-2). A new event type, chart or metric is a decision. No targets, scores, rankings or benchmarks of people.
 6. **No orchestration.** AppMap does not start, schedule or run agents. It hands a prompt to the person's own agent, and a person presses Enter.
 7. **No required plugin, MCP server or CLI.** Plain files are always enough.
 8. **No process.** No steps or states a team must follow. It works the same when a step is skipped.
@@ -368,6 +372,8 @@ The stakeholder web app (Phase 2). Upfront business-rule questions. Controlling 
 
 ### 5h. Measurement: gather data on how we work
 
+> Removed with #175 (D-175-2), except the usage table in each pull request's proof. Kept here as history.
+
 **What it's for.** Gather data to learn how agents and the developer work together, for example whether too many agents at once slow Antonio down. It's for learning. It has no goal to reach and no pass condition (Antonio's decision, 2026-10-04).
 
 **What to measure.**
@@ -418,6 +424,8 @@ The stakeholder web app (Phase 2). Upfront business-rule questions. Controlling 
 - Dogfood first on Antonio, as the product person. The stakeholder gets the same in Phase 2.
 
 ### 5k. Plugin and MCP layer (optional)
+
+> Removed with #175 (D-175-1). Kept here as history.
 
 - **One AppMap plugin, for Claude Code first.** Codex and Cursor wait until we see how it works (Antonio's decision, 2026-10-04).
 - **It carries:**

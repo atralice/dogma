@@ -1,12 +1,6 @@
 id: measure-page
 surface: mission-control
 title: Measure Page
-what: Shows data on how agents and the developer work together. Agents in parallel shows the most agent sessions at the same time each day. Next to it are the tickets merged and the wait for the first review. The weekly view shows throughput, ticket to merge in parts, step-ins per ticket, rework, first-pass rate and tokens per merged change, with a trend. By kind of run compares single-ticket and multi-ticket runs, and important and normal tickets. It shows "collecting data" for the first two weeks. It measures the work, not a person, and has no score, ranking or target. By step and model shows the tokens of each workflow step and each model, and how many tickets of each model merged.
-reach: Select a repository, then select Measure.
-entry:
-  - 'web/src/app/r/[owner]/[repo]/measure'
-  - 'web/src/lib/measurement.ts'
-  - 'web/src/lib/db/measure-data.ts'
-modules: [web-db, web-measure]
-audiences: [developer]
+what: The old page of usage numbers. It left with ticket 175 (D-175-2). The usage table in the proof of each pull request stays.
+deprecated: true
 owners: [antonio]

@@ -1,27 +1,16 @@
 id: send-work
 title: Send work to agents
-what: A developer picks tickets and opens the work prompt in an agent. The agent reads the pack, checks control, records its calls and writes the proof.
+what: A developer picks tickets and opens the work prompt in an agent. The agent reads the AGENTS.md block, checks control, records its calls in the decision files and writes the proof.
 reach: Select a repository, then select Tickets.
 steps:
   - node: tickets
   - node: tickets.picked
-  - node: pick-tickets
   - node: claude-code
-  - node: work-skill
   - node: cli-pack
-  - node: cli-step
     optional: true
   - node: cli-decisions
     optional: true
   - node: cli-check
   - node: control-hook
-  - node: propose-decision
-    optional: true
   - node: cli-proof
-  - node: usage-hook
-    optional: true
-  - node: usage-receiver
-    optional: true
-  - node: step-in
-    optional: true
 owners: [antonio]
