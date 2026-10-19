@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { Button, Callout, Checkbox, CriticalMark, ModeSwitch, Panel, PanelHeader, Select, Tag, Text, TextInput } from '@appmap/ui';
-import { buildGroomPrompt, buildTicketPrompt, filterTickets, type PickedTicket, type Ticket, type TicketContext, type TicketFilter, type TicketPull, type TicketTemplates } from '@/lib/ticket-prompt';
+import { buildTicketPrompt, filterTickets, type PickedTicket, type Ticket, type TicketContext, type TicketFilter, type TicketPull, type TicketTemplates } from '@/lib/ticket-prompt';
 import { PromptActions } from '../PromptActions';
 
 interface Props {
@@ -68,8 +68,6 @@ const labelStyle = (label: string) => {
 const STATUSES = ['all', 'to do', 'in progress'] as const;
 /** The tracker's `important` label, in any case, marks a ticket important (spec 5b). */
 const labelledImportant = (t: Ticket) => t.labels.some((l) => l.toLowerCase() === 'important');
-/** One picked ticket can be groomed before it is built (spec 5g). */
-const WORK = ['build', 'groom'] as const;
 const NO_FILTER: TicketFilter = { text: '', author: '', label: '', assignee: '', milestone: '', part: '', status: 'all' };
 
 const options = (any: string, values: Iterable<string>) => [{ value: '', label: any }, ...[...new Set(values)].sort().map((v) => ({ value: v, label: v }))];
@@ -103,13 +101,10 @@ export default function TicketsView({ owner, repo, tickets, contexts, pulls, tem
 
   const picked: PickedTicket[] = pick.order.flatMap((n) => {
     const ticket = byNumber.get(n);
-    // The tracker's `important` label marks a ticket too (spec 5b); grooming adds it.
+    // The tracker's `important` label marks a ticket too (spec 5b).
     return ticket ? [{ ticket, context: contexts[n] ?? { parts: [], decisions: {} }, important: pick.important.includes(n) || labelledImportant(ticket) }] : [];
   });
-  // Groom is for the one ticket it was chosen for: another pick goes back to Build.
-  const [groomFor, setGroomFor] = useState<number | null>(null);
-  const grooming = picked.length === 1 && groomFor === picked[0].ticket.number;
-  const prompt = grooming ? buildGroomPrompt(`${owner}/${repo}`, picked[0], templates) : buildTicketPrompt(`${owner}/${repo}`, picked, templates, workflow);
+  const prompt = buildTicketPrompt(`${owner}/${repo}`, picked, templates, workflow);
   const shown = filterTickets(all, filter, pullOf, contexts);
   const select = { style: { width: 'auto' } };
 
@@ -277,13 +272,6 @@ export default function TicketsView({ owner, repo, tickets, contexts, pulls, tem
                       ))}
                     </ol>
                     <div style={{ padding: '16px', borderTop: divider, display: 'flex', flexDirection: 'column', gap: '12px' }}>
-                      {picked.length === 1 && (
-                        <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
-                          <ModeSwitch aria-label="Work" modes={WORK} value={grooming ? 'groom' : 'build'} onChange={(w) => setGroomFor(w === 'groom' ? picked[0].ticket.number : null)} />
-                          {grooming && <Text variant="small" tone="muted">Your agent scopes the ticket with you and writes the goal and the map parts into the issue. Then build it.</Text>}
-                        </div>
-                      )}
-                      {/* Grooming is not the start of the work: it does not start the ticket clock. */}
                       <PromptActions repo={`${owner}/${repo}`} prompt={prompt} />
                     </div>
                   </>

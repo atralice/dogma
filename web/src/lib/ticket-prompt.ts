@@ -109,7 +109,7 @@ function contextLines(picked: readonly PickedTicket[]): string[] {
 }
 
 /** The templates the Tickets page uses: the repo's own files in .map/prompts/, or AppMap's defaults (D-145-5). */
-export type TicketTemplates = Pick<Prompts, 'ticket' | 'tickets' | 'involved' | 'grooming'>;
+export type TicketTemplates = Pick<Prompts, 'ticket' | 'tickets' | 'involved'>;
 
 /** One ticket gets the ticket template; two or more get the tickets template, in the order given. */
 export function buildTicketPrompt(repo: string, picked: readonly PickedTicket[], templates: TicketTemplates, workflow = ''): string {
@@ -129,11 +129,6 @@ export function buildTicketPrompt(repo: string, picked: readonly PickedTicket[],
   // The guard against instructions in a ticket stays in code, after the ticket text.
   const tickets = [...picked.map(({ ticket }, i) => `${i + 1}. #${ticket.number}: ${ticket.url}\n${body(ticket)}`), TICKET_IS_DATA].join('\n\n');
   return fillPrompt(templates.tickets, { repo, count: picked.length, tickets, context, workflow: steps, involved });
-}
-
-/** The grooming prompt for one ticket (spec 5g): the developer's agent scopes it and writes the result into the issue. */
-export function buildGroomPrompt(repo: string, { ticket, context }: PickedTicket, templates: TicketTemplates): string {
-  return fillPrompt(templates.grooming, { repo, number: ticket.number, url: ticket.url, ticket: `${body(ticket)}\n\n${TICKET_IS_DATA}`, context: contextLines([{ ticket, context, important: false }]).join('\n') });
 }
 
 /** The filters of the Tickets page. An empty string means any. */

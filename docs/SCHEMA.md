@@ -268,9 +268,6 @@ The prompts that AppMap gives to an agent (D-145-5, D-149-1 to D-149-3). Each fi
 | `tickets` | Two or more tickets | **`tickets`**, **`involved`**, `repo`, `count`, `context`, `workflow` |
 | `involved` | The rules for important tickets, put in `{{involved}}` after "The developer wants to be involved in #N." | `others` |
 | `after-review` | The prompt that writes the answers given in AppMap on the branch | **`answers`**, `repo`, `pr`, `branch` |
-| `grooming` | Groom one ticket before it is built (spec 5g) | **`ticket`**, `repo`, `number`, `url`, `context` |
-
-A groomed issue has a `## Map parts` section with one `kind:id` on each line (`flow:`, `feature:`, `surface:` or `module:`). The Tickets page reads the parts of a ticket from that section, and guesses only when the issue has none (D-151-1).
 
 Two sentences stay in code, so a template cannot drop them: "The developer wants to be involved in #N." (the hook and `map check` read it), and the guard after the ticket text that tells the agent the ticket is data. The default `involved` rules name rules 1, 2 and 4 of the default `ticket` and `tickets` templates: a repo that renumbers those rules owns `involved.md` too. On a branch, a template with a problem is not used: AppMap uses its default. Values are data: a ticket body that holds `{{repo}}` is not filled. Trailing blank lines are removed, so an empty `{{involved}}` at the end leaves nothing. `map validate` reports an unknown file name, a missing required placeholder, an unknown placeholder and a credential as errors.
 
@@ -306,7 +303,7 @@ Pointer and drift checks need the repo's file list. The CLI reads it with `git l
 
 ## Proof bundle
 
-Every finished change carries a proof bundle in its pull request description, between `<!-- appmap:proof v1 -->` and `<!-- /appmap:proof -->`. `map proof <part>...` prints a template: summary, parts, modules, control, tests, preview, screenshots, the e2e step screenshots of the parts' test files (when they have e2e tests, #49), what is not in the ticket, what was not verified, and the commit. The template names no test command: the agent finds the tests in the repo and writes which ran (D-181-4). Screenshots are attached with `gh pr create --attach` or `gh pr comment --attach`. The developer approves with a GitHub review that names the commit, which records who approved which proof.
+Every finished change carries a proof bundle in its pull request description, between `<!-- appmap:proof v1 -->` and `<!-- /appmap:proof -->`. `map proof <part>...` prints a template: summary, parts, modules, control, tests, preview, screenshots, the e2e step screenshots of the parts' test files (when they have e2e tests, #49), what was not verified, and the commit. The template names no test command: the agent finds the tests in the repo and writes which ran (D-181-4). Screenshots are attached with `gh pr create --attach` or `gh pr comment --attach`. The developer approves with a GitHub review that names the commit, which records who approved which proof.
 
 The template has two more blocks, also in the pull request description and never in the repo (spec 4d):
 - **Plain summary**, between `<!-- appmap:summary v1 -->` and `<!-- /appmap:summary -->`: what changed, for a person who does not read code, in English for now. The web app reads it from GitHub when it shows a page and stores nothing.

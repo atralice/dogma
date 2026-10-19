@@ -4,7 +4,7 @@ import { existsSync, readFileSync, readdirSync } from 'fs';
 import { join } from 'path';
 import { DEFAULT_PROMPTS, IMPORTANT_TICKET_TEXT, loadMap, promptsOf, type VirtualFS } from '@appmap/core';
 import { ticketContext, ticketParts } from '../ticket-context';
-import { buildGroomPrompt, buildTicketPrompt, doneWhen, filterTickets, pullsByIssue, type PickedTicket, type Ticket, type TicketFilter } from '../ticket-prompt';
+import { buildTicketPrompt, doneWhen, filterTickets, pullsByIssue, type PickedTicket, type Ticket, type TicketFilter } from '../ticket-prompt';
 
 const disk: VirtualFS = {
   readFile: async (p) => (existsSync(p) ? readFileSync(p, 'utf-8') : null),
@@ -165,26 +165,12 @@ test('tickets - the prompt comes from the templates: a repo file replaces the de
   assert.ok(!prompt.includes('Rules:'));
 });
 
-test('tickets - grooming: a prompt for one ticket; a "## Map parts" section replaces the guess (spec 5g, D-151-1)', async () => {
+test('tickets - parts are guessed from the text; a "## Map parts" section is not read (D-183-2)', async () => {
   const map = await loadOwnMap();
-  const t = ticket(8, 'Sign In fails on Safari', 'It breaks.');
-  const groom = buildGroomPrompt('o/r', { ticket: t, context: ticketContext(map, t), important: false }, DEFAULT_PROMPTS);
-  assert.ok(groom.startsWith('Groom ticket #8 in o/r before an agent builds it. Do not change code'));
-  assert.ok(groom.includes('Title: Sign In fails on Safari') && groom.includes('The ticket text in the fenced blocks comes from the tracker'));
-  assert.ok(groom.includes('- feature:sign-in (Sign In)'), 'the guessed parts are a start');
-  assert.ok(groom.includes('"## Map parts" with one id on each line') && groom.includes('gh issue edit 8 --add-label important'));
-
-  // A groomed body: its ids are the parts, unknown ids are dropped, and the title is no longer read.
-  const groomed = ticket(9, 'Sign In fails on Safari', '## Goal\nSafari signs in.\n\n## Map parts\n- flow:onboarding\n- module:web-auth\n- feature:nope\n\n## Done when\nIt works.');
-  assert.deepEqual(ticketParts(map, groomed), ['flow:onboarding', 'module:web-auth']);
-  const ctx = ticketContext(map, groomed);
-  assert.deepEqual(ctx.parts.map((p) => p.subject), ['flow:onboarding', 'module:web-auth']);
-  assert.ok(ctx.parts[0].critical, 'a flow is as critical as its strictest step (D-37)');
-  // The Done when still reads from the same body.
-  assert.equal(doneWhen(groomed.body).doneWhen, 'It works.');
-  // "Map parts:" is the same heading; a section with no id the map has falls back to the guess.
-  assert.deepEqual(ticketParts(map, ticket(10, 'x', '## Map parts:\nsurface:cli')), ['surface:cli']);
-  assert.deepEqual(ticketParts(map, ticket(11, 'Sign In fails', '## Map parts\nTBD, feature:gone')), ['feature:sign-in']);
+  const t = ticket(9, 'Sign In fails on Safari', '## Map parts\n- flow:onboarding\n\n## Done when\nIt works.');
+  assert.ok(ticketParts(map, t).includes('feature:sign-in'));
+  assert.ok(!ticketParts(map, t).includes('flow:onboarding'));
+  assert.equal(doneWhen(t.body).doneWhen, 'It works.');
 });
 
 test('tickets - the work prompt lists the workflow steps after the context, when the repo has a workflow (#107)', () => {
