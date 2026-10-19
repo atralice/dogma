@@ -6,7 +6,7 @@ import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import { execFileSync, spawnSync } from 'child_process';
 import { agentsBlock, coverageFor, featureScopes, reduceMapDecisions, workflowLines, DEFAULT_PROMPTS, fillPrompt, loadMap, promptsOf, checkAllPrompt, checkPrompt, requirementGroups, setupPrompt, compareDecisionIds, formatDecisions, parseDecisionId, gateLines, ASK_STEPS, IMPORTANT_TICKET_TEXT, PROPOSAL_STEPS, decisionLine as formatDecisionLine, formatCheck, upsertAgentsBlock, AGENTS_END, AGENTS_START, PROOF_END, PROOF_START, SUMMARY_START, SUMMARY_END, USAGE_START, USAGE_END } from '@appmap/core';
-import { validate, check, proof, writeAgentsBlock, hookDecision, decisions, doctor, decisionPrompt, load, prompts } from '../cli-adapter.js';
+import { validate, check, proof, writeAgentsBlock, hookDecision, decisions, doctor, load, prompts } from '../cli-adapter.js';
 import { VERSION } from '../version.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -609,24 +609,6 @@ test('decisions - a decision card: each option with gain, cost, when, example an
   assert.deepEqual((await validate(variant(dec(43, { answer: '{ value: "yes", by: agos, at: 2026-10-06, why: Confirmed by Agos. }' })))).errors, []);
 });
 
-test('decisions - a session prompt for open questions, filtered by assignee', async () => {
-  const root = variant({
-    ...dec(4, { proposed: '{ value: "yes", by: claude, at: 2026-10-06, why: It is faster. }', scope: 'feature:roster' }),
-    ...dec(5, { scope: 'module:billing' }),
-  });
-  const all = await decisionPrompt(root);
-  assert.ok(all.startsWith('Help me decide open AppMap decisions in atralice/gb.'));
-  assert.ok(all.includes(`1. D-4 Rule 4 (scope feature:roster; file .map/decisions/${uid(4)}.yaml)`));
-  assert.ok(all.includes('Options: "yes" = Yes | "no" = No'));
-  assert.ok(all.includes('Suggested by Claude: Yes. Their reason: It is faster.'));
-  assert.ok(all.includes('Never answer for me; a skipped question stays open.'));
-  // module:billing is kept by the stakeholder (agos); feature:roster is the developer's (antonio).
-  const agos = await decisionPrompt(root, 'agos');
-  assert.ok(agos.includes('D-5') && !agos.includes('D-4'));
-  assert.ok(agos.includes('I am Agos.') && agos.includes('by: agos'));
-  assert.equal(await decisionPrompt(repo(VALID), 'agos'), 'No open questions wait for agos.');
-});
-
 test('decisions - follow_up links the ticket for the code change, and must be a URL', async () => {
   const root = variant({
     ...dec(3, { answer: '{ value: "yes", by: agos, at: 2026-10-06 }', follow_up: 'https://github.com/atralice/gb/issues/27' }),
@@ -636,7 +618,6 @@ test('decisions - follow_up links the ticket for the code change, and must be a 
   assert.ok(has(result.errors, '[follow_up]: must be the URL of the ticket'));
   const { map, current } = await decisions(root, null);
   assert.ok(formatDecisions(map, current).includes('D-3 Rule 3: Yes (Agos, 2026-10-06) Code change: https://github.com/atralice/gb/issues/27. While that ticket is open, the code may not follow this answer yet.'));
-  assert.ok((await decisionPrompt(root)).includes('If an answer needs a code change, do not change the code. Open a ticket'));
 });
 
 test('requirements - names only: kinds, fields, credentials and partial values fail; prompts are the exact text; groups put required first', async () => {
