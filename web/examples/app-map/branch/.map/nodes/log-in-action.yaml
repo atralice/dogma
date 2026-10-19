@@ -1,6 +1,7 @@
 id: log-in-action
 kind: action
 title: Log in
+what: Checks the password. With a good password it starts a session.
 modules:
   - auth
   - session

@@ -3,10 +3,10 @@ import type { ReactNode } from 'react';
 import { stop } from '../../lib/stop.js';
 import { shared, text } from '../../lib/styles.js';
 import { sx, type StyleProps } from '../../lib/sx.js';
-import { colors, fonts, radius, space } from '../../tokens/tokens.stylex.js';
+import { colors, fonts, radius } from '../../tokens/tokens.stylex.js';
 
-// The smaller pieces of the app map: the action dot (sheet 4), the technical boxes (sheets 1 and 7), the frames of a
-// surface, a zone or an open group (sheets 2 and 8), the lanes of the technical layer, and the pointer (sheet 6).
+// The smaller pieces of the app map: the action dot (sheet 4), the frames of a surface, a zone or an open group
+// (sheets 2 and 8), and the pointer (sheet 6).
 
 const s = stylex.create({
   dot: {
@@ -29,43 +29,6 @@ const s = stylex.create({
   dotSelected: { borderColor: colors.accent, boxShadow: `0 0 0 4px ${colors.accentWash}` },
   dotClock: { borderStyle: 'dashed' },
   dark: { opacity: 0.25 },
-  box: {
-    position: 'absolute',
-    display: 'flex',
-    flexDirection: 'column',
-    gap: 2,
-    boxSizing: 'border-box',
-    paddingBlock: 6,
-    paddingInline: 10,
-    borderRadius: radius.sm,
-    borderWidth: 1,
-    borderStyle: 'solid',
-    borderColor: colors.lineStrong,
-    backgroundColor: colors.panel,
-    fontFamily: fonts.mono,
-    textAlign: 'left',
-    cursor: 'pointer',
-    transitionProperty: 'opacity',
-    transitionDuration: '160ms',
-  },
-  place: (left: number, top: number, width: number) => ({ left, top, width }),
-  boxSelected: { borderColor: colors.accent, boxShadow: `0 0 0 3px ${colors.accentWash}` },
-  boxHead: { display: 'flex', alignItems: 'center', gap: space.s2, minWidth: 0 },
-  tag: {
-    flexShrink: 0,
-    paddingInline: 4,
-    borderRadius: radius.xs,
-    borderWidth: 1,
-    borderStyle: 'solid',
-    borderColor: colors.inkMuted,
-    color: colors.inkMuted,
-    fontSize: 9.5,
-    lineHeight: '13px',
-    letterSpacing: '0.06em',
-    textTransform: 'uppercase',
-  },
-  boxTitle: { fontSize: 12.5, lineHeight: '17px', color: colors.ink, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
-  boxWhat: { fontSize: 11, lineHeight: '14px', color: colors.inkMuted, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
   frame: {
     position: 'absolute',
     boxSizing: 'border-box',
@@ -79,7 +42,6 @@ const s = stylex.create({
   surface: { backgroundColor: colors.canvas, borderColor: colors.inkFaint, borderRadius: 14 },
   zone: { backgroundColor: colors.raised, borderColor: colors.line },
   group: { borderStyle: 'dashed', borderColor: colors.inkFaint, backgroundColor: colors.canvas },
-  lane: { borderWidth: 0, borderTopWidth: 1, borderStyle: 'dashed', borderColor: colors.lineStrong, borderRadius: 0 },
   frameSelected: { borderColor: colors.accent, boxShadow: `0 0 0 4px ${colors.accentWash}` },
   frameLabel: {
     position: 'absolute',
@@ -148,7 +110,7 @@ export interface ActionDotProps extends StyleProps {
   /** Plain words: "Action Log in". */
   label: string;
   onSelect?: () => void;
-  /** Double-click opens the group: the modules it runs through and the data they touch. */
+  /** Double-click opens the action in place: a box that says what it does. */
   onOpen?: () => void;
 }
 
@@ -175,46 +137,8 @@ export function ActionDot({ x, y, lit = true, selected, clock, label, onSelect, 
   );
 }
 
-export type TechBoxTag = 'module' | 'ours' | 'third-party';
-
-export interface TechBoxProps extends StyleProps {
-  tag: TechBoxTag;
-  title: ReactNode;
-  what?: ReactNode;
-  x: number;
-  y: number;
-  width?: number;
-  lit?: boolean;
-  selected?: boolean;
-  label: string;
-  onSelect?: () => void;
-}
-
-const TAG_TEXT: Record<TechBoxTag, string> = { module: 'module', ours: 'ours', 'third-party': 'third party' };
-
-/** A module, a data source or a third-party service: a small tagged box that shows only in the technical layer. */
-export function TechBox({ tag, title, what, x, y, width = 196, lit = true, selected, label, onSelect, xstyle, className, style }: TechBoxProps) {
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      aria-pressed={selected ?? false}
-      data-kind={tag === 'module' ? 'module' : 'source'}
-      data-lit={lit ? 'true' : 'false'}
-      onClick={stop(onSelect)}
-      {...sx([s.box, s.place(x, y, width), selected && s.boxSelected, !lit && s.dark, shared.focusRing, xstyle], className, style)}
-    >
-      <span {...stylex.props(s.boxHead)}>
-        <span {...stylex.props(s.tag)}>{TAG_TEXT[tag]}</span>
-        <span {...stylex.props(s.boxTitle)}>{title}</span>
-      </span>
-      {what && <span {...stylex.props(s.boxWhat)}>{what}</span>}
-    </button>
-  );
-}
-
-/** surface: a product a person enters. zone: an area of the map. group: an open stack or action, dashed. lane: a band of the technical layer. */
-export type MapFrameVariant = 'surface' | 'zone' | 'group' | 'lane';
+/** surface: a product a person enters. zone: an area of the map. group: an open stack or action, dashed. */
+export type MapFrameVariant = 'surface' | 'zone' | 'group';
 
 export interface MapFrameProps extends StyleProps {
   variant: MapFrameVariant;
@@ -237,14 +161,14 @@ export interface MapFrameProps extends StyleProps {
 
 /** An outline with a name. A zone is an area, not a group: it does not close. */
 export function MapFrame({ variant, label, x, y, width, height, selected, lit = true, onSelect, labelSize, note, onClose, xstyle, className, style }: MapFrameProps) {
-  const inside = variant === 'surface' || variant === 'zone' || variant === 'lane';
+  const inside = variant === 'surface' || variant === 'zone';
   const labelStyles = [text.label, s.frameLabel, inside && s.frameLabelInside, selected && s.frameLabelSelected, labelSize !== undefined && s.frameLabelSize(labelSize), labelSize !== undefined && variant === 'surface' && s.frameLabelLeft];
   return (
     <div
       data-frame={variant}
       data-selected={selected || undefined}
       onDoubleClick={onClose && stop(onClose)}
-      {...sx([s.frame, s.size(x, y, width, height), variant === 'surface' && s.surface, variant === 'zone' && s.zone, variant === 'group' && s.group, variant === 'lane' && s.lane, !!onClose && s.frameLive, selected && s.frameSelected, !lit && s.dark, xstyle], className, style)}
+      {...sx([s.frame, s.size(x, y, width, height), variant === 'surface' && s.surface, variant === 'zone' && s.zone, variant === 'group' && s.group, !!onClose && s.frameLive, selected && s.frameSelected, !lit && s.dark, xstyle], className, style)}
     >
       {note && <span {...stylex.props(text.small, s.frameNote)}>{note}</span>}
       {onSelect ? (

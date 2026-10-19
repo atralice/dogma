@@ -1,5 +1,0 @@
-id: cli-pack
-kind: action
-title: map pack
-feature: map-pack
-modules: [cli, core]

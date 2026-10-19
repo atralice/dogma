@@ -1,11 +1,11 @@
 id: feature-page
 surface: mission-control
 title: Feature Page
-what: Shows one feature in user words. It shows what the feature does, where to reach it, and who decides it. It shows its flows with the step of each, and its roles, surface and modules as plain names. It lists every related decision by level, also the decisions about its flows and its roles. It shows the open pull requests that touch its modules. With the database, it also shows its recent changes and marks the changes that have no proof. Surfaces, modules and roles have no page of their own.
+what: Shows one feature in user words. It shows what the feature does, where to reach it, and who decides it. It shows its flows with the step of each, and its roles and surface as plain names. It shows no files or modules (D-177-1). It lists every related decision by level, also the decisions about its flows and its roles. It shows the open pull requests that touch its modules. With the database, it also shows its recent changes and marks the changes that have no proof. Surfaces, modules and roles have no page of their own.
 reach: Select a repository, open a flow, then select a feature. Or select a feature on the Map.
 entry:
   - 'web/src/app/r/[owner]/[repo]/f'
 modules: [web-map-pages, core]
-tests: [web/e2e/feature-actions.test.ts, web/e2e/flows.test.ts]
+tests: [web/e2e/flows.test.ts]
 audiences: [developer, stakeholder]
 owners: [antonio]

@@ -17,8 +17,6 @@ In this repo, `node cli/bin/map.mjs <command>` runs the same file.
 | Command | What it does |
 |---|---|
 | `map validate [--json] [--verbose]` | Checks fields, references, pointers and drift, control records, decision chains, the tool catalog and credential-like values. Summarizes code that is "not mapped yet" (`--verbose` lists every file). Exit 1 on errors. |
-| `map pack [--json]` | Every present part, zone and flow, one line each, with `reach` and critical marks. Use it to find the part a request is about. |
-| `map pack <target> [--json]` | One feature, surface, zone or flow: reach, entry, zones, flows (with the step), owners, control (who decides, with who marked it and when), the always-ask list, tools, proof steps and decisions ("no decision recorded" when there are none). |
 | `map check <file>... [--json]` | What an agent must do before changing these files, with the zones, features, surfaces and flows of each file: `GO` (exit 0), `ASK` (exit 2: the stakeholder decides; the agent continues and records each call there as a proposal, and stops only on an important ticket) or `REFUSE` (exit 3: off limits). |
 | `map decisions [D-n] [--json]` | Open questions and current answers (the head of each chain), or the history of one decision. |
 | `map decisions --prompt [--for <person id>]` | A prompt for any agent harness: decide the open questions with the person, one at a time. The agent explains each from the code, suggests an answer, and records only the person's answers. |

@@ -107,11 +107,9 @@ tests: [e2e/onboarding.spec.ts]
 
 Flows are part of the core schema (D-30). `loadMap` loads them like the other kinds, and `map validate` checks them: the required fields, the id and the file name, each step names a node, the test files exist, the owners, credentials, and STE. A node listed twice in one flow is a warning. When the map has a flow that is not deprecated, each present feature must be a step of a flow (through one of its nodes) or have `internal: true`; otherwise it is an error (D-172-2, D-148-1). A map with no flows has no such check. A feature is a step of a flow when a node that names it (`feature:` on the node) is a step: packs, control, coverage and decision scopes read the features of a flow through its nodes.
 
-- `map pack flow:<id>` (or a bare id that is not a feature, surface or module) prints the flow: its steps in order, the owners, control, e2e tests and decisions. A feature pack lists the flows of the feature, with its step.
-- `map pack` with no target lists the present flows and their steps.
 - `map check` names the flows of each file: the flows that have one of the file's features as a step. Flows give context only; they add no marks.
 - A flow has no critical marks of its own. Its control is the strictest mark of its present steps, so a flow that crosses a critical feature is critical. Control marks in `control.yaml` take surfaces, features and modules only.
-- A decision can have `scope: flow:<id>` or `scope: role:<id>`. A feature pack includes the decisions on its flows and on its roles.
+- A decision can have `scope: flow:<id>` or `scope: role:<id>`. The decisions on its flows and on its roles apply to each feature in them (D-38).
 
 **Roles** are the `audiences` in `appmap.yaml`. The web app shows them as plain names on the feature and flow pages, and groups decisions by them. Each flow has its own page; surfaces, modules and roles have none (D-46). The Map tab shows the app map (the nodes).
 

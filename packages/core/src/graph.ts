@@ -1,11 +1,11 @@
-import type { AppMap, AppNode, Arc, ArcKind, ControlKind, NodeKind, Source } from './types.js';
+import type { AppMap, AppNode, Arc, ArcKind, ControlKind, NodeKind } from './types.js';
 import { CONTROL_WEIGHTS } from './types.js';
 
-// The app map as one graph (docs/design/APP_MAP.md): every node, every arc with the facts that the map derives, and
-// the technical side. The files store only what a person or an agent reads in the code. This module derives the rest,
-// so the CLI, the web app and the preview agree: the kind of an arc (good or error, from the node it lands on), its
-// lock (the roles of that node), its width (from its control), doors as arcs from outside, and the states of a screen
-// as nodes. It is pure and has no layout.
+// The app map as one graph (docs/design/APP_MAP.md): every node, and every arc with the facts that the map derives.
+// It has no file paths and no modules: the map shows no code (D-177-1). The files store only what a person or an agent
+// reads in the code. This module derives the rest, so the CLI, the web app and the preview agree: the kind of an arc
+// (good or error, from the node it lands on), its lock (the roles of that node), its width (from its control), doors as
+// arcs from outside, and the states of a screen as nodes. It is pure and has no layout.
 
 export type GraphNodeKind = NodeKind | 'state';
 
@@ -28,10 +28,7 @@ export interface GraphNode {
   address?: string;
   /** It has a main door. */
   main: boolean;
-  entry: string[];
   feature?: string;
-  /** Its own modules, else its feature's. A state shares its screen's. */
-  modules: string[];
   picture?: string;
   /** third-party: the company. */
   owner?: string;
@@ -63,20 +60,6 @@ export interface GraphArc {
   singleUse?: boolean;
 }
 
-export type TechArcKind = 'uses' | 'reads' | 'writes' | 'calls';
-
-/** One technical arc for each pair of technical nodes, however many calls are behind it. */
-export interface TechArc {
-  from: string;
-  to: string;
-  kinds: TechArcKind[];
-}
-
-export interface GraphModule {
-  id: string;
-  title: string;
-}
-
 export interface AppGraph {
   nodes: GraphNode[];
   arcs: GraphArc[];
@@ -86,9 +69,6 @@ export interface AppGraph {
   surfaceDoors: Record<string, string>;
   /** Where the map opens: `start` in appmap.yaml, else the first main door. Null when no node has a main door. */
   start: string | null;
-  modules: GraphModule[];
-  sources: Source[];
-  techArcs: TechArc[];
 }
 
 const byTitle = (a: { title: string; id: string }, b: { title: string; id: string }) => a.title.localeCompare(b.title) || a.id.localeCompare(b.id);
@@ -102,19 +82,15 @@ export function arcWeight(arc: Pick<Arc, 'control' | 'weight'>): number | null {
 
 export function buildGraph(map: AppMap): AppGraph {
   const files = (map.nodes ?? []).map(n => n.data).filter((n): n is AppNode => !!n && typeof n.id === 'string');
-  const features = new Map(map.features.map(f => [f.data.id, f.data]));
 
   const nodes: GraphNode[] = [];
   for (const n of files) {
-    const modules = list(n.modules ?? (n.feature ? features.get(n.feature)?.modules : undefined));
     const states = Array.isArray(n.states) ? n.states.filter(s => s && typeof s.id === 'string') : [];
     const base = {
       surface: n.surface,
       zone: n.zone,
       roles: list(n.roles),
-      entry: list(n.entry),
       feature: n.feature,
-      modules,
     };
     nodes.push({
       id: n.id,
@@ -193,31 +169,12 @@ export function buildGraph(map: AppMap): AppGraph {
   const configured = map.config.start;
   const start = configured && byId.get(configured)?.main ? configured : (mains[0]?.id ?? null);
 
-  const modules = map.modules.map(m => m.data).filter(m => m && typeof m.id === 'string');
-  const sources = (map.sources ?? []).map(s => s.data).filter(s => s && typeof s.id === 'string');
-  const tech = new Map<string, TechArc>();
-  const link = (from: string, to: string, kind: TechArcKind) => {
-    const key = `${from}>${to}`;
-    const arc = tech.get(key) ?? { from, to, kinds: [] };
-    if (!arc.kinds.includes(kind)) arc.kinds.push(kind);
-    tech.set(key, arc);
-  };
-  for (const m of modules) {
-    for (const d of list(m.deps)) link(m.id, d, 'uses');
-    for (const d of list(m.reads)) link(m.id, d, 'reads');
-    for (const d of list(m.writes)) link(m.id, d, 'writes');
-    for (const d of list(m.calls)) link(m.id, d, 'calls');
-  }
-
   return {
     nodes,
     arcs,
     mainDoors: mains.map(n => n.id),
     surfaceDoors,
     start,
-    modules: modules.map(m => ({ id: m.id, title: m.title })),
-    sources,
-    techArcs: [...tech.values()],
   };
 }
 
@@ -254,32 +211,4 @@ export function flowLine(graph: AppGraph, steps: readonly string[]): FlowSegment
     const all = ways(from, to).sort((a, b) => weight(b) - weight(a) || a.length - b.length);
     return { from, to, arcs: all[0] ?? null };
   });
-}
-
-export interface TechnicalSide {
-  /** Modules that build the nodes, or that the actions run through, and the modules that those use. */
-  modules: string[];
-  sources: string[];
-  arcs: TechArc[];
-  /** The dotted line from a node to a module that builds it. */
-  links: Array<{ node: string; module: string }>;
-}
-
-/**
- * The technical side of one node, and no more: its modules, one step of what those modules use, and the data sources
- * and services that they touch. The map never shows more of the code than of the app.
- */
-export function technicalSide(graph: AppGraph, id: string): TechnicalSide {
-  const known = new Set(graph.modules.map(m => m.id));
-  const sources = new Set(graph.sources.map(s => s.id));
-  const mine = graph.nodes.find(x => x.id === id)?.modules.filter(m => known.has(m)) ?? [];
-  const own = new Set(mine);
-  const links = mine.map(module => ({ node: id, module }));
-  const arcs = graph.techArcs.filter(a => own.has(a.from));
-  const modules = new Set(own);
-  const touched = new Set<string>();
-  for (const a of arcs) (sources.has(a.to) ? touched : modules).add(a.to);
-  // The modules one step away show, and so do the sources that they touch: "accounts uses email, and email calls the provider".
-  for (const a of graph.techArcs) if (modules.has(a.from) && !own.has(a.from) && sources.has(a.to)) { touched.add(a.to); arcs.push(a); }
-  return { modules: [...modules], sources: [...touched], arcs, links };
 }

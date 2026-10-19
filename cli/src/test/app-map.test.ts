@@ -3,7 +3,7 @@ import { strict as assert } from 'node:assert';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { dirname, join } from 'path';
-import { buildGraph, featureFlows, flowFeatures, flowLine, flowNodes, formatCheck, technicalSide } from '@appmap/core';
+import { buildGraph, featureFlows, flowFeatures, flowLine, flowNodes, formatCheck } from '@appmap/core';
 import { check, load, validate } from '../cli-adapter.js';
 
 // The app map (docs/design/APP_MAP.md): nodes, arcs, doors, states, sources and map zones, and the graph that core derives.
@@ -182,7 +182,6 @@ test('app map - the graph derives weight, lock, error arcs, doors, states and th
   assert.equal(state.kind, 'state');
   assert.equal(state.screen, 'sign-up');
   assert.equal(state.address, undefined, 'a state has no address');
-  assert.deepEqual(state.modules, ['accounts'], 'a state shares the modules of its screen, from its feature');
   assert.deepEqual(g.nodes.find(n => n.id === 'sign-up')!.states, ['sign-up.check-email', 'sign-up.email-in-use']);
   const door = g.arcs.find(a => a.id === 'door:dashboard')!;
   assert.deepEqual([door.from, door.kind, door.address, door.lock], [null, 'door', '/app', ['member', 'owner']]);
@@ -190,11 +189,7 @@ test('app map - the graph derives weight, lock, error arcs, doors, states and th
   assert.deepEqual(g.mainDoors, ['acme-cli', 'landing', 'log-in']);
   assert.deepEqual(g.surfaceDoors, { cli: 'acme-cli', web: 'landing' });
   assert.equal(g.start, 'landing');
-  assert.deepEqual(g.techArcs, [
-    { from: 'accounts', to: 'email', kinds: ['uses'] },
-    { from: 'accounts', to: 'db', kinds: ['reads', 'writes'] },
-    { from: 'email', to: 'mailer', kinds: ['calls'] },
-  ]);
+  assert.ok(!JSON.stringify(g).includes('src/app/'), 'the graph has no file paths (D-177-1)');
 });
 
 test('app map - a flow is a line of nodes, with the heaviest arc between two steps', async () => {
@@ -209,17 +204,6 @@ test('app map - a flow is a line of nodes, with the heaviest arc between two ste
   assert.deepEqual(line[3].arcs, ['confirm-email>0']);
   assert.deepEqual(flowFeatures(map, flow).map(s => s.feature.id), ['signup'], 'a feature is a step through its nodes');
   assert.deepEqual(featureFlows(map, 'signup').map(f => [f.step, f.steps]), [[2, 5]], 'a flow of nodes counts its nodes: Sign up is step 2 of 5');
-});
-
-test('app map - the technical side follows what is lit, one step out', async () => {
-  const { map } = await load(repo(APP));
-  const g = buildGraph(map);
-  const side = technicalSide(g, 'sign-up');
-  assert.deepEqual(side.modules.sort(), ['accounts', 'email']);
-  assert.deepEqual(side.sources.sort(), ['db', 'mailer']);
-  assert.deepEqual(side.links, [{ node: 'sign-up', module: 'accounts' }]);
-  assert.deepEqual(technicalSide(g, 'create-account').links, [{ node: 'create-account', module: 'accounts' }], 'an action gets the modules of its feature');
-  assert.deepEqual(technicalSide(g, 'landing').modules, ['pages'], 'a node with no technical arcs shows only its module');
 });
 
 test('app map - map check names the nodes of a file, and their code is mapped', async () => {

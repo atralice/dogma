@@ -159,7 +159,7 @@ test('Map: the trail keeps the places that you selected, and a step of the trail
   assert.equal(await trail.count(), 0, 'one place left: no trail');
 });
 
-test('Map: a double-click opens a stack in place; the state selected when it closes is what its card stands for; an action opens in place', async () => {
+test('Map: a double-click opens a stack in place; the state selected when it closes is what its card stands for; an action opens in place and says what it does', async () => {
   await open('?node=sign-in');
   assert.equal(await node('sign-in.invite').count(), 0, 'the stack is closed');
   await page.getByRole('button', { name: /^Screen Sign in/ }).dblclick();
@@ -177,24 +177,28 @@ test('Map: a double-click opens a stack in place; the state selected when it clo
   // Open at the action itself: with the code views gone (D-46), the lantern of Decisions no longer has it in view.
   await open('?node=answer-on-branch');
   await page.getByRole('button', { name: 'Action Answer on the branch' }).dblclick();
-  await page.getByRole('button', { name: 'Module Web decisions' }).waitFor();
-  assert.ok(await page.getByRole('button', { name: 'Third-party service GitHub API' }).isVisible(), 'and the data source it touches');
+  await page.getByRole('button', { name: 'Close Answer on the branch' }).waitFor();
+  await page.waitForTimeout(400); // the box grows out of the dot
+  assert.ok(await page.getByText('Action · Answer on the branch').isVisible(), 'a box in the place of the dot');
+  assert.ok(await page.getByText('Posts the answer on the pull request as the AppMap GitHub App.').isVisible(), 'that says what the action does');
+  assert.equal(await page.locator('g[data-arc="answer-on-branch>0"]').count(), 1, 'its arc leaves from the box');
+  assert.equal(await page.getByRole('button', { name: /^Module / }).count(), 0, 'and no code (D-177-1)');
   await shot('app-map-7-action');
 });
 
-test('Map: the technical layer shows the modules of what is lit; details, search and pull', async () => {
+test('Map: details, search, and a selection that moves nothing', async () => {
   await open('?node=tickets');
-  assert.equal(await page.getByRole('button', { name: /^Module (?!·)/ }).count(), 0, 'nothing technical by default');
   await page.getByRole('button', { name: /^Layers/ }).click();
-  await page.getByRole('switch', { name: 'Technical' }).click();
+  await page.getByRole('switch', { name: 'Errors' }).waitFor();
+  assert.equal(await page.getByRole('switch', { name: 'Technical' }).count(), 0, 'no technical layer (D-177-1)');
   await page.keyboard.press('Escape');
-  assert.ok(await page.getByRole('button', { name: 'Module Web tickets' }).isVisible(), 'the module that builds Tickets');
-  assert.ok((await page.locator('[data-frame="lane"]').allInnerTexts()).some((t) => /client/i.test(t)));
-  await shot('app-map-8-technical');
 
   await page.getByRole('button', { name: 'Details' }).click();
   const dialog = page.getByRole('dialog');
-  assert.match(await dialog.innerText(), /\/r\/:owner\/:repo\/tickets[\s\S]*Ticket Prompt/);
+  const details = await dialog.innerText();
+  assert.match(details, /\/r\/:owner\/:repo\/tickets[\s\S]*Ticket Prompt/);
+  assert.doesNotMatch(details, /Modules|web\/src\//, 'no modules and no files');
+  await shot('app-map-8-details');
   await page.keyboard.press('Escape');
 
   await page.keyboard.press('/');

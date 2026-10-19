@@ -23,16 +23,16 @@ test('tickets - parts come from ids, titles, kind:id and file paths, not from co
   // "core" and "web" alone are words, not modules; a path in the module counts.
   assert.deepEqual(ticketParts(map, ticket(3, 'Speed up the core of the web app')), []);
   assert.deepEqual(ticketParts(map, ticket(4, 'Bug', 'It breaks in `packages/core/src/loader.ts`.')), ['module:core']);
-  // `kind:id` is a whole word: feature:map-pack does not also name a feature `map`.
+  // `kind:id` is a whole word: feature:map-check does not also name a feature `map`.
   const withMap = { ...map, features: [...map.features, { ...map.features[0], data: { ...map.features[0].data, id: 'map', title: 'Plain' } }] };
-  assert.deepEqual(ticketParts(withMap, ticket(5, 'x', 'See feature:map-pack.')), ['feature:map-pack']);
+  assert.deepEqual(ticketParts(withMap, ticket(5, 'x', 'See feature:map-check.')), ['feature:map-check']);
   assert.deepEqual(ticketParts(withMap, ticket(6, 'x', 'See feature:map.')), ['feature:map']);
 });
 
 test('tickets - the context has the control line and the decisions of each part', async () => {
   const map = await loadOwnMap();
-  const ctx = ticketContext(map, ticket(5, 'Map Pack: copy as JSON'));
-  assert.equal(ctx.parts[0].subject, 'feature:map-pack');
+  const ctx = ticketContext(map, ticket(5, 'Map Check: print JSON'));
+  assert.equal(ctx.parts[0].subject, 'feature:map-check');
   assert.equal(ctx.parts[0].critical, true);
   assert.match(ctx.parts[0].control, /^Critical\./);
   assert.ok(!ctx.parts[0].control.includes('Stop and ask'));
@@ -52,7 +52,7 @@ test('tickets - one ticket gets one branch and "Closes #n"; no involved block un
   assert.ok(prompt.includes('No part matched the ticket text.'));
   // Every "stop and ask" the agent reads is replaced: it works to the end. On ASK it records proposals and continues (spec 5b).
   assert.ok(prompt.includes('Do not use plan mode, do not end your turn with a question or an offer'));
-  assert.ok(prompt.includes('these rules replace "stop and ask" in AGENTS.md, `map pack` and `map check`'));
+  assert.ok(prompt.includes('these rules replace "stop and ask" in AGENTS.md and `map check`'));
   assert.ok(prompt.includes('ASK (a critical part): do not stop. Make the change, and record each call that you make there as a proposal (rule 4).'));
   assert.ok(!prompt.includes('permission prompt'));
   // The PR description carries the plain summary and the usage summary (spec 4d, 5f).
@@ -62,8 +62,8 @@ test('tickets - one ticket gets one branch and "Closes #n"; no involved block un
   assert.ok(prompt.includes('Name it D-<ticket>-<n> for the ticket that raised it (D-43-1, D-43-2 for #43), and set `raised_in` to the ticket URL'));
   assert.ok(!/stop and ask the developer/i.test(prompt));
   assert.ok(!prompt.includes('wants to be involved'));
-  // A contradicted decision fails CI on purpose (D-34): the agent keeps the question and does not chase a green CI.
-  assert.ok(prompt.includes('`map validate` then fails on purpose until the person who decides answers it (D-34).'));
+  // A contradicted decision fails CI on purpose (D-177-3): the agent keeps the question and does not chase a green CI.
+  assert.ok(prompt.includes('`map validate` then fails on purpose until the person who decides answers it (D-177-3).'));
   assert.ok(prompt.includes('makes `map validate` and CI fail on purpose. Then all other checks pass, and the pull request waits for the person who decides. Do not remove the question to make CI pass.'));
 
   const involved = buildTicketPrompt('atralice/appmap', [pick(ticket(43, 'Ticket prompt'), true)], DEFAULT_PROMPTS);
@@ -189,7 +189,7 @@ test('tickets - grooming: a prompt for one ticket; a "## Map parts" section repl
 
 test('tickets - the work prompt lists the workflow steps after the context, when the repo has a workflow (#107)', () => {
   const prompt = buildTicketPrompt('o/r', [pick(ticket(4, 'X'))], DEFAULT_PROMPTS, 'Workflow (.map/workflow.yaml). Do these steps in order.\n- plan: model m1');
-  assert.ok(prompt.includes('Look for other parts too.\nNo part matched the ticket text. Run `map pack` and find the parts it touches.\n\nWorkflow (.map/workflow.yaml).'));
+  assert.ok(prompt.includes('Look for other parts too.\nNo part matched the ticket text. Find the code it touches, and run `map check` on those files.\n\nWorkflow (.map/workflow.yaml).'));
   assert.ok(prompt.indexOf('- plan: model m1') < prompt.indexOf('Rules:'));
   assert.ok(!buildTicketPrompt('o/r', [pick(ticket(4, 'X'))], DEFAULT_PROMPTS).includes('Workflow'));
 });

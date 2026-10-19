@@ -5,9 +5,8 @@ import { tmpdir } from 'os';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import { execFileSync, spawnSync } from 'child_process';
-import { agentsBlock, workflowLines, DEFAULT_PROMPTS, fillPrompt, loadMap, promptsOf, checkAllPrompt, checkPrompt, requirementGroups, setupPrompt, compareDecisionIds, formatDecisions, parseDecisionId, gateLines, ASK_STEPS, IMPORTANT_TICKET_TEXT, PROPOSAL_STEPS, decisionLine as formatDecisionLine, formatCheck, formatIndex, formatPack, upsertAgentsBlock, AGENTS_END, AGENTS_START, PROOF_END, PROOF_START, SUMMARY_START, SUMMARY_END, USAGE_START, USAGE_END } from '@appmap/core';
-import type { FeaturePack, Pack } from '@appmap/core';
-import { validate, pack, check, proof, writeAgentsBlock, hookDecision, decisions, doctor, decisionPrompt, load, prompts } from '../cli-adapter.js';
+import { agentsBlock, coverageFor, featureScopes, reduceMapDecisions, workflowLines, DEFAULT_PROMPTS, fillPrompt, loadMap, promptsOf, checkAllPrompt, checkPrompt, requirementGroups, setupPrompt, compareDecisionIds, formatDecisions, parseDecisionId, gateLines, ASK_STEPS, IMPORTANT_TICKET_TEXT, PROPOSAL_STEPS, decisionLine as formatDecisionLine, formatCheck, upsertAgentsBlock, AGENTS_END, AGENTS_START, PROOF_END, PROOF_START, SUMMARY_START, SUMMARY_END, USAGE_START, USAGE_END } from '@appmap/core';
+import { validate, check, proof, writeAgentsBlock, hookDecision, decisions, doctor, decisionPrompt, load, prompts } from '../cli-adapter.js';
 import { VERSION } from '../version.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -406,36 +405,6 @@ test('validate - flow or internal: with flows, each present feature is a step or
 
 const FIRST_WEEK = { '.map/flows/first-week.yaml': 'id: first-week\ntitle: First week\nwhat: A trainer adds an athlete and gets paid.\nreach: Sign in as a trainer.\nsteps:\n  - node: roster\n  - { node: payments, optional: true }\n  - node: old-export\nowners: [antonio]\n' };
 
-test('pack - flows: a feature lists its flows; flow:<id> packs its steps; the index lists flows', async () => {
-  const root = variant(FIRST_WEEK);
-  const roster = await pack(root, 'roster');
-  const rp = roster.result as FeaturePack;
-  assert.deepEqual(rp.flows, [{ id: 'first-week', title: 'First week', step: 1, steps: 2, optional: false }], 'a deprecated feature is not a step');
-  assert.ok(formatPack(roster.map, rp).includes('Flows: First week (flow:first-week, step 1 of 2)'));
-  assert.ok(formatPack(roster.map, (await pack(root, 'payments')).result as FeaturePack).includes('First week (flow:first-week, step 2 of 2, optional)'));
-
-  for (const target of ['flow:first-week', 'first-week']) {
-    const { map, result } = await pack(root, target);
-    if (result.type !== 'flow') return assert.fail('expected a flow pack');
-    assert.deepEqual(result.steps.map(s => [s.feature.id, s.optional, s.critical]), [['roster', false, false], ['payments', true, true]]);
-    assert.equal(result.control.decides, 'stakeholder', 'a flow inherits the marks of its steps');
-    assert.deepEqual(result.coverage, { tests: ['e2e/payments.spec.ts'], features: 2, covered: 1, flows: [] });
-    const text = formatPack(map, result);
-    assert.ok(text.startsWith('# First week (flow:first-week)'));
-    assert.ok(text.includes('1. roster: Roster. Reach: Trainer app, then Roster.'));
-    assert.ok(text.includes('2. payments: Membership payments [optional] [critical]. Reach: Trainer app, then Payments.'));
-    assert.ok(text.includes('Owners: Antonio, Developer'));
-    assert.ok(text.includes('E2E tests: 1 of 2 features'));
-  }
-  await assert.rejects(() => pack(root, 'flow:nope'), /Not found: flow:nope/);
-
-  const { map, result } = await pack(root, null);
-  if (result.type !== 'index') return assert.fail('expected the index');
-  assert.deepEqual(result.flows.map(f => [f.flow.id, f.critical, f.steps]), [['first-week', true, ['roster', 'payments']]]);
-  assert.ok(formatIndex(map, result).includes('- first-week: First week [critical]. Steps: roster, payments'));
-  assert.ok((await proof(root, ['flow:first-week'])).includes('**Parts:** First week (flow:first-week)'));
-});
-
 test('flows - e2e tests: a flow lists tests that must exist; each feature in the flow counts as covered (D-25)', async () => {
   // roster has no tests of its own. The flow's test walks roster and payments.
   const flow = 'id: first-week\ntitle: First week\nwhat: A trainer adds an athlete and gets paid.\nreach: Sign in as a trainer.\nsteps:\n  - node: roster\n  - { node: payments, optional: true }\ntests: [e2e/first-week.spec.ts]\n';
@@ -449,23 +418,10 @@ test('flows - e2e tests: a flow lists tests that must exist; each feature in the
   assert.deepEqual(ok.errors, []);
   assert.ok(!has(ok.warnings, 'first-week.yaml [tests]'));
 
-  const roster = await pack(root, 'roster');
-  assert.deepEqual((roster.result as FeaturePack).coverage, { tests: ['e2e/first-week.spec.ts'], features: 1, covered: 1, flows: [{ id: 'first-week', tests: ['e2e/first-week.spec.ts'] }] });
-  assert.ok(formatPack(roster.map, roster.result as FeaturePack).includes('E2E tests: e2e/first-week.spec.ts (flow first-week)'));
-  const payments = await pack(root, 'payments');
-  assert.deepEqual((payments.result as FeaturePack).coverage.tests, ['e2e/payments.spec.ts', 'e2e/first-week.spec.ts'], 'its own tests and the flow tests');
-
-  const fl = await pack(root, 'flow:first-week');
-  if (fl.result.type !== 'flow') return assert.fail('expected a flow pack');
-  assert.deepEqual(fl.result.coverage, { tests: ['e2e/payments.spec.ts', 'e2e/first-week.spec.ts'], features: 2, covered: 2, flows: [{ id: 'first-week', tests: ['e2e/first-week.spec.ts'] }] });
-  assert.ok(formatPack(fl.map, fl.result).includes('E2E tests: 2 of 2 features; flow tests: e2e/first-week.spec.ts (first-week)'));
-
-  const { map, result } = await pack(root, null);
-  if (result.type !== 'index') return assert.fail('expected the index');
-  assert.deepEqual(result.coverage, { features: 2, covered: 2, gaps: ['module:admin'] });
-  const text = formatIndex(map, result);
-  assert.ok(text.includes('- first-week: First week [critical]. Steps: roster, payments. E2E tests: e2e/first-week.spec.ts'));
-  assert.ok(text.includes("E2E tests: 2 of 2 features have e2e tests (their own, or a flow's)."));
+  const { map } = await load(root);
+  assert.deepEqual(coverageFor(map, 'feature:roster'), { tests: ['e2e/first-week.spec.ts'], features: 1, covered: 1, flows: [{ id: 'first-week', tests: ['e2e/first-week.spec.ts'] }] });
+  assert.deepEqual(coverageFor(map, 'feature:payments').tests, ['e2e/payments.spec.ts', 'e2e/first-week.spec.ts'], 'its own tests and the flow tests');
+  assert.deepEqual(coverageFor(map, 'flow:first-week'), { tests: ['e2e/payments.spec.ts', 'e2e/first-week.spec.ts'], features: 2, covered: 2, flows: [{ id: 'first-week', tests: ['e2e/first-week.spec.ts'] }] });
 
   // A flow test covers a critical module through its features: module:billing loses its own tests here, the flow keeps it covered.
   const viaFlow = variant({
@@ -478,7 +434,7 @@ test('flows - e2e tests: a flow lists tests that must exist; each feature in the
 
   // A deprecated flow covers nothing.
   const old = variant({ '.map/flows/first-week.yaml': `${flow}deprecated: true\n`, 'e2e/first-week.spec.ts': 'x\n' });
-  assert.deepEqual(((await pack(old, 'roster')).result as FeaturePack).coverage, { tests: [], features: 1, covered: 0, flows: [] });
+  assert.deepEqual(coverageFor((await load(old)).map, 'feature:roster'), { tests: [], features: 1, covered: 0, flows: [] });
 });
 
 test('check - lists the flows of each file; flows add no marks', async () => {
@@ -489,19 +445,20 @@ test('check - lists the flows of each file; flows add no marks', async () => {
   assert.ok(formatCheck(map, result).includes('- src/app/trainer/roster/page.tsx: feature roster, surface trainer, flow first-week. not critical'));
 });
 
-test('decisions - scope flow:<id> and role:<id>: validate checks them, and the packs of their features carry them', async () => {
+test('decisions - scope flow:<id> and role:<id>: validate checks them, and they apply to their features (D-38)', async () => {
   const root = variant({
     ...FIRST_WEEK,
     ...dec(3, { scope: 'flow:first-week' }),
     ...dec(4, { scope: 'role:athlete' }),
   });
   assert.deepEqual((await validate(root)).errors, []);
-  const roster = (await pack(root, 'roster')).result as Pack;
-  assert.deepEqual(roster.decisions.map(d => d.id).sort(), ['D-2', 'D-3', 'D-4'], 'roster is in the flow and athletes see it');
-  const payments = (await pack(root, 'payments')).result as Pack;
-  assert.deepEqual(payments.decisions.map(d => d.id).sort(), ['D-1', 'D-2', 'D-3'], 'only trainers see payments');
-  const flow = (await pack(root, 'flow:first-week')).result as Pack;
-  assert.deepEqual(flow.decisions.map(d => d.id).sort(), ['D-2', 'D-3'], 'like a surface pack: its own decisions and those on its features');
+  const { map } = await load(root);
+  const decisionsOf = (id: string) => {
+    const scopes = featureScopes(map, map.features.find(f => f.data.id === id)!.data);
+    return reduceMapDecisions(map).current.filter(d => d.scope === 'global' || scopes.has(d.scope)).map(d => d.id).sort();
+  };
+  assert.deepEqual(decisionsOf('roster'), ['D-2', 'D-3', 'D-4'], 'roster is in the flow and athletes see it');
+  assert.deepEqual(decisionsOf('payments'), ['D-1', 'D-2', 'D-3'], 'only trainers see payments');
   // A flow decision waits for the stakeholder when a step is critical; a role decision waits for the developer.
   const open = await decisions(root, null);
   assert.ok(has(open.current.filter(d => d.id === 'D-3').map(d => formatDecisionLine(open.map, d)), 'waiting for Agos'));
@@ -531,13 +488,12 @@ test('decisions - a chain keeps history; only its head counts; open questions wa
   const { chain } = await decisions(root, 'd-1');
   assert.deepEqual(chain?.map(d => d.id), ['D-1', 'D-3']);
 
-  const { map, result } = await pack(root, 'payments');
-  const text = formatPack(map, result as FeaturePack);
+  const { map } = await decisions(root, null);
+  const text = formatDecisions(map, current);
   assert.ok(text.includes('D-3 Rule 3: Seven days. Why: Members asked for more time. (Agos, 2026-11-01)'));
-  assert.ok(!text.includes('Five days'), 'the pack holds only the head of the chain');
-  const roster = formatPack(map, (await pack(root, 'roster')).result as FeaturePack);
-  assert.ok(roster.includes('## Open questions'));
-  assert.ok(roster.includes('D-4 Rule 4: OPEN, waiting for Antonio. Is rule 4 on? Proposed by Claude: Yes.'));
+  assert.ok(!text.includes('Five days'), 'only the head of the chain counts');
+  assert.ok(text.includes('## Open questions'));
+  assert.ok(text.includes('D-4 Rule 4: OPEN, waiting for Antonio. Is rule 4 on? Proposed by Claude: Yes.'));
 });
 
 test('decisions - answers must fit the question; links must not fork, loop or go back in time; agents never answer', async () => {
@@ -678,8 +634,8 @@ test('decisions - follow_up links the ticket for the code change, and must be a 
   });
   const result = await validate(root);
   assert.ok(has(result.errors, '[follow_up]: must be the URL of the ticket'));
-  const { map, result: p } = await pack(root, 'payments');
-  assert.ok(formatPack(map, p as FeaturePack).includes('D-3 Rule 3: Yes (Agos, 2026-10-06) Code change: https://github.com/atralice/gb/issues/27. While that ticket is open, the code may not follow this answer yet.'));
+  const { map, current } = await decisions(root, null);
+  assert.ok(formatDecisions(map, current).includes('D-3 Rule 3: Yes (Agos, 2026-10-06) Code change: https://github.com/atralice/gb/issues/27. While that ticket is open, the code may not follow this answer yet.'));
   assert.ok((await decisionPrompt(root)).includes('If an answer needs a code change, do not change the code. Open a ticket'));
 });
 
@@ -768,37 +724,6 @@ test('validate - duplicate ids, id/filename mismatch and malformed YAML', async 
   assert.ok(has(result.errors, 'features/broken.yaml'));
 });
 
-test('pack - a feature inherits control from its module and carries everything an agent needs', async () => {
-  const { map, result } = await pack(repo(VALID), 'payments');
-  assert.equal(result.type, 'feature');
-  const p = result as FeaturePack;
-  assert.equal(p.control.critical, true);
-  assert.equal(p.control.decides, 'stakeholder');
-  assert.deepEqual(p.alwaysAsk.map(a => a.id), ['contradicts-decision', 'money', 'user-data', 'workout-screen']);
-  assert.deepEqual(p.decisions.map(d => d.id).sort(), ['D-1', 'D-2']);
-  assert.deepEqual(p.proof.preview, { missing: 'Railway preview is missing (not granted yet)' });
-  assert.deepEqual(p.proof.screenshots, { missing: 'no screenshot tool in the catalog' });
-
-  const text = formatPack(map, p);
-  assert.ok(text.includes('Reach: Trainer app, then Payments.'));
-  assert.ok(text.includes('Appears in: Web app'), 'a feature inherits its surface apps');
-  assert.ok(text.includes('Seen by: Trainers'));
-  assert.ok(text.includes('Critical. Agos (stakeholder) decides. Do not stop: record each call that you make here as a proposal for them. On an important ticket, stop and ask the developer.'));
-  assert.ok(text.includes('module:billing: stakeholder, marked by Agos on 2026-10-05, recorded by Antonio'));
-  assert.ok(text.includes('The change alters what members see on their workout screen. (added by Agos on 2026-10-05, recorded by Antonio)'));
-  assert.ok(text.includes('How: Run psql "$DATABASE_URL"'));
-  assert.ok(text.includes('D-1 Grace period: Five days. (Agos, 2026-10-05)'));
-  assert.ok(text.includes('D-2 Reps per set: Yes (Agos, 2026-10-05)'));
-});
-
-test('pack - a feature with no marks is the developer\'s; no owner is a normal state', async () => {
-  const { map, result } = await pack(repo(VALID), 'feature:roster');
-  const text = formatPack(map, result as FeaturePack);
-  assert.ok(text.includes('Not critical. Antonio (developer) approves from the proof.'));
-  assert.ok(text.includes('Owners: no owner yet'));
-  assert.ok(text.includes('Seen by: Trainers, Athletes'), 'a feature list overrides the surface list');
-});
-
 test('e2e coverage - hidden parts do not count; a mark on a hidden part is not a gap', async () => {
   // Payments loses its tests; a feature on a deprecated surface lists tests in module billing.
   const changes = {
@@ -816,40 +741,7 @@ test('e2e coverage - hidden parts do not count; a mark on a hidden part is not a
   assert.ok(has(result.warnings, '"module:billing" is critical but has no e2e tests'), 'a feature on a deprecated surface does not cover the module');
   assert.ok(!has(result.warnings, '"feature:old-export" is critical but has no e2e tests'), 'a deprecated part is not a gap');
 
-  const { result: idx } = await pack(root, null);
-  if (idx.type !== 'index') return assert.fail('expected the index');
-  assert.deepEqual(idx.coverage, { features: 2, covered: 0, gaps: ['module:billing', 'module:admin'] });
-  const module = await pack(root, 'module:billing');
-  assert.deepEqual((module.result as FeaturePack).coverage, { tests: [], features: 1, covered: 0, flows: [] });
-});
-
-test('pack - e2e coverage: a feature lists its files; a surface or module counts its features; the index lists critical gaps', async () => {
-  const root = repo(VALID);
-  const feature = await pack(root, 'payments');
-  assert.ok(formatPack(feature.map, feature.result as FeaturePack).includes('E2E tests: e2e/payments.spec.ts'));
-  const roster = await pack(root, 'roster');
-  assert.ok(formatPack(roster.map, roster.result as FeaturePack).includes('E2E tests: none'));
-  const surface = await pack(root, 'surface:trainer');
-  assert.deepEqual((surface.result as FeaturePack).coverage, { tests: ['e2e/payments.spec.ts'], features: 2, covered: 1, flows: [] });
-  assert.ok(formatPack(surface.map, surface.result as FeaturePack).includes('E2E tests: 1 of 2 features'));
-  const module = await pack(root, 'module:admin');
-  assert.ok(formatPack(module.map, module.result as FeaturePack).includes('E2E tests: none (no features)'));
-
-  const { map, result } = await pack(root, null);
-  if (result.type !== 'index') return assert.fail('expected the index');
-  assert.deepEqual(result.coverage, { features: 2, covered: 1, gaps: ['module:admin'] });
-  const text = formatIndex(map, result);
-  assert.ok(text.includes("E2E tests: 1 of 2 features have e2e tests (their own, or a flow's)."));
-  assert.ok(text.includes('Critical, with no e2e tests: module:admin'));
-});
-
-test('pack - no target lists present parts and modules; unknown target throws', async () => {
-  const { result } = await pack(repo(VALID), null);
-  assert.equal(result.type, 'index');
-  if (result.type !== 'index') return;
-  assert.deepEqual(result.surfaces[0].features.map(f => f.feature.id), ['payments', 'roster']);
-  assert.deepEqual(result.modules.map(z => [z.module.id, z.critical]), [['admin', true], ['billing', true]]);
-  await assert.rejects(() => pack(repo(VALID), 'nope'), /Not found: nope/);
+  assert.deepEqual(coverageFor((await load(root)).map, 'module:billing'), { tests: [], features: 1, covered: 0, flows: [] });
 });
 
 test('check - go, ask and refuse, with exit codes 0, 2 and 3', async () => {
@@ -935,7 +827,7 @@ test('proof - template has markers, control, and the reason for each missing pro
   assert.ok(text.includes('Proof for commit abc1234.'));
 });
 
-test('decisions - an open question that supersedes an answered decision fails validate until the decider answers it (D-34)', async () => {
+test('decisions - an open question that supersedes an answered decision fails validate until the decider answers it (D-177-3)', async () => {
   // The agent proposes; Agos decides module:billing, so D-3 waits for her and the pull request cannot pass.
   const open = variant(dec(3, { supersedes: U1, proposed: '{ value: "yes", by: claude, at: 2026-10-06, why: The task needs it. }' }));
   const result = await validate(open);

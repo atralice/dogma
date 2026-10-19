@@ -17,7 +17,7 @@ import { arcPoints, isVertical, type Box } from './geometry.js';
 import type { Point } from '../Map/Map.js';
 import { ArcLabel, MapArcs, arcPath, arcWidth, pointAlong, type MapArc } from './MapArcs.js';
 import { LayersControl, MapButton, MapControlBar, MapMenu, ViewSelector, ZoomSteps } from './MapControls.js';
-import { ActionDot, FrameClose, MapFrame, MapPointer, TechBox } from './MapPieces.js';
+import { ActionDot, FrameClose, MapFrame, MapPointer } from './MapPieces.js';
 import { useTween } from './useTween.js';
 import {
   CARD_H,
@@ -43,16 +43,12 @@ import {
   checkWays,
   doorChecks,
   type WalkWay,
-  techBox,
-  techLayout,
-  techSideOf,
   type AppMapGraphArc,
   type AppMapView,
   type GroupFrame,
   type MapLayers,
   type MapSelection,
   type PlacedNode,
-  type TechItem,
 } from './model.js';
 
 // The app map (docs/design/APP_MAP.md): the places of the app and the ways between them. It opens at a main door,
@@ -76,8 +72,8 @@ export interface AppMapProps extends StyleProps {
   syncUrl?: boolean;
   /** / and ⌘K open the search from anywhere on the page. Off: only while the map has the focus. */
   shortcuts?: boolean;
-  /** Links in the details. Without them, the details name the feature and the modules with no link. */
-  hrefs?: { feature?: (id: string) => string; module?: (id: string) => string; picture?: (path: string) => string };
+  /** Links in the details. Without them, the details name the feature with no link. */
+  hrefs?: { feature?: (id: string) => string; picture?: (path: string) => string };
 }
 
 const KIND_WORD = { screen: 'Screen', state: 'State', message: 'Message', 'third-party': 'Third-party page', cli: 'CLI', action: 'Action' } as const;
@@ -158,15 +154,6 @@ const checkDotAt = (card: Box): Box => ({ x: card.x - 34, y: card.y, w: 0, h: 0,
 
 /** The trail keeps the last places that you selected. */
 const TRAIL_MAX = 8;
-const TECH_LINE = { width: 1.2, tone: 'faint', arrow: true, vertical: true } as const;
-/** A technical line between two boxes: down from one row to the next, or side to side in one row. */
-function techPoints(p: Box, q: Box) {
-  if (Math.abs(p.y - q.y) < 8) {
-    const [l, r] = p.x < q.x ? [p.x + p.w, q.x] : [p.x, q.x + q.w];
-    return { points: [{ x: l, y: p.y + p.h / 2 }, { x: r, y: q.y + q.h / 2 }], vertical: false };
-  }
-  return { points: [{ x: p.x + p.w / 2, y: q.y > p.y ? p.y + p.h : p.y }, { x: q.x + q.w / 2, y: q.y > p.y ? q.y : q.y + q.h }], vertical: true };
-}
 
 
 /**
@@ -351,7 +338,6 @@ const s = stylex.create({
   at: (left: number, top: number) => ({ position: 'absolute', left, top }),
   trail: { position: 'absolute', left: 16, bottom: 16, zIndex: 5, display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center', maxWidth: 'calc(100% - 32px)' },
   crumb: { display: 'inline-flex', gap: 6, alignItems: 'center' },
-  wrap: (gap: number) => ({ display: 'inline-flex', flexWrap: 'wrap', gap }),
   sample: { display: 'block', width: 40, height: 0, borderTopWidth: 2, borderTopStyle: 'solid', borderTopColor: 'currentColor' },
   dashed: { borderTopStyle: 'dashed' },
   dotted: { borderTopStyle: 'dotted' },
@@ -368,8 +354,7 @@ const Sample = ({ look }: { look: 'dashed' | 'dotted' | 'thin' }) => <span {...s
 
 /**
  * The app map: one graph of the places of an app and the ways between them, with the lantern, the whole map and the
- * flows, the layers, one role at a time, the trail, groups that open in place, the technical layer and
- * four zoom steps. The Map page and the gallery both draw a map with it.
+ * flows, the layers, one role at a time, the trail, groups that open in place and four zoom steps. The Map page and the gallery both draw a map with it.
  */
 export function AppMap({
   view,
@@ -393,7 +378,7 @@ export function AppMap({
   /** Open stacks and actions. A stack opens in place. */
   const [open, setOpen] = useState<Set<string>>(() => new Set());
   const [selection, setSelection] = useState<MapSelection>({ kind: 'node', id: drawnWith(view, new Set(), first) });
-  const [layers, setLayers] = useState<MapLayers & { technical: boolean }>({ ...DEFAULT_MAP_LAYERS, technical: false });
+  const [layers, setLayers] = useState<MapLayers>(DEFAULT_MAP_LAYERS);
   const [role, setRole] = useState(view.roles[0]?.id ?? '');
   // The trail holds places, never an action: opened at an action, it starts at the start of the map.
   const [trail, setTrail] = useState<string[]>(() => [drawnWith(view, new Set(), byId.get(first)?.kind === 'action' ? start : first)]);
@@ -484,8 +469,7 @@ export function AppMap({
       }
     }
     const frames: GroupFrame[] = [];
-    const items: Array<TechItem & { owner: string }> = [];
-    /** The open group a place, frame or item is part of. */
+    /** The open group a place or frame is part of. */
     const owner = new Map<string, string>();
     const makeRoom = (region: Box, keep: ReadonlySet<string>) => {
       const under = [...boxes].filter(([id, b]) => !keep.has(id) && !hidden.has(id) && b.x < region.x + region.w + 24 && b.x + b.w > region.x - 24 && b.y < region.y + region.h + 24 && b.y + b.h + LABEL_H > region.y - 24);
@@ -493,15 +477,13 @@ export function AppMap({
       const from = Math.min(...under.map(([, b]) => b.x));
       const dx = region.x + region.w + 56 - from;
       shiftFrom(from, dx, keep);
-      // The frames and the modules of groups that are open there move with their places.
+      // The frames of groups that are open there move with their places.
       for (const f of frames) if (!keep.has(f.id) && !keep.has(f.id.slice(f.id.indexOf(':') + 1)) && f.x >= from - 1) f.x += dx;
-      for (const it of items) if (!keep.has(it.owner) && it.x >= from - 1) it.x += dx;
     };
-    /** An open action or check: its box, its frame and its modules, with room made for them. */
+    /** An open action or check: its box and its frame, with room made for them. */
     const placeGroup = (key: string, g: ReturnType<typeof openAction>, frame: GroupFrame) => {
       boxes.set(key, g.box);
       frames.push(frame);
-      for (const it of g.items) items.push({ ...it, owner: key });
       makeRoom(g.box, new Set([key]));
     };
     // Stacks first, so an action inside a stack opens there; then left to right.
@@ -525,7 +507,6 @@ export function AppMap({
             const g = openAction(view, x, at);
             boxes.set(x, g.box);
             frames.push(g.frame);
-            for (const it of g.items) items.push({ ...it, owner: x });
             after = Math.max(after, g.box.x + g.box.w + 64);
           } else boxes.set(x, at);
         }
@@ -549,8 +530,8 @@ export function AppMap({
       const g = openAction(view, act, { x: b.x + 12, y: b.y + b.h / 2, w: 0, h: 0, shape: 'dot' });
       const key = `check:${id}`;
       owner.set(key, id);
-      // With nothing mapped inside, the box says what the check does.
-      placeGroup(key, g, { ...g.frame, id: key, label: `Check · ${byId.get(act)?.title ?? act}`, note: g.frame.note && (byId.get(act)?.what ?? g.frame.note) });
+      // The box says what the check does.
+      placeGroup(key, g, { ...g.frame, id: key, label: `Check · ${byId.get(act)?.title ?? act}` });
     }
     for (const f of frames) if (!owner.has(f.id)) owner.set(f.id, f.id.slice(f.id.indexOf(':') + 1));
     const holds = (id: string, k: string): boolean => {
@@ -562,7 +543,6 @@ export function AppMap({
       if (b) boxes.set(id, { ...b, x: b.x + m.dx, y: b.y + m.dy });
       for (const [k, kb] of boxes) if (k !== id && holds(id, k)) boxes.set(k, { ...kb, x: kb.x + m.dx, y: kb.y + m.dy });
       for (const f of frames) if (holds(id, f.id)) Object.assign(f, { x: f.x + m.dx, y: f.y + m.dy });
-      for (const it of items) if (it.owner === id || holds(id, it.owner)) Object.assign(it, { x: it.x + m.dx, y: it.y + m.dy });
     }
     // A stack's frame holds what is in it, where it is now: a state or an action moved inside it grows the frame.
     for (const f of frames) {
@@ -577,7 +557,7 @@ export function AppMap({
     }
     // A frame inside another draws over it: the stacks first, then the actions.
     frames.sort((p, q) => Number(!p.id.startsWith('stack:')) - Number(!q.id.startsWith('stack:')));
-    return { boxes, frames, items, owner };
+    return { boxes, frames, owner };
   }, [view, base, line, hidden, open, byId, moved, checks, checksOpen]);
 
   const arcs = useMemo<AppMapGraphArc[]>(() => {
@@ -588,7 +568,6 @@ export function AppMap({
     const ids = new Set([...flow!.segments.flatMap((s) => s.arcs ?? []), ...walked, ...opens]);
     return view.arcs.filter((a) => ids.has(a.id));
   }, [view, layers, flowId, flow, open, faces, walked, walk]);
-  // In the whole map, the selection still has its one hop: the technical layer reads it.
   const hop = useMemo(() => lanternLight(view, arcs, selection, open), [view, arcs, selection, open]);
   // A focused zone: its places and the arcs between them.
   const zoneFocusData = zoneFocus ? view.zones.find((z) => z.id === zoneFocus) : undefined;
@@ -604,7 +583,6 @@ export function AppMap({
     const m = new Map<string, Box>();
     for (const [id, b] of placement.boxes) m.set(id, b);
     for (const f of placement.frames) m.set(f.id, { x: f.x, y: f.y, w: f.w, h: f.h, shape: 'card' });
-    for (const it of placement.items) m.set(`item:${it.owner}|${it.key}`, { x: it.x, y: it.y, w: 0, h: 0, shape: 'card' });
     return m;
   }, [placement]);
   // A thing that opens grows out of what opened it: a state from its screen, the box of an action from its dot.
@@ -620,7 +598,7 @@ export function AppMap({
   }, [walk, view]);
   const origin = useCallback(
     (id: string) => {
-      const o = id.startsWith('item:') ? id.slice(5, id.indexOf('|')) : (placement.owner.get(id) ?? (id.startsWith('action:') ? id.slice(7) : walkPrev.get(id)));
+      const o = placement.owner.get(id) ?? (id.startsWith('action:') ? id.slice(7) : walkPrev.get(id));
       const b = o ? base(o) : undefined;
       return b && (id.startsWith('stack:') ? { ...b, h: b.h + LABEL_H } : b);
     },
@@ -1066,60 +1044,6 @@ export function AppMap({
     if (p && q) lines.push({ id: `gap:${i}`, points: arcPoints(p, q), width: 1.2, tone: 'faint', dash: 'dashed', arrow: false, label: 'No arc in the map' });
   }
 
-  // Open actions: their modules and data, in the box that took the place of the dot. They show with the technical
-  // switch off too. Their places are the eased ones.
-  const groups = [...new Set(placement.items.map((i) => i.owner))].map((id) => ({
-    id,
-    items: placement.items
-      .filter((i) => i.owner === id)
-      .map((i) => {
-        const b = boxOf(`item:${id}|${i.key}`);
-        return b ? { ...i, x: b.x, y: b.y } : i;
-      }),
-  }));
-  // The technical layer follows what is lit, and no more.
-  const tech = useMemo(() => {
-    if (!layers.technical) return null;
-    const ids = flowId ? flow!.steps : [...hop.nodes];
-    const side = techSideOf(view, ids);
-    return { side, ...techLayout(view, side, boxOf) };
-  }, [layers.technical, flowId, flow, view, hop, boxOf]);
-  const techItems = [...(tech?.items ?? []), ...groups.flatMap((g) => g.items.map((i) => ({ ...i, key: `${g.id}|${i.key}` })))];
-  const itemBox = (items: TechItem[], key: string) => {
-    const i = items.find((x) => x.key === key);
-    return i && techBox(i);
-  };
-  if (tech) {
-    for (const l of tech.side.links) {
-      const [p, q] = [boxOf(d(l.node)), itemBox(tech.items, `module:${l.module}`)];
-      if (p && q)
-        lines.push({
-          id: `link:${l.node}>${l.module}`,
-          points: [
-            { x: p.x + p.w / 2, y: q.y > p.y ? p.y + p.h : p.y },
-            { x: q.x + q.w / 2, y: q.y > p.y ? q.y : q.y + q.h },
-          ],
-          width: 1,
-          tone: 'faint',
-          dash: 'dotted',
-          arrow: false,
-          vertical: true,
-        });
-    }
-    for (const a of tech.side.arcs) {
-      const [p, q] = [itemBox(tech.items, `module:${a.from}`), itemBox(tech.items, `module:${a.to}`) ?? itemBox(tech.items, `source:${a.to}`)];
-      if (p && q)
-        lines.push({ id: `tech:${a.from}>${a.to}`, ...TECH_LINE, ...techPoints(p, q), label: a.kinds.join(', ') });
-    }
-  }
-  for (const g of groups) {
-    const side = view.tech[g.id.startsWith('check:') ? checks.get(g.id.slice(6))! : g.id];
-    for (const a of side?.arcs ?? []) {
-      const [p, q] = [itemBox(g.items, `module:${a.from}`), itemBox(g.items, `module:${a.to}`) ?? itemBox(g.items, `source:${a.to}`)];
-      if (p && q)
-        lines.push({ id: `open:${g.id}:${a.from}>${a.to}`, ...TECH_LINE, ...techPoints(p, q), label: a.kinds.join(', ') });
-    }
-  }
   const labels = step >= 2 ? placeNames(named, shown.map((n) => ({ box: boxOf(n.id), lit: !light || light.nodes.has(n.id) }))) : [];
 
   // Copies: a place in no zone that leads into the focused zone, or that the zone leads to, drawn again at its edge.
@@ -1241,9 +1165,6 @@ export function AppMap({
                 }}
               />
             ))}
-          {tech?.lanes.map((l) => (
-            <MapFrame key={l.label} variant="lane" label={l.label} x={l.x} y={l.y} width={l.w} height={1} />
-          ))}
           {arcLayer(step === 0 ? [] : baseLines)}
       </div>,
     ),
@@ -1483,17 +1404,6 @@ export function AppMap({
               +{h.count}
             </Text>
           ))}
-          {techItems.map((i) => (
-            <TechBox
-              key={i.key}
-              tag={i.tag}
-              title={i.title}
-              what={i.what}
-              x={i.x}
-              y={i.y}
-              label={`${i.tag === 'module' ? 'Module' : i.tag === 'ours' ? 'Data source' : 'Third-party service'} ${i.title}`}
-            />
-          ))}
           {labels.map(({ arc, at, lit }) => (
             <ArcLabel
               key={arc.id}
@@ -1543,7 +1453,6 @@ export function AppMap({
               { id: 'errors', label: 'Errors', on: layers.errors, sample: <Sample look="dashed" /> },
               { id: 'sideEffects', label: 'Side effects', on: layers.sideEffects, sample: <Sample look="dotted" /> },
               { id: 'menu', label: 'Menu lines', on: layers.menu, sample: <Sample look="thin" /> },
-              { id: 'technical', label: 'Technical', on: layers.technical, sample: <InlineCode>{'</>'}</InlineCode> },
             ]}
             onToggle={(id) => setLayers((l) => ({ ...l, [id]: !l[id as keyof typeof l] }))}
             roles={view.roles}
@@ -1739,34 +1648,6 @@ function Details({ view, hrefs, target, onClose, role }: { view: AppMapView; hre
       items.push({ term: 'Kind', value: n.error ? 'Error: it shows a failure' : 'Good' });
       if (n.states.length) items.push({ term: 'States', value: [n.title, ...n.states.map(title)].join(' · ') });
       if (n.owner) items.push({ term: 'Owner', value: n.owner });
-      if (info?.entry.length)
-        items.push({
-          term: 'Code',
-          value: (
-            <span {...stylex.props(s.wrap(4))}>
-              {info.entry.map((e) => (
-                <InlineCode key={e}>{e}</InlineCode>
-              ))}
-            </span>
-          ),
-        });
-      if (info?.modules.length)
-        items.push({
-          term: 'Modules',
-          value: (
-            <span {...stylex.props(s.wrap(8))}>
-              {info.modules.map((m) => (
-                hrefs?.module ? (
-                  <TextLink key={m.id} href={hrefs.module(m.id)}>
-                    {m.title}
-                  </TextLink>
-                ) : (
-                  <span key={m.id}>{m.title}</span>
-                )
-              ))}
-            </span>
-          ),
-        });
       if (info?.feature) {
         items.push({ term: 'Feature', value: hrefs?.feature ? <TextLink href={hrefs.feature(info.feature.id)}>{info.feature.title} →</TextLink> : info.feature.title });
         items.push({ term: 'Control', value: info.feature.control });

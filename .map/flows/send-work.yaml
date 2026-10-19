@@ -6,8 +6,6 @@ steps:
   - node: tickets
   - node: tickets.picked
   - node: claude-code
-  - node: cli-pack
-    optional: true
   - node: cli-decisions
     optional: true
   - node: cli-check

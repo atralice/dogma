@@ -1,4 +1,4 @@
-import { BAND_GAP, CARD_H, CARD_W, COL, DOT_AT, DOT_GAP, LABEL_H, PAD, ROW, nameWidth, stackActions, type AppMapGraphArc, type AppMapGraphNode, type AppMapTechSide, type AppMapView, type FlowLineView, type NodeDetails, type PlacedNode, type SurfaceBand, type ViewSource, type ZoneFrame } from './model.js';
+import { BAND_GAP, CARD_H, CARD_W, COL, DOT_AT, DOT_GAP, LABEL_H, PAD, ROW, nameWidth, stackActions, type AppMapGraphArc, type AppMapGraphNode, type AppMapView, type FlowLineView, type NodeDetails, type PlacedNode, type SurfaceBand, type ZoneFrame } from './model.js';
 import type { Box } from './geometry.js';
 
 // The layout of the app map (docs/design/APP_MAP.md, section 6): a position for each place of a input. It is computed
@@ -16,10 +16,7 @@ export interface AppMapInput {
   zones: Array<{ id: string; title: string; surface: string }>;
   flows: FlowLineView[];
   roles: Array<{ id: string; title: string }>;
-  modules: Array<{ id: string; title: string }>;
-  sources: ViewSource[];
   details: Record<string, NodeDetails>;
-  tech: Record<string, AppMapTechSide>;
 }
 
 const NO_ZONE = '';
@@ -323,9 +320,6 @@ export function layoutAppMap(input: AppMapInput): AppMapView {
   const right = Math.max(PAD, ...[...boxes.values()].map(b => b.x + b.w));
   return {
     details: input.details,
-    tech: input.tech,
-    modules: input.modules,
-    sources: input.sources,
     nodes: placedNodes,
     arcs: input.arcs,
     start: input.start,

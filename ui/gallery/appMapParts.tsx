@@ -16,7 +16,6 @@ import {
   MapFrame,
   MapPointer,
   Select,
-  TechBox,
   Text,
   arcPoints,
   arcWidth,
@@ -25,7 +24,6 @@ import {
   spreadLabels,
   type AppMapNodeKind,
   type ArcControl,
-  type TechBoxTag,
   type Box,
   type MapArc,
   type MapFrameVariant,
@@ -264,8 +262,8 @@ function DotPart() {
   return (
     <Part
       title="Action dot"
-      note="Closed, one dot on its arc. Open, the modules it runs through and the data they touch."
-      height={open ? 260 : 120}
+      note="Closed, one dot on its arc. Open, a box that says what the action does."
+      height={open ? 190 : 120}
       knobs={
         <>
           <Flag label="Open" on={open} set={setOpen} />
@@ -275,29 +273,20 @@ function DotPart() {
         </>
       }
     >
-      <Lines lines={[{ id: 'in', from: dot(20, 50), to: d, weight: 10 }, { id: 'out', from: d, to: dot(420, 50), weight: null }]} width={440} height={open ? 260 : 120} />
-      {open && (
-        <>
-          <MapFrame variant="group" label="Action · Log in" x={20} y={74} width={400} height={170} />
-          <Lines lines={[{ id: 'm', from: card(30, 96, 180), to: card(240, 96, 170), tone: 'faint', name: 'uses' }]} width={440} height={260} />
-          <TechBox tag="module" title="auth" what="checks the password" x={30} y={96} width={180} label="Module auth" />
-          <TechBox tag="module" title="session" what="starts the session" x={240} y={96} width={170} label="Module session" />
-          <TechBox tag="ours" title="Our database" what="users · sessions" x={30} y={180} width={180} label="Data source" />
-        </>
-      )}
+      <Lines lines={[{ id: 'in', from: dot(20, 50), to: d, weight: 10 }, { id: 'out', from: d, to: dot(420, 50), weight: null }]} width={440} height={open ? 190 : 120} />
+      {open && <MapFrame variant="group" label="Action · Log in" note="Checks the password and starts a session." x={100} y={84} width={240} height={84} />}
       <ActionDot x={d.x} y={d.y} lit={lit} selected={selected} clock={clock} label="Action Log in" onSelect={() => setSelected(!selected)} onOpen={() => setOpen(!open)} />
     </Part>
   );
 }
 
-const VARIANTS: readonly MapFrameVariant[] = ['surface', 'zone', 'group', 'lane'];
+const VARIANTS: readonly MapFrameVariant[] = ['surface', 'zone', 'group'];
 function FramePart() {
   const [variant, setVariant] = useState<MapFrameVariant>('zone');
   const [selected, setSelected] = useState(false);
   return (
-    <Part title="Frame" note="A surface, a zone (an area: it does not close), an open group (dashed), or a technical lane." height={200} knobs={<><Pick label="Variant" value={variant} options={VARIANTS} onChange={setVariant} /><Flag label="Selected" on={selected} set={setSelected} /></>}>
-      <MapFrame variant={variant} label={variant === 'lane' ? 'Server' : variant === 'surface' ? 'Web app' : variant === 'zone' ? 'Tickets' : 'Sign up · 3 states'} x={30} y={40} width={380} height={variant === 'lane' ? 1 : 130} selected={selected} onSelect={() => setSelected(!selected)} />
-      <TechBox tag="module" title="tickets" x={130} y={90} width={180} label="Module tickets" />
+    <Part title="Frame" note="A surface, a zone (an area: it does not close), or an open group (dashed)." height={200} knobs={<><Pick label="Variant" value={variant} options={VARIANTS} onChange={setVariant} /><Flag label="Selected" on={selected} set={setSelected} /></>}>
+      <MapFrame variant={variant} label={variant === 'surface' ? 'Web app' : variant === 'zone' ? 'Tickets' : 'Sign up · 3 states'} x={30} y={40} width={380} height={130} selected={selected} onSelect={() => setSelected(!selected)} />
     </Part>
   );
 }
@@ -353,26 +342,13 @@ function ArcNamePart() {
   );
 }
 
-const TAGS: readonly TechBoxTag[] = ['module', 'ours', 'third-party'];
-function TechBoxPart() {
-  const [tag, setTag] = useState<TechBoxTag>('module');
-  const [lit, setLit] = useState(true);
-  const [selected, setSelected] = useState(false);
-  const text = { module: ['Auth', 'checks the password'], ours: ['Our database', 'accounts, sessions'], 'third-party': ['Stripe', 'takes the payment'] }[tag];
-  return (
-    <Part title="Technical box" note="The technical layer: a module, data that is ours, or a service of another company." height={120} knobs={<><Pick label="Tag" value={tag} options={TAGS} onChange={setTag} /><Flag label="Lit" on={lit} set={setLit} /><Flag label="Selected" on={selected} set={setSelected} /></>}>
-      <TechBox tag={tag} title={text[0]} what={text[1]} x={120} y={34} width={200} lit={lit} selected={selected} label={`${tag} ${text[0]}`} onSelect={() => setSelected(!selected)} />
-    </Part>
-  );
-}
-
 const STEPS = ['Surfaces', 'Zones', 'Screens', 'Inside'];
 function ControlsPart() {
   const [view, setView] = useState('lantern');
-  const [layers, setLayers] = useState({ errors: true, sideEffects: true, menu: false, technical: false });
+  const [layers, setLayers] = useState({ errors: true, sideEffects: true, menu: false });
   const [role, setRole] = useState('member');
   const [step, setStep] = useState(2);
-  const names: Record<keyof typeof layers, string> = { errors: 'Errors', sideEffects: 'Side effects', menu: 'Menu arcs', technical: 'Technical' };
+  const names: Record<keyof typeof layers, string> = { errors: 'Errors', sideEffects: 'Side effects', menu: 'Menu arcs' };
   return (
     <section aria-label="Controls" {...stylex.props(g.card)}>
       <Text as="h3" variant="heading" xstyle={g.heading}>
@@ -429,7 +405,6 @@ export function AppMapPage() {
           <ArcPart />
           <ArcNamePart />
           <DotPart />
-          <TechBoxPart />
           <FramePart />
           <ControlsPart />
         </div>

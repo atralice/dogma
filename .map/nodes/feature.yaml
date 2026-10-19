@@ -9,9 +9,6 @@ feature: feature-page
 modules: [web-map-pages, web-github]
 door: { address: "/r/:owner/:repo/f/:feature", action: open-repo }
 arcs:
-  - { name: Suggest a change, to: feature.suggest, control: button }
-  - { name: Hand to an agent, to: feature.hand-off, control: button }
-  - { name: Open in Claude Code, to: feature-prompt, control: cta, inputs: [Your question] }
   - { name: "<flow>", to: flow-page, control: link }
   - { name: "#<n> open", to: github-pull-request, control: link }
   - { name: All repositories, to: repositories, control: faint-link, menu: true }
@@ -19,15 +16,3 @@ arcs:
   - { name: Decisions, to: decisions, control: plain, menu: true }
   - { name: Tickets, to: tickets, control: plain, menu: true }
   - { name: Control, to: control, control: plain, menu: true }
-states:
-  - id: suggest
-    title: Suggest a change
-    arcs:
-      - { name: Open as a GitHub issue, to: github-new-issue, control: cta, inputs: ["The change, in plain words"] }
-      - { name: Ask about this feature, to: feature, control: button }
-      - { name: Hand to an agent, to: feature.hand-off, control: button }
-  - id: hand-off
-    title: Hand to an agent
-    arcs:
-      - { name: Open in Claude Code, to: feature-prompt, control: cta, inputs: [Task] }
-      - { name: Ask about this feature, to: feature, control: button }

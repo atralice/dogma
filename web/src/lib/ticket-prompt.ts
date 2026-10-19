@@ -95,7 +95,7 @@ function contextLines(picked: readonly PickedTicket[]): string[] {
     for (const [uid, line] of Object.entries(context.decisions)) decisions.set(uid, line);
   }
   const lines = ['Context from the AppMap map (.map/). AppMap found these from the ticket text. Look for other parts too.'];
-  if (parts.size === 0) lines.push('No part matched the ticket text. Run `map pack` and find the parts it touches.');
+  if (parts.size === 0) lines.push('No part matched the ticket text. Find the code it touches, and run `map check` on those files.');
   else {
     lines.push('Parts:');
     // Critical parts first: those are where the agent must slow down.

@@ -37,7 +37,6 @@ Measured against section 1. Each line names its parts in the map, so the prune d
 
 - **The map** in `.map/`: surfaces, features, flows, nodes and zones, modules, control, sources, requirements, decisions and prompt templates. Module: map-files.
 - **Onboarding.** An agent generates the map from the code, proposes the first round of control, drafts the registry and adds the AGENTS block. Parts: onboard-skill, agents-block.
-- **The pack.** One compact slice of the map for a feature or a flow, readable with nothing installed. Parts: map-pack.
 - **Control.** Critical marks, who decides each area, the always-ask floor. An agent records a proposal and keeps going. Only an `important` ticket stops it. The control hook runs `map hook` before each edit, from the repo's own `.claude/settings.json`. Parts: map-check, control-hook.
 - **Decisions.** Questions with answers, proposals from agents, supersede chains, the merge gate, links from every prompt and PR. A decision named to a person always carries its id, its title and its answer in one line, never a bare id (D-50, #163). Parts: map-decisions, map-gate.
 - **Proof.** Tests, preview, screenshots and a plain summary in the PR description, from one template. Parts: proof-template.
@@ -55,7 +54,7 @@ Measured against section 1. Each line names its parts in the map, so the prune d
 
 - **Sign in** with GitHub, or with an invitation link for a person who has no GitHub account. One window for everyone. Roles differ only by the areas each person decides. An invited person opens the Map, the flow and feature pages, Decisions and Control (D-172-1). Parts: sign-in, preview-sign-in.
 - **Home is the app map.** Waiting on you, Needs you, and what changed with its proof and who approved it are above the map, and the decisions hang off its nodes. The stakeholder sees only her decisions, with no GitHub links. Parts: map-page, developer-dashboard, github-sync.
-- **Flow pages and feature pages**, in user words, with ask about this, suggest a change, and hand to an agent. Parts: flow-page, feature-page, feature-actions.
+- **Flow pages and feature pages**, in user words: what it does, who decides it, its flows and its decisions. No code: no files or modules (non-goal 3). Parts: flow-page, feature-page.
 - **Decisions page** and one page per decision. Answer in the app. The answer is posted on the PR and the agent writes it into the file. Parts: decisions-page.
 - **Control page.** People, who decides each part and module, always ask, sources, setup, proof. The stakeholder takes back or hands off an area, marks it critical and adds always-ask items; Send to the developer opens a GitHub issue (D-95-1). Every change becomes a prompt or a GitHub issue, never a write to git. Parts: control-page, edit-as-prompt.
 - **Tickets**, read from the tracker with its own labels. Pick one or several tickets (one prompt, one branch and one pull request, D-145-1), groom, mark important, edit the prompt, hand off. No batch names or lanes. Parts: ticket-prompt.
@@ -78,13 +77,19 @@ As of 2026-10-18 (#172):
 
 - The Product page, with its flow cards and the Behind the scenes list (D-172-2). The home is the map.
 - The Overseer view (D-172-1). Who decides each part is on the Control page, and Needs you is on the home. Her decisions has no list of its own: the Decisions page lists the answers.
-- The Copy agent pack button on the feature page. `map pack` stays.
+- The Copy agent pack button on the feature page.
 
 As of 2026-10-18 (#175), the bare minimum that helps people and works for agents:
 
 - The Claude Code plugin, its MCP server and the appmap-work skill (D-175-1). The control hook runs from the repo's own settings, and the onboarding skill stays.
 - Usage collection: `map usage`, `map step` (D-175-3), the usage endpoint, Agents running now, ticket picks and I stepped in (D-175-2).
 - The Measure page (D-175-2). The usage table in the proof of each pull request stays.
+
+As of 2026-10-18 (#177):
+
+- The technical layer of the app map, the files and modules in its details and inside an opened action, and the Entry row and Modules panel of the feature page (D-177-1). Non-goal 3: no code views for people.
+- Feature actions: Ask about this, Suggest a change and Hand to an agent (D-177-2). A change that goes against a decision is caught in the pull request (D-177-3).
+- `map pack` (D-177-4). Agents work from the files, the AGENTS.md block and `map check` (D-53).
 
 ## 3. Non-goals
 

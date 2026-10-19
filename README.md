@@ -24,7 +24,7 @@ The skill ([`skills/appmap-onboard/SKILL.md`](./skills/appmap-onboard/SKILL.md))
 **CLI** (no install needed, see [`cli/README.md`](./cli/README.md)):
 ```bash
 npx -y github:atralice/appmap validate   # in any repo with .map/
-node cli/bin/map.mjs pack                # in this repo
+node cli/bin/map.mjs check <file>     # in this repo
 ```
 
 **Core + CLI from source:**

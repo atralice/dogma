@@ -7,7 +7,6 @@ modules: [cli]
 door: { address: "npx -y github:atralice/appmap", main: true }
 arcs:
   - { name: map validate, to: cli-validate, control: plain }
-  - { name: map pack, to: cli-pack, control: plain }
   - { name: map check, to: cli-check, control: plain }
   - { name: map doctor, to: cli-doctor, control: plain }
   - { name: map decisions, to: cli-decisions, control: plain }

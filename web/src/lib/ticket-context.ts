@@ -1,4 +1,4 @@
-import { controlFor, controlLine, deciderLabel, decisionLine, flowsOf, isPresent, pack, moduleHas, type AppMap } from '@appmap/core';
+import { controlFor, controlLine, deciderLabel, decisionLine, featureScopes, flowFeatures, flowsOf, isPresent, moduleHas, reduceMapDecisions, subjectTitle, type AppMap } from '@appmap/core';
 import { bodySection, type Ticket, type TicketContext, type TicketPart } from './ticket-prompt';
 
 const escape = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
@@ -39,18 +39,36 @@ export function ticketParts(map: AppMap, ticket: Pick<Ticket, 'title' | 'body'>)
   ];
 }
 
+/**
+ * The scopes whose decisions apply to a part: a feature's own, its surface's, its modules', and its flows' and roles'
+ * (D-38); a flow's and its steps'; a module's and its features'; a surface's own.
+ */
+function relatedScopes(map: AppMap, subject: string): Set<string> {
+  const [kind, id] = subject.split(':', 2);
+  if (kind === 'feature') {
+    const feature = map.features.find(f => f.data.id === id)?.data;
+    return feature ? featureScopes(map, feature) : new Set([subject]);
+  }
+  if (kind === 'flow') {
+    const flow = map.flows.find(f => f.data.id === id)?.data;
+    return new Set([subject, ...(flow ? flowFeatures(map, flow).map(s => `feature:${s.feature.id}`) : [])]);
+  }
+  if (kind === 'module') return new Set([subject, ...map.features.filter(f => f.data.modules?.includes(id) && !f.data.deprecated).map(f => `feature:${f.data.id}`)]);
+  return new Set([subject]);
+}
+
 export function ticketContext(map: AppMap, ticket: Pick<Ticket, 'title' | 'body'>): TicketContext {
   const parts: TicketPart[] = [];
   const decisions: Record<string, string> = {};
+  const current = reduceMapDecisions(map).current;
   for (const subject of ticketParts(map, ticket)) {
-    const p = pack(map, subject);
-    const title = p.type === 'feature' ? p.feature.title : p.type === 'surface' ? p.surface.title : p.type === 'module' ? p.module.title : p.flow.title;
+    const title = subjectTitle(map, subject);
     const control = controlFor(map, subject);
     // The core line says "stop and ask" for a stakeholder part; the prompt's rule 2 replaces it.
     const line = control.decides === 'stakeholder' ? `Critical. ${deciderLabel(map, 'stakeholder')} decides. Follow rule 2 for ASK.` : controlLine(map, control);
     parts.push({ subject, title, control: line, critical: control.critical });
-    // A surface pack holds the decisions of all its features: keep only its own and the global ones.
-    for (const d of p.decisions) if (p.type !== 'surface' || d.scope === subject || d.scope === 'global') decisions[d.uid] = decisionLine(map, d);
+    const related = relatedScopes(map, subject);
+    for (const d of current) if (d.scope === 'global' || related.has(d.scope)) decisions[d.uid] = decisionLine(map, d);
   }
   return { parts, decisions };
 }

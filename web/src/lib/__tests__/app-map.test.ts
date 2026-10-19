@@ -4,7 +4,7 @@ import { join, resolve } from 'path';
 import { existsSync, readFileSync, readdirSync } from 'fs';
 import { loadMap, type VirtualFS } from '@appmap/core';
 import { arcPoints, CARD_H, flowLayout, LABEL_H, type Box } from '@appmap/ui/app-map';
-import { buildAppMapView, plainAppMapView } from '../app-map';
+import { buildAppMapView } from '../app-map';
 
 // The app map page: positions from the main doors, one shape whatever the selection, and flows as lines.
 // It runs on AppMap's own map, the real one, so a change to the map that breaks the layout shows here.
@@ -25,7 +25,7 @@ const overlap = (a: Box, b: Box) => {
 test('app map view - every place has a position, and no two of them overlap', async () => {
   const view = buildAppMapView(await realMap());
   const placed = view.nodes.filter((n) => n.box);
-  assert.ok(placed.length > 40, `AppMap has many places, got ${placed.length}`);
+  assert.ok(placed.length > 35, `AppMap has many places, got ${placed.length}`);
   for (const n of view.nodes) {
     if (n.kind === 'state') assert.equal(n.box, undefined, `${n.id}: a state is in its closed stack`);
     else if (n.kind !== 'action') assert.ok(n.box, `${n.id} has a position`);
@@ -118,20 +118,13 @@ test('lantern - a node lights its arcs and the places they reach, through action
   for (const ids of pairs) assert.equal(new Set(ids.map((id) => lanes.get(id))).size, ids.length, `${ids.join(', ')} get a lane each`);
 });
 
-test('open stacks and the technical layer', async () => {
+test('open stacks - the states of an open stack sit to the right of the screen', async () => {
   const v = await import('@appmap/ui/app-map');
   const view = buildAppMapView(await realMap());
   const box = (id: string) => view.nodes.find((n) => n.id === id)!.box!;
   const stack = v.openStack(view, 'sign-in', box('sign-in'));
   assert.equal(Object.keys(stack.boxes).length, 4);
   assert.ok(Object.values(stack.boxes).every((s) => s.x > box('sign-in').x), 'the states sit to the right of the screen');
-  const side = v.techSideOf(view, ['tickets', 'pick-tickets']);
-  assert.ok(side.modules.includes('web-tickets'));
-  const layout = v.techLayout(view, side, box);
-  const client = layout.items.find((i) => i.key === 'module:web-tickets')!;
-  assert.ok(client.y < box('tickets').y, 'a module that builds a screen sits in the client lane, above');
-  const xs = layout.items.filter((i) => i.y === client.y).map((i) => i.x).sort((p, q) => p - q);
-  assert.ok(xs.every((x, i) => i === 0 || x - xs[i - 1] >= v.TECH_W), 'the boxes of a lane do not overlap');
 });
 
 test('zones - a zone frame holds the places of its zone and no other, and two frames do not overlap', async () => {
@@ -163,12 +156,16 @@ test('app map view - the layout entry of the design system is not a client modul
   }
 });
 
-test('app map view - the map for an invited person has no code: no files, modules or technical layer (D-172-1)', async () => {
-  const view = buildAppMapView(await realMap());
-  const plain = plainAppMapView(view);
-  assert.ok(Object.values(view.details).some((d) => d.entry.length > 0), 'the full map has files');
-  assert.ok(Object.values(plain.details).every((d) => d.entry.length === 0 && d.modules.length === 0));
-  assert.deepEqual(plain.tech, {});
-  assert.deepEqual(plain.nodes, view.nodes, 'the places stay where they are');
-  assert.equal(plain.details.map.feature?.id, view.details.map.feature?.id, 'and keep their feature');
+test('app map view - the map has no code: no file paths and no modules go to the browser (D-177-1)', async () => {
+  const map = await realMap();
+  const view = buildAppMapView(map);
+  for (const key of ['tech', 'modules', 'sources']) assert.ok(!(key in view), `the view has no ${key}`);
+  assert.ok(view.nodes.every((n) => !('entry' in n) && !('modules' in n)), 'a place has no entry files and no modules');
+  assert.ok(Object.values(view.details).every((d) => Object.keys(d).every((k) => k === 'feature')), 'the details name only the feature');
+  assert.equal(view.details.map.feature?.id, 'map-page', 'and keep it');
+  // The map files still name the code, for map check: none of it reaches the view.
+  const entries = map.nodes!.flatMap((n) => n.data?.entry ?? []);
+  assert.ok(entries.includes('web/src/app/r/[owner]/[repo]/page.tsx'));
+  const json = JSON.stringify(view);
+  for (const e of entries) assert.ok(!json.includes(e), `${e} is not in the view`);
 });

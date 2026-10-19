@@ -1,9 +1,0 @@
-schema_version: 5
-name: technical
-description: The technical layer
-audiences:
-  - id: member
-    title: Member
-  - id: owner
-    title: Owner
-start: team

@@ -28,7 +28,7 @@ export interface MapArc {
   arrow?: boolean;
   /** Read by screen readers and used as the tooltip. */
   label?: string;
-  /** A two-point line leaves and arrives up and down, as the lines of the technical layer do. Default: by its slope. */
+  /** A two-point line leaves and arrives up and down. Default: by its slope. */
   vertical?: boolean;
 }
 

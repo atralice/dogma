@@ -351,7 +351,7 @@ var require_scan = __commonJS({
       const tokens = [];
       const parts = [];
       let str2 = input;
-      let index2 = -1;
+      let index = -1;
       let start = 0;
       let lastIndex = 0;
       let isBrace = false;
@@ -368,13 +368,13 @@ var require_scan = __commonJS({
       let prev;
       let code;
       let token = { value: "", depth: 0, isGlob: false };
-      const eos = () => index2 >= length;
-      const peek = () => str2.charCodeAt(index2 + 1);
+      const eos = () => index >= length;
+      const peek = () => str2.charCodeAt(index + 1);
       const advance = () => {
         prev = code;
-        return str2.charCodeAt(++index2);
+        return str2.charCodeAt(++index);
       };
-      while (index2 < length) {
+      while (index < length) {
         code = advance();
         let next;
         if (code === CHAR_BACKWARD_SLASH) {
@@ -431,15 +431,15 @@ var require_scan = __commonJS({
           break;
         }
         if (code === CHAR_FORWARD_SLASH) {
-          slashes.push(index2);
+          slashes.push(index);
           tokens.push(token);
           token = { value: "", depth: 0, isGlob: false };
           if (finished === true) continue;
-          if (prev === CHAR_DOT && index2 === start + 1) {
+          if (prev === CHAR_DOT && index === start + 1) {
             start += 2;
             continue;
           }
-          lastIndex = index2 + 1;
+          lastIndex = index + 1;
           continue;
         }
         if (opts.noext !== true) {
@@ -448,7 +448,7 @@ var require_scan = __commonJS({
             isGlob = token.isGlob = true;
             isExtglob = token.isExtglob = true;
             finished = true;
-            if (code === CHAR_EXCLAMATION_MARK && index2 === start) {
+            if (code === CHAR_EXCLAMATION_MARK && index === start) {
               negatedExtglob = true;
             }
             if (scanToEnd === true) {
@@ -509,7 +509,7 @@ var require_scan = __commonJS({
           }
           break;
         }
-        if (opts.nonegate !== true && code === CHAR_EXCLAMATION_MARK && index2 === start) {
+        if (opts.nonegate !== true && code === CHAR_EXCLAMATION_MARK && index === start) {
           negated = token.negated = true;
           start++;
           continue;
@@ -549,7 +549,7 @@ var require_scan = __commonJS({
         isExtglob = false;
         isGlob = false;
       }
-      let base2 = str2;
+      let base = str2;
       let prefix = "";
       let glob = "";
       if (start > 0) {
@@ -557,31 +557,31 @@ var require_scan = __commonJS({
         str2 = str2.slice(start);
         lastIndex -= start;
       }
-      if (base2 && isGlob === true && lastIndex > 0) {
-        base2 = str2.slice(0, lastIndex);
+      if (base && isGlob === true && lastIndex > 0) {
+        base = str2.slice(0, lastIndex);
         glob = str2.slice(lastIndex);
       } else if (isGlob === true) {
-        base2 = "";
+        base = "";
         glob = str2;
       } else {
-        base2 = str2;
+        base = str2;
       }
-      if (base2 && base2 !== "" && base2 !== "/" && base2 !== str2) {
-        if (isPathSeparator(base2.charCodeAt(base2.length - 1))) {
-          base2 = base2.slice(0, -1);
+      if (base && base !== "" && base !== "/" && base !== str2) {
+        if (isPathSeparator(base.charCodeAt(base.length - 1))) {
+          base = base.slice(0, -1);
         }
       }
       if (opts.unescape === true) {
         if (glob) glob = utils.removeBackslashes(glob);
-        if (base2 && backslashes === true) {
-          base2 = utils.removeBackslashes(base2);
+        if (base && backslashes === true) {
+          base = utils.removeBackslashes(base);
         }
       }
       const state = {
         prefix,
         input,
         start,
-        base: base2,
+        base,
         glob,
         isBrace,
         isBracket,
@@ -819,10 +819,10 @@ var require_parse = __commonJS({
       return `${source}*`;
     };
     var getStarExtglobSequenceChars = (pattern) => {
-      let index2 = 0;
+      let index = 0;
       const chars = [];
-      while (index2 < pattern.length) {
-        const match = parseRepeatedExtglob(pattern.slice(index2), false);
+      while (index < pattern.length) {
+        const match = parseRepeatedExtglob(pattern.slice(index), false);
         if (!match || match.type !== "*") {
           return;
         }
@@ -835,7 +835,7 @@ var require_parse = __commonJS({
           return;
         }
         chars.push(branch);
-        index2 += match.end + 1;
+        index += match.end + 1;
       }
       if (chars.length < 1) {
         return;
@@ -1071,7 +1071,7 @@ var require_parse = __commonJS({
       };
       if (opts.fastpaths !== false && !/(^[*!]|[/()[\]{}"])/.test(input)) {
         let backslashes = false;
-        let output = input.replace(REGEX_SPECIAL_CHARS_BACKREF, (m, esc, chars, first, rest, index2) => {
+        let output = input.replace(REGEX_SPECIAL_CHARS_BACKREF, (m, esc, chars, first, rest, index) => {
           if (first === "\\") {
             backslashes = true;
             return m;
@@ -1080,7 +1080,7 @@ var require_parse = __commonJS({
             if (esc) {
               return esc + first + (rest ? QMARK.repeat(rest.length) : "");
             }
-            if (index2 === 0) {
+            if (index === 0) {
               return qmarkNoDot + (rest ? QMARK.repeat(rest.length) : "");
             }
             return QMARK.repeat(chars.length);
@@ -1860,8 +1860,8 @@ function requireCommon() {
   function extend(target, source) {
     if (source) {
       const sourceKeys = Object.keys(source);
-      for (let index2 = 0, length = sourceKeys.length; index2 < length; index2 += 1) {
-        const key = sourceKeys[index2];
+      for (let index = 0, length = sourceKeys.length; index < length; index += 1) {
+        const key = sourceKeys[index];
         target[key] = source[key];
       }
     }
@@ -2108,8 +2108,8 @@ function requireSchema() {
         result[type2.kind][type2.tag] = result["fallback"][type2.tag] = type2;
       }
     }
-    for (let index2 = 0, length = arguments.length; index2 < length; index2 += 1) {
-      arguments[index2].forEach(collectType);
+    for (let index = 0, length = arguments.length; index < length; index += 1) {
+      arguments[index].forEach(collectType);
     }
     return result;
   }
@@ -2312,44 +2312,44 @@ function requireInt() {
   function resolveYamlInteger(data) {
     if (data === null) return false;
     const max = data.length;
-    let index2 = 0;
+    let index = 0;
     let hasDigits = false;
     if (!max) return false;
-    let ch = data[index2];
+    let ch = data[index];
     if (ch === "-" || ch === "+") {
-      ch = data[++index2];
+      ch = data[++index];
     }
     if (ch === "0") {
-      if (index2 + 1 === max) return true;
-      ch = data[++index2];
+      if (index + 1 === max) return true;
+      ch = data[++index];
       if (ch === "b") {
-        index2++;
-        for (; index2 < max; index2++) {
-          ch = data[index2];
+        index++;
+        for (; index < max; index++) {
+          ch = data[index];
           if (ch !== "0" && ch !== "1") return false;
           hasDigits = true;
         }
         return hasDigits && isFinite(parseYamlInteger(data));
       }
       if (ch === "x") {
-        index2++;
-        for (; index2 < max; index2++) {
-          if (!isHexCode(data.charCodeAt(index2))) return false;
+        index++;
+        for (; index < max; index++) {
+          if (!isHexCode(data.charCodeAt(index))) return false;
           hasDigits = true;
         }
         return hasDigits && isFinite(parseYamlInteger(data));
       }
       if (ch === "o") {
-        index2++;
-        for (; index2 < max; index2++) {
-          if (!isOctCode(data.charCodeAt(index2))) return false;
+        index++;
+        for (; index < max; index++) {
+          if (!isOctCode(data.charCodeAt(index))) return false;
           hasDigits = true;
         }
         return hasDigits && isFinite(parseYamlInteger(data));
       }
     }
-    for (; index2 < max; index2++) {
-      if (!isDecCode(data.charCodeAt(index2))) {
+    for (; index < max; index++) {
+      if (!isDecCode(data.charCodeAt(index))) {
         return false;
       }
       hasDigits = true;
@@ -2698,8 +2698,8 @@ function requireOmap() {
     if (data === null) return true;
     const objectKeys = {};
     const object = data;
-    for (let index2 = 0, length = object.length; index2 < length; index2 += 1) {
-      const pair = object[index2];
+    for (let index = 0, length = object.length; index < length; index += 1) {
+      const pair = object[index];
       let pairHasKey = false;
       if (_toString.call(pair) !== "[object Object]") return false;
       let pairKey;
@@ -2736,12 +2736,12 @@ function requirePairs() {
     if (data === null) return true;
     const object = data;
     const result = new Array(object.length);
-    for (let index2 = 0, length = object.length; index2 < length; index2 += 1) {
-      const pair = object[index2];
+    for (let index = 0, length = object.length; index < length; index += 1) {
+      const pair = object[index];
       if (_toString.call(pair) !== "[object Object]") return false;
       const keys = Object.keys(pair);
       if (keys.length !== 1) return false;
-      result[index2] = [keys[0], pair[keys[0]]];
+      result[index] = [keys[0], pair[keys[0]]];
     }
     return true;
   }
@@ -2749,10 +2749,10 @@ function requirePairs() {
     if (data === null) return [];
     const object = data;
     const result = new Array(object.length);
-    for (let index2 = 0, length = object.length; index2 < length; index2 += 1) {
-      const pair = object[index2];
+    for (let index = 0, length = object.length; index < length; index += 1) {
+      const pair = object[index];
       const keys = Object.keys(pair);
-      result[index2] = [keys[0], pair[keys[0]]];
+      result[index] = [keys[0], pair[keys[0]]];
     }
     return result;
   }
@@ -3007,8 +3007,8 @@ function requireLoader() {
     if (transactions.length === 0) return;
     const parent = transactions[transactions.length - 1];
     const names = Object.keys(transaction);
-    for (let index2 = 0, length = names.length; index2 < length; index2 += 1) {
-      const name = names[index2];
+    for (let index = 0, length = names.length; index < length; index += 1) {
+      const name = names[index];
       if (!_hasOwnProperty.call(parent, name)) {
         parent[name] = transaction[name];
       }
@@ -3017,12 +3017,12 @@ function requireLoader() {
   function rollbackAnchorTransaction(state) {
     const transaction = state.anchorMapTransactions.pop();
     const names = Object.keys(transaction);
-    for (let index2 = names.length - 1; index2 >= 0; index2 -= 1) {
-      const entry = transaction[names[index2]];
+    for (let index = names.length - 1; index >= 0; index -= 1) {
+      const entry = transaction[names[index]];
       if (entry.existed) {
-        state.anchorMap[names[index2]] = entry.value;
+        state.anchorMap[names[index]] = entry.value;
       } else {
-        delete state.anchorMap[names[index2]];
+        delete state.anchorMap[names[index]];
       }
     }
   }
@@ -3125,8 +3125,8 @@ function requireLoader() {
     }
     chargeMergeWork(state);
     const sourceKeys = Object.keys(source);
-    for (let index2 = 0, quantity = sourceKeys.length; index2 < quantity; index2 += 1) {
-      const key = sourceKeys[index2];
+    for (let index = 0, quantity = sourceKeys.length; index < quantity; index += 1) {
+      const key = sourceKeys[index];
       chargeMergeWork(state);
       if (!_hasOwnProperty.call(destination, key)) {
         setProperty(destination, key, source[key]);
@@ -3137,12 +3137,12 @@ function requireLoader() {
   function storeMappingPair(state, _result, overridableKeys, keyTag, keyNode, valueNode, startLine, startLineStart, startPos) {
     if (Array.isArray(keyNode)) {
       keyNode = Array.prototype.slice.call(keyNode);
-      for (let index2 = 0, quantity = keyNode.length; index2 < quantity; index2 += 1) {
-        if (Array.isArray(keyNode[index2])) {
+      for (let index = 0, quantity = keyNode.length; index < quantity; index += 1) {
+        if (Array.isArray(keyNode[index])) {
           throwError(state, "nested arrays are not supported inside keys");
         }
-        if (typeof keyNode === "object" && _class(keyNode[index2]) === "[object Object]") {
-          keyNode[index2] = "[object Object]";
+        if (typeof keyNode === "object" && _class(keyNode[index]) === "[object Object]") {
+          keyNode[index] = "[object Object]";
         }
       }
     }
@@ -3158,8 +3158,8 @@ function requireLoader() {
         if (valueNode.length > 100) {
           throwError(state, "abnormal merge sequence size");
         }
-        for (let index2 = 0, quantity = valueNode.length; index2 < quantity; index2 += 1) {
-          mergeMappings(state, _result, valueNode[index2], overridableKeys);
+        for (let index = 0, quantity = valueNode.length; index < quantity; index += 1) {
+          mergeMappings(state, _result, valueNode[index], overridableKeys);
         }
       } else {
         mergeMappings(state, _result, valueNode, overridableKeys);
@@ -4171,8 +4171,8 @@ function requireLoader() {
     if (typeof iterator !== "function") {
       return documents;
     }
-    for (let index2 = 0, length = documents.length; index2 < length; index2 += 1) {
-      iterator(documents[index2]);
+    for (let index = 0, length = documents.length; index < length; index += 1) {
+      iterator(documents[index]);
     }
   }
   function load22(input, options) {
@@ -4262,8 +4262,8 @@ function requireDumper() {
     if (map2 === null) return {};
     const result = {};
     const keys = Object.keys(map2);
-    for (let index2 = 0, length = keys.length; index2 < length; index2 += 1) {
-      let tag = keys[index2];
+    for (let index = 0, length = keys.length; index < length; index += 1) {
+      let tag = keys[index];
       let style = String(map2[tag]);
       if (tag.slice(0, 2) === "!!") {
         tag = "tag:yaml.org,2002:" + tag.slice(2);
@@ -4342,8 +4342,8 @@ function requireDumper() {
     return "\n" + common2.repeat(" ", state.indent * level);
   }
   function testImplicitResolving(state, str2) {
-    for (let index2 = 0, length = state.implicitTypes.length; index2 < length; index2 += 1) {
-      const type2 = state.implicitTypes[index2];
+    for (let index = 0, length = state.implicitTypes.length; index < length; index += 1) {
+      const type2 = state.implicitTypes[index];
       if (type2.resolve(str2)) {
         return true;
       }
@@ -4570,10 +4570,10 @@ function requireDumper() {
   function writeFlowSequence(state, level, object) {
     let _result = "";
     const _tag = state.tag;
-    for (let index2 = 0, length = object.length; index2 < length; index2 += 1) {
-      let value = object[index2];
+    for (let index = 0, length = object.length; index < length; index += 1) {
+      let value = object[index];
       if (state.replacer) {
-        value = state.replacer.call(object, String(index2), value);
+        value = state.replacer.call(object, String(index), value);
       }
       if (writeNode(state, level, value, false, false) || typeof value === "undefined" && writeNode(state, level, null, false, false)) {
         if (_result !== "") _result += "," + (!state.condenseFlow ? " " : "");
@@ -4586,10 +4586,10 @@ function requireDumper() {
   function writeBlockSequence(state, level, object, compact) {
     let _result = "";
     const _tag = state.tag;
-    for (let index2 = 0, length = object.length; index2 < length; index2 += 1) {
-      let value = object[index2];
+    for (let index = 0, length = object.length; index < length; index += 1) {
+      let value = object[index];
       if (state.replacer) {
-        value = state.replacer.call(object, String(index2), value);
+        value = state.replacer.call(object, String(index), value);
       }
       if (writeNode(state, level + 1, value, true, true, false, true) || typeof value === "undefined" && writeNode(state, level + 1, null, true, true, false, true)) {
         if (!compact || _result !== "") {
@@ -4610,11 +4610,11 @@ function requireDumper() {
     let _result = "";
     const _tag = state.tag;
     const objectKeyList = Object.keys(object);
-    for (let index2 = 0, length = objectKeyList.length; index2 < length; index2 += 1) {
+    for (let index = 0, length = objectKeyList.length; index < length; index += 1) {
       let pairBuffer = "";
       if (_result !== "") pairBuffer += ", ";
       if (state.condenseFlow) pairBuffer += '"';
-      const objectKey = objectKeyList[index2];
+      const objectKey = objectKeyList[index];
       let objectValue = object[objectKey];
       if (state.replacer) {
         objectValue = state.replacer.call(object, objectKey, objectValue);
@@ -4644,12 +4644,12 @@ function requireDumper() {
     } else if (state.sortKeys) {
       throw new YAMLException2("sortKeys must be a boolean or a function");
     }
-    for (let index2 = 0, length = objectKeyList.length; index2 < length; index2 += 1) {
+    for (let index = 0, length = objectKeyList.length; index < length; index += 1) {
       let pairBuffer = "";
       if (!compact || _result !== "") {
         pairBuffer += generateNextLine(state, level);
       }
-      const objectKey = objectKeyList[index2];
+      const objectKey = objectKeyList[index];
       let objectValue = object[objectKey];
       if (state.replacer) {
         objectValue = state.replacer.call(object, objectKey, objectValue);
@@ -4685,8 +4685,8 @@ function requireDumper() {
   }
   function detectType(state, object, explicit) {
     const typeList = explicit ? state.explicitTypes : state.implicitTypes;
-    for (let index2 = 0, length = typeList.length; index2 < length; index2 += 1) {
-      const type2 = typeList[index2];
+    for (let index = 0, length = typeList.length; index < length; index += 1) {
+      const type2 = typeList[index];
       if ((type2.instanceOf || type2.predicate) && (!type2.instanceOf || typeof object === "object" && object instanceof type2.instanceOf) && (!type2.predicate || type2.predicate(object))) {
         if (explicit) {
           if (type2.multi && type2.representName) {
@@ -4800,17 +4800,17 @@ function requireDumper() {
     const duplicatesIndexes = [];
     inspectNode(object, objects, duplicatesIndexes);
     const length = duplicatesIndexes.length;
-    for (let index2 = 0; index2 < length; index2 += 1) {
-      state.duplicates.push(objects[duplicatesIndexes[index2]]);
+    for (let index = 0; index < length; index += 1) {
+      state.duplicates.push(objects[duplicatesIndexes[index]]);
     }
     state.usedDuplicates = new Array(length);
   }
   function inspectNode(object, objects, duplicatesIndexes) {
     if (object !== null && typeof object === "object") {
-      const index2 = objects.indexOf(object);
-      if (index2 !== -1) {
-        if (duplicatesIndexes.indexOf(index2) === -1) {
-          duplicatesIndexes.push(index2);
+      const index = objects.indexOf(object);
+      if (index !== -1) {
+        if (duplicatesIndexes.indexOf(index) === -1) {
+          duplicatesIndexes.push(index);
         }
       } else {
         objects.push(object);
@@ -5170,24 +5170,8 @@ function coverageFor(map2, subject) {
   };
 }
 var isCovered = (c) => c.covered > 0;
-function coverageLine(c, kind) {
-  const fromFlows = (t) => c.flows.filter((f) => f.tests.includes(t)).map((f) => f.id);
-  if (kind === "feature") {
-    if (!c.tests.length)
-      return "none";
-    return c.tests.map((t) => fromFlows(t).length ? `${t} (flow ${fromFlows(t).join(", ")})` : t).join(", ");
-  }
-  const flowTests = c.flows.length ? `; flow tests: ${c.flows.map((f) => `${f.tests.join(", ")} (${f.id})`).join("; ")}` : "";
-  if (c.features === 0)
-    return `none (no features)${flowTests}`;
-  return (c.covered ? `${c.covered} of ${c.features} features` : `none (0 of ${c.features} features)`) + flowTests;
-}
 function isGap(map2, subject) {
   return (map2.control.critical ?? []).some((m) => m?.subject === subject) && isPresent(map2, subject) && !isCovered(coverageFor(map2, subject));
-}
-function coverageGaps(map2) {
-  const subjects = [...new Set((map2.control.critical ?? []).map((m) => m?.subject).filter((s) => typeof s === "string"))];
-  return subjects.filter((s) => isGap(map2, s));
 }
 
 // ../packages/core/dist/flows.js
@@ -5220,20 +5204,6 @@ function nodeFeatures(map2) {
   }
   return found;
 }
-function flowNodes(map2, flow) {
-  const ids = /* @__PURE__ */ new Set();
-  const deprecated = new Set(map2.features.filter((f) => f.data.deprecated).map((f) => f.data.id));
-  for (const { data: n } of map2.nodes ?? []) {
-    if (!n || typeof n.id !== "string" || typeof n.feature === "string" && deprecated.has(n.feature))
-      continue;
-    ids.add(n.id);
-    for (const st of Array.isArray(n.states) ? n.states : [])
-      if (st && typeof st.id === "string")
-        ids.add(`${n.id}.${st.id}`);
-  }
-  const steps = Array.isArray(flow.steps) ? flow.steps : [];
-  return steps.flatMap((s) => s && typeof s.node === "string" && ids.has(s.node) ? [{ node: s.node, optional: s.optional === true }] : []);
-}
 function flowFeatures(map2, flow) {
   const present = presentById(map2);
   const byNode = nodeFeatures(map2);
@@ -5245,19 +5215,6 @@ function flowFeatures(map2, flow) {
       return [];
     seen.add(id);
     return [{ feature: present.get(id), optional: s.optional === true }];
-  });
-}
-function featureFlows(map2, featureId) {
-  const byNode = nodeFeatures(map2);
-  return flowsOf(map2).flatMap((flow) => {
-    const nodes = flowNodes(map2, flow);
-    if (nodes.length) {
-      const i2 = nodes.findIndex((s) => byNode.get(s.node) === featureId);
-      return i2 === -1 || !flowFeatures(map2, flow).some((s) => s.feature.id === featureId) ? [] : [{ id: flow.id, title: flow.title, step: i2 + 1, steps: nodes.length, optional: nodes[i2].optional }];
-    }
-    const steps = flowFeatures(map2, flow);
-    const i = steps.findIndex((s) => s.feature.id === featureId);
-    return i === -1 ? [] : [{ id: flow.id, title: flow.title, step: i + 1, steps: steps.length, optional: steps[i].optional }];
   });
 }
 function roleFeatures(map2, roleId) {
@@ -5272,15 +5229,6 @@ function scopeFeatures(map2, scope) {
   if (kind === "role")
     return roleFeatures(map2, id);
   return [];
-}
-function featureScopes(map2, feature) {
-  return /* @__PURE__ */ new Set([
-    `feature:${feature.id}`,
-    `surface:${feature.surface}`,
-    ...(feature.modules ?? []).map((z) => `module:${z}`),
-    ...featureFlows(map2, feature.id).map((f) => `flow:${f.id}`),
-    ...labelsFor(map2, feature, "audiences").map((l) => `role:${l.id}`)
-  ]);
 }
 function subjectTitle(map2, subject) {
   if (subject === "global")
@@ -5312,9 +5260,9 @@ Ticket #{{number}}: {{url}}
 {{context}}{{workflow}}
 
 Rules:
-1. Work to the end without stopping. Do not use plan mode, do not end your turn with a question or an offer, and do not wait for answers. For this work, these rules replace "stop and ask" in AGENTS.md, \`map pack\` and \`map check\`.
+1. Work to the end without stopping. Do not use plan mode, do not end your turn with a question or an offer, and do not wait for answers. For this work, these rules replace "stop and ask" in AGENTS.md and \`map check\`.
 2. Before you change files, run \`map check <file>...\`. It shows who decides the files. REFUSE: do not change the file. ASK (a critical part): do not stop. Make the change, and record each call that you make there as a proposal (rule 4). The person who decides answers each proposal before the merge.
-3. Do not contradict an answered decision. If the ticket needs that, do not do that part. Record a new question with \`supersedes: <old uid>\` (rule 4). \`map validate\` then fails on purpose until the person who decides answers it (D-34). Open the pull request anyway.
+3. Do not contradict an answered decision. If the ticket needs that, do not do that part. Record a new question with \`supersedes: <old uid>\` (rule 4). \`map validate\` then fails on purpose until the person who decides answers it (D-177-3). Open the pull request anyway.
 4. When you must make a call that a person owns, make your best call, continue, and record it: add a file in .map/decisions/ with the question, the options (also the ones you did not choose), and no answer. Set \`proposed\` to your call, with \`by\` your agent id from people in .map/appmap.yaml and \`why\`. Add a decision card in \`options\`: for each option, gain, cost, when to pick it, an example in this app, and the cost to reverse (easy, some-work or hard, with why). Name it D-<ticket>-<n> for the ticket that raised it (D-43-1, D-43-2 for #43), and set \`raised_in\` to the ticket URL, so that two branches never make the same id. A person owns the call when it contradicts a decision, touches money, deletes user data or shows it to new people, is in a critical part, or is on the always-ask list (\`map check\`). Do not record implementation details, calls the ticket already makes, or follow-up work: write those in the pull request.
 5. Work on a new branch from the default branch. Open one pull request that says "Closes #{{number}}".
 6. Done means: the "Done when" of the ticket is true, new behavior has a test, all tests pass, CI is green, the app runs, and the map shows each feature that you added, changed or deprecated (\`map validate\` passes). Exception: a question from rule 3 makes \`map validate\` and CI fail on purpose. Then all other checks pass, and the pull request waits for the person who decides. Do not remove the question to make CI pass.
@@ -5332,9 +5280,9 @@ Tickets, in the order to do them:
 {{context}}{{workflow}}
 
 Rules for each ticket:
-1. Work to the end without stopping. Do not use plan mode, do not end your turn with a question or an offer, and do not wait for answers. For this work, these rules replace "stop and ask" in AGENTS.md, \`map pack\` and \`map check\`.
+1. Work to the end without stopping. Do not use plan mode, do not end your turn with a question or an offer, and do not wait for answers. For this work, these rules replace "stop and ask" in AGENTS.md and \`map check\`.
 2. Before you change files, run \`map check <file>...\`. It shows who decides the files. REFUSE: do not change the file. ASK (a critical part): do not stop. Make the change, and record each call that you make there as a proposal (rule 4). The person who decides answers each proposal before the merge.
-3. Do not contradict an answered decision. If the ticket needs that, do not do that part. Record a new question with \`supersedes: <old uid>\` (rule 4). \`map validate\` then fails on purpose until the person who decides answers it (D-34). Open the pull request anyway.
+3. Do not contradict an answered decision. If the ticket needs that, do not do that part. Record a new question with \`supersedes: <old uid>\` (rule 4). \`map validate\` then fails on purpose until the person who decides answers it (D-177-3). Open the pull request anyway.
 4. When you must make a call that a person owns, make your best call, continue, and record it: add a file in .map/decisions/ with the question, the options (also the ones you did not choose), and no answer. Set \`proposed\` to your call, with \`by\` your agent id from people in .map/appmap.yaml and \`why\`. Add a decision card in \`options\`: for each option, gain, cost, when to pick it, an example in this app, and the cost to reverse (easy, some-work or hard, with why). Name it D-<ticket>-<n> for the ticket that raised it (D-43-1, D-43-2 for #43), and set \`raised_in\` to the ticket URL, so that two branches never make the same id. A person owns the call when it contradicts a decision, touches money, deletes user data or shows it to new people, is in a critical part, or is on the always-ask list (\`map check\`). Do not record implementation details, calls the ticket already makes, or follow-up work: write those in the pull request.
 5. Work on one new branch from the default branch, with the tickets in the order given. Group the commits by ticket: each commit message starts with its ticket number, for example "#12: Add the export button". The app must work and all tests must pass after the commits of each ticket.
 6. Open one pull request for all the tickets. Its description has one section for each ticket, with what changed for it, and one "Closes #N" line for each ticket.
@@ -5369,7 +5317,7 @@ Ticket #{{number}}: {{url}}
 {{context}}
 
 Steps:
-1. Read the ticket. Run \`map pack\`, then \`map pack <id>\` for each part that the ticket can touch: its flows, critical marks and decisions.
+1. Read the ticket. Find the code that it can touch, run \`map check\` on those files for their control, and run \`map decisions\` for the decisions that apply.
 2. Propose to the developer, in this session:
    - Goal: what done looks like, in one sentence.
    - Map parts: the flows, features, surfaces and modules that the ticket touches, as \`flow:<id>\`, \`feature:<id>\`, \`surface:<id>\` or \`module:<id>\`.
@@ -5581,7 +5529,7 @@ function decisionSessionPrompt(repo, questions, person2, date, cli = "map") {
       lines.push(`   Suggested by ${q.proposed.by}: ${label}${q.proposed.why ? ` Their reason: ${q.proposed.why}` : ""}`);
     }
   });
-  lines.push("", "For each question:", `- Read the code it is about first (run \`${cli} pack <scope>\`, then open the entry files). Do not change any code.`, "- Explain in a few plain sentences what the question is about and what each option would mean in this code, with the tradeoffs. Give your recommendation and why, and say what you could not check.", "- Then ask me. I can answer, ask for more context or other options, or skip. Wait for my answer before the next question.", `- Record only the answers that I give. In the decision file, add answer: { value, ${by}, at: ${date} }. Add why only with the reason that I said, in my words. Never answer for me; a skipped question stays open.`, "- If an answer needs a code change, do not change the code. Open a ticket for it (a GitHub issue with `gh issue create`, unless I say the project uses another tracker): put the decision id and the answer in the title, and in the body the answer, what must change, how to check it, and a link to the decision file. Then add follow_up: <ticket URL> to the decision. Tell me the ticket.", "- If I want an option that is not in the list, say so: the question needs a new option first, so change the question in the file, then record the answer.", "", `After the last question, run \`${cli} validate\` and fix every error. Then open a pull request with the answers, the follow-up tickets, and a proof bundle (\`${cli} proof module:map-files\`).`);
+  lines.push("", "For each question:", `- Read the code it is about first (search for it; \`${cli} check <file>\` shows who decides a file). Do not change any code.`, "- Explain in a few plain sentences what the question is about and what each option would mean in this code, with the tradeoffs. Give your recommendation and why, and say what you could not check.", "- Then ask me. I can answer, ask for more context or other options, or skip. Wait for my answer before the next question.", `- Record only the answers that I give. In the decision file, add answer: { value, ${by}, at: ${date} }. Add why only with the reason that I said, in my words. Never answer for me; a skipped question stays open.`, "- If an answer needs a code change, do not change the code. Open a ticket for it (a GitHub issue with `gh issue create`, unless I say the project uses another tracker): put the decision id and the answer in the title, and in the body the answer, what must change, how to check it, and a link to the decision file. Then add follow_up: <ticket URL> to the decision. Tell me the ticket.", "- If I want an option that is not in the list, say so: the question needs a new option first, so change the question in the file, then record the answer.", "", `After the last question, run \`${cli} validate\` and fix every error. Then open a pull request with the answers, the follow-up tickets, and a proof bundle (\`${cli} proof module:map-files\`).`);
   return lines.join("\n");
 }
 function contradictions(map2) {
@@ -5692,15 +5640,15 @@ function validate(map2, options = {}) {
     else if (config.description.length > 160)
       warn("appmap.yaml", "description", "longer than 160 characters (should be one sentence)");
   }
-  const people2 = /* @__PURE__ */ new Set();
+  const people = /* @__PURE__ */ new Set();
   for (const [i, p] of (config.people ?? []).entries()) {
     const field = `people[${i}]`;
     if (!isText(p?.id))
       err("appmap.yaml", field, "missing id");
-    else if (people2.has(p.id))
+    else if (people.has(p.id))
       err("appmap.yaml", field, `duplicate person "${p.id}"`);
     else
-      people2.add(p.id);
+      people.add(p.id);
     if (!isText(p?.name))
       err("appmap.yaml", field, "missing name");
   }
@@ -5736,16 +5684,16 @@ function validate(map2, options = {}) {
     if (id === void 0 || id === null) {
       if (required)
         err(file, field, "missing required field");
-    } else if (typeof id !== "string" || !people2.has(id)) {
+    } else if (typeof id !== "string" || !people.has(id)) {
       err(file, field, `unknown person "${String(id)}" (add them to people in appmap.yaml)`);
     }
   };
-  const checkOwners = (file, owners2) => {
-    if (owners2 === void 0)
+  const checkOwners = (file, owners) => {
+    if (owners === void 0)
       return;
-    if (!Array.isArray(owners2))
+    if (!Array.isArray(owners))
       return err(file, "owners", "expected a list of person ids");
-    owners2.forEach((o, i) => checkPerson(file, `owners[${i}]`, o));
+    owners.forEach((o, i) => checkPerson(file, `owners[${i}]`, o));
   };
   const checkFields = (kind, file, data) => {
     for (const key of Object.keys(data)) {
@@ -6100,11 +6048,11 @@ function validate(map2, options = {}) {
       err(file, "steps", "missing: list the nodes of the flow, in order");
     } else {
       const seen = /* @__PURE__ */ new Set();
-      flow.steps.forEach((step2, i) => {
+      flow.steps.forEach((step, i) => {
         const field = `steps[${i}]`;
-        if (!step2 || typeof step2 !== "object" || Array.isArray(step2))
+        if (!step || typeof step !== "object" || Array.isArray(step))
           return err(file, field, "expected { node: <id> }");
-        const s = step2;
+        const s = step;
         for (const key of Object.keys(s))
           if (key !== "node" && key !== "feature" && key !== "optional")
             warn(file, `${field}.${key}`, "unknown field");
@@ -6347,8 +6295,8 @@ function validate(map2, options = {}) {
       err("control.yaml", field, `"${m.subject}" is marked twice`);
     else {
       marked.add(m.subject);
-      const owners2 = ownersOf(m.subject);
-      if (!Array.isArray(owners2) || owners2.length === 0)
+      const owners = ownersOf(m.subject);
+      if (!Array.isArray(owners) || owners.length === 0)
         warn("control.yaml", field, `"${m.subject}" is critical but has no owner yet`);
       if (isGap(map2, m.subject))
         warn("control.yaml", field, `"${m.subject}" is critical but has no e2e tests (list them in the tests of a feature, or of a flow it is a step of)`);
@@ -6527,139 +6475,7 @@ function validate(map2, options = {}) {
   return { errors, warnings, unmapped: files ? unmappedFiles(map2, files) : [] };
 }
 
-// ../packages/core/dist/packer.js
-function proofPlan(map2) {
-  const cfg = map2.tools.proof ?? {};
-  const tool = (id, what) => {
-    if (!id)
-      return { missing: `no ${what} tool in the catalog` };
-    const t = map2.tools.tools?.find((t2) => t2.id === id);
-    if (!t)
-      return { missing: `${what} tool "${id}" is not in the catalog` };
-    if (t.status !== "granted")
-      return { missing: `${t.name} is missing (not granted yet)` };
-    if (t.who !== "agents")
-      return { missing: `${t.name} is for the developer only` };
-    return { how: `${t.name}: ${t.how}` };
-  };
-  return {
-    tests: cfg.tests?.length ? { how: [].concat(cfg.tests).join(" && ") } : { missing: "no test command in tools.yaml" },
-    preview: tool(cfg.preview, "preview"),
-    screenshots: tool(cfg.screenshots, "screenshot")
-  };
-}
-function decisionsFor(map2, subjects) {
-  return reduceMapDecisions(map2).current.filter((d) => d.scope === "global" || subjects.has(d.scope));
-}
-var people = (map2, ids) => (ids ?? []).map((id) => person(map2, id) ?? { id, name: id });
-function base(map2, subject, related) {
-  return {
-    schema_version: map2.config.schema_version,
-    control: controlFor(map2, subject),
-    alwaysAsk: alwaysAsk(map2),
-    tools: map2.tools.tools ?? [],
-    proof: proofPlan(map2),
-    decisions: decisionsFor(map2, related),
-    coverage: coverageFor(map2, subject)
-  };
-}
-function resolveSubject(map2, input) {
-  const has = (kind2, id) => (kind2 === "feature" ? map2.features : kind2 === "surface" ? map2.surfaces : kind2 === "module" ? map2.modules : kind2 === "flow" ? map2.flows : []).some((i2) => i2.data.id === id);
-  const i = input.indexOf(":");
-  if (i !== -1)
-    return has(input.slice(0, i), input.slice(i + 1)) ? input : null;
-  const kind = ["feature", "surface", "module", "flow"].find((k) => has(k, input));
-  return kind ? `${kind}:${input}` : null;
-}
-function pack(map2, target) {
-  const fatal = map2.errors.filter((e) => e.fatal);
-  if (fatal.length > 0)
-    throw new Error(`Failed to load the map: ${fatal.map((e) => `${e.file}: ${e.error}`).join(", ")}`);
-  if (map2.config.schema_version !== SCHEMA_VERSION) {
-    throw new Error(`Unsupported schema version ${map2.config.schema_version}. Expected ${SCHEMA_VERSION}.`);
-  }
-  const subject = resolveSubject(map2, target);
-  if (!subject)
-    throw new Error(`Not found: ${target}. Run \`map pack\` with no target to list parts and modules.`);
-  const [kind, id] = subject.split(":", 2);
-  if (kind === "feature") {
-    const feature = map2.features.find((f) => f.data.id === id).data;
-    const flows = featureFlows(map2, id);
-    return {
-      type: "feature",
-      ...base(map2, subject, featureScopes(map2, feature)),
-      feature,
-      surface: map2.surfaces.find((s) => s.data.id === feature.surface)?.data,
-      modules: map2.modules.map((z) => z.data).filter((z) => feature.modules?.includes(z.id)),
-      flows,
-      owners: people(map2, feature.owners)
-    };
-  }
-  if (kind === "flow") {
-    const flow = map2.flows.find((f) => f.data.id === id).data;
-    const steps = flowFeatures(map2, flow).map((s) => ({ ...s, critical: controlFor(map2, `feature:${s.feature.id}`).critical }));
-    const related2 = /* @__PURE__ */ new Set([subject, ...steps.map((s) => `feature:${s.feature.id}`)]);
-    return { type: "flow", ...base(map2, subject, related2), flow, steps, nodes: flowNodes(map2, flow), owners: people(map2, flow.owners) };
-  }
-  if (kind === "surface") {
-    const surface = map2.surfaces.find((s) => s.data.id === id).data;
-    const features2 = map2.features.map((f) => f.data).filter((f) => f.surface === id && !f.deprecated);
-    const related2 = /* @__PURE__ */ new Set([subject, ...features2.map((f) => `feature:${f.id}`)]);
-    return { type: "surface", ...base(map2, subject, related2), surface, features: features2, owners: people(map2, surface.owners) };
-  }
-  const module = map2.modules.find((z) => z.data.id === id).data;
-  const features = map2.features.map((f) => f.data).filter((f) => f.modules?.includes(id) && !f.deprecated);
-  const related = /* @__PURE__ */ new Set([subject, ...features.map((f) => `feature:${f.id}`)]);
-  return { type: "module", ...base(map2, subject, related), module, features, owners: people(map2, module.owners) };
-}
-function index(map2) {
-  const critical = (subject) => controlFor(map2, subject).critical;
-  const features = map2.features.map((f) => f.data).filter((f) => !f.deprecated);
-  const shown = presentFeatures(map2);
-  return {
-    type: "index",
-    schema_version: map2.config.schema_version,
-    name: map2.config.name,
-    description: map2.config.description,
-    surfaces: map2.surfaces.map((s) => s.data).filter((s) => !s.deprecated).map((surface) => ({
-      surface,
-      critical: critical(`surface:${surface.id}`),
-      features: features.filter((f) => f.surface === surface.id).map((feature) => {
-        const marks = controlFor(map2, `feature:${feature.id}`).marks;
-        const viaModules = marks.length && marks.every((m) => m.subject.startsWith("module:")) ? marks.map((m) => m.subject.slice("module:".length)) : [];
-        return { feature, critical: marks.length > 0, viaModules };
-      })
-    })),
-    modules: map2.modules.map((z) => ({ module: z.data, critical: critical(`module:${z.data.id}`) })),
-    flows: flowsOf(map2).map((flow) => {
-      const nodes = flowNodes(map2, flow);
-      return { flow, critical: critical(`flow:${flow.id}`), steps: nodes.length ? nodes.map((s) => s.node) : flowFeatures(map2, flow).map((s) => s.feature.id) };
-    }),
-    alwaysAsk: alwaysAsk(map2),
-    missingTools: (map2.tools.tools ?? []).filter((t) => t.status !== "granted"),
-    decisionCount: reduceMapDecisions(map2).current.length,
-    coverage: { features: shown.length, covered: shown.filter((f) => coverageFor(map2, `feature:${f.id}`).covered).length, gaps: coverageGaps(map2) }
-  };
-}
-
 // ../packages/core/dist/formatters.js
-var owners = (people2) => people2.length ? people2.map((p) => p.role ? `${p.name}, ${p.role}` : p.name).join("; ") : "no owner yet";
-function controlLine(map2, control) {
-  if (control.decides === "off-limits")
-    return "Off limits. Refuse: agents do not change this area.";
-  if (control.decides === "stakeholder") {
-    return `Critical. ${deciderLabel(map2, "stakeholder")} decides. Do not stop: record each call that you make here as a proposal for them. On an important ticket, stop and ask the developer.`;
-  }
-  const who = deciderLabel(map2, "developer");
-  const Who = who.charAt(0).toUpperCase() + who.slice(1);
-  return control.critical ? `Critical. ${Who} decides and approves from the proof.` : `Not critical. ${Who} approves from the proof.`;
-}
-function controlSection(map2, control) {
-  const lines = ["## Control", controlLine(map2, control)];
-  for (const m of control.marks)
-    lines.push(`- ${m.subject}: ${m.decides}, marked ${attribution(map2, m)}`);
-  return lines;
-}
 function alwaysAskSection(map2, items) {
   return [
     "## Always ask",
@@ -6667,8 +6483,6 @@ function alwaysAskSection(map2, items) {
     ...items.map((a) => `- ${a.text}${a.default ? " (default)" : ` (added ${attribution(map2, a)})`}`)
   ];
 }
-var toolLine = (t) => `- [${t.status}] ${t.name} (${t.kind}, ${t.mode}, ${t.who === "agents" ? "agents may use" : "developer only"}): ${t.reaches}.` + (t.status === "granted" && t.who === "agents" ? ` How: ${t.how}` : "");
-var step = (s) => "how" in s ? s.how : `none. Say so in the proof: ${s.missing}`;
 function decisionLine(map2, d) {
   const head = `${d.id} ${d.title}`;
   const refusals = (d.refused ?? []).map((r) => ` Refused: ${answerLabel(d, r.value)} (${personName(map2, r.by)}: ${r.why}). Do not propose it again.`).join("");
@@ -6682,104 +6496,6 @@ function decisionLine(map2, d) {
   const why = a.why ? ` Why: ${a.why}` : "";
   const followUp = d.follow_up ? ` Code change: ${d.follow_up}. While that ticket is open, the code may not follow this answer yet.` : "";
   return `${head}: ${answerLabel(d, a.value)}${why} (${a.by === "jev" ? "Jev" : personName(map2, a.by)}, ${a.at})${followUp}${refusals}`;
-}
-function formatPack(map2, pack3) {
-  const lines = [];
-  if (pack3.type === "feature") {
-    const f = pack3.feature;
-    lines.push(`# ${f.title} (feature:${f.id})${f.deprecated ? " [deprecated]" : ""}`);
-    lines.push(`Surface: ${pack3.surface?.title ?? f.surface}`);
-    lines.push(f.what.trim());
-    lines.push(`Reach: ${f.reach ?? "not recorded"}`);
-    lines.push(`Entry: ${(f.entry ?? []).join(", ") || "not recorded"}`);
-    lines.push(`Modules: ${pack3.modules.map((z) => `${z.id} (${z.paths.join(", ")})`).join("; ") || "none"}`);
-    const apps = labelsFor(map2, f, "appears_in");
-    const audiences = labelsFor(map2, f, "audiences");
-    if (apps.length)
-      lines.push(`Appears in: ${apps.map((l) => l.title).join(", ")}`);
-    if (audiences.length)
-      lines.push(`Seen by: ${audiences.map((l) => l.title).join(", ")}`);
-    if (pack3.flows.length) {
-      lines.push(`Flows: ${pack3.flows.map((x) => `${x.title} (flow:${x.id}, step ${x.step} of ${x.steps}${x.optional ? ", optional" : ""})`).join("; ")}`);
-    }
-  } else if (pack3.type === "flow") {
-    const f = pack3.flow;
-    lines.push(`# ${f.title} (flow:${f.id})${f.deprecated ? " [deprecated]" : ""}`);
-    lines.push(f.what.trim());
-    lines.push(`Reach: ${f.reach ?? "not recorded"}`);
-    if (pack3.nodes.length)
-      lines.push(`Nodes, in order: ${pack3.nodes.map((n) => n.optional ? `${n.node} (optional)` : n.node).join(", ")}`);
-    lines.push(pack3.nodes.length ? "Features of the steps, in order:" : "Steps, in order:");
-    pack3.steps.forEach((s, i) => {
-      const tags = [s.optional && "optional", s.critical && "critical"].filter(Boolean).map((t) => ` [${t}]`).join("");
-      lines.push(`${i + 1}. ${s.feature.id}: ${s.feature.title}${tags}. Reach: ${s.feature.reach ?? "not recorded"}`);
-    });
-    if (pack3.steps.length === 0)
-      lines.push("none: no step is a present feature");
-  } else if (pack3.type === "surface") {
-    const s = pack3.surface;
-    lines.push(`# ${s.title} (surface:${s.id})${s.deprecated ? " [deprecated]" : ""}`);
-    lines.push(s.what.trim());
-    lines.push(`Reach: ${s.reach ?? "not recorded"}`);
-    if (s.entry?.length)
-      lines.push(`Entry: ${s.entry.join(", ")}`);
-    lines.push("Features:");
-    for (const f of pack3.features)
-      lines.push(`- ${f.id}: ${f.title}. Reach: ${f.reach ?? "not recorded"}`);
-  } else {
-    const z = pack3.module;
-    lines.push(`# ${z.title} (module:${z.id})`);
-    lines.push(`Paths: ${z.paths.join(", ")}`);
-    lines.push(`Depends on: ${(z.deps ?? []).join(", ") || "nothing"}`);
-    lines.push(`Features: ${pack3.features.map((f) => f.id).join(", ") || "none"}`);
-  }
-  lines.push(`Owners: ${owners(pack3.owners)}`);
-  lines.push(`E2E tests: ${coverageLine(pack3.coverage, pack3.type)}`);
-  lines.push("", ...controlSection(map2, pack3.control));
-  lines.push("", ...alwaysAskSection(map2, pack3.alwaysAsk));
-  lines.push("", "## Tools", "Use only granted tools that agents may use. Never print secret values.");
-  lines.push(...pack3.tools.length ? pack3.tools.map(toolLine) : ["- no tools in the catalog"]);
-  lines.push("", "## Proof", `- Tests: ${step(pack3.proof.tests)}`, `- Preview: ${step(pack3.proof.preview)}`, `- Screenshots: ${step(pack3.proof.screenshots)}`);
-  const answered = pack3.decisions.filter((d) => d.answer);
-  const open = pack3.decisions.filter((d) => !d.answer);
-  lines.push("", "## Decisions");
-  lines.push(...answered.length ? answered.map((d) => `- ${decisionLine(map2, d)}`) : ["no decision recorded"]);
-  if (open.length)
-    lines.push("", "## Open questions", ...open.map((d) => `- ${decisionLine(map2, d)}`));
-  return lines.join("\n");
-}
-function formatIndex(map2, idx) {
-  const mark = (critical) => critical ? " [critical]" : "";
-  const lines = [`# ${idx.name}`];
-  if (idx.description)
-    lines.push(idx.description);
-  lines.push("", "## Parts", "Run `map pack <id>` for one part: its code, control, tools and proof.");
-  for (const { surface, critical, features } of idx.surfaces) {
-    lines.push(`- ${surface.id}: ${surface.title}${mark(critical)}. Reach: ${surface.reach ?? "not recorded"}`);
-    for (const { feature, critical: c2, viaModules } of features) {
-      const label = viaModules.length ? ` [uses critical module: ${viaModules.join(", ")}]` : mark(c2);
-      lines.push(`  - ${feature.id}: ${feature.title}${label}. Reach: ${feature.reach ?? "not recorded"}`);
-    }
-  }
-  lines.push("", "## Modules");
-  for (const { module, critical } of idx.modules)
-    lines.push(`- ${module.id}: ${module.title}${mark(critical)} (${module.paths.join(", ")})`);
-  if (idx.flows.length) {
-    lines.push("", "## Flows", "Paths a user follows to a goal. Run `map pack flow:<id>` for one flow.");
-    for (const { flow, critical, steps } of idx.flows) {
-      const tests = Array.isArray(flow.tests) && flow.tests.length ? `. E2E tests: ${flow.tests.join(", ")}` : "";
-      lines.push(`- ${flow.id}: ${flow.title}${mark(critical)}. Steps: ${steps.join(", ") || "none"}${tests}`);
-    }
-  }
-  lines.push("", ...alwaysAskSection(map2, idx.alwaysAsk));
-  if (idx.missingTools.length)
-    lines.push("", `Missing tools: ${idx.missingTools.map((t) => t.name).join(", ")}`);
-  lines.push("", `Decisions recorded: ${idx.decisionCount}`);
-  const c = idx.coverage;
-  lines.push(`E2E tests: ${c.covered} of ${c.features} features have e2e tests (their own, or a flow's).`);
-  if (c.gaps.length)
-    lines.push(`Critical, with no e2e tests: ${c.gaps.join(", ")}`);
-  return lines.join("\n");
 }
 var VERDICT_TEXT = {
   refuse: "REFUSE. At least one file is in an off-limits area. Do not change it.",
@@ -6863,6 +6579,34 @@ ${block}
 }
 
 // ../packages/core/dist/proof.js
+function proofPlan(map2) {
+  const cfg = map2.tools.proof ?? {};
+  const tool = (id, what) => {
+    if (!id)
+      return { missing: `no ${what} tool in the catalog` };
+    const t = map2.tools.tools?.find((t2) => t2.id === id);
+    if (!t)
+      return { missing: `${what} tool "${id}" is not in the catalog` };
+    if (t.status !== "granted")
+      return { missing: `${t.name} is missing (not granted yet)` };
+    if (t.who !== "agents")
+      return { missing: `${t.name} is for the developer only` };
+    return { how: `${t.name}: ${t.how}` };
+  };
+  return {
+    tests: cfg.tests?.length ? { how: [].concat(cfg.tests).join(" && ") } : { missing: "no test command in tools.yaml" },
+    preview: tool(cfg.preview, "preview"),
+    screenshots: tool(cfg.screenshots, "screenshot")
+  };
+}
+function resolveSubject(map2, input) {
+  const has = (kind2, id) => (kind2 === "feature" ? map2.features : kind2 === "surface" ? map2.surfaces : kind2 === "module" ? map2.modules : kind2 === "flow" ? map2.flows : []).some((i2) => i2.data.id === id);
+  const i = input.indexOf(":");
+  if (i !== -1)
+    return has(input.slice(0, i), input.slice(i + 1)) ? input : null;
+  const kind = ["feature", "surface", "module", "flow"].find((k) => has(k, input));
+  return kind ? `${kind}:${input}` : null;
+}
 var PROOF_START = "<!-- appmap:proof v1 -->";
 var PROOF_END = "<!-- /appmap:proof -->";
 var SUMMARY_START = "<!-- appmap:summary v1 -->";
@@ -6895,7 +6639,7 @@ function proofTemplate(map2, targets, commit) {
   const subjects = targets.map((t) => {
     const s = resolveSubject(map2, t);
     if (!s)
-      throw new Error(`Not found: ${t}. Run \`map pack\` with no target to list parts and modules.`);
+      throw new Error(`Not found: ${t}. Use an id from .map/features/, surfaces/, modules/ or flows/.`);
     return s;
   });
   const title = (subject) => `${subjectTitle(map2, subject)} (${subject})`;
@@ -6950,59 +6694,59 @@ function proofTemplate(map2, targets, commit) {
 // ../packages/core/dist/approvals.js
 var CONTROL_FILE = ".map/control.yaml";
 var RANK2 = { developer: 0, stakeholder: 1, "off-limits": 2 };
-function stakeholderDecides(base2, d, trustAssignee) {
-  const { stakeholder } = base2.control;
+function stakeholderDecides(base, d, trustAssignee) {
+  const { stakeholder } = base.control;
   if (!stakeholder)
     return false;
   if (d.assignee === stakeholder)
     return true;
   if (d.assignee && trustAssignee)
     return false;
-  return d.scope === "global" || controlFor(base2, d.scope).decides === "stakeholder";
+  return d.scope === "global" || controlFor(base, d.scope).decides === "stakeholder";
 }
-function stakeholderSubjects(base2, files) {
+function stakeholderSubjects(base, files) {
   const subjects = /* @__PURE__ */ new Set();
-  for (const f of checkFiles(base2, files).files) {
+  for (const f of checkFiles(base, files).files) {
     for (const m of f.control.marks)
       if (m.decides === "stakeholder")
         subjects.add(m.subject);
   }
   return [...subjects].sort();
 }
-function stakeholderDecisions(base2, head) {
-  const before = new Map(base2.decisions.map(({ data }) => [data.uid, data]));
+function stakeholderDecisions(base, head) {
+  const before = new Map(base.decisions.map(({ data }) => [data.uid, data]));
   const after = new Set(head.decisions.map(({ data }) => data.uid));
   const changed = head.decisions.map(({ data }) => data).filter((d) => {
     const old = before.get(d.uid);
     if (old && JSON.stringify(old) === JSON.stringify(d))
       return false;
-    return stakeholderDecides(base2, d, false) || !!old && stakeholderDecides(base2, old, true);
+    return stakeholderDecides(base, d, false) || !!old && stakeholderDecides(base, old, true);
   });
-  const removed = [...before.values()].filter((d) => !after.has(d.uid) && stakeholderDecides(base2, d, true));
+  const removed = [...before.values()].filter((d) => !after.has(d.uid) && stakeholderDecides(base, d, true));
   return { changed, removed };
 }
-function weakenedControl(base2, head) {
+function weakenedControl(base, head) {
   const headRank = /* @__PURE__ */ new Map();
   for (const m of head.control.critical ?? [])
     headRank.set(m.subject, Math.max(headRank.get(m.subject) ?? 0, RANK2[m.decides] ?? 0));
-  const subjects = new Set((base2.control.critical ?? []).filter((m) => m.decides !== "developer" && (headRank.get(m.subject) ?? 0) < (RANK2[m.decides] ?? 0)).map((m) => m.subject));
+  const subjects = new Set((base.control.critical ?? []).filter((m) => m.decides !== "developer" && (headRank.get(m.subject) ?? 0) < (RANK2[m.decides] ?? 0)).map((m) => m.subject));
   const headAsk = new Set((head.control.always_ask ?? []).map((i) => JSON.stringify(i)));
-  const settings = head.control.stakeholder !== base2.control.stakeholder || (base2.control.always_ask ?? []).some((i) => !headAsk.has(JSON.stringify(i)));
+  const settings = head.control.stakeholder !== base.control.stakeholder || (base.control.always_ask ?? []).some((i) => !headAsk.has(JSON.stringify(i)));
   return { subjects: [...subjects].sort(), settings };
 }
-function approvalLines(base2, head, files) {
-  const { stakeholder, developer } = base2.control;
+function approvalLines(base, head, files) {
+  const { stakeholder, developer } = base.control;
   if (!stakeholder || stakeholder === developer)
     return [];
-  const weakened = files.includes(CONTROL_FILE) ? weakenedControl(base2, head) : { subjects: [], settings: false };
-  const subjects = [.../* @__PURE__ */ new Set([...stakeholderSubjects(base2, files), ...weakened.subjects])].sort();
-  const { changed, removed } = stakeholderDecisions(base2, head);
-  const name = personName(base2, stakeholder);
-  const lines = changed.filter((d) => d.answer && d.answer.by !== stakeholder).map((d) => `${d.id} ${d.title} has an answer by ${personName(base2, d.answer.by)}, but ${name} decides it. Only ${name} answers it, in AppMap.`);
+  const weakened = files.includes(CONTROL_FILE) ? weakenedControl(base, head) : { subjects: [], settings: false };
+  const subjects = [.../* @__PURE__ */ new Set([...stakeholderSubjects(base, files), ...weakened.subjects])].sort();
+  const { changed, removed } = stakeholderDecisions(base, head);
+  const name = personName(base, stakeholder);
+  const lines = changed.filter((d) => d.answer && d.answer.by !== stakeholder).map((d) => `${d.id} ${d.title} has an answer by ${personName(base, d.answer.by)}, but ${name} decides it. Only ${name} answers it, in AppMap.`);
   if (changed.length > 0 || subjects.length === 0 && removed.length === 0 && !weakened.settings)
     return lines;
   const what = [
-    subjects.length ? `changes ${subjects.map((s) => subjectTitle(base2, s)).join(", ")}` : "",
+    subjects.length ? `changes ${subjects.map((s) => subjectTitle(base, s)).join(", ")}` : "",
     removed.length ? `removes ${removed.map((d) => d.id).join(", ")}` : "",
     weakened.settings ? "changes who decides what" : ""
   ].filter(Boolean).join(" and ");
@@ -7079,10 +6823,6 @@ async function validate2(cwd) {
   if (!findMapDir(cwd)) return { errors: [NOT_FOUND], warnings: [], unmapped: [] };
   const { map: map2, root } = await load2(cwd);
   return validate(map2, { files: listFiles(root) });
-}
-async function pack2(cwd, target) {
-  const { map: map2 } = await load2(cwd);
-  return { map: map2, result: target ? pack(map2, target) : index(map2) };
 }
 async function check(cwd, files) {
   const { map: map2, root } = await load2(cwd);
@@ -7237,8 +6977,6 @@ AppMap CLI v${VERSION} - Schema v${SCHEMA_VERSION}
 Usage:
   map validate [--json] [--verbose]  Check .map/: fields, pointers, drift, control, tools, credentials
                                      (--verbose lists every file that is not mapped yet)
-  map pack [target] [--json]         One part or module: code, control, always-ask, tools, proof, decisions
-                                     With no target: every part and module, one line each
   map check <file>... [--json]       Before a change: GO, ASK (continue and record proposals) or REFUSE
   map doctor [--json]                Which catalog tools are ready on this machine (never prints values)
   map decisions [D-n] [--json]       Open questions and current answers (the head of each chain), or one decision's history
@@ -7260,7 +6998,7 @@ Usage:
   map --help                         Show this help
   map --version                      Show version
 
-Targets:
+Targets (map proof):
   feature:<id>, surface:<id>, module:<id>, flow:<id>, or a bare id (feature, then surface, then module, then flow)
 
 Run without installing:
@@ -7312,9 +7050,6 @@ async function main() {
         }
       }
       process.exit(result.errors.length > 0 ? 1 : 0);
-    } else if (command === "pack") {
-      const { map: map2, result } = await pack2(cwd, rest[0] ?? null);
-      console.log(json2 ? JSON.stringify(result, null, 2) : result.type === "index" ? formatIndex(map2, result) : formatPack(map2, result));
     } else if (command === "check") {
       if (rest.length === 0) throw new Error("map check needs at least one file");
       const { map: map2, result } = await check(cwd, rest);
@@ -7333,10 +7068,10 @@ async function main() {
       const { map: map2, root } = await load2(cwd);
       const lines = gateLines(map2);
       if (baseRev) {
-        const base2 = await loadMap(new GitFS(root, baseRev), ".map");
-        const broken = base2.errors.filter((e) => e.fatal);
+        const base = await loadMap(new GitFS(root, baseRev), ".map");
+        const broken = base.errors.filter((e) => e.fatal);
         if (broken.length) lines.push(`The map at ${baseRev} does not load (${broken[0].file}: ${broken[0].error.split("\n")[0]}). The gate cannot check the parts of the stakeholder. In CI, check out with fetch-depth: 2.`);
-        else lines.push(...approvalLines(base2, map2, changedFiles(root, baseRev)));
+        else lines.push(...approvalLines(base, map2, changedFiles(root, baseRev)));
       }
       if (lines.length === 0) console.log("\u2713 No open proposals");
       else {

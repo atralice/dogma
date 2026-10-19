@@ -10,7 +10,6 @@ export * from './graph.js';
 export * from './decisions.js';
 export * from './doctor.js';
 export * from './validator.js';
-export * from './packer.js';
 export * from './formatters.js';
 export * from './agents.js';
 export * from './proof.js';

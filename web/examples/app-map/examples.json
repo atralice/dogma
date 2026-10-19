@@ -70,7 +70,7 @@
     "note": "The action decides where the person goes. With the error layer on, the line forks at the dot; off, it goes straight through.",
     "tryIt": [
       "Switch Errors off in Layers.",
-      "Double-click the dot: it opens, with the modules it runs through."
+      "Double-click the dot: it opens as a box that says what the action does, and its arcs leave from the box."
     ]
   },
   {
@@ -104,16 +104,6 @@
       "Click ▶ Walk this flow, then follow the way of the flow to Dashboard.",
       "At Sign up, pick Email already in use: the detour shows under the line. Back undoes it.",
       "The gap is where the person opens their inbox: no arc in the map goes there."
-    ]
-  },
-  {
-    "slug": "technical",
-    "title": "The technical layer",
-    "open": "?node=send-invite",
-    "note": "Under the lit places: the modules they run through, one step of what those use, and the data and services they touch.",
-    "tryIt": [
-      "Switch Technical on in Layers.",
-      "Select another place: the technical layer follows the light."
     ]
   },
   {

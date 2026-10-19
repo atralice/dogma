@@ -6,7 +6,7 @@ Ticket #{{number}}: {{url}}
 {{context}}
 
 Steps:
-1. Read the ticket. Run `map pack`, then `map pack <id>` for each part that the ticket can touch: its flows, critical marks and decisions.
+1. Read the ticket. Find the code that it can touch, run `map check` on those files for their control, and run `map decisions` for the decisions that apply.
 2. Propose to the developer, in this session:
    - Goal: what done looks like, in one sentence.
    - Map parts: the flows, features, surfaces and modules that the ticket touches, as `flow:<id>`, `feature:<id>`, `surface:<id>` or `module:<id>`.

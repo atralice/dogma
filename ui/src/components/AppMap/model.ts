@@ -2,8 +2,8 @@ import type { ArcControl } from './MapArcs.js';
 import type { Box } from './geometry.js';
 
 // The app map as data, and the rules the map follows on the client (docs/design/APP_MAP.md): the view model that the
-// layout makes, what the lantern lights, where an open group puts its parts, how the pointer walks, and the technical
-// layer. Pure and plain JSON: the web app builds a view model from a repo's map, and the gallery builds small ones.
+// layout makes, what the lantern lights, where an open group puts its parts, and how the pointer walks. Pure and plain
+// JSON: the web app builds a view model from a repo's map, and the gallery builds small ones.
 
 /** A place of the graph, as core's buildGraph gives it. A state is a node with its `screen`. */
 export interface AppMapGraphNode {
@@ -19,9 +19,7 @@ export interface AppMapGraphNode {
   error: boolean;
   address?: string;
   main: boolean;
-  entry: string[];
   feature?: string;
-  modules: string[];
   picture?: string;
   owner?: string;
 }
@@ -44,20 +42,6 @@ export interface AppMapGraphArc {
   schedule?: string;
   main?: boolean;
   singleUse?: boolean;
-}
-
-export interface AppMapTechArc {
-  from: string;
-  to: string;
-  kinds: Array<'uses' | 'reads' | 'writes' | 'calls'>;
-}
-
-/** The technical side of some places: their modules, one step of what those use, and the data they touch. */
-export interface AppMapTechSide {
-  modules: string[];
-  sources: string[];
-  arcs: AppMapTechArc[];
-  links: Array<{ node: string; module: string }>;
 }
 
 /** Between two steps of a flow: the heaviest way, or null when the map has none. */
@@ -120,27 +104,13 @@ export interface FlowLineView {
   segments: AppMapFlowSegment[];
 }
 
-/** What the details of a place show: its code, its feature with the control line, and the modules that build it. */
+/** What the details of a place show besides the place itself: its feature with the control line. No code (D-177-1). */
 export interface NodeDetails {
-  entry: string[];
-  modules: Array<{ id: string; title: string }>;
   feature?: { id: string; title: string; critical: boolean; control: string };
-}
-
-export interface ViewSource {
-  id: string;
-  kind: 'data' | 'service';
-  title: string;
-  what?: string;
-  owner: 'ours' | 'third-party';
 }
 
 export interface AppMapView {
   details: Record<string, NodeDetails>;
-  /** The technical side of each place: its modules, one step of what they use, and the data they touch. */
-  tech: Record<string, AppMapTechSide>;
-  modules: Array<{ id: string; title: string }>;
-  sources: ViewSource[];
   nodes: PlacedNode[];
   arcs: AppMapGraphArc[];
   start: string | null;
@@ -342,7 +312,7 @@ export function walkLayout(
   return { boxes, width, height };
 }
 
-/** The layers show or hide one kind of thing, whatever the view (brief, Navigation). The technical layer comes with the details. */
+/** The layers show or hide one kind of thing, whatever the view (brief, Navigation). */
 export interface MapLayers {
   errors: boolean;
   sideEffects: boolean;
@@ -445,7 +415,7 @@ export function arcLanes(view: AppMapView, arcs: readonly AppMapGraphArc[], open
 }
 
 
-/** A frame drawn around an open group: a stack of states, or an action with its modules. */
+/** A frame drawn around an open group: a stack of states, an action, or the check of a door. */
 export interface GroupFrame {
   id: string;
   label: string;
@@ -505,114 +475,15 @@ export function stackActions(nodes: readonly AppMapGraphNode[], arcs: readonly A
   return out;
 }
 
-export interface TechItem {
-  /** `module:<id>` or `source:<id>`. */
-  key: string;
-  tag: 'module' | 'ours' | 'third-party';
-  title: string;
-  what?: string;
-  x: number;
-  y: number;
-}
-
-export const TECH_W = 196;
-/** Room on the left of a technical lane for its name. */
-const LANE_NAME_W = 170;
-const TECH_H = 46;
-
-/** Every module, source, link and technical arc of `ids`, once each. */
-export function techSideOf(view: AppMapView, ids: Iterable<string>): AppMapTechSide {
-  const modules = new Set<string>(), sources = new Set<string>();
-  const arcs = new Map<string, AppMapTechArc>(), links = new Map<string, { node: string; module: string }>();
-  for (const id of ids) {
-    const t = view.tech[id];
-    if (!t) continue;
-    t.modules.forEach(m => modules.add(m));
-    t.sources.forEach(x => sources.add(x));
-    t.arcs.forEach(a => arcs.set(`${a.from}>${a.to}`, a));
-    t.links.forEach(l => links.set(`${l.node}>${l.module}`, l));
-  }
-  return { modules: [...modules], sources: [...sources], arcs: [...arcs.values()], links: [...links.values()] };
-}
-
 /**
- * The technical layer for what is lit: client modules (they build a screen) in a lane above, server modules (actions
- * run through them) in a lane below, then data sources and third-party services under them (sheet 7). The lanes are
- * layout only. Each box sits near the places it links to, and the boxes of a lane do not overlap.
+ * An open action: a box in the place of its dot, that says what the action does (sheet 4). The arcs come to the box and
+ * leave from it. The box shows no modules: the map shows no code (D-177-1).
  */
-export function techLayout(view: AppMapView, side: AppMapTechSide, boxOf: (id: string) => Box | undefined): { items: TechItem[]; lanes: Array<{ label: string; y: number; x: number; w: number }> } {
-  const places = side.links.map(l => boxOf(l.node)).filter((b): b is Box => !!b);
-  if (!places.length && !side.modules.length) return { items: [], lanes: [] };
-  const top = Math.min(...places.map(b => b.y));
-  const bottom = Math.max(...places.map(b => b.y + b.h + LABEL_H));
-  const left = Math.min(...places.map(b => b.x)) - 40;
-  const width = Math.max(...places.map(b => b.x + b.w)) - left + 80;
-  const kind = new Map(view.nodes.map(n => [n.id, n.kind]));
-  const builds = (m: string) => side.links.some(l => l.module === m && kind.get(l.node) !== 'action');
-  const client = side.modules.filter(m => builds(m));
-  const server = side.modules.filter(m => !builds(m));
-  const src = new Map(view.sources.map(x => [x.id, x]));
-  const data = side.sources.filter(x => src.get(x)?.kind === 'data');
-  const services = side.sources.filter(x => src.get(x)?.kind === 'service');
-  const centre = (key: string, id: string): number => {
-    const xs = key.startsWith('module:')
-      ? side.links.filter(l => l.module === id).map(l => boxOf(l.node)).filter((b): b is Box => !!b).map(b => b.x + b.w / 2)
-      : [];
-    const via = side.arcs.filter(a => a.to === id).map(a => a.from);
-    return xs.length ? xs.reduce((s, x) => s + x, 0) / xs.length : via.length ? -via.length : left + width / 2;
-  };
-  const items: TechItem[] = [];
-  const lane = (ids: string[], key: 'module' | 'source', y: number) => {
-    const wanted = ids.map(id => ({ id, x: centre(`${key}:${id}`, id) })).sort((a, b) => a.x - b.x || a.id.localeCompare(b.id));
-    let floor = -Infinity;
-    for (const w of wanted) {
-      const placedFrom = () => items.filter(i => side.arcs.some(a => a.to === w.id && `module:${a.from}` === i.key)).map(i => i.x + TECH_W / 2);
-      const prefer = w.x < 0 ? (placedFrom()[0] ?? left + width / 2) : w.x;
-      const x = Math.max(prefer - TECH_W / 2, floor + 24);
-      floor = x + TECH_W;
-      const s = src.get(w.id);
-      const title = key === 'module' ? (view.modules.find(m => m.id === w.id)?.title ?? w.id) : (s?.title ?? w.id);
-      items.push({ key: `${key}:${w.id}`, tag: key === 'module' ? 'module' : s?.owner === 'ours' ? 'ours' : 'third-party', title, what: key === 'source' ? s?.what : undefined, x, y });
-    }
-  };
-  const yClient = top - TECH_H - 96, yServer = bottom + 72, yData = yServer + TECH_H + 64;
-  lane(client, 'module', yClient);
-  lane(server, 'module', yServer);
-  lane(data, 'source', yData);
-  lane(services, 'source', yData);
-  // Data on the left of the lane, third parties on the right: one lane each would cross more lines. A lane runs under
-  // all that is lit and all its boxes, with room on the left for its name, so the name covers no box and no line.
-  const xs = [...places.flatMap(b => [b.x, b.x + b.w]), ...items.flatMap(i => [i.x, i.x + TECH_W])];
-  const laneX = Math.min(...xs) - LANE_NAME_W, laneW = Math.max(...xs) + 40 - laneX;
-  const lanes = [
-    client.length && { label: 'Client', y: yClient - 22, x: laneX, w: laneW },
-    server.length && { label: 'Server', y: yServer - 22, x: laneX, w: laneW },
-    (data.length || services.length) && { label: data.length && services.length ? 'Data · third parties' : data.length ? 'Data' : 'Third parties', y: yData - 22, x: laneX, w: laneW },
-  ].filter((l): l is { label: string; y: number; x: number; w: number } => !!l);
-  return { items, lanes };
-}
-
-/** The centre box of a technical item, for its lines. */
-export const techBox = (i: TechItem): Box => ({ x: i.x, y: i.y, w: TECH_W, h: TECH_H, shape: 'card' });
-
-/**
- * An open action: a box in the place of its dot, with the modules it runs through on the left and the data and
- * services they touch on the right (sheet 4). The arcs come to the box and leave from it. An action with nothing
- * mapped inside is a small box that says so.
- */
-export function openAction(view: AppMapView, id: string, dot: Box): { box: Box; items: TechItem[]; frame: GroupFrame } {
-  const side = view.tech[id] ?? { modules: [], sources: [], arcs: [], links: [] };
-  const src = new Map(view.sources.map(x => [x.id, x]));
-  const PAD_X = 24, HEAD = 40, GAP = 20, COLS = 72;
-  const modules = side.modules.map((m, i) => ({ key: `module:${m}`, tag: 'module' as const, title: view.modules.find(x => x.id === m)?.title ?? m, x: PAD_X, y: HEAD + i * (TECH_H + GAP) }));
-  const right = PAD_X + (modules.length ? TECH_W + COLS : 0);
-  const sources = side.sources.map((x, i) => ({ key: `source:${x}`, tag: src.get(x)?.owner === 'ours' ? ('ours' as const) : ('third-party' as const), title: src.get(x)?.title ?? x, what: src.get(x)?.what, x: right, y: HEAD + i * (TECH_H + GAP) }));
-  const rows = Math.max(modules.length, sources.length);
-  const empty = rows === 0;
-  const w = empty ? 240 : (sources.length ? right + TECH_W : PAD_X + TECH_W) + PAD_X;
-  const h = empty ? 84 : HEAD + rows * (TECH_H + GAP) - GAP + PAD_X;
+export function openAction(view: AppMapView, id: string, dot: Box): { box: Box; frame: GroupFrame } {
+  const n = view.nodes.find(x => x.id === id);
+  const label = `Action · ${n?.title ?? id}`;
+  // Wide enough for the name in capitals and the close button.
+  const w = Math.max(240, Math.round(60 + label.length * 7.5)), h = 84;
   const box: Box = { x: dot.x - 12, y: dot.y - h / 2, w, h, shape: 'card' };
-  const items = [...modules, ...sources].map(i => ({ ...i, x: box.x + i.x, y: box.y + i.y }));
-  const title = view.nodes.find(n => n.id === id)?.title ?? id;
-  return { box, items, frame: { id: `action:${id}`, label: `Action · ${title}`, note: empty ? 'Nothing is mapped inside yet' : undefined, x: box.x, y: box.y, w, h } };
+  return { box, frame: { id: `action:${id}`, label, note: n?.what, x: box.x, y: box.y, w, h } };
 }

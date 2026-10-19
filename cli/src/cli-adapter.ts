@@ -4,8 +4,6 @@ import { dirname, join, relative, resolve, sep } from 'path';
 import {
   loadMap,
   validate as coreValidate,
-  pack as corePack,
-  index as coreIndex,
   checkFiles,
   deciderLabel,
   proofTemplate,
@@ -24,7 +22,7 @@ import {
   toolReadiness,
   DEFAULT_PROMPTS
 } from '@appmap/core';
-import type { AppMap, CheckResult, Decision, MapIndex, Pack, ToolReadiness, ValidationResult } from '@appmap/core';
+import type { AppMap, CheckResult, Decision, ToolReadiness, ValidationResult } from '@appmap/core';
 import { NodeFSAdapter } from './fs-adapter.js';
 
 const NOT_FOUND = '.map/ directory not found (searched up from current directory)';
@@ -83,11 +81,6 @@ export async function validate(cwd: string): Promise<ValidationResult> {
   if (!findMapDir(cwd)) return { errors: [NOT_FOUND], warnings: [], unmapped: [] };
   const { map, root } = await load(cwd);
   return coreValidate(map, { files: listFiles(root) });
-}
-
-export async function pack(cwd: string, target: string | null): Promise<{ map: AppMap; result: Pack | MapIndex }> {
-  const { map } = await load(cwd);
-  return { map, result: target ? corePack(map, target) : coreIndex(map) };
 }
 
 /** Control for files given relative to `cwd`. */

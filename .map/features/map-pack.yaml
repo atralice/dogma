@@ -1,8 +1,6 @@
 id: map-pack
 surface: cli
 title: Map Pack
-what: Prints a short slice of one part, module or flow for an agent. A feature slice lists its flows. With no target, it lists all parts, modules and flows.
-reach: Run `map pack`, `map pack <id>`, or `map pack flow:<id>`.
-entry: [packages/core/src/packer.ts, packages/core/src/formatters.ts, packages/core/src/flows.ts]
-modules: [cli, core]
+what: The old command map pack, a slice of the map for a part. It left with ticket 177 (D-177-4). Agents work from the files, the AGENTS.md block and map check.
+deprecated: true
 owners: [antonio]
