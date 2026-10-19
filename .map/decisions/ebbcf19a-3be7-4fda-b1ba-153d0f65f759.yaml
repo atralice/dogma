@@ -11,6 +11,11 @@ question:
     keep: The schema stays as it is. Nothing writes or reads it.
 scope: module:web-db
 raised_in: https://github.com/atralice/appmap/issues/175
+answer:
+  value: drop
+  by: antonio
+  at: "2026-10-18"
+  recorded_by: claude
 proposed:
   value: drop
   by: claude

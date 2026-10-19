@@ -318,6 +318,13 @@ export const MIGRATIONS: readonly Migration[] = [
       DROP TABLE IF EXISTS appmap.local_checks;
     `,
   },
+  {
+    id: '015_drop_usage',
+    sql: `
+      -- Usage collection left (D-175-2), and its tables go (D-175-4). The old usage events are gone for good.
+      DROP SCHEMA IF EXISTS appmap_usage CASCADE;
+    `,
+  },
 ];
 
 // Any number that is the same in every process: two processes that migrate at once take turns.
