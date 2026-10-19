@@ -181,7 +181,7 @@ export function githubIssueRef(url: string): { owner: string; repo: string; numb
   return m ? { owner: m[1], repo: m[2], number: Number(m[3]) } : null;
 }
 
-// A change that contradicts a recorded decision adds an open question that supersedes it (D-34).
+// A change that contradicts a recorded decision adds an open question that supersedes it (D-177-3).
 // In the pull request the change must be accepted (the person who decides answers the new decision) or rejected,
 // so `validate` fails while such a question is open, and the proof bundle lists it (D-35).
 

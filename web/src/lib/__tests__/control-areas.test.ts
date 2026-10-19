@@ -37,8 +37,8 @@ test('control areas - every module and present part shows who controls it and wh
   const docs = areas.modules.find((z) => z.subject === 'module:docs')!;
   assert.deepEqual([docs.critical, docs.controller, docs.hers, docs.own], [false, 'Antonio Tralice', false, null]);
   // A part in a module she keeps is hers too, through the module: it has no mark of its own.
-  const pack = areas.surfaces.flatMap((s) => s.features).find((f) => f.subject === 'feature:map-pack')!;
-  assert.deepEqual([pack.critical, pack.controller, pack.own, pack.marked], [true, 'Agos', null, 'Critical through Core library, marked by Agos on 2026-10-05']);
+  const check = areas.surfaces.flatMap((s) => s.features).find((f) => f.subject === 'feature:map-check')!;
+  assert.deepEqual([check.critical, check.controller, check.own, check.marked], [true, 'Agos', null, 'Critical through Core library, marked by Agos on 2026-10-05']);
 });
 
 test('control areas - no code, diffs or file paths anywhere (spec 7, AC 2)', async () => {

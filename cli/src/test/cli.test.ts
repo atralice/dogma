@@ -827,7 +827,7 @@ test('proof - template has markers, control, and the reason for each missing pro
   assert.ok(text.includes('Proof for commit abc1234.'));
 });
 
-test('decisions - an open question that supersedes an answered decision fails validate until the decider answers it (D-34)', async () => {
+test('decisions - an open question that supersedes an answered decision fails validate until the decider answers it (D-177-3)', async () => {
   // The agent proposes; Agos decides module:billing, so D-3 waits for her and the pull request cannot pass.
   const open = variant(dec(3, { supersedes: U1, proposed: '{ value: "yes", by: claude, at: 2026-10-06, why: The task needs it. }' }));
   const result = await validate(open);

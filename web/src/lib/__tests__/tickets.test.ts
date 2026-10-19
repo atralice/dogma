@@ -52,7 +52,7 @@ test('tickets - one ticket gets one branch and "Closes #n"; no involved block un
   assert.ok(prompt.includes('No part matched the ticket text.'));
   // Every "stop and ask" the agent reads is replaced: it works to the end. On ASK it records proposals and continues (spec 5b).
   assert.ok(prompt.includes('Do not use plan mode, do not end your turn with a question or an offer'));
-  assert.ok(prompt.includes('these rules replace "stop and ask" in AGENTS.md, `map pack` and `map check`'));
+  assert.ok(prompt.includes('these rules replace "stop and ask" in AGENTS.md and `map check`'));
   assert.ok(prompt.includes('ASK (a critical part): do not stop. Make the change, and record each call that you make there as a proposal (rule 4).'));
   assert.ok(!prompt.includes('permission prompt'));
   // The PR description carries the plain summary and the usage summary (spec 4d, 5f).
@@ -62,8 +62,8 @@ test('tickets - one ticket gets one branch and "Closes #n"; no involved block un
   assert.ok(prompt.includes('Name it D-<ticket>-<n> for the ticket that raised it (D-43-1, D-43-2 for #43), and set `raised_in` to the ticket URL'));
   assert.ok(!/stop and ask the developer/i.test(prompt));
   assert.ok(!prompt.includes('wants to be involved'));
-  // A contradicted decision fails CI on purpose (D-34): the agent keeps the question and does not chase a green CI.
-  assert.ok(prompt.includes('`map validate` then fails on purpose until the person who decides answers it (D-34).'));
+  // A contradicted decision fails CI on purpose (D-177-3): the agent keeps the question and does not chase a green CI.
+  assert.ok(prompt.includes('`map validate` then fails on purpose until the person who decides answers it (D-177-3).'));
   assert.ok(prompt.includes('makes `map validate` and CI fail on purpose. Then all other checks pass, and the pull request waits for the person who decides. Do not remove the question to make CI pass.'));
 
   const involved = buildTicketPrompt('atralice/appmap', [pick(ticket(43, 'Ticket prompt'), true)], DEFAULT_PROMPTS);
