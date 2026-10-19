@@ -1,10 +1,7 @@
 import 'server-only';
-import { personByGithub, type AppMap } from '@appmap/core';
 import { github, json } from './github';
 import { requirePullsToken } from './tickets';
-import { inboxOf } from './open-pulls';
-import { loadOpenPulls } from './open-pulls-service';
-import { buildWaitingStrip, type OpenPullState, type WaitingStripView } from './waiting';
+import { reviewsFor, type OpenPullState, type Reviews } from './waiting';
 
 const QUERY = `query($owner: String!, $repo: String!) {
   repository(owner: $owner, name: $repo) {
@@ -35,19 +32,12 @@ async function openPullStates(owner: string, repo: string): Promise<OpenPullStat
   }));
 }
 
-/** The strip for the signed-in login. Each source fails on its own: the strip then says what it could not read. */
-export async function loadWaitingStrip(owner: string, repo: string, map: AppMap, login: string | undefined): Promise<WaitingStripView> {
-  const notes: string[] = [];
-  const pulls = openPullStates(owner, repo).catch((error) => {
-    console.warn(`Waiting strip of ${owner}/${repo}: ${(error as Error).message}`);
-    notes.push('AppMap could not read the open pull requests. The GitHub App needs the Pull requests (read) permission.');
-    return null;
-  });
-  // Decisions on open branches, read live.
-  const decisions = loadOpenPulls(owner, repo).then((open) => open && inboxOf(open).map((i) => ({ pr: i.pr, decisionId: i.decisionId, assignee: i.assignee, since: i.since })));
-  const developerId = map.control.developer;
-  const developer = { personId: developerId, login: map.config.people?.find((p) => p.id === developerId)?.github };
-  const viewer = { personId: personByGithub(map, login)?.id, login };
-  const [p, d] = await Promise.all([pulls, decisions]);
-  return buildWaitingStrip({ fullName: `${owner}/${repo}`, pulls: p, decisions: d, viewer, developer, notes });
+/** The pull requests that wait for the review of the developer, signed in as `login`. A note says when GitHub cannot be read. */
+export async function loadReviews(owner: string, repo: string, login: string): Promise<Reviews> {
+  try {
+    return { reviews: reviewsFor(await openPullStates(owner, repo), login), notes: [] };
+  } catch (error) {
+    console.warn(`Reviews of ${owner}/${repo}: ${(error as Error).message}`);
+    return { reviews: [], notes: ['AppMap could not read the open pull requests. The GitHub App needs the Pull requests (read) permission.'] };
+  }
 }

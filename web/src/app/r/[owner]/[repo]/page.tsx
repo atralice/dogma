@@ -6,7 +6,6 @@ import { MapStatusScreen } from './MapStatusScreen';
 import { RepoHeader } from './RepoHeader';
 import { withTimeout } from '@/lib/with-timeout';
 import { requireUser } from '@/lib/auth';
-import { loadWaitingStrip } from '@/lib/waiting-service';
 import { loadBranchInbox } from '@/lib/inbox-service';
 import { loadDashboard } from '@/lib/dashboard-service';
 import { answerOnBranch } from '@/lib/answer-actions';
@@ -16,7 +15,7 @@ import { HomeView } from './HomeView';
 import AppMapView from './map/AppMapView';
 import { NoAppMap } from './map/NoAppMap';
 
-// The home is the app map (spec section 2): Waiting on you, Needs you and What changed on top, the one map (D-46) under them.
+// The home is the app map (spec section 2): Needs you (D-185-1) and What changed on top, the one map (D-46) under them.
 export default async function RepoPage({ params, searchParams }: { params: Promise<{ owner: string; repo: string }>; searchParams: Promise<{ node?: string; view?: string }> }) {
   const { owner, repo } = await params;
   // The map and the signed-in user don't depend on each other: load them together.
@@ -26,13 +25,12 @@ export default async function RepoPage({ params, searchParams }: { params: Promi
   const status = mapStatus(map);
   if (status.kind !== 'ok') return <MapStatusScreen owner={owner} repo={repo} status={status} config={map.config} />;
 
-  // Not awaited: the page shows at once, and the lists stream in when GitHub answers. After 8 s a slow GitHub cannot hold the page open.
-  const waiting = withTimeout(loadWaitingStrip(owner, repo, map, user?.login), 8000, null);
+  // Not awaited: the page shows at once, and the lists stream in when GitHub answers. After 10 s a slow GitHub cannot hold the page open.
   // The stakeholder sees only her decisions, with no GitHub links and no branch names: reviews and hand-offs to an agent
   // are the developer's work, and they show code.
   const me = signedInPerson(map, user);
   const plain = !!user?.invited || (!!me && me.id === map.control.stakeholder && me.id !== map.control.developer);
-  const dashboard = withTimeout(loadDashboard(owner, repo, token, map, user, loadBranchInbox(owner, repo), waiting), 10000, null).then(
+  const dashboard = withTimeout(loadDashboard(owner, repo, token, map, user, loadBranchInbox(owner, repo)), 10000, null).then(
     (v) => (v && plain ? { ...v, needsYou: stakeholderNeedsYou(v.needsYou) } : v),
   );
 
@@ -40,7 +38,7 @@ export default async function RepoPage({ params, searchParams }: { params: Promi
     // One screen: the header, then the home fills the rest.
     <div style={{ display: 'flex', flexDirection: 'column', height: '100vh' }}>
       <RepoHeader owner={owner} repo={repo} config={map.config} />
-      <HomeView owner={owner} repo={repo} waiting={waiting} dashboard={dashboard} answer={answerOnBranch} plain={plain}>
+      <HomeView owner={owner} repo={repo} dashboard={dashboard} answer={answerOnBranch} plain={plain}>
         {map.nodes?.length ? (
           <AppMapView owner={owner} repo={repo} view={buildAppMapView(map)} branch={loaded.branch} initialSelected={query.node} initialView={query.view} />
         ) : (

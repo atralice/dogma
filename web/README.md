@@ -193,7 +193,7 @@ Postgres, one per deployment (spec 4d). It holds **IDs, counts and times only**:
 | Event log: webhook deliveries | `events` | reset |
 | Audit log | `audit_log` | reset |
 
-Open pull requests are not stored: the decisions inbox, "in flight" and Waiting on you read them from GitHub when a page shows them (`src/lib/open-pulls.ts`, cached by head commit). The GitHub App's webhook sends only finished work, a pull request that closes and a push to the default branch (`/api/github/webhook`, events Pull request and Push).
+Open pull requests are not stored: the decisions inbox, "in flight" and the reviews in Needs you read them from GitHub when a page shows them (`src/lib/open-pulls.ts`, cached by head commit; the reviews in `src/lib/waiting-service.ts`, never cached). The GitHub App's webhook sends only finished work, a pull request that closes and a push to the default branch (`/api/github/webhook`, events Pull request and Push).
 
 Schema and migrations: `src/lib/db/migrations.ts`. Every table is in the schema `appmap`; nothing else in the database is touched.
 

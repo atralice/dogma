@@ -4,6 +4,7 @@ import { useState, type CSSProperties } from 'react';
 import { Button, ChoiceGroup, Tag, Text, TextInput } from '@appmap/ui';
 import Link from 'next/link';
 import type { DecisionView } from '@/lib/glance';
+import { age } from '@/lib/waiting';
 import { GitHubLink, useDecisionHref } from './RepoLinks';
 
 // One decision, as a compact line that opens to the full question. Shared by the Decisions page, the Map
@@ -132,6 +133,7 @@ export function DecisionItem({
   mine,
   defaultOpen = false,
   branch,
+  since,
 }: {
   d: DecisionView;
   history?: DecisionView[];
@@ -145,6 +147,8 @@ export function DecisionItem({
   defaultOpen?: boolean;
   /** A proposal on this branch: its page reads the branch (#147). */
   branch?: string;
+  /** In Needs you: since when it waits, shown as "waiting 2 h". */
+  since?: string;
 }) {
   const [open, setOpen] = useState(defaultOpen);
   const [changing, setChanging] = useState(false);
@@ -165,6 +169,7 @@ export function DecisionItem({
         {queued && <Tag tone="pending">in Changes</Tag>}
         <Text variant="small" tone="faint">
           {d.answer ? d.answer.byline.split(',')[0] : d.state === 'proposed' ? 'proposed' : 'open'}
+          {since && ` · waiting ${age(since)}`}
           {showScope && ` · ${d.scopeTitle}`}
         </Text>
       </button>

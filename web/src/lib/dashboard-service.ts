@@ -9,7 +9,8 @@ import { recordVisit } from './db/visits';
 import { buildDecisionsView } from './glance';
 import { buildNeedsYou, buildWhatChanged, changeTextQuery, parseChangeTexts, type NeedsYou, type WhatChanged } from './dashboard';
 import type { BranchDecisions } from './branch-inbox';
-import type { WaitingStripView } from './waiting';
+import { loadReviews } from './waiting-service';
+import { withTimeout } from './with-timeout';
 import { signedInPerson, visitorKey, type SessionIdentity } from './signed-in-person';
 import { loadControlRequests } from './control-requests-service';
 
@@ -58,18 +59,18 @@ export async function loadDashboard(
   map: AppMap,
   who: SessionIdentity | null | undefined,
   inbox: Promise<BranchDecisions[] | null>,
-  waiting: Promise<WaitingStripView | null>,
 ): Promise<DashboardView> {
   const personId = signedInPerson(map, who)?.id;
   const isDeveloper = !!personId && personId === map.control.developer;
-  const [branches, strip, changed, control] = await Promise.all([
+  const [branches, reviews, changed, control] = await Promise.all([
     inbox,
-    waiting,
+    // Reviews are the developer's work. After 8 s a slow GitHub cannot hold the list.
+    isDeveloper && who?.login ? withTimeout(loadReviews(owner, repo, who.login), 8000, null) : null,
     whatChanged(owner, repo, repoToken, map, visitorKey(who)).catch((error) => {
       console.warn(`What changed in ${owner}/${repo}: ${(error as Error).message}`);
       return null;
     }),
     isDeveloper ? loadControlRequests(owner, repo) : null,
   ]);
-  return { needsYou: buildNeedsYou(personId, branches, buildDecisionsView(map).all, strip?.items ?? [], map.control.developer, control ?? []), whatChanged: changed };
+  return { needsYou: buildNeedsYou(personId, branches, buildDecisionsView(map).all, reviews, map.control.developer, control ?? []), whatChanged: changed };
 }

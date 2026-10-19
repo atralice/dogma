@@ -15,7 +15,6 @@ import TicketsView from '@/app/r/[owner]/[repo]/tickets/TicketsView';
 import type { Ticket, TicketContext, TicketPull } from '@/lib/ticket-prompt';
 import type { FeatureView as FeatureViewModel } from '@/lib/glance';
 import type { BranchDecisions } from '@/lib/branch-inbox';
-import type { WaitingStripView } from '@/lib/waiting';
 import type { DashboardView } from '@/lib/dashboard-service';
 import FeatureView from '@/app/r/[owner]/[repo]/f/[feature]/FeatureView';
 import { NoAppMap } from '@/app/r/[owner]/[repo]/map/NoAppMap';
@@ -38,8 +37,6 @@ type Data = {
   features: Record<string, FeatureViewModel>;
   /** The decisions inbox across branches. Null without --sync: no panel. */
   inbox: BranchDecisions[] | null;
-  /** Waiting on you. Null without `gh`. */
-  waiting: WaitingStripView | null;
   /** Needs you and What changed (What changed is null without --sync). */
   dashboard: DashboardView;
   tickets: Ticket[] | null | 'failed';
@@ -70,7 +67,7 @@ const body =
   : page === '/control' ? <ControlView {...props} control={data.control} send={query.get('as') === 'stakeholder' ? sendControl : undefined} pending={null} />
   // The home (and the old /map address): what needs you, then the map.
   : (
-    <HomeView {...props} waiting={Promise.resolve(data.waiting)} dashboard={Promise.resolve(data.dashboard)} answer={answerOnBranch}>
+    <HomeView {...props} dashboard={Promise.resolve(data.dashboard)} answer={answerOnBranch}>
       {data.appMap ? <AppMapView {...props} view={data.appMap} pictureBase="/pictures/" initialSelected={query.get('node') ?? undefined} initialView={query.get('view') ?? undefined} /> : <NoAppMap {...props} onboardPrompt={data.onboardPrompt} />}
     </HomeView>
   );

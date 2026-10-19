@@ -21,7 +21,7 @@ import { syncRepo, COMMIT_WINDOW_DAYS } from '@/lib/db/rebuild';
 import { inboxOf, openPulls as readOpenPulls, type OpenPull } from '@/lib/open-pulls';
 import { repoId } from '@/lib/db/db';
 import { buildBranchInbox, type BranchDecisions } from '@/lib/branch-inbox';
-import { buildWaitingStrip, type OpenPullState, type WaitingStripView } from '@/lib/waiting';
+import { reviewsFor, type OpenPullState, type Reviews } from '@/lib/waiting';
 import { buildNeedsYou, buildWhatChanged, changeTextQuery, parseChangeTexts, type ChangeText } from '@/lib/dashboard';
 import { changesSince } from '@/lib/db/sync';
 import { ghReader } from './gh-reader';
@@ -143,7 +143,9 @@ async function main() {
     inbox = buildBranchInbox(`${owner}/${repo}`, inboxOf(open), (sha) => maps.get(sha), Object.fromEntries(open.flatMap((p) => (p.title ? [[p.number, p.title]] : []))));
   }
   // A map with no GitHub repo (an example, local/<name>) has nothing waiting on GitHub: no call that can only fail.
-  const waiting = map.config.github ? await previewWaiting(map, owner, repo, login, open) : null;
+  // Reviews are the developer's work, as in the app.
+  const reviews = map.config.github && login && person?.id === map.control.developer ? previewReviews(owner, repo, login) : null;
+  if (reviews && !open) reviews.notes.push('Decisions on branches show with --sync.');
   // Needs you and What changed. The preview has no last visit: What changed shows the first-visit window.
   const decisionsView = buildDecisionsView(map);
   let whatChanged = null;
@@ -156,7 +158,7 @@ async function main() {
     } catch {}
     whatChanged = buildWhatChanged(map, changes, texts, `${owner}/${repo}`, since, false);
   }
-  const dashboard = { needsYou: buildNeedsYou(person?.id, inbox, decisionsView.all, waiting?.items ?? [], map.control.developer), whatChanged };
+  const dashboard = { needsYou: buildNeedsYou(person?.id, inbox, decisionsView.all, reviews, map.control.developer), whatChanged };
   const data = JSON.stringify({
     owner,
     repo,
@@ -168,7 +170,6 @@ async function main() {
     control: buildControlView(map),
     features,
     inbox,
-    waiting,
     dashboard,
     tickets,
     pulls,
@@ -212,28 +213,20 @@ async function main() {
   console.log(`✓ Preview of ${map.config.name} in ${outDir}. Serve it on port 5180 and open http://localhost:5180/r/${owner}/${repo}/`);
 }
 
-/** Waiting on you, from `gh` (the same GraphQL fields the app reads) and, with --sync, the decisions inbox. */
-async function previewWaiting(map: Awaited<ReturnType<typeof loadMap>>, owner: string, repo: string, login: string | undefined, open: OpenPull[] | null): Promise<WaitingStripView | null> {
+/** The pull requests that wait for the developer's review, from `gh` (the same GraphQL fields the app reads). */
+function previewReviews(owner: string, repo: string, login: string): Reviews | null {
   const query = 'query($owner: String!, $repo: String!) { repository(owner: $owner, name: $repo) { pullRequests(states: OPEN, first: 50, orderBy: { field: CREATED_AT, direction: ASC }) { nodes { number title url isDraft createdAt commits(last: 1) { nodes { commit { committedDate } } } latestReviews(first: 20) { nodes { state submittedAt author { login } } } } } } }';
-  let pulls: OpenPullState[] | null = null;
   try {
     const body = gh('api', 'graphql', '-f', `query=${query}`, '-F', `owner=${owner}`, '-F', `repo=${repo}`);
-    pulls = body.data.repository.pullRequests.nodes.map((p: any) => ({
+    const pulls: OpenPullState[] = body.data.repository.pullRequests.nodes.map((p: any) => ({
       number: p.number, title: p.title, url: p.url, draft: p.isDraft, createdAt: p.createdAt,
       lastCommitAt: p.commits.nodes[0]?.commit.committedDate ?? null,
       reviews: p.latestReviews.nodes.map((r: any) => ({ login: r.author?.login ?? '', state: r.state, at: r.submittedAt })),
     }));
+    return { reviews: reviewsFor(pulls, login), notes: [] };
   } catch {
     return null;
   }
-  const decisions = open ? inboxOf(open).map((i) => ({ pr: i.pr, decisionId: i.decisionId, assignee: i.assignee, since: i.since })) : null;
-  const developerId = map.control.developer;
-  return buildWaitingStrip({
-    fullName: `${owner}/${repo}`, pulls, decisions,
-    viewer: { personId: personByGithub(map, login)?.id, login },
-    developer: { personId: developerId, login: map.config.people?.find((p) => p.id === developerId)?.github },
-    notes: open ? [] : ['Decisions on branches show with --sync.'],
-  });
 }
 
 /** The map at a commit, from local git; the commit is fetched when git does not have it. Else the map shown. */
