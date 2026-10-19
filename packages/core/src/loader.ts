@@ -10,12 +10,10 @@ import type {
   Source,
   Zone,
   Control,
-  RequirementList,
   LoadedFile,
   LoadError,
   AppMap,
-  VirtualFS,
-  Workflow
+  VirtualFS
 } from './types.js';
 import { PREVIOUS_SCHEMA_VERSION } from './types.js';
 
@@ -41,7 +39,7 @@ export async function loadMap(fs: VirtualFS, basePath: string = ''): Promise<App
     errors.push({ file: 'appmap.yaml', error: message(error), fatal: true });
   }
 
-  const empty = { surfaces: [], features: [], modules: [], flows: [], decisions: [], nodes: [], sources: [], zones: [], control: {}, requirements: [] };
+  const empty = { surfaces: [], features: [], modules: [], flows: [], decisions: [], nodes: [], sources: [], zones: [], control: {} };
   if (!config || typeof config !== 'object') {
     if (config !== null) errors.push({ file: 'appmap.yaml', error: 'expected a mapping', fatal: true });
     return { config: { schema_version: 0, name: '' }, ...empty, raw, errors };
@@ -50,7 +48,7 @@ export async function loadMap(fs: VirtualFS, basePath: string = ''): Promise<App
   // A v4 map keeps its areas of the code in zones/. In v5 they are modules, and zones/ holds the areas of the app map (D-40).
   const v4 = config.schema_version === PREVIOUS_SCHEMA_VERSION;
   // Missing directories and files read as empty. Everything loads in parallel; errors keep file order.
-  const [surfaces, features, modules, flows, decisions, nodes, sources, zones, control, requirements, prompts, workflow] = await Promise.all([
+  const [surfaces, features, modules, flows, decisions, nodes, sources, zones, control] = await Promise.all([
     loadYamlDir<Surface>(fs, at('surfaces'), 'surfaces'),
     loadYamlDir<Feature>(fs, at('features'), 'features'),
     v4 ? loadYamlDir<Module>(fs, at('zones'), 'zones') : loadYamlDir<Module>(fs, at('modules'), 'modules'),
@@ -62,22 +60,13 @@ export async function loadMap(fs: VirtualFS, basePath: string = ''): Promise<App
     loadYamlDir<Source>(fs, at('sources'), 'sources'),
     v4 ? { items: [], errors: [] } : loadYamlDir<Zone>(fs, at('zones'), 'zones'),
     loadObjectFile<Control>(fs, at('control.yaml'), 'control.yaml'),
-    loadObjectFile<RequirementList>(fs, at('requirements.yaml'), 'requirements.yaml'),
-    loadPrompts(fs, at('prompts')),
-    loadObjectFile<Workflow>(fs, at('workflow.yaml'), 'workflow.yaml'),
   ]);
-  errors.push(...prompts.errors);
   for (const r of [surfaces, features, modules, flows, decisions, nodes, sources, zones]) {
     errors.push(...r.errors);
     raw.push(...r.items);
   }
-  if (requirements.value.requirements !== undefined && !Array.isArray(requirements.value.requirements)) {
-    errors.push({ file: 'requirements.yaml', error: 'requirements must be a list of items', fatal: false });
-  }
-  for (const r of [control, requirements, workflow]) {
-    errors.push(...r.errors);
-    if (r.file) raw.push(r.file);
-  }
+  errors.push(...control.errors);
+  if (control.file) raw.push(control.file);
 
   if (v4) readV4(features.items, control.value, decisions.items);
 
@@ -92,25 +81,12 @@ export async function loadMap(fs: VirtualFS, basePath: string = ''): Promise<App
     sources: sources.items,
     zones: zones.items,
     control: control.value,
-    requirements: Array.isArray(requirements.value.requirements) ? requirements.value.requirements : [],
-    prompts: prompts.value,
-    ...(workflow.file && { workflow: workflow.value }),
     raw,
     errors
   };
 }
 
 type Loaded<T> = { items: T[]; errors: LoadError[] };
-
-/** The prompt templates of the repo (D-145-5): `.map/prompts/<name>.md`, by name. Missing: none, so AppMap's defaults. */
-async function loadPrompts(fs: VirtualFS, dir: string): Promise<{ value: Record<string, string>; errors: LoadError[] }> {
-  const files = (await fs.readDir(dir)).filter(f => f.endsWith('.md')).sort();
-  const errors: LoadError[] = [];
-  const texts = await Promise.all(
-    files.map(f => fs.readFile(`${dir}/${f}`).catch(error => (errors.push({ file: `prompts/${f}`, error: message(error), fatal: false }), null))),
-  );
-  return { value: Object.fromEntries(files.flatMap((f, i) => (texts[i] === null ? [] : [[f.slice(0, -3), texts[i]!]]))), errors };
-}
 
 async function loadYamlDir<T extends object>(fs: VirtualFS, dir: string, subdir: string, key: 'id' | 'uid' = 'id'): Promise<Loaded<LoadedFile<T>>> {
   const files = (await fs.readDir(dir)).filter(f => /\.ya?ml$/.test(f)).sort();

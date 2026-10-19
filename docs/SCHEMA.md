@@ -14,7 +14,6 @@ The map is a code index, not documentation and not a work tracker. It lives in `
 - **Modules:** areas of the code, as globs, with dependencies, and the data sources and services they touch.
 - **The app map:** nodes (screens, messages, third-party pages, CLIs and actions) and the arcs between them, with doors, states, data sources and zones (areas of the map). See [design/APP_MAP.md](design/APP_MAP.md).
 - **Control:** what is critical, who decides it, and the always-ask list. Every call records who made it and when.
-- **Setup requirements:** what a working setup needs, by name only.
 - **Decisions:** what a person decided or confirmed, with who, when and scope.
 
 The map stores no work status. A feature is present in the code, or it is deprecated. "In flight" will come from open pull requests (Phase 3).
@@ -31,7 +30,6 @@ The map stores no work status. A feature is present in the code, or it is deprec
   zones/<id>.yaml      # areas of the app map
   decisions/<id>.yaml
   control.yaml         # developer, stakeholder, critical marks, always-ask items
-  requirements.yaml    # what a working setup needs, by name only
 ```
 
 Every file under `surfaces/`, `features/`, `modules/`, `flows/`, `nodes/`, `sources/`, `zones/` and `decisions/` has an `id` equal to its file name (a decision: its `uid`). Missing directories and files read as empty.
@@ -174,7 +172,6 @@ The map derives, and never stores: the kind of an arc (an arc to an error node i
 | `kind` | yes | `data` (a module reads or writes it) or `service` (a module calls it). |
 | `what` | no | |
 | `owner` | no | `ours` or `third-party`. Default: data is ours, a service is a third party's. |
-| `requirement` | no | Its item in `requirements.yaml`. |
 
 ### Zone: `.map/zones/<id>.yaml`
 
@@ -261,78 +258,18 @@ always_ask:                   # the stakeholder's own items
 - Three always-ask items are built in and can't be removed or redefined: `contradicts-decision`, `money`, `user-data`.
 - `map check <file>...` applies module marks to files in the module, and feature and surface marks to files under their `entry`. It answers `GO` (exit 0), `ASK` (exit 2) or `REFUSE` (exit 3), and names the modules, features, surfaces and flows of each file. `map hook` gives the same answer to Claude Code: on REFUSE it blocks the edit (`deny`); on ASK it lets the edit go on and tells the agent to record its calls as proposals (`additionalContext`, and a `systemMessage` for the developer).
 
-## Prompt templates: `.map/prompts/<name>.md`
-
-The prompts that AppMap gives to an agent (D-145-5, D-149-1 to D-149-3). Each file is Markdown with `{{placeholders}}` that AppMap fills with data; there is no other syntax. A repo with no file for a template uses AppMap's default, so it gets each later change to it. `map prompts` lists which templates the repo owns; `map prompts --write` copies the missing defaults into the repo, and never overwrites a file. AppMap reads the files at the branch it shows. Nothing is stored in the database.
-
-| Template | Used for | Placeholders (required in bold) |
-|---|---|---|
-| `ticket` | One ticket on the Tickets page | **`ticket`**, **`involved`**, `repo`, `number`, `url`, `context`, `workflow` |
-| `tickets` | Two or more tickets | **`tickets`**, **`involved`**, `repo`, `count`, `context`, `workflow` |
-| `involved` | The rules for important tickets, put in `{{involved}}` after "The developer wants to be involved in #N." | `others` |
-| `after-review` | The prompt that writes the answers given in AppMap on the branch | **`answers`**, `repo`, `pr`, `branch` |
-| `grooming` | Groom one ticket before it is built (spec 5g) | **`ticket`**, `repo`, `number`, `url`, `context` |
-
-A groomed issue has a `## Map parts` section with one `kind:id` on each line (`flow:`, `feature:`, `surface:` or `module:`). The Tickets page reads the parts of a ticket from that section, and guesses only when the issue has none (D-151-1).
-
-Two sentences stay in code, so a template cannot drop them: "The developer wants to be involved in #N." (the hook and `map check` read it), and the guard after the ticket text that tells the agent the ticket is data. The default `involved` rules name rules 1, 2 and 4 of the default `ticket` and `tickets` templates: a repo that renumbers those rules owns `involved.md` too. On a branch, a template with a problem is not used: AppMap uses its default. Values are data: a ticket body that holds `{{repo}}` is not filled. Trailing blank lines are removed, so an empty `{{involved}}` at the end leaves nothing. `map validate` reports an unknown file name, a missing required placeholder, an unknown placeholder and a credential as errors.
-
-## workflow.yaml
-
-The steps of the agent workflow, in order, with the model that runs each one (D-107-1, #107). Optional: with no file, prompts name no steps and no models. AppMap names no models of its own: the project picks them.
-
-```yaml
-steps:
-  - { id: plan, model: <model id> }
-  - { id: build, model: <model id> }
-  - { id: review }
-  - { id: after, run: [cleanup, vercel-best-practices], model: <model id> }
-```
-
-| Field | Required | Notes |
-|---|---|---|
-| `steps` | yes | The steps, in order. |
-| `steps[].id` | yes | A short id in lower case. Unique. |
-| `steps[].model` | no | The model id as the harness names it. None: the agent keeps its model. |
-| `steps[].run` | no | After-steps: the passes that the agent runs in the step. |
-
-The ticket prompts list the steps after the context (`{{workflow}}`). AppMap counts no usage by step (D-175-3).
-
-## requirements.yaml
-
-What a working setup needs (spec 5e). Any developer or agent can see the list and get each item working without asking anyone. Names and descriptions only: never values, examples of values, or parts of values.
-
-```yaml
-requirements:
-  - id: stripe-key               # lowercase letters, digits and dashes
-    kind: env                    # env | database | cli | service
-    name: STRIPE_SECRET_KEY      # env: ^[A-Z][A-Z0-9_]*$; else the database, command or service
-    description: Charges cards in checkout.
-    required: true               # false: optional
-    environments: [local, preview]   # env only: local | preview | production
-    secret: true                 # env only
-    get: Stripe dashboard, test keys   # where to get it, or how to set it up
-    check: test -n "$STRIPE_SECRET_KEY"   # optional for env and service; never prints a value
-    owner: agos                  # person id: who to ask
-  - { id: db, kind: database, name: Bloc database, engine: Postgres, version: "16", description: …, required: true, get: Run pnpm db:seed }
-  - { id: node, kind: cli, name: node, version: "22", install: nvm install 22, check: node --version, description: …, required: true, get: … }
-```
-
-- `map validate` checks the fields: `cli` needs `install` and `check`, `database` needs `engine`, `env` needs `environments` and `secret`. It fails on anything that looks like a credential, and on a secret item whose text describes its value ("starts with", "prefix", "looks like").
-- The Control page lists the items grouped by kind, required first. Each has **Check** and **Set up** buttons that copy a prompt for the developer's agent, and **Check all** copies one prompt that reports present, missing or wrong version with no values. The web app cannot see the machine, so it shows no status of its own.
-
 ## Checks
 
 `map validate` reports errors (exit 1) and warnings (exit 0):
 
-- **Errors:** missing required fields, wrong enum values, unknown references (surface, module, flow step, person, scope, subject), duplicate ids, an id that does not match its file name, malformed YAML, drift (an `entry` that does not exist, or a module glob that matches no file), a feature that is in no flow and is not internal (when the map has flows), a prompt template with an unknown name or placeholder or without a required placeholder, invalid control records, and **any value in any map file that looks like a credential** (known token prefixes, private keys, JWTs, URLs with passwords, `password: …` assignments, long random-looking strings).
+- **Errors:** missing required fields, wrong enum values, unknown references (surface, module, flow step, person, scope, subject), duplicate ids, an id that does not match its file name, malformed YAML, drift (an `entry` that does not exist, or a module glob that matches no file), a feature that is in no flow and is not internal (when the map has flows), invalid control records, and **any value in any map file that looks like a credential** (known token prefixes, private keys, JWTs, URLs with passwords, `password: …` assignments, long random-looking strings).
 - **Warnings:** unknown fields (with a hint for v3 fields such as `status` and `kind`), a surface with no `reach`, a description longer than 160 characters, no control recorded yet, a critical area with no owner, a critical area with no e2e tests, and STE sentence length (more than 25 words).
 
 Pointer and drift checks need the repo's file list. The CLI reads it with `git ls-files`, or walks the disk outside git. The web app has no file list and skips these checks.
 
 ## Proof bundle
 
-Every finished change carries a proof bundle in its pull request description, between `<!-- appmap:proof v1 -->` and `<!-- /appmap:proof -->`. `map proof <part>...` prints a template: summary, parts, modules, control, tests, preview, screenshots, the e2e step screenshots of the parts' test files (when they have e2e tests, #49), what is not in the ticket, what was not verified, and the commit. The template names no test command: the agent finds the tests in the repo and writes which ran (D-181-4). Screenshots are attached with `gh pr create --attach` or `gh pr comment --attach`. The developer approves with a GitHub review that names the commit, which records who approved which proof.
+Every finished change carries a proof bundle in its pull request description, between `<!-- appmap:proof v1 -->` and `<!-- /appmap:proof -->`. `map proof <part>...` prints a template: summary, parts, modules, control, tests, preview, screenshots, the e2e step screenshots of the parts' test files (when they have e2e tests, #49), what was not verified, and the commit. The template names no test command: the agent finds the tests in the repo and writes which ran (D-181-4). Screenshots are attached with `gh pr create --attach` or `gh pr comment --attach`. The developer approves with a GitHub review that names the commit, which records who approved which proof.
 
 The template has two more blocks, also in the pull request description and never in the repo (spec 4d):
 - **Plain summary**, between `<!-- appmap:summary v1 -->` and `<!-- /appmap:summary -->`: what changed, for a person who does not read code, in English for now. The web app reads it from GitHub when it shows a page and stores nothing.
@@ -360,4 +297,4 @@ v5 renames the areas of the code from zones to modules (D-40). In v5, `.map/zone
 - `ownership.yaml`: removed. Put person ids in `owners`.
 - `criticality.yaml`: removed. Its marks have no person or date, so they are candidates for the first round of control, not records.
 - Decisions: questions with answers (see Decision). Keep an old decision only when a person and a date can be named.
-- `env/`, `tooling/`, `patterns/`: removed. Draft `requirements.yaml` from their names.
+- `env/`, `tooling/`, `patterns/`: removed.

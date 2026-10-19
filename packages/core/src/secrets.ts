@@ -47,5 +47,3 @@ export function findCredentials(data: unknown, path = ''): Array<{ path: string;
   }
   return [];
 }
-
-export const ENV_NAME = /^[A-Z][A-Z0-9_]*$/;

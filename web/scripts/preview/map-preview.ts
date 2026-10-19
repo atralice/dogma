@@ -9,7 +9,7 @@
 import { build } from 'esbuild';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'fs';
 import { join, resolve } from 'path';
-import { loadMap, ONBOARD_PROMPT, personByGithub, promptsOf, workflowLines, type VirtualFS } from '@appmap/core';
+import { loadMap, ONBOARD_PROMPT, personByGithub, type VirtualFS } from '@appmap/core';
 import { execFileSync } from 'child_process';
 import { buildAppMapView } from '@/lib/app-map';
 import { buildControlView, buildDecisionsView, buildFeatureView, type FeatureView } from '@/lib/glance';
@@ -24,8 +24,6 @@ import { buildBranchInbox, type BranchDecisions } from '@/lib/branch-inbox';
 import { buildWaitingStrip, type OpenPullState, type WaitingStripView } from '@/lib/waiting';
 import { buildNeedsYou, buildWhatChanged, changeTextQuery, parseChangeTexts, type ChangeText } from '@/lib/dashboard';
 import { changesSince } from '@/lib/db/sync';
-import { importedNames } from '@/lib/db/secret-names';
-import { namesDrift } from '@/lib/env-drift';
 import { ghReader } from './gh-reader';
 
 const webDir = resolve(__dirname, '..', '..');
@@ -154,14 +152,9 @@ async function main() {
     const changes = (await changesSince(db, await repoId(db, `${owner}/${repo}`), since)).slice(0, 50);
     let texts: Record<string, ChangeText> = {};
     try {
-      if (changes.length && map.config.github) texts = parseChangeTexts(changes, gh('api', 'graphql', '-f', `query=${changeTextQuery(changes)}`, '-F', `owner=${owner}`, '-F', `repo=${repo}`).data.repository, `${owner}/${repo}`);
+      if (changes.length && map.config.github) texts = parseChangeTexts(changes, gh('api', 'graphql', '-f', `query=${changeTextQuery(changes)}`, '-F', `owner=${owner}`, '-F', `repo=${repo}`).data.repository);
     } catch {}
     whatChanged = buildWhatChanged(map, changes, texts, `${owner}/${repo}`, since, false);
-  }
-  let names = null;
-  if (db) {
-    const imported = await importedNames(db, await repoId(db, `${owner}/${repo}`));
-    names = { importedAt: imported.importedAt, drift: namesDrift(`${owner}/${repo}`, map.requirements ?? [], imported.names) };
   }
   const dashboard = { needsYou: buildNeedsYou(person?.id, inbox, decisionsView.all, waiting?.items ?? [], map.control.developer), whatChanged };
   const data = JSON.stringify({
@@ -177,12 +170,9 @@ async function main() {
     inbox,
     waiting,
     dashboard,
-    names,
     tickets,
     pulls,
     ticketContexts: Object.fromEntries((tickets ?? []).map((t) => [t.number, ticketContext(map, t)])),
-    ticketTemplates: promptsOf(map),
-    ticketWorkflow: workflowLines(map.workflow),
   }).replace(/</g, '\\u003c');
   const css = readFileSync(join(projectRoot, 'ui/dist/styles.css'), 'utf-8');
   const reset = readFileSync(join(webDir, 'src/app/reset.css'), 'utf-8');

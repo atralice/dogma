@@ -1,0 +1,39 @@
+uid: ca8ab0a1-59c7-42e9-a914-a525dbb3eb72
+id: D-183-8
+title: What map validate checks in a template, with defaults only
+supersedes: b606a39c-fd6d-48b7-bafd-17adc972952e
+question:
+  type: choice
+  instructions: >-
+    D-149-3 has map validate check each repo template strictly. D-183-5 removes repo templates. What does validate check?
+  criteria:
+    nothing: >-
+      Validate has no template checks. The defaults are tested in AppMap's own tests.
+    strict: >-
+      The checks stay, as D-149-3 says.
+scope: feature:map-validate
+raised_in: https://github.com/atralice/appmap/issues/183
+answer:
+  value: nothing
+  by: antonio
+  at: "2026-10-19"
+  recorded_by: claude
+proposed:
+  value: nothing
+  by: claude
+  at: "2026-10-19"
+  why: >-
+    There is no repo template to check.
+options:
+  nothing:
+    gain: Less code in validate.
+    cost: None.
+    when: Pick it with D-183-5.
+    example: map validate reads no .map/prompts.
+    reverse: { cost: easy, why: "Add the checks again." }
+  strict:
+    gain: Checks for repo templates.
+    cost: Nothing to check.
+    when: Pick it with repo files.
+    example: Validate reports a missing placeholder.
+    reverse: { cost: easy, why: "Remove them later." }

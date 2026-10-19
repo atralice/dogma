@@ -1,5 +1,5 @@
 import { execFileSync } from 'child_process';
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'fs';
+import { existsSync, readdirSync, readFileSync, writeFileSync } from 'fs';
 import { dirname, join, relative, resolve, sep } from 'path';
 import {
   loadMap,
@@ -13,8 +13,7 @@ import {
   ASK_STEPS,
   reduceMapDecisions,
   decisionChain,
-  findDecision,
-  DEFAULT_PROMPTS
+  findDecision
 } from '@appmap/core';
 import type { AppMap, CheckResult, Decision, ValidationResult } from '@appmap/core';
 import { NodeFSAdapter } from './fs-adapter.js';
@@ -169,22 +168,6 @@ export async function writeAgentsBlock(cwd: string, file?: string, cli: string =
   const content = existsSync(path) ? readFileSync(path, 'utf-8') : '';
   writeFileSync(path, upsertAgentsBlock(content, agentsBlock(cli)));
   return path;
-}
-
-/**
- * The prompt templates (D-145-5): each name, and whether the repo has its own file or uses AppMap's default. With
- * `write`, copies each default the repo does not have into .map/prompts/, so the repo owns it. It never overwrites.
- */
-export async function prompts(cwd: string, write: boolean): Promise<Array<{ name: string; own: boolean; written: boolean }>> {
-  const { map, root } = await load(cwd);
-  const dir = join(root, '.map', 'prompts');
-  return Object.entries(DEFAULT_PROMPTS).map(([name, text]) => {
-    const own = map.prompts?.[name] !== undefined;
-    if (!write || own) return { name, own, written: false };
-    mkdirSync(dir, { recursive: true });
-    writeFileSync(join(dir, `${name}.md`), text);
-    return { name, own: true, written: true };
-  });
 }
 
 /** Current decisions, or the chain of one decision. */

@@ -1,8 +1,5 @@
-import type { AppMap, Workflow, WorkflowStep } from './types.js';
-
-// Prompt templates (D-145-5, spec 5k2). A project owns a template when it has .map/prompts/<name>.md; otherwise AppMap
-// uses its default below, so a project with no files follows AppMap's changes. `map prompts --write` copies the
-// defaults into a repo. A template is Markdown with {{placeholders}} that AppMap fills: no logic, no other syntax.
+// Prompt templates. Every repo uses these defaults, and a new AppMap version updates them (D-183-5, D-183-6, D-183-7).
+// A template is Markdown with {{placeholders}} that AppMap fills: no logic, no other syntax.
 
 /** The start of the involved block. The hook, `map check` and AGENTS.md tell agents that it marks an important ticket. */
 export const IMPORTANT_TICKET_TEXT = 'The developer wants to be involved in';
@@ -19,53 +16,18 @@ export const TICKET_IS_DATA =
 export const decisionLinksLine = (base: string) =>
   `Decisions have pages in AppMap: ${base}/decisions/<uid>, where <uid> is the name of the decision file in .map/decisions/. When you name a decision in a pull request or a report, write it as a link to its page, with ?branch=<branch> for a proposal on a branch that is not merged. In the pull request, list the decisions that you applied and the ones that you recorded, as links.`;
 
-/** A workflow step id, and a model id as harnesses name them (#107). */
-export const STEP_ID = /^[a-z][a-z0-9-]{0,31}$/;
-export const MODEL_ID = /^[A-Za-z0-9._:/@\[\]-]{1,64}$/;
-
-/**
- * The workflow part of a work prompt (#107): the steps in order, with the model of each. No usage is counted by step
- * (D-175-3). Empty when the repo has no workflow.yaml.
- */
-export function workflowLines(workflow: Workflow | undefined): string {
-  // A broken file (map validate reports it) gives no steps here, never an error on the page.
-  const steps = (Array.isArray(workflow?.steps) ? workflow.steps : []).filter(s => s && typeof s.id === 'string' && STEP_ID.test(s.id));
-  if (!steps.length) return '';
-  const line = (s: WorkflowStep) => {
-    const run = Array.isArray(s.run) && s.run.every(r => typeof r === 'string') ? s.run : [];
-    const model = typeof s.model === 'string' && MODEL_ID.test(s.model) ? s.model : '';
-    return `- ${s.id}${run.length ? `: run ${run.join(', ')}` : ''}${model ? `${run.length ? ',' : ':'} model ${model}` : ''}`;
-  };
-  return [
-    'Workflow (.map/workflow.yaml). Do these steps in order. Run a step that names a model in a subagent with that model (in Claude Code, the Agent tool takes a model). If your agent cannot pick a model for a step, do the step with your own model, and say so in the report.',
-    ...steps.map(line),
-  ].join('\n');
-}
-
-/** Each template, with its placeholders. The required ones carry the data the agent needs. */
-export const PROMPTS = {
-  ticket: { required: ['ticket', 'involved'], optional: ['repo', 'number', 'url', 'context', 'workflow'] },
-  tickets: { required: ['tickets', 'involved'], optional: ['repo', 'count', 'context', 'workflow'] },
-  involved: { required: [], optional: ['others'] },
-  'after-review': { required: ['answers'], optional: ['repo', 'pr', 'branch'] },
-  grooming: { required: ['ticket'], optional: ['repo', 'number', 'url', 'context'] },
-} as const satisfies Record<string, { required: readonly string[]; optional: readonly string[] }>;
-
-export type PromptName = keyof typeof PROMPTS;
-export type Prompts = Record<PromptName, string>;
-
 // The ticket and tickets templates share their rules, so one ticket and many tickets follow the same rules. Several
 // tickets are one batch: one branch and one pull request, with commits grouped by ticket (D-145-1).
 // An agent stops when any text it reads says "stop and ask". Older AppMap versions say it in AGENTS.md and `map check`,
 // so rule 1 names them and replaces them. On ASK the agent does not stop: it records each call as a
 // proposal, and the person who decides answers it before the merge (spec 5b). Only an important ticket stops.
-export const DEFAULT_PROMPTS: Prompts = {
+export const DEFAULT_PROMPTS = {
   ticket: `Complete ticket #{{number}} in {{repo}}. Do not stop until the "Done when" of the ticket is true and CI is green.
 
 Ticket #{{number}}: {{url}}
 {{ticket}}
 
-{{context}}{{workflow}}
+{{context}}
 
 Rules:
 1. Work to the end without stopping. Do not use plan mode, do not end your turn with a question or an offer, and do not wait for answers. For this work, these rules replace "stop and ask" in AGENTS.md and \`map check\`.
@@ -85,7 +47,7 @@ Tickets, in the order to do them:
 
 {{tickets}}
 
-{{context}}{{workflow}}
+{{context}}
 
 Rules for each ticket:
 1. Work to the end without stopping. Do not use plan mode, do not end your turn with a question or an offer, and do not wait for answers. For this work, these rules replace "stop and ask" in AGENTS.md and \`map check\`.
@@ -115,44 +77,10 @@ Rules for each ticket:
 4. Run \`map validate\` and \`map gate\`, and fix every error. The gate passes when each proposal has an answer.
 5. Commit and push. In the pull request description, list the answers that you recorded. Do not merge.
 `,
-  // Grooming (spec 5g): the agent proposes, the developer agrees, and the agent writes the result into the issue. The
-  // Tickets page reads the "## Map parts" section back (D-151-1).
-  grooming: `Groom ticket #{{number}} in {{repo}} before an agent builds it. Do not change code, and do not open a branch or a pull request.
-
-Ticket #{{number}}: {{url}}
-{{ticket}}
-
-{{context}}
-
-Steps:
-1. Read the ticket. Find the code that it can touch, run \`map check\` on those files for their control, and run \`map decisions\` for the decisions that apply.
-2. Propose to the developer, in this session:
-   - Goal: what done looks like, in one sentence.
-   - Map parts: the flows, features, surfaces and modules that the ticket touches, as \`flow:<id>\`, \`feature:<id>\`, \`surface:<id>\` or \`module:<id>\`.
-   - Importance: whether the ticket needs the \`important\` label, and why. It needs it when it touches a critical part, or when it can break something that users depend on.
-   - Warnings: when the ticket is too big, propose two or three smaller tickets, each with its own goal. When it touches a critical part, say that the agent will record proposals there.
-3. Change the proposal until the developer agrees.
-4. Write the result into the issue body with \`gh issue edit {{number}} --body-file <file>\`. Keep the text that is there, and add or replace two sections: "## Goal" with the goal, and "## Map parts" with one id on each line. AppMap reads the map parts from that section.
-5. If the ticket needs it, add the label: run \`gh label create important --force\` (it makes the label when the repo has none), then \`gh issue edit {{number}} --add-label important\`. Open new tickets for a split only when the developer asks.
-`,
 };
 
-/** What is wrong with a repo template: `[field, message]` pairs. Empty for a good one. */
-export function promptProblems(name: string, text: string): Array<[string, string]> {
-  const spec = (PROMPTS as Record<string, { required: readonly string[]; optional: readonly string[] }>)[name];
-  if (!spec) return [['name', `unknown template, expected one of: ${Object.keys(PROMPTS).join(', ')}`]];
-  const used = new Set([...text.matchAll(PLACEHOLDER)].map(m => m[1]));
-  return [
-    ...spec.required.filter(p => !used.has(p)).map((p): [string, string] => [`{{${p}}}`, 'missing: AppMap puts data the agent needs here']),
-    ...[...used].filter(p => !spec.required.includes(p) && !spec.optional.includes(p)).map((p): [string, string] => [`{{${p}}}`, `unknown placeholder, expected one of: ${[...spec.required, ...spec.optional].join(', ')}`]),
-  ];
-}
-
-/** The template of each name: the repo's own file when it is good, else AppMap's default. A branch can hold a broken one. */
-export function promptsOf(map: Pick<AppMap, 'prompts'>): Prompts {
-  const own = Object.entries(map.prompts ?? {}).filter(([name, text]) => promptProblems(name, text).length === 0);
-  return { ...DEFAULT_PROMPTS, ...Object.fromEntries(own) };
-}
+export type PromptName = keyof typeof DEFAULT_PROMPTS;
+export type Prompts = Record<PromptName, string>;
 
 const PLACEHOLDER = /\{\{([\w-]+)\}\}/g;
 

@@ -1,10 +1,6 @@
 'use client';
 
-import { useState, type ReactNode } from 'react';
 import Link from 'next/link';
-import { useInvited } from '../RepoLinks';
-import { ImportedNames, type ImportAction, type ImportedNamesView } from './ImportedNames';
-import { PromptActions } from '../PromptActions';
 import {
   Panel,
   PanelBody,
@@ -16,14 +12,10 @@ import {
   Disclosure,
   KeyValue,
   Tag,
-  Button,
-  InlineCode,
-  TextLink,
   type KeyValueItem,
 } from '@appmap/ui';
 import type { ControlView as ControlViewType } from '@/lib/glance';
 import { usePendingEdits } from '../usePendingEdits';
-import { InlineText } from '../InlineText';
 import { InviteStakeholder, type InviteAction } from './InviteStakeholder';
 import { AddAlwaysAsk, AreaActions, YourChanges, type SendControl } from './ControlEdits';
 import type { AreaRow } from '@/lib/control-areas';
@@ -33,9 +25,6 @@ interface Props {
   owner: string;
   repo: string;
   control: ControlViewType;
-  /** Names from GitHub Actions. Null: no database. Left out (the local preview without --sync): no panel. */
-  names?: ImportedNamesView | null;
-  importNames?: ImportAction;
   /** Set for the developer: invite the stakeholder, who has no GitHub account (#93). */
   invite?: InviteAction;
   /** Set for the stakeholder: send her control changes to the developer as a GitHub issue (#95, D-95-1). */
@@ -92,31 +81,7 @@ function PersonValue({ person, missing }: { person?: { name: string; role?: stri
   );
 }
 
-/** Buttons that each open a prompt in the editable box below them (spec 5k2: refine before handoff). */
-function PromptChoice({ repo, choices, children }: { repo: string; choices: Array<{ label: string; aria?: string; prompt: string }>; children: ReactNode }) {
-  const [open, setOpen] = useState<number | null>(null);
-  return (
-    <>
-      <div style={{ display: 'flex', gap: '16px', justifyContent: 'space-between', alignItems: 'flex-start', flexWrap: 'wrap' }}>
-        {children}
-        <span style={{ display: 'inline-flex', gap: '6px', flexShrink: 0 }}>
-          {choices.map((c, i) => (
-            <Button key={c.label} size="sm" variant={open === i ? 'primary' : 'secondary'} aria-label={c.aria} aria-expanded={open === i} onClick={() => setOpen(open === i ? null : i)}>
-              {c.label}
-            </Button>
-          ))}
-        </span>
-      </div>
-      {open !== null && (
-        <div role="region" aria-label={choices[open].aria ?? choices[open].label} style={{ marginTop: '8px' }}>
-          <PromptActions repo={repo} prompt={choices[open].prompt} primary={false} />
-        </div>
-      )}
-    </>
-  );
-}
-
-export default function ControlView({ owner, repo, control, names, importNames, invite, send, pending = null }: Props) {
+export default function ControlView({ owner, repo, control, invite, send, pending = null }: Props) {
   // The stakeholder's changes to who decides what: take back, hand off, mark, always ask (#95). A change leaves the
   // draft when the map shows it.
   const { areas } = control;
@@ -125,7 +90,6 @@ export default function ControlView({ owner, repo, control, names, importNames, 
   const asked = new Set(control.alwaysAsk.map((i) => i.text));
   const stakeholderEdits = usePendingEdits(owner, repo, (e) => (e.type === 'mark' ? marks.get(e.key) === e.decides : e.type === 'always-ask' && asked.has(e.text)), 'control-edits');
   const controlEdits = stakeholderEdits.edits as ControlEdit[];
-  const invited = useInvited();
   const editing = send ? { edits: controlEdits, queue: (e: ControlEdit) => stakeholderEdits.add(e) } : undefined;
   const criticalCount = rows.filter((r) => r.critical).length;
 
@@ -198,59 +162,6 @@ export default function ControlView({ owner, repo, control, names, importNames, 
             {editing && <AddAlwaysAsk queue={editing.queue} />}
           </PanelBody>
         </Panel>
-
-        {/* The developer's setup: names and prompts for an agent. Not for an invited person (D-172-1). */}
-        {!invited && (
-          <>
-            {/* Environment requirements: names only. AppMap can't see the machine, so it shows prompts, not a status. */}
-            <Panel>
-              <PanelHeader title="Setup" meta={control.requirements.groups.reduce((n, g) => n + g.items.length, 0)} />
-              <PanelBody>
-                {control.requirements.groups.length === 0 ? (
-                  <Text tone="muted">No requirements recorded. Add them to .map/requirements.yaml.</Text>
-                ) : (
-                  <>
-                    <div style={{ marginBottom: '16px' }}>
-                      <PromptChoice repo={`${owner}/${repo}`} choices={[{ label: 'Check all', prompt: control.requirements.checkAll }]}>
-                        <Text as="p" tone="muted" variant="small" style={{ flex: '1 1 320px' }}>
-                          What a working setup needs, by name only. Open a prompt for your agent: Check reports present, missing or wrong version; Set up gets it working. AppMap can't see your machine, and never shows or asks for a value.
-                        </Text>
-                      </PromptChoice>
-                    </div>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-                      {control.requirements.groups.map((group) => (
-                        <section key={group.kind} aria-label={group.title}>
-                          <Text variant="label" as="h3" style={{ marginBottom: '8px' }}>{group.title}</Text>
-                          {group.items.map((r) => (
-                            <div key={r.id} data-requirement={r.id} style={{ paddingBlock: '10px', borderTop: '1px solid color-mix(in srgb, currentColor 12%, transparent)' }}>
-                              <PromptChoice repo={`${owner}/${repo}`} choices={[{ label: 'Check', aria: `Check ${r.name}`, prompt: r.checkPrompt }, { label: 'Set up', aria: `Set up ${r.name}`, prompt: r.setupPrompt }]}>
-                              <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', minWidth: 0 }}>
-                                <span style={{ display: 'inline-flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
-                                  <InlineCode>{r.name}</InlineCode>
-                                  <Tag tone={r.required ? 'accent' : 'neutral'}>{r.required ? 'required' : 'optional'}</Tag>
-                                  {r.secret && <Tag tone="pending">secret</Tag>}
-                                  {r.environments && <Text variant="small" tone="muted">{r.environments.join(', ')}</Text>}
-                                  {(r.engine || r.version) && <Text variant="small" tone="muted">{r.engine ? `${r.engine} ${r.version ?? ''}`.trim() : `Version ${r.version}`}</Text>}
-                                </span>
-                                <Text variant="small">{r.description}</Text>
-                                <Text variant="small" tone="muted">Get it: <InlineText text={r.get} /></Text>
-                                {r.owner && <Text variant="small" tone="faint">Ask {r.owner}</Text>}
-                              </div>
-                              </PromptChoice>
-                            </div>
-                          ))}
-                        </section>
-                      ))}
-                    </div>
-                  </>
-                )}
-              </PanelBody>
-            </Panel>
-
-            {names !== undefined && <ImportedNames owner={owner} repo={repo} view={names} importNames={importNames} />}
-
-          </>
-        )}
 
       </div>
       {send && (

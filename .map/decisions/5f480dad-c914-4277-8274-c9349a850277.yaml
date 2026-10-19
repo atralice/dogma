@@ -1,0 +1,39 @@
+uid: 5f480dad-c914-4277-8274-c9349a850277
+id: D-183-10
+title: Workflow steps, with no usage and no workflow file
+supersedes: d0e13f71-0a7e-4611-a089-cb0f032573ff
+question:
+  type: choice
+  instructions: >-
+    D-175-3 removed map step, and its text says that the workflow steps in workflow.yaml stay. D-183-9 removes workflow.yaml. What stays?
+  criteria:
+    remove: >-
+      map step and workflow.yaml are both gone.
+    keep-file: >-
+      workflow.yaml stays, as D-175-3 says.
+scope: feature:claude-plugin
+raised_in: https://github.com/atralice/appmap/issues/183
+answer:
+  value: remove
+  by: antonio
+  at: "2026-10-19"
+  recorded_by: claude
+proposed:
+  value: remove
+  by: claude
+  at: "2026-10-19"
+  why: >-
+    It follows D-183-9.
+options:
+  remove:
+    gain: Nothing left of the step system.
+    cost: None.
+    when: Pick it with D-183-9.
+    example: The repo has no workflow.yaml.
+    reverse: { cost: easy, why: "Add the file again." }
+  keep-file:
+    gain: Steps stay.
+    cost: A setting.
+    when: Pick it with D-107-1.
+    example: workflow.yaml lists plan and build.
+    reverse: { cost: easy, why: "Remove it later." }

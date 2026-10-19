@@ -1,12 +1,11 @@
 import type { AppMap, Decision } from './types.js';
-import { ARC_KINDS, CONTROL_KINDS, DECIDERS, ENVIRONMENTS, MESSAGE_CHANNELS, NODE_KINDS, PREVIOUS_SCHEMA_VERSION, SOURCE_KINDS, QUESTION_TYPES, REQUIREMENT_KINDS, REVERSE_COSTS, SCHEMA_VERSION } from './types.js';
+import { ARC_KINDS, CONTROL_KINDS, DECIDERS, MESSAGE_CHANNELS, NODE_KINDS, PREVIOUS_SCHEMA_VERSION, SOURCE_KINDS, QUESTION_TYPES, REVERSE_COSTS, SCHEMA_VERSION } from './types.js';
 import { DEFAULT_ALWAYS_ASK } from './control.js';
 import { isGap, presentFeatures } from './coverage.js';
 import { flowFeatures, flowsOf } from './flows.js';
-import { MODEL_ID, promptProblems, STEP_ID } from './prompts.js';
 import { answerOptions, contradictionErrors, parseDecisionId } from './decisions.js';
 import { globMatcher, pathExists, unmappedFiles } from './paths.js';
-import { ENV_NAME, findCredentials } from './secrets.js';
+import { findCredentials } from './secrets.js';
 import { steWarnings } from './ste.js';
 
 export interface ValidationResult {
@@ -30,7 +29,7 @@ const FIELDS: Record<string, readonly string[]> = {
   states: ['id', 'title', 'error', 'picture', 'arcs'],
   arcs: ['name', 'to', 'control', 'weight', 'kind', 'inputs', 'menu', 'data'],
   door: ['address', 'schedule', 'main', 'single_use', 'action'],
-  sources: ['id', 'kind', 'title', 'what', 'owner', 'requirement'],
+  sources: ['id', 'kind', 'title', 'what', 'owner'],
   zones: ['id', 'title', 'surface', 'what'],
   flows: ['id', 'title', 'what', 'reach', 'steps', 'tests', 'owners', 'deprecated'],
   decisions: ['uid', 'id', 'title', 'question', 'scope', 'assignee', 'answer', 'proposed', 'supersedes', 'follow_up', 'raised_in', 'options', 'refused'],
@@ -252,7 +251,6 @@ export function validate(map: AppMap, options: ValidateOptions = {}): Validation
     if (!isText(src.title)) err(file, 'title', 'missing required field');
     if (!SOURCE_KINDS.includes(src.kind)) err(file, 'kind', `expected one of: ${SOURCE_KINDS.join(', ')}`);
     if (src.owner !== undefined && src.owner !== 'ours' && src.owner !== 'third-party') err(file, 'owner', 'expected ours or third-party');
-    if (src.requirement !== undefined && !(map.requirements ?? []).some(r => r?.id === src.requirement)) err(file, 'requirement', `unknown requirement "${String(src.requirement)}"`);
     checkSte(file, 'what', src.what);
   }
 
@@ -588,68 +586,6 @@ export function validate(map: AppMap, options: ValidateOptions = {}): Validation
     checkPerson('control.yaml', `${field}.recorded_by`, a?.recorded_by, false);
     if (!isDate(a?.at)) err('control.yaml', `${field}.at`, 'missing or not a YYYY-MM-DD date');
     checkSte('control.yaml', `${field}.text`, a?.text);
-  }
-
-  // Environment requirements (spec 5e): names and descriptions only, never values, examples or partial values.
-  const reqIds = new Set<string>();
-  const REQ_FIELDS = ['id', 'kind', 'name', 'description', 'required', 'get', 'check', 'owner', 'environments', 'secret', 'engine', 'version', 'install'];
-  for (const [i, r] of (map.requirements ?? []).entries()) {
-    const f = 'requirements.yaml', field = `requirements[${i}]`;
-    if (!r || typeof r !== 'object') { err(f, field, 'expected a requirement'); continue; }
-    for (const key of Object.keys(r)) if (!REQ_FIELDS.includes(key)) warn(f, `${field}.${key}`, 'unknown field');
-    if (!isText(r.id) || !/^[a-z0-9][a-z0-9-]*$/.test(r.id)) err(f, `${field}.id`, 'id must be lowercase letters, digits and dashes');
-    else if (reqIds.has(r.id)) err(f, `${field}.id`, `duplicate id "${r.id}"`);
-    else reqIds.add(r.id);
-    if (!REQUIREMENT_KINDS.includes(r.kind)) err(f, `${field}.kind`, `expected one of: ${REQUIREMENT_KINDS.join(', ')}`);
-    for (const key of ['name', 'description', 'get'] as const) if (!isText(r[key])) err(f, `${field}.${key}`, 'missing required field');
-    if (typeof r.required !== 'boolean') err(f, `${field}.required`, 'expected true (required) or false (optional)');
-    if (r.kind === 'env') {
-      if (isText(r.name) && !ENV_NAME.test(r.name)) err(f, `${field}.name`, `"${r.name}" is not a variable name (names only, never values)`);
-      if (typeof r.secret !== 'boolean') err(f, `${field}.secret`, 'say if the value is a secret: true or false');
-      if (!Array.isArray(r.environments) || r.environments.length === 0) err(f, `${field}.environments`, `list where it is used: ${ENVIRONMENTS.join(', ')}`);
-      else for (const e of r.environments) if (!ENVIRONMENTS.includes(e)) err(f, `${field}.environments`, `"${String(e)}" is not one of: ${ENVIRONMENTS.join(', ')}`);
-    } else if (r.secret !== undefined || r.environments !== undefined) warn(f, field, 'secret and environments are for env variables');
-    if (r.kind === 'cli') {
-      if (!isText(r.install)) err(f, `${field}.install`, 'missing: the install command');
-      if (!isText(r.check)) err(f, `${field}.check`, 'missing: the command that checks it, e.g. `node --version`');
-    }
-    if (r.kind === 'database' && !isText(r.engine)) err(f, `${field}.engine`, 'missing: the engine, e.g. Postgres');
-    checkPerson(f, `${field}.owner`, r.owner, false);
-    // A hint at a secret value ("starts with sk_") is a partial value.
-    if (r.secret) {
-      for (const key of ['description', 'get'] as const) {
-        if (typeof r[key] === 'string' && /\b(starts|begins|ends) with\b|\bprefix(ed)?\b|\blooks like\b/i.test(r[key])) err(f, `${field}.${key}`, 'describes the value of a secret. Record names and where to get them only, never values or parts of them');
-      }
-    }
-    checkSte(f, `${field}.description`, r.description);
-  }
-
-  // Prompt templates (D-145-5): a known name, its required placeholders, and no unknown ones (D-149-3).
-  for (const [name, text] of Object.entries(map.prompts ?? {})) {
-    const file = `prompts/${name}.md`;
-    for (const [field, msg] of promptProblems(name, text)) err(file, field, msg);
-    for (const c of findCredentials(text)) err(file, 'text', `looks like ${c.kind}. Record environment variable names only, never values`);
-  }
-
-  // The agent workflow (D-107-1): steps in order, each with an id, and a model and after-steps when it has them.
-  if (map.workflow) {
-    const file = 'workflow.yaml';
-    const steps = map.workflow.steps;
-    for (const key of Object.keys(map.workflow)) if (key !== 'steps') warn(file, key, 'unknown field');
-    if (!Array.isArray(steps) || steps.length === 0) err(file, 'steps', 'missing: list the steps, in order, such as plan, build and review');
-    else {
-      const seen = new Set<string>();
-      steps.forEach((s: any, i: number) => {
-        const field = `steps[${i}]`;
-        if (!s || typeof s !== 'object') return err(file, field, 'expected { id, model?, run? }');
-        if (typeof s.id !== 'string' || !STEP_ID.test(s.id)) err(file, `${field}.id`, 'expected a short id in lower case, such as plan');
-        else if (seen.has(s.id)) err(file, `${field}.id`, `duplicate step "${s.id}"`);
-        else seen.add(s.id);
-        if (s.model !== undefined && (typeof s.model !== 'string' || !MODEL_ID.test(s.model))) err(file, `${field}.model`, 'expected a model id, as the harness names it');
-        if (s.run !== undefined && (!Array.isArray(s.run) || s.run.some((r: unknown) => typeof r !== 'string' || !r.trim()))) err(file, `${field}.run`, 'expected a list of the passes to run');
-        for (const key of Object.keys(s)) if (!['id', 'model', 'run'].includes(key)) warn(file, `${field}.${key}`, 'unknown field');
-      });
-    }
   }
 
   for (const { file, data } of map.raw) {

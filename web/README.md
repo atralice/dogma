@@ -52,7 +52,7 @@ Loading an unchanged map costs one call (the branch's head commit). Issues, pull
 - `/r/:owner/:repo` — Map home with three lens tabs:
   - **Product:** Surfaces → Features (critical badge from `control.yaml`)
   - **Implementation:** Zones
-  - **Control:** Developer and stakeholder, critical marks, always-ask list, setup requirements (names only)
+  - **Control:** Developer and stakeholder, critical marks, always-ask list
 - **Empty-state:** When `.map/appmap.yaml` missing → the one onboarding prompt to paste into an agent
 - `/r/:owner/:repo/map` — **Map:** surfaces → features → zones on one canvas. Select a node to light up its path and see reach, entry points, who decides (with who marked it and when), owners and decisions
 
@@ -154,6 +154,8 @@ AppMap web deploys to Railway with monorepo support.
    - `GITHUB_APP_PRIVATE_KEY` (paste full PEM)
    - `GITHUB_APP_INSTALLATION_ID` (optional - not needed: the server finds each repo's installation. When set, only repos of that installation open.)
    - `AUTH_BASE_URL` (production origin), `HANDOFF_SECRET`, `PREVIEW_RETURN_ALLOWLIST=web-appmap-pr-*.up.railway.app`: PR previews
+   - `GITHUB_WEBHOOK_SECRET` (production only; generate: `openssl rand -hex 32`, and paste it into the webhook settings of the GitHub App). Without it, the app refuses every webhook.
+   - `APPMAP_MAP_BRANCH` (optional): read the map from this branch instead of the default branch
 
 **PR previews:** the GitHub OAuth App allows one callback URL (production), so a preview's "Sign in with GitHub" goes to production's `/api/handoff`. Production signs you in and redirects back with a 60-second, single-use code addressed to that preview only; the preview's `/api/handoff/finish` redeems it and starts its own session. Previews need `GITHUB_AUTH_MODE=app` and `NEXTAUTH_URL=https://${{RAILWAY_PUBLIC_DOMAIN}}` (a reference, so each PR environment gets its own URL).
 

@@ -1,4 +1,3 @@
-import { promptsOf, workflowLines } from '@appmap/core';
 import { loadRepoView } from '@/lib/repo-view';
 import { mapStatus } from '@/lib/map-status';
 import { openPullsByIssue, openTickets, requireIssuesToken, requirePullsToken } from '@/lib/tickets';
@@ -43,7 +42,7 @@ export default async function TicketsPage({ params }: { params: Promise<{ owner:
   return (
     <div>
       <RepoHeader owner={owner} repo={repo} config={map.config} />
-      <TicketsView owner={owner} repo={repo} tickets={tickets} contexts={contexts} pulls={pulls} templates={promptsOf(map)} workflow={workflowLines(map.workflow)} />
+      <TicketsView owner={owner} repo={repo} tickets={tickets} contexts={contexts} pulls={pulls} />
     </div>
   );
 }

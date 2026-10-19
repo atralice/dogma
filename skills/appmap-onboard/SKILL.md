@@ -21,7 +21,7 @@ Run map commands with `npx -y github:atralice/appmap <command>`. In this file, `
 ## Step 0. Look at what exists
 
 - No `.map/`: start at step 1.
-- `.map/appmap.yaml` has `schema_version: 3`: read "Migrating from v3" at the end of this file, then do steps 1 to 7. Use the old map as input. Do not trust it: check every pointer against the code.
+- `.map/appmap.yaml` has `schema_version: 3`: read "Migrating from v3" at the end of this file, then do steps 1 to 6. Use the old map as input. Do not trust it: check every pointer against the code.
 - `schema_version: 4`: do "Migrating from v4" at the end of this file first. Then it is a refresh.
 - `schema_version: 5`: this is a refresh. Run `map validate`, fix drift, map the new code, and do only the steps that are not complete.
 
@@ -270,18 +270,7 @@ always_ask:                          # the stakeholder's own items; the three de
 
 A feature inherits the marks of its surface and its modules. A mark on a shared module, such as a core library, makes every feature that lists the module critical. Tell the stakeholder this before they mark a shared module. Run `map check <file>` on one file inside the area and one outside it: the first must say ASK (or REFUSE) with the right person, the second GO.
 
-## Step 5. Setup requirements
-
-Write `.map/requirements.yaml`: what a working setup needs, so any developer or agent can get it working without asking. Look at:
-- environment variable names: `.env.example`, env schema files, and code that reads `process.env` or the same in other languages;
-- SDKs and clients in the package manifests (for example Prisma, Stripe, Sentry, Playwright);
-- CI workflows in `.github/workflows/`;
-- deploy configuration: `railway.json`, `vercel.json`, `fly.toml`, `Dockerfile`;
-- the README setup steps.
-
-One item for each env variable, database, command-line tool, and other dependency or service. Names and descriptions only: never a value, an example of a value, or a part of a value ("starts with sk_" is a part). `map validate` fails on credential-like text. See "requirements.yaml" in docs/SCHEMA.md for the fields. Ask the developer which items are required and who to ask for each one. The Control page then lists them with Check and Set up prompts.
-
-## Step 6. Agent instructions
+## Step 5. Agent instructions
 
 Run `map agents --write`. It adds a marked block to `AGENTS.md`, or to `CLAUDE.md` when only that file exists. The block points agents to the map, control, the decisions and the proof loop. It changes nothing outside its markers. To pick the file, use `--file CLAUDE.md`.
 
@@ -332,20 +321,20 @@ On a pull request, the gate also checks the stakeholder's parts: a pull request 
 - Tell the developer: the check is red while a proposal waits for its answer. Merge when "Open proposals" passes. Do not make it a required check: the developer reads it and decides the merge.
 - A person merges every pull request. Do not turn on auto-merge, and tell the developer not to use it in this repo.
 
-## Step 7. Connect Mission Control
+## Step 6. Connect Mission Control
 
 Mission Control is the AppMap web app, at https://web-production-c47e8.up.railway.app. It shows the map, the control record and the decisions. It reads `.map/` from the default branch on GitHub. Tell the developer to do these steps. You cannot do them, because they need the developer's GitHub account:
 1. Install the AppMap GitHub App on the account that owns the repo. Select only this repo. The app needs read access to contents and metadata, and nothing more. Antonio has the install link.
 2. Ask Antonio to add the developer's GitHub login to the sign-in allowlist.
 3. When the map is on the default branch, open `https://web-production-c47e8.up.railway.app/r/<owner>/<repo>/map`.
 
-## Step 8. Report
+## Step 7. Report
 
 Run `map validate` one last time. Then tell the developer:
 - the number of surfaces, features and modules, and of nodes and main doors in the app map, and the main "not mapped yet" gaps;
 - the checked and guessed lists, with the questions that are still snoozed;
 - the control status: recorded, or open and waiting for the stakeholder;
-- the Mission Control steps from step 7 that are still open;
+- the Mission Control steps from step 6 that are still open;
 - the files you changed. You did not commit or push anything.
 
 Then suggest a test. In a fresh session, the developer asks for a small change in product words, without paths. The agent must find the code, run `map check` before each edit, follow or flag the recorded decisions, and attach a proof bundle.
@@ -379,4 +368,3 @@ v5 calls the areas of the code modules (D-40). A zone is now an area of the app 
 - Owners: change GitHub handles to person ids in `people`. `ownership.yaml` goes away: put owners on the items.
 - `criticality.yaml` goes away. Its marks have no person or date, so do not copy them into `control.yaml`. Use them as candidates in step 4.
 - Decisions: the v4 shape is `what`, `why` (optional), `who`, `when` and `scope`. Keep an old decision only when the developer names the person who made it and the date. Otherwise ask the developer, or drop it.
-- `env/catalog.yaml`, `tooling/caps.yaml` and `tooling/clis.yaml` go away. Use their variable names and commands to draft `requirements.yaml`.

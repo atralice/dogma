@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
-import { DEFAULT_PROMPTS, gateLines, PROOF_START, SUMMARY_END, SUMMARY_START, type AppMap, type Decision } from '@appmap/core';
+import { gateLines, PROOF_START, SUMMARY_END, SUMMARY_START, type AppMap, type Decision } from '@appmap/core';
 import { testDb } from './pglite';
 import { FakeGitHub, ownMap, pull } from './fake-github';
 import { repoId } from '../db/db';
@@ -93,7 +93,7 @@ test('exit test 1b - 2. Needs you: a branch proposal shows as a decision card, A
   assert.deepEqual(inboxOf(await openPulls(new FakeGitHub({ maps, files, pulls: [pushed] }), REPO)), []);
   assert.deepEqual(gateLines(maps.h2), baseLines);
   assert.equal(maps.h2.decisions.at(-1)!.data.answer!.by, 'antonio');
-  assert.ok(afterReviewPrompt(DEFAULT_PROMPTS['after-review'], REPO, 202, 'claude/91-search', posted).includes('Do not merge.'));
+  assert.ok(afterReviewPrompt(REPO, 202, 'claude/91-search', posted).includes('Do not merge.'));
 });
 
 test('exit test 1b - 4. Rebuild drill: the database is deleted and rebuilt; nothing decided is lost, and the PR metrics match', async () => {

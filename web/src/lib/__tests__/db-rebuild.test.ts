@@ -59,8 +59,7 @@ test('db - every text column holds an id, never text from the code (spec 4d)', a
   // A new text column must be an id: a login, a branch name, a sha, a uid, a map id or a short code. Add it here only then.
   const IDS = new Set([
     'full_name', 'login', 'page', 'kind', 'ref', 'source', 'actor', 'sha', 'session', 'delivery', 'state', 'author',
-    'head_ref', 'head_sha', 'base_ref', 'action', 'id', 'subject', 'name', 'machine', 'requirement', 'status',
-    'person_id', 'invited_by', 'code_hash',
+    'head_ref', 'head_sha', 'base_ref', 'action', 'id', 'subject', 'person_id', 'invited_by', 'code_hash',
   ]);
   const { rows } = await db.query<{ table_name: string; column_name: string }>(
     `SELECT table_name, column_name FROM information_schema.columns WHERE table_schema = 'appmap' AND data_type IN ('text', 'character varying', 'json', 'jsonb', 'ARRAY')`,
@@ -106,7 +105,7 @@ test('db - rebuild drill: PR metrics come back the same; sessions, read state an
   // The drill: delete everything and rebuild from GitHub.
   const counts = await rebuild(db, reader());
   // Three closed pull requests; the open one is read live, not stored.
-  assert.deepEqual(counts, { [REPO]: { 'pull requests': 3, commits: 2, 'secret names': 0 } });
+  assert.deepEqual(counts, { [REPO]: { 'pull requests': 3, commits: 2 } });
   const newId = await repoId(db, REPO);
   assert.deepEqual(await pullMetrics(db, newId), before.metrics);
   assert.deepEqual(await derived(), before.derived);
@@ -141,4 +140,12 @@ test('db - the usage tables are gone after the migrations (D-175-4)', async () =
   const db = await testDb();
   const { rows } = await db.query<{ n: number }>(`SELECT count(*)::int AS n FROM information_schema.schemata WHERE schema_name = 'appmap_usage'`);
   assert.equal(rows[0].n, 0);
+});
+
+test('db - the imported names tables are gone after the migrations (D-183-1)', async () => {
+  const db = await testDb();
+  const { rows } = await db.query<{ table_name: string }>(
+    `SELECT table_name FROM information_schema.tables WHERE table_schema = 'appmap' AND table_name IN ('secret_names', 'name_imports')`,
+  );
+  assert.deepEqual(rows, []);
 });

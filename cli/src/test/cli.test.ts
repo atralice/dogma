@@ -5,8 +5,8 @@ import { tmpdir } from 'os';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import { execFileSync, spawnSync } from 'child_process';
-import { agentsBlock, coverageFor, featureScopes, reduceMapDecisions, workflowLines, DEFAULT_PROMPTS, fillPrompt, loadMap, promptsOf, checkAllPrompt, checkPrompt, requirementGroups, setupPrompt, compareDecisionIds, formatDecisions, parseDecisionId, gateLines, ASK_STEPS, IMPORTANT_TICKET_TEXT, PROPOSAL_STEPS, decisionLine as formatDecisionLine, formatCheck, upsertAgentsBlock, AGENTS_END, AGENTS_START, PROOF_END, PROOF_START, SUMMARY_START, SUMMARY_END, USAGE_START, USAGE_END } from '@appmap/core';
-import { validate, check, proof, writeAgentsBlock, hookDecision, decisions, load, prompts } from '../cli-adapter.js';
+import { agentsBlock, coverageFor, featureScopes, reduceMapDecisions, DEFAULT_PROMPTS, fillPrompt, compareDecisionIds, formatDecisions, parseDecisionId, gateLines, ASK_STEPS, IMPORTANT_TICKET_TEXT, PROPOSAL_STEPS, decisionLine as formatDecisionLine, formatCheck, upsertAgentsBlock, AGENTS_END, AGENTS_START, PROOF_END, PROOF_START, SUMMARY_START, SUMMARY_END, USAGE_START, USAGE_END } from '@appmap/core';
+import { validate, check, proof, writeAgentsBlock, hookDecision, decisions, load } from '../cli-adapter.js';
 import { VERSION } from '../version.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -302,23 +302,13 @@ test('validate - credential-like values fail; variable names pass', async () => 
   const token = 'ghp_' + 'a1B2c3D4e5F6g7H8i9J0k1L2m3N4o5P6q7R8';
   const result = await validate(
     variant({
-      '.map/requirements.yaml': `requirements:
-  - id: db
-    kind: env
-    name: database_url
-    description: postgres://admin:hunter22@db.example.com/app
-    required: true
-    environments: [local]
-    secret: false
-    get: Use token ${token}
-  - { id: db-url, kind: env, name: DATABASE_URL, description: The database., required: true, environments: [local], secret: false, get: Ask Antonio }
-`,
+      '.map/sources/db.yaml': `id: db\nkind: data\ntitle: Use token ${token}\nwhat: postgres://admin:hunter22@db.example.com/app\n`,
+      '.map/sources/queue.yaml': 'id: queue\nkind: data\ntitle: Queue\nwhat: The app reads DATABASE_URL.\n',
     })
   );
-  assert.ok(has(result.errors, 'requirements.yaml [requirements[0].description]: looks like a URL with a password'));
-  assert.ok(has(result.errors, 'requirements.yaml [requirements[0].get]: looks like a GitHub token'));
-  assert.ok(has(result.errors, '"database_url" is not a variable name'));
-  assert.ok(!has(result.errors, '"DATABASE_URL"'));
+  assert.ok(has(result.errors, 'sources/db.yaml [what]: looks like a URL with a password'));
+  assert.ok(has(result.errors, 'sources/db.yaml [title]: looks like a GitHub token'));
+  assert.ok(!has(result.errors, 'sources/queue.yaml'));
 });
 
 test('validate - apps and audiences must be declared in appmap.yaml', async () => {
@@ -596,56 +586,6 @@ test('decisions - follow_up links the ticket for the code change, and must be a 
   assert.ok(formatDecisions(map, current).includes('D-3 Rule 3: Yes (Agos, 2026-10-06) Code change: https://github.com/atralice/gb/issues/27. While that ticket is open, the code may not follow this answer yet.'));
 });
 
-test('requirements - names only: kinds, fields, credentials and partial values fail; prompts are the exact text; groups put required first', async () => {
-  const reqs = (items: string) => ({ '.map/requirements.yaml': `requirements:\n${items}` });
-  const good = `  - { id: stripe-key, kind: env, name: STRIPE_SECRET_KEY, description: Charges cards., required: true, environments: [local, preview], secret: true, get: Stripe dashboard test keys, owner: antonio }
-  - { id: sentry, kind: env, name: SENTRY_DSN, description: Sends errors., required: false, environments: [production], secret: false, get: Sentry project settings }
-  - { id: node, kind: cli, name: node, description: Runs the app., required: true, version: "22", install: nvm install 22, check: node --version, get: nvm install 22 }
-  - { id: db, kind: database, name: Bloc database, description: The app data., required: true, engine: Postgres, version: "16", get: Run pnpm db:seed }
-  - { id: docker, kind: service, name: Docker, description: Runs the queue., required: false, get: Install Docker Desktop }
-`;
-  const ok = await validate(variant(reqs(good)));
-  assert.deepEqual(ok.errors, []);
-  const { map } = await load(variant(reqs(good)));
-  const stripe = map.requirements!.find(r => r.id === 'stripe-key')!;
-  assert.equal(checkPrompt(stripe), 'Check if `STRIPE_SECRET_KEY` is set up on this machine. Use `test -n "$STRIPE_SECRET_KEY"`. If it is not set in the shell, look for STRIPE_SECRET_KEY in .env.local, and report only present or missing. Report present, missing, or wrong version. Never print a secret value.');
-  assert.equal(setupPrompt(stripe), 'Set up `STRIPE_SECRET_KEY` on this machine. Follow `Stripe dashboard test keys`. For a secret, ask me to paste the value into `.env.local` myself. Do not read it back, print it, or commit it.');
-  const all = checkAllPrompt('atralice/gb', map.requirements!);
-  assert.ok(all.includes('3. node (cli, required, version 22): Use `node --version`. It needs version 22.'));
-  assert.ok(all.includes('No values.'));
-  // With no check command, a check only looks: it never follows the setup steps.
-  const docker = map.requirements!.find(r => r.id === 'docker')!;
-  assert.ok(checkPrompt(docker).includes('No check command is recorded: look for Docker without installing or changing anything.'));
-  assert.ok(!checkPrompt(docker).includes(docker.get));
-  assert.deepEqual(requirementGroups(map).map(g => [g.kind, g.items.map(r => r.id)]), [['env', ['stripe-key', 'sentry']], ['database', ['db']], ['cli', ['node']], ['service', ['docker']]]);
-
-  const bad = await validate(
-    variant(
-      reqs(`  - { id: a, kind: env, name: sk_live_abcdefghijklmnop, description: x, required: yes, get: y }
-  - { id: b, kind: env, name: API_KEY, description: The key starts with sk_live., required: true, environments: [staging], secret: true, get: Ask }
-  - { id: c, kind: cli, name: psql, description: x, required: true, get: brew install postgresql }
-  - { id: d, kind: database, name: x, description: x, required: true, get: x }
-  - { id: e, kind: env, name: TOKEN, description: x, required: true, environments: [local], secret: true, get: "password: hunter2hunter2" }
-`)
-    )
-  );
-  assert.ok(has(bad.errors, 'requirements.yaml [requirements[0].name]: "sk_live_abcdefghijklmnop" is not a variable name'));
-  assert.ok(has(bad.errors, 'looks like a Stripe key'));
-  assert.ok(has(bad.errors, '[requirements[0].required]: expected true (required) or false (optional)'));
-  assert.ok(has(bad.errors, '[requirements[0].secret]: say if the value is a secret'));
-  assert.ok(has(bad.errors, '[requirements[1].environments]: "staging" is not one of: local, preview, production'));
-  assert.ok(has(bad.errors, '[requirements[1].description]: describes the value of a secret'));
-  assert.ok(has(bad.errors, '[requirements[2].install]: missing: the install command'));
-  assert.ok(has(bad.errors, '[requirements[2].check]: missing: the command that checks it'));
-  assert.ok(has(bad.errors, '[requirements[3].engine]: missing: the engine'));
-  assert.ok(has(bad.errors, 'looks like a secret value'));
-});
-
-test('requirements - a requirements value that is not a list is an error', async () => {
-  const result = await validate(variant({ '.map/requirements.yaml': 'requirements: { id: node }\n' }));
-  assert.ok(has(result.errors, 'requirements.yaml: requirements must be a list of items'));
-});
-
 test('validate - long sentences get an STE warning', async () => {
   const long = Array.from({ length: 30 }, (_, i) => `word${i}`).join(' ') + '.';
   const result = await validate(variant({ '.map/surfaces/trainer.yaml': `id: trainer\ntitle: Trainer\nwhat: ${long}\nreach: Sign in.\n` }));
@@ -856,61 +796,10 @@ test('ASK - the hook, map check and the agents block give the same steps: record
   assert.ok(checkText.startsWith('ASK. The stakeholder decides at least one of these areas. Do not stop.'));
 });
 
-test('prompts - templates: names, placeholders and credentials are checked; --write copies the defaults once (D-145-5)', async () => {
-  const errors = async (files: Record<string, string>) => (await validate(variant(files))).errors.filter(e => e.startsWith('prompts/'));
-  assert.deepEqual(await errors({}), [], 'no files: the defaults');
-  assert.deepEqual(await errors({ '.map/prompts/ticket.md': 'Do {{ticket}}.\n{{involved}}\n' }), []);
-  assert.deepEqual(await errors({ '.map/prompts/build.md': 'x' }), ['prompts/build.md [name]: unknown template, expected one of: ticket, tickets, involved, after-review, grooming']);
-  assert.deepEqual(await errors({ '.map/prompts/ticket.md': 'Do {{repo}} {{nope}}.\n' }), [
-    'prompts/ticket.md [{{ticket}}]: missing: AppMap puts data the agent needs here',
-    'prompts/ticket.md [{{involved}}]: missing: AppMap puts data the agent needs here',
-    'prompts/ticket.md [{{nope}}]: unknown placeholder, expected one of: ticket, involved, repo, number, url, context, workflow',
-  ]);
-  assert.ok(has(await errors({ '.map/prompts/involved.md': '{{others}} ghp_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa' }), 'prompts/involved.md [text]: looks like'));
-
-  const root = variant({ '.map/prompts/ticket.md': 'Mine {{ticket}} {{involved}}\n' });
-  assert.deepEqual((await prompts(root, false)).map(p => [p.name, p.own]), [['ticket', true], ['tickets', false], ['involved', false], ['after-review', false], ['grooming', false]]);
-  assert.deepEqual((await prompts(root, true)).filter(p => p.written).map(p => p.name), ['tickets', 'involved', 'after-review', 'grooming']);
-  assert.equal(readFileSync(join(root, '.map/prompts/ticket.md'), 'utf-8'), 'Mine {{ticket}} {{involved}}\n', 'never overwritten');
-  assert.equal(readFileSync(join(root, '.map/prompts/tickets.md'), 'utf-8'), DEFAULT_PROMPTS.tickets);
-  assert.deepEqual(await errors({}), []);
-  assert.ok((await validate(root)).errors.every(e => !e.startsWith('prompts/')), 'the written defaults pass');
-});
-
-test('prompts - a broken template is not used, a failed read is a load error, and values are only own keys', async () => {
-  assert.equal(promptsOf({ prompts: { ticket: 'no placeholders' } }).ticket, DEFAULT_PROMPTS.ticket, 'a template with a problem falls back to the default');
-  assert.equal(promptsOf({ prompts: { ticket: 'Mine {{ticket}} {{involved}}' } }).ticket, 'Mine {{ticket}} {{involved}}');
+test('prompts - fillPrompt fills only own keys; the defaults have no workflow and no grooming (D-183-5, D-183-9)', () => {
   assert.equal(fillPrompt('{{constructor}} {{repo}}', { repo: 'o/r' }), '{{constructor}} o/r');
-  const fs = {
-    readFile: async (p: string) => { if (p.endsWith('ticket.md')) throw new Error('GitHub 502'); return p.endsWith('appmap.yaml') ? 'schema_version: 5\nname: x\n' : null; },
-    exists: async () => true,
-    readDir: async (p: string) => (p.endsWith('prompts') ? ['ticket.md'] : []),
-  };
-  const map = await loadMap(fs, '.map');
-  assert.deepEqual(map.errors, [{ file: 'prompts/ticket.md', error: 'GitHub 502', fatal: false }]);
-  assert.deepEqual(map.prompts, {});
-});
-
-test('workflow - .map/workflow.yaml names a model per step; the prompt lists them (#107)', async () => {
-  const wf = 'steps:\n  - { id: plan, model: claude-opus-5-5 }\n  - { id: build, model: claude-sonnet-5-5 }\n  - { id: review }\n  - { id: after, run: [cleanup, vercel-best-practices], model: claude-haiku-5-5 }\n';
-  const ok = await validate(variant({ '.map/workflow.yaml': wf }));
-  assert.ok(!ok.errors.some(e => e.startsWith('workflow.yaml')), ok.errors.join('\n'));
-  const bad = await validate(variant({ '.map/workflow.yaml': 'steps:\n  - { id: Plan }\n  - { id: build, model: "a b" }\n  - { id: build }\n  - { id: x, run: [1], extra: 2 }\nother: 1\n' }));
-  for (const e of ['workflow.yaml [steps[0].id]: expected a short id', 'workflow.yaml [steps[1].model]: expected a model id', 'workflow.yaml [steps[2].id]: duplicate step "build"', 'workflow.yaml [steps[3].run]: expected a list']) assert.ok(has(bad.errors, e), e);
-  assert.ok(has(bad.warnings, 'workflow.yaml [steps[3].extra]: unknown field') && has(bad.warnings, 'workflow.yaml [other]: unknown field'));
-  assert.ok(has((await validate(variant({ '.map/workflow.yaml': 'steps: []\n' }))).errors, 'workflow.yaml [steps]: missing'));
-
-  const { map } = await load(variant({ '.map/workflow.yaml': wf }));
-  const lines = workflowLines(map.workflow);
-  assert.ok(lines.startsWith('Workflow (.map/workflow.yaml). Do these steps in order. Run a step'));
-  assert.ok(!lines.includes('map step'), 'no usage by step (D-175-3)');
-  assert.ok(lines.includes('- plan: model claude-opus-5-5\n- build: model claude-sonnet-5-5\n- review\n- after: run cleanup, vercel-best-practices, model claude-haiku-5-5'));
-  assert.equal(workflowLines(undefined), '');
-  // A broken file gives no steps, never an error; a Vertex model id is a model id.
-  assert.equal(workflowLines({ steps: { plan: 1 } } as any), '');
-  assert.ok(workflowLines({ steps: [{ id: 'after', run: 'cleanup' as any }] }).endsWith('\n- after'));
-  assert.ok(!(await validate(variant({ '.map/workflow.yaml': 'steps:\n  - { id: plan, model: claude-opus-4-1@20250805 }\n' }))).errors.some(e => e.startsWith('workflow.yaml')));
-
+  assert.deepEqual(Object.keys(DEFAULT_PROMPTS), ['ticket', 'tickets', 'involved', 'after-review']);
+  for (const text of Object.values(DEFAULT_PROMPTS)) assert.ok(!text.includes('{{workflow}}'));
 });
 
 test('agents - the block is appended once, replaced in place, and text around it is kept', async () => {
