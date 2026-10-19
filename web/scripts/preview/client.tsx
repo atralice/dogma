@@ -17,7 +17,6 @@ import type { FeatureView as FeatureViewModel } from '@/lib/glance';
 import type { BranchDecisions } from '@/lib/branch-inbox';
 import type { WaitingStripView } from '@/lib/waiting';
 import type { DashboardView } from '@/lib/dashboard-service';
-import type { ImportedNamesView } from '@/app/r/[owner]/[repo]/control/ImportedNames';
 import FeatureView from '@/app/r/[owner]/[repo]/f/[feature]/FeatureView';
 import { NoAppMap } from '@/app/r/[owner]/[repo]/map/NoAppMap';
 import { setPath } from '../screenshots/stubs/navigation';
@@ -43,8 +42,6 @@ type Data = {
   waiting: WaitingStripView | null;
   /** Needs you and What changed (What changed is null without --sync). */
   dashboard: DashboardView;
-  /** Names from GitHub Actions. Null without --sync: no panel. */
-  names: ImportedNamesView | null;
   tickets: Ticket[] | null | 'failed';
   ticketContexts: Record<number, TicketContext>;
   ticketTemplates: TicketTemplates;
@@ -72,7 +69,7 @@ const body =
   : page === '/decisions' ? <DecisionsView {...props} decisions={data.decisions} actor={data.actor} today={today} inbox={data.inbox ?? undefined} answerOnBranch={answerOnBranch} />
   : page === '/tickets' ? <TicketsView {...props} tickets={data.tickets} contexts={data.ticketContexts} pulls={data.pulls} templates={data.ticketTemplates} workflow={data.ticketWorkflow} />
   // ?as=stakeholder shows the page as the stakeholder sees it: her take back, hand off and Send buttons.
-  : page === '/control' ? <ControlView {...props} control={data.control} names={data.names ?? undefined} send={query.get('as') === 'stakeholder' ? sendControl : undefined} pending={null} />
+  : page === '/control' ? <ControlView {...props} control={data.control} send={query.get('as') === 'stakeholder' ? sendControl : undefined} pending={null} />
   // The home (and the old /map address): what needs you, then the map.
   : (
     <HomeView {...props} waiting={Promise.resolve(data.waiting)} dashboard={Promise.resolve(data.dashboard)} answer={answerOnBranch}>

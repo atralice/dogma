@@ -24,8 +24,6 @@ import { buildBranchInbox, type BranchDecisions } from '@/lib/branch-inbox';
 import { buildWaitingStrip, type OpenPullState, type WaitingStripView } from '@/lib/waiting';
 import { buildNeedsYou, buildWhatChanged, changeTextQuery, parseChangeTexts, type ChangeText } from '@/lib/dashboard';
 import { changesSince } from '@/lib/db/sync';
-import { importedNames } from '@/lib/db/secret-names';
-import { namesDrift } from '@/lib/env-drift';
 import { ghReader } from './gh-reader';
 
 const webDir = resolve(__dirname, '..', '..');
@@ -158,11 +156,6 @@ async function main() {
     } catch {}
     whatChanged = buildWhatChanged(map, changes, texts, `${owner}/${repo}`, since, false);
   }
-  let names = null;
-  if (db) {
-    const imported = await importedNames(db, await repoId(db, `${owner}/${repo}`));
-    names = { importedAt: imported.importedAt, drift: namesDrift(`${owner}/${repo}`, map.requirements ?? [], imported.names) };
-  }
   const dashboard = { needsYou: buildNeedsYou(person?.id, inbox, decisionsView.all, waiting?.items ?? [], map.control.developer), whatChanged };
   const data = JSON.stringify({
     owner,
@@ -177,7 +170,6 @@ async function main() {
     inbox,
     waiting,
     dashboard,
-    names,
     tickets,
     pulls,
     ticketContexts: Object.fromEntries((tickets ?? []).map((t) => [t.number, ticketContext(map, t)])),

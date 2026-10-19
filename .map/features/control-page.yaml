@@ -1,7 +1,7 @@
 id: control-page
 surface: mission-control
 title: Control Page
-what: Shows who decides each part and module, the critical marks, the always-ask list and the setup requirements. The stakeholder can take back a part or a module, hand it off to the developer, mark it critical or not critical, and add always-ask items. Her changes go in a queue. Send to the developer opens a GitHub issue as the AppMap GitHub App, with her name, the time and a prompt for the agent of the developer. The web app never writes to the repository. Each requirement has Check and Set up prompts, and Check all checks every item. Names from GitHub Actions imports the names of the secrets and variables of GitHub Actions, never their values. A name that GitHub Actions has and the map does not is a draft with the mark CI. A prompt adds the drafts to the map, and the owner writes the description and confirms each one. The panel also shows the env names in the map that GitHub Actions does not have.
+what: Shows who decides each part and module, the critical marks and the always-ask list. The stakeholder can take back a part or a module, hand it off to the developer, mark it critical or not critical, and add always-ask items. Her changes go in a queue. Send to the developer opens a GitHub issue as the AppMap GitHub App, with her name, the time and a prompt for the agent of the developer. The web app never writes to the repository.
 reach: Select a repository, then select Control.
 entry:
   - 'web/src/app/r/[owner]/[repo]/control'
@@ -9,10 +9,7 @@ entry:
   - 'web/src/lib/control-requests.ts'
   - 'web/src/lib/control-requests-service.ts'
   - 'web/src/lib/control-actions.ts'
-  - 'web/src/lib/env-drift.ts'
-  - 'web/src/lib/names-actions.ts'
-  - 'web/src/lib/db/secret-names.ts'
 modules: [web-db, web-control, core]
-tests: [web/e2e/setup-requirements.test.ts, web/e2e/control.test.ts]
+tests: [web/e2e/control.test.ts]
 audiences: [developer, stakeholder]
 owners: [antonio]

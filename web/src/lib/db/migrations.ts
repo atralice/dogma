@@ -325,6 +325,14 @@ export const MIGRATIONS: readonly Migration[] = [
       DROP SCHEMA IF EXISTS appmap_usage CASCADE;
     `,
   },
+  {
+    id: '016_drop_secret_names',
+    sql: `
+      -- The setup requirements and the names imported from GitHub Actions left (D-183-1). The imported names go for good.
+      DROP TABLE IF EXISTS appmap.secret_names;
+      DROP TABLE IF EXISTS appmap.name_imports;
+    `,
+  },
 ];
 
 // Any number that is the same in every process: two processes that migrate at once take turns.

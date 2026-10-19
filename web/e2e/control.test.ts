@@ -61,11 +61,12 @@ test('Control: the stakeholder takes a module back, marks a part critical and ad
   await page.getByText('The local preview cannot send changes.').waitFor();
 });
 
-test('Control: an invited person sees who decides and always ask, but no setup or imported names (D-172-1)', async () => {
+test('Control: an invited person sees who decides and always ask (D-172-1)', async () => {
   await open('?as=invited');
   await page.locator('section[aria-label="Modules"]').waitFor();
   const text = await page.locator('main').innerText();
-  assert.doesNotMatch(text, /^(Setup|Names from GitHub Actions)$/m, 'the developer\'s panels are not there');
+  assert.match(text, /^Who decides/m);
+  assert.match(text, /^Always ask/m);
   assert.deepEqual(await page.getByRole('navigation', { name: 'Repo' }).getByRole('link').allInnerTexts(), ['Map', 'Decisions', 'Control']);
 });
 

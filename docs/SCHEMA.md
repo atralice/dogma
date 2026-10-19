@@ -14,7 +14,6 @@ The map is a code index, not documentation and not a work tracker. It lives in `
 - **Modules:** areas of the code, as globs, with dependencies, and the data sources and services they touch.
 - **The app map:** nodes (screens, messages, third-party pages, CLIs and actions) and the arcs between them, with doors, states, data sources and zones (areas of the map). See [design/APP_MAP.md](design/APP_MAP.md).
 - **Control:** what is critical, who decides it, and the always-ask list. Every call records who made it and when.
-- **Setup requirements:** what a working setup needs, by name only.
 - **Decisions:** what a person decided or confirmed, with who, when and scope.
 
 The map stores no work status. A feature is present in the code, or it is deprecated. "In flight" will come from open pull requests (Phase 3).
@@ -31,7 +30,6 @@ The map stores no work status. A feature is present in the code, or it is deprec
   zones/<id>.yaml      # areas of the app map
   decisions/<id>.yaml
   control.yaml         # developer, stakeholder, critical marks, always-ask items
-  requirements.yaml    # what a working setup needs, by name only
 ```
 
 Every file under `surfaces/`, `features/`, `modules/`, `flows/`, `nodes/`, `sources/`, `zones/` and `decisions/` has an `id` equal to its file name (a decision: its `uid`). Missing directories and files read as empty.
@@ -174,7 +172,6 @@ The map derives, and never stores: the kind of an arc (an arc to an error node i
 | `kind` | yes | `data` (a module reads or writes it) or `service` (a module calls it). |
 | `what` | no | |
 | `owner` | no | `ours` or `third-party`. Default: data is ours, a service is a third party's. |
-| `requirement` | no | Its item in `requirements.yaml`. |
 
 ### Zone: `.map/zones/<id>.yaml`
 
@@ -298,29 +295,6 @@ steps:
 
 The ticket prompts list the steps after the context (`{{workflow}}`). AppMap counts no usage by step (D-175-3).
 
-## requirements.yaml
-
-What a working setup needs (spec 5e). Any developer or agent can see the list and get each item working without asking anyone. Names and descriptions only: never values, examples of values, or parts of values.
-
-```yaml
-requirements:
-  - id: stripe-key               # lowercase letters, digits and dashes
-    kind: env                    # env | database | cli | service
-    name: STRIPE_SECRET_KEY      # env: ^[A-Z][A-Z0-9_]*$; else the database, command or service
-    description: Charges cards in checkout.
-    required: true               # false: optional
-    environments: [local, preview]   # env only: local | preview | production
-    secret: true                 # env only
-    get: Stripe dashboard, test keys   # where to get it, or how to set it up
-    check: test -n "$STRIPE_SECRET_KEY"   # optional for env and service; never prints a value
-    owner: agos                  # person id: who to ask
-  - { id: db, kind: database, name: Bloc database, engine: Postgres, version: "16", description: …, required: true, get: Run pnpm db:seed }
-  - { id: node, kind: cli, name: node, version: "22", install: nvm install 22, check: node --version, description: …, required: true, get: … }
-```
-
-- `map validate` checks the fields: `cli` needs `install` and `check`, `database` needs `engine`, `env` needs `environments` and `secret`. It fails on anything that looks like a credential, and on a secret item whose text describes its value ("starts with", "prefix", "looks like").
-- The Control page lists the items grouped by kind, required first. Each has **Check** and **Set up** buttons that copy a prompt for the developer's agent, and **Check all** copies one prompt that reports present, missing or wrong version with no values. The web app cannot see the machine, so it shows no status of its own.
-
 ## Checks
 
 `map validate` reports errors (exit 1) and warnings (exit 0):
@@ -360,4 +334,4 @@ v5 renames the areas of the code from zones to modules (D-40). In v5, `.map/zone
 - `ownership.yaml`: removed. Put person ids in `owners`.
 - `criticality.yaml`: removed. Its marks have no person or date, so they are candidates for the first round of control, not records.
 - Decisions: questions with answers (see Decision). Keep an old decision only when a person and a date can be named.
-- `env/`, `tooling/`, `patterns/`: removed. Draft `requirements.yaml` from their names.
+- `env/`, `tooling/`, `patterns/`: removed.

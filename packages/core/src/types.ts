@@ -214,8 +214,6 @@ export interface Source {
   what?: string;
   /** Default: data is ours, a service is a third party's. */
   owner?: 'ours' | 'third-party';
-  /** The item in requirements.yaml. */
-  requirement?: string;
 }
 export const SOURCE_KINDS = ['data', 'service'] as const;
 
@@ -386,45 +384,6 @@ export interface Control {
   always_ask?: AlwaysAskItem[];
 }
 
-/**
- * Environment requirements (spec 5e): what a working setup needs. Names and descriptions only, never values,
- * examples of values, or partial values. `.map/requirements.yaml`.
- */
-export type RequirementKind = 'env' | 'database' | 'cli' | 'service';
-export const REQUIREMENT_KINDS: readonly RequirementKind[] = ['env', 'database', 'cli', 'service'];
-export type Environment = 'local' | 'preview' | 'production';
-export const ENVIRONMENTS: readonly Environment[] = ['local', 'preview', 'production'];
-
-export interface Requirement {
-  id: string;
-  kind: RequirementKind;
-  /** The variable name (env), the database, the command (cli), or the service. */
-  name: string;
-  description: string;
-  /** False for an optional item. */
-  required: boolean;
-  /** Where to get it, or how to set it up: "Stripe dashboard, test keys", a seed or a migration command. */
-  get: string;
-  /** A command that checks it. It never prints a value. */
-  check?: string;
-  /** Person id of who to ask. */
-  owner?: string;
-  /** env: where it is used. */
-  environments?: Environment[];
-  /** env: the value is a secret. */
-  secret?: boolean;
-  /** database: engine, e.g. Postgres. */
-  engine?: string;
-  /** database: engine version. cli: minimum version. */
-  version?: string;
-  /** cli: the install command. */
-  install?: string;
-}
-
-export interface RequirementList {
-  requirements?: Requirement[];
-}
-
 export interface LoadedFile<T> {
   file: string;
   data: T;
@@ -449,8 +408,6 @@ export interface AppMap {
   /** Areas of the app map (D-40). */
   zones?: LoadedFile<Zone>[];
   control: Control;
-  /** Environment requirements. Empty when there is no requirements.yaml. */
-  requirements?: Requirement[];
   /** The steps of the agent workflow, with a model for each (D-107-1). None when there is no workflow.yaml. */
   workflow?: Workflow;
   /** The repo's own prompt templates, by file name without `.md` (D-145-5). AppMap's defaults fill the rest. */

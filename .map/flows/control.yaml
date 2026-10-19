@@ -6,8 +6,6 @@ steps:
   - node: control
   - node: invite-stakeholder
     optional: true
-  - node: import-names
-    optional: true
   - node: control.your-changes
     optional: true
   - node: send-control-changes
