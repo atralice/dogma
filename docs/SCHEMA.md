@@ -14,7 +14,7 @@ The map is a code index, not documentation and not a work tracker. It lives in `
 - **Modules:** areas of the code, as globs, with dependencies, and the data sources and services they touch.
 - **The app map:** nodes (screens, messages, third-party pages, CLIs and actions) and the arcs between them, with doors, states, data sources and zones (areas of the map). See [design/APP_MAP.md](design/APP_MAP.md).
 - **Control:** what is critical, who decides it, and the always-ask list. Every call records who made it and when.
-- **Tool catalog:** what agents and the developer can connect to, by name only, and how a change produces proof.
+- **Setup requirements:** what a working setup needs, by name only.
 - **Decisions:** what a person decided or confirmed, with who, when and scope.
 
 The map stores no work status. A feature is present in the code, or it is deprecated. "In flight" will come from open pull requests (Phase 3).
@@ -31,7 +31,6 @@ The map stores no work status. A feature is present in the code, or it is deprec
   zones/<id>.yaml      # areas of the app map
   decisions/<id>.yaml
   control.yaml         # developer, stakeholder, critical marks, always-ask items
-  tools.yaml           # tool catalog and proof config
   requirements.yaml    # what a working setup needs, by name only
 ```
 
@@ -262,30 +261,6 @@ always_ask:                   # the stakeholder's own items
 - Three always-ask items are built in and can't be removed or redefined: `contradicts-decision`, `money`, `user-data`.
 - `map check <file>...` applies module marks to files in the module, and feature and surface marks to files under their `entry`. It answers `GO` (exit 0), `ASK` (exit 2) or `REFUSE` (exit 3), and names the modules, features, surfaces and flows of each file. `map hook` gives the same answer to Claude Code: on REFUSE it blocks the edit (`deny`); on ASK it lets the edit go on and tells the agent to record its calls as proposals (`additionalContext`, and a `systemMessage` for the developer).
 
-## tools.yaml
-
-```yaml
-tools:
-  - id: test-db
-    name: Test database
-    kind: database            # database | environment | deploy | review | screenshot | plugin | setup | other
-    reaches: The local Postgres test database
-    mode: read                # read | write | read-write
-    who: agents               # agents | developer
-    how: Load .env.test, then run psql "$DATABASE_URL".
-    env: [DATABASE_URL]       # names only: ^[A-Z][A-Z0-9_]*$, what must be set in the agent's shell
-    requires: [psql]          # commands needed on the PATH
-    status: missing           # missing | granted
-    granted_by: antonio       # optional
-    granted_at: 2026-10-05    # optional
-proof:
-  tests: pnpm test            # a command, or a list of commands
-  preview: railway-preview    # tool id
-  screenshots: playwright     # tool id
-```
-
-`plugin` is an MCP server or agent plugin; `setup` is a script that prepares a fresh clone or worktree. Agents use only tools with `status: granted` and `who: agents`. `map doctor` reports which tools are ready on a machine: granted, commands on the PATH, env vars set (presence only, never values). The pack states missing proof plainly ("Railway preview is missing (not granted yet)").
-
 ## Prompt templates: `.map/prompts/<name>.md`
 
 The prompts that AppMap gives to an agent (D-145-5, D-149-1 to D-149-3). Each file is Markdown with `{{placeholders}}` that AppMap fills with data; there is no other syntax. A repo with no file for a template uses AppMap's default, so it gets each later change to it. `map prompts` lists which templates the repo owns; `map prompts --write` copies the missing defaults into the repo, and never overwrites a file. AppMap reads the files at the branch it shows. Nothing is stored in the database.
@@ -339,7 +314,6 @@ requirements:
     get: Stripe dashboard, test keys   # where to get it, or how to set it up
     check: test -n "$STRIPE_SECRET_KEY"   # optional for env and service; never prints a value
     owner: agos                  # person id: who to ask
-    tool: stripe                 # optional: the tool id in tools.yaml
   - { id: db, kind: database, name: Bloc database, engine: Postgres, version: "16", description: …, required: true, get: Run pnpm db:seed }
   - { id: node, kind: cli, name: node, version: "22", install: nvm install 22, check: node --version, description: …, required: true, get: … }
 ```
@@ -351,14 +325,14 @@ requirements:
 
 `map validate` reports errors (exit 1) and warnings (exit 0):
 
-- **Errors:** missing required fields, wrong enum values, unknown references (surface, module, flow step, person, scope, subject, tool), duplicate ids, an id that does not match its file name, malformed YAML, drift (an `entry` that does not exist, or a module glob that matches no file), a feature that is in no flow and is not internal (when the map has flows), a prompt template with an unknown name or placeholder or without a required placeholder, invalid control records, and **any value in any map file that looks like a credential** (known token prefixes, private keys, JWTs, URLs with passwords, `password: …` assignments, long random-looking strings).
+- **Errors:** missing required fields, wrong enum values, unknown references (surface, module, flow step, person, scope, subject), duplicate ids, an id that does not match its file name, malformed YAML, drift (an `entry` that does not exist, or a module glob that matches no file), a feature that is in no flow and is not internal (when the map has flows), a prompt template with an unknown name or placeholder or without a required placeholder, invalid control records, and **any value in any map file that looks like a credential** (known token prefixes, private keys, JWTs, URLs with passwords, `password: …` assignments, long random-looking strings).
 - **Warnings:** unknown fields (with a hint for v3 fields such as `status` and `kind`), a surface with no `reach`, a description longer than 160 characters, no control recorded yet, a critical area with no owner, a critical area with no e2e tests, and STE sentence length (more than 25 words).
 
 Pointer and drift checks need the repo's file list. The CLI reads it with `git ls-files`, or walks the disk outside git. The web app has no file list and skips these checks.
 
 ## Proof bundle
 
-Every finished change carries a proof bundle in its pull request description, between `<!-- appmap:proof v1 -->` and `<!-- /appmap:proof -->`. `map proof <part>...` prints a template: summary, parts, modules, control, tests, preview, screenshots, the e2e step screenshots of the parts' test files (when they have e2e tests, #49), what is not in the ticket, what was not verified, and the commit. Screenshots are attached with `gh pr create --attach` or `gh pr comment --attach`. The developer approves with a GitHub review that names the commit, which records who approved which proof.
+Every finished change carries a proof bundle in its pull request description, between `<!-- appmap:proof v1 -->` and `<!-- /appmap:proof -->`. `map proof <part>...` prints a template: summary, parts, modules, control, tests, preview, screenshots, the e2e step screenshots of the parts' test files (when they have e2e tests, #49), what is not in the ticket, what was not verified, and the commit. The template names no test command: the agent finds the tests in the repo and writes which ran (D-181-4). Screenshots are attached with `gh pr create --attach` or `gh pr comment --attach`. The developer approves with a GitHub review that names the commit, which records who approved which proof.
 
 The template has two more blocks, also in the pull request description and never in the repo (spec 4d):
 - **Plain summary**, between `<!-- appmap:summary v1 -->` and `<!-- /appmap:summary -->`: what changed, for a person who does not read code, in English for now. The web app reads it from GitHub when it shows a page and stores nothing.
@@ -386,4 +360,4 @@ v5 renames the areas of the code from zones to modules (D-40). In v5, `.map/zone
 - `ownership.yaml`: removed. Put person ids in `owners`.
 - `criticality.yaml`: removed. Its marks have no person or date, so they are candidates for the first round of control, not records.
 - Decisions: questions with answers (see Decision). Keep an old decision only when a person and a date can be named.
-- `env/`, `tooling/`, `patterns/`: removed. Draft `tools.yaml` from them.
+- `env/`, `tooling/`, `patterns/`: removed. Draft `requirements.yaml` from their names.

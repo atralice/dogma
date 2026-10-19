@@ -15,7 +15,7 @@ Paste this into Claude Code (or another agent) in the repo. It needs `gh` with a
 Set up AppMap in this repo. Read the onboarding skill with `gh api repos/atralice/appmap/contents/skills/appmap-onboard/SKILL.md -H 'Accept: application/vnd.github.raw'` and follow it.
 ```
 
-The skill ([`skills/appmap-onboard/SKILL.md`](./skills/appmap-onboard/SKILL.md)) drafts the map, validates it, lists what it checked and what it guessed, records the first round of control, drafts the tool catalog, and adds the AppMap block to `AGENTS.md` or `CLAUDE.md`. It never commits or pushes.
+The skill ([`skills/appmap-onboard/SKILL.md`](./skills/appmap-onboard/SKILL.md)) drafts the map, validates it, lists what it checked and what it guessed, records the first round of control, and adds the AppMap block to `AGENTS.md` or `CLAUDE.md`. It never commits or pushes.
 
 ## Running locally
 
