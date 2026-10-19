@@ -21,7 +21,7 @@ export function BranchInbox({ owner, repo, inbox, personId, answer }: { owner: s
       <PanelHeader title="Open on branches" meta={inbox ? count : undefined} />
       <PanelBody>
         {inbox === null ? (
-          <Text variant="small" tone="muted">AppMap could not read the open pull requests. Open a branch to see its decisions.</Text>
+          <Text variant="small" tone="muted">AppMap could not read the open pull requests. Open a pull request to see its decisions.</Text>
         ) : inbox.length === 0 ? (
           <Text variant="small" tone="muted">No open pull request adds a decision that waits for an answer.</Text>
         ) : (
@@ -31,11 +31,7 @@ export function BranchInbox({ owner, repo, inbox, personId, answer }: { owner: s
                 <div style={{ display: 'flex', gap: '8px', alignItems: 'baseline', flexWrap: 'wrap' }}>
                   <GitHubLink href={g.url} style={link}><Text variant="data">#{g.pr}</Text></GitHubLink>
                   {g.title && <Text style={{ fontWeight: 600 }}>{g.title}</Text>}
-                  {!invited && (
-                    <a href={`/r/${owner}/${repo}/decisions?branch=${encodeURIComponent(g.branch)}`} style={{ ...link, textDecoration: 'none' }} title="Open the map of this branch">
-                      <Tag>{g.branch}</Tag>
-                    </a>
-                  )}
+                  {!invited && <Tag>{g.branch}</Tag>}
                 </div>
                 {g.decisions.map((d) => {
                   const mine = !!personId && d.assignee?.id === personId;

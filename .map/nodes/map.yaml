@@ -15,7 +15,6 @@ arcs:
   - { name: "review #<n>", to: github-pull-request, control: link }
   - { name: "#<n>", to: github-pull-request, control: link }
   - { name: Open in Claude Code, to: dashboard-prompt, control: cta }
-  - { name: "<branch>", to: pick-branch, control: plain }
   - { name: All repositories, to: repositories, control: faint-link, menu: true }
   - { name: Decisions, to: decisions, control: plain, menu: true }
   - { name: Tickets, to: tickets, control: plain, menu: true }

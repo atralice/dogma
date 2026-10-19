@@ -13,7 +13,6 @@ import { DecisionPageView, findDecision } from '@/app/r/[owner]/[repo]/decisions
 import ControlView from '@/app/r/[owner]/[repo]/control/ControlView';
 import TicketsView from '@/app/r/[owner]/[repo]/tickets/TicketsView';
 import type { Ticket, TicketContext, TicketPull, TicketTemplates } from '@/lib/ticket-prompt';
-import type { BranchView } from '@/lib/branch-view';
 import type { FeatureView as FeatureViewModel } from '@/lib/glance';
 import type { FeatureChanges } from '@/lib/db/feature-changes';
 import type { BranchDecisions } from '@/lib/branch-inbox';
@@ -32,8 +31,6 @@ type Data = {
   owner: string;
   repo: string;
   config: AppMapConfig;
-  /** Set when the preview was made with --branch. */
-  branch?: BranchView;
   actor: EditActor | null;
   /** The app map, when the repo has .map/nodes/. */
   appMap: AppMapViewModel | null;
@@ -101,7 +98,7 @@ createRoot(document.getElementById('root')!).render(
     <RepoLinks production={null} invited={query.get('as') === 'invited'}>
       {/* As in the app, the home is one screen: the header, then the home fills the rest. */}
       <div style={body.type === HomeView ? { display: 'flex', flexDirection: 'column', height: '100vh' } : undefined}>
-        <RepoHeader owner={data.owner} repo={data.repo} config={data.config} branch={data.branch} />
+        <RepoHeader owner={data.owner} repo={data.repo} config={data.config} />
         {body}
       </div>
     </RepoLinks>

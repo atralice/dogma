@@ -60,8 +60,7 @@ function NeedsYou({ owner, repo, view, answer, plain }: { owner: string; repo: s
                 <Text variant="label" as="p" style={{ marginBottom: '6px' }}>Decide on a change in progress{g.title ? ` · ${g.title}` : ''}</Text>
               ) : (
                 <Text variant="label" as="p" style={{ marginBottom: '6px' }}>
-                  Decide on <a href={g.url} target="_blank" rel="noreferrer" style={link}>#{g.pr}</a>{g.title ? ` · ${g.title}` : ''} ·{' '}
-                  <a href={`/r/${owner}/${repo}/decisions?branch=${encodeURIComponent(g.branch)}`} style={link}>{g.branch}</a>
+                  Decide on <a href={g.url} target="_blank" rel="noreferrer" style={link}>#{g.pr}</a>{g.title ? ` · ${g.title}` : ''} · {g.branch}
                 </Text>
               )}
               {g.decisions.map((d) => (

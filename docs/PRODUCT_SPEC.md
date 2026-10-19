@@ -58,7 +58,7 @@ Measured against section 1. Each line names its parts in the map, so the prune d
 - **Decisions page** and one page per decision. Answer in the app. The answer is posted on the PR and the agent writes it into the file. Parts: decisions-page.
 - **Control page.** People, who decides each part and module, always ask, sources, setup, proof. The stakeholder takes back or hands off an area, marks it critical and adds always-ask items; Send to the developer opens a GitHub issue (D-95-1). Every change becomes a prompt or a GitHub issue, never a write to git. Parts: control-page, edit-as-prompt.
 - **Tickets**, read from the tracker with its own labels. Pick one or several tickets (one prompt, one branch and one pull request, D-145-1), groom, mark important, edit the prompt, hand off. No batch names or lanes. Parts: ticket-prompt.
-- **Branch view**, so a PR preview and the decisions on a branch open in the window. Parts: branch-view.
+- **PR previews and branch decisions.** A pull request preview shows the map of its branch, and a decision page opens a proposal from its branch (`?branch=`, D-145-2). There is no branch picker (D-179-1). Parts: decisions-page.
 - **Theme toggle**, internal. Parts: theme-toggle.
 - **Database, webhook sync and rebuild**, internal. The database holds IDs, counts and times only, and can be rebuilt from git and GitHub (4d). Parts: database.
 
@@ -90,6 +90,10 @@ As of 2026-10-18 (#177):
 - The technical layer of the app map, the files and modules in its details and inside an opened action, and the Entry row and Modules panel of the feature page (D-177-1). Non-goal 3: no code views for people.
 - Feature actions: Ask about this, Suggest a change and Hand to an agent (D-177-2). A change that goes against a decision is caught in the pull request (D-177-3).
 - `map pack` (D-177-4). Agents work from the files, the AGENTS.md block and `map check` (D-53).
+
+As of 2026-10-19 (#179):
+
+- The branch view: the branch picker in the top bar, the branch bar and the window on another branch (D-179-1). Needs you lists the decisions on open branches, and each pull request has its preview.
 
 ## 3. Non-goals
 

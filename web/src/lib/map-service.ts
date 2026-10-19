@@ -1,14 +1,12 @@
 import 'server-only';
 import { loadMap, validate, type AppMap } from '@appmap/core';
-import { cookies } from 'next/headers';
 import { github, json, repoPath } from './github';
 import { GitHubFS } from './github-fs';
-import { BRANCH_COOKIE, resolveBranch } from './branch-view';
-import { branchSha } from './branches';
+import { resolveBranch } from './branch-name';
 import { MINUTE, ttlCache } from './ttl-cache';
 
 // Keyed by commit sha, so entries never go stale; the TTL and size cap only bound memory.
-// It holds the promise, so two loads of one sha in the same moment (a branch view and its base) share one read.
+// It holds the promise, so two loads of one sha in the same moment share one read.
 const maps = ttlCache<{ map: AppMap; warnings: string[] }>(100);
 // A repo's default branch rarely changes. Keyed by token too: in OAuth mode the repo call is the access check.
 const defaultBranches = ttlCache<string>(1000);
@@ -35,9 +33,10 @@ function flattenValidationResult(result: { errors: string[]; warnings: string[] 
  */
 const preferredBranch = () => process.env.APPMAP_MAP_BRANCH || process.env.RAILWAY_GIT_BRANCH || undefined;
 
-/** The branch the user picked for this repo (the cookie's path scopes it to the repo). */
-async function pickedBranch(): Promise<string | undefined> {
-  return (await cookies()).get(BRANCH_COOKIE)?.value || undefined;
+/** The head sha of `branch`, or null when the repo has no such branch (or it cannot be read). */
+export async function branchSha(owner: string, repo: string, branch: string, token: string): Promise<string | null> {
+  const res = await github(`${repoPath(owner, repo)}/git/ref/heads/${branch.split('/').map(encodeURIComponent).join('/')}`, token);
+  return res.ok ? ((await res.json())?.object?.sha ?? null) : null;
 }
 
 /** The map at one ref. Without a sha there's no stable snapshot: read the branch and don't cache. */
@@ -53,7 +52,7 @@ export function defaultBranchOf(owner: string, repo: string, token: string): Pro
 }
 
 /**
- * The map of the branch the user picked, else the deploy's preferred branch, else the default branch.
+ * The map of the deploy's preferred branch (a pull request preview), else the default branch.
  * `lookup` gives a branch's head sha; pass a shared one so a sha is asked for once per request.
  */
 export async function loadMapFromGitHub(
@@ -65,7 +64,7 @@ export async function loadMapFromGitHub(
 ): Promise<LoadedMap> {
   defaultBranch ??= await defaultBranchOf(owner, repo, token);
   // A branch this repo does not have (deleted after merge, or another repo's preview branch) falls back.
-  const { branch, sha } = await resolveBranch([await pickedBranch(), preferredBranch()], defaultBranch, lookup);
+  const { branch, sha } = await resolveBranch([preferredBranch()], defaultBranch, lookup);
   const { map, warnings } = await loadMapAt(owner, repo, token, branch, sha);
   return { map, warnings, sha: sha ?? branch, repo: `${owner}/${repo}`, branch, defaultBranch };
 }

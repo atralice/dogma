@@ -13,11 +13,11 @@ import { answerOnBranch } from '@/lib/answer-actions';
 export default async function DecisionsPage({ params }: { params: Promise<{ owner: string; repo: string }> }) {
   const { owner, repo } = await params;
   // The map and the signed-in user don't depend on each other: load them together.
-  const [{ map, branchView, token: repoToken }, { session, token }] = await Promise.all([loadRepoView(owner, repo), requireUser()]);
+  const [{ map, token: repoToken }, { session, token }] = await Promise.all([loadRepoView(owner, repo), requireUser()]);
 
   const status = mapStatus(map);
   if (status.kind !== 'ok') {
-    return <MapStatusScreen owner={owner} repo={repo} status={status} config={map.config} branch={branchView} />;
+    return <MapStatusScreen owner={owner} repo={repo} status={status} config={map.config} />;
   }
 
   const person = signedInPerson(map, token);
@@ -32,7 +32,7 @@ export default async function DecisionsPage({ params }: { params: Promise<{ owne
 
   return (
     <div>
-      <RepoHeader owner={owner} repo={repo} config={map.config} branch={branchView} />
+      <RepoHeader owner={owner} repo={repo} config={map.config} />
       <DecisionsView owner={owner} repo={repo} decisions={decisions} actor={actor} today={new Date().toISOString().slice(0, 10)} inbox={inbox} answerOnBranch={answerOnBranch} />
     </div>
   );
