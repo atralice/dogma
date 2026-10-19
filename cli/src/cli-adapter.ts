@@ -22,12 +22,10 @@ import {
   compareDecisionIds,
   personName,
   toolReadiness,
-  DEFAULT_PROMPTS,
-  STEP_ID
+  DEFAULT_PROMPTS
 } from '@appmap/core';
 import type { AppMap, CheckResult, Decision, MapIndex, Pack, ToolReadiness, ValidationResult } from '@appmap/core';
 import { NodeFSAdapter } from './fs-adapter.js';
-import { STEPS_FILE } from './usage.js';
 
 const NOT_FOUND = '.map/ directory not found (searched up from current directory)';
 
@@ -99,22 +97,6 @@ export async function check(cwd: string, files: string[]): Promise<{ map: AppMap
   return { map, result: checkFiles(map, rel) };
 }
 
-/** A `map hook` command: `node .../map.mjs hook`, `npx -y github:atralice/appmap hook`, or `map hook`. */
-const MAP_HOOK = /(map\.mjs"?|github:atralice\/appmap|(^|\s)map)\s+hook(\s|$)/;
-
-/** True when the repo's Claude Code settings (shared or local) already run `map hook` before an edit. */
-export function repoHasHook(root: string): boolean {
-  return ['settings.json', 'settings.local.json'].some(name => {
-    try {
-      const settings = JSON.parse(readFileSync(join(root, '.claude', name), 'utf-8'));
-      const groups: Array<{ hooks?: Array<{ command?: string }> }> = settings?.hooks?.PreToolUse ?? [];
-      return groups.some(g => (g.hooks ?? []).some(h => typeof h.command === 'string' && MAP_HOOK.test(h.command)));
-    } catch {
-      return false;
-    }
-  });
-}
-
 /** The part of a Claude Code PreToolUse hook payload that `hookDecision` reads. */
 export interface HookInput {
   tool_input?: { file_path?: string; notebook_path?: string };
@@ -136,16 +118,13 @@ export interface HookOutput {
  * edit goes on, and the agent is told to record its calls as proposals. Null lets the normal permission flow decide. Files outside a mapped repo return null.
  * A map that fails to load never blocks an edit: the hook allows it and warns the developer and the agent (D-15).
  */
-export async function hookDecision(input: HookInput, options: { fromPlugin?: boolean } = {}): Promise<HookOutput | null> {
+export async function hookDecision(input: HookInput): Promise<HookOutput | null> {
   const target = input.tool_input?.file_path ?? input.tool_input?.notebook_path;
   if (!target) return null;
   const file = resolve(input.cwd ?? process.cwd(), target);
   const mapDir = findMapDir(dirname(file));
   if (!mapDir) return null;
   const root = dirname(mapDir);
-  // The repo's own hook (committed in .claude/settings.json) wins: the plugin's copy then does nothing, so each edit
-  // is checked once, by the CLI version that the repo pins.
-  if (options.fromPlugin && repoHasHook(root)) return null;
   const rel = relative(root, file).split(sep).join('/');
   if (rel.startsWith('../')) return null;
   const map = await loadMap(new NodeFSAdapter(), mapDir);
@@ -219,24 +198,6 @@ export async function prompts(cwd: string, write: boolean): Promise<Array<{ name
     writeFileSync(join(dir, `${name}.md`), text);
     return { name, own: true, written: true };
   });
-}
-
-/**
- * `map step <id>` (#107, D-107-2): marks the start of a workflow step for the usage of this checkout. It appends
- * `<id>\t<time>` to a file in the git directory, which `map usage` reads. Returns the step and its model.
- */
-export async function startStep(cwd: string, id: string, now: Date = new Date()): Promise<{ id: string; model?: string }> {
-  const { map, root } = await load(cwd);
-  if (!STEP_ID.test(id)) throw new Error(`"${id}" is not a step id: use a short id in lower case, such as plan.`);
-  const steps = Array.isArray(map.workflow?.steps) ? map.workflow.steps : [];
-  const step = steps.find(s => s.id === id);
-  if (steps.length && !step) throw new Error(`.map/workflow.yaml has no step "${id}". Its steps: ${steps.map(s => s.id).join(', ')}.`);
-  const dir = execFileSync('git', ['rev-parse', '--absolute-git-dir'], { cwd: root, encoding: 'utf-8' }).trim();
-  // The file keeps the last 200 marks: usage reads only the marks of the session that runs.
-  const file = join(dir, STEPS_FILE);
-  const kept = existsSync(file) ? readFileSync(file, 'utf-8').split('\n').filter(Boolean).slice(-199) : [];
-  writeFileSync(file, [...kept, `${id}\t${now.toISOString()}`, ''].join('\n'));
-  return { id, ...(step?.model && { model: step.model }) };
 }
 
 /** Current decisions, or the chain of one decision. */

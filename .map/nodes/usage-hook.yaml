@@ -1,9 +1,0 @@
-id: usage-hook
-kind: action
-surface: agent
-title: Usage hook
-feature: claude-plugin
-modules: [cli-usage]
-door: { address: map usage }
-arcs:
-  - { name: sends a usage event, to: usage-receiver, kind: side-effect }

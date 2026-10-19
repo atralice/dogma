@@ -43,12 +43,12 @@ test('app map view - the start is in the first column, and each place sits by it
   assert.equal(x('sign-in'), first, 'the start is in the first column');
   assert.ok(x('repositories') > x('sign-in'), 'a main door that the start leads to sits after it');
   assert.ok(x('map') > x('sign-in'), 'a place sits by how it connects to the doors: the session check leads from Sign in to the Map');
-  // Measure is reached by menu arcs only: it sits one column after the nearest place whose menu leads to it.
+  // Tickets is reached by menu arcs only: it sits one column after the nearest place whose menu leads to it.
   const cols = [...new Set(view.nodes.filter((n) => n.box?.shape === 'card').map((n) => n.box!.x))].sort((p, q) => p - q);
   const col = (id: string) => cols.indexOf(x(id));
-  const into = view.arcs.filter((a) => a.to === 'measure' && a.from && view.nodes.find((n) => n.id === a.from)?.box?.shape === 'card');
-  assert.ok(into.length > 0 && into.every((a) => a.menu), 'only menu arcs lead to Measure');
-  assert.equal(col('measure'), Math.min(...into.map((a) => col(a.from!))) + 1, 'a place that only a menu reaches sits one column after the nearest place with that menu');
+  const into = view.arcs.filter((a) => a.to === 'tickets' && a.from && view.nodes.find((n) => n.id === a.from)?.box?.shape === 'card');
+  assert.ok(into.length > 0 && into.every((a) => a.menu), 'only menu arcs lead to Tickets');
+  assert.equal(col('tickets'), Math.min(...into.map((a) => col(a.from!))) + 1, 'a place that only a menu reaches sits one column after the nearest place with that menu');
   // An action that only a door goes through is the dot of that door, not a place.
   assert.equal(view.nodes.find((n) => n.id === 'open-repo')!.box, undefined);
   assert.equal(view.nodes.find((n) => n.id === 'answer-on-branch')!.box?.shape, 'dot');

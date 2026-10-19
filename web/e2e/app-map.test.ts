@@ -124,12 +124,12 @@ test('Map: the error layer hides the places that show a failure', async () => {
 
 test('Map: one role at a time; an arc to a place the role does not have is locked', async () => {
   await open('?node=map');
-  // Map leads to Measure by its menu: a menu line, locked as an arc is.
-  const measure = page.locator('[data-menu-link="map measure"]');
-  assert.equal(await measure.getAttribute('data-locked'), null, 'developers have the Measure page');
+  // Map leads to Tickets by its menu: a menu line, locked as an arc is.
+  const tickets = page.locator('[data-menu-link="map tickets"]');
+  assert.equal(await tickets.getAttribute('data-locked'), null, 'developers have the Tickets page');
   await page.getByRole('button', { name: /^Layers/ }).click();
   await page.getByRole('radio', { name: 'Coding agents' }).click();
-  assert.equal(await measure.getAttribute('data-locked'), 'true', 'agents do not: the line is locked');
+  assert.equal(await tickets.getAttribute('data-locked'), 'true', 'agents do not: the line is locked');
   await page.keyboard.press('Escape');
   await shot('app-map-4-role');
 });
@@ -198,10 +198,10 @@ test('Map: the technical layer shows the modules of what is lit; details, search
   await page.keyboard.press('Escape');
 
   await page.keyboard.press('/');
-  await page.getByPlaceholder('Find a place, a flow or a door…').fill('measure');
+  await page.getByPlaceholder('Find a place, a flow or a door…').fill('control');
   await page.keyboard.press('Enter');
-  await page.waitForURL(/node=measure/);
-  assert.equal(await page.getByRole('button', { name: /^Screen Measure/ }).getAttribute('aria-pressed'), 'true');
+  await page.waitForURL(/node=control/);
+  assert.equal(await page.getByRole('button', { name: /^Screen Control/ }).getAttribute('aria-pressed'), 'true');
 
   // A selection moves nothing: the places keep their place, and a place on the screen does not move the map.
   await open('?node=map');

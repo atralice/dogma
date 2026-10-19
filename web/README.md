@@ -189,7 +189,7 @@ Postgres, one per deployment (spec 4d). It holds **IDs, counts and times only**:
 | Reviews of closed pull requests: who, when, the state | `reviews` | back |
 | People who signed in | `users` | reset: people sign in again |
 | Last visit of each page | `visits` | reset |
-| Event log: webhook deliveries, usage from the plugin, ticket picks (with the run size and `important`), step-ins | `events` | reset |
+| Event log: webhook deliveries | `events` | reset |
 | Audit log | `audit_log` | reset |
 
 Open pull requests are not stored: the decisions inbox, "in flight" and Waiting on you read them from GitHub when a page shows them (`src/lib/open-pulls.ts`, cached by head commit). The GitHub App's webhook sends only finished work, a pull request that closes and a push to the default branch (`/api/github/webhook`, events Pull request and Push).
