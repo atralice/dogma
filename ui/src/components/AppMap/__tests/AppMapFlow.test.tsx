@@ -4,7 +4,7 @@ import { layoutAppMap } from '../layout.js';
 import { CARD_W, COL, DEFAULT_MAP_LAYERS, PAD, checkWays, doorChecks, drawnArcs, flowLayout, flowStepAt, lanternLight, lastFlowStep, openAction, openStack, walkLayout, walkWays, type AppMapGraphArc, type AppMapGraphNode } from '../model.js';
 
 const node = (id: string, extra: Partial<AppMapGraphNode> = {}): AppMapGraphNode => ({
-  id, kind: 'screen', title: id, states: [], roles: [], error: false, main: false, entry: [], modules: [], surface: 'web', ...extra,
+  id, kind: 'screen', title: id, states: [], roles: [], error: false, main: false, surface: 'web', ...extra,
 });
 const arc = (from: string, to: string): AppMapGraphArc => ({ id: `${from}>0`, from, to, name: 'Go', control: 'cta', weight: 10, kind: 'move', error: false, lock: [], inputs: [], menu: false });
 
@@ -25,10 +25,7 @@ describe('AppMap in a flow', () => {
       zones: [],
       flows: [{ id: 'f', title: 'F', steps: ['home', 'signup.sent'], segments: [{ from: 'home', to: 'signup.sent', arcs: ['home>0'] }] }],
       roles: [],
-      modules: [],
-      sources: [],
       details: {},
-      tech: {},
     });
     const { container } = render(<AppMap view={view} initialView="flow:f" height={400} />);
     const d = container.querySelector('[data-arc="home>0"] path')!.getAttribute('d')!;
@@ -47,10 +44,7 @@ describe('AppMap in a flow', () => {
       zones: [],
       flows: [{ id: 'f', title: 'F', steps: ['a', 'b', 'c', 'b'], segments: [{ from: 'a', to: 'b', arcs: ['a>0', 'go>0'] }, { from: 'b', to: 'c', arcs: ['b>0'] }, { from: 'c', to: 'b', arcs: ['c>1'] }] }],
       roles: [],
-      modules: [],
-      sources: [],
       details: {},
-      tech: {},
     });
     const line = flowLayout(view, 'f')!;
     // b shows one time, at its first step; the line is as wide as its places, with the same margin on each side.
@@ -71,10 +65,7 @@ describe('AppMap in a flow', () => {
       zones: [],
       flows: [],
       roles: [],
-      modules: [],
-      sources: [],
       details: {},
-      tech: {},
     });
     const box = view.nodes.find(n => n.id === 's')!.box!;
     const { boxes } = openStack(view, 's', box);
@@ -83,9 +74,9 @@ describe('AppMap in a flow', () => {
     expect(boxes['s.two'].y).toBeGreaterThan(boxes['s.one'].y);
   });
 
-  it('opens an action as a box in the place of its dot, that says when nothing is mapped inside', () => {
+  it('opens an action as a box in the place of its dot, that says what the action does and shows no code', () => {
     const view = layoutAppMap({
-      nodes: [node('a', { main: true }), node('go', { kind: 'action', surface: undefined }), node('b')],
+      nodes: [node('a', { main: true }), node('go', { kind: 'action', surface: undefined, what: 'Checks the password.' }), node('b')],
       arcs: [arc('a', 'go'), { ...arc('go', 'b'), name: undefined, control: undefined, weight: null }],
       mainDoors: ['a'],
       surfaceDoors: { web: 'a' },
@@ -94,17 +85,16 @@ describe('AppMap in a flow', () => {
       zones: [],
       flows: [],
       roles: [],
-      modules: [],
-      sources: [],
       details: {},
-      tech: {},
     });
     const dot = view.nodes.find(n => n.id === 'go')!.box!;
     const g = openAction(view, 'go', dot);
     expect(g.box.shape).toBe('card');
     expect(g.box.x).toBeLessThanOrEqual(dot.x);
     expect(g.box.y + g.box.h / 2).toBe(dot.y);
-    expect(g.frame.note).toMatch(/Nothing is mapped/);
+    expect(g.frame.label).toBe('Action · go');
+    expect(g.frame.note).toBe('Checks the password.');
+    expect(Object.keys(g)).toEqual(['box', 'frame']);
   });
 
   it('lights the arcs in and out of a place; a stack card adds the arcs of the state it stands for to its own', () => {
@@ -118,10 +108,7 @@ describe('AppMap in a flow', () => {
       zones: [],
       flows: [],
       roles: [],
-      modules: [],
-      sources: [],
       details: {},
-      tech: {},
     });
     const arcs = drawnArcs(view, DEFAULT_MAP_LAYERS);
     expect(arcs.map(a => a.id).sort()).toEqual(['a>0', 's>0']);
@@ -184,10 +171,7 @@ describe('a flow that comes back to a place', () => {
       },
     ],
     roles: [],
-    modules: [],
-    sources: [],
     details: {},
-    tech: {},
   });
   const flow = view.flows[0];
 

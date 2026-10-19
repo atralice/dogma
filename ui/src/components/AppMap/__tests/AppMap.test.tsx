@@ -4,7 +4,7 @@ import { AppMapNode, cardHeight } from '../AppMapNode.js';
 import { DoorIcon, doorLabel } from '../DoorIcon.js';
 import { ArcLabel, arcPath, arcWidth, MapArcs, pointAlong } from '../MapArcs.js';
 import { LayersControl, ViewSelector, ZoomSteps } from '../MapControls.js';
-import { ActionDot, MapFrame, TechBox } from '../MapPieces.js';
+import { ActionDot, MapFrame } from '../MapPieces.js';
 
 describe('DoorIcon', () => {
   it('says the state of the door in words and in data attributes', () => {
@@ -102,14 +102,8 @@ describe('pieces', () => {
     expect(onOpen).toHaveBeenCalledTimes(2);
   });
 
-  it('tags a technical box and a frame', () => {
-    render(
-      <>
-        <TechBox tag="third-party" title="Stripe" x={0} y={0} label="Service Stripe" />
-        <MapFrame variant="zone" label="Tickets" x={0} y={0} width={10} height={10} />
-      </>
-    );
-    expect(screen.getByRole('button', { name: 'Service Stripe' })).toHaveTextContent('third party');
+  it('tags a frame', () => {
+    render(<MapFrame variant="zone" label="Tickets" x={0} y={0} width={10} height={10} />);
     expect(screen.getByText('Tickets').closest('[data-frame]')).toHaveAttribute('data-frame', 'zone');
   });
 });

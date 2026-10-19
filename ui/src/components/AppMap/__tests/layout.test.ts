@@ -2,7 +2,7 @@ import { layoutAppMap, type AppMapInput } from '../layout.js';
 import type { AppMapGraphArc, AppMapGraphNode } from '../model.js';
 
 const node = (id: string, extra: Partial<AppMapGraphNode> = {}): AppMapGraphNode => ({
-  id, kind: 'screen', title: id, states: [], roles: [], error: false, main: false, entry: [], modules: [], surface: 'web', ...extra,
+  id, kind: 'screen', title: id, states: [], roles: [], error: false, main: false, surface: 'web', ...extra,
 });
 let n = 0;
 const arc = (from: string, to: string, extra: Partial<AppMapGraphArc> = {}): AppMapGraphArc => ({
@@ -10,7 +10,7 @@ const arc = (from: string, to: string, extra: Partial<AppMapGraphArc> = {}): App
 });
 const map = (nodes: AppMapGraphNode[], arcs: AppMapGraphArc[]): AppMapInput => ({
   nodes, arcs, mainDoors: [nodes[0].id], surfaceDoors: { web: nodes[0].id }, start: nodes[0].id,
-  surfaces: [{ id: 'web', title: 'Web' }], zones: [], flows: [], roles: [], modules: [], sources: [], details: {}, tech: {},
+  surfaces: [{ id: 'web', title: 'Web' }], zones: [], flows: [], roles: [], details: {},
 });
 const x = (view: ReturnType<typeof layoutAppMap>, id: string) => view.nodes.find((p) => p.id === id)!.box!.x;
 
