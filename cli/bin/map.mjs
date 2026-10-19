@@ -1828,10 +1828,6 @@ var SOURCE_KINDS = ["data", "service"];
 var QUESTION_TYPES = ["noul", "choice", "score"];
 var REVERSE_COSTS = ["easy", "some-work", "hard"];
 var DECIDERS = ["stakeholder", "developer", "off-limits"];
-var TOOL_KINDS = ["database", "environment", "deploy", "review", "screenshot", "plugin", "setup", "other"];
-var TOOL_MODES = ["read", "write", "read-write"];
-var TOOL_USERS = ["agents", "developer"];
-var TOOL_STATUSES = ["granted", "missing"];
 var REQUIREMENT_KINDS = ["env", "database", "cli", "service"];
 var ENVIRONMENTS = ["local", "preview", "production"];
 
@@ -4920,14 +4916,14 @@ async function loadMap(fs, basePath = "") {
   } catch (error) {
     errors.push({ file: "appmap.yaml", error: message(error), fatal: true });
   }
-  const empty = { surfaces: [], features: [], modules: [], flows: [], decisions: [], nodes: [], sources: [], zones: [], control: {}, tools: {}, requirements: [] };
+  const empty = { surfaces: [], features: [], modules: [], flows: [], decisions: [], nodes: [], sources: [], zones: [], control: {}, requirements: [] };
   if (!config || typeof config !== "object") {
     if (config !== null)
       errors.push({ file: "appmap.yaml", error: "expected a mapping", fatal: true });
     return { config: { schema_version: 0, name: "" }, ...empty, raw, errors };
   }
   const v4 = config.schema_version === PREVIOUS_SCHEMA_VERSION;
-  const [surfaces, features, modules, flows, decisions2, nodes, sources, zones, control, tools, requirements, prompts2, workflow] = await Promise.all([
+  const [surfaces, features, modules, flows, decisions2, nodes, sources, zones, control, requirements, prompts2, workflow] = await Promise.all([
     loadYamlDir(fs, at("surfaces"), "surfaces"),
     loadYamlDir(fs, at("features"), "features"),
     v4 ? loadYamlDir(fs, at("zones"), "zones") : loadYamlDir(fs, at("modules"), "modules"),
@@ -4939,7 +4935,6 @@ async function loadMap(fs, basePath = "") {
     loadYamlDir(fs, at("sources"), "sources"),
     v4 ? { items: [], errors: [] } : loadYamlDir(fs, at("zones"), "zones"),
     loadObjectFile(fs, at("control.yaml"), "control.yaml"),
-    loadObjectFile(fs, at("tools.yaml"), "tools.yaml"),
     loadObjectFile(fs, at("requirements.yaml"), "requirements.yaml"),
     loadPrompts(fs, at("prompts")),
     loadObjectFile(fs, at("workflow.yaml"), "workflow.yaml")
@@ -4952,7 +4947,7 @@ async function loadMap(fs, basePath = "") {
   if (requirements.value.requirements !== void 0 && !Array.isArray(requirements.value.requirements)) {
     errors.push({ file: "requirements.yaml", error: "requirements must be a list of items", fatal: false });
   }
-  for (const r of [control, tools, requirements, workflow]) {
+  for (const r of [control, requirements, workflow]) {
     errors.push(...r.errors);
     if (r.file)
       raw.push(r.file);
@@ -4970,7 +4965,6 @@ async function loadMap(fs, basePath = "") {
     sources: sources.items,
     zones: zones.items,
     control: control.value,
-    tools: tools.value,
     requirements: Array.isArray(requirements.value.requirements) ? requirements.value.requirements : [],
     prompts: prompts2.value,
     ...workflow.file && { workflow: workflow.value },
@@ -5529,32 +5523,6 @@ function openProposals(map2) {
 function gateLines(map2) {
   const broken = map2.errors.filter((e) => e.fatal).map((e) => `${e.file}: does not load (${e.error.split("\n")[0]}). The gate cannot check a map that does not load. Fix it, then run \`map validate\`.`);
   return [...broken, ...openProposals(map2).map(({ file, decision: d, decider }) => `${file}: ${d.id} ${d.title} is a proposal by ${personName(map2, d.proposed.by)} with no answer. ${decider} answers it: the proposed option, or another one. To refuse the proposed option, add it to refused with the reason and answer with another option; the agent then changes the code to match the answer.`)];
-}
-
-// ../packages/core/dist/doctor.js
-function toolReadiness(map2, envIsSet, commandExists2) {
-  return (map2.tools.tools ?? []).map((tool) => {
-    const missingEnv = (tool.env ?? []).filter((n) => !envIsSet(n));
-    const missingCommands = (tool.requires ?? []).filter((c) => !commandExists2(c));
-    return { tool, missingEnv, missingCommands, ready: tool.status === "granted" && !missingEnv.length && !missingCommands.length };
-  });
-}
-function formatDoctor(rows) {
-  if (rows.length === 0)
-    return "No tools in the catalog (.map/tools.yaml).";
-  const lines = ["# Tools on this machine"];
-  for (const r of rows) {
-    const problems = [
-      r.tool.status !== "granted" ? "not granted yet" : "",
-      r.missingCommands.length ? `command not found: ${r.missingCommands.join(", ")}` : "",
-      r.missingEnv.length ? `not set: ${r.missingEnv.join(", ")}` : ""
-    ].filter(Boolean);
-    const who = r.tool.who === "agents" ? "agents" : "developer only";
-    lines.push(`${r.ready ? "\u2713" : "\u2717"} ${r.tool.name} (${r.tool.kind}, ${who})${problems.length ? `: ${problems.join("; ")}` : ""}`);
-  }
-  const ready = rows.filter((r) => r.ready).length;
-  lines.push("", `${ready} of ${rows.length} ready.`);
-  return lines.join("\n");
 }
 
 // ../packages/core/dist/validator.js
@@ -6298,53 +6266,8 @@ function validate(map2, options = {}) {
       err("control.yaml", `${field}.at`, "missing or not a YYYY-MM-DD date");
     checkSte("control.yaml", `${field}.text`, a?.text);
   }
-  const toolIds = /* @__PURE__ */ new Set();
-  for (const [i, t] of (map2.tools.tools ?? []).entries()) {
-    const field = `tools[${i}]`;
-    if (!isText(t?.id))
-      err("tools.yaml", field, "missing id");
-    else if (toolIds.has(t.id))
-      err("tools.yaml", field, `duplicate id "${t.id}"`);
-    else
-      toolIds.add(t.id);
-    for (const key of ["name", "reaches", "how"])
-      if (!isText(t?.[key]))
-        err("tools.yaml", `${field}.${key}`, "missing required field");
-    const enums = [["kind", TOOL_KINDS], ["mode", TOOL_MODES], ["who", TOOL_USERS], ["status", TOOL_STATUSES]];
-    for (const [key, values] of enums) {
-      if (!values.includes(t?.[key]))
-        err("tools.yaml", `${field}.${key}`, `expected one of: ${values.join(", ")}`);
-    }
-    if (t?.env !== void 0) {
-      if (!Array.isArray(t.env))
-        err("tools.yaml", `${field}.env`, "expected a list of variable names");
-      else
-        for (const v of t.env)
-          if (typeof v !== "string" || !ENV_NAME.test(v))
-            err("tools.yaml", `${field}.env`, `"${String(v)}" is not a variable name (names only, never values)`);
-    }
-    if (t?.requires !== void 0) {
-      if (!Array.isArray(t.requires))
-        err("tools.yaml", `${field}.requires`, "expected a list of command names");
-      else
-        for (const c of t.requires)
-          if (typeof c !== "string" || !/^[A-Za-z0-9._-]+$/.test(c))
-            err("tools.yaml", `${field}.requires`, `"${String(c)}" is not a command name`);
-    }
-    checkPerson("tools.yaml", `${field}.granted_by`, t?.granted_by, false);
-    if (t?.granted_at !== void 0 && !isDate(t.granted_at))
-      err("tools.yaml", `${field}.granted_at`, "not a YYYY-MM-DD date");
-  }
-  const proof2 = map2.tools.proof;
-  if (proof2?.tests !== void 0 && !(isText(proof2.tests) || Array.isArray(proof2.tests) && proof2.tests.every(isText))) {
-    err("tools.yaml", "proof.tests", "expected a command, or a list of commands");
-  }
-  for (const key of ["preview", "screenshots"]) {
-    if (proof2?.[key] !== void 0 && !toolIds.has(proof2[key]))
-      err("tools.yaml", `proof.${key}`, `unknown tool "${proof2[key]}"`);
-  }
   const reqIds = /* @__PURE__ */ new Set();
-  const REQ_FIELDS = ["id", "kind", "name", "description", "required", "get", "check", "owner", "tool", "environments", "secret", "engine", "version", "install"];
+  const REQ_FIELDS = ["id", "kind", "name", "description", "required", "get", "check", "owner", "environments", "secret", "engine", "version", "install"];
   for (const [i, r] of (map2.requirements ?? []).entries()) {
     const f = "requirements.yaml", field = `requirements[${i}]`;
     if (!r || typeof r !== "object") {
@@ -6389,8 +6312,6 @@ function validate(map2, options = {}) {
     if (r.kind === "database" && !isText(r.engine))
       err(f, `${field}.engine`, "missing: the engine, e.g. Postgres");
     checkPerson(f, `${field}.owner`, r.owner, false);
-    if (r.tool !== void 0 && !toolIds.has(r.tool))
-      err(f, `${field}.tool`, `unknown tool "${r.tool}"`);
     if (r.secret) {
       for (const key of ["description", "get"]) {
         if (typeof r[key] === "string" && /\b(starts|begins|ends) with\b|\bprefix(ed)?\b|\blooks like\b/i.test(r[key]))
@@ -6523,7 +6444,7 @@ Find the code as you always do: search it and read it. Then:
 2. Read the always-ask list in the check. A change that does one of those things is a critical call: record it as a proposal, as for ASK.
 3. Only on an important ticket, stop and ask the developer before a critical call (ASK, or the always-ask list). Your work prompt then says "${IMPORTANT_TICKET_TEXT} #<ticket>".
 
-Tools: \`.map/tools.yaml\` lists the tools. Use only tools with \`status: granted\` and \`who: agents\`. Run \`map doctor\` to see which tools are ready on this machine. In a fresh worktree, run the granted setup tool first. Never print, copy or write secret values. Refer to environment variables by name only.
+Never print, copy or write secret values. Refer to environment variables by name only.
 
 Decisions: \`.map/decisions/\` is a log of questions and answers (ids like D-12). Run \`map decisions\` to see open questions and current answers. A one-line comment in the code names the decision that the code follows, for example \`// A step names a node (D-42)\`. An answered decision is a rule; an open question is not. Do not change the behavior that an answered decision sets without saying so: record a new decision with \`supersedes: <old uid>\`. When your code follows a decision, add such a comment there. Never edit the answer in a decision file. Never write a reason that a person did not give. Do not record a proposal for a change that does not change behavior and is easy to reverse, for example when you remove code that nothing uses. Write it in the proof. When you make a call that a person owns, or when the code cannot answer a question, do this. ${PROPOSAL_STEPS} The proposal goes to the person who decides that area. Only a person (or Jev) gives an \`answer\`. An answer with \`follow_up\` links the ticket for its code change: while that ticket is open, the code may not follow the answer yet.
 
@@ -6548,26 +6469,6 @@ ${block}
 }
 
 // ../packages/core/dist/proof.js
-function proofPlan(map2) {
-  const cfg = map2.tools.proof ?? {};
-  const tool = (id, what) => {
-    if (!id)
-      return { missing: `no ${what} tool in the catalog` };
-    const t = map2.tools.tools?.find((t2) => t2.id === id);
-    if (!t)
-      return { missing: `${what} tool "${id}" is not in the catalog` };
-    if (t.status !== "granted")
-      return { missing: `${t.name} is missing (not granted yet)` };
-    if (t.who !== "agents")
-      return { missing: `${t.name} is for the developer only` };
-    return { how: `${t.name}: ${t.how}` };
-  };
-  return {
-    tests: cfg.tests?.length ? { how: [].concat(cfg.tests).join(" && ") } : { missing: "no test command in tools.yaml" },
-    preview: tool(cfg.preview, "preview"),
-    screenshots: tool(cfg.screenshots, "screenshot")
-  };
-}
 function resolveSubject(map2, input) {
   const has = (kind2, id) => (kind2 === "feature" ? map2.features : kind2 === "surface" ? map2.surfaces : kind2 === "module" ? map2.modules : kind2 === "flow" ? map2.flows : []).some((i2) => i2.data.id === id);
   const i = input.indexOf(":");
@@ -6627,9 +6528,7 @@ function proofTemplate(map2, targets, commit) {
   }
   const control = strictest(subjects.flatMap((s) => controlFor(map2, s).marks));
   const critical = control.decides === "stakeholder" ? `yes. ${deciderLabel(map2, "stakeholder")} decides. The developer gets the stakeholder's call before approval.` : control.decides === "off-limits" ? "yes, off limits. Agents must not make this change." : `${control.critical ? "yes" : "no"}. ${deciderLabel(map2, "developer")} approves from this proof.`;
-  const plan = proofPlan(map2);
   const e2e = [...new Set(subjects.flatMap((s) => coverageFor(map2, s).tests))].sort();
-  const fill = (s, prompt) => "how" in s ? prompt : `none: ${s.missing}`;
   const partsLine = subjects.length ? subjects.map(title).join(", ") : "none: a change to the map or the repo setup only";
   return [
     summaryTemplate(),
@@ -6643,9 +6542,9 @@ function proofTemplate(map2, targets, commit) {
     `**Modules:** ${[...modules].join(", ") || "none"}`,
     `**Critical:** ${critical}`,
     "",
-    `**Tests:** ${fill(plan.tests, `<which tests ran, and passed or failed> (\`${"how" in plan.tests ? plan.tests.how : ""}\`)`)}`,
-    `**Preview:** ${fill(plan.preview, "<link to the change running>")}`,
-    `**Screenshots:** ${fill(plan.screenshots, '<before and after, attached below; or "none: no visible change">')}`,
+    "**Tests:** <which tests ran, and passed or failed>",
+    '**Preview:** <link to the change running, or "none: <why>">',
+    '**Screenshots:** <before and after, attached below; or "none: no visible change">',
     // A human sees what the agent tested, by part (#49): the step screenshots of the e2e tests of the changed parts.
     ...e2e.length ? [`**E2E steps:** <the step screenshots of ${e2e.join(", ")}, attached below; or why there are none>`] : [],
     contradictionLine(map2),
@@ -6873,18 +6772,6 @@ async function decisions(cwd, id) {
   if (!found) throw new Error(`Not found: decision ${id}. Run \`map decisions\` to list them.`);
   return { map: map2, current: log.current, chain: decisionChain(log, found.uid) };
 }
-function commandExists(name) {
-  try {
-    execFileSync(process.platform === "win32" ? "where" : "which", [name], { stdio: "ignore" });
-    return true;
-  } catch {
-    return false;
-  }
-}
-async function doctor(cwd) {
-  const { map: map2 } = await load2(cwd);
-  return toolReadiness(map2, (name) => Boolean(process.env[name]), commandExists);
-}
 
 // src/version.ts
 var VERSION = "0.2.0";
@@ -6935,10 +6822,9 @@ function printHelp() {
 AppMap CLI v${VERSION} - Schema v${SCHEMA_VERSION}
 
 Usage:
-  map validate [--json] [--verbose]  Check .map/: fields, pointers, drift, control, tools, credentials
+  map validate [--json] [--verbose]  Check .map/: fields, pointers, drift, control, credentials
                                      (--verbose lists every file that is not mapped yet)
   map check <file>... [--json]       Before a change: GO, ASK (continue and record proposals) or REFUSE
-  map doctor [--json]                Which catalog tools are ready on this machine (never prints values)
   map decisions [D-n] [--json]       Open questions and current answers (the head of each chain), or one decision's history
   map gate [--base <rev>]            The merge gate for CI: fails while a decision has a proposal and
                                      no answer (no open proposal reaches the default branch). With --base,
@@ -7013,9 +6899,6 @@ async function main() {
       const { map: map2, result } = await check(cwd, rest);
       console.log(json2 ? JSON.stringify(result, null, 2) : formatCheck(map2, result));
       process.exit(result.verdict === "go" ? 0 : result.verdict === "ask" ? 2 : 3);
-    } else if (command === "doctor") {
-      const rows = await doctor(cwd);
-      console.log(json2 ? JSON.stringify(rows.map((r) => ({ id: r.tool.id, ready: r.ready, missingEnv: r.missingEnv, missingCommands: r.missingCommands })), null, 2) : formatDoctor(rows));
     } else if (command === "decisions") {
       const { map: map2, current, chain } = await decisions(cwd, rest[0] ?? null);
       console.log(json2 ? JSON.stringify(chain ?? current, null, 2) : formatDecisions(map2, current, chain));

@@ -72,7 +72,7 @@ const body =
   : page === '/decisions' ? <DecisionsView {...props} decisions={data.decisions} actor={data.actor} today={today} inbox={data.inbox ?? undefined} answerOnBranch={answerOnBranch} />
   : page === '/tickets' ? <TicketsView {...props} tickets={data.tickets} contexts={data.ticketContexts} pulls={data.pulls} templates={data.ticketTemplates} workflow={data.ticketWorkflow} />
   // ?as=stakeholder shows the page as the stakeholder sees it: her take back, hand off and Send buttons.
-  : page === '/control' ? <ControlView {...props} control={data.control} actor={data.actor} today={today} names={data.names ?? undefined} send={query.get('as') === 'stakeholder' ? sendControl : undefined} pending={null} />
+  : page === '/control' ? <ControlView {...props} control={data.control} names={data.names ?? undefined} send={query.get('as') === 'stakeholder' ? sendControl : undefined} pending={null} />
   // The home (and the old /map address): what needs you, then the map.
   : (
     <HomeView {...props} waiting={Promise.resolve(data.waiting)} dashboard={Promise.resolve(data.dashboard)} answer={answerOnBranch}>

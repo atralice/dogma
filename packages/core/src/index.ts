@@ -8,7 +8,6 @@ export * from './coverage.js';
 export * from './flows.js';
 export * from './graph.js';
 export * from './decisions.js';
-export * from './doctor.js';
 export * from './validator.js';
 export * from './formatters.js';
 export * from './agents.js';

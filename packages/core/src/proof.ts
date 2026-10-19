@@ -4,32 +4,6 @@ import { controlFor, deciderLabel, strictest } from './control.js';
 import { scopeFeatures, subjectTitle } from './flows.js';
 import { contradictionLine } from './decisions.js';
 
-/** One proof step: what to run or use, or why it can't be produced. */
-export type ProofStep = { how: string } | { missing: string };
-
-export interface ProofPlan {
-  tests: ProofStep;
-  preview: ProofStep;
-  screenshots: ProofStep;
-}
-
-export function proofPlan(map: AppMap): ProofPlan {
-  const cfg = map.tools.proof ?? {};
-  const tool = (id: string | undefined, what: string): ProofStep => {
-    if (!id) return { missing: `no ${what} tool in the catalog` };
-    const t = map.tools.tools?.find(t => t.id === id);
-    if (!t) return { missing: `${what} tool "${id}" is not in the catalog` };
-    if (t.status !== 'granted') return { missing: `${t.name} is missing (not granted yet)` };
-    if (t.who !== 'agents') return { missing: `${t.name} is for the developer only` };
-    return { how: `${t.name}: ${t.how}` };
-  };
-  return {
-    tests: cfg.tests?.length ? { how: ([] as string[]).concat(cfg.tests).join(' && ') } : { missing: 'no test command in tools.yaml' },
-    preview: tool(cfg.preview, 'preview'),
-    screenshots: tool(cfg.screenshots, 'screenshot'),
-  };
-}
-
 /** `feature:x`, `surface:x`, `module:x`, `flow:x`, or a bare id resolved as feature, then surface, then module, then flow. */
 export function resolveSubject(map: AppMap, input: string): string | null {
   const has = (kind: string, id: string) =>
@@ -82,7 +56,7 @@ export function usageTemplate(): string {
 
 /**
  * What a pull request description needs from the agent: the plain summary, the proof bundle and the usage summary.
- * Missing proof is pre-filled with the reason.
+ * The agent finds the tests as it finds the rest of the code: the template names no command (D-181-4).
  */
 export function proofTemplate(map: AppMap, targets: readonly string[], commit?: string): string {
   const subjects = targets.map(t => {
@@ -107,9 +81,7 @@ export function proofTemplate(map: AppMap, targets: readonly string[], commit?: 
         ? 'yes, off limits. Agents must not make this change.'
         : `${control.critical ? 'yes' : 'no'}. ${deciderLabel(map, 'developer')} approves from this proof.`;
 
-  const plan = proofPlan(map);
   const e2e = [...new Set(subjects.flatMap(s => coverageFor(map, s).tests))].sort();
-  const fill = (s: typeof plan.tests, prompt: string) => ('how' in s ? prompt : `none: ${s.missing}`);
 
   const partsLine = subjects.length ? subjects.map(title).join(', ') : 'none: a change to the map or the repo setup only';
   return [
@@ -124,9 +96,9 @@ export function proofTemplate(map: AppMap, targets: readonly string[], commit?: 
     `**Modules:** ${[...modules].join(', ') || 'none'}`,
     `**Critical:** ${critical}`,
     '',
-    `**Tests:** ${fill(plan.tests, `<which tests ran, and passed or failed> (\`${'how' in plan.tests ? plan.tests.how : ''}\`)`)}`,
-    `**Preview:** ${fill(plan.preview, '<link to the change running>')}`,
-    `**Screenshots:** ${fill(plan.screenshots, '<before and after, attached below; or "none: no visible change">')}`,
+    '**Tests:** <which tests ran, and passed or failed>',
+    '**Preview:** <link to the change running, or "none: <why>">',
+    '**Screenshots:** <before and after, attached below; or "none: no visible change">',
     // A human sees what the agent tested, by part (#49): the step screenshots of the e2e tests of the changed parts.
     ...(e2e.length ? [`**E2E steps:** <the step screenshots of ${e2e.join(', ')}, attached below; or why there are none>`] : []),
     contradictionLine(map),

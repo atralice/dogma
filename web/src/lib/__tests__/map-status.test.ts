@@ -11,7 +11,6 @@ const base: AppMap = {
   flows: [],
   decisions: [],
   control: {},
-  tools: {},
   raw: [],
   errors: [],
 };

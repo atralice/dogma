@@ -1,6 +1,6 @@
 id: control
 title: Control
-what: The developer and the stakeholder set what agents can change, who decides each area, and which tools agents use.
+what: The developer and the stakeholder set what agents can change and who decides each area.
 reach: Select a repository, then select Control.
 steps:
   - node: control
@@ -8,10 +8,6 @@ steps:
     optional: true
   - node: import-names
     optional: true
-  - node: cli-doctor
-    optional: true
-  - node: control.changes
-  - node: changes-prompt
   - node: control.your-changes
     optional: true
   - node: send-control-changes

@@ -14,10 +14,9 @@ import {
   reduceMapDecisions,
   decisionChain,
   findDecision,
-  toolReadiness,
   DEFAULT_PROMPTS
 } from '@appmap/core';
-import type { AppMap, CheckResult, Decision, ToolReadiness, ValidationResult } from '@appmap/core';
+import type { AppMap, CheckResult, Decision, ValidationResult } from '@appmap/core';
 import { NodeFSAdapter } from './fs-adapter.js';
 
 const NOT_FOUND = '.map/ directory not found (searched up from current directory)';
@@ -196,19 +195,4 @@ export async function decisions(cwd: string, id: string | null): Promise<{ map: 
   const found = findDecision(log, id);
   if (!found) throw new Error(`Not found: decision ${id}. Run \`map decisions\` to list them.`);
   return { map, current: log.current, chain: decisionChain(log, found.uid) };
-}
-
-function commandExists(name: string): boolean {
-  try {
-    execFileSync(process.platform === 'win32' ? 'where' : 'which', [name], { stdio: 'ignore' });
-    return true;
-  } catch {
-    return false;
-  }
-}
-
-/** Which catalog tools are ready here: granted, commands on the PATH, env vars set (presence only). */
-export async function doctor(cwd: string): Promise<ToolReadiness[]> {
-  const { map } = await load(cwd);
-  return toolReadiness(map, name => Boolean(process.env[name]), commandExists);
 }

@@ -22,9 +22,7 @@ import {
   type KeyValueItem,
 } from '@appmap/ui';
 import type { ControlView as ControlViewType } from '@/lib/glance';
-import { buildEditPrompt, type EditActor } from '@/lib/map-edits';
 import { usePendingEdits } from '../usePendingEdits';
-import { PendingChanges } from '../map/MapEdits';
 import { InlineText } from '../InlineText';
 import { InviteStakeholder, type InviteAction } from './InviteStakeholder';
 import { AddAlwaysAsk, AreaActions, YourChanges, type SendControl } from './ControlEdits';
@@ -35,8 +33,6 @@ interface Props {
   owner: string;
   repo: string;
   control: ControlViewType;
-  actor: EditActor | null;
-  today: string;
   /** Names from GitHub Actions. Null: no database. Left out (the local preview without --sync): no panel. */
   names?: ImportedNamesView | null;
   importNames?: ImportAction;
@@ -120,12 +116,7 @@ function PromptChoice({ repo, choices, children }: { repo: string; choices: Arra
   );
 }
 
-export default function ControlView({ owner, repo, control, actor, today, names, importNames, invite, send, pending = null }: Props) {
-  const toolStatus = new Map(control.toolGroups.flatMap((g) => g.tools.map((t) => [t.id, t.status] as const)));
-  const { edits, add, remove, clear } = usePendingEdits(owner, repo, (e) =>
-    e.type === 'tool' && toolStatus.get(e.id) === (e.verdict === 'grant' ? 'granted' : 'missing')
-  );
-  const queuedTools = new Map(edits.flatMap((e) => (e.type === 'tool' ? [[e.id, e.verdict] as const] : [])));
+export default function ControlView({ owner, repo, control, names, importNames, invite, send, pending = null }: Props) {
   // The stakeholder's changes to who decides what: take back, hand off, mark, always ask (#95). A change leaves the
   // draft when the map shows it.
   const { areas } = control;
@@ -208,62 +199,9 @@ export default function ControlView({ owner, repo, control, actor, today, names,
           </PanelBody>
         </Panel>
 
-        {/* The developer's setup: tools, names and prompts for an agent. Not for an invited person (D-172-1). */}
+        {/* The developer's setup: names and prompts for an agent. Not for an invited person (D-172-1). */}
         {!invited && (
           <>
-            {/* Tool catalog: env var names only, never values */}
-            <Panel>
-              <PanelHeader title="Tools" meta={control.toolGroups.reduce((n, g) => n + g.tools.length, 0)} />
-              <PanelBody>
-                <Text as="p" tone="muted" variant="small" style={{ marginBottom: '16px' }}>
-                  What agents and the developer can connect to. Agents use only granted tools marked Agents. Run <InlineCode>map doctor</InlineCode> to check which ones are ready on a machine.
-                </Text>
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
-                  {control.toolGroups.filter((g) => g.tools.length > 0 || g.kind === 'database').map((group) => (
-                    <section key={group.kind}>
-                      <Text variant="label" as="h3" style={{ marginBottom: '8px' }}>{group.label}</Text>
-                      {group.tools.length === 0 ? (
-                        <Text variant="small" tone="faint">{group.kind === 'database' ? 'No database in the catalog.' : 'None.'}</Text>
-                      ) : (
-                        group.tools.map((t) => {
-                          const queued = queuedTools.get(t.id);
-                          return (
-                            <div key={t.id} style={{ display: 'flex', gap: '16px', justifyContent: 'space-between', alignItems: 'flex-start', paddingBlock: '10px', borderTop: '1px solid color-mix(in srgb, currentColor 12%, transparent)' }}>
-                              <div style={{ display: 'flex', flexDirection: 'column', gap: '4px', minWidth: 0 }}>
-                                <span style={{ display: 'inline-flex', gap: '8px', alignItems: 'center', flexWrap: 'wrap' }}>
-                                  <Text style={{ fontWeight: 600 }}>{t.name}</Text>
-                                  <Tag tone={t.status === 'granted' ? 'confirmed' : 'pending'}>{t.status}</Tag>
-                                  <Text variant="small" tone="muted">{t.who} · {t.mode}</Text>
-                                </span>
-                                <Text variant="small">{t.reaches}</Text>
-                                <Text variant="small" tone="muted"><InlineText text={t.how} /></Text>
-                                {(t.requires.length > 0 || t.env.length > 0) && (
-                                  <span style={{ display: 'inline-flex', gap: '6px', flexWrap: 'wrap', alignItems: 'baseline' }}>
-                                    {t.requires.length > 0 && <Text variant="small" tone="faint">Needs</Text>}
-                                    {t.requires.map((c) => <InlineCode key={c}>{c}</InlineCode>)}
-                                    {t.env.length > 0 && <Text variant="small" tone="faint">Env</Text>}
-                                    {t.env.map((e) => <InlineCode key={e}>{e}</InlineCode>)}
-                                  </span>
-                                )}
-                                {t.granted && <Text variant="small" tone="faint">Granted {t.granted}</Text>}
-                              </div>
-                              {queued ? (
-                                <Text variant="small" tone="accent">{queued === 'grant' ? 'Grant' : 'Revoke'} queued</Text>
-                              ) : (
-                                <Button size="sm" variant={t.status === 'granted' ? 'ghost' : 'secondary'} onClick={() => add({ type: 'tool', id: t.id, name: t.name, verdict: t.status === 'granted' ? 'revoke' : 'grant' })}>
-                                  {t.status === 'granted' ? 'Revoke' : 'Grant'}
-                                </Button>
-                              )}
-                            </div>
-                          );
-                        })
-                      )}
-                    </section>
-                  ))}
-                </div>
-              </PanelBody>
-            </Panel>
-
             {/* Environment requirements: names only. AppMap can't see the machine, so it shows prompts, not a status. */}
             <Panel>
               <PanelHeader title="Setup" meta={control.requirements.groups.reduce((n, g) => n + g.items.length, 0)} />
@@ -296,9 +234,7 @@ export default function ControlView({ owner, repo, control, actor, today, names,
                                 </span>
                                 <Text variant="small">{r.description}</Text>
                                 <Text variant="small" tone="muted">Get it: <InlineText text={r.get} /></Text>
-                                {(r.owner || r.tool) && (
-                                  <Text variant="small" tone="faint">{[r.owner && `Ask ${r.owner}`, r.tool && `Tool: ${r.tool}`].filter(Boolean).join(' · ')}</Text>
-                                )}
+                                {r.owner && <Text variant="small" tone="faint">Ask {r.owner}</Text>}
                               </div>
                               </PromptChoice>
                             </div>
@@ -313,25 +249,9 @@ export default function ControlView({ owner, repo, control, actor, today, names,
 
             {names !== undefined && <ImportedNames owner={owner} repo={repo} view={names} importNames={importNames} />}
 
-            {/* Proof: how every change shows it works */}
-            <Panel>
-              <PanelHeader title="Proof" />
-              <PanelBody>
-                <KeyValue
-                  items={[
-                    { term: 'Tests', value: control.proof.tests ? <InlineCode>{control.proof.tests}</InlineCode> : <Text tone="muted">No test command</Text> },
-                    { term: 'Preview', value: control.proof.preview ?? <Text tone="muted">No preview tool</Text> },
-                    { term: 'Screenshots', value: control.proof.screenshots ?? <Text tone="muted">No screenshot tool</Text> },
-                  ]}
-                />
-              </PanelBody>
-            </Panel>
           </>
         )}
 
-        {edits.length > 0 && (
-          <PendingChanges repo={`${owner}/${repo}`} edits={edits} prompt={buildEditPrompt(`${owner}/${repo}`, edits, actor, today)} onRemove={remove} onClear={clear} />
-        )}
       </div>
       {send && (
         // In view while she scrolls through the parts: the queue and the Send button.

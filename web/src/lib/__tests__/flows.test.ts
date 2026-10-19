@@ -30,7 +30,6 @@ const map: AppMap = {
   ],
   decisions: [],
   control: { developer: 'antonio', critical: [{ subject: 'module:billing', decides: 'developer', by: 'antonio', at: '2026-10-04' }] },
-  tools: {},
   raw: [],
   errors: [],
   flows: [

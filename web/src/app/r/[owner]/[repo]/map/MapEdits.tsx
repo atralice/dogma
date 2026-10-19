@@ -9,7 +9,6 @@ const CONTROL_LABEL: Record<string, string> = { stakeholder: 'Critical: the stak
 
 function editLabel(e: MapEdit): string {
   if (e.type === 'always-ask') return `Always ask: ${e.text}`;
-  if (e.type === 'tool') return `${e.verdict === 'grant' ? 'Grant' : 'Revoke'} tool: ${e.name}`;
   if (e.type === 'answer') return `${e.change ? 'Change' : 'Answer'} ${e.id}: ${e.label}`;
   return `${e.title}: ${e.decides ? CONTROL_LABEL[e.decides] ?? e.decides : 'remove critical mark'}`;
 }
