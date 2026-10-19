@@ -1,9 +1,0 @@
-id: feature-prompt
-kind: action
-title: Make the feature prompt
-what: Puts the files, modules and decisions of the feature in a prompt to ask about it or to hand it to an agent.
-entry: [web/src/lib/feature-actions.ts]
-feature: feature-actions
-modules: [web-map-pages]
-arcs:
-  - { to: claude-code }

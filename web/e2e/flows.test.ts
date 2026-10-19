@@ -52,3 +52,17 @@ test('A feature links to its flows; surfaces, modules and roles are plain text (
   assert.equal(await main.getByRole('link', { name: 'Map CLI' }).count(), 0, 'a surface has no page');
   await shot('flows-3-feature');
 });
+
+test('Feature page: related decisions by level, each with who answered it', async () => {
+  await open('f/map-page/');
+  const feature = page.getByRole('region', { name: 'Decisions: This feature' });
+  const whole = page.getByRole('region', { name: 'Decisions: Whole app' });
+  assert.match(await feature.innerText(), /D-164-1/);
+  assert.match(await whole.innerText(), /D-2\nWhere the map lives/);
+  assert.match(await whole.innerText(), /Antonio Tralice on 2026-09-21/);
+  assert.equal(await page.getByRole('region', { name: 'Decisions: Its code modules' }).count(), 1, 'the core module has decisions too, or the section is hidden');
+  // No code views for people (D-177-1) and no feature actions (D-177-2).
+  const main = await page.locator('main').innerText();
+  assert.doesNotMatch(main, /\bEntry\b|web\/src\/|Hand to an agent|Ask about this/);
+  await shot('flows-4-feature-decisions');
+});

@@ -78,7 +78,7 @@ const feature = data.features[page.slice(1)];
 
 const body =
   flow ? <FlowView {...props} flow={flow} appName={data.config.name} />
-  : feature ? <FeatureView {...props} feature={feature} appName={data.config.name} actor={data.actor} today={today} changes={data.changes?.[page.slice(1)]} />
+  : feature ? <FeatureView {...props} feature={feature} appName={data.config.name} changes={data.changes?.[page.slice(1)]} />
   : page.startsWith('/decisions/') ? <DecisionPageView {...props} uid={page.slice('/decisions/'.length)} found={findDecision(data.decisions.all, page.slice('/decisions/'.length))} shown="main" />
   : page === '/decisions' ? <DecisionsView {...props} decisions={data.decisions} actor={data.actor} today={today} inbox={data.inbox ?? undefined} answerOnBranch={answerOnBranch} />
   : page === '/tickets' ? <TicketsView {...props} tickets={data.tickets} contexts={data.ticketContexts} pulls={data.pulls} templates={data.ticketTemplates} workflow={data.ticketWorkflow} />

@@ -5,8 +5,6 @@ import { RepoHeader } from '../../RepoHeader';
 import { MapStatusScreen } from '../../MapStatusScreen';
 import FeatureView from './FeatureView';
 import { buildFeatureView } from '@/lib/glance';
-import { requireUser } from '@/lib/auth';
-import { signedInPerson } from '@/lib/signed-in-person';
 import { tryDb } from '@/lib/db/client';
 import { featureChanges, type FeatureChanges } from '@/lib/db/feature-changes';
 import { loadOpenPulls } from '@/lib/open-pulls-service';
@@ -18,7 +16,8 @@ export default async function FeaturePage({
 }) {
   const { owner, repo, feature: featureId } = await params;
   // The map and the signed-in user don't depend on each other: load them together.
-  const [{ map, branchView }, { session, token }] = await Promise.all([loadRepoView(owner, repo), requireUser()]);
+  // loadRepoView signs the person in and checks their access.
+  const { map, branchView } = await loadRepoView(owner, repo);
 
   const status = mapStatus(map);
   if (status.kind !== 'ok') {
@@ -32,13 +31,11 @@ export default async function FeaturePage({
   }
 
   const changes = await loadChanges(`${owner}/${repo}`, { id: featureView.id, modules: featureView.modules.map((z) => z.id) });
-  const person = signedInPerson(map, token);
-  const actor = person ? { personId: person.id, name: person.name } : { name: session.user?.name ?? token?.login ?? 'Someone' };
 
   return (
     <div>
       <RepoHeader owner={owner} repo={repo} config={map.config} branch={branchView} />
-      <FeatureView owner={owner} repo={repo} feature={featureView} appName={map.config.name} actor={actor} today={new Date().toISOString().slice(0, 10)} changes={changes} />
+      <FeatureView owner={owner} repo={repo} feature={featureView} appName={map.config.name} changes={changes} />
     </div>
   );
 }

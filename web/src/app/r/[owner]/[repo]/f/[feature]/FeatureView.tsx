@@ -1,31 +1,26 @@
 'use client';
 
 import Link from 'next/link';
-import { Panel, PanelBody, PanelHeader, Text, KeyValue, type KeyValueItem, CriticalMark, InlineCode, Tag, Breadcrumb, OwnerList } from '@appmap/ui';
+import { Panel, PanelBody, PanelHeader, Text, KeyValue, type KeyValueItem, CriticalMark, InlineCode, Breadcrumb, OwnerList } from '@appmap/ui';
 import { DECISION_LEVELS, type FeatureView as FeatureViewType } from '@/lib/glance';
 import { DecisionItem } from '../../DecisionItem';
 import { flowSteps, Tags } from '../../GroupView';
-import { FeatureActions } from './FeatureActions';
 import { FeatureChanges } from './FeatureChanges';
 import { useInvited } from '../../RepoLinks';
 import type { FeatureChanges as Changes } from '@/lib/db/feature-changes';
-import type { EditActor as Requester } from '@/lib/map-edits';
 
 interface Props {
   owner: string;
   repo: string;
   feature: FeatureViewType;
   appName?: string;
-  /** Who is viewing: a person in the map answers the decisions they decide. */
-  actor?: Requester | null;
-  today: string;
   /** From the GitHub sync. Null: no database. Left out (the local preview): no Changes panel. */
   changes?: Changes | null;
 }
 
-export default function FeatureView({ owner, repo, feature, appName, actor = null, today, changes }: Props) {
+export default function FeatureView({ owner, repo, feature, appName, changes }: Props) {
   const basePath = `/r/${owner}/${repo}`;
-  // An invited person sees no code, no GitHub links and no prompts for an agent they do not have (D-172-1).
+  // An invited person sees no GitHub links (D-172-1). Nobody sees code: no files or modules (D-177-1).
   const invited = useInvited();
   const repoLabel = appName || `${owner}/${repo}`;
 
@@ -34,12 +29,6 @@ export default function FeatureView({ owner, repo, feature, appName, actor = nul
     { term: 'Surface', value: <Text>{feature.surfaceTitle}</Text> },
     { term: 'Description', value: feature.what || 'No description yet' },
     { term: 'Reach', value: feature.reach || <Text tone="muted">No reach recorded</Text> },
-    ...(invited ? [] : [{
-      term: 'Entry',
-      value: feature.entry.length > 0
-        ? feature.entry.map((path) => <InlineCode key={path}>{path}</InlineCode>)
-        : <Text tone="muted">No entry recorded</Text>,
-    }]),
     {
       term: 'Control',
       value: (
@@ -70,8 +59,6 @@ export default function FeatureView({ owner, repo, feature, appName, actor = nul
         </Text>
       </div>
 
-      {!invited && <FeatureActions feature={feature} repo={`${owner}/${repo}`} name={appName} actor={actor} today={today} />}
-
       {/* Details */}
       <Panel style={{ marginBottom: '24px' }}>
         <PanelHeader title="Details" />
@@ -81,20 +68,6 @@ export default function FeatureView({ owner, repo, feature, appName, actor = nul
       </Panel>
 
       {changes !== undefined && !invited && <FeatureChanges owner={owner} repo={repo} changes={changes} />}
-
-      {/* Modules */}
-      {feature.modules.length > 0 && !invited && (
-        <Panel style={{ marginBottom: '24px' }}>
-          <PanelHeader title="Modules" meta={feature.modules.length} />
-          <PanelBody>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '12px' }}>
-              {feature.modules.map((module) => (
-                <Tag key={module.id}>{module.title}</Tag>
-              ))}
-            </div>
-          </PanelBody>
-        </Panel>
-      )}
 
       {/* Every decision that applies, narrowest first. Each shows who answered it, or who it waits for. */}
       <Panel>

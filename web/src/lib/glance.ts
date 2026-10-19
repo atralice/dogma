@@ -53,7 +53,6 @@ export interface FeatureView {
   title: string;
   what: string;
   reach?: string;
-  entry: string[];
   surfaceId: string;
   surfaceTitle: string;
   owners: OwnerView[];
@@ -287,7 +286,6 @@ export function buildFeatureView(map: AppMap, featureId: string): FeatureView | 
     title: feature.title,
     what: feature.what,
     reach: feature.reach,
-    entry: feature.entry ?? [],
     surfaceId: feature.surface,
     surfaceTitle: surface?.data.title || feature.surface,
     owners: ownerViews(map, feature.owners),

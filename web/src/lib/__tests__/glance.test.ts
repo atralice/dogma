@@ -84,7 +84,6 @@ describe('buildFeatureView', () => {
     });
     const view = buildFeatureView(map, '1')!;
     assert.strictEqual(view.reach, 'Open 1');
-    assert.deepStrictEqual(view.entry, ['src/one', 'src/one.ts']);
     assert.deepStrictEqual(view.modules, [{ id: 'api', title: 'API Service' }, { id: 'db', title: 'Database' }]);
     assert.strictEqual(view.surfaceTitle, 'Surface A');
     assert.strictEqual(view.control.critical, true);

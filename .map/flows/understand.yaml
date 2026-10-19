@@ -1,11 +1,10 @@
 id: understand
 title: Understand the product
-what: A person finds what the app does, how it is built and how the work goes. Then they ask an agent about a feature.
+what: A person finds what the app does and how it is built, from the map to a flow and a feature.
 reach: Sign in, then select a repository.
 steps:
   - node: map
   - node: flow-page
     optional: true
   - node: feature
-  - node: feature-prompt
 owners: [antonio]
