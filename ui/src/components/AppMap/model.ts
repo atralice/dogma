@@ -480,8 +480,10 @@ export function stackActions(nodes: readonly AppMapGraphNode[], arcs: readonly A
  * leave from it. The box shows no modules: the map shows no code (D-177-1).
  */
 export function openAction(view: AppMapView, id: string, dot: Box): { box: Box; frame: GroupFrame } {
-  const w = 240, h = 84;
-  const box: Box = { x: dot.x - 12, y: dot.y - h / 2, w, h, shape: 'card' };
   const n = view.nodes.find(x => x.id === id);
-  return { box, frame: { id: `action:${id}`, label: `Action · ${n?.title ?? id}`, note: n?.what, x: box.x, y: box.y, w, h } };
+  const label = `Action · ${n?.title ?? id}`;
+  // Wide enough for the name in capitals and the close button.
+  const w = Math.max(240, Math.round(60 + label.length * 7.5)), h = 84;
+  const box: Box = { x: dot.x - 12, y: dot.y - h / 2, w, h, shape: 'card' };
+  return { box, frame: { id: `action:${id}`, label, note: n?.what, x: box.x, y: box.y, w, h } };
 }

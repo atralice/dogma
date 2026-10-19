@@ -1,8 +1,0 @@
-id: accounts
-title: Accounts
-paths:
-  - src/accounts/**
-deps:
-  - email
-writes:
-  - database

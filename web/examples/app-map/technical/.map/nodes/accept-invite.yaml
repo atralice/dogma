@@ -1,7 +1,0 @@
-id: accept-invite
-kind: action
-title: Check the token
-modules:
-  - accounts
-arcs:
-  - to: join
