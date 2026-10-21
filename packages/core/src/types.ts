@@ -335,8 +335,11 @@ export interface Decision {
   /** Absent while the question is open. */
   answer?: Answer;
   proposed?: Proposal;
-  /** The `uid` of the decision this one replaces. Each decision replaces at most one, and is replaced at most once. */
-  supersedes?: string;
+  /**
+   * The `uid` of the decision this one replaces, or a list when one decision ends several, for example a removal that
+   * ends every decision about what it removes (D-58). Each decision is replaced at most once.
+   */
+  supersedes?: string | string[];
   /**
    * The ticket (a GitHub issue, or the client's tracker) for the code change this answer needs. Only a link:
    * whether the code follows the answer comes from the ticket being open or closed, never from the map.

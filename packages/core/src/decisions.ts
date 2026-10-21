@@ -9,6 +9,9 @@ export type DecisionState = 'answered' | 'proposed' | 'open';
 
 export const decisionState = (d: Decision): DecisionState => (d.answer ? 'answered' : d.proposed ? 'proposed' : 'open');
 
+/** The uids that `d` replaces: none, one, or several (D-58). */
+export const supersededUids = (d: Decision): string[] => (d.supersedes === undefined ? [] : [d.supersedes].flat());
+
 export interface DecisionLog {
   /** The head of every chain, in log order. Includes open and proposed questions; check `decisionState`. */
   current: Decision[];
@@ -23,9 +26,10 @@ export function reduceDecisions(decisions: readonly Decision[]): DecisionLog {
   const byUid = new Map(decisions.map(d => [d.uid, d]));
   const supersededBy = new Map<string, string>();
   for (const d of decisions) {
-    const prev = d.supersedes;
-    if (!prev || prev === d.uid || !byUid.has(prev) || supersededBy.has(prev)) continue;
-    supersededBy.set(prev, d.uid);
+    for (const prev of supersededUids(d)) {
+      if (prev === d.uid || !byUid.has(prev) || supersededBy.has(prev)) continue;
+      supersededBy.set(prev, d.uid);
+    }
   }
   return { current: decisions.filter(d => !supersededBy.has(d.uid)), supersededBy, byUid };
 }
@@ -55,20 +59,26 @@ export function compareDecisionIds(a: string, b: string): number {
   return pa.n - pb.n;
 }
 
-/** The whole chain that `uid` belongs to, oldest first. Stops on a loop. */
+/**
+ * The whole chain that `uid` belongs to, oldest first: its head, and every decision that the head replaces directly or
+ * through others. A decision that replaces several (D-58) joins their chains. Stops on a loop.
+ */
 export function decisionChain(log: DecisionLog, uid: string): Decision[] {
-  const seen = new Set<string>();
-  let root = log.byUid.get(uid);
-  while (root?.supersedes && log.byUid.has(root.supersedes) && !seen.has(root.uid)) {
-    seen.add(root.uid);
-    root = log.byUid.get(root.supersedes);
+  const walked = new Set<string>();
+  let head = log.byUid.get(uid);
+  while (head && !walked.has(head.uid) && log.supersededBy.has(head.uid)) {
+    walked.add(head.uid);
+    head = log.byUid.get(log.supersededBy.get(head.uid)!);
   }
   const chain: Decision[] = [];
-  const walked = new Set<string>();
-  for (let d = root; d && !walked.has(d.uid); d = log.byUid.get(log.supersededBy.get(d.uid) ?? '')) {
-    walked.add(d.uid);
+  const seen = new Set<string>();
+  const back = (d: Decision | undefined) => {
+    if (!d || seen.has(d.uid)) return;
+    seen.add(d.uid);
+    for (const prev of supersededUids(d)) back(log.byUid.get(prev));
     chain.push(d);
-  }
+  };
+  back(head);
   return chain;
 }
 
