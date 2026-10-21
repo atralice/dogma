@@ -5304,14 +5304,16 @@ function checkFiles(map2, files) {
 }
 
 // ../packages/core/dist/decisions.js
+var supersededUids = (d) => d.supersedes === void 0 ? [] : [d.supersedes].flat();
 function reduceDecisions(decisions) {
   const byUid = new Map(decisions.map((d) => [d.uid, d]));
   const supersededBy = /* @__PURE__ */ new Map();
   for (const d of decisions) {
-    const prev = d.supersedes;
-    if (!prev || prev === d.uid || !byUid.has(prev) || supersededBy.has(prev))
-      continue;
-    supersededBy.set(prev, d.uid);
+    for (const prev of supersededUids(d)) {
+      if (prev === d.uid || !byUid.has(prev) || supersededBy.has(prev))
+        continue;
+      supersededBy.set(prev, d.uid);
+    }
   }
   return { current: decisions.filter((d) => !supersededBy.has(d.uid)), supersededBy, byUid };
 }
@@ -5322,18 +5324,23 @@ function parseDecisionId(id) {
   return m ? { ticket: m[1], n: Number(m[2]) } : null;
 }
 function decisionChain(log, uid) {
-  const seen = /* @__PURE__ */ new Set();
-  let root = log.byUid.get(uid);
-  while (root?.supersedes && log.byUid.has(root.supersedes) && !seen.has(root.uid)) {
-    seen.add(root.uid);
-    root = log.byUid.get(root.supersedes);
+  const walked = /* @__PURE__ */ new Set();
+  let head = log.byUid.get(uid);
+  while (head && !walked.has(head.uid) && log.supersededBy.has(head.uid)) {
+    walked.add(head.uid);
+    head = log.byUid.get(log.supersededBy.get(head.uid));
   }
   const chain = [];
-  const walked = /* @__PURE__ */ new Set();
-  for (let d = root; d && !walked.has(d.uid); d = log.byUid.get(log.supersededBy.get(d.uid) ?? "")) {
-    walked.add(d.uid);
+  const seen = /* @__PURE__ */ new Set();
+  const back = (d) => {
+    if (!d || seen.has(d.uid))
+      return;
+    seen.add(d.uid);
+    for (const prev of supersededUids(d))
+      back(log.byUid.get(prev));
     chain.push(d);
-  }
+  };
+  back(head);
   return chain;
 }
 function answerOptions(d) {
@@ -6042,21 +6049,25 @@ function validate(map2, options = {}) {
         err(file, "raised_in", "must be the URL of the ticket that raised the decision");
     } else if (ticket)
       warn(file, "raised_in", `missing: ${d.id} was raised in ticket ${ticket}; add the URL of the ticket`);
-    if (d.supersedes !== void 0) {
-      const prev = decisionsByUid.get(d.supersedes);
-      if (d.supersedes === d.uid)
-        err(file, "supersedes", "a decision cannot replace itself");
-      else if (!prev)
-        err(file, "supersedes", `unknown decision uid "${d.supersedes}"`);
-      else if (replacedBy.has(d.supersedes))
-        err(file, "supersedes", `${prev.id} is already replaced by ${decisionsByUid.get(replacedBy.get(d.supersedes))?.id} (a chain cannot fork)`);
-      else {
-        replacedBy.set(d.supersedes, d.uid);
-        const before = prev.answer?.at, after = d.answer?.at;
-        if (isDate(before) && isDate(after) && after < before)
-          err(file, "answer.at", `is before the answer it replaces (${prev.id}, ${before})`);
+    const prevs = supersededUids(d);
+    if (d.supersedes !== void 0 && (prevs.length === 0 || !prevs.every(isText)))
+      err(file, "supersedes", "expected a uid, or a list of uids");
+    else
+      for (const uid of prevs) {
+        const prev = decisionsByUid.get(uid);
+        if (uid === d.uid)
+          err(file, "supersedes", "a decision cannot replace itself");
+        else if (!prev)
+          err(file, "supersedes", `unknown decision uid "${uid}"`);
+        else if (replacedBy.has(uid))
+          err(file, "supersedes", `${prev.id} is already replaced by ${decisionsByUid.get(replacedBy.get(uid))?.id} (a chain cannot fork)`);
+        else {
+          replacedBy.set(uid, d.uid);
+          const before = prev.answer?.at, after = d.answer?.at;
+          if (isDate(before) && isDate(after) && after < before)
+            err(file, "answer.at", `is before the answer it replaces (${prev.id}, ${before})`);
+        }
       }
-    }
   }
   for (const start of replacedBy.keys()) {
     const seen = /* @__PURE__ */ new Set();
@@ -6184,7 +6195,7 @@ Find the code as you always do: search it and read it. Then:
 
 Never print, copy or write secret values. Refer to environment variables by name only.
 
-Decisions: \`.map/decisions/\` is a log of questions and answers (ids like D-12). A one-line comment in the code names the decision that the code follows, for example \`// A step names a node (D-42)\`. An answered decision is a rule; an open question is not. Do not change the behavior that an answered decision sets without saying so: record a new decision with \`supersedes: <old uid>\`. When your code follows a decision, add such a comment there. Never edit the answer in a decision file. Never write a reason that a person did not give. Do not record a proposal for a change that does not change behavior and is easy to reverse, for example when you remove code that nothing uses. Write it in the proof. When you make a call that a person owns, or when the code cannot answer a question, do this. ${PROPOSAL_STEPS} The proposal goes to the person who decides that area. Only a person (or Jev) gives an \`answer\`. An answer with \`follow_up\` links the ticket for its code change: while that ticket is open, the code may not follow the answer yet.
+Decisions: \`.map/decisions/\` is a log of questions and answers (ids like D-12). A one-line comment in the code names the decision that the code follows, for example \`// A step names a node (D-42)\`. An answered decision is a rule; an open question is not. Do not change the behavior that an answered decision sets without saying so: record a new decision with \`supersedes: <old uid>\`. When one change ends several decisions, for example when it removes a feature, record one decision with \`supersedes: [<uid>, <uid>]\`. When your code follows a decision, add such a comment there. Never edit the answer in a decision file. Never write a reason that a person did not give. Do not record a proposal for a change that does not change behavior and is easy to reverse, for example when you remove code that nothing uses. Write it in the proof. When you make a call that a person owns, or when the code cannot answer a question, do this. ${PROPOSAL_STEPS} The proposal goes to the person who decides that area. Only a person (or Jev) gives an \`answer\`. An answer with \`follow_up\` links the ticket for its code change: while that ticket is open, the code may not follow the answer yet.
 
 Proof: every change that you finish must have a proof bundle. Run \`map proof <part>...\` to get the template. Put it in the pull request description, not in the repo. It has three parts: a plain summary for a person who does not read code (in English), the proof bundle, and a usage summary (each agent session with start and end times, tokens, agent time and step-ins; write unknown for what your tool does not give). Attach screenshots with \`gh pr create --attach\` or \`gh pr comment --attach\`. When proof is missing, say so and say why.
 

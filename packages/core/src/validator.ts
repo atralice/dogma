@@ -3,7 +3,7 @@ import { ARC_KINDS, CONTROL_KINDS, DECIDERS, MESSAGE_CHANNELS, NODE_KINDS, PREVI
 import { DEFAULT_ALWAYS_ASK } from './control.js';
 import { isGap, presentFeatures } from './coverage.js';
 import { flowFeatures, flowsOf } from './flows.js';
-import { answerOptions, contradictionErrors, parseDecisionId } from './decisions.js';
+import { answerOptions, contradictionErrors, parseDecisionId, supersededUids } from './decisions.js';
 import { globMatcher, pathExists, unmappedFiles } from './paths.js';
 import { findCredentials } from './secrets.js';
 import { steWarnings } from './ste.js';
@@ -519,13 +519,15 @@ export function validate(map: AppMap, options: ValidateOptions = {}): Validation
     if (d.raised_in !== undefined) {
       if (!isText(d.raised_in) || !/^https?:\/\/\S+$/.test(d.raised_in)) err(file, 'raised_in', 'must be the URL of the ticket that raised the decision');
     } else if (ticket) warn(file, 'raised_in', `missing: ${d.id} was raised in ticket ${ticket}; add the URL of the ticket`);
-    if (d.supersedes !== undefined) {
-      const prev = decisionsByUid.get(d.supersedes);
-      if (d.supersedes === d.uid) err(file, 'supersedes', 'a decision cannot replace itself');
-      else if (!prev) err(file, 'supersedes', `unknown decision uid "${d.supersedes}"`);
-      else if (replacedBy.has(d.supersedes)) err(file, 'supersedes', `${prev.id} is already replaced by ${decisionsByUid.get(replacedBy.get(d.supersedes)!)?.id} (a chain cannot fork)`);
+    const prevs = supersededUids(d);
+    if (d.supersedes !== undefined && (prevs.length === 0 || !prevs.every(isText))) err(file, 'supersedes', 'expected a uid, or a list of uids');
+    else for (const uid of prevs) {
+      const prev = decisionsByUid.get(uid);
+      if (uid === d.uid) err(file, 'supersedes', 'a decision cannot replace itself');
+      else if (!prev) err(file, 'supersedes', `unknown decision uid "${uid}"`);
+      else if (replacedBy.has(uid)) err(file, 'supersedes', `${prev.id} is already replaced by ${decisionsByUid.get(replacedBy.get(uid)!)?.id} (a chain cannot fork)`);
       else {
-        replacedBy.set(d.supersedes, d.uid);
+        replacedBy.set(uid, d.uid);
         const before = prev.answer?.at, after = d.answer?.at;
         if (isDate(before) && isDate(after) && after! < before!) err(file, 'answer.at', `is before the answer it replaces (${prev.id}, ${before})`);
       }

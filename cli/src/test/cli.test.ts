@@ -463,6 +463,20 @@ test('decisions - a chain keeps history; only its head counts; open questions wa
   assert.ok(line('D-4').startsWith('D-4 Rule 4: OPEN, waiting for Antonio. Is rule 4 on? Proposed by Claude: Yes.'));
 });
 
+test('decisions - one decision can replace several: a removal ends every decision about what it removes (D-58)', async () => {
+  const root = variant(dec(3, { supersedes: `[${U1}, ${U2}]`, answer: '{ value: "yes", by: agos, at: 2026-11-01 }' }));
+  assert.deepEqual((await validate(root)).errors, []);
+  const { map } = await load(root);
+  const log = reduceMapDecisions(map);
+  assert.deepEqual(log.current.map(d => d.id), ['D-3'], 'both old decisions leave');
+  assert.deepEqual(decisionChain(log, U2).map(d => d.id).sort(), ['D-1', 'D-2', 'D-3']);
+  assert.equal(decisionChain(log, U1).at(-1)?.id, 'D-3', 'the head comes last');
+
+  const bad = await validate(variant({ ...dec(3, { supersedes: '[]' }), ...dec(4, { supersedes: `[${U1}]` }), ...dec(5, { supersedes: `[${U1}, ${U2}]` }) }));
+  assert.ok(has(bad.errors, `${uid(3)}.yaml [supersedes]: expected a uid, or a list of uids`));
+  assert.ok(has(bad.errors, '[supersedes]: D-1 is already replaced by D-4 (a chain cannot fork)'));
+});
+
 test('decisions - answers must fit the question; links must not fork, loop or go back in time; agents never answer', async () => {
   const result = await validate(
     variant({
