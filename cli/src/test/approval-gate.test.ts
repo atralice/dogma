@@ -115,6 +115,13 @@ test('approval gate - map gate --base reads the base map from git and the change
   // A base with no map has no parts of hers: the pull request that adds the map passes.
   const empty = execFileSync('git', ['-C', root, '-c', 'user.email=t@t', '-c', 'user.name=t', 'commit-tree', '4b825dc642cb6eb9a060e54bf8d69288fbee4904', '-m', 'no map'], { encoding: 'utf8' }).trim();
   assert.equal(run('--base', empty).status, 0);
+  // A base whose .map/ lost its appmap.yaml is a broken map: it still fails.
+  const index = join(root, '.git', 'half-index');
+  const g = (...a: string[]) => execFileSync('git', ['-C', root, '-c', 'user.email=t@t', '-c', 'user.name=t', ...a], { encoding: 'utf8', env: { ...process.env, GIT_INDEX_FILE: index } }).trim();
+  g('read-tree', 'HEAD');
+  g('rm', '-q', '--cached', '.map/appmap.yaml');
+  const half = g('commit-tree', g('write-tree'), '-m', 'half map');
+  assert.equal(run('--base', half).status, 1);
   // With her decision on the branch, the change passes the check; its open proposal then waits for her answer.
   write(root, decision());
   git('add', '.');

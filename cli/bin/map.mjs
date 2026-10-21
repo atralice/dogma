@@ -6706,7 +6706,7 @@ async function main() {
         const baseFS = new GitFS(root, baseRev);
         const base = await loadMap(baseFS, ".map");
         const broken = base.errors.filter((e) => e.fatal);
-        const noBaseMap = baseFS.hasCommit() && !await baseFS.exists(".map/appmap.yaml");
+        const noBaseMap = baseFS.hasCommit() && !await baseFS.exists(".map");
         if (!noBaseMap && broken.length) lines.push(`The map at ${baseRev} does not load (${broken[0].file}: ${broken[0].error.split("\n")[0]}). The gate cannot check the parts of the stakeholder. In CI, check out with fetch-depth: 2.`);
         else if (!noBaseMap) lines.push(...approvalLines(base, map2, changedFiles(root, baseRev)));
       }

@@ -110,7 +110,7 @@ async function main() {
         // A base map that does not load hides her parts, so the check fails instead of passing.
         const broken = base.errors.filter(e => e.fatal);
         // A base with no map has no parts of hers yet: the pull request that adds the map passes.
-        const noBaseMap = baseFS.hasCommit() && !(await baseFS.exists('.map/appmap.yaml'));
+        const noBaseMap = baseFS.hasCommit() && !(await baseFS.exists('.map'));
         if (!noBaseMap && broken.length) lines.push(`The map at ${baseRev} does not load (${broken[0].file}: ${broken[0].error.split('\n')[0]}). The gate cannot check the parts of the stakeholder. In CI, check out with fetch-depth: 2.`);
         else if (!noBaseMap) lines.push(...approvalLines(base, map, changedFiles(root, baseRev)));
       }
