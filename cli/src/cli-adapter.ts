@@ -237,6 +237,8 @@ export async function init(cwd: string): Promise<string[]> {
     chmodSync(local, 0o755);
     done.push(`Copied the CLI to ${LOCAL_CLI_PATH}. Run map commands with \`${LOCAL_CLI} <command>\``);
   }
-  for (const path of await writeAgentsBlock(root, undefined, LOCAL_CLI)) done.push(`Wrote the AppMap block to ${relative(root, path)}`);
+  const [block, claude] = await writeAgentsBlock(root, undefined, LOCAL_CLI);
+  done.push(`Wrote the AppMap block to ${relative(root, block)}`);
+  if (claude) done.push('Wrote CLAUDE.md: it imports AGENTS.md');
   return done;
 }
