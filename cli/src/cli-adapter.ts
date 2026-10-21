@@ -177,15 +177,9 @@ export function uncommitted(cwd: string): boolean {
   if (!mapDir) return false;
   const root = dirname(mapDir);
   try {
-    if (git(root, 'ls-files', '--others', '--exclude-standard', '--', '.map')) return true;
+    return !!(git(root, 'ls-files', '--others', '--exclude-standard', '--', '.map') || git(root, 'status', '--porcelain', '--untracked-files=no'));
   } catch {
     return false;
-  }
-  try {
-    git(root, 'diff', '--quiet', 'HEAD');
-    return false;
-  } catch {
-    return true;
   }
 }
 

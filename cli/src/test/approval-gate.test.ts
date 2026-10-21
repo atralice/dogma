@@ -122,9 +122,6 @@ test('approval gate - map gate --base reads the base map from git and the change
   g('rm', '-q', '--cached', '.map/appmap.yaml');
   const half = g('commit-tree', g('write-tree'), '-m', 'half map');
   assert.equal(run('--base', half).status, 1);
-  // The loader tells the two apart: no map at all, or a map that lost a file.
-  assert.equal((await loadMap(new GitFS(root, empty), '.map')).missing, true);
-  assert.equal((await loadMap(new GitFS(root, half), '.map')).missing, undefined);
   // With her decision on the branch, the change passes the check; its open proposal then waits for her answer.
   write(root, decision());
   git('add', '.');

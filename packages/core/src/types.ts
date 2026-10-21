@@ -411,8 +411,6 @@ export interface AppMap {
   /** Raw parsed content of every file, for checks that scan all values (credentials). */
   raw: LoadedFile<unknown>[];
   errors: LoadError[];
-  /** True when the map directory does not exist: no map yet, not a broken one. */
-  missing?: boolean;
 }
 
 export interface VirtualFS {

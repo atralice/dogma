@@ -4918,8 +4918,7 @@ async function loadMap(fs, basePath = "") {
   if (!config || typeof config !== "object") {
     if (config !== null)
       errors.push({ file: "appmap.yaml", error: "expected a mapping", fatal: true });
-    const missing = config === null && !await fs.exists(basePath || ".");
-    return { config: { schema_version: 0, name: "" }, ...empty, raw, errors, ...missing && { missing } };
+    return { config: { schema_version: 0, name: "" }, ...empty, raw, errors };
   }
   const v4 = config.schema_version === PREVIOUS_SCHEMA_VERSION;
   const [surfaces, features, modules, flows, decisions, nodes, sources, zones, control] = await Promise.all([
@@ -6496,15 +6495,9 @@ function uncommitted(cwd) {
   if (!mapDir) return false;
   const root = dirname(mapDir);
   try {
-    if (git(root, "ls-files", "--others", "--exclude-standard", "--", ".map")) return true;
+    return !!(git(root, "ls-files", "--others", "--exclude-standard", "--", ".map") || git(root, "status", "--porcelain", "--untracked-files=no"));
   } catch {
     return false;
-  }
-  try {
-    git(root, "diff", "--quiet", "HEAD");
-    return false;
-  } catch {
-    return true;
   }
 }
 async function proof(cwd, targets, commit) {
@@ -6717,7 +6710,7 @@ async function main() {
         const base = await loadMap(baseFS, ".map");
         const broken = base.errors.filter((e) => e.fatal);
         if (!broken.length) lines.push(...approvalLines(base, map2, changedFiles(root, baseRev)));
-        else if (!(base.missing && baseFS.hasCommit())) lines.push(`The map at ${baseRev} does not load (${broken[0].file}: ${broken[0].error.split("\n")[0]}). The gate cannot check the parts of the stakeholder. In CI, check out with fetch-depth: 2.`);
+        else if (!(baseFS.hasCommit() && !await baseFS.exists(".map"))) lines.push(`The map at ${baseRev} does not load (${broken[0].file}: ${broken[0].error.split("\n")[0]}). The gate cannot check the parts of the stakeholder. In CI, check out with fetch-depth: 2.`);
       }
       if (lines.length === 0) console.log("\u2713 No open proposals");
       else {

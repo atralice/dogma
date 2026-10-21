@@ -112,7 +112,7 @@ async function main() {
         if (!broken.length) lines.push(...approvalLines(base, map, changedFiles(root, baseRev)));
         // A base commit with no map has no parts of hers yet: the pull request that adds the map passes.
         // A base commit that the checkout lacks (a shallow clone) also reads as no map, so it fails.
-        else if (!(base.missing && baseFS.hasCommit())) lines.push(`The map at ${baseRev} does not load (${broken[0].file}: ${broken[0].error.split('\n')[0]}). The gate cannot check the parts of the stakeholder. In CI, check out with fetch-depth: 2.`);
+        else if (!(baseFS.hasCommit() && !(await baseFS.exists('.map')))) lines.push(`The map at ${baseRev} does not load (${broken[0].file}: ${broken[0].error.split('\n')[0]}). The gate cannot check the parts of the stakeholder. In CI, check out with fetch-depth: 2.`);
       }
       if (lines.length === 0) console.log('✓ No open proposals');
       else {
