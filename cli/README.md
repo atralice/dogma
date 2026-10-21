@@ -1,6 +1,6 @@
 # AppMap CLI
 
-Reads a repo's `.map/` (schema v4, see [`docs/SCHEMA.md`](../docs/SCHEMA.md)). Agents and developers use it; nobody has to install it.
+Reads a repo's `.map/` (schema v5, see [`docs/SCHEMA.md`](../docs/SCHEMA.md)). Agents and developers use it; nobody has to install it.
 
 ## Run it
 
@@ -25,7 +25,7 @@ In this repo, `node cli/bin/map.mjs <command>` runs the same file.
 | `map agents [--write] [--file <path>] [--cli <command>]` | Prints the AppMap block for `AGENTS.md` or `CLAUDE.md`, or writes it between its markers. A new `AGENTS.md` gets a `CLAUDE.md` that imports it. The block runs `node .map/bin/map.mjs` when the repo has that copy. |
 | `map hook` | A Claude Code `PreToolUse` hook. It reads the hook JSON on stdin and runs `map check` on the edited file: ASK lets the edit go on and tells the agent to record its calls as proposals (and shows the developer a note), REFUSE blocks the edit, GO prints nothing. Files outside a mapped repo, and maps that fail to load, are left alone. This repo uses it in `.claude/settings.json`. |
 
-Targets are `feature:<id>`, `surface:<id>`, `zone:<id>`, `flow:<id>`, or a bare id (tried as feature, then surface, then zone, then flow).
+Targets are `feature:<id>`, `surface:<id>`, `module:<id>`, `flow:<id>`, or a bare id (tried as feature, then surface, then module, then flow).
 
 ## Develop
 

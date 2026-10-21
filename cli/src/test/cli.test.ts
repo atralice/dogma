@@ -786,6 +786,17 @@ test('proof - a change to control.yaml is critical: it sets who decides (D-56)',
   assert.ok((await proof(root, [], 'abc1234')).includes('**Critical:** no.'), 'no default branch to compare with');
 });
 
+test('proof - with changes that are not committed, it says to run proof again after the commit', () => {
+  const root = repo(VALID);
+  const git = (...args: string[]) => execFileSync('git', ['-C', root, ...args], { stdio: 'ignore' });
+  git('init', '-q');
+  const run = () => spawnSync('node', [cliPath, 'proof'], { cwd: root, encoding: 'utf8' });
+  assert.match(run().stderr, /not committed/);
+  git('add', '.');
+  git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'map');
+  assert.equal(run().stderr, '');
+});
+
 test('ASK - the hook, map check and the agents block give the same steps: record a proposal and continue; no ticket stops (D-185-2)', async () => {
   const root = repo(VALID);
   const { map, result } = await check(root, ['src/lib/billing/cycle.ts']);

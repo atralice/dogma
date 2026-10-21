@@ -153,6 +153,17 @@ function headCommit(root: string): string | undefined {
  * True when `.map/control.yaml` differs from the default branch (origin/HEAD), committed or not, or is new.
  * False when git or the default branch is not available.
  */
+/** True when the working tree has changes that are not committed: the proof would name the commit before them. */
+export function uncommitted(cwd: string): boolean {
+  const root = gitRoot(cwd);
+  if (!root) return false;
+  try {
+    return execFileSync('git', ['-C', root, 'status', '--porcelain'], { encoding: 'utf-8', stdio: ['ignore', 'pipe', 'ignore'] }).trim() !== '';
+  } catch {
+    return false;
+  }
+}
+
 function controlChanged(root: string): boolean {
   const git = (...args: string[]) =>
     execFileSync('git', ['-C', root, ...args], { encoding: 'utf-8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();

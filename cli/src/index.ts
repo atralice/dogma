@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 import { agentsBlock, approvalLines, loadMap, gateLines, formatCheck, summarizeByDir, DEFAULT_CLI, LOCAL_CLI, SCHEMA_VERSION } from '@appmap/core';
-import { validate, check, proof, writeAgentsBlock, hookDecision, load, init, defaultCli } from './cli-adapter.js';
+import { validate, check, proof, writeAgentsBlock, hookDecision, load, init, defaultCli, uncommitted } from './cli-adapter.js';
 import { VERSION } from './version.js';
 import { GitFS, changedFiles } from './git-fs.js';
 
@@ -120,6 +120,7 @@ async function main() {
     } else if (command === 'proof') {
       const commit = takeOption(rest, '--commit');
       console.log(await proof(cwd, rest, commit));
+      if (!commit && uncommitted(cwd)) console.error('Note: the working tree has changes that are not committed. Run map proof again after you commit, so the proof names the right commit.');
     } else if (command === 'agents') {
       const file = takeOption(rest, '--file');
       const cli = takeOption(rest, '--cli') ?? defaultCli(cwd);

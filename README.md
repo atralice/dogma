@@ -5,7 +5,7 @@ AppMap is rails for agents, generated from the code, and one window where a pers
 ## Documentation
 
 - **Product Specification:** [`docs/PRODUCT_SPEC.md`](./docs/PRODUCT_SPEC.md) — the single source of truth for what AppMap is and how it works
-- **Schema Reference:** [`docs/SCHEMA.md`](./docs/SCHEMA.md) — what the code reads and checks (schema v4)
+- **Schema Reference:** [`docs/SCHEMA.md`](./docs/SCHEMA.md) — what the code reads and checks (schema v5)
 
 ## Onboard a repo
 
