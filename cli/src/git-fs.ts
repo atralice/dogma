@@ -14,6 +14,15 @@ export class GitFS implements VirtualFS {
       return null;
     }
   }
+  /** True when the commit is there: in a shallow clone, a parent commit can be missing. */
+  hasCommit(): boolean {
+    try {
+      this.git('rev-parse', '--verify', '--quiet', `${this.rev}^{commit}`);
+      return true;
+    } catch {
+      return false;
+    }
+  }
   async exists(path: string): Promise<boolean> {
     try {
       this.git('cat-file', '-e', `${this.rev}:${path}`);

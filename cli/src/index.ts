@@ -105,11 +105,14 @@ async function main() {
       const lines = gateLines(map);
       // With --base, a change in the stakeholder's parts must have a decision that she decides (D-96-2).
       if (baseRev) {
-        const base = await loadMap(new GitFS(root, baseRev), '.map');
+        const baseFS = new GitFS(root, baseRev);
+        const base = await loadMap(baseFS, '.map');
         // A base map that does not load hides her parts, so the check fails instead of passing.
         const broken = base.errors.filter(e => e.fatal);
-        if (broken.length) lines.push(`The map at ${baseRev} does not load (${broken[0].file}: ${broken[0].error.split('\n')[0]}). The gate cannot check the parts of the stakeholder. In CI, check out with fetch-depth: 2.`);
-        else lines.push(...approvalLines(base, map, changedFiles(root, baseRev)));
+        // A base with no map has no parts of hers yet: the pull request that adds the map passes.
+        const noBaseMap = baseFS.hasCommit() && !(await baseFS.exists('.map/appmap.yaml'));
+        if (!noBaseMap && broken.length) lines.push(`The map at ${baseRev} does not load (${broken[0].file}: ${broken[0].error.split('\n')[0]}). The gate cannot check the parts of the stakeholder. In CI, check out with fetch-depth: 2.`);
+        else if (!noBaseMap) lines.push(...approvalLines(base, map, changedFiles(root, baseRev)));
       }
       if (lines.length === 0) console.log('✓ No open proposals');
       else {

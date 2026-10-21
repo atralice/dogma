@@ -6581,6 +6581,15 @@ var GitFS = class {
       return null;
     }
   }
+  /** True when the commit is there: in a shallow clone, a parent commit can be missing. */
+  hasCommit() {
+    try {
+      this.git("rev-parse", "--verify", "--quiet", `${this.rev}^{commit}`);
+      return true;
+    } catch {
+      return false;
+    }
+  }
   async exists(path) {
     try {
       this.git("cat-file", "-e", `${this.rev}:${path}`);
@@ -6694,10 +6703,12 @@ async function main() {
       const { map: map2, root } = await load2(cwd);
       const lines = gateLines(map2);
       if (baseRev) {
-        const base = await loadMap(new GitFS(root, baseRev), ".map");
+        const baseFS = new GitFS(root, baseRev);
+        const base = await loadMap(baseFS, ".map");
         const broken = base.errors.filter((e) => e.fatal);
-        if (broken.length) lines.push(`The map at ${baseRev} does not load (${broken[0].file}: ${broken[0].error.split("\n")[0]}). The gate cannot check the parts of the stakeholder. In CI, check out with fetch-depth: 2.`);
-        else lines.push(...approvalLines(base, map2, changedFiles(root, baseRev)));
+        const noBaseMap = baseFS.hasCommit() && !await baseFS.exists(".map/appmap.yaml");
+        if (!noBaseMap && broken.length) lines.push(`The map at ${baseRev} does not load (${broken[0].file}: ${broken[0].error.split("\n")[0]}). The gate cannot check the parts of the stakeholder. In CI, check out with fetch-depth: 2.`);
+        else if (!noBaseMap) lines.push(...approvalLines(base, map2, changedFiles(root, baseRev)));
       }
       if (lines.length === 0) console.log("\u2713 No open proposals");
       else {
