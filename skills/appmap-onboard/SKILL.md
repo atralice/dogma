@@ -339,6 +339,8 @@ Then suggest a test. In a fresh session, the developer asks for a small change i
 
 ## Writing map text
 
+Write `what` as a short summary of the part, in one or two sentences. Do not list what the code already shows, such as tabs, fields, steps or limits. The code is the documentation: a list drifts when the code changes, and nobody keeps it in sync.
+
 Write `what`, `reach`, decision text and always-ask items in ASD-STE100 Simplified Technical English:
 - Keep sentences short: 20 words at most for instructions, 25 for descriptions.
 - Write one topic in each sentence.
