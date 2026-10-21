@@ -1,12 +1,12 @@
 import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import { execFileSync, spawnSync } from 'child_process';
 import { agentsBlock, coverageFor, featureScopes, reduceMapDecisions, DEFAULT_PROMPTS, fillPrompt, compareDecisionIds, decisionChain, parseDecisionId, gateLines, ASK_STEPS, PROPOSAL_STEPS, controlFor, controlLine, decisionLine as formatDecisionLine, formatCheck, upsertAgentsBlock, AGENTS_END, AGENTS_START, PROOF_END, PROOF_START, SUMMARY_START, SUMMARY_END, USAGE_START, USAGE_END } from '@appmap/core';
-import { validate, check, proof, writeAgentsBlock, hookDecision, load } from '../cli-adapter.js';
+import { validate, check, proof, writeAgentsBlock, hookDecision, load, init } from '../cli-adapter.js';
 import { VERSION } from '../version.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -259,7 +259,7 @@ critical:
   - { subject: module:billing, decides: stakeholder, by: agos, at: 2026-10-05 }
   - { subject: module:billing, decides: maybe, by: agos, at: yesterday }
 always_ask:
-  - { id: money, text: Money changes., by: agos, at: 2026-10-05 }
+  - { id: user-data, text: User data changes., by: agos, at: 2026-10-05 }
   - { id: extra, text: Something., at: 2026-10-05 }
 `,
     })
@@ -268,7 +268,7 @@ always_ask:
   assert.ok(has(result.errors, '"module:billing" is marked twice'));
   assert.ok(has(result.errors, 'critical[1].decides]: expected one of'));
   assert.ok(has(result.errors, 'critical[1].at]: missing or not a YYYY-MM-DD date'));
-  assert.ok(has(result.errors, '"money" is a built-in item'));
+  assert.ok(has(result.errors, '"user-data" is a built-in item'));
   assert.ok(has(result.errors, 'always_ask[1].by]: missing required field'));
 });
 
@@ -278,7 +278,7 @@ test('validate - a critical area with no owner is a warning; elsewhere no owner 
   assert.deepEqual(result.warnings.filter(w => w.includes('critical[0]')), ['control.yaml [critical[0]]: "module:billing" is critical but has no owner yet']);
 });
 
-test('validate - e2e tests: listed files must exist; a critical area with no e2e tests is a warning', async () => {
+test('validate - e2e tests: listed files must exist; a critical area with no e2e tests is a warning, in a repo with e2e tests (D-55)', async () => {
   const drift = await validate(variant({ 'e2e/payments.spec.ts': null }));
   assert.ok(has(drift.errors, 'payments.yaml [tests]: "e2e/payments.spec.ts" does not exist (drift'));
 
@@ -287,8 +287,11 @@ test('validate - e2e tests: listed files must exist; a critical area with no e2e
 
   const none = await validate(variant({ '.map/features/payments.yaml': VALID['.map/features/payments.yaml'].replace('tests: [e2e/payments.spec.ts]\n', '') }));
   assert.deepEqual(none.errors, []);
-  assert.ok(has(none.warnings, '"module:billing" is critical but has no e2e tests'));
-  assert.ok(has(none.warnings, '"module:admin" is critical but has no e2e tests'));
+  assert.ok(!has(none.warnings, 'no e2e tests'), 'a repo with no e2e tests gets no e2e warnings');
+
+  const some = await validate(variant({}));
+  assert.ok(!has(some.warnings, '"module:billing" is critical but has no e2e tests'));
+  assert.ok(has(some.warnings, '"module:admin" is critical but has no e2e tests'));
 });
 
 test('validate - only the global owner answers global decisions', async () => {
@@ -773,6 +776,16 @@ test('proof - with no target, a template for a map-only change', async () => {
   assert.ok(text.includes('**Critical:** no.'));
 });
 
+test('proof - a change to control.yaml is critical: it sets who decides (D-56)', async () => {
+  const root = repo(VALID);
+  const git = (...args: string[]) => execFileSync('git', ['-C', root, ...args], { stdio: 'ignore' });
+  git('init', '-q');
+  assert.ok((await proof(root, [], 'abc1234')).includes('**Critical:** yes. The change sets who decides (control.yaml). Agos (stakeholder) decides.'), 'a new control.yaml');
+  git('add', '.');
+  git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'map');
+  assert.ok((await proof(root, [], 'abc1234')).includes('**Critical:** no.'), 'no default branch to compare with');
+});
+
 test('ASK - the hook, map check and the agents block give the same steps: record a proposal and continue; no ticket stops (D-185-2)', async () => {
   const root = repo(VALID);
   const { map, result } = await check(root, ['src/lib/billing/cycle.ts']);
@@ -807,10 +820,43 @@ test('agents - the block is appended once, replaced in place, and text around it
   assert.equal(upsertAgentsBlock(again, block), again);
 
   const root = variant({ 'CLAUDE.md': '# Bloc\n' });
-  const path = await writeAgentsBlock(root);
+  const [path, ...more] = await writeAgentsBlock(root);
   assert.equal(path, join(root, 'CLAUDE.md'));
+  assert.deepEqual(more, []);
   const written = readFileSync(path, 'utf-8');
   assert.ok(written.startsWith('# Bloc\n\n' + AGENTS_START) && written.trimEnd().endsWith(AGENTS_END));
+});
+
+test('agents - a new AGENTS.md gets a CLAUDE.md that imports it; a CLAUDE.md that exists is kept', async () => {
+  const fresh = repo(VALID);
+  assert.deepEqual(await writeAgentsBlock(fresh), [join(fresh, 'AGENTS.md'), join(fresh, 'CLAUDE.md')]);
+  assert.equal(readFileSync(join(fresh, 'CLAUDE.md'), 'utf-8'), '@AGENTS.md\n');
+
+  const both = repo({ ...VALID, 'AGENTS.md': '# Rules\n', 'CLAUDE.md': '# Mine\n' });
+  assert.deepEqual(await writeAgentsBlock(both), [join(both, 'AGENTS.md')]);
+  assert.equal(readFileSync(join(both, 'CLAUDE.md'), 'utf-8'), '# Mine\n');
+});
+
+test('init - copies the CLI into the repo, starts the map, and the block runs the copy (D-57)', async () => {
+  const root = repo({ 'src/main.swift': 'print("hi")\n' });
+  assert.ok((await validate(root)).errors[0].includes('npx -y github:atralice/appmap init'));
+
+  const done = await init(root);
+  assert.equal(done.length, 4);
+  const local = join(root, '.map/bin/map.mjs');
+  assert.equal(readFileSync(local, 'utf-8'), readFileSync(join(cliDir, 'bin/map.mjs'), 'utf-8'));
+  assert.ok(existsSync(join(root, '.map/appmap.yaml')));
+  assert.ok(readFileSync(join(root, 'AGENTS.md'), 'utf-8').includes('Run map commands with `node .map/bin/map.mjs <command>`'));
+  assert.equal(readFileSync(join(root, 'CLAUDE.md'), 'utf-8'), '@AGENTS.md\n');
+
+  // The started map loads, and the repo's copy runs it.
+  const run = spawnSync('node', [local, 'validate'], { cwd: root, encoding: 'utf8' });
+  assert.equal(run.status, 0, run.stderr);
+
+  // Again: the map is kept, the copy and the block are written again.
+  writeFileSync(join(root, '.map/appmap.yaml'), 'schema_version: 5\nname: mine\npeople: []\n');
+  assert.equal((await init(root)).length, 2);
+  assert.ok(readFileSync(join(root, '.map/appmap.yaml'), 'utf-8').includes('name: mine'));
 });
 
 test('validate CLI - warnings exit 0, errors exit 1', () => {

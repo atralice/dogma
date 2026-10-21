@@ -1,7 +1,7 @@
 id: cli
 title: Map CLI
 what: Commands that read the map. Agents and developers use them in a repo that has a .map/ directory.
-reach: Run `npx -y github:atralice/appmap <command>` in the repo.
+reach: Run `npx -y github:atralice/appmap init` in the repo. Then run `node .map/bin/map.mjs <command>`.
 entry: [cli/src/index.ts]
 appears_in: [cli]
 audiences: [developer, agent]

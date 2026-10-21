@@ -19,11 +19,12 @@ The skill ([`skills/appmap-onboard/SKILL.md`](./skills/appmap-onboard/SKILL.md))
 
 ## Running locally
 
-**Prerequisites:** Node 22
+**Prerequisites:** Node 22 or later
 
 **CLI** (no install needed, see [`cli/README.md`](./cli/README.md)):
 ```bash
-npx -y github:atralice/appmap validate   # in any repo with .map/
+npx -y github:atralice/appmap init       # in any repo: copies the CLI to .map/bin/
+node .map/bin/map.mjs validate          # then run the repo's copy
 node cli/bin/map.mjs check <file>     # in this repo
 ```
 

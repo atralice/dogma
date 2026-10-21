@@ -32,9 +32,9 @@ var __toESM = (mod, isNodeMode, target) => (target = mod != null ? __create(__ge
   mod
 ));
 
-// ../node_modules/picomatch/lib/constants.js
+// ../node_modules/.pnpm/picomatch@4.0.7/node_modules/picomatch/lib/constants.js
 var require_constants = __commonJS({
-  "../node_modules/picomatch/lib/constants.js"(exports, module) {
+  "../node_modules/.pnpm/picomatch@4.0.7/node_modules/picomatch/lib/constants.js"(exports, module) {
     "use strict";
     var WIN_SLASH = "\\\\/";
     var WIN_NO_SLASH = `[^${WIN_SLASH}]`;
@@ -234,9 +234,9 @@ var require_constants = __commonJS({
   }
 });
 
-// ../node_modules/picomatch/lib/utils.js
+// ../node_modules/.pnpm/picomatch@4.0.7/node_modules/picomatch/lib/utils.js
 var require_utils = __commonJS({
-  "../node_modules/picomatch/lib/utils.js"(exports) {
+  "../node_modules/.pnpm/picomatch@4.0.7/node_modules/picomatch/lib/utils.js"(exports) {
     "use strict";
     var {
       REGEX_BACKSLASH,
@@ -298,9 +298,9 @@ var require_utils = __commonJS({
   }
 });
 
-// ../node_modules/picomatch/lib/scan.js
+// ../node_modules/.pnpm/picomatch@4.0.7/node_modules/picomatch/lib/scan.js
 var require_scan = __commonJS({
-  "../node_modules/picomatch/lib/scan.js"(exports, module) {
+  "../node_modules/.pnpm/picomatch@4.0.7/node_modules/picomatch/lib/scan.js"(exports, module) {
     "use strict";
     var utils = require_utils();
     var {
@@ -636,9 +636,9 @@ var require_scan = __commonJS({
   }
 });
 
-// ../node_modules/picomatch/lib/parse.js
+// ../node_modules/.pnpm/picomatch@4.0.7/node_modules/picomatch/lib/parse.js
 var require_parse = __commonJS({
-  "../node_modules/picomatch/lib/parse.js"(exports, module) {
+  "../node_modules/.pnpm/picomatch@4.0.7/node_modules/picomatch/lib/parse.js"(exports, module) {
     "use strict";
     var constants = require_constants();
     var utils = require_utils();
@@ -1651,9 +1651,9 @@ var require_parse = __commonJS({
   }
 });
 
-// ../node_modules/picomatch/lib/picomatch.js
+// ../node_modules/.pnpm/picomatch@4.0.7/node_modules/picomatch/lib/picomatch.js
 var require_picomatch = __commonJS({
-  "../node_modules/picomatch/lib/picomatch.js"(exports, module) {
+  "../node_modules/.pnpm/picomatch@4.0.7/node_modules/picomatch/lib/picomatch.js"(exports, module) {
     "use strict";
     var scan = require_scan();
     var parse2 = require_parse();
@@ -1791,9 +1791,9 @@ var require_picomatch = __commonJS({
   }
 });
 
-// ../node_modules/picomatch/index.js
+// ../node_modules/.pnpm/picomatch@4.0.7/node_modules/picomatch/index.js
 var require_picomatch2 = __commonJS({
-  "../node_modules/picomatch/index.js"(exports, module) {
+  "../node_modules/.pnpm/picomatch@4.0.7/node_modules/picomatch/index.js"(exports, module) {
     "use strict";
     var pico = require_picomatch();
     var utils = require_utils();
@@ -1829,7 +1829,7 @@ var QUESTION_TYPES = ["noul", "choice", "score"];
 var REVERSE_COSTS = ["easy", "some-work", "hard"];
 var DECIDERS = ["stakeholder", "developer", "off-limits"];
 
-// ../node_modules/js-yaml/dist/js-yaml.mjs
+// ../node_modules/.pnpm/js-yaml@4.3.2/node_modules/js-yaml/dist/js-yaml.mjs
 function getDefaultExportFromCjs(x) {
   return x && x.__esModule && Object.prototype.hasOwnProperty.call(x, "default") ? x["default"] : x;
 }
@@ -5143,8 +5143,11 @@ function coverageFor(map2, subject) {
   };
 }
 var isCovered = (c) => c.covered > 0;
+function hasE2e(map2) {
+  return [...map2.features, ...map2.flows].some((x) => testsOf(x.data).length > 0);
+}
 function isGap(map2, subject) {
-  return (map2.control.critical ?? []).some((m) => m?.subject === subject) && isPresent(map2, subject) && !isCovered(coverageFor(map2, subject));
+  return hasE2e(map2) && (map2.control.critical ?? []).some((m) => m?.subject === subject) && isPresent(map2, subject) && !isCovered(coverageFor(map2, subject));
 }
 
 // ../packages/core/dist/flows.js
@@ -5216,7 +5219,6 @@ function subjectTitle(map2, subject) {
 // ../packages/core/dist/control.js
 var DEFAULT_ALWAYS_ASK = [
   { id: "contradicts-decision", text: "The change contradicts a recorded decision.", default: true },
-  { id: "money", text: "The change touches money: prices, payments, fees, billing or payouts.", default: true },
   { id: "user-data", text: "The change deletes user data, or shows user data to people who could not see it before.", default: true }
 ];
 function alwaysAsk(map2) {
@@ -6162,6 +6164,8 @@ function formatCheck(map2, result) {
 
 // ../packages/core/dist/agents.js
 var DEFAULT_CLI = "npx -y github:atralice/appmap";
+var LOCAL_CLI_PATH = ".map/bin/map.mjs";
+var LOCAL_CLI = `node ${LOCAL_CLI_PATH}`;
 var AGENTS_START = "<!-- appmap:start -->";
 var AGENTS_END = "<!-- appmap:end -->";
 function agentsBlock(cli = DEFAULT_CLI) {
@@ -6239,7 +6243,7 @@ function usageTemplate() {
     USAGE_END
   ].join("\n");
 }
-function proofTemplate(map2, targets, commit) {
+function proofTemplate(map2, targets, commit, controlChanged2 = false) {
   const subjects = targets.map((t) => {
     const s = resolveSubject(map2, t);
     if (!s)
@@ -6261,7 +6265,11 @@ function proofTemplate(map2, targets, commit) {
           modules.add(z);
   }
   const control = strictest(subjects.flatMap((s) => controlFor(map2, s).marks));
-  const critical = control.decides === "stakeholder" ? `yes. ${deciderLabel(map2, "stakeholder")} decides. The developer gets the stakeholder's call before approval.` : control.decides === "off-limits" ? "yes, off limits. Agents must not make this change." : `${control.critical ? "yes" : "no"}. ${deciderLabel(map2, "developer")} approves from this proof.`;
+  const stakeholderDecides2 = `${deciderLabel(map2, "stakeholder")} decides. The developer gets the stakeholder's call before approval.`;
+  const critical = control.decides === "off-limits" ? "yes, off limits. Agents must not make this change." : control.decides === "stakeholder" ? `yes. ${stakeholderDecides2}` : (
+    // A change to control.yaml sets who decides, so the stakeholder approves it (D-56).
+    controlChanged2 ? `yes. The change sets who decides (control.yaml). ${stakeholderDecides2}` : `${control.critical ? "yes" : "no"}. ${deciderLabel(map2, "developer")} approves from this proof.`
+  );
   const e2e = [...new Set(subjects.flatMap((s) => coverageFor(map2, s).tests))].sort();
   const partsLine = subjects.length ? subjects.map(title).join(", ") : "none: a change to the map or the repo setup only";
   return [
@@ -6358,8 +6366,9 @@ function approvalLines(base, head, files) {
 
 // src/cli-adapter.ts
 import { execFileSync } from "child_process";
-import { existsSync as existsSync2, readdirSync as readdirSync2, readFileSync as readFileSync2, writeFileSync } from "fs";
-import { dirname, join, relative, resolve, sep } from "path";
+import { chmodSync, copyFileSync, existsSync as existsSync2, mkdirSync, readdirSync as readdirSync2, readFileSync as readFileSync2, writeFileSync } from "fs";
+import { basename, dirname, join, relative, resolve, sep } from "path";
+import { fileURLToPath } from "url";
 
 // src/fs-adapter.ts
 import { existsSync, readFileSync, readdirSync } from "fs";
@@ -6384,7 +6393,7 @@ var NodeFSAdapter = class {
 };
 
 // src/cli-adapter.ts
-var NOT_FOUND = ".map/ directory not found (searched up from current directory)";
+var NOT_FOUND = `.map/ directory not found (searched up from current directory). To start one, run \`${DEFAULT_CLI} init\``;
 function findMapDir(start) {
   for (let dir = start; ; dir = dirname(dir)) {
     if (existsSync2(join(dir, ".map"))) return join(dir, ".map");
@@ -6469,21 +6478,74 @@ function headCommit(root) {
     return void 0;
   }
 }
+function controlChanged(root) {
+  const git = (...args) => execFileSync("git", ["-C", root, ...args], { encoding: "utf-8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+  try {
+    if (git("ls-files", "--others", "--exclude-standard", "--", ".map/control.yaml")) return true;
+    const base = git("merge-base", "HEAD", git("symbolic-ref", "--short", "refs/remotes/origin/HEAD"));
+    return git("diff", "--name-only", base, "--", ".map/control.yaml") !== "";
+  } catch {
+    return false;
+  }
+}
 async function proof(cwd, targets, commit) {
   const { map: map2, root } = await load2(cwd);
-  return proofTemplate(map2, targets, commit ?? headCommit(root));
+  return proofTemplate(map2, targets, commit ?? headCommit(root), controlChanged(root));
 }
 function agentsFile(root, file) {
   if (file) return resolve(root, file);
   const found = ["AGENTS.md", "CLAUDE.md"].find((f) => existsSync2(join(root, f)));
   return join(root, found ?? "AGENTS.md");
 }
-async function writeAgentsBlock(cwd, file, cli = DEFAULT_CLI) {
+function defaultCli(cwd) {
+  const mapDir = findMapDir(cwd);
+  return mapDir && existsSync2(join(dirname(mapDir), LOCAL_CLI_PATH)) ? LOCAL_CLI : DEFAULT_CLI;
+}
+async function writeAgentsBlock(cwd, file, cli = defaultCli(cwd)) {
   const { root } = await load2(cwd);
   const path = agentsFile(root, file);
   const content = existsSync2(path) ? readFileSync2(path, "utf-8") : "";
   writeFileSync(path, upsertAgentsBlock(content, agentsBlock(cli)));
-  return path;
+  const claude = join(root, "CLAUDE.md");
+  if (!file && basename(path) === "AGENTS.md" && !existsSync2(claude)) {
+    writeFileSync(claude, "@AGENTS.md\n");
+    return [path, claude];
+  }
+  return [path];
+}
+function bundlePath() {
+  const self = fileURLToPath(import.meta.url);
+  return self.endsWith(".mjs") ? self : resolve(dirname(self), "../bin/map.mjs");
+}
+function gitRoot(cwd) {
+  try {
+    return execFileSync("git", ["-C", cwd, "rev-parse", "--show-toplevel"], { encoding: "utf-8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+  } catch {
+    return void 0;
+  }
+}
+async function init(cwd) {
+  const mapDir = findMapDir(cwd);
+  const root = mapDir ? dirname(mapDir) : gitRoot(cwd) ?? cwd;
+  const done = [];
+  const config = join(root, ".map", "appmap.yaml");
+  if (!existsSync2(config)) {
+    mkdirSync(dirname(config), { recursive: true });
+    writeFileSync(config, `schema_version: 5
+name: ${basename(root)}
+people: []
+`);
+    done.push(`Started ${relative(root, config)}`);
+  }
+  const local = join(root, LOCAL_CLI_PATH);
+  if (resolve(bundlePath()) !== resolve(local)) {
+    mkdirSync(dirname(local), { recursive: true });
+    copyFileSync(bundlePath(), local);
+    chmodSync(local, 493);
+    done.push(`Copied the CLI to ${LOCAL_CLI_PATH}. Run map commands with \`${LOCAL_CLI} <command>\``);
+  }
+  for (const path of await writeAgentsBlock(root, void 0, LOCAL_CLI)) done.push(`Wrote the AppMap block to ${relative(root, path)}`);
+  return done;
 }
 
 // src/version.ts
@@ -6535,6 +6597,8 @@ function printHelp() {
 AppMap CLI v${VERSION} - Schema v${SCHEMA_VERSION}
 
 Usage:
+  map init                           Set up AppMap in this repo, or update its copy of the CLI: copies
+                                     the CLI to .map/bin/, starts .map/appmap.yaml, writes the AppMap block
   map validate [--json] [--verbose]  Check .map/: fields, pointers, drift, control, credentials
                                      (--verbose lists every file that is not mapped yet)
   map check <file>... [--json]       Before a change: GO, ASK (continue and record proposals) or REFUSE
@@ -6555,8 +6619,10 @@ Usage:
 Targets (map proof):
   feature:<id>, surface:<id>, module:<id>, flow:<id>, or a bare id (feature, then surface, then module, then flow)
 
-Run without installing:
-  ${DEFAULT_CLI} <command>
+Start in a repo:
+  ${DEFAULT_CLI} init
+Then run the repo's copy:
+  ${LOCAL_CLI} <command>
 `);
 }
 function takeOption(args, name) {
@@ -6587,7 +6653,10 @@ async function main() {
   const verbose = takeFlag(rest, "--verbose");
   const cwd = process.cwd();
   try {
-    if (command === "validate") {
+    if (command === "init") {
+      for (const line of await init(cwd)) console.log(`\u2713 ${line}`);
+      console.log(`Next: map the code (see the appmap-onboard skill), then run \`${LOCAL_CLI} validate\`.`);
+    } else if (command === "validate") {
       const result = await validate2(cwd);
       if (json2) {
         console.log(JSON.stringify(result, null, 2));
@@ -6630,8 +6699,8 @@ async function main() {
       console.log(await proof(cwd, rest, commit));
     } else if (command === "agents") {
       const file = takeOption(rest, "--file");
-      const cli = takeOption(rest, "--cli") ?? DEFAULT_CLI;
-      if (takeFlag(rest, "--write")) console.log(`\u2713 AppMap block written to ${await writeAgentsBlock(cwd, file, cli)}`);
+      const cli = takeOption(rest, "--cli") ?? defaultCli(cwd);
+      if (takeFlag(rest, "--write")) console.log(`\u2713 AppMap block written to ${(await writeAgentsBlock(cwd, file, cli)).join(" and ")}`);
       else console.log(agentsBlock(cli));
     } else if (command === "hook") {
       let stdin = "";

@@ -134,7 +134,7 @@ describe('buildControlView', () => {
     assert.deepStrictEqual([pay.title, pay.critical, pay.controller, pay.hers], ['Payments', true, 'Agos', true]);
     assert.strictEqual(pay.marked, 'Marked critical by Agos on 2026-10-05, recorded by Toni');
 
-    assert.strictEqual(view.alwaysAsk.filter(a => a.isDefault).length, 3);
+    assert.strictEqual(view.alwaysAsk.filter(a => a.isDefault).length, 2);
     const own = view.alwaysAsk.find(a => a.id === 'emails')!;
     assert.strictEqual(own.isDefault, false);
     assert.strictEqual(own.attribution, 'by Agos on 2026-10-05');

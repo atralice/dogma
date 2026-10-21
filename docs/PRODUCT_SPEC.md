@@ -239,13 +239,13 @@ Before agents start, the stakeholder's first calls are recorded:
 
 - **Critical marks.** Which parts or zones are critical. The agent proposes candidates from the code (payments, auth, user data) as guesses. The stakeholder confirms or changes them.
 - **Delegation.** For each critical area: the stakeholder decides, the developer decides, or off limits (agents don't change it). Everything not critical is decided by the developer.
-- **Always-ask floor.** Three defaults are always on: contradicting a recorded decision, touching money, and deleting or exposing user data. The stakeholder can add their own items (a made-up example: "anything that changes what members see on their workout screen").
+- **Always-ask floor.** Two defaults are always on: contradicting a recorded decision, and deleting or exposing user data. An app that handles money adds an item for it (D-54). The stakeholder can add their own items (a made-up example: "anything that changes what members see on their workout screen").
 
 In Phase 1 the stakeholder doesn't have the web app yet. The developer walks through the agent's proposal with them and records their answers, each attributed to the stakeholder ("critical: marked by Agos on 2026-10-05, recorded by Antonio"). In Phase 2 the stakeholder views and changes these in the web app herself, including un-marking an area she kept, which hands it back to the developer.
 
 **Enforcement in Phase 1** (Antonio's decision, 2026-10-04).
 - Agents read the marks, delegation and floor before acting. They refuse off-limits areas.
-- **A critical decision** is one that contradicts a recorded decision, touches money, deletes or exposes user data, touches a critical area, or hits one of the stakeholder's always-ask items.
+- **A critical decision** is one that contradicts a recorded decision, deletes or exposes user data, touches a critical area, or hits one of the stakeholder's always-ask items.
 - **Three cases:**
 
 | Case | During work | Before merge |

@@ -1,0 +1,37 @@
+uid: 6d5a4b03-ab34-4a4c-b18c-2b1cdd4db38e
+id: D-54
+title: Money in the always-ask list
+question:
+  type: choice
+  instructions: >-
+    The always-ask list had three built-in items that nobody can remove, and money was one of them. Funes has no money, but each check showed the money item. Is money a built-in item?
+  criteria:
+    opt-in: >-
+      Money is not built in. An app that handles money adds its own always-ask item. The onboarding skill proposes it when the code has prices, payments or billing.
+    built-in: >-
+      Money stays a built-in item in every repo.
+scope: feature:map-check
+answer:
+  value: opt-in
+  by: antonio
+  at: "2026-10-20"
+  recorded_by: claude
+proposed:
+  value: opt-in
+  by: claude
+  at: "2026-10-20"
+  why: >-
+    Many apps have no money. A built-in item that does not apply is noise in each check, and agents learn to ignore the list.
+options:
+  opt-in:
+    gain: The always-ask list shows only items that apply to the app.
+    cost: An app with money must add the item. If nobody adds it, agents do not ask about money.
+    when: Pick it when many repos have no money.
+    example: Funes shows no money item. A gym app adds "The change touches prices or payments."
+    reverse: { cost: easy, why: "Put the item back in the built-in list." }
+  built-in:
+    gain: No app forgets to ask about money.
+    cost: Each check in an app with no money shows an item that does not apply.
+    when: Pick it when most repos handle money.
+    example: Funes shows the money item in each check.
+    reverse: { cost: easy, why: "Remove the item from the built-in list." }

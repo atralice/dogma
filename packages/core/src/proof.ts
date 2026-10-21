@@ -57,8 +57,9 @@ export function usageTemplate(): string {
 /**
  * What a pull request description needs from the agent: the plain summary, the proof bundle and the usage summary.
  * The agent finds the tests as it finds the rest of the code: the template names no command (D-181-4).
+ * `controlChanged`: the change edits `.map/control.yaml`, so it sets who decides.
  */
-export function proofTemplate(map: AppMap, targets: readonly string[], commit?: string): string {
+export function proofTemplate(map: AppMap, targets: readonly string[], commit?: string, controlChanged = false): string {
   const subjects = targets.map(t => {
     const s = resolveSubject(map, t);
     if (!s) throw new Error(`Not found: ${t}. Use an id from .map/features/, surfaces/, modules/ or flows/.`);
@@ -74,12 +75,16 @@ export function proofTemplate(map: AppMap, targets: readonly string[], commit?: 
   }
 
   const control = strictest(subjects.flatMap(s => controlFor(map, s).marks));
+  const stakeholderDecides = `${deciderLabel(map, 'stakeholder')} decides. The developer gets the stakeholder's call before approval.`;
   const critical =
-    control.decides === 'stakeholder'
-      ? `yes. ${deciderLabel(map, 'stakeholder')} decides. The developer gets the stakeholder's call before approval.`
-      : control.decides === 'off-limits'
-        ? 'yes, off limits. Agents must not make this change.'
-        : `${control.critical ? 'yes' : 'no'}. ${deciderLabel(map, 'developer')} approves from this proof.`;
+    control.decides === 'off-limits'
+      ? 'yes, off limits. Agents must not make this change.'
+      : control.decides === 'stakeholder'
+        ? `yes. ${stakeholderDecides}`
+        : // A change to control.yaml sets who decides, so the stakeholder approves it (D-56).
+          controlChanged
+          ? `yes. The change sets who decides (control.yaml). ${stakeholderDecides}`
+          : `${control.critical ? 'yes' : 'no'}. ${deciderLabel(map, 'developer')} approves from this proof.`;
 
   const e2e = [...new Set(subjects.flatMap(s => coverageFor(map, s).tests))].sort();
 
