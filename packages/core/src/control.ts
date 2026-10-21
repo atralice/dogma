@@ -2,10 +2,12 @@ import type { AlwaysAskItem, AppMap, AppNode, CriticalMark, Decider, Feature, Fl
 import { entryHas, moduleHas } from './paths.js';
 import { flowFeatures, flowsOf } from './flows.js';
 
-/** Always on. The stakeholder can add items but can't remove these. */
+/**
+ * Always on. The stakeholder can add items but can't remove these. Money is not one: an app that handles money
+ * adds its own item (D-54).
+ */
 export const DEFAULT_ALWAYS_ASK: readonly AlwaysAskItem[] = [
   { id: 'contradicts-decision', text: 'The change contradicts a recorded decision.', default: true },
-  { id: 'money', text: 'The change touches money: prices, payments, fees, billing or payouts.', default: true },
   { id: 'user-data', text: 'The change deletes user data, or shows user data to people who could not see it before.', default: true },
 ];
 

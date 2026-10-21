@@ -1,6 +1,7 @@
 import { execFileSync } from 'child_process';
-import { existsSync, readdirSync, readFileSync, writeFileSync } from 'fs';
-import { dirname, join, relative, resolve, sep } from 'path';
+import { chmodSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'fs';
+import { basename, dirname, join, relative, resolve, sep } from 'path';
+import { fileURLToPath } from 'url';
 import {
   loadMap,
   validate as coreValidate,
@@ -10,12 +11,14 @@ import {
   agentsBlock,
   upsertAgentsBlock,
   DEFAULT_CLI,
+  LOCAL_CLI,
+  LOCAL_CLI_PATH,
   ASK_STEPS
 } from '@appmap/core';
 import type { AppMap, CheckResult, ValidationResult } from '@appmap/core';
 import { NodeFSAdapter } from './fs-adapter.js';
 
-const NOT_FOUND = '.map/ directory not found (searched up from current directory)';
+const NOT_FOUND = `.map/ directory not found (searched up from current directory). To start one, run \`${DEFAULT_CLI} init\``;
 
 /** The nearest `.map/` at or above `start`. */
 function findMapDir(start: string): string | null {
@@ -146,9 +149,25 @@ function headCommit(root: string): string | undefined {
   }
 }
 
+/**
+ * True when `.map/control.yaml` differs from the default branch (origin/HEAD), committed or not, or is new.
+ * False when git or the default branch is not available.
+ */
+function controlChanged(root: string): boolean {
+  const git = (...args: string[]) =>
+    execFileSync('git', ['-C', root, ...args], { encoding: 'utf-8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+  try {
+    if (git('ls-files', '--others', '--exclude-standard', '--', '.map/control.yaml')) return true;
+    const base = git('merge-base', 'HEAD', git('symbolic-ref', '--short', 'refs/remotes/origin/HEAD'));
+    return git('diff', '--name-only', base, '--', '.map/control.yaml') !== '';
+  } catch {
+    return false;
+  }
+}
+
 export async function proof(cwd: string, targets: string[], commit?: string): Promise<string> {
   const { map, root } = await load(cwd);
-  return proofTemplate(map, targets, commit ?? headCommit(root));
+  return proofTemplate(map, targets, commit ?? headCommit(root), controlChanged(root));
 }
 
 /** The file the block goes in: the given one, else AGENTS.md or CLAUDE.md when one exists, else AGENTS.md. */
@@ -158,11 +177,68 @@ export function agentsFile(root: string, file?: string): string {
   return join(root, found ?? 'AGENTS.md');
 }
 
-/** Writes the block into the agents file and returns its path. */
-export async function writeAgentsBlock(cwd: string, file?: string, cli: string = DEFAULT_CLI): Promise<string> {
+/** The CLI command for the agents block: the repo's own copy when `map init` made one, else npx (D-57). */
+export function defaultCli(cwd: string): string {
+  const mapDir = findMapDir(cwd);
+  return mapDir && existsSync(join(dirname(mapDir), LOCAL_CLI_PATH)) ? LOCAL_CLI : DEFAULT_CLI;
+}
+
+/**
+ * Writes the block into the agents file and returns the paths it wrote. When the block goes in a new AGENTS.md and
+ * the repo has no CLAUDE.md, it also writes a CLAUDE.md that imports AGENTS.md, so Claude Code reads the block too.
+ */
+export async function writeAgentsBlock(cwd: string, file?: string, cli: string = defaultCli(cwd)): Promise<string[]> {
   const { root } = await load(cwd);
   const path = agentsFile(root, file);
   const content = existsSync(path) ? readFileSync(path, 'utf-8') : '';
   writeFileSync(path, upsertAgentsBlock(content, agentsBlock(cli)));
-  return path;
+  const claude = join(root, 'CLAUDE.md');
+  if (!file && basename(path) === 'AGENTS.md' && !existsSync(claude)) {
+    writeFileSync(claude, '@AGENTS.md\n');
+    return [path, claude];
+  }
+  return [path];
+}
+
+/** The bundled CLI: this file in the bundle, or cli/bin/map.mjs when it runs from the compiled sources. */
+function bundlePath(): string {
+  const self = fileURLToPath(import.meta.url);
+  return self.endsWith('.mjs') ? self : resolve(dirname(self), '../bin/map.mjs');
+}
+
+function gitRoot(cwd: string): string | undefined {
+  try {
+    return execFileSync('git', ['-C', cwd, 'rev-parse', '--show-toplevel'], { encoding: 'utf-8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Sets up AppMap in a repo, or updates its copy of the CLI. It copies the CLI into `.map/bin/`, starts
+ * `.map/appmap.yaml` when there is none, and writes the agents block. Map files that exist are never changed.
+ * Returns what it did, one line each.
+ */
+export async function init(cwd: string): Promise<string[]> {
+  const mapDir = findMapDir(cwd);
+  const root = mapDir ? dirname(mapDir) : (gitRoot(cwd) ?? cwd);
+  const done: string[] = [];
+  const config = join(root, '.map', 'appmap.yaml');
+  if (!existsSync(config)) {
+    mkdirSync(dirname(config), { recursive: true });
+    writeFileSync(config, `schema_version: 5\nname: ${basename(root)}\npeople: []\n`);
+    done.push(`Started ${relative(root, config)}`);
+  }
+  // The repo runs its own copy: no network and no install for each check or hook (D-57). Run init again to update it.
+  const local = join(root, LOCAL_CLI_PATH);
+  if (resolve(bundlePath()) !== resolve(local)) {
+    mkdirSync(dirname(local), { recursive: true });
+    copyFileSync(bundlePath(), local);
+    chmodSync(local, 0o755);
+    done.push(`Copied the CLI to ${LOCAL_CLI_PATH}. Run map commands with \`${LOCAL_CLI} <command>\``);
+  }
+  const [block, claude] = await writeAgentsBlock(root, undefined, LOCAL_CLI);
+  done.push(`Wrote the AppMap block to ${relative(root, block)}`);
+  if (claude) done.push('Wrote CLAUDE.md: it imports AGENTS.md');
+  return done;
 }

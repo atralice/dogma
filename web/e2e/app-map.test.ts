@@ -83,10 +83,10 @@ test('Map: a walk of a flow: the pointer starts at the first step, a fork asks w
   assert.equal(await at(), 'onboard', 'the pointer is on the first step');
   const fork = page.getByRole('group', { name: 'Ways out of Onboard a repo' });
   assert.match(await fork.innerText(), /What happens at Onboard a repo\?/i);
-  assert.match(await fork.getByRole('button').first().innerText(), /map validate[\s\S]*the flow/i, 'the way of the flow first');
+  assert.match(await fork.getByRole('button').first().innerText(), /map init[\s\S]*the flow/i, 'the way of the flow first');
   await shot('app-map-11-walk');
   await fork.getByRole('button').first().click();
-  assert.equal(await at(), 'cli-validate', 'the pointer walks the way');
+  assert.equal(await at(), 'cli-init', 'the pointer walks the way');
   assert.equal(await page.getByRole('button', { name: 'Follow' }).count(), 0, 'a click on a way is not a move of the map: the camera still follows');
   const bar = page.getByRole('navigation', { name: 'Walk' });
   await bar.getByRole('button', { name: 'Back' }).click();

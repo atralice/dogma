@@ -32,7 +32,7 @@ const shot = (name: string) => page.screenshot({ path: join(outDir, `${name}.png
 test('A feature names its flows; flows, surfaces, modules and roles are plain text (D-46, D-181-1)', async () => {
   await open('f/map-validate/');
   const main = page.locator('main');
-  assert.match(await main.innerText(), /Onboarding \(step 2 of 6\)/);
+  assert.match(await main.innerText(), /Onboarding \(step 3 of 7\)/);
   for (const name of [/Onboarding/, 'Developers', 'Map CLI']) assert.equal(await main.getByRole('link', { name }).count(), 0, `${name} has no page`);
   await shot('flows-3-feature');
 });

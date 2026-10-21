@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
-import { agentsBlock, approvalLines, loadMap, gateLines, formatCheck, summarizeByDir, DEFAULT_CLI, SCHEMA_VERSION } from '@appmap/core';
-import { validate, check, proof, writeAgentsBlock, hookDecision, load } from './cli-adapter.js';
+import { agentsBlock, approvalLines, loadMap, gateLines, formatCheck, summarizeByDir, DEFAULT_CLI, LOCAL_CLI, SCHEMA_VERSION } from '@appmap/core';
+import { validate, check, proof, writeAgentsBlock, hookDecision, load, init, defaultCli } from './cli-adapter.js';
 import { VERSION } from './version.js';
 import { GitFS, changedFiles } from './git-fs.js';
 
@@ -10,6 +10,8 @@ function printHelp() {
 AppMap CLI v${VERSION} - Schema v${SCHEMA_VERSION}
 
 Usage:
+  map init                           Set up AppMap in this repo, or update its copy of the CLI: copies
+                                     the CLI to .map/bin/, starts .map/appmap.yaml, writes the AppMap block
   map validate [--json] [--verbose]  Check .map/: fields, pointers, drift, control, credentials
                                      (--verbose lists every file that is not mapped yet)
   map check <file>... [--json]       Before a change: GO, ASK (continue and record proposals) or REFUSE
@@ -30,8 +32,10 @@ Usage:
 Targets (map proof):
   feature:<id>, surface:<id>, module:<id>, flow:<id>, or a bare id (feature, then surface, then module, then flow)
 
-Run without installing:
-  ${DEFAULT_CLI} <command>
+Start in a repo:
+  ${DEFAULT_CLI} init
+Then run the repo's copy:
+  ${LOCAL_CLI} <command>
 `);
 }
 
@@ -69,7 +73,10 @@ async function main() {
   const cwd = process.cwd();
 
   try {
-    if (command === 'validate') {
+    if (command === 'init') {
+      for (const line of await init(cwd)) console.log(`✓ ${line}`);
+      console.log(`Next: map the code (see the appmap-onboard skill), then run \`${LOCAL_CLI} validate\`.`);
+    } else if (command === 'validate') {
       const result = await validate(cwd);
       if (json) {
         console.log(JSON.stringify(result, null, 2));
@@ -115,8 +122,8 @@ async function main() {
       console.log(await proof(cwd, rest, commit));
     } else if (command === 'agents') {
       const file = takeOption(rest, '--file');
-      const cli = takeOption(rest, '--cli') ?? DEFAULT_CLI;
-      if (takeFlag(rest, '--write')) console.log(`✓ AppMap block written to ${await writeAgentsBlock(cwd, file, cli)}`);
+      const cli = takeOption(rest, '--cli') ?? defaultCli(cwd);
+      if (takeFlag(rest, '--write')) console.log(`✓ AppMap block written to ${(await writeAgentsBlock(cwd, file, cli)).join(' and ')}`);
       else console.log(agentsBlock(cli));
     } else if (command === 'hook') {
       let stdin = '';

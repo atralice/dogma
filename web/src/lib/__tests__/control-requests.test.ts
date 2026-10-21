@@ -51,7 +51,7 @@ test('control requests - her edits are checked against the map: plain titles, no
   assert.match(error([{ type: 'mark', key: 'module:web-shell', decides: 'off-limits' }]), /take back, hand off/);
   assert.match(error([{ type: 'mark', key: 'module:nope', decides: 'stakeholder' }]), /no part or module/);
   assert.match(error([{ type: 'mark', key: 'flow:onboarding', decides: 'stakeholder' }]), /no part or module/);
-  assert.match(error([{ type: 'always-ask', text: 'The change touches money: prices, payments, fees, billing or payouts.' }]), /already/);
+  assert.match(error([{ type: 'always-ask', text: 'The change deletes user data, or shows user data to people who could not see it before.' }]), /already/);
   assert.match(error([{ type: 'always-ask', text: 'x'.repeat(301) }]), /at most/);
   assert.match(error([{ type: 'mark', key: 'module:core', decides: 'stakeholder' }]), /already in the map/);
   assert.match(error([]), /no changes/);

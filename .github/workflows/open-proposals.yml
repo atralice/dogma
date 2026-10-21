@@ -22,8 +22,8 @@ jobs:
 
       - uses: actions/setup-node@v4
         with:
-          node-version: '22'
+          node-version: '26'
 
-      # The committed bundle needs no install. Client repos run `npx -y github:atralice/appmap gate` (D-7).
+      # The committed bundle needs no install. Client repos run their copy from `map init`: `node .map/bin/map.mjs gate` (D-57).
       - name: Every proposal has an answer, and changes in the stakeholder's parts have her decisions
         run: node cli/bin/map.mjs gate ${{ github.event_name == 'pull_request' && '--base HEAD^1' || '' }}

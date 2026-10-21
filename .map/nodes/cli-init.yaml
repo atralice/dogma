@@ -1,0 +1,5 @@
+id: cli-init
+kind: action
+title: map init
+feature: map-init
+modules: [cli, core]

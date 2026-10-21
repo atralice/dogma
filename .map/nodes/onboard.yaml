@@ -7,6 +7,7 @@ feature: onboard-skill
 modules: [skills]
 door: { address: "/appmap:appmap-onboard", main: true }
 arcs:
+  - { to: cli-init }
   - { to: cli-validate }
   - { to: cli-agents }
   - { to: control-hook }

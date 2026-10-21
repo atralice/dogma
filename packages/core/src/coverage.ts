@@ -74,10 +74,21 @@ export function coverageFor(map: AppMap, subject: string): Coverage {
 
 export const isCovered = (c: Coverage) => c.covered > 0;
 
+/** True when the map lists e2e tests anywhere: in a feature or in a flow. */
+export function hasE2e(map: AppMap): boolean {
+  return [...map.features, ...map.flows].some(x => testsOf(x.data).length > 0);
+}
+
 /**
  * A gap: a present subject with its own critical mark (not one it inherits from its surface or modules) and no e2e tests.
+ * A repo with no e2e tests has no gaps: AppMap asks for e2e tests only where the repo has them (D-55).
  * `map validate` uses this rule.
  */
 export function isGap(map: AppMap, subject: string): boolean {
-  return (map.control.critical ?? []).some(m => m?.subject === subject) && isPresent(map, subject) && !isCovered(coverageFor(map, subject));
+  return (
+    hasE2e(map) &&
+    (map.control.critical ?? []).some(m => m?.subject === subject) &&
+    isPresent(map, subject) &&
+    !isCovered(coverageFor(map, subject))
+  );
 }

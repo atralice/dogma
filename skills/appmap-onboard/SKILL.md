@@ -16,7 +16,7 @@ You set up AppMap in the repo that you are working in. Onboarding is done when t
 - **Ask about structure only.** Do not ask business-rule questions. Agents capture those later, when real work raises them. Do not ask anything that a two-minute code search answers.
 - **Write map text in ASD-STE100 Simplified Technical English.** See "Writing map text" below.
 
-Run map commands with `npx -y github:atralice/appmap <command>`. In this file, `map <command>` means that. The command needs read access to `atralice/appmap` (the same access that loaded this file). If it does not run, stop and tell the developer.
+First run `npx -y github:atralice/appmap init` in the repo root. It copies the CLI to `.map/bin/map.mjs`, starts `.map/appmap.yaml` when there is none, and writes the AppMap block to `AGENTS.md` (and a `CLAUDE.md` that imports it). It needs read access to `atralice/appmap` (the same access that loaded this file). If it does not run, stop and tell the developer. After that, run map commands with `node .map/bin/map.mjs <command>`. In this file, `map <command>` means that. Commit `.map/bin/map.mjs` with the map. To update it later, run init again.
 
 ## Step 0. Look at what exists
 
@@ -240,7 +240,7 @@ The stakeholder makes these calls. Before agents start, record them.
    - `developer`: the developer decides and approves from the proof.
    - `off-limits`: agents do not change it.
    Everything that is not critical is the developer's to decide.
-3. **Always-ask items.** Three items are always on and nobody can remove them: a change that contradicts a recorded decision, a change that touches money, and a change that deletes or exposes user data. Ask the stakeholder for their own items. Example: "Anything that changes what members see on their workout screen."
+3. **Always-ask items.** Two items are always on and nobody can remove them: a change that contradicts a recorded decision, and a change that deletes or exposes user data. If the app handles money (prices, payments, billing), propose an item for it. Ask the stakeholder for their own items. Example: "Anything that changes what members see on their workout screen."
 4. **Record the answers** in `.map/control.yaml`. Each record has `by` (the stakeholder), `recorded_by` (the developer) and `at` (the date of the call, YYYY-MM-DD).
 
 Record only what the developer tells you that the stakeholder said. If the stakeholder is not available yet, record `developer` and `stakeholder` only. Tell the developer that this step is open and that agents treat every area as the developer's until it is complete. Never fill in the stakeholder's answers yourself. If there is no stakeholder, the developer makes these calls and `by` is the developer.
@@ -272,11 +272,9 @@ A feature inherits the marks of its surface and its modules. A mark on a shared 
 
 ## Step 5. Agent instructions
 
-Run `map agents --write`. It adds a marked block to `AGENTS.md`, or to `CLAUDE.md` when only that file exists. The block points agents to the map, control, the decisions and the proof loop. It changes nothing outside its markers. To pick the file, use `--file CLAUDE.md`.
+`map init` wrote the AppMap block. Run `map agents --write` again after you change the repo's agent files. It adds a marked block to `AGENTS.md`, or to `CLAUDE.md` when only that file exists. When it makes a new `AGENTS.md` and the repo has no `CLAUDE.md`, it also makes a `CLAUDE.md` with the line `@AGENTS.md`, because Claude Code reads `CLAUDE.md`. The block points agents to the map, control, the decisions and the proof loop. It changes nothing outside its markers. To pick the file, use `--file CLAUDE.md`. If a `CLAUDE.md` exists and does not import `AGENTS.md`, add the line `@AGENTS.md` to it.
 
-If the developer uses Claude Code, do two more things:
-1. Claude Code reads `CLAUDE.md`, not `AGENTS.md`. When the block went into `AGENTS.md`, add the line `@AGENTS.md` to `CLAUDE.md` (create the file if needed).
-2. Offer the control hook. If `.claude/settings.json` already has a PreToolUse hook that runs `map hook`, leave it. With it, Claude Code runs `map check` before every file edit. An edit in an area the stakeholder kept goes on, and the hook tells the agent to record its calls as proposals. An edit in an off-limits area is blocked. If the developer agrees, merge this into `.claude/settings.json`. Keep every setting that is already there.
+If the developer uses Claude Code, offer the control hook. If `.claude/settings.json` already has a PreToolUse hook that runs `map hook`, leave it. With it, Claude Code runs `map check` before every file edit. An edit in an area the stakeholder kept goes on, and the hook tells the agent to record its calls as proposals. An edit in an off-limits area is blocked. If the developer agrees, merge this into `.claude/settings.json`. Keep every setting that is already there.
 
 ```json
 {
@@ -284,7 +282,7 @@ If the developer uses Claude Code, do two more things:
     "PreToolUse": [
       {
         "matcher": "Edit|Write|MultiEdit|NotebookEdit",
-        "hooks": [{ "type": "command", "command": "npx -y github:atralice/appmap hook", "timeout": 60 }]
+        "hooks": [{ "type": "command", "command": "node \"$CLAUDE_PROJECT_DIR\"/.map/bin/map.mjs hook", "timeout": 15 }]
       }
     ]
   }
@@ -311,7 +309,7 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: npx -y github:atralice/appmap gate ${{ github.event_name == 'pull_request' && '--base HEAD^1' || '' }}
+      - run: node .map/bin/map.mjs gate ${{ github.event_name == 'pull_request' && '--base HEAD^1' || '' }}
 ```
 
 On a pull request, the gate also checks the stakeholder's parts: a pull request that changes them must have a decision that she decides. Her answers are her approval.

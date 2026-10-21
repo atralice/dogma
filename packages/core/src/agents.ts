@@ -4,6 +4,9 @@
 import { PROPOSAL_STEPS } from './control.js';
 
 export const DEFAULT_CLI = 'npx -y github:atralice/appmap';
+/** `map init` copies the CLI into the repo here, so agents and the hook run it with no network (D-57). */
+export const LOCAL_CLI_PATH = '.map/bin/map.mjs';
+export const LOCAL_CLI = `node ${LOCAL_CLI_PATH}`;
 
 /** The one prompt a developer pastes into their agent to onboard a repo. Needs only `gh`, no AppMap install. */
 export const ONBOARD_PROMPT =
