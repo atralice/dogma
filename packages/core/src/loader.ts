@@ -42,7 +42,8 @@ export async function loadMap(fs: VirtualFS, basePath: string = ''): Promise<App
   const empty = { surfaces: [], features: [], modules: [], flows: [], decisions: [], nodes: [], sources: [], zones: [], control: {} };
   if (!config || typeof config !== 'object') {
     if (config !== null) errors.push({ file: 'appmap.yaml', error: 'expected a mapping', fatal: true });
-    return { config: { schema_version: 0, name: '' }, ...empty, raw, errors };
+    const missing = config === null && !(await fs.exists(basePath || '.'));
+    return { config: { schema_version: 0, name: '' }, ...empty, raw, errors, ...(missing && { missing }) };
   }
 
   // A v4 map keeps its areas of the code in zones/. In v5 they are modules, and zones/ holds the areas of the app map (D-40).

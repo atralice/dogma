@@ -141,9 +141,14 @@ export async function hookDecision(input: HookInput): Promise<HookOutput | null>
   };
 }
 
+/** Runs git in `dir` and returns its trimmed output. Throws when git fails. */
+function git(dir: string, ...args: string[]): string {
+  return execFileSync('git', ['-C', dir, ...args], { encoding: 'utf-8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+}
+
 function headCommit(root: string): string | undefined {
   try {
-    return execFileSync('git', ['-C', root, 'rev-parse', '--short', 'HEAD'], { encoding: 'utf-8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+    return git(root, 'rev-parse', '--short', 'HEAD');
   } catch {
     return undefined;
   }
@@ -153,26 +158,34 @@ function headCommit(root: string): string | undefined {
  * True when `.map/control.yaml` differs from the default branch (origin/HEAD), committed or not, or is new.
  * False when git or the default branch is not available.
  */
-/** True when the working tree has changes that are not committed: the proof would name the commit before them. */
-export function uncommitted(cwd: string): boolean {
-  const root = gitRoot(cwd);
-  if (!root) return false;
+function controlChanged(root: string): boolean {
   try {
-    return execFileSync('git', ['-C', root, 'status', '--porcelain'], { encoding: 'utf-8', stdio: ['ignore', 'pipe', 'ignore'] }).trim() !== '';
+    if (git(root, 'ls-files', '--others', '--exclude-standard', '--', '.map/control.yaml')) return true;
+    const base = git(root, 'merge-base', 'HEAD', git(root, 'symbolic-ref', '--short', 'refs/remotes/origin/HEAD'));
+    return git(root, 'diff', '--name-only', base, '--', '.map/control.yaml') !== '';
   } catch {
     return false;
   }
 }
 
-function controlChanged(root: string): boolean {
-  const git = (...args: string[]) =>
-    execFileSync('git', ['-C', root, ...args], { encoding: 'utf-8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+/**
+ * True when the proof would name the commit before some of the work: a tracked file has changes that are not
+ * committed, or a map file is not tracked yet. Other untracked files do not count. False outside git.
+ */
+export function uncommitted(cwd: string): boolean {
+  const mapDir = findMapDir(cwd);
+  if (!mapDir) return false;
+  const root = dirname(mapDir);
   try {
-    if (git('ls-files', '--others', '--exclude-standard', '--', '.map/control.yaml')) return true;
-    const base = git('merge-base', 'HEAD', git('symbolic-ref', '--short', 'refs/remotes/origin/HEAD'));
-    return git('diff', '--name-only', base, '--', '.map/control.yaml') !== '';
+    if (git(root, 'ls-files', '--others', '--exclude-standard', '--', '.map')) return true;
   } catch {
     return false;
+  }
+  try {
+    git(root, 'diff', '--quiet', 'HEAD');
+    return false;
+  } catch {
+    return true;
   }
 }
 
@@ -219,7 +232,7 @@ function bundlePath(): string {
 
 function gitRoot(cwd: string): string | undefined {
   try {
-    return execFileSync('git', ['-C', cwd, 'rev-parse', '--show-toplevel'], { encoding: 'utf-8', stdio: ['ignore', 'pipe', 'ignore'] }).trim();
+    return git(cwd, 'rev-parse', '--show-toplevel');
   } catch {
     return undefined;
   }

@@ -4918,7 +4918,8 @@ async function loadMap(fs, basePath = "") {
   if (!config || typeof config !== "object") {
     if (config !== null)
       errors.push({ file: "appmap.yaml", error: "expected a mapping", fatal: true });
-    return { config: { schema_version: 0, name: "" }, ...empty, raw, errors };
+    const missing = config === null && !await fs.exists(basePath || ".");
+    return { config: { schema_version: 0, name: "" }, ...empty, raw, errors, ...missing && { missing } };
   }
   const v4 = config.schema_version === PREVIOUS_SCHEMA_VERSION;
   const [surfaces, features, modules, flows, decisions, nodes, sources, zones, control] = await Promise.all([
@@ -6408,13 +6409,13 @@ async function load2(cwd) {
 var SKIP_DIRS = /* @__PURE__ */ new Set([".git", "node_modules", "dist", ".next", "build", "coverage"]);
 function listFiles(root) {
   try {
-    const git = (...args) => execFileSync("git", ["-C", root, "ls-files", ...args, "-z"], {
+    const git2 = (...args) => execFileSync("git", ["-C", root, "ls-files", ...args, "-z"], {
       encoding: "utf-8",
       stdio: ["ignore", "pipe", "ignore"],
       maxBuffer: 64 * 1024 * 1024
     }).split("\0").filter(Boolean);
-    const deleted = new Set(git("-d"));
-    return git("-co", "--exclude-standard").filter((f) => !deleted.has(f));
+    const deleted = new Set(git2("-d"));
+    return git2("-co", "--exclude-standard").filter((f) => !deleted.has(f));
   } catch {
     const files = [];
     const walk = (dir) => {
@@ -6471,30 +6472,39 @@ async function hookDecision(input) {
     hookSpecificOutput: { hookEventName: "PreToolUse", additionalContext: `AppMap ASK: ${area} ${ASK_STEPS}` }
   };
 }
+function git(dir, ...args) {
+  return execFileSync("git", ["-C", dir, ...args], { encoding: "utf-8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+}
 function headCommit(root) {
   try {
-    return execFileSync("git", ["-C", root, "rev-parse", "--short", "HEAD"], { encoding: "utf-8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+    return git(root, "rev-parse", "--short", "HEAD");
   } catch {
     return void 0;
   }
 }
-function uncommitted(cwd) {
-  const root = gitRoot(cwd);
-  if (!root) return false;
+function controlChanged(root) {
   try {
-    return execFileSync("git", ["-C", root, "status", "--porcelain"], { encoding: "utf-8", stdio: ["ignore", "pipe", "ignore"] }).trim() !== "";
+    if (git(root, "ls-files", "--others", "--exclude-standard", "--", ".map/control.yaml")) return true;
+    const base = git(root, "merge-base", "HEAD", git(root, "symbolic-ref", "--short", "refs/remotes/origin/HEAD"));
+    return git(root, "diff", "--name-only", base, "--", ".map/control.yaml") !== "";
   } catch {
     return false;
   }
 }
-function controlChanged(root) {
-  const git = (...args) => execFileSync("git", ["-C", root, ...args], { encoding: "utf-8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+function uncommitted(cwd) {
+  const mapDir = findMapDir(cwd);
+  if (!mapDir) return false;
+  const root = dirname(mapDir);
   try {
-    if (git("ls-files", "--others", "--exclude-standard", "--", ".map/control.yaml")) return true;
-    const base = git("merge-base", "HEAD", git("symbolic-ref", "--short", "refs/remotes/origin/HEAD"));
-    return git("diff", "--name-only", base, "--", ".map/control.yaml") !== "";
+    if (git(root, "ls-files", "--others", "--exclude-standard", "--", ".map")) return true;
   } catch {
     return false;
+  }
+  try {
+    git(root, "diff", "--quiet", "HEAD");
+    return false;
+  } catch {
+    return true;
   }
 }
 async function proof(cwd, targets, commit) {
@@ -6528,7 +6538,7 @@ function bundlePath() {
 }
 function gitRoot(cwd) {
   try {
-    return execFileSync("git", ["-C", cwd, "rev-parse", "--show-toplevel"], { encoding: "utf-8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+    return git(cwd, "rev-parse", "--show-toplevel");
   } catch {
     return void 0;
   }
@@ -6706,9 +6716,8 @@ async function main() {
         const baseFS = new GitFS(root, baseRev);
         const base = await loadMap(baseFS, ".map");
         const broken = base.errors.filter((e) => e.fatal);
-        const noBaseMap = baseFS.hasCommit() && !await baseFS.exists(".map");
-        if (!noBaseMap && broken.length) lines.push(`The map at ${baseRev} does not load (${broken[0].file}: ${broken[0].error.split("\n")[0]}). The gate cannot check the parts of the stakeholder. In CI, check out with fetch-depth: 2.`);
-        else if (!noBaseMap) lines.push(...approvalLines(base, map2, changedFiles(root, baseRev)));
+        if (!broken.length) lines.push(...approvalLines(base, map2, changedFiles(root, baseRev)));
+        else if (!(base.missing && baseFS.hasCommit())) lines.push(`The map at ${baseRev} does not load (${broken[0].file}: ${broken[0].error.split("\n")[0]}). The gate cannot check the parts of the stakeholder. In CI, check out with fetch-depth: 2.`);
       }
       if (lines.length === 0) console.log("\u2713 No open proposals");
       else {

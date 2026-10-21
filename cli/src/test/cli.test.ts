@@ -795,6 +795,12 @@ test('proof - with changes that are not committed, it says to run proof again af
   git('add', '.');
   git('-c', 'user.name=t', '-c', 'user.email=t@t', 'commit', '-qm', 'map');
   assert.equal(run().stderr, '');
+  // An untracked file outside the map is not part of the proof: no note.
+  writeFileSync(join(root, 'notes.txt'), 'x');
+  assert.equal(run().stderr, '');
+  // A tracked file with changes is.
+  writeFileSync(join(root, '.map/appmap.yaml'), readFileSync(join(root, '.map/appmap.yaml'), 'utf8') + '# edited\n');
+  assert.match(run().stderr, /not committed/);
 });
 
 test('ASK - the hook, map check and the agents block give the same steps: record a proposal and continue; no ticket stops (D-185-2)', async () => {
