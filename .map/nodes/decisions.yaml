@@ -15,6 +15,7 @@ arcs:
   - { name: Answer, to: decisions.changes, control: cta, inputs: [Answer, Your reason] }
   - { name: All repositories, to: repositories, control: faint-link, menu: true }
   - { name: Map, to: map, control: plain, menu: true }
+  - { name: Inbox, to: inbox, control: plain, menu: true }
   - { name: Tickets, to: tickets, control: plain, menu: true }
   - { name: Control, to: control, control: plain, menu: true }
 states:

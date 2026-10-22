@@ -9,7 +9,7 @@ steps:
     optional: true
   - node: handoff-finish
     optional: true
-  - node: map
+  - node: inbox
   - node: dashboard-prompt
     optional: true
   - node: github-webhook

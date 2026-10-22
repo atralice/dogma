@@ -91,8 +91,8 @@ test('invites - the signed-in person of an invited session is the map person, by
 
 test('invites - the header shows an invited person exactly the tabs that the access rule opens (D-172-1)', () => {
   // The tabs of RepoHeader, after /r/<owner>/<repo>.
-  const tabs = { Map: '', Decisions: '/decisions', Tickets: '/tickets', Control: '/control' };
-  assert.deepEqual(Object.entries(tabs).filter(([, rest]) => isInvitedPage(rest)).map(([name]) => name), ['Map', 'Decisions', 'Control']);
+  const tabs = { Map: '', Inbox: '/inbox', Decisions: '/decisions', Tickets: '/tickets', Control: '/control' };
+  assert.deepEqual(Object.entries(tabs).filter(([, rest]) => isInvitedPage(rest)).map(([name]) => name), ['Map', 'Inbox', 'Decisions', 'Control']);
   // What the home links to: flow and feature pages, a decision, a screenshot of a place, and the old /map address.
   for (const rest of ['/f/sign-in', '/decisions/abc?branch=x', '/picture/docs/x.png', '/map?node=map']) assert.ok(isInvitedPage(rest), rest);
   assert.ok(!isInvitedPage('x'), 'a longer repo name is another repo');

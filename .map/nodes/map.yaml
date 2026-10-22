@@ -4,17 +4,14 @@ surface: mission-control
 zone: map
 title: Map
 roles: [developer, stakeholder]
-entry: ["web/src/app/r/[owner]/[repo]/page.tsx", "web/src/app/r/[owner]/[repo]/HomeView.tsx", "web/src/app/r/[owner]/[repo]/Dashboard.tsx", "web/src/app/r/[owner]/[repo]/map/AppMapView.tsx"]
+entry: ["web/src/app/r/[owner]/[repo]/page.tsx", "web/src/app/r/[owner]/[repo]/map/AppMapView.tsx"]
 picture: docs/screenshots/appmap-map.png
 feature: map-page
 door: { address: "/r/:owner/:repo", action: open-repo }
 arcs:
   - { name: "<feature>", to: feature, control: row }
-  - { name: Decisions page, to: decisions, control: link }
-  - { name: Answer, to: answer-on-branch, control: cta, inputs: [Answer, Your reason] }
-  - { name: "#<n>", to: github-pull-request, control: link }
-  - { name: Open in Claude Code, to: dashboard-prompt, control: cta }
   - { name: All repositories, to: repositories, control: faint-link, menu: true }
+  - { name: Inbox, to: inbox, control: plain, menu: true }
   - { name: Decisions, to: decisions, control: plain, menu: true }
   - { name: Tickets, to: tickets, control: plain, menu: true }
   - { name: Control, to: control, control: plain, menu: true }

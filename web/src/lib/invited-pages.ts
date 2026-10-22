@@ -1,6 +1,6 @@
 // The pages of a repo that a person invited with no GitHub account opens (D-172-1): the same window, fewer areas. One
 // list for the access rule on the server (invites.ts) and the tabs in the header, so the two never disagree.
-const INVITED_PAGES = ['', '/map', '/f', '/decisions', '/control', '/picture'];
+const INVITED_PAGES = ['', '/map', '/inbox', '/f', '/decisions', '/control', '/picture'];
 
 /**
  * Whether an invited person opens `path` of `/r/<owner>/<repo>`. `rest` is the part after that prefix, with or without a
