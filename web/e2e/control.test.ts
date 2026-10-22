@@ -67,7 +67,7 @@ test('Control: an invited person sees who decides and always ask (D-172-1)', asy
   const text = await page.locator('main').innerText();
   assert.match(text, /^Who decides/m);
   assert.match(text, /^Always ask/m);
-  assert.deepEqual(await page.getByRole('navigation', { name: 'Repo' }).getByRole('link').allInnerTexts(), ['Map', 'Decisions', 'Control']);
+  assert.deepEqual(await page.getByRole('navigation', { name: 'Repo' }).getByRole('link').allInnerTexts(), ['Map', 'Inbox', 'Decisions', 'Control']);
 });
 
 test('Feature page: an invited person sees no files, modules or prompts for an agent (D-172-1)', async () => {
