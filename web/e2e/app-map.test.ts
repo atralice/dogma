@@ -223,22 +223,28 @@ test('Map: details, search, and a selection that moves nothing', async () => {
   assert.equal(await page.locator('.react-flow__viewport').getAttribute('style'), map, 'the map does not move');
 });
 
-test('Map: zoom has four steps; far shows the surfaces and their main doors', async () => {
+test('Map: zoom has four steps; zoomed out, the ways between two places are one line; far shows the whole app, closed', async () => {
   await open('?node=sign-in');
   const zoom = page.getByRole('group', { name: 'Zoom' });
   assert.equal(await zoom.innerText().then((t) => t.includes('Screens')), true, 'it opens at the screens');
-  // An open stack, with its lines: far, it goes away with the rest.
+  const places = await page.locator('[data-node]').count();
+  const screensLines = await page.locator('g[data-arc]').count();
+  // An open stack: far, it draws closed.
   await page.getByRole('button', { name: /^Screen Sign in/ }).dblclick();
   await node('sign-in.invite').waitFor();
   await zoom.getByRole('button', { name: 'Zoom out' }).click();
+  await page.waitForTimeout(350);
   assert.ok((await page.locator('[data-frame="zone"]').count()) >= 5, 'the zones of a surface');
+  const zonesLines = await page.locator('g[data-arc]').count();
+  assert.ok(zonesLines < screensLines, `one line for the ways between two places (${zonesLines} < ${screensLines})`);
   await zoom.getByRole('button', { name: 'Zoom out' }).click();
   await page.waitForTimeout(350);
   assert.ok(await zoom.innerText().then((t) => t.includes('Surfaces')));
   assert.ok((await page.locator('[data-frame="surface"]').count()) >= 4, 'each surface is a frame');
-  assert.ok((await page.locator('[data-node]').count()) <= 5, 'far, only the main doors are drawn');
-  assert.equal(await page.locator('[data-frame="group"]').count(), 0, 'no open group');
-  assert.equal(await page.locator('g[data-arc]').count(), 0, 'and no line to a place that is not drawn');
+  assert.ok((await page.locator('[data-frame="zone"]').count()) >= 5, 'with its zones');
+  assert.equal(await page.locator('[data-node]').count(), places, 'far, every place draws');
+  assert.equal(await page.locator('[data-frame="group"]').count(), 0, 'and every group is closed');
+  assert.equal(await node('sign-in.invite').count(), 0, 'with no state of it');
   await shot('app-map-9-far');
 
   await zoom.getByRole('button', { name: 'Zoom in' }).click();
