@@ -29,6 +29,11 @@ const open = (path: string) => page.goto(`${preview.base}/r/${preview.owner}/${p
 const shot = (name: string) => page.screenshot({ path: join(outDir, `${name}.png`) });
 const node = (id: string) => page.locator(`[data-node="${id}"]`);
 const lit = async (id: string) => (await node(id).getAttribute('data-lit')) === 'true';
+/** One zoom step in, and the map at rest. */
+const zoomIn = async () => {
+  await page.getByRole('button', { name: 'Zoom in' }).click();
+  await page.waitForTimeout(400);
+};
 /** One zoom step out, and the map at rest: what a person does to reach a place past the edge of the window. */
 const zoomOut = async () => {
   await page.getByRole('button', { name: 'Zoom out' }).click();
@@ -43,8 +48,11 @@ test('Map: the lantern opens at the start door, and a click lights the place, it
   assert.ok(await lit('github-oauth'), 'one hop from Sign in: the GitHub sign-in page');
   assert.ok(!(await lit('tickets')), 'the rest keeps its place, dark');
   assert.ok((await page.locator('g[data-arc][data-lit="false"]').count()) > 0, 'the other arcs keep their place, dark: a click changes only what is lit');
+  // Inside a screen, each way shows its name.
+  await zoomIn();
   assert.ok(await page.getByRole('button', { name: /^Sign in with GitHub: from Sign in/ }).first().isVisible(), 'a lit arc shows its name, in the look of its control');
   await shot('app-map-1-lantern');
+  await zoomOut();
 
   // A selection moves nothing, so Repositories can be past the edge of the window: a person zooms out to reach it.
   await zoomOut();
@@ -124,6 +132,7 @@ test('Map: the error layer hides the places that show a failure', async () => {
 
 test('Map: one role at a time; an arc to a place the role does not have is locked', async () => {
   await open('?node=map');
+  await zoomIn();
   // Map leads to Tickets by its menu: a menu line, locked as an arc is.
   const tickets = page.locator('[data-menu-link="map tickets"]');
   assert.equal(await tickets.getAttribute('data-locked'), null, 'developers have the Tickets page');
@@ -136,6 +145,8 @@ test('Map: one role at a time; an arc to a place the role does not have is locke
 
 test('Map: a menu arc is a faint menu line with the menu icon, from the selected place to each place of its menu; the layer hides them', async () => {
   await open('?node=map');
+  // Menus are a detail: they show inside a screen.
+  await zoomIn();
   const links = await page.locator('[data-menu-link]').evaluateAll((els) => els.map((e) => e.getAttribute('data-menu-link')));
   assert.ok(links.includes('map tickets'), 'Map has the menu: a line to Tickets');
   assert.ok(links.every((l) => l?.split(' ').includes('map')), 'and no line between two other places that have other lines');
@@ -223,36 +234,39 @@ test('Map: details, search, and a selection that moves nothing', async () => {
   assert.equal(await page.locator('.react-flow__viewport').getAttribute('style'), map, 'the map does not move');
 });
 
-test('Map: zoom has four steps; zoomed out, the ways between two places are one line; far shows the whole app, closed', async () => {
+test('Map: zoom has four steps, from the surfaces and how they join to each way with its name; far, every group draws closed', async () => {
   await open('?node=sign-in');
   const zoom = page.getByRole('group', { name: 'Zoom' });
+  const lines = () => page.locator('g[data-arc]').count();
   assert.equal(await zoom.innerText().then((t) => t.includes('Screens')), true, 'it opens at the screens');
   const places = await page.locator('[data-node]').count();
-  const screensLines = await page.locator('g[data-arc]').count();
+  const screensLines = await lines();
+  await zoomIn();
+  assert.ok(await zoom.innerText().then((t) => t.includes('Inside a screen')));
+  const insideLines = await lines();
+  assert.ok(screensLines < insideLines, `at the screens, one line between two places (${screensLines} < ${insideLines})`);
+  await zoomOut();
   // An open stack: far, it draws closed.
   await page.getByRole('button', { name: /^Screen Sign in/ }).dblclick();
   await node('sign-in.invite').waitFor();
-  await zoom.getByRole('button', { name: 'Zoom out' }).click();
-  await page.waitForTimeout(350);
+  await zoomOut();
   assert.ok((await page.locator('[data-frame="zone"]').count()) >= 5, 'the zones of a surface');
-  const zonesLines = await page.locator('g[data-arc]').count();
-  assert.ok(zonesLines < screensLines, `one line for the ways between two places (${zonesLines} < ${screensLines})`);
-  await zoom.getByRole('button', { name: 'Zoom out' }).click();
-  await page.waitForTimeout(350);
+  assert.ok((await page.locator('[data-node]').count()) >= places, 'every place stays at the zones step');
+  const zonesLines = await lines();
+  assert.ok(zonesLines < screensLines, `a place joins the zone of another (${zonesLines} < ${screensLines})`);
+  await zoomOut();
   assert.ok(await zoom.innerText().then((t) => t.includes('Surfaces')));
   assert.ok((await page.locator('[data-frame="surface"]').count()) >= 4, 'each surface is a frame');
-  assert.ok((await page.locator('[data-frame="zone"]').count()) >= 5, 'with its zones');
-  assert.equal(await page.locator('[data-node]').count(), places, 'far, every place draws');
+  assert.ok((await page.locator('[data-frame="zone"]').count()) >= 5, 'with its zones as blocks');
+  assert.ok((await page.locator('[data-node]').count()) < places, 'the places in a zone do not draw');
+  assert.ok((await lines()) <= 10, 'one line between two surfaces');
   assert.equal(await page.locator('[data-frame="group"]').count(), 0, 'and every group is closed');
   assert.equal(await node('sign-in.invite').count(), 0, 'with no state of it');
   await shot('app-map-9-far');
 
-  await zoom.getByRole('button', { name: 'Zoom in' }).click();
-  await zoom.getByRole('button', { name: 'Zoom in' }).click();
-  await zoom.getByRole('button', { name: 'Zoom in' }).click();
-  assert.ok(await zoom.innerText().then((t) => t.includes('Inside a screen')));
-  await zoom.getByRole('button', { name: 'Zoom out' }).click();
-  assert.ok(await zoom.innerText().then((t) => t.includes('Screens')), 'and out again');
+  await zoomIn();
+  await zoomIn();
+  assert.ok(await zoom.innerText().then((t) => t.includes('Screens')), 'and in again');
   assert.equal(await page.locator('[data-frame="group"]').count(), 1, 'the stack is still open');
 });
 

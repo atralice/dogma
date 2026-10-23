@@ -79,14 +79,24 @@ export interface AppMapProps extends StyleProps {
 const KIND_WORD = { screen: 'Screen', state: 'State', message: 'Message', 'third-party': 'Third-party page', cli: 'CLI', action: 'Action' } as const;
 const MIN_SCALE = 0.1;
 const NO_GROUPS: ReadonlySet<string> = new Set();
-/** Zoomed out, how far before a place the lines into it meet. */
-const TRUNK = 72;
 /** Zoom shows what a thing is made of, in four steps (brief, Navigation). The scale picks the step. */
 const STEPS = ['Surfaces', 'Zones', 'Screens', 'Inside a screen'];
-const STEP_SCALE = [0.2, 0.45, 0.9, 1.25];
-const stepOf = (scale: number) => (scale < 0.3 ? 0 : scale < 0.62 ? 1 : scale < 1.15 ? 2 : 3);
+// Each way, with its name, only close to the largest zoom.
+const STEP_SCALE = [0.2, 0.45, 0.9, 1.45];
+const stepOf = (scale: number) => (scale < 0.3 ? 0 : scale < 0.62 ? 1 : scale < 1.3 ? 2 : 3);
 /** The smallest scale of each step: below it, `stepOf` reads the step before. */
-const STEP_FLOOR = [MIN_SCALE, 0.3, 0.62, 1.15];
+const STEP_FLOOR = [MIN_SCALE, 0.3, 0.62, 1.3];
+/**
+ * What the lines of each step join (docs/design/APP_MAP.md, Zoom): the surfaces; the zones, or a place and the zone of
+ * another; two places, one line for all the ways between them; and inside a screen each way, with its name, its lane
+ * and the menus.
+ */
+const DETAIL = [
+  { ends: 'surface', ways: false },
+  { ends: 'zone', ways: false },
+  { ends: 'place', ways: false },
+  { ends: 'place', ways: true },
+] as const;
 const COPY_W = 96;
 /** How long the map waits after a click before it centres: the time of a double-click. */
 const DOUBLE_CLICK_MS = 260;
@@ -405,7 +415,9 @@ export function AppMap({
     setWalk(null);
   };
   useEffect(stopWalk, [flowId]);
-  const step = flowId ? 2 : stepOf(t.scale);
+  // A flow shows each way, with its name.
+  const step = flowId ? 3 : stepOf(t.scale);
+  const detail = DETAIL[step];
   // The surfaces step shows the whole app, small: every group draws closed there, and opens again when you zoom in.
   const open = useMemo(() => (step === 0 ? NO_GROUPS : opened), [step, opened]);
   // A card shows its screenshot from the Screens step in: further out it is too small to read, and many cards would load.
@@ -628,7 +640,7 @@ export function AppMap({
   };
   const zoneRect = (z: (typeof view.zones)[number]) => {
     const r = around(view.nodes.filter((n) => !hidden.has(n.id) && (n.zone === z.id || byId.get(placement.owner.get(n.id) ?? '')?.zone === z.id)).map((n) => n.id));
-    // Room over the places for the name: large at the zones step.
+    // Room over the places for the name: large when the map is far.
     const top = step === 1 ? Math.max(42, (FAR_LABEL / t.scale) * 2.1 + 10) : 42;
     return r ? { ...z, x: r.x0 - 20, y: r.y0 - top, w: r.x1 - r.x0 + 40, h: r.y1 - r.y0 + top + 12 } : z;
   };
@@ -904,65 +916,88 @@ export function AppMap({
       view.arcs.some((a) => a.from === id && inStack(a.to)) &&
       view.arcs.some((a) => a.to === id && !!a.from && inStack(d(a.from))));
   const cardBoxes = shown.filter((n) => n.kind !== 'action').map((n) => ({ id: n.id, b: boxOf(n.id)! })).filter((c) => !!c.b);
-  // Zoomed out, the ways between two places draw as one line, in both directions: far, the map keeps it simple.
+  // The two ends of the line of an arc at this step (DETAIL).
+  const surfaceOf = (id: string) => {
+    const y = byId.get(id)?.box?.y;
+    return y === undefined ? undefined : view.bands.find((b) => y >= b.y - 1 && y <= b.y + b.height + 1)?.surface;
+  };
+  const endsOf = (a: AppMapGraphArc): [string, string] => {
+    const [p, q] = [d(a.from!), d(a.to)];
+    if (detail.ends === 'surface') return [`surface:${surfaceOf(p)}`, `surface:${surfaceOf(q)}`];
+    if (detail.ends === 'place') return [p, q];
+    const [zp, zq] = [byId.get(p)?.zone, byId.get(q)?.zone];
+    return zp === zq ? [p, q] : [zp ? `zone:${zp}` : p, zq ? `zone:${zq}` : q];
+  };
+  const isGroup = (end: string) => end.startsWith('surface:') || end.startsWith('zone:');
+  const endBox = (end: string): Box | undefined => {
+    const band = view.bands.find((b) => `surface:${b.surface}` === end);
+    if (band) {
+      const r = surfaceRect(band);
+      return { x: r.x, y: r.y, w: r.width, h: r.height, shape: 'card' };
+    }
+    const zone = view.zones.find((z) => `zone:${z.id}` === end);
+    if (zone) {
+      const r = zoneRect(zone);
+      return { x: r.x, y: r.y, w: r.w, h: r.h, shape: 'card' };
+    }
+    return boxOf(end);
+  };
+  const endTitle = (end: string) =>
+    view.bands.find((b) => `surface:${b.surface}` === end)?.title ?? view.zones.find((z) => `zone:${z.id}` === end)?.title ?? nodeTitle(end);
+  // One line for all the ways between its two ends, in both directions. Inside a screen, each way is its own line.
   const bundles = new Map<string, AppMapGraphArc[]>();
-  /** Zoomed out: the place that each line goes into, so the lines into one place can meet. */
-  const into = new Map<string, string>();
   for (const a of arcs) {
-    const key = step <= 1 ? [d(a.from!), d(a.to)].sort().join('|') : a.id;
+    if (a.menu && !detail.ways) continue;
+    const [p, q] = endsOf(a);
+    if (p === q && isGroup(p)) continue;
+    const key = detail.ways ? a.id : [p, q].sort().join('|');
     bundles.set(key, [...(bundles.get(key) ?? []), a]);
   }
+  /** The arcs that a line draws: an arc in a bundle is not hidden. */
+  const drawnWays = new Set([...bundles.values()].flat().map((a) => a.id));
   for (const ways of bundles.values()) {
     // The line looks like its plainest way: one that the role can take and that does not fail.
     const a = ways.find((x) => !locked(x) && !x.error) ?? ways[0];
+    const [p, q] = endsOf(a);
     const many = ways.length > 1;
     /** Ways in both directions: the line has no arrow. */
-    const both = ways.some((x) => d(x.from!) !== d(a.from!));
+    const both = ways.some((x) => endsOf(x)[0] !== p);
+    const grouped = isGroup(p) || isGroup(q);
     // A link in a message goes in through the check of the door (brief, rule 8): to its dot, or to its open box.
-    const through = !line && step >= 2 && a.via && checks.get(d(a.to)) === a.via ? d(a.to) : undefined;
-    const card = boxOf(d(a.to));
+    const through = !line && !grouped && step >= 2 && a.via && checks.get(q) === a.via ? q : undefined;
+    const card = endBox(q);
     const checkAt: Box | undefined =
       through && card ? (checksOpen.has(through) ? boxOf(`check:${through}`) : checkDotAt(card)) : undefined;
-    const [from, to] = [boxOf(d(a.from!)), checkAt ?? card];
+    const [from, to] = [endBox(p), checkAt ?? card];
     if (!from || !to) continue;
-    const points = overCards(arcPoints(from, to, many ? 0 : (lanes.get(a.id) ?? 0)), cardBoxes.filter((c) => c.id !== d(a.from!) && c.id !== d(a.to)).map((c) => c.b));
+    const route = arcPoints(from, to, detail.ways ? (lanes.get(a.id) ?? 0) : 0);
+    // A line between groups goes over the places in them: it does not go round them.
+    const points = grouped ? route : overCards(route, cardBoxes.filter((c) => c.id !== p && c.id !== q).map((c) => c.b));
     // The lantern keeps every arc in its place, dark, as it keeps the places: a click changes only what is lit. Inside
     // an open stack, the ways between the screen, its actions and its states stay lit: the group is what you opened.
     const lit = !light || ways.some((x) => light.arcs.has(x.id)) || (inGroup(d(a.from!)) && inGroup(d(a.to)));
-    const own = (selectedNode !== null && d(a.from!) === selectedNode) || (selection.kind === 'arc' && ways.some((x) => x.id === selection.id));
-    const target = byId.get(d(a.to));
+    const own = (selectedNode !== null && ways.some((x) => d(x.from!) === selectedNode)) || (selection.kind === 'arc' && ways.some((x) => x.id === selection.id));
+    const target = byId.get(q);
     lines.push({
       id: a.id,
       points,
       vertical: isVertical(points),
-      width: Math.max(...ways.map((x) => (x.menu ? 1.2 : arcWidth(x.weight)))),
+      // A line between groups is as wide as the ways it holds are many.
+      width: grouped ? Math.min(8, 1.5 + Math.sqrt(ways.length)) : Math.max(...ways.map((x) => (x.menu ? 1.2 : arcWidth(x.weight)))),
       tone: locked(a) || a.menu ? 'faint' : a.error ? 'crit' : (own && mode === 'lantern') || walked.has(a.id) ? 'accent' : 'ink',
       dash: locked(a) || a.error ? 'dashed' : a.kind === 'side-effect' ? 'dotted' : 'solid',
       lit,
-      arrow: !both && (target?.kind !== 'action' || openAct(target.id)),
-      label: both ? `${ways.length} ways between ${nodeTitle(d(a.from!))} and ${target?.title ?? a.to}` : many ? `${ways.length} ways to ${target?.title ?? a.to}` : a.name ? `${a.name}: to ${target?.title ?? a.to}` : `to ${target?.title ?? a.to}`,
+      arrow: !both && (grouped || target?.kind !== 'action' || openAct(q)),
+      label: both
+        ? `${ways.length} ways between ${endTitle(p)} and ${endTitle(q)}`
+        : many
+          ? `${ways.length} ways to ${endTitle(q)}`
+          : a.name
+            ? `${a.name}: to ${endTitle(q)}`
+            : `to ${endTitle(q)}`,
     });
-    const showName = a.name && (flowId || (mode === 'lantern' && lit) || (selection.kind === 'arc' && selection.id === a.id));
+    const showName = detail.ways && a.name && (flowId || (mode === 'lantern' && lit) || (selection.kind === 'arc' && selection.id === a.id));
     if (showName) named.push({ arc: a, at: nameAt(a, points, from, to), lit, text: a.name!, points });
-    if (step <= 1 && !both) into.set(a.id, d(a.to));
-  }
-  // Zoomed out, the lines into one place meet before it and come in as one, on the side that most of them use.
-  const merging = new Map<string, MapArc[]>();
-  for (const l of lines) if (into.has(l.id)) merging.set(into.get(l.id)!, [...(merging.get(into.get(l.id)!) ?? []), l]);
-  for (const [id, ins] of merging) {
-    const b = boxOf(id);
-    if (ins.length < 2 || !b || b.shape !== 'card') continue;
-    const sideOf = (p: Point) => (Math.abs(p.x - b.x) < 1 ? 'left' : Math.abs(p.x - b.x - b.w) < 1 ? 'right' : p.y <= b.y + 1 ? 'top' : 'bottom');
-    const sides = ins.map((l) => sideOf(l.points[l.points.length - 1]));
-    const side = sides.reduce((m, s) => (sides.filter((x) => x === s).length > sides.filter((x) => x === m).length ? s : m));
-    const [end, out] =
-      side === 'left' ? [{ x: b.x, y: b.y + b.h / 2 }, { x: -1, y: 0 }]
-      : // Low on the right side, and in from below it: the lines that leave the place go from the middle.
-        side === 'right' ? [{ x: b.x + b.w, y: b.y + b.h * 0.75 }, { x: 0.8, y: 0.6 }]
-      : side === 'top' ? [{ x: b.x + b.w / 2, y: b.y }, { x: 0, y: -1 }]
-      : [{ x: b.x + b.w - 18, y: b.y + b.h }, { x: 0, y: 1 }];
-    const meet = { x: end.x + out.x * TRUNK, y: end.y + out.y * TRUNK };
-    for (const l of ins) Object.assign(l, { points: [...l.points.slice(0, -1), meet, end], vertical: false });
   }
   // The checks of doors. Closed: a dot with a short line into the door. Open: a line to the place (the door opens) and
   // one to each place the check sends a person to instead.
@@ -1016,7 +1051,7 @@ export function AppMap({
   // line, so that it does not look alone. The menu layer shows or hides them.
   const menuLinks: Array<{ id: string; ends: [string, string]; at: { x: number; y: number }; names: string[]; shut: boolean }> = [];
   const linked = new Set<string>();
-  if (!line && step >= 2 && layers.menu) {
+  if (!line && detail.ways && layers.menu) {
     const shownIds = new Set(shown.map((n) => n.id));
     const joined = new Set(lines.map((l) => l.id));
     // Two places that a drawn arc joins already need no menu line.
@@ -1063,12 +1098,13 @@ export function AppMap({
   // A place whose arcs a view or a layer hides is still joined to the map: a faint stub says so, with how many.
   const hiddenStubs: Array<{ id: string; at: { x: number; y: number }; count: number }> = [];
   if (!line && step >= 2) {
-    const drawnIds = new Set(lines.map((l) => l.id));
+    const drawnIds = new Set([...lines.map((l) => l.id), ...drawnWays]);
     const ends = (a: AppMapGraphArc) => [d(a.from!), d(a.to)];
     for (const n of shown) {
       if (n.kind === 'action') continue;
       // A menu arc that a menu line tells is not hidden.
-      const mine = view.arcs.filter((a) => a.from && a.kind !== 'door' && !linked.has(a.id) && ends(a).includes(n.id) && ends(a)[0] !== ends(a)[1]);
+      // A menu arc is not hidden either where the step draws no menu.
+      const mine = view.arcs.filter((a) => a.from && a.kind !== 'door' && (detail.ways || !a.menu) && !linked.has(a.id) && ends(a).includes(n.id) && ends(a)[0] !== ends(a)[1]);
       if (!mine.length || mine.some((a) => drawnIds.has(a.id)) || menuLinks.some((m) => m.ends.includes(n.id))) continue;
       const b = boxOf(n.id);
       if (!b) continue;
@@ -1084,7 +1120,7 @@ export function AppMap({
     if (p && q) lines.push({ id: `gap:${i}`, points: arcPoints(p, q), width: 1.2, tone: 'faint', dash: 'dashed', arrow: false, label: 'No arc in the map' });
   }
 
-  const labels = step >= 2 ? placeNames(named, shown.map((n) => ({ box: boxOf(n.id), lit: !light || light.nodes.has(n.id) }))) : [];
+  const labels = detail.ways ? placeNames(named, shown.map((n) => ({ box: boxOf(n.id), lit: !light || light.nodes.has(n.id) }))) : [];
 
   // Copies: a place in no zone that leads into the focused zone, or that the zone leads to, drawn again at its edge.
   // It stays one node: a click on a copy selects the place (brief, Surfaces and zones).
@@ -1191,7 +1227,7 @@ export function AppMap({
                 key={`zone:${z.id}`}
                 variant="zone"
                 label={z.title}
-                labelSize={step === 1 ? FAR_LABEL / t.scale : undefined}
+                labelSize={step <= 1 ? FAR_LABEL / t.scale : undefined}
                 x={z.x}
                 y={z.y}
                 width={z.w}
@@ -1243,6 +1279,8 @@ export function AppMap({
   }
   flowNodes.push(layer('layer:top', 4, arcLayer(topLines)));
   for (const n of shown) {
+    // Far, a zone is a block with its name: its places, and the actions, draw from the zones step in.
+    if (step === 0 && (n.zone || n.kind === 'action')) continue;
     const b = boxOf(n.id);
     if (!b) continue;
     const top = inGroup(n.id);
