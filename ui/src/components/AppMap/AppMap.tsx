@@ -204,7 +204,9 @@ function placeNames<T extends { arc: AppMapGraphArc; at: { x: number; y: number 
     for (const [dx, dy] of [0, 40, 80, -40, 120, -80].flatMap((dx) => [0, -14, 14, -NAME_H, NAME_H, -36, 36, -56, 56].map((dy) => [dx, dy]))) {
       for (const p of spots) {
         const at = { x: p.x + dx, y: p.y + dy };
-        const r = { x0: at.x - half, y0: at.y - NAME_H / 2, x1: at.x + half, y1: at.y + NAME_H / 2 };
+        // A screenshot of the control is a little taller than a pill (D-61).
+        const h = n.arc.picture ? 30 : NAME_H;
+        const r = { x0: at.x - half, y0: at.y - h / 2, x1: at.x + half, y1: at.y + h / 2 };
         const cost = obstacles.reduce((c, o) => c + overlap(r, o.r) * o.weight, 0) + placed.reduce((c, q) => c + overlap(r, q) * 10, 0);
         if (cost < best.cost) best = { at, cost, r };
         if (cost === 0) break;

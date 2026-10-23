@@ -64,8 +64,9 @@ export const CARD_W = 140;
 export const CARD_H = Math.round(CARD_W * 0.62);
 export const LABEL_H = 36;
 /** About how wide the name of an arc draws: its text, its input squares and a lock. The layout and the map share it. */
-export const nameWidth = (a: Pick<AppMapGraphArc, 'name' | 'inputs' | 'lock'>) =>
-  a.name ? Math.min(200, 28 + a.name.length * 7 + (a.lock.length ? 18 : 0)) : 0;
+export const nameWidth = (a: Pick<AppMapGraphArc, 'name' | 'inputs' | 'lock' | 'picture'>) =>
+  // A screenshot of the control shows in place of the name, up to 200 wide (D-61).
+  a.picture ? 200 : a.name ? Math.min(200, 28 + a.name.length * 7 + (a.lock.length ? 18 : 0)) : 0;
 /** A screen made for a phone is a tall card, as a phone is (D-65). It fits the row of a card, with its name under it. */
 export const PHONE_W = 58;
 export const PHONE_H = 124;
