@@ -17,6 +17,7 @@ import {
 } from '@appmap/core';
 import type { AppMap, CheckResult, ValidationResult } from '@appmap/core';
 import { NodeFSAdapter } from './fs-adapter.js';
+import { branchUsage } from './usage.js';
 
 const NOT_FOUND = `.map/ directory not found (searched up from current directory). To start one, run \`${DEFAULT_CLI} init\``;
 
@@ -167,7 +168,7 @@ function controlChanged(root: string): boolean {
 
 export async function proof(cwd: string, targets: string[], commit?: string): Promise<string> {
   const { map, root } = await load(cwd);
-  return proofTemplate(map, targets, commit ?? headCommit(root), controlChanged(root));
+  return proofTemplate(map, targets, commit ?? headCommit(root), controlChanged(root), branchUsage(root));
 }
 
 /** The file the block goes in: the given one, else AGENTS.md or CLAUDE.md when one exists, else AGENTS.md. */

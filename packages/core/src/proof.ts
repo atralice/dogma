@@ -39,15 +39,29 @@ export function summaryTemplate(): string {
   ].join('\n');
 }
 
-/** The usage summary block (spec 5f): one row for each agent session on this pull request. */
-export function usageTemplate(): string {
+/** One agent session in the usage table. Times are `YYYY-MM-DDTHH:MMZ`, agent time like `42m`. */
+export interface UsageRow {
+  start: string;
+  end: string;
+  tokens: number;
+  agentTime: string;
+  stepIns: number;
+}
+
+/**
+ * The usage summary block (spec 5f): one row for each agent session on this pull request. With no rows, a row for the
+ * agent to fill in.
+ */
+export function usageTemplate(rows: readonly UsageRow[] = []): string {
   return [
     USAGE_START,
     '## Usage',
     '',
     '| Session | Start | End | Tokens | Agent time | Step-ins |',
     '|---|---|---|---|---|---|',
-    '| 1 | <YYYY-MM-DDTHH:MMZ> | <YYYY-MM-DDTHH:MMZ> | <whole number, or unknown> | <minutes, e.g. 42m> | <whole number> |',
+    ...(rows.length
+      ? rows.map((r, i) => `| ${i + 1} | ${r.start} | ${r.end} | ${r.tokens} | ${r.agentTime} | ${r.stepIns} |`)
+      : ['| 1 | <YYYY-MM-DDTHH:MMZ> | <YYYY-MM-DDTHH:MMZ> | <whole number, or unknown> | <minutes, e.g. 42m> | <whole number> |']),
     '',
     'Step-ins: each time the developer had to step in before the agent finished: answer a question, approve a permission, fix the direction, or restart. Counts and times only, never prompts or code.',
     USAGE_END,
@@ -57,9 +71,16 @@ export function usageTemplate(): string {
 /**
  * What a pull request description needs from the agent: the plain summary, the proof bundle and the usage summary.
  * The agent finds the tests as it finds the rest of the code: the template names no command (D-181-4).
- * `controlChanged`: the change edits `.map/control.yaml`, so it sets who decides.
+ * `controlChanged`: the change edits `.map/control.yaml`, so it sets who decides. `usage`: the sessions that the CLI
+ * found for the branch.
  */
-export function proofTemplate(map: AppMap, targets: readonly string[], commit?: string, controlChanged = false): string {
+export function proofTemplate(
+  map: AppMap,
+  targets: readonly string[],
+  commit?: string,
+  controlChanged = false,
+  usage: readonly UsageRow[] = []
+): string {
   const subjects = targets.map(t => {
     const s = resolveSubject(map, t);
     if (!s) throw new Error(`Not found: ${t}. Use an id from .map/features/, surfaces/, modules/ or flows/.`);
@@ -112,6 +133,6 @@ export function proofTemplate(map: AppMap, targets: readonly string[], commit?: 
     `Proof for commit ${commit ?? '<sha>'}. Approve with \`gh pr review --approve --body "Approved from proof at <sha>"\`.`,
     PROOF_END,
     '',
-    usageTemplate(),
+    usageTemplate(usage),
   ].join('\n');
 }

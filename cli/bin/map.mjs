@@ -889,7 +889,7 @@ var require_parse = __commonJS({
       }
       return { risky: false };
     };
-    var parse2 = (input, options) => {
+    var parse3 = (input, options) => {
       if (typeof input !== "string") {
         throw new TypeError("Expected a string");
       }
@@ -1059,7 +1059,7 @@ var require_parse = __commonJS({
             output = token.close = `)$))${extglobStar}`;
           }
           if (token.inner.includes("*") && (rest = remaining()) && /^\.[^\\/.]+$/.test(rest)) {
-            const expression = parse2(rest, { ...options, fastpaths: false }).output;
+            const expression = parse3(rest, { ...options, fastpaths: false }).output;
             output = token.close = `)${expression})${extglobStar})`;
           }
           if (token.prev.type === "bos") {
@@ -1582,7 +1582,7 @@ var require_parse = __commonJS({
       }
       return state;
     };
-    parse2.fastpaths = (input, options) => {
+    parse3.fastpaths = (input, options) => {
       const opts = { ...options };
       const max = typeof opts.maxLength === "number" ? Math.min(MAX_LENGTH, opts.maxLength) : MAX_LENGTH;
       const len = input.length;
@@ -1647,7 +1647,7 @@ var require_parse = __commonJS({
       }
       return source;
     };
-    module.exports = parse2;
+    module.exports = parse3;
   }
 });
 
@@ -1656,7 +1656,7 @@ var require_picomatch = __commonJS({
   "../node_modules/picomatch/lib/picomatch.js"(exports, module) {
     "use strict";
     var scan = require_scan();
-    var parse2 = require_parse();
+    var parse3 = require_parse();
     var utils = require_utils();
     var constants = require_constants();
     var isObject = (val) => val && typeof val === "object" && !Array.isArray(val);
@@ -1744,7 +1744,7 @@ var require_picomatch = __commonJS({
     picomatch2.isMatch = (str2, patterns, options) => picomatch2(patterns, options)(str2);
     picomatch2.parse = (pattern, options) => {
       if (Array.isArray(pattern)) return pattern.map((p) => picomatch2.parse(p, options));
-      return parse2(pattern, { ...options, fastpaths: false });
+      return parse3(pattern, { ...options, fastpaths: false });
     };
     picomatch2.scan = (input, options) => scan(input, options);
     picomatch2.compileRe = (state, options, returnOutput = false, returnState = false) => {
@@ -1770,10 +1770,10 @@ var require_picomatch = __commonJS({
       }
       let parsed = { negated: false, fastpaths: true };
       if (options.fastpaths !== false && (input[0] === "." || input[0] === "*")) {
-        parsed.output = parse2.fastpaths(input, options);
+        parsed.output = parse3.fastpaths(input, options);
       }
       if (!parsed.output) {
-        parsed = parse2(input, options);
+        parsed = parse3(input, options);
       }
       return picomatch2.compileRe(parsed, options, returnOutput, returnState);
     };
@@ -2542,7 +2542,7 @@ function requireTimestamp() {
       return new Date(Date.UTC(year, month, day));
     }
     const hour = +match[4];
-    const minute = +match[5];
+    const minute2 = +match[5];
     const second = +match[6];
     if (match[7]) {
       fraction = match[7].slice(0, 3);
@@ -2557,7 +2557,7 @@ function requireTimestamp() {
       delta = (tzHour * 60 + tzMinute) * 6e4;
       if (match[9] === "-") delta = -delta;
     }
-    const date = new Date(Date.UTC(year, month, day, hour, minute, second, fraction));
+    const date = new Date(Date.UTC(year, month, day, hour, minute2, second, fraction));
     if (delta) date.setTime(date.getTime() - delta);
     return date;
   }
@@ -6197,7 +6197,7 @@ Never print, copy or write secret values. Refer to environment variables by name
 
 Decisions: \`.map/decisions/\` is a log of questions and answers (ids like D-12). A one-line comment in the code names the decision that the code follows, for example \`// A step names a node (D-42)\`. An answered decision is a rule; an open question is not. Do not change the behavior that an answered decision sets without saying so: record a new decision with \`supersedes: <old uid>\`. When one change ends several decisions, for example when it removes a feature, record one decision with \`supersedes: [<uid>, <uid>]\`. When your code follows a decision, add such a comment there. Never edit the answer in a decision file. Never write a reason that a person did not give. Do not record a proposal for a change that does not change behavior and is easy to reverse, for example when you remove code that nothing uses. Write it in the proof. Name a decision to a person with its id, title and answer in one line, never with a bare id. When you ask a person to answer a proposal, the person must be able to answer from your message alone: give the question in plain words, each option with what it changes in this app, and your recommendation with its reason. When you make a call that a person owns, or when the code cannot answer a question, do this. ${PROPOSAL_STEPS} The proposal goes to the person who decides that area. Only a person (or Jev) gives an \`answer\`. An answer with \`follow_up\` links the ticket for its code change: while that ticket is open, the code may not follow the answer yet.
 
-Proof: every change that you finish must have a proof bundle. Run \`map proof <part>...\` to get the template. Put it in the pull request description, not in the repo. It has three parts: a plain summary for a person who does not read code (in English), the proof bundle, and a usage summary (each agent session with start and end times, tokens, agent time and step-ins; write unknown for what your tool does not give). Attach screenshots with \`gh pr create --attach\` or \`gh pr comment --attach\`. When proof is missing, say so and say why.
+Proof: every change that you finish must have a proof bundle. Run \`map proof <part>...\` to get the template. Put it in the pull request description, not in the repo. It has three parts: a plain summary for a person who does not read code (in English), the proof bundle, and a usage summary (each agent session with start and end times, tokens, agent time and step-ins). With Claude Code, \`map proof\` fills in the usage table. With another tool, fill it in and write unknown for what your tool does not give. Attach screenshots with \`gh pr create --attach\` or \`gh pr comment --attach\`. When proof is missing, say so and say why.
 
 Map text: write \`.map/\` text in ASD-STE100 Simplified Technical English. Run \`map validate\` after you change \`.map/\`.
 ${AGENTS_END}`;
@@ -6241,20 +6241,20 @@ function summaryTemplate() {
     SUMMARY_END
   ].join("\n");
 }
-function usageTemplate() {
+function usageTemplate(rows = []) {
   return [
     USAGE_START,
     "## Usage",
     "",
     "| Session | Start | End | Tokens | Agent time | Step-ins |",
     "|---|---|---|---|---|---|",
-    "| 1 | <YYYY-MM-DDTHH:MMZ> | <YYYY-MM-DDTHH:MMZ> | <whole number, or unknown> | <minutes, e.g. 42m> | <whole number> |",
+    ...rows.length ? rows.map((r, i) => `| ${i + 1} | ${r.start} | ${r.end} | ${r.tokens} | ${r.agentTime} | ${r.stepIns} |`) : ["| 1 | <YYYY-MM-DDTHH:MMZ> | <YYYY-MM-DDTHH:MMZ> | <whole number, or unknown> | <minutes, e.g. 42m> | <whole number> |"],
     "",
     "Step-ins: each time the developer had to step in before the agent finished: answer a question, approve a permission, fix the direction, or restart. Counts and times only, never prompts or code.",
     USAGE_END
   ].join("\n");
 }
-function proofTemplate(map2, targets, commit, controlChanged2 = false) {
+function proofTemplate(map2, targets, commit, controlChanged2 = false, usage = []) {
   const subjects = targets.map((t) => {
     const s = resolveSubject(map2, t);
     if (!s)
@@ -6306,7 +6306,7 @@ function proofTemplate(map2, targets, commit, controlChanged2 = false) {
     `Proof for commit ${commit ?? "<sha>"}. Approve with \`gh pr review --approve --body "Approved from proof at <sha>"\`.`,
     PROOF_END,
     "",
-    usageTemplate()
+    usageTemplate(usage)
   ].join("\n");
 }
 
@@ -6376,9 +6376,9 @@ function approvalLines(base, head, files) {
 }
 
 // src/cli-adapter.ts
-import { execFileSync } from "child_process";
-import { chmodSync, copyFileSync, existsSync as existsSync2, mkdirSync, readdirSync as readdirSync2, readFileSync as readFileSync2, writeFileSync } from "fs";
-import { basename, dirname, join, relative, resolve, sep } from "path";
+import { execFileSync as execFileSync2 } from "child_process";
+import { chmodSync, copyFileSync, existsSync as existsSync3, mkdirSync, readdirSync as readdirSync3, readFileSync as readFileSync3, writeFileSync } from "fs";
+import { basename, dirname as dirname2, join as join2, relative, resolve, sep } from "path";
 import { fileURLToPath } from "url";
 
 // src/fs-adapter.ts
@@ -6403,23 +6403,123 @@ var NodeFSAdapter = class {
   }
 };
 
+// src/usage.ts
+import { execFileSync } from "child_process";
+import { existsSync as existsSync2, readdirSync as readdirSync2, readFileSync as readFileSync2 } from "fs";
+import { homedir } from "os";
+import { dirname, join } from "path";
+var parse2 = (jsonl) => jsonl.split("\n").flatMap((line) => {
+  try {
+    return line.trim() ? [JSON.parse(line)] : [];
+  } catch {
+    return [];
+  }
+});
+var blocks = (e) => Array.isArray(e.message?.content) ? e.message.content : [];
+var isHumanPrompt = (e) => e.type === "user" && !e.isMeta && (e.origin ? e.origin.kind === "human" : !blocks(e).some((b) => b.type === "tool_result"));
+var minutes = (ms) => {
+  const m = Math.round(ms / 6e4);
+  return m < 60 ? `${m}m` : `${Math.floor(m / 60)}h ${m % 60}m`;
+};
+var minute = (ms) => new Date(ms).toISOString().slice(0, 16) + "Z";
+function sessionUsage(jsonl, branch, subagents = [], seen = /* @__PURE__ */ new Set()) {
+  const onBranch = (e) => e.gitBranch === branch && (e.type === "user" || e.type === "assistant");
+  const main2 = parse2(jsonl).filter(onBranch);
+  const times = main2.map((e) => Date.parse(e.timestamp ?? "")).filter((t) => !Number.isNaN(t));
+  if (!times.length) return null;
+  const tokens = /* @__PURE__ */ new Map();
+  for (const e of [...main2, ...subagents.flatMap((s) => parse2(s).filter(onBranch))]) {
+    const u = e.message?.usage;
+    if (e.type !== "assistant" || !u || !e.message?.id || seen.has(e.message.id)) continue;
+    tokens.set(e.message.id, (u.input_tokens || 0) + (u.output_tokens || 0) + (u.cache_creation_input_tokens || 0));
+  }
+  for (const id of tokens.keys()) seen.add(id);
+  let agentMs = 0;
+  let turn = isHumanPrompt(main2[0]) ? null : [times[0], times[0]];
+  let prompts = 0;
+  const questions = /* @__PURE__ */ new Set();
+  const asked = /* @__PURE__ */ new Set();
+  for (const e of main2) {
+    const t = Date.parse(e.timestamp ?? "");
+    if (isHumanPrompt(e)) {
+      prompts++;
+      if (turn) agentMs += turn[1] - turn[0];
+      turn = Number.isNaN(t) ? null : [t, t];
+    } else if (turn && !Number.isNaN(t)) turn[1] = t;
+    for (const b of blocks(e)) {
+      if (b.type === "tool_use" && b.name === "AskUserQuestion") questions.add(String(b.id));
+      if (b.type === "tool_result" && e.permissionDecision?.source?.startsWith("user")) asked.add(String(b.tool_use_id));
+    }
+  }
+  if (turn) agentMs += turn[1] - turn[0];
+  const stepIns = prompts - (isHumanPrompt(main2[0]) ? 1 : 0) + (/* @__PURE__ */ new Set([...questions, ...asked])).size;
+  const at = Math.min(...times);
+  return {
+    at,
+    start: minute(at),
+    end: minute(Math.max(...times)),
+    tokens: [...tokens.values()].reduce((a, n) => a + n, 0),
+    agentTime: minutes(agentMs),
+    stepIns
+  };
+}
+var slug = (path) => path.replace(/[^a-zA-Z0-9]/g, "-");
+function branchUsage(root) {
+  try {
+    const git = (...args) => execFileSync("git", ["-C", root, ...args], { encoding: "utf-8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+    const branch = git("rev-parse", "--abbrev-ref", "HEAD");
+    const base = (() => {
+      try {
+        return git("symbolic-ref", "--short", "refs/remotes/origin/HEAD").replace(/^origin\//, "");
+      } catch {
+        return null;
+      }
+    })();
+    if (branch === "HEAD" || branch === base) return [];
+    const projects = join(process.env.CLAUDE_CONFIG_DIR ?? join(homedir(), ".claude"), "projects");
+    if (!existsSync2(projects)) return [];
+    const main2 = slug(dirname(git("rev-parse", "--path-format=absolute", "--git-common-dir")));
+    const worktrees = new Set(git("worktree", "list", "--porcelain").split("\n").flatMap((l) => l.startsWith("worktree ") ? [slug(l.slice(9))] : []));
+    const dirs = readdirSync2(projects).filter((d) => d === main2 || d.startsWith(`${main2}-`) || worktrees.has(d));
+    const needle = `"gitBranch":"${branch}"`;
+    const sessions = [];
+    for (const dir of dirs.map((d) => join(projects, d))) {
+      for (const file of readdirSync2(dir).filter((f) => f.endsWith(".jsonl"))) {
+        const text = readFileSync2(join(dir, file), "utf-8");
+        if (!text.includes(needle)) continue;
+        const subDir = join(dir, file.slice(0, -".jsonl".length), "subagents");
+        const subagents = existsSync2(subDir) ? readdirSync2(subDir).filter((f) => f.endsWith(".jsonl")).map((f) => readFileSync2(join(subDir, f), "utf-8")) : [];
+        const at = sessionUsage(text, branch)?.at;
+        if (at !== void 0) sessions.push({ text, subagents, at });
+      }
+    }
+    const seen = /* @__PURE__ */ new Set();
+    return sessions.sort((a, b) => a.at - b.at).map((s) => {
+      const { at: _, ...row } = sessionUsage(s.text, branch, s.subagents, seen);
+      return row;
+    });
+  } catch {
+    return [];
+  }
+}
+
 // src/cli-adapter.ts
 var NOT_FOUND = `.map/ directory not found (searched up from current directory). To start one, run \`${DEFAULT_CLI} init\``;
 function findMapDir(start) {
-  for (let dir = start; ; dir = dirname(dir)) {
-    if (existsSync2(join(dir, ".map"))) return join(dir, ".map");
-    if (dirname(dir) === dir) return null;
+  for (let dir = start; ; dir = dirname2(dir)) {
+    if (existsSync3(join2(dir, ".map"))) return join2(dir, ".map");
+    if (dirname2(dir) === dir) return null;
   }
 }
 async function load2(cwd) {
   const mapDir = findMapDir(cwd);
   if (!mapDir) throw new Error(NOT_FOUND);
-  return { map: await loadMap(new NodeFSAdapter(), mapDir), root: dirname(mapDir) };
+  return { map: await loadMap(new NodeFSAdapter(), mapDir), root: dirname2(mapDir) };
 }
 var SKIP_DIRS = /* @__PURE__ */ new Set([".git", "node_modules", "dist", ".next", "build", "coverage"]);
 function listFiles(root) {
   try {
-    const git = (...args) => execFileSync("git", ["-C", root, "ls-files", ...args, "-z"], {
+    const git = (...args) => execFileSync2("git", ["-C", root, "ls-files", ...args, "-z"], {
       encoding: "utf-8",
       stdio: ["ignore", "pipe", "ignore"],
       maxBuffer: 64 * 1024 * 1024
@@ -6429,10 +6529,10 @@ function listFiles(root) {
   } catch {
     const files = [];
     const walk = (dir) => {
-      for (const entry of readdirSync2(dir, { withFileTypes: true })) {
+      for (const entry of readdirSync3(dir, { withFileTypes: true })) {
         if (entry.isDirectory()) {
-          if (!SKIP_DIRS.has(entry.name)) walk(join(dir, entry.name));
-        } else files.push(relative(root, join(dir, entry.name)).split(sep).join("/"));
+          if (!SKIP_DIRS.has(entry.name)) walk(join2(dir, entry.name));
+        } else files.push(relative(root, join2(dir, entry.name)).split(sep).join("/"));
       }
     };
     walk(root);
@@ -6453,9 +6553,9 @@ async function hookDecision(input) {
   const target = input.tool_input?.file_path ?? input.tool_input?.notebook_path;
   if (!target) return null;
   const file = resolve(input.cwd ?? process.cwd(), target);
-  const mapDir = findMapDir(dirname(file));
+  const mapDir = findMapDir(dirname2(file));
   if (!mapDir) return null;
-  const root = dirname(mapDir);
+  const root = dirname2(mapDir);
   const rel = relative(root, file).split(sep).join("/");
   if (rel.startsWith("../")) return null;
   const map2 = await loadMap(new NodeFSAdapter(), mapDir);
@@ -6484,13 +6584,13 @@ async function hookDecision(input) {
 }
 function headCommit(root) {
   try {
-    return execFileSync("git", ["-C", root, "rev-parse", "--short", "HEAD"], { encoding: "utf-8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+    return execFileSync2("git", ["-C", root, "rev-parse", "--short", "HEAD"], { encoding: "utf-8", stdio: ["ignore", "pipe", "ignore"] }).trim();
   } catch {
     return void 0;
   }
 }
 function controlChanged(root) {
-  const git = (...args) => execFileSync("git", ["-C", root, ...args], { encoding: "utf-8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+  const git = (...args) => execFileSync2("git", ["-C", root, ...args], { encoding: "utf-8", stdio: ["ignore", "pipe", "ignore"] }).trim();
   try {
     if (git("ls-files", "--others", "--exclude-standard", "--", ".map/control.yaml")) return true;
     const base = git("merge-base", "HEAD", git("symbolic-ref", "--short", "refs/remotes/origin/HEAD"));
@@ -6501,24 +6601,24 @@ function controlChanged(root) {
 }
 async function proof(cwd, targets, commit) {
   const { map: map2, root } = await load2(cwd);
-  return proofTemplate(map2, targets, commit ?? headCommit(root), controlChanged(root));
+  return proofTemplate(map2, targets, commit ?? headCommit(root), controlChanged(root), branchUsage(root));
 }
 function agentsFile(root, file) {
   if (file) return resolve(root, file);
-  const found = ["AGENTS.md", "CLAUDE.md"].find((f) => existsSync2(join(root, f)));
-  return join(root, found ?? "AGENTS.md");
+  const found = ["AGENTS.md", "CLAUDE.md"].find((f) => existsSync3(join2(root, f)));
+  return join2(root, found ?? "AGENTS.md");
 }
 function defaultCli(cwd) {
   const mapDir = findMapDir(cwd);
-  return mapDir && existsSync2(join(dirname(mapDir), LOCAL_CLI_PATH)) ? LOCAL_CLI : DEFAULT_CLI;
+  return mapDir && existsSync3(join2(dirname2(mapDir), LOCAL_CLI_PATH)) ? LOCAL_CLI : DEFAULT_CLI;
 }
 async function writeAgentsBlock(cwd, file, cli = defaultCli(cwd)) {
   const { root } = await load2(cwd);
   const path = agentsFile(root, file);
-  const content = existsSync2(path) ? readFileSync2(path, "utf-8") : "";
+  const content = existsSync3(path) ? readFileSync3(path, "utf-8") : "";
   writeFileSync(path, upsertAgentsBlock(content, agentsBlock(cli)));
-  const claude = join(root, "CLAUDE.md");
-  if (!file && basename(path) === "AGENTS.md" && !existsSync2(claude)) {
+  const claude = join2(root, "CLAUDE.md");
+  if (!file && basename(path) === "AGENTS.md" && !existsSync3(claude)) {
     writeFileSync(claude, "@AGENTS.md\n");
     return [path, claude];
   }
@@ -6526,31 +6626,31 @@ async function writeAgentsBlock(cwd, file, cli = defaultCli(cwd)) {
 }
 function bundlePath() {
   const self = fileURLToPath(import.meta.url);
-  return self.endsWith(".mjs") ? self : resolve(dirname(self), "../bin/map.mjs");
+  return self.endsWith(".mjs") ? self : resolve(dirname2(self), "../bin/map.mjs");
 }
 function gitRoot(cwd) {
   try {
-    return execFileSync("git", ["-C", cwd, "rev-parse", "--show-toplevel"], { encoding: "utf-8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+    return execFileSync2("git", ["-C", cwd, "rev-parse", "--show-toplevel"], { encoding: "utf-8", stdio: ["ignore", "pipe", "ignore"] }).trim();
   } catch {
     return void 0;
   }
 }
 async function init(cwd) {
   const mapDir = findMapDir(cwd);
-  const root = mapDir ? dirname(mapDir) : gitRoot(cwd) ?? cwd;
+  const root = mapDir ? dirname2(mapDir) : gitRoot(cwd) ?? cwd;
   const done = [];
-  const config = join(root, ".map", "appmap.yaml");
-  if (!existsSync2(config)) {
-    mkdirSync(dirname(config), { recursive: true });
+  const config = join2(root, ".map", "appmap.yaml");
+  if (!existsSync3(config)) {
+    mkdirSync(dirname2(config), { recursive: true });
     writeFileSync(config, `schema_version: 5
 name: ${basename(root)}
 people: []
 `);
     done.push(`Started ${relative(root, config)}`);
   }
-  const local = join(root, LOCAL_CLI_PATH);
+  const local = join2(root, LOCAL_CLI_PATH);
   if (resolve(bundlePath()) !== resolve(local)) {
-    mkdirSync(dirname(local), { recursive: true });
+    mkdirSync(dirname2(local), { recursive: true });
     copyFileSync(bundlePath(), local);
     chmodSync(local, 493);
     done.push(`Copied the CLI to ${LOCAL_CLI_PATH}. Run map commands with \`${LOCAL_CLI} <command>\``);
@@ -6565,7 +6665,7 @@ people: []
 var VERSION = "0.2.0";
 
 // src/git-fs.ts
-import { execFileSync as execFileSync2 } from "child_process";
+import { execFileSync as execFileSync3 } from "child_process";
 var GitFS = class {
   constructor(root, rev) {
     this.root = root;
@@ -6574,7 +6674,7 @@ var GitFS = class {
   root;
   rev;
   git(...args) {
-    return execFileSync2("git", ["-C", this.root, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], maxBuffer: 64 * 1024 * 1024 });
+    return execFileSync3("git", ["-C", this.root, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], maxBuffer: 64 * 1024 * 1024 });
   }
   async readFile(path) {
     try {
@@ -6600,7 +6700,7 @@ var GitFS = class {
   }
 };
 function changedFiles(root, rev) {
-  const out = execFileSync2("git", ["-C", root, "diff", "--name-only", "--no-renames", rev, "HEAD"], { encoding: "utf8" });
+  const out = execFileSync3("git", ["-C", root, "diff", "--name-only", "--no-renames", rev, "HEAD"], { encoding: "utf8" });
   return out.split("\n").filter(Boolean);
 }
 
