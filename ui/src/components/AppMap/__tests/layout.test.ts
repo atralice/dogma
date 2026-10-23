@@ -45,12 +45,14 @@ describe('layoutAppMap', () => {
   });
 
   it('draws no dot for an action that leaves the person where they are: the tray of its place holds it', () => {
-    // a → s (action, no move out, a side effect only); a → m (action) → b.
-    const nodes = [node('a', { main: true }), node('s', { kind: 'action' }), node('e', { kind: 'message' }), node('m', { kind: 'action' }), node('b')];
-    const arcs = [arc('a', 's'), arc('s', 'e', { kind: 'side-effect' }), arc('a', 'm'), arc('m', 'b')];
+    // a → s (action, no arc out); a → p (action, a side effect only) → e; a → m (action) → b.
+    const nodes = [node('a', { main: true }), node('s', { kind: 'action' }), node('p', { kind: 'action' }), node('e', { kind: 'message' }), node('m', { kind: 'action' }), node('b')];
+    const arcs = [arc('a', 's'), arc('a', 'p'), arc('p', 'e', { kind: 'side-effect' }), arc('a', 'm'), arc('m', 'b')];
     expect([...stayActions(nodes, arcs)]).toEqual(['s']);
     const view = layoutAppMap(map(nodes, arcs));
     expect(view.nodes.find((p) => p.id === 's')!.box).toBeUndefined();
+    // A side effect keeps the dot, so its dotted line shows what the action causes (D-63).
+    expect(view.nodes.find((p) => p.id === 'p')!.box).toBeDefined();
     expect(view.nodes.find((p) => p.id === 'm')!.box).toBeDefined();
   });
 

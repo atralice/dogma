@@ -477,8 +477,9 @@ export function stackActions(nodes: readonly AppMapGraphNode[], arcs: readonly A
 
 const stayActionCache = new WeakMap<object, Set<string>>();
 /**
- * The actions that leave the person where they are: no move leaves them, no door goes through them, and a place
- * starts them. The map draws no dot for them: the place that starts them holds them in its tray (D-62).
+ * The actions that leave the person where they are: no arc leaves them, no door goes through them, and a place
+ * starts them. The map draws no dot for them: the place that starts them holds them in its tray (D-62). An action
+ * with a side effect keeps its dot, so its dotted line shows what it causes (D-63).
  */
 export function stayActions(nodes: readonly AppMapGraphNode[], arcs: readonly AppMapGraphArc[]): Set<string> {
   const hit = stayActionCache.get(arcs);
@@ -488,7 +489,7 @@ export function stayActions(nodes: readonly AppMapGraphNode[], arcs: readonly Ap
   for (const n of nodes) {
     if (n.kind !== 'action') continue;
     const into = arcs.filter(a => a.to === n.id);
-    if (arcs.some(a => a.from === n.id && a.kind === 'move') || into.some(a => a.kind === 'door' || !a.from)) continue;
+    if (arcs.some(a => a.from === n.id) || into.some(a => a.kind === 'door' || !a.from)) continue;
     if (into.some(a => kind.get(a.from!) !== 'action')) out.add(n.id);
   }
   stayActionCache.set(arcs, out);
