@@ -1471,7 +1471,7 @@ export function AppMap({
                     y={b.y}
                     lit={(!light || light.nodes.has(c.id)) && roleHas(c.id)}
                     selected={selection.kind === 'node' && selection.id === c.id}
-                    label={`Action ${n.title}, a copy`}
+                    label={`Copy of action ${n.title}`}
                     onSelect={() => choose(c.id)}
                     onOpen={() => toggleOpen(c.id)}
                   />
@@ -1491,8 +1491,9 @@ export function AppMap({
                   copy
                   lit={(!light || light.nodes.has(c.id)) && roleHas(c.id)}
                   selected={selection.kind === 'node' && d(selection.id) === c.id}
-                  label={`${KIND_WORD[n.kind]} ${n.title}, a copy`}
+                  label={`Copy of ${KIND_WORD[n.kind].toLowerCase()} ${n.title}`}
                   data-copy-of={c.id}
+                  data-map-copy
                   onSelect={() => choose(c.id)}
                 />
               );
@@ -1511,7 +1512,7 @@ export function AppMap({
                 width={COPY_W}
                 copy
                 selected={selection.kind === 'node' && d(selection.id) === c.id}
-                label={`${KIND_WORD[n.kind]} ${n.title}, a copy`}
+                label={`Copy of ${KIND_WORD[n.kind].toLowerCase()} ${n.title}`}
                 data-copy-of={c.id}
                 onSelect={() => choose(c.id)}
               />

@@ -247,13 +247,14 @@ test('Map: zoom has four steps; far shows the surfaces and their main doors', as
 test('Map: a zone lights its places, with a copy of each place in no zone that leads in or out', async () => {
   await open('?node=decisions');
   await page.locator('[data-frame="zone"]').getByRole('button', { name: 'Decisions', exact: true }).click();
-  const copies = await page.locator('[data-copy-of]').evaluateAll((els) => els.map((e) => e.getAttribute('data-copy-of')));
+  // The copies of the focused zone; the map's own copies (data-map-copy) stay.
+  const copies = await page.locator('[data-copy-of]:not([data-map-copy])').evaluateAll((els) => els.map((e) => e.getAttribute('data-copy-of')));
   assert.ok(copies.length > 0, 'a place in no zone leads into Decisions or out of it');
   assert.ok(await lit('decisions'));
   assert.ok(!(await lit('tickets')), 'another zone is dark');
   await shot('app-map-10-zone');
   await page.locator(`[data-copy-of="${copies[0]}"]`).getByRole('button').first().click();
-  assert.equal(await page.locator('[data-copy-of]').count(), 0, 'a click on a copy selects the place itself');
+  assert.equal(await page.locator('[data-copy-of]:not([data-map-copy])').count(), 0, 'a click on a copy selects the place itself');
   assert.match(page.url(), new RegExp(`[?&]node=${copies[0]}`));
 });
 

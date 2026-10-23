@@ -198,10 +198,13 @@ function withCopies(input: AppMapInput): { input: AppMapInput; copyOf: Record<st
     const [f, t] = [holder(a.from!), holder(a.to)];
     const far = band.get(f) !== band.get(t);
     const shared = (errorLeads.get(t)?.size ?? 0) > 1;
-    if (!far && !shared) continue;
+    // A way back to the main door of a surface (its home) from a place that the home does not lead to: a copy of the
+    // home near the place, as the long line back would cross the surface.
+    const home = input.mainDoors.includes(t) && !far && !input.arcs.some(x => x.from && holder(x.from) === t && holder(x.to) === anchorOf(f));
+    if (!far && !shared && !home) continue;
     // A place in another surface: one copy in each surface that leads to it. A shared error page: one copy for each
     // screen that leads to it, next to that screen.
-    const key = far ? `copy:${t}@${band.get(f)}` : `copy:${t}@${anchorOf(f)}`;
+    const key = far ? `copy:${t}@${band.get(f)}` : `copy:${t}@${anchorOf(f)}${home && !shared ? ':home' : ''}`;
     copyOf[a.id] = key;
     if (!extra.has(key)) {
       const n = nodes.get(t)!;
