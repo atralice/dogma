@@ -187,8 +187,13 @@ function placeNames<T extends { arc: AppMapGraphArc; at: { x: number; y: number 
   // A card, its door and badges, its deck of states, and the name and address under it.
   const obstacles = places.flatMap(({ box: b, lit }) => {
     if (!b) return [];
-    const r = b.shape === 'dot' ? { x0: b.x - 10, y0: b.y - 10, x1: b.x + 10, y1: b.y + 10 } : { x0: b.x - 6, y0: b.y - 14, x1: b.x + b.w + 14, y1: b.y + b.h + LABEL_H + 16 };
-    return [{ r, weight: lit ? 10 : 1 }];
+    const weight = lit ? 10 : 1;
+    if (b.shape === 'dot') return [{ r: { x0: b.x - 10, y0: b.y - 10, x1: b.x + 10, y1: b.y + 10 }, weight }];
+    // The name under a card is as wide as a wide card, also under a tall phone card or a small copy.
+    return [
+      { r: { x0: b.x - 6, y0: b.y - 14, x1: b.x + b.w + 14, y1: b.y + b.h + 4 }, weight },
+      { r: { x0: b.x - 6, y0: b.y + b.h, x1: b.x + Math.max(b.w, CARD_W) + 14, y1: b.y + b.h + LABEL_H + 16 }, weight },
+    ];
   });
   const placed: Rect[] = [];
   return named.map((n) => {
@@ -196,7 +201,7 @@ function placeNames<T extends { arc: AppMapGraphArc; at: { x: number; y: number 
     const spots = [n.at, ...SPOTS.map((k) => pointAlong(n.points, k))];
     let best = { at: n.at, cost: Infinity, r: { x0: 0, y0: 0, x1: 0, y1: 0 } };
     // On the line first; then just over or under it; then beside it, where a line bows close past the cards.
-    for (const [dx, dy] of [0, 40, 80, -40].flatMap((dx) => [0, -14, 14, -NAME_H, NAME_H, -36, 36].map((dy) => [dx, dy]))) {
+    for (const [dx, dy] of [0, 40, 80, -40, 120, -80].flatMap((dx) => [0, -14, 14, -NAME_H, NAME_H, -36, 36, -56, 56].map((dy) => [dx, dy]))) {
       for (const p of spots) {
         const at = { x: p.x + dx, y: p.y + dy };
         const r = { x0: at.x - half, y0: at.y - NAME_H / 2, x1: at.x + half, y1: at.y + NAME_H / 2 };
@@ -1169,6 +1174,9 @@ export function AppMap({
       ? placeNames(named, [
           ...shown.map((n) => ({ box: boxOf(n.id), lit: !light || light.nodes.has(n.id) })),
           ...[...trays.keys()].map((id) => ({ box: boxOf(`tray:${id}`), lit: true })),
+          ...view.copies.filter((c) => copiesUsed.has(c.key)).map((c) => ({ box: boxOf(c.key), lit: !light || light.nodes.has(c.id) })),
+          // The dot of a door's check, left of its card.
+          ...closedChecks.map((c) => ({ box: { x: c.at.x, y: c.at.y, w: 0, h: 0, shape: 'dot' as const }, lit: c.lit })),
         ])
       : [];
 
