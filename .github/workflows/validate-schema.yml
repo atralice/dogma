@@ -25,7 +25,7 @@ on:
 jobs:
   validate:
     runs-on: ubuntu-latest
-    # The CLI supports Node 22 and later: test the oldest and the newest. The web app builds once, on the newest.
+    # The CLI supports Node 22 and later: test the oldest and the newest. The web app has its own workflow (web.yml).
     strategy:
       matrix:
         node: ['22', '26']
@@ -57,29 +57,4 @@ jobs:
         run: |
           npm run bundle --workspace=@appmap/cli
           git diff --exit-code -- cli/bin/map.mjs || (echo "cli/bin/map.mjs is out of date: run npm run bundle:cli and commit it" && exit 1)
-      
-      - name: Build web (includes ui)
-        if: matrix.node == '26'
-        run: npm run build:web
-      
-      # next build also type-checks web; ui has its own workflow (ui.yml).
-      - name: Run web tests
-        if: matrix.node == '26'
-        run: npm test --workspace=@appmap/web
 
-      # E2E: the Map and Control pages of the local preview, in Chromium. Features list these files in `tests`.
-      - name: Install Chromium for the e2e tests
-        if: matrix.node == '26'
-        run: npx playwright install --with-deps chromium
-
-      - name: Run web e2e tests
-        if: matrix.node == '26'
-        run: npm run test:e2e --workspace=@appmap/web
-
-      - name: Upload e2e step screenshots
-        if: always() && matrix.node == '26'
-        uses: actions/upload-artifact@v4
-        with:
-          name: e2e-screenshots
-          path: web/.e2e/
-          if-no-files-found: ignore

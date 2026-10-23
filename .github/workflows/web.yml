@@ -1,0 +1,58 @@
+name: Web
+
+# The web build and tests, apart from Validate Schema: a pull request that changes only cli/, .map/ or skills/ skips them.
+# The web tests read this repo's .map/, so pushes to main also run them when .map/ changes.
+on:
+  pull_request:
+    paths:
+      - 'web/**'
+      - 'ui/**'
+      - 'packages/core/**'
+      - 'package.json'
+      - 'package-lock.json'
+      - '.github/workflows/web.yml'
+  push:
+    branches:
+      - main
+    paths:
+      - '.map/**'
+      - 'web/**'
+      - 'ui/**'
+      - 'packages/core/**'
+  workflow_dispatch:
+
+jobs:
+  web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26'
+          cache: 'npm'
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build web (includes ui)
+        run: npm run build:web
+
+      # next build also type-checks web; ui has its own workflow (ui.yml).
+      - name: Run web tests
+        run: npm test --workspace=@appmap/web
+
+      # E2E: the Map and Control pages of the local preview, in Chromium. Features list these files in `tests`.
+      - name: Install Chromium for the e2e tests
+        run: npx playwright install --with-deps chromium
+
+      - name: Run web e2e tests
+        run: npm run test:e2e --workspace=@appmap/web
+
+      - name: Upload e2e step screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: e2e-screenshots
+          path: web/.e2e/
+          if-no-files-found: ignore
