@@ -6,9 +6,32 @@ import { sx, type StyleProps } from '../../lib/sx.js';
 import { colors, fonts, radius } from '../../tokens/tokens.stylex.js';
 
 // The smaller pieces of the app map: the action dot (sheet 4), the frames of a surface, a zone or an open group
-// (sheets 2 and 8), and the pointer (sheet 6).
+// (sheets 2 and 8), the pointer (sheet 6), and a place far out.
 
 const s = stylex.create({
+  // Sizes in em: the map passes the size of the name, so a tile reads the same at any zoom.
+  tile: {
+    position: 'absolute',
+    boxSizing: 'border-box',
+    paddingBlock: '0.4em',
+    paddingInline: '0.75em',
+    borderRadius: '0.55em',
+    borderWidth: '0.09em',
+    borderStyle: 'solid',
+    borderColor: colors.lineStrong,
+    backgroundColor: colors.panel,
+    color: colors.ink,
+    fontFamily: fonts.sans,
+    fontWeight: 500,
+    whiteSpace: 'nowrap',
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    pointerEvents: 'auto',
+    cursor: 'pointer',
+  },
+  tileError: { borderColor: colors.crit },
+  tileSelected: { borderColor: colors.accent, boxShadow: `0 0 0 0.25em ${colors.accentWash}` },
+  tileSize: (size: number, maxWidth: number) => ({ fontSize: size, lineHeight: 1.25, maxWidth }),
   dot: {
     position: 'absolute',
     transform: 'translate(-50%, -50%)',
@@ -52,6 +75,7 @@ const s = stylex.create({
     whiteSpace: 'nowrap',
   },
   frameLabelInside: { top: 10, backgroundColor: 'transparent' },
+  frameLabelWrap: { whiteSpace: 'normal', right: 14 },
   frameLabelSelected: { color: colors.accent },
   frameLive: { pointerEvents: 'auto', cursor: 'grab' },
   closeAt: (left: number, top: number) => ({ left, top, right: 'auto' }),
@@ -153,6 +177,8 @@ export interface MapFrameProps extends StyleProps {
   onSelect?: () => void;
   /** The size of the name, in px of the map: far out, the map passes a larger one so the name stays readable. */
   labelSize?: number;
+  /** The name wraps in the frame, word by word. */
+  wrap?: boolean;
   /** A line inside the frame, such as what an empty group says. */
   note?: ReactNode;
   /** An open group: a double-click on the frame closes it. The map draws its close button over its lines (`FrameClose`). */
@@ -160,9 +186,9 @@ export interface MapFrameProps extends StyleProps {
 }
 
 /** An outline with a name. A zone is an area, not a group: it does not close. */
-export function MapFrame({ variant, label, x, y, width, height, selected, lit = true, onSelect, labelSize, note, onClose, xstyle, className, style }: MapFrameProps) {
+export function MapFrame({ variant, label, x, y, width, height, selected, lit = true, onSelect, labelSize, wrap, note, onClose, xstyle, className, style }: MapFrameProps) {
   const inside = variant === 'surface' || variant === 'zone';
-  const labelStyles = [text.label, s.frameLabel, inside && s.frameLabelInside, selected && s.frameLabelSelected, labelSize !== undefined && s.frameLabelSize(labelSize), labelSize !== undefined && variant === 'surface' && s.frameLabelLeft];
+  const labelStyles = [text.label, s.frameLabel, inside && s.frameLabelInside, wrap && s.frameLabelWrap, selected && s.frameLabelSelected, labelSize !== undefined && s.frameLabelSize(labelSize), labelSize !== undefined && variant === 'surface' && s.frameLabelLeft];
   return (
     <div
       data-frame={variant}
@@ -194,6 +220,38 @@ export function MapPointer({ role }: { role: ReactNode }) {
       <span aria-hidden {...stylex.props(s.pointerDot)} />
       {role}
     </span>
+  );
+}
+
+export interface MapTileProps {
+  label: string;
+  /** The top left corner, in px of the map. */
+  x: number;
+  y: number;
+  /** The size of the name, in px of the map. */
+  size: number;
+  /** The widest the tile may be, in px of the map: a longer name ends with an ellipsis. */
+  maxWidth: number;
+  selected?: boolean;
+  error?: boolean;
+  onSelect?: () => void;
+  'data-node'?: string;
+}
+
+/** Far out, a place is a tile with its name: the map passes a size, so the name reads at any zoom. */
+export function MapTile({ label, x, y, size, maxWidth, selected, error, onSelect, 'data-node': dataNode }: MapTileProps) {
+  return (
+    <button
+      type="button"
+      data-tile="place"
+      data-node={dataNode}
+      aria-pressed={selected}
+      title={label}
+      onClick={onSelect && stop(onSelect)}
+      {...stylex.props(s.tile, s.at(x, y), s.tileSize(size, maxWidth), error && s.tileError, selected && s.tileSelected, shared.focusRing)}
+    >
+      {label}
+    </button>
   );
 }
 
