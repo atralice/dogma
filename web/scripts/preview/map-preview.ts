@@ -193,8 +193,9 @@ async function main() {
   <script src="/preview.js"></script>
 </body>
 </html>`;
-  // The screenshots of the places (`picture:` on a node), next to the pages, as the Map page links them.
-  for (const n of map.nodes ?? []) for (const pic of [n.data.picture, ...(n.data.states ?? []).map((x) => x.picture)]) {
+  // The screenshots of the places and of their controls (`picture:` on a node, a state or an arc), next to the pages, as the Map page links them.
+  const holders = (map.nodes ?? []).flatMap((n) => [n.data, ...(n.data.states ?? [])]);
+  for (const pic of holders.flatMap((h) => [h.picture, ...(h.arcs ?? []).map((a) => a.picture)])) {
     if (!pic || !existsSync(join(target, pic))) continue;
     mkdirSync(join(outDir, 'pictures', pic, '..'), { recursive: true });
     copyFileSync(join(target, pic), join(outDir, 'pictures', pic));

@@ -37,6 +37,8 @@ export interface AppMapGraphArc {
   lock: string[];
   inputs: string[];
   menu: boolean;
+  /** The address of a screenshot of the control, repo-relative. */
+  picture?: string;
   via?: string;
   address?: string;
   schedule?: string;

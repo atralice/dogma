@@ -51,6 +51,8 @@ export interface GraphArc {
   lock: string[];
   inputs: string[];
   menu: boolean;
+  /** A screenshot of the control. */
+  picture?: string;
   /** The action that the arc goes through: the check of a door, or the check of the door that a link in a message opens. The map draws the check. */
   via?: string;
   /** Doors: the address, or the schedule of a clock door. */
@@ -133,6 +135,7 @@ export function buildGraph(map: AppMap): AppGraph {
         lock: target.roles,
         inputs: list(a.inputs),
         menu: a.menu === true,
+        picture: a.picture,
         via: check && byId.has(check) ? check : undefined,
       });
     });

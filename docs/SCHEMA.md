@@ -158,6 +158,7 @@ The app map is a 2D graph of the app: places (nodes) and the ways between them (
 | `kind` | no | `move` (default) or `side-effect`. A side effect leaves from an action. |
 | `inputs` | no | What the arc needs, with no values: this is how the map shows a form. |
 | `menu` | no | `true` on an arc from a menu component. Set by hand: the map cannot infer it. |
+| `picture` | no | A screenshot of the control as the page shows it, repo-relative (for example, a Playwright `locator.screenshot()`). The map draws it in place of the name. |
 | `data` | no | Open space for facts that come later, such as usage. |
 
 Each control makes its own arc: two controls to one place are two arcs. A branch happens at a node: an arc has one `to`, and an action or a third-party page has one arc for each outcome.

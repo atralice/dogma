@@ -27,7 +27,7 @@ const FIELDS: Record<string, readonly string[]> = {
   modules: ['id', 'title', 'paths', 'deps', 'reads', 'writes', 'calls', 'owners'],
   nodes: ['id', 'kind', 'title', 'what', 'surface', 'zone', 'roles', 'error', 'entry', 'feature', 'modules', 'picture', 'door', 'arcs', 'states', 'owner', 'channel'],
   states: ['id', 'title', 'error', 'picture', 'arcs'],
-  arcs: ['name', 'to', 'control', 'weight', 'kind', 'inputs', 'menu', 'data'],
+  arcs: ['name', 'to', 'control', 'weight', 'kind', 'inputs', 'menu', 'picture', 'data'],
   door: ['address', 'schedule', 'main', 'single_use', 'action'],
   sources: ['id', 'kind', 'title', 'what', 'owner'],
   zones: ['id', 'title', 'surface', 'what'],
@@ -285,6 +285,7 @@ export function validate(map: AppMap, options: ValidateOptions = {}): Validation
       else if (arc.kind === 'side-effect' && from !== 'action') err(file, `${f}.kind`, 'a side effect leaves from an action');
       if (arc.inputs !== undefined && (!Array.isArray(arc.inputs) || !arc.inputs.every(isText))) err(file, `${f}.inputs`, 'expected a list of input names, with no values');
       if (arc.menu !== undefined && typeof arc.menu !== 'boolean') err(file, `${f}.menu`, 'expected true or false');
+      if (arc.picture !== undefined && (!isText(arc.picture) || (files && !pathExists(files, arc.picture as string)))) err(file, `${f}.picture`, `"${String(arc.picture)}" does not exist`);
       if (arc.data !== undefined && (!arc.data || typeof arc.data !== 'object' || Array.isArray(arc.data))) err(file, `${f}.data`, 'expected a mapping');
     });
   };

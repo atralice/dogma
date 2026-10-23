@@ -1593,6 +1593,7 @@ export function AppMap({
               x={at.x}
               y={at.y}
               inputs={arc.inputs}
+              picture={cardPicture(arc.picture)}
               locked={locked(arc)}
               error={arc.error}
               sideEffect={arc.kind === 'side-effect'}
