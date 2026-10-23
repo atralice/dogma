@@ -405,6 +405,8 @@ export function AppMap({
   const step = flowId ? 2 : stepOf(t.scale);
   /** The surfaces step: only the main doors draw. No group, no line. */
   const far = step === 0;
+  // A card shows its screenshot from the Screens step in: further out it is too small to read, and many cards would load.
+  const cardPicture = (path?: string) => (step >= 2 && path && hrefs?.picture ? hrefs.picture(path) : undefined);
   // The state selected in a stack when it closes is the face of its card: closed, the card shows that state and its arcs.
   // The check of a door: the action it names runs before the place opens. Each door draws its own copy, closed as a dot
   // on the door; open, in the place of the card, with its outcomes.
@@ -1249,7 +1251,8 @@ export function AppMap({
             meta={face ? `state · ${face.title}` : metaOf(n)}
             error={face ? face.error : n.error}
             wireframe={n.wireframe}
-            picture={hrefs?.picture && (face ? face.picture : n.picture) ? hrefs.picture((face ? face.picture : n.picture)!) : undefined}
+            // A state with no screenshot shows the screenshot of its screen.
+            picture={cardPicture(face?.picture ?? n.picture)}
             x={0}
             y={0}
             width={CARD_W}
@@ -1294,7 +1297,7 @@ export function AppMap({
                 kind={n.kind === 'action' ? 'screen' : n.kind}
                 title={n.title}
                 wireframe={n.wireframe}
-                picture={hrefs?.picture && n.picture ? hrefs.picture(n.picture) : undefined}
+                picture={cardPicture(n.picture)}
                 x={c.box.x}
                 y={c.box.y}
                 width={COPY_W}
