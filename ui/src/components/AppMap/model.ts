@@ -475,6 +475,26 @@ export function stackActions(nodes: readonly AppMapGraphNode[], arcs: readonly A
   return out;
 }
 
+const stayActionCache = new WeakMap<object, Set<string>>();
+/**
+ * The actions that leave the person where they are: no move leaves them, no door goes through them, and a place
+ * starts them. The map draws no dot for them: the place that starts them holds them in its tray (D-62).
+ */
+export function stayActions(nodes: readonly AppMapGraphNode[], arcs: readonly AppMapGraphArc[]): Set<string> {
+  const hit = stayActionCache.get(arcs);
+  if (hit) return hit;
+  const kind = new Map(nodes.map(n => [n.id, n.kind]));
+  const out = new Set<string>();
+  for (const n of nodes) {
+    if (n.kind !== 'action') continue;
+    const into = arcs.filter(a => a.to === n.id);
+    if (arcs.some(a => a.from === n.id && a.kind === 'move') || into.some(a => a.kind === 'door' || !a.from)) continue;
+    if (into.some(a => kind.get(a.from!) !== 'action')) out.add(n.id);
+  }
+  stayActionCache.set(arcs, out);
+  return out;
+}
+
 /**
  * An open action: a box in the place of its dot, that says what the action does (sheet 4). The arcs come to the box and
  * leave from it. The box shows no modules: the map shows no code (D-177-1).
