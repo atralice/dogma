@@ -1246,6 +1246,7 @@ export function AppMap({
             meta={face ? `state · ${face.title}` : metaOf(n)}
             error={face ? face.error : n.error}
             wireframe={n.wireframe}
+            picture={hrefs?.picture && (face ? face.picture : n.picture) ? hrefs.picture((face ? face.picture : n.picture)!) : undefined}
             x={0}
             y={0}
             width={CARD_W}
@@ -1290,6 +1291,7 @@ export function AppMap({
                 kind={n.kind === 'action' ? 'screen' : n.kind}
                 title={n.title}
                 wireframe={n.wireframe}
+                picture={hrefs?.picture && n.picture ? hrefs.picture(n.picture) : undefined}
                 x={c.box.x}
                 y={c.box.y}
                 width={COPY_W}
