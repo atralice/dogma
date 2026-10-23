@@ -6,9 +6,40 @@ import { sx, type StyleProps } from '../../lib/sx.js';
 import { colors, fonts, radius } from '../../tokens/tokens.stylex.js';
 
 // The smaller pieces of the app map: the action dot (sheet 4), the frames of a surface, a zone or an open group
-// (sheets 2 and 8), and the pointer (sheet 6).
+// (sheets 2 and 8), the pointer (sheet 6), and the tiles of the map far out.
 
 const s = stylex.create({
+  // Sizes in em: the map passes the size of the name, so a tile reads the same at any zoom.
+  tile: {
+    position: 'absolute',
+    display: 'inline-flex',
+    alignItems: 'baseline',
+    gap: '0.6em',
+    boxSizing: 'border-box',
+    paddingBlock: '0.45em',
+    paddingInline: '0.8em',
+    borderRadius: '0.55em',
+    borderWidth: '0.09em',
+    borderStyle: 'solid',
+    borderColor: colors.line,
+    backgroundColor: colors.raised,
+    color: colors.ink,
+    whiteSpace: 'nowrap',
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    pointerEvents: 'auto',
+    cursor: 'pointer',
+    transitionProperty: 'opacity, border-color',
+    transitionDuration: '160ms',
+  },
+  tileFlow: { position: 'relative', flexShrink: 0 },
+  tileZone: { fontFamily: fonts.mono, fontWeight: 500, letterSpacing: '0.06em', textTransform: 'uppercase' },
+  tilePlace: { fontFamily: fonts.sans, fontWeight: 500, backgroundColor: colors.panel, borderColor: colors.lineStrong },
+  tileError: { borderColor: colors.crit },
+  tileCount: { borderRadius: '1em', paddingBlock: '0.15em', paddingInline: '0.6em', fontFamily: fonts.mono, color: colors.inkMuted, backgroundColor: colors.canvas, transform: 'translate(-50%, -50%)', cursor: 'default' },
+  tileSelected: { borderColor: colors.accent, boxShadow: `0 0 0 0.25em ${colors.accentWash}` },
+  tileNumber: { color: colors.inkFaint, fontVariantNumeric: 'tabular-nums' },
+  tileSize: (size: number, maxWidth: number) => ({ fontSize: size, lineHeight: 1.25, maxWidth }),
   dot: {
     position: 'absolute',
     transform: 'translate(-50%, -50%)',
@@ -194,6 +225,38 @@ export function MapPointer({ role }: { role: ReactNode }) {
       <span aria-hidden {...stylex.props(s.pointerDot)} />
       {role}
     </span>
+  );
+}
+
+export interface MapTileProps {
+  /** zone: an area of the map, with how many places it holds. place: a place in no zone. count: the ways a line holds. */
+  variant: 'zone' | 'place' | 'count';
+  label: string;
+  /** How many places the zone holds, or how many ways the line does. */
+  count?: number;
+  /** For a count: the centre. With none, the tile flows in its row. */
+  x?: number;
+  y?: number;
+  /** The size of the name, in px of the map. */
+  size: number;
+  /** The widest the tile may be, in px of the map: a longer name ends with an ellipsis. */
+  maxWidth?: number;
+  lit?: boolean;
+  selected?: boolean;
+  error?: boolean;
+  onSelect?: () => void;
+  'data-node'?: string;
+}
+
+/** Far out, a zone or a place is a tile with its name: the map passes a size, so the name reads at any zoom. */
+export function MapTile({ variant, label, count, x, y, size, maxWidth = 10000, lit = true, selected, error, onSelect, 'data-node': dataNode }: MapTileProps) {
+  const look = [s.tile, x === undefined ? s.tileFlow : s.at(x, y ?? 0), s.tileSize(size, maxWidth), variant === 'zone' && s.tileZone, variant === 'place' && s.tilePlace, variant === 'count' && s.tileCount, error && s.tileError, selected && s.tileSelected, !lit && s.dark];
+  if (variant === 'count') return <span data-tile="count" title={label} {...stylex.props(...look)}>{count}</span>;
+  return (
+    <button type="button" data-tile={variant} data-node={dataNode} data-lit={lit} aria-pressed={selected} title={label} onClick={onSelect && stop(onSelect)} {...stylex.props(...look, shared.focusRing)}>
+      {label}
+      {count !== undefined && <span {...stylex.props(s.tileNumber)}>{count}</span>}
+    </button>
   );
 }
 

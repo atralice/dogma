@@ -17,7 +17,7 @@ import { arcPoints, isVertical, type Box } from './geometry.js';
 import type { Point } from '../Map/Map.js';
 import { ArcLabel, MapArcs, arcPath, arcWidth, pointAlong, type MapArc } from './MapArcs.js';
 import { LayersControl, MapButton, MapControlBar, MapMenu, ViewSelector, ZoomSteps } from './MapControls.js';
-import { ActionDot, FrameClose, MapFrame, MapPointer } from './MapPieces.js';
+import { ActionDot, FrameClose, MapFrame, MapPointer, MapTile } from './MapPieces.js';
 import { useTween } from './useTween.js';
 import {
   CARD_H,
@@ -263,6 +263,24 @@ const s = stylex.create({
   // The map is moved, clicked and double-clicked, not read as text: no text selection on it. The details can be.
   noSelect: { userSelect: 'none', WebkitUserSelect: 'none' },
   layerBox: (w: number, h: number) => ({ position: 'relative', width: w, height: h }),
+  // Far, the parts of a surface in rows, in its frame. Sizes in em, so the rows read at any zoom.
+  farParts: (left: number, top: number, width: number, height: number, size: number) => ({
+    position: 'absolute',
+    left,
+    top,
+    width,
+    height,
+    boxSizing: 'border-box',
+    display: 'flex',
+    flexWrap: 'wrap',
+    alignContent: 'center',
+    alignItems: 'center',
+    gap: '0.7em',
+    padding: '1.2em',
+    fontSize: size,
+    overflow: 'hidden',
+    pointerEvents: 'none',
+  }),
   stubCount: { fontSize: 10, lineHeight: '18px', pointerEvents: 'auto', cursor: 'help' },
   // The icon on a menu line: the line is a menu, not a way that a control on the screen shows.
   menuIcon: {
@@ -645,12 +663,17 @@ export function AppMap({
     return r ? { ...z, x: r.x0 - 20, y: r.y0 - top, w: r.x1 - r.x0 + 40, h: r.y1 - r.y0 + top + 12 } : z;
   };
   // A surface holds the places in its band.
-  const surfaceRect = (b: (typeof view.bands)[number]) => {
+  const bandRect = (b: (typeof view.bands)[number]) => {
     const r = around(view.nodes.filter((n) => n.box && n.box.y >= b.y - 1 && n.box.y <= b.y + b.height + 1 && !hidden.has(n.id)).map((n) => n.id));
     return r
       ? { x: r.x0 - 40, y: r.y0 - 56, width: r.x1 - r.x0 + 80, height: r.y1 - r.y0 + 80 }
       : { x: PAD - 40, y: b.y - 56, width: view.width - PAD * 2 + 80, height: b.height + 80 };
   };
+  // Far, the surfaces are one width: a column of panels, and the lines between them start on one edge.
+  const bandRects = view.bands.map(bandRect);
+  const farX0 = Math.min(...bandRects.map((r) => r.x));
+  const farX1 = Math.max(...bandRects.map((r) => r.x + r.width));
+  const surfaceRect = (b: (typeof view.bands)[number]) => (step === 0 ? { ...bandRect(b), x: farX0, width: farX1 - farX0 } : bandRect(b));
   // The zones step shows the zones of a surface by their names, large. Their places stay: a place that you can see at a
   // zoom does not go away at it.
   const shown = useMemo(
@@ -942,6 +965,14 @@ export function AppMap({
     }
     return boxOf(end);
   };
+  // Far, the lines between surfaces bow out on the right of the map, one inside the other: the longer, the wider.
+  const surfaceBow = (from: Box, to: Box): Point[] => {
+    const [p, q] = [{ x: from.x + from.w, y: from.y + from.h / 2 }, { x: to.x + to.w, y: to.y + to.h / 2 }];
+    const [x, dy] = [farX1 + 60 + Math.abs(q.y - p.y) * 0.3, (q.y - p.y) * 0.2];
+    return [p, { x, y: p.y + dy }, { x, y: q.y - dy }, q];
+  };
+  /** Far: how many ways each line between two surfaces holds, at the top of its bow. */
+  const wayCounts: Array<{ id: string; at: Point; count: number; label: string }> = [];
   const endTitle = (end: string) =>
     view.bands.find((b) => `surface:${b.surface}` === end)?.title ?? view.zones.find((z) => `zone:${z.id}` === end)?.title ?? nodeTitle(end);
   // One line for all the ways between its two ends, in both directions. Inside a screen, each way is its own line.
@@ -970,20 +1001,21 @@ export function AppMap({
       through && card ? (checksOpen.has(through) ? boxOf(`check:${through}`) : checkDotAt(card)) : undefined;
     const [from, to] = [endBox(p), checkAt ?? card];
     if (!from || !to) continue;
-    const route = arcPoints(from, to, detail.ways ? (lanes.get(a.id) ?? 0) : 0);
+    const route = isGroup(p) && isGroup(q) && step === 0 ? surfaceBow(from, to) : arcPoints(from, to, detail.ways ? (lanes.get(a.id) ?? 0) : 0);
     // A line between groups goes over the places in them: it does not go round them.
     const points = grouped ? route : overCards(route, cardBoxes.filter((c) => c.id !== p && c.id !== q).map((c) => c.b));
     // The lantern keeps every arc in its place, dark, as it keeps the places: a click changes only what is lit. Inside
     // an open stack, the ways between the screen, its actions and its states stay lit: the group is what you opened.
-    const lit = !light || ways.some((x) => light.arcs.has(x.id)) || (inGroup(d(a.from!)) && inGroup(d(a.to)));
+    // Far, the map is an overview: all of it is lit.
+    const lit = step === 0 || !light || ways.some((x) => light.arcs.has(x.id)) || (inGroup(d(a.from!)) && inGroup(d(a.to)));
     const own = (selectedNode !== null && ways.some((x) => d(x.from!) === selectedNode)) || (selection.kind === 'arc' && ways.some((x) => x.id === selection.id));
     const target = byId.get(q);
     lines.push({
       id: a.id,
       points,
       vertical: isVertical(points),
-      // A line between groups is as wide as the ways it holds are many.
-      width: grouped ? Math.min(8, 1.5 + Math.sqrt(ways.length)) : Math.max(...ways.map((x) => (x.menu ? 1.2 : arcWidth(x.weight)))),
+      // A line between groups is as wide as the ways it holds are many. Far, its width is in px of the screen.
+      width: step === 0 ? (1.2 + Math.sqrt(ways.length) * 0.5) / t.scale : grouped ? Math.min(8, 1.5 + Math.sqrt(ways.length)) : Math.max(...ways.map((x) => (x.menu ? 1.2 : arcWidth(x.weight)))),
       tone: locked(a) || a.menu ? 'faint' : a.error ? 'crit' : (own && mode === 'lantern') || walked.has(a.id) ? 'accent' : 'ink',
       dash: locked(a) || a.error ? 'dashed' : a.kind === 'side-effect' ? 'dotted' : 'solid',
       lit,
@@ -996,6 +1028,7 @@ export function AppMap({
             ? `${a.name}: to ${endTitle(q)}`
             : `to ${endTitle(q)}`,
     });
+    if (step === 0) wayCounts.push({ id: a.id, at: { x: route[1].x, y: (route[0].y + route[route.length - 1].y) / 2 }, count: ways.length, label: `${ways.length} ways between ${endTitle(p)} and ${endTitle(q)}` });
     const showName = detail.ways && a.name && (flowId || (mode === 'lantern' && lit) || (selection.kind === 'arc' && selection.id === a.id));
     if (showName) named.push({ arc: a, at: nameAt(a, points, from, to), lit, text: a.name!, points });
   }
@@ -1222,12 +1255,13 @@ export function AppMap({
               />
             ))}
           {!line &&
+            step > 0 &&
             view.zones.map(zoneRect).map((z) => (
               <MapFrame
                 key={`zone:${z.id}`}
                 variant="zone"
                 label={z.title}
-                labelSize={step <= 1 ? FAR_LABEL / t.scale : undefined}
+                labelSize={step === 1 ? FAR_LABEL / t.scale : undefined}
                 x={z.x}
                 y={z.y}
                 width={z.w}
@@ -1241,6 +1275,52 @@ export function AppMap({
               />
             ))}
           {arcLayer(baseLines)}
+          {/* Far, over the lines, each surface lists its parts in rows: the places in no zone, then the zones, each with how
+              many places it holds. A tile zooms in to what it stands for. */}
+          {step === 0 &&
+            view.bands.map((band) => {
+              const r = surfaceRect(band);
+              const at = (b?: Box) => (b ? b.y * 10000 + b.x : 0);
+              const places = shown.filter((n) => !n.zone && n.kind !== 'action' && n.kind !== 'state' && surfaceOf(n.id) === band.surface).sort((m, n) => at(boxOf(m.id)) - at(boxOf(n.id)));
+              const zones = view.zones.filter((z) => z.surface === band.surface).map(zoneRect).sort((m, n) => m.y * 10000 + m.x - (n.y * 10000 + n.x));
+              const go = (b: { x: number; y: number; w: number; h: number }) => zoomTo(2, { x: b.x + b.w / 2, y: b.y + b.h / 2 });
+              return (
+                <div key={`parts:${band.surface}`} {...stylex.props(s.farParts(r.x, r.y, r.width, r.height, FAR_LABEL / t.scale))}>
+                  {places.map((n) => (
+                    <MapTile
+                      key={`place:${n.id}`}
+                      variant="place"
+                      label={n.title}
+                      size={FAR_LABEL / t.scale}
+                      maxWidth={(r.width / 2) | 0}
+                      error={n.error}
+                      selected={selectedNode === n.id}
+                      data-node={n.id}
+                      onSelect={() => {
+                        choose(n.id);
+                        const b = boxOf(n.id);
+                        if (b) go(b);
+                      }}
+                    />
+                  ))}
+                  {zones.map((z) => (
+                    <MapTile
+                      key={`zone:${z.id}`}
+                      variant="zone"
+                      label={z.title}
+                      count={view.nodes.filter((n) => n.zone === z.id && n.kind !== 'action' && n.kind !== 'state' && !hidden.has(n.id)).length}
+                      size={FAR_LABEL / t.scale}
+                      maxWidth={(r.width / 2) | 0}
+                      selected={zoneFocus === z.id}
+                      onSelect={() => go(z)}
+                    />
+                  ))}
+                </div>
+              );
+            })}
+          {wayCounts.map((c) => (
+            <MapTile key={`count:${c.id}`} variant="count" label={c.label} count={c.count} x={c.at.x} y={c.at.y} size={(FAR_LABEL * 0.85) / t.scale} />
+          ))}
       </div>,
     ),
   ];
@@ -1279,8 +1359,8 @@ export function AppMap({
   }
   flowNodes.push(layer('layer:top', 4, arcLayer(topLines)));
   for (const n of shown) {
-    // Far, a zone is a block with its name: its places, and the actions, draw from the zones step in.
-    if (step === 0 && (n.zone || n.kind === 'action')) continue;
+    // Far, a place is a tile (above): its card draws from the zones step in.
+    if (step === 0) continue;
     const b = boxOf(n.id);
     if (!b) continue;
     const top = inGroup(n.id);
