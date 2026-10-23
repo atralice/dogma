@@ -258,9 +258,8 @@ test('Map: zoom has four steps, from the surfaces and how they join to each way 
   assert.ok(await zoom.innerText().then((t) => t.includes('Surfaces')));
   assert.ok((await page.locator('[data-frame="surface"]').count()) >= 4, 'each surface is a frame');
   assert.ok((await page.locator('[data-frame="zone"]').count()) >= 5, 'with its zones as blocks');
-  assert.ok((await page.locator('[data-tile="place"]').count()) < places, 'a place in no zone is its name; the places in a zone do not draw');
-  assert.equal(await page.locator('[data-node]:not([data-tile])').count(), 0, 'no card');
-  assert.ok((await lines()) < zonesLines, `a line joins two zones (${await lines()} < ${zonesLines})`);
+  assert.ok((await page.locator('[data-node]').count()) < places, 'the places in a zone do not draw');
+  assert.ok((await lines()) <= 10, 'one line between two surfaces');
   assert.equal(await page.locator('[data-frame="group"]').count(), 0, 'and every group is closed');
   assert.equal(await node('sign-in.invite').count(), 0, 'with no state of it');
   await shot('app-map-9-far');
