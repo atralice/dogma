@@ -503,7 +503,10 @@ export function AppMap({
       let y = TRAY_HEAD, w = 260;
       const rows = (trayRows.get(id) ?? []).map((r) => {
         const pills = r.arcs.reduce((n, a) => n + trayPillW(a) + 6, 0);
-        w = Math.max(w, 16 + pills + 10 + (byId.get(r.action)?.title.length ?? 0) * 6.6 + 16);
+        // The note after the controls: the action's name, and how many inputs it needs.
+        const inputs = Math.max(0, ...r.arcs.map((a) => a.inputs.length));
+        const note = `${byId.get(r.action)?.title ?? ''}${inputs ? ` · needs ${inputs}` : ''}`;
+        w = Math.max(w, 16 + pills + 10 + note.length * 6.6 + 16);
         const sel = r.arcs.find((a) => a.id === selArc?.id && a.inputs.length);
         const row = { ...r, y, needs: sel ? `needs ${sel.inputs.join(', ')}` : undefined };
         y += TRAY_ROW;
