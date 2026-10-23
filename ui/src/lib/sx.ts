@@ -24,7 +24,8 @@ type StyleArg = stylex.StyleXArray<
   null | undefined | boolean | stylex.CompiledStyles | Readonly<[stylex.CompiledStyles, stylex.InlineStyles]>
 >;
 
-export function sx(styles: ReadonlyArray<StyleArg>, className?: string, style?: CSSProperties) {
+// The return type is written out, so the declarations name no package path (TS2742 under a pnpm layout).
+export function sx(styles: ReadonlyArray<StyleArg>, className?: string, style?: CSSProperties): { className?: string; style?: CSSProperties } {
   const p = stylex.props(...styles);
   return {
     className: cx(p.className, className) || undefined,
