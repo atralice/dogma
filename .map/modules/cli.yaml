@@ -1,4 +1,4 @@
 id: cli
 title: CLI package
-paths: [cli/src/index.ts, cli/src/cli-adapter.ts, cli/src/fs-adapter.ts, cli/src/git-fs.ts, cli/src/version.ts, "cli/src/test/**", "cli/bin/**", "cli/scripts/**"]
+paths: [cli/src/index.ts, cli/src/cli-adapter.ts, cli/src/fs-adapter.ts, cli/src/git-fs.ts, cli/src/usage.ts, cli/src/version.ts, "cli/src/test/**", "cli/bin/**", "cli/scripts/**"]
 deps: [core]

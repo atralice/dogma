@@ -273,7 +273,7 @@ Every finished change carries a proof bundle in its pull request description, be
 
 The template has two more blocks, also in the pull request description and never in the repo (spec 4d):
 - **Plain summary**, between `<!-- appmap:summary v1 -->` and `<!-- /appmap:summary -->`: what changed, for a person who does not read code, in English for now. The web app reads it from GitHub when it shows a page and stores nothing.
-- **Usage**, between `<!-- appmap:usage v1 -->` and `<!-- /appmap:usage -->`: a table with one row for each agent session: `| Session | Start | End | Tokens | Agent time | Step-ins |`. Times are `YYYY-MM-DDTHH:MMZ`, tokens a whole number or `unknown`, agent time in minutes (`42m`, `1h 5m`). Without the plugin, this is the only usage source (spec 5f).
+- **Usage**, between `<!-- appmap:usage v1 -->` and `<!-- /appmap:usage -->`: a table with one row for each agent session: `| Session | Start | End | Tokens | Agent time | Step-ins |`. Times are `YYYY-MM-DDTHH:MMZ`, tokens a whole number or `unknown`, agent time in minutes (`42m`, `1h 5m`). This is the only usage source (spec 5f). `map proof` fills in the rows from the Claude Code transcripts of the branch on this machine (D-64): tokens are input, output and cache writes (no cache reads); agent time adds up each prompt of the person to the last entry before the next prompt; step-ins are the prompts after the first, the questions of the agent, and the permissions that the person gave or refused. With another tool, the agent fills in the row.
 
 ## Migrating from v4
 
