@@ -42,3 +42,8 @@ options:
     when: Pick it when the second picture is a nice extra.
     example: athlete-today.png is the phone picture, and athlete-today.desktop.png sits next to it.
     reverse: { cost: easy, why: "Delete the extra files." }
+answer:
+  value: picture-map
+  by: antonio
+  at: "2026-10-23"
+  recorded_by: claude

@@ -34,3 +34,8 @@ options:
     when: Pick it when a map has few such actions.
     example: On Semana in gb, "Agregar ejercicio" keeps a dot with a dashed line to Error.
     reverse: { cost: easy, why: "Nothing to change." }
+answer:
+  value: tray-with-errors
+  by: antonio
+  at: "2026-10-23"
+  recorded_by: claude

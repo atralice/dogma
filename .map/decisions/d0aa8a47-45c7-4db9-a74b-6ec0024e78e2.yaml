@@ -45,3 +45,8 @@ options:
     when: Pick it when each kind of user has one device.
     example: In gb, the athlete audience has view phone, and the admin audience has view desktop.
     reverse: { cost: easy, why: "Remove the field from the audiences." }
+answer:
+  value: surface-view
+  by: antonio
+  at: "2026-10-23"
+  recorded_by: claude
