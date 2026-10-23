@@ -684,6 +684,9 @@ test('agents block - no pack read first; decisions are files and code comments (
   assert.equal(spawnSync('node', [cliPath, 'decisions'], { cwd: repo(VALID), encoding: 'utf8' }).status, 1);
   assert.ok(block.includes('A one-line comment in the code names the decision that the code follows, for example `// A step names a node (D-42)`.'));
   assert.ok(block.includes('record a new decision with `supersedes: <old uid>`'));
+  // A person reads a decision from the message alone (D-50, D-59).
+  assert.ok(block.includes('never with a bare id'));
+  assert.ok(block.includes('each option with what it changes in this app, and your recommendation with its reason'));
   for (const name of ['ticket', 'tickets'] as const) assert.ok(!DEFAULT_PROMPTS[name].includes('Run `map pack <id>`'), name);
 });
 
