@@ -147,6 +147,8 @@ export interface Arc {
   inputs?: string[];
   /** Set by hand on a menu component: the map hides menu arcs most of the time. */
   menu?: boolean;
+  /** A screenshot of the control as the page shows it, repo-relative. The map draws it in place of the name. */
+  picture?: string;
   /** Open space for facts that come later, such as how often people use the arc. */
   data?: Record<string, unknown>;
 }

@@ -1,5 +1,5 @@
 import { layoutAppMap, type AppMapInput } from '../layout.js';
-import type { AppMapGraphArc, AppMapGraphNode } from '../model.js';
+import { stayActions, type AppMapGraphArc, type AppMapGraphNode } from '../model.js';
 
 const node = (id: string, extra: Partial<AppMapGraphNode> = {}): AppMapGraphNode => ({
   id, kind: 'screen', title: id, states: [], roles: [], error: false, main: false, surface: 'web', ...extra,
@@ -42,5 +42,23 @@ describe('layoutAppMap', () => {
     const view = layoutAppMap(map([node('a', { main: true }), node('x', { kind: 'action' }), node('y', { kind: 'action' })], [arc('a', 'x'), arc('x', 'y')]));
     const y = view.nodes.find((p) => p.id === 'y')!.box;
     expect(y && Number.isFinite(y.x) && Number.isFinite(y.y)).toBe(true);
+  });
+
+  it('draws no dot for an action that leaves the person where they are: the tray of its place holds it', () => {
+    // a → s (action, no arc out); a → p (action, a side effect only) → e; a → m (action) → b.
+    const nodes = [node('a', { main: true }), node('s', { kind: 'action' }), node('p', { kind: 'action' }), node('e', { kind: 'message' }), node('m', { kind: 'action' }), node('b')];
+    const arcs = [arc('a', 's'), arc('a', 'p'), arc('p', 'e', { kind: 'side-effect' }), arc('a', 'm'), arc('m', 'b')];
+    expect([...stayActions(nodes, arcs)]).toEqual(['s']);
+    const view = layoutAppMap(map(nodes, arcs));
+    expect(view.nodes.find((p) => p.id === 's')!.box).toBeUndefined();
+    // A side effect keeps the dot, so its dotted line shows what the action causes (D-63).
+    expect(view.nodes.find((p) => p.id === 'p')!.box).toBeDefined();
+    expect(view.nodes.find((p) => p.id === 'm')!.box).toBeDefined();
+  });
+
+  it('keeps the dot of an action that a door goes through, also with no move out', () => {
+    const nodes = [node('a', { main: true }), node('job', { kind: 'action' })];
+    const arcs = [arc('a', 'job'), { ...arc('a', 'job'), from: null, kind: 'door' as const }];
+    expect(stayActions(nodes, arcs).size).toBe(0);
   });
 });

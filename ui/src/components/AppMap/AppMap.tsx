@@ -35,6 +35,7 @@ import {
   openAction,
   openStack,
   stackActions,
+  stayActions,
   walkLayout,
   walkWays,
   flowStepAt,
@@ -251,6 +252,32 @@ const s = stylex.create({
   noSelect: { userSelect: 'none', WebkitUserSelect: 'none' },
   layerBox: (w: number, h: number) => ({ position: 'relative', width: w, height: h }),
   stubCount: { fontSize: 10, lineHeight: '18px', pointerEvents: 'auto', cursor: 'help' },
+  // The chip of a closed tray: on the lower right corner of the card, clear of the arcs that leave from the middle.
+  chip: {
+    transform: 'translate(-50%, -50%)',
+    pointerEvents: 'auto',
+    cursor: 'pointer',
+    paddingBlock: 1,
+    paddingInline: 7,
+    borderRadius: 999,
+    borderWidth: 1,
+    borderStyle: 'solid',
+    borderColor: colors.lineStrong,
+    backgroundColor: colors.panel,
+    color: colors.inkMuted,
+    fontSize: 11,
+    lineHeight: '16px',
+    whiteSpace: 'nowrap',
+    transitionProperty: 'opacity',
+    transitionDuration: '160ms',
+  },
+  chipDark: { opacity: 0.3 },
+  // A row of a tray: its controls in their own look, then the action they run.
+  trayRow: (width: number) => ({ width, display: 'flex', flexDirection: 'column', gap: 2, pointerEvents: 'none' }),
+  trayLine: { display: 'flex', alignItems: 'center', gap: 6, height: 26 },
+  inFlow: { position: 'relative', left: 0, top: 0, transform: 'none', pointerEvents: 'auto' },
+  trayNote: { whiteSpace: 'nowrap', lineHeight: '18px', marginInlineStart: 4 },
+  trayNeeds: { fontSize: 11, lineHeight: '15px', color: colors.inkMuted },
   // The icon on a menu line: the line is a menu, not a way that a control on the screen shows.
   menuIcon: {
     position: 'absolute',
@@ -348,6 +375,12 @@ const s = stylex.create({
 const NODE_TYPES = { el: ({ data }: NodeProps) => <>{(data as { el: ReactNode }).el}</> };
 /** The radius of an action dot. */
 const DOT_R = 8;
+/** A tray: room for its name, the height of a row, and the gap between the card and the tray. */
+const TRAY_HEAD = 38;
+const TRAY_ROW = 32;
+const TRAY_GAP = 56;
+/** About the width of a control in a tray, for the width of the tray: its name in a pill. */
+const trayPillW = (a: AppMapGraphArc) => 24 + (a.name?.length ?? 8) * 6.8 + (a.lock.length ? 18 : 0);
 
 /** A small picture of how the map draws a layer. */
 const Sample = ({ look }: { look: 'dashed' | 'dotted' | 'thin' }) => <span {...stylex.props(s.sample, s[look])} />;
@@ -438,6 +471,58 @@ export function AppMap({
   const d = useCallback((id: string) => (line && id in line.boxes ? id : drawnWith(view, open, id)), [line, view, open]);
   const base = useCallback((id: string): Box | undefined => (line ? line.boxes[id] : byId.get(id)?.box), [line, byId]);
   const hidden = useMemo(() => hiddenNodes(view, layers), [view, layers]);
+  // An action that leaves the person where they are has no dot: the place that starts it holds it in a tray, closed as
+  // a chip on the card. A chip opens it; inside a screen, the selected place opens its own; so does a selected arc into it.
+  const stays = useMemo(() => stayActions(view.nodes, view.arcs), [view]);
+  /** The rows of the tray of each place: an action, with the arcs that start it there. */
+  const trayRows = useMemo(() => {
+    const m = new Map<string, Array<{ action: string; arcs: AppMapGraphArc[] }>>();
+    if (line) return m;
+    for (const a of view.arcs) {
+      if (!a.from || a.menu || !stays.has(a.to) || hidden.has(a.from)) continue;
+      const rows = m.get(d(a.from)) ?? [];
+      const row = rows.find((r) => r.action === a.to);
+      if (row) row.arcs.push(a);
+      else rows.push({ action: a.to, arcs: [a] });
+      m.set(d(a.from), rows);
+    }
+    return m;
+  }, [view, stays, hidden, d, line]);
+  /** A tray the person opened or closed: it stays so, whatever the zoom. */
+  const [trayPick, setTrayPick] = useState<Record<string, boolean>>({});
+  const selArc = selection.kind === 'arc' ? view.arcs.find((a) => a.id === selection.id) : undefined;
+  const trayAuto = (id: string) =>
+    (step >= 3 && selection.kind === 'node' && d(selection.id) === id) || (!!selArc?.from && stays.has(selArc.to) && d(selArc.from) === id);
+  const traysOpen = [...trayRows.keys()].filter((id) => trayPick[id] ?? trayAuto(id));
+  const toggleTray = (id: string) => setTrayPick((p) => ({ ...p, [id]: !traysOpen.includes(id) }));
+  /** Each open tray: its size and its rows, top to bottom. A selected arc in a row lists what it needs under it. */
+  const trayKey = traysOpen.join('|') + (selArc ? `#${selArc.id}` : '');
+  const trays = useMemo(() => {
+    const m = new Map<string, { w: number; h: number; rows: Array<{ action: string; arcs: AppMapGraphArc[]; y: number; needs?: string }> }>();
+    for (const id of trayKey.split('#')[0].split('|').filter(Boolean)) {
+      let y = TRAY_HEAD, w = 260;
+      const rows = (trayRows.get(id) ?? []).map((r) => {
+        const pills = r.arcs.reduce((n, a) => n + trayPillW(a) + 6, 0);
+        // The note after the controls: the action's name, and how many inputs it needs.
+        const inputs = Math.max(0, ...r.arcs.map((a) => a.inputs.length));
+        const note = `${byId.get(r.action)?.title ?? ''}${inputs ? ` · needs ${inputs}` : ''}`;
+        w = Math.max(w, 16 + pills + 10 + note.length * 6.6 + 16);
+        const sel = r.arcs.find((a) => a.id === selArc?.id && a.inputs.length);
+        const row = { ...r, y, needs: sel ? `needs ${sel.inputs.join(', ')}` : undefined };
+        y += TRAY_ROW;
+        return row;
+      });
+      const width = Math.round(w);
+      for (const r of rows) if (r.needs) {
+        const extra = Math.ceil((r.needs.length * 6.2) / (width - 32)) * 15;
+        for (const q of rows) if (q.y > r.y) q.y += extra;
+        y += extra;
+      }
+      m.set(id, { w: width, h: y + 8, rows });
+    }
+    return m;
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [trayKey, trayRows, byId]);
   /**
    * Where a person dragged places to, from where the map puts them. Each layout keeps its own: the map (the lantern
    * and the whole map share one shape) and each flow line. A place dragged on the map stays on its flow line.
@@ -524,6 +609,17 @@ export function AppMap({
         placeGroup(id, g, g.frame);
       }
     }
+    // An open tray: right of its card, which keeps its place; what it would cover moves right.
+    for (const [id, tr] of trays) {
+      const b = boxes.get(id);
+      if (!b || b.shape !== 'card' || hidden.has(id)) continue;
+      const key = `tray:${id}`;
+      const box: Box = { x: b.x + b.w + TRAY_GAP, y: b.y - 4, w: tr.w, h: tr.h, shape: 'card' };
+      boxes.set(key, box);
+      owner.set(key, id);
+      frames.push({ id: key, label: '↻ Stays on this screen', x: box.x, y: box.y, w: box.w, h: box.h });
+      makeRoom(box, new Set([id, key]));
+    }
     // An open check: a copy of its action in the place of the card, which moves right to make room.
     for (const id of line ? [] : checksOpen) {
       const act = checks.get(id);
@@ -560,7 +656,7 @@ export function AppMap({
     // A frame inside another draws over it: the stacks first, then the actions.
     frames.sort((p, q) => Number(!p.id.startsWith('stack:')) - Number(!q.id.startsWith('stack:')));
     return { boxes, frames, owner };
-  }, [view, base, line, hidden, open, byId, moved, checks, checksOpen]);
+  }, [view, base, line, hidden, open, byId, moved, checks, checksOpen, trays]);
 
   const arcs = useMemo<AppMapGraphArc[]>(() => {
     if (!flowId) return drawnArcs(view, layers, open, Object.fromEntries(Object.entries(faces).filter(([k]) => !open.has(k))));
@@ -926,6 +1022,15 @@ export function AppMap({
     const showName = a.name && (flowId || (mode === 'lantern' && lit) || (selection.kind === 'arc' && selection.id === a.id));
     if (showName) named.push({ arc: a, at: nameAt(a, points, from, to), lit, text: a.name!, points });
   }
+  // An open tray: a line from the card into it, and a dotted line back, as Back on sheet 3: the person stays.
+  for (const id of trays.keys()) {
+    const [cb, tb] = [boxOf(id), boxOf(`tray:${id}`)];
+    if (!cb || !tb || cb.shape !== 'card') continue;
+    const lit = !light || light.nodes.has(id);
+    const tone = selArc?.from && d(selArc.from) === id && stays.has(selArc.to) ? 'accent' : 'ink';
+    lines.push({ id: `trayin:${id}`, points: [{ x: cb.x + cb.w, y: cb.y + cb.h * 0.3 }, { x: tb.x, y: tb.y + 20 }], width: 2, tone, lit, label: `Into the tray of ${nodeTitle(id)}` });
+    lines.push({ id: `trayback:${id}`, points: [{ x: tb.x, y: tb.y + tb.h - 14 }, { x: cb.x + cb.w, y: cb.y + cb.h * 0.75 }], width: 2, tone, dash: 'dotted', lit, label: `Back to ${nodeTitle(id)}: the person stays` });
+  }
   // The checks of doors. Closed: a dot with a short line into the door. Open: a line to the place (the door opens) and
   // one to each place the check sends a person to instead.
   const closedChecks: Array<{ id: string; act: string; at: Point; lit: boolean }> = [];
@@ -1030,7 +1135,8 @@ export function AppMap({
     for (const n of shown) {
       if (n.kind === 'action') continue;
       // A menu arc that a menu line tells is not hidden.
-      const mine = view.arcs.filter((a) => a.from && a.kind !== 'door' && !linked.has(a.id) && ends(a).includes(n.id) && ends(a)[0] !== ends(a)[1]);
+      // An arc into a tray is not hidden: the chip or the tray tells it.
+      const mine = view.arcs.filter((a) => a.from && a.kind !== 'door' && !linked.has(a.id) && !stays.has(a.to) && ends(a).includes(n.id) && ends(a)[0] !== ends(a)[1]);
       if (!mine.length || mine.some((a) => drawnIds.has(a.id)) || menuLinks.some((m) => m.ends.includes(n.id))) continue;
       const b = boxOf(n.id);
       if (!b) continue;
@@ -1046,7 +1152,14 @@ export function AppMap({
     if (p && q) lines.push({ id: `gap:${i}`, points: arcPoints(p, q), width: 1.2, tone: 'faint', dash: 'dashed', arrow: false, label: 'No arc in the map' });
   }
 
-  const labels = step >= 2 ? placeNames(named, shown.map((n) => ({ box: boxOf(n.id), lit: !light || light.nodes.has(n.id) }))) : [];
+  // An open tray is a place too: no name sits on it.
+  const labels =
+    step >= 2
+      ? placeNames(named, [
+          ...shown.map((n) => ({ box: boxOf(n.id), lit: !light || light.nodes.has(n.id) })),
+          ...[...trays.keys()].map((id) => ({ box: boxOf(`tray:${id}`), lit: true })),
+        ])
+      : [];
 
   // Copies: a place in no zone that leads into the focused zone, or that the zone leads to, drawn again at its edge.
   // It stays one node: a click on a copy selects the place (brief, Surfaces and zones).
@@ -1172,7 +1285,7 @@ export function AppMap({
     ),
   ];
   /** What closes an open group: a check closes its copy, a stack or an action closes itself. */
-  const closeOf = (f: { id: string }) => (f.id.startsWith('check:') ? toggleCheck : toggleOpen);
+  const closeOf = (f: { id: string }) => (f.id.startsWith('check:') ? toggleCheck : f.id.startsWith('tray:') ? toggleTray : toggleOpen);
   // Open groups: their frames, which a person drags to move the group.
   for (const f of placement.frames) {
     const b = boxOf(f.id) ?? { x: f.x, y: f.y, w: f.w, h: f.h, shape: 'card' as const };
@@ -1281,7 +1394,7 @@ export function AppMap({
                 key={`close:${f.id}`}
                 x={b.x + b.w - 30}
                 y={b.y - 11}
-                label={`${f.id.startsWith('check:') ? 'Close the check of' : 'Close'} ${byId.get(id)?.title ?? id}`}
+                label={`${f.id.startsWith('check:') ? 'Close the check of' : f.id.startsWith('tray:') ? 'Close the tray of' : 'Close'} ${byId.get(id)?.title ?? id}`}
                 onClose={() => closeOf(f)(id)}
               />
             );
@@ -1409,6 +1522,69 @@ export function AppMap({
               +{h.count}
             </Text>
           ))}
+          {step >= 2 &&
+            shown.map((n) => {
+              const rows = trayRows.get(n.id);
+              const b = boxOf(n.id);
+              if (!rows || !b || b.shape !== 'card' || trays.has(n.id)) return null;
+              const names = rows.map((r) => nodeTitle(r.action));
+              return (
+                <button
+                  key={`chip:${n.id}`}
+                  type="button"
+                  data-tray-chip={n.id}
+                  aria-label={`${rows.length} actions keep you on ${n.title}: ${names.join(', ')}. Open them`}
+                  title={`Stays on this screen\n${names.join('\n')}`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    toggleTray(n.id);
+                  }}
+                  {...stylex.props(s.at(b.x + b.w, b.y + b.h - 12), s.chip, light && !light.nodes.has(n.id) && s.chipDark, shared.focusRing)}
+                >
+                  ↻ {rows.length}
+                </button>
+              );
+            })}
+          {[...trays].map(([id, tr]) => {
+            const tb = boxOf(`tray:${id}`);
+            if (!tb) return null;
+            const lit = !light || light.nodes.has(id);
+            return tr.rows.map((r) => {
+              const inputs = Math.max(0, ...r.arcs.map((a) => a.inputs.length));
+              return (
+                <div key={`tray:${id}:${r.action}`} data-tray-row={r.action} {...stylex.props(s.at(tb.x + 16, tb.y + r.y), s.trayRow(tr.w - 32))}>
+                  <div {...stylex.props(s.trayLine)}>
+                    {r.arcs.map((arc) => (
+                      <ArcLabel
+                        key={arc.id}
+                        name={arc.name ?? nodeTitle(r.action)}
+                        control={arc.control}
+                        x={0}
+                        y={0}
+                        locked={locked(arc)}
+                        lit={lit}
+                        selected={selection.kind === 'arc' && selection.id === arc.id}
+                        label={`${arc.name}: on ${nodeTitle(id)}, runs ${nodeTitle(r.action)}, and the person stays${locked(arc) ? ', locked' : ''}`}
+                        onSelect={() => setSelection({ kind: 'arc', id: arc.id })}
+                        onOpen={() => setDetails({ kind: 'arc', id: arc.id })}
+                        onDetails={() => setDetails({ kind: 'arc', id: arc.id })}
+                        xstyle={s.inFlow}
+                      />
+                    ))}
+                    <Text variant="small" tone="muted" as="span" xstyle={[s.trayNote, !lit && s.chipDark]}>
+                      {nodeTitle(r.action)}
+                      {inputs > 0 && !r.needs ? ` · needs ${inputs}` : ''}
+                    </Text>
+                  </div>
+                  {r.needs && (
+                    <Text variant="small" as="span" xstyle={s.trayNeeds}>
+                      {r.needs}
+                    </Text>
+                  )}
+                </div>
+              );
+            });
+          })}
           {labels.map(({ arc, at, lit }) => (
             <ArcLabel
               key={arc.id}
@@ -1417,6 +1593,7 @@ export function AppMap({
               x={at.x}
               y={at.y}
               inputs={arc.inputs}
+              picture={cardPicture(arc.picture)}
               locked={locked(arc)}
               error={arc.error}
               sideEffect={arc.kind === 'side-effect'}

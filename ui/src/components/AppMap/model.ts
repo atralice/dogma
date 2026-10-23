@@ -37,6 +37,8 @@ export interface AppMapGraphArc {
   lock: string[];
   inputs: string[];
   menu: boolean;
+  /** The address of a screenshot of the control, repo-relative. */
+  picture?: string;
   via?: string;
   address?: string;
   schedule?: string;
@@ -472,6 +474,27 @@ export function stackActions(nodes: readonly AppMapGraphNode[], arcs: readonly A
     if (screen && arcs.some(b => b.from === a.to && screenOf.get(b.to) === screen && b.to !== screen)) out.set(a.to, screen);
   }
   stackActionCache.set(arcs, out);
+  return out;
+}
+
+const stayActionCache = new WeakMap<object, Set<string>>();
+/**
+ * The actions that leave the person where they are: no arc leaves them, no door goes through them, and a place
+ * starts them. The map draws no dot for them: the place that starts them holds them in its tray (D-62). An action
+ * with a side effect keeps its dot, so its dotted line shows what it causes (D-63).
+ */
+export function stayActions(nodes: readonly AppMapGraphNode[], arcs: readonly AppMapGraphArc[]): Set<string> {
+  const hit = stayActionCache.get(arcs);
+  if (hit) return hit;
+  const kind = new Map(nodes.map(n => [n.id, n.kind]));
+  const out = new Set<string>();
+  for (const n of nodes) {
+    if (n.kind !== 'action') continue;
+    const into = arcs.filter(a => a.to === n.id);
+    if (arcs.some(a => a.from === n.id) || into.some(a => a.kind === 'door' || !a.from)) continue;
+    if (into.some(a => kind.get(a.from!) !== 'action')) out.add(n.id);
+  }
+  stayActionCache.set(arcs, out);
   return out;
 }
 

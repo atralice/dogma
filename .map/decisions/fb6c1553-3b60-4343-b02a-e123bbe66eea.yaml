@@ -1,0 +1,47 @@
+uid: fb6c1553-3b60-4343-b02a-e123bbe66eea
+id: D-61
+title: How the map shows the control of an arc
+question:
+  type: choice
+  instructions: >-
+    The label of an arc has the look of its control, but it is an AppMap pill. The developer wants to see the real
+    control from the page, for example the Entrenar button on Hoy in gb. Where does the picture of a control come from?
+  criteria:
+    arc-picture: An arc has an optional picture field, a screenshot of the control. The map shows it in place of the pill.
+    crop-box: An arc has a box on the screenshot of its node. The map cuts the control out of that screenshot.
+    pill-only: The map keeps the pill. No change to the schema.
+scope: module:core
+proposed:
+  value: arc-picture
+  by: claude
+  at: "2026-10-22"
+  why: >-
+    It is the same rule as the picture of a node, so agents already know how to make it. The map shows a file and does
+    not need the size of the node screenshot.
+options:
+  arc-picture:
+    gain: The arc shows the real control. A test can make the file with one call to locator.screenshot.
+    cost: One more file for each arc that has a picture. The file can get old when the page changes.
+    when: Pick it when the screenshots come from e2e tests or from an agent with a browser.
+    example: The Entrenar arc on Hoy in gb shows the black Entrenar button from the page.
+    reverse: { cost: easy, why: "Remove the field from the schema. The map shows the pill again." }
+  crop-box:
+    gain: No more files. The control and its screen come from one screenshot, so they agree.
+    cost: The box gets wrong when the page or the screenshot size changes. The map must know the image size.
+    when: Pick it when each screen has one screenshot and the repo must stay small.
+    example: The Entrenar arc on Hoy in gb names a box on athlete-today.png.
+    reverse: { cost: some-work, why: "Remove the field and the code that cuts the image." }
+  pill-only:
+    gain: No schema change and no files.
+    cost: The arc does not look like the control that a person clicks.
+    when: Pick it when the pill is enough.
+    example: The Entrenar arc on Hoy in gb stays a white AppMap pill.
+    reverse: { cost: easy, why: "Nothing to change." }
+answer:
+  value: arc-picture
+  by: antonio
+  at: "2026-10-22"
+  said:
+    lang: en
+    text: "D-61: I accept arc-picture. Record my answer."
+  recorded_by: claude

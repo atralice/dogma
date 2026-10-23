@@ -100,6 +100,14 @@ describe('arcs', () => {
     await userEvent.click(label);
     expect(onDetails).toHaveBeenCalled();
   });
+
+  it('shows the screenshot of its control, and its name again when the screenshot does not load', () => {
+    render(<ArcLabel name="Entrenar" control="button" picture="/shots/entrenar.png" x={0} y={0} label="Entrenar" />);
+    const label = screen.getByRole('button', { name: 'Entrenar' });
+    fireEvent.error(label.querySelector('img')!);
+    expect(label.querySelector('img')).toBeNull();
+    expect(label).toHaveTextContent('Entrenar');
+  });
 });
 
 describe('pieces', () => {

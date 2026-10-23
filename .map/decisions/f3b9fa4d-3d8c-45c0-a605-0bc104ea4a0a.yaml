@@ -1,0 +1,42 @@
+uid: f3b9fa4d-3d8c-45c0-a605-0bc104ea4a0a
+id: D-63
+title: An action with a side effect keeps its dot on the app map
+question:
+  type: choice
+  instructions: >-
+    D-62 puts an action that leaves the person on the same screen in a tray on the card. Some of these actions also
+    cause something, for example "Answer on the branch" posts a comment on the pull request. On the map, a side effect
+    is a dotted line from the dot of the action. A tray has no dot, so this line goes away. What does the map do with
+    such an action?
+  criteria:
+    keep-dot: >-
+      An action with a side effect keeps its dot and its dotted line. Only an action with no arc out goes in the tray.
+    tray: >-
+      The action goes in the tray too, and the map does not show its side effect.
+scope: feature:map-page
+answer:
+  value: keep-dot
+  by: antonio
+  at: "2026-10-23"
+  recorded_by: claude
+proposed:
+  value: keep-dot
+  by: claude
+  at: "2026-10-22"
+  why: >-
+    The side effect is often the only line to a message, for example the comment on the pull request. Without it, that
+    message has no way in on the map. In the gb map, no action of this kind has a side effect, so its trays do not
+    change.
+options:
+  keep-dot:
+    gain: The map still shows what the action causes, such as an email or a comment.
+    cost: These actions keep a dot and a line on a busy screen.
+    when: Pick it when side effects are few and matter to the reader.
+    example: Answer on the branch keeps its dot, with a dotted line to the comment on the pull request.
+    reverse: { cost: easy, why: "One condition in the rule." }
+  tray:
+    gain: Every action that keeps the person on the screen is in one place.
+    cost: The map does not show the side effect, and a message can lose its only line in.
+    when: Pick it when side effects are many and clutter the map.
+    example: Answer on the branch shows only as a row in the tray of Decisions and Inbox.
+    reverse: { cost: easy, why: "One condition in the rule." }

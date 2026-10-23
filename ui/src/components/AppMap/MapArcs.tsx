@@ -1,5 +1,5 @@
 import * as stylex from '@stylexjs/stylex';
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import { stop } from '../../lib/stop.js';
 import { shared } from '../../lib/styles.js';
 import { sx, type StyleProps } from '../../lib/sx.js';
@@ -8,7 +8,8 @@ import type { Point } from '../Map/Map.js';
 
 // The ways between places (sheet 3). The width follows the weight of the control. A move is solid, a side effect is
 // dotted, an error arc is orange and dashed, a locked arc is dashed and grey, Back and the clock are dotted. The name
-// of an arc has the look of its control: this is how a person reads which control it is.
+// of an arc has the look of its control: this is how a person reads which control it is. With a screenshot of the
+// control, the name is that screenshot.
 
 
 /** The look of a line. `ink` is a lit arc; `accent` is on the selection; `crit` lands on an error; `faint` is locked or a menu arc; `menu` is a menu line, half seen, lit or not. */
@@ -178,8 +179,13 @@ const l = stylex.create({
   error: { borderColor: colors.crit },
   selected: { boxShadow: `0 0 0 3px ${colors.accentWash}` },
   dark: { opacity: 0.25 },
+  // The screenshot of the control is its own look: no pill around it (D-61).
+  pictured: { padding: 0, backgroundColor: 'transparent', borderColor: 'transparent', borderRadius: radius.sm, overflow: 'hidden' },
+  // A wide control (a full-width button) keeps its middle, where its text is.
+  shot: { display: 'block', height: 28, width: 'auto', maxWidth: 200, objectFit: 'cover' },
   line: { display: 'inline-flex', alignItems: 'center', gap: 6, minWidth: 0 },
-  needs: { fontSize: 11, lineHeight: '15px', fontWeight: 400, opacity: 0.85 },
+  // A long form wraps in the pill: the root does not wrap, so this line must.
+  needs: { fontSize: 11, lineHeight: '15px', fontWeight: 400, opacity: 0.85, whiteSpace: 'normal', textAlign: 'center' },
 });
 
 export interface ArcLabelProps extends StyleProps {
@@ -190,6 +196,8 @@ export interface ArcLabelProps extends StyleProps {
   y: number;
   /** What the arc needs, with no values: this is how the map shows a form. A selected arc lists them under its name. */
   inputs?: readonly string[];
+  /** The address of a screenshot of the control. The label shows it in place of the name. */
+  picture?: string;
   /** The pointer's role does not have the node it lands on. */
   locked?: boolean;
   error?: boolean;
@@ -207,7 +215,10 @@ export interface ArcLabelProps extends StyleProps {
 const CONTROL_STYLE = { cta: l.cta, button: l.button, row: l.row, plain: l.plain, 'strong-link': l.strongLink, link: l.link, 'faint-link': l.faintLink } as const;
 
 /** The name of an arc, in the look of its control, at the middle of its line. */
-export function ArcLabel({ name, control, x, y, inputs = [], locked, error, sideEffect, lit = true, selected, label, onSelect, onOpen, onDetails, xstyle, className, style }: ArcLabelProps) {
+export function ArcLabel({ name, control, x, y, inputs = [], picture, locked, error, sideEffect, lit = true, selected, label, onSelect, onOpen, onDetails, xstyle, className, style }: ArcLabelProps) {
+  // A screenshot that does not load gives the label its pill back.
+  const [broken, setBroken] = useState<string>();
+  const shot = picture && picture !== broken ? picture : undefined;
   const look = locked ? l.locked : sideEffect || !control ? l.system : CONTROL_STYLE[control];
   return (
     <button
@@ -219,11 +230,15 @@ export function ArcLabel({ name, control, x, y, inputs = [], locked, error, side
       data-locked={locked || undefined}
       onClick={stop(() => (selected && onDetails ? onDetails() : onSelect?.()))}
       onDoubleClick={stop(onOpen)}
-      {...sx([l.root, l.at(x, y), look, error && !locked && l.error, selected && l.selected, !lit && l.dark, shared.focusRing, xstyle], className, style)}
+      {...sx([l.root, l.at(x, y), look, !!shot && l.pictured, error && !locked && l.error, selected && l.selected, !lit && l.dark, shared.focusRing, xstyle], className, style)}
     >
       <span {...stylex.props(l.line)}>
         {locked && <span aria-hidden>🔒︎</span>}
-        <span {...stylex.props(l.text)}>{name}</span>
+        {shot ? (
+          <img src={shot} alt="" loading="lazy" decoding="async" draggable={false} onError={() => setBroken(shot)} {...stylex.props(l.shot)} />
+        ) : (
+          <span {...stylex.props(l.text)}>{name}</span>
+        )}
       </span>
       {selected && inputs.length > 0 && <span {...stylex.props(l.needs)}>needs {inputs.join(', ')}</span>}
     </button>

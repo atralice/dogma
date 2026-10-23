@@ -5399,7 +5399,7 @@ var FIELDS = {
   modules: ["id", "title", "paths", "deps", "reads", "writes", "calls", "owners"],
   nodes: ["id", "kind", "title", "what", "surface", "zone", "roles", "error", "entry", "feature", "modules", "picture", "door", "arcs", "states", "owner", "channel"],
   states: ["id", "title", "error", "picture", "arcs"],
-  arcs: ["name", "to", "control", "weight", "kind", "inputs", "menu", "data"],
+  arcs: ["name", "to", "control", "weight", "kind", "inputs", "menu", "picture", "data"],
   door: ["address", "schedule", "main", "single_use", "action"],
   sources: ["id", "kind", "title", "what", "owner"],
   zones: ["id", "title", "surface", "what"],
@@ -5720,6 +5720,8 @@ function validate(map2, options = {}) {
         err(file, `${f}.inputs`, "expected a list of input names, with no values");
       if (arc.menu !== void 0 && typeof arc.menu !== "boolean")
         err(file, `${f}.menu`, "expected true or false");
+      if (arc.picture !== void 0 && (!isText(arc.picture) || files && !pathExists(files, arc.picture)))
+        err(file, `${f}.picture`, `"${String(arc.picture)}" does not exist`);
       if (arc.data !== void 0 && (!arc.data || typeof arc.data !== "object" || Array.isArray(arc.data)))
         err(file, `${f}.data`, "expected a mapping");
     });
