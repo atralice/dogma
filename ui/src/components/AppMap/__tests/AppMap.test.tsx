@@ -48,6 +48,16 @@ describe('AppMapNode', () => {
     expect(screen.getByText('error')).toBeInTheDocument();
     expect(cardHeight(100)).toBe(62);
   });
+
+  it('shows its screenshot, and its wireframe again when the screenshot does not load', () => {
+    const { container } = render(<AppMapNode kind="screen" title="Login" picture="/shots/login.png" x={0} y={0} label="Screen Login" />);
+    const img = container.querySelector('img')!;
+    expect(img).toHaveAttribute('src', '/shots/login.png');
+    expect(container.querySelector('button svg')).toBeNull();
+    fireEvent.error(img);
+    expect(container.querySelector('img')).toBeNull();
+    expect(container.querySelector('button svg')).not.toBeNull();
+  });
 });
 
 describe('arcs', () => {

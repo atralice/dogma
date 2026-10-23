@@ -1,5 +1,5 @@
 import * as stylex from '@stylexjs/stylex';
-import type { HTMLAttributes, ReactNode } from 'react';
+import { useState, type HTMLAttributes, type ReactNode } from 'react';
 import { stop } from '../../lib/stop.js';
 import { shared } from '../../lib/styles.js';
 import { sx, type StyleProps } from '../../lib/sx.js';
@@ -286,6 +286,8 @@ export function AppMapNode({
   const h = cardHeight(width);
   const deck = stack && stack > 1 ? Math.min(stack - 1, 2) : 0;
   const open = stop(onOpen);
+  // A screenshot that does not load gives the card its wireframe back.
+  const [broken, setBroken] = useState<string>();
   return (
     <div
       {...rest}
@@ -316,8 +318,8 @@ export function AppMapNode({
             selected && s.selected,
           )}
         >
-          {picture ? (
-            <img src={picture} alt="" loading="lazy" decoding="async" draggable={false} {...stylex.props(s.shot)} />
+          {picture && picture !== broken ? (
+            <img src={picture} alt="" loading="lazy" decoding="async" draggable={false} onError={() => setBroken(picture)} {...stylex.props(s.shot)} />
           ) : (
             <svg viewBox="0 0 100 62" preserveAspectRatio="none" aria-hidden {...stylex.props(s.svg)}>
               {kind === 'message' ? <Envelope /> : kind === 'cli' ? <Terminal /> : <ScreenWireframe wireframe={kind === 'third-party' ? 'form' : wireframe} error={error} />}
