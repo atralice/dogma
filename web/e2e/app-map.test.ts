@@ -247,6 +247,7 @@ test('Map: zoom has four steps; far shows the surfaces and their main doors', as
   assert.ok(await zoom.innerText().then((t) => t.includes('Inside a screen')));
   await zoom.getByRole('button', { name: 'Zoom out' }).click();
   assert.ok(await zoom.innerText().then((t) => t.includes('Screens')), 'and out again');
+  assert.equal(await page.locator('[data-frame="group"]').count(), 1, 'the stack is still open');
 });
 
 test('Map: a zone lights its places, with a copy of each place in no zone that leads in or out', async () => {

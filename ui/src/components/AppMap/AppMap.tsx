@@ -403,6 +403,8 @@ export function AppMap({
   };
   useEffect(stopWalk, [flowId]);
   const step = flowId ? 2 : stepOf(t.scale);
+  /** The surfaces step: only the main doors draw. No group, no line. */
+  const far = step === 0;
   // The state selected in a stack when it closes is the face of its card: closed, the card shows that state and its arcs.
   // The check of a door: the action it names runs before the place opens. Each door draws its own copy, closed as a dot
   // on the door; open, in the place of the card, with its outcomes.
@@ -896,7 +898,7 @@ export function AppMap({
       view.arcs.some((a) => a.from === id && inStack(a.to)) &&
       view.arcs.some((a) => a.to === id && !!a.from && inStack(d(a.from))));
   const cardBoxes = shown.filter((n) => n.kind !== 'action').map((n) => ({ id: n.id, b: boxOf(n.id)! })).filter((c) => !!c.b);
-  for (const a of arcs) {
+  for (const a of far ? [] : arcs) {
     // A link in a message goes in through the check of the door (brief, rule 8): to its dot, or to its open box.
     const through = !line && step >= 2 && a.via && checks.get(d(a.to)) === a.via ? d(a.to) : undefined;
     const card = boxOf(d(a.to));
@@ -1165,15 +1167,14 @@ export function AppMap({
                 }}
               />
             ))}
-          {arcLayer(step === 0 ? [] : baseLines)}
+          {arcLayer(baseLines)}
       </div>,
     ),
   ];
   /** What closes an open group: a check closes its copy, a stack or an action closes itself. */
   const closeOf = (f: { id: string }) => (f.id.startsWith('check:') ? toggleCheck : toggleOpen);
-  // Open groups: their frames, which a person drags to move the group. The surfaces step shows only the main doors:
-  // no group, and no line, draws there.
-  const frames = step === 0 ? [] : placement.frames;
+  // Open groups: their frames, which a person drags to move the group.
+  const frames = far ? [] : placement.frames;
   for (const f of frames) {
     const b = boxOf(f.id) ?? { x: f.x, y: f.y, w: f.w, h: f.h, shape: 'card' as const };
     const id = f.id.slice(f.id.indexOf(':') + 1);
@@ -1204,12 +1205,12 @@ export function AppMap({
       },
     });
   }
-  flowNodes.push(layer('layer:top', 4, arcLayer(step === 0 ? [] : topLines)));
+  flowNodes.push(layer('layer:top', 4, arcLayer(topLines)));
   for (const n of shown) {
-    if (!(step > 0 || view.mainDoors.includes(n.id))) continue;
+    if (far && !view.mainDoors.includes(n.id)) continue;
     const b = boxOf(n.id);
     if (!b) continue;
-    const top = inGroup(n.id);
+    const top = !far && inGroup(n.id);
     const lit = !light || light.nodes.has(n.id) || top;
     const selected = selection.kind === 'node' && d(selection.id) === n.id;
     const label = `${KIND_WORD[n.kind]} ${n.title}${n.error ? ', error' : ''}${n.states.length ? `, ${n.states.length + 1} states` : ''}`;
@@ -1255,7 +1256,7 @@ export function AppMap({
             lit={lit}
             selected={selected}
             door={door ? { locked: door.lock.length > 0, main: door.main, singleUse: door.singleUse, clock: !!door.schedule } : null}
-            stack={n.states.length && !open.has(n.id) ? n.states.length + 1 : undefined}
+            stack={n.states.length && (far || !open.has(n.id)) ? n.states.length + 1 : undefined}
             label={label}
             data-node={n.id}
             pointer={walkAt === n.id && !travel ? <MapPointer role={view.roles.find((r) => r.id === role)?.title} /> : undefined}
