@@ -776,8 +776,10 @@ export function AppMap({
     // A walk has its own camera.
     if (walk) return;
     if (line) {
-      const scale = Math.min(1, Math.max(MIN_SCALE, (size.w - 64) / width));
-      setT({ scale, x: (size.w - width * scale) / 2, y: size.h / 2 - (height / 2) * scale });
+      // A flow opens at a size to read, from its first step: a long flow scrolls to the right.
+      const scale = Math.min(1, Math.max(0.75, (size.w - 64) / width));
+      const fits = width * scale <= size.w - 64;
+      setT({ scale, x: fits ? (size.w - width * scale) / 2 : 24, y: CONTROLS_H + (size.h - CONTROLS_H) / 2 - (height / 2) * scale });
       return;
     }
     const c = centreOf(selection);

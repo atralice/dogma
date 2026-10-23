@@ -193,7 +193,9 @@ export function flowLayout(view: AppMapView, flowId: string): { boxes: Record<st
       x += CARD_W + (dots ? dots * FLOW_DOT_ROOM + FLOW_DOT_LEAD : FLOW_GAP);
     }
     const n = view.nodes.find(nd => nd.id === id);
-    boxes[id] = n?.kind === 'action' ? { x: x + CARD_W / 2, y: y + CARD_H / 2, w: 0, h: 0, shape: 'dot' } : { x, y, w: CARD_W, h: CARD_H, shape: 'card' };
+    // A card has the shape it has on the map (a phone screen is tall), centred on the line of the flow.
+    const size = n ? cardSize(n) : { w: CARD_W, h: CARD_H };
+    boxes[id] = n?.kind === 'action' ? { x: x + CARD_W / 2, y: y + CARD_H / 2, w: 0, h: 0, shape: 'dot' } : { x: x + (CARD_W - size.w) / 2, y: y + CARD_H / 2 - size.h / 2, w: size.w, h: size.h, shape: 'card' };
   });
   for (const seg of flow.segments) {
     const a = boxes[seg.from], b = boxes[seg.to];
@@ -210,7 +212,7 @@ export function flowLayout(view: AppMapView, flowId: string): { boxes: Record<st
           : { x: lo + ((hi - lo) * (k + 1)) / (all.length + 1), y: y + CARD_H + LABEL_H + 40, w: 0, h: 0, shape: 'dot' };
     });
   }
-  return { boxes, width: x + CARD_W + PAD, height: y + CARD_H + LABEL_H + PAD + 60 };
+  return { boxes, width: x + CARD_W + PAD, height: y + CARD_H / 2 + PHONE_H / 2 + LABEL_H + PAD + 60 };
 }
 
 /** A way out of a place, for a walk: the arcs it takes (through an action to one of its outcomes) and where it lands. */
