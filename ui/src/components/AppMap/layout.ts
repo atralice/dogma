@@ -1,4 +1,4 @@
-import { BAND_GAP, CARD_H, CARD_W, COL, DOT_AT, DOT_GAP, LABEL_H, PAD, ROW, nameWidth, stackActions, type AppMapGraphArc, type AppMapGraphNode, type AppMapView, type FlowLineView, type NodeDetails, type PlacedNode, type SurfaceBand, type ZoneFrame } from './model.js';
+import { BAND_GAP, CARD_H, CARD_W, COL, DOT_AT, DOT_GAP, LABEL_H, PAD, ROW, nameWidth, stackActions, stayActions, type AppMapGraphArc, type AppMapGraphNode, type AppMapView, type FlowLineView, type NodeDetails, type PlacedNode, type SurfaceBand, type ZoneFrame } from './model.js';
 import type { Box } from './geometry.js';
 
 // The layout of the app map (docs/design/APP_MAP.md, section 6): a position for each place of a input. It is computed
@@ -133,7 +133,9 @@ export function layoutAppMap(input: AppMapInput): AppMapView {
   const inStack = stackActions(input.nodes, input.arcs);
   /** The node that stands for `id` on the map: a state, or an action inside a stack, is drawn by its screen. */
   const holder = (id: string) => nodes.get(id)?.screen ?? inStack.get(id) ?? id;
-  const placedIds = input.nodes.filter(n => n.kind !== 'state' && !(n.kind === 'action' && !into.has(n.id)) && !inStack.has(n.id)).map(n => n.id);
+  // An action that leaves the person where they are has no dot: the tray of the place that starts it holds it.
+  const stays = stayActions(input.nodes, input.arcs);
+  const placedIds = input.nodes.filter(n => n.kind !== 'state' && !(n.kind === 'action' && !into.has(n.id)) && !inStack.has(n.id) && !stays.has(n.id)).map(n => n.id);
   const placed = new Set(placedIds);
   const surfaceTitles = new Map(input.surfaces.map(s => [s.id, s.title]));
   const startSurface = input.start ? nodes.get(input.start)?.surface : undefined;

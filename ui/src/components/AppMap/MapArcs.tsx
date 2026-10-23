@@ -179,7 +179,8 @@ const l = stylex.create({
   selected: { boxShadow: `0 0 0 3px ${colors.accentWash}` },
   dark: { opacity: 0.25 },
   line: { display: 'inline-flex', alignItems: 'center', gap: 6, minWidth: 0 },
-  needs: { fontSize: 11, lineHeight: '15px', fontWeight: 400, opacity: 0.85 },
+  // A long form wraps in the pill: the root does not wrap, so this line must.
+  needs: { fontSize: 11, lineHeight: '15px', fontWeight: 400, opacity: 0.85, whiteSpace: 'normal', textAlign: 'center' },
 });
 
 export interface ArcLabelProps extends StyleProps {
