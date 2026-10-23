@@ -254,7 +254,7 @@ In Phase 1 the stakeholder doesn't have the web app yet. The developer walks thr
 | **Critical, ticket not `important`** | The agent doesn't stop. It makes its best call, keeps going, and records each call as a proposal (6c). It doesn't record calls that aren't critical: those go in the PR description. | The person who decides that area commits or refuses each proposal. Then the developer merges. |
 | **Critical, ticket `important`** | The agent works in involved mode (#43): it writes a plan and waits for the OK. It stops and asks before each critical decision, and continues when the person decides. | The developer merges. |
 
-- **No open proposal reaches main.** A CI check fails the PR while any decision on its branch has a proposal and no answer. The check reads the decision files, so it doesn't depend on the agent marking its own work.
+- **No open proposal reaches main.** When the developer adds the merge gate, a CI check fails the PR while any decision on its branch has a proposal and no answer. The check reads the decision files, so it doesn't depend on the agent marking its own work.
 - **A human always merges.** No auto-merge.
 - **The stakeholder decides her areas.** In areas the stakeholder kept, and on always-ask cases, she answers the proposals. In Phase 1 the developer gets her call and records it as hers. The stakeholder is never blocking during work.
 - **Where `important` comes from.** The developer marks a ticket `important` on the Tickets page, or with a label in the tracker. AppMap puts the flag in the prompt it gives the agent.
@@ -345,7 +345,7 @@ Grooming fits with the existing Tickets page and the prompt templates (5k2). The
 2. Every pointer resolves, every feature is a step of at least one flow or is marked internal, every feature that's present has a `reach`, and features are marked either present or deprecated (hidden).
 3. The skill produces a checked-versus-guessed list. Onboarding questions cover only the map's structure, and none asks something a two-minute code search answers.
 4. Critical marks, delegation and the always-ask list (three defaults plus the stakeholder's own items) are recorded, each with who made the call and when.
-5. Agents refuse off-limits areas. They stop during work only on `important` tickets. Otherwise every critical decision is recorded as a proposal, and a CI check blocks the merge until each proposal has an answer from the person who decides that area. In areas the stakeholder kept and on always-ask cases, that's the stakeholder.
+5. Agents refuse off-limits areas. They stop during work only on `important` tickets. Otherwise every critical decision is recorded as a proposal, and each proposal gets an answer before the merge (a CI check enforces it when the developer adds the merge gate) from the person who decides that area. In areas the stakeholder kept and on always-ask cases, that's the stakeholder.
 6. A human merges every PR. Nothing auto-merges.
 7. The tooling catalog lists every database, environment, deploy, review and screenshot tool found in code, by name only, each granted or missing, with who may use it. Validation fails on any credential-like value.
 8. `map pack <feature>` returns the compact pack, including the flows it is a step of, criticality, delegation, always-ask items, tools and proof steps.
@@ -851,7 +851,7 @@ Resolved on 2026-10-04:
 - Notifications: in the app dashboard only, for now. No email (5j); other channels parked (section 9)
 - Rebuild limits: a rebuild resets sessions, notification state and local check results. Login identities live only in the database, and people are invited again after a full rebuild (4d)
 - Where the database runs: in our Railway account, also for client projects. It keeps the least data possible, and nothing derived from the client's code. Summaries are made locally (4d)
-- Three cases: nothing critical, the agent works and a human merges; critical, the agent records proposals and a human answers them before merge; critical and `important`, the agent stops and asks. No auto-merge. A CI check blocks open proposals from main (5b)
+- Three cases: nothing critical, the agent works and a human merges; critical, the agent records proposals and a human answers them before merge; critical and `important`, the agent stops and asks. No auto-merge. An optional CI check blocks open proposals from main (5b)
 - Answers reach the branch as an AppMap review comment on the PR, and the agent writes them into the decision file (6c)
 - Decision ids: `D-{ticket}-{n}` with `raised_in` (the ticket URL). Plain `D-n` when there's no ticket (6c)
 - AppMap may put a prompt into the developer's agent when a person clicks. The developer presses Enter to run it. No scheduling or automatic triggers (5l, section 3)
@@ -900,7 +900,7 @@ Resolved on 2026-10-07, refined on 2026-10-08 (PR #145):
 14. **Local companion (5l), in design:** putting a prompt into each agent tool on a click, pairing, the browser's private-network rules, accepting only AppMap, and how it reaches each agent tool (for example an MCP channel, an agent SDK or ACP).
 15. **Environment requirements (5e):** where they live in the map (inside the tooling catalog or a separate file), and how AppMap reads names from GitHub Actions (later Vercel and Railway) with the least access.
 16. **Measurement (5h):** how agent start and stop and step-ins are detected.
-17. **Merge gate (5b):** the CI check that fails while a decision on the branch has a proposal and no answer.
+17. **Merge gate (5b):** the optional CI check that fails while a decision on the branch has a proposal and no answer.
 18. **Control hook migration (5b):** ASK records a proposal and the agent continues, except on `important` tickets. Update the hook, `map check` output and AGENTS.md.
 19. **Decision ids (6c):** accept `D-{ticket}-{n}` and `raised_in` in validation, the duplicate check and `map decisions` sorting.
 20. **Usage breakdown (5h):** the usage event needs model, harness and kind-of-work fields, and the database table that holds usage needs the same columns.
