@@ -738,13 +738,17 @@ export function AppMap({
     const r = around(view.nodes.filter((n) => !hidden.has(n.id) && (n.zone === z.id || byId.get(placement.owner.get(n.id) ?? '')?.zone === z.id)).map((n) => n.id));
     // Room over the places for the name: large when the map is far.
     const top = step === 1 ? Math.max(42, (FAR_LABEL / t.scale) * 2.1 + 10) : 42;
-    return r ? { ...z, x: r.x0 - 20, y: r.y0 - top, w: r.x1 - r.x0 + 40, h: r.y1 - r.y0 + top + 12 } : z;
+    // Far, the name wraps: the block is wide enough for its longest word.
+    const named = step === 0 ? (Math.max(...z.title.split(/\s+/).map((w) => w.length)) * 0.72 + 2.4) * (FAR_LABEL / t.scale) : 0;
+    return r ? { ...z, x: r.x0 - 20, y: r.y0 - top, w: Math.max(r.x1 - r.x0 + 40, named), h: r.y1 - r.y0 + top + 12 } : z;
   };
   // A surface holds the places in its band.
   const surfaceRect = (b: (typeof view.bands)[number]) => {
     const r = around(view.nodes.filter((n) => n.box && n.box.y >= b.y - 1 && n.box.y <= b.y + b.height + 1 && !hidden.has(n.id)).map((n) => n.id));
+    // Far, a zone is as wide as its name: the surface holds it.
+    const x1 = Math.max(r ? r.x1 + 40 : 0, ...(step === 0 ? view.zones.filter((z) => z.surface === b.surface).map((z) => { const zr = zoneRect(z); return zr.x + zr.w + 20; }) : []));
     return r
-      ? { x: r.x0 - 40, y: r.y0 - 56, width: r.x1 - r.x0 + 80, height: r.y1 - r.y0 + 80 }
+      ? { x: r.x0 - 40, y: r.y0 - 56, width: x1 - r.x0 + 40, height: r.y1 - r.y0 + 80 }
       : { x: PAD - 40, y: b.y - 56, width: view.width - PAD * 2 + 80, height: b.height + 80 };
   };
   // The zones step shows the zones of a surface by their names, large. Their places stay: a place that you can see at a
@@ -1340,6 +1344,7 @@ export function AppMap({
                 variant="zone"
                 label={z.title}
                 labelSize={step <= 1 ? FAR_LABEL / t.scale : undefined}
+                wrap={step === 0}
                 x={z.x}
                 y={z.y}
                 width={z.w}

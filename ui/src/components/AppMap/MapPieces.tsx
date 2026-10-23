@@ -52,6 +52,7 @@ const s = stylex.create({
     whiteSpace: 'nowrap',
   },
   frameLabelInside: { top: 10, backgroundColor: 'transparent' },
+  frameLabelWrap: { whiteSpace: 'normal', right: 14 },
   frameLabelSelected: { color: colors.accent },
   frameLive: { pointerEvents: 'auto', cursor: 'grab' },
   closeAt: (left: number, top: number) => ({ left, top, right: 'auto' }),
@@ -153,6 +154,8 @@ export interface MapFrameProps extends StyleProps {
   onSelect?: () => void;
   /** The size of the name, in px of the map: far out, the map passes a larger one so the name stays readable. */
   labelSize?: number;
+  /** The name wraps in the frame, word by word. */
+  wrap?: boolean;
   /** A line inside the frame, such as what an empty group says. */
   note?: ReactNode;
   /** An open group: a double-click on the frame closes it. The map draws its close button over its lines (`FrameClose`). */
@@ -160,9 +163,9 @@ export interface MapFrameProps extends StyleProps {
 }
 
 /** An outline with a name. A zone is an area, not a group: it does not close. */
-export function MapFrame({ variant, label, x, y, width, height, selected, lit = true, onSelect, labelSize, note, onClose, xstyle, className, style }: MapFrameProps) {
+export function MapFrame({ variant, label, x, y, width, height, selected, lit = true, onSelect, labelSize, wrap, note, onClose, xstyle, className, style }: MapFrameProps) {
   const inside = variant === 'surface' || variant === 'zone';
-  const labelStyles = [text.label, s.frameLabel, inside && s.frameLabelInside, selected && s.frameLabelSelected, labelSize !== undefined && s.frameLabelSize(labelSize), labelSize !== undefined && variant === 'surface' && s.frameLabelLeft];
+  const labelStyles = [text.label, s.frameLabel, inside && s.frameLabelInside, wrap && s.frameLabelWrap, selected && s.frameLabelSelected, labelSize !== undefined && s.frameLabelSize(labelSize), labelSize !== undefined && variant === 'surface' && s.frameLabelLeft];
   return (
     <div
       data-frame={variant}
