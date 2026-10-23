@@ -35,7 +35,7 @@ After round 3, one more content pass (61 edits) applied the round-3 grader's fix
 
 | | Before | After |
 |---|---|---|
-| Crossings (all arcs) | 793 (198 arcs) | 262 (227 arcs) |
+| Crossings (all arcs) | 793 (198 arcs) | 246 (230 arcs, with the account page) |
 | Arcs from one surface to another | most of the long lines | 0 |
 | Arcs over a card (as drawn) | 10 | 0 |
 | Places on top of each other (cards, names, copies, dots) | not measured | 0 |
