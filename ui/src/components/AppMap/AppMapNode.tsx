@@ -66,6 +66,8 @@ const s = stylex.create({
   },
   deckAt: (offset: number, h: number) => ({ left: offset, top: offset, width: '100%', height: h }),
   svg: { display: 'block', width: '100%', height: '100%' },
+  // A screenshot fills the card from its top, as the screen starts.
+  shot: { display: 'block', width: '100%', height: '100%', objectFit: 'cover', objectPosition: 'top' },
   door: { position: 'absolute', left: -11, top: -11, zIndex: 1 },
   count: {
     position: 'absolute',
@@ -229,6 +231,8 @@ export interface AppMapNodeProps extends Omit<HTMLAttributes<HTMLDivElement>, 't
   meta?: ReactNode;
   error?: boolean;
   wireframe?: Wireframe;
+  /** The address of a screenshot of the place. The card shows it instead of the wireframe. */
+  picture?: string;
   x: number;
   y: number;
   /** Width of the card. Default 128. */
@@ -260,6 +264,7 @@ export function AppMapNode({
   meta,
   error,
   wireframe = 'page',
+  picture,
   x,
   y,
   width = 128,
@@ -311,9 +316,13 @@ export function AppMapNode({
             selected && s.selected,
           )}
         >
-          <svg viewBox="0 0 100 62" preserveAspectRatio="none" aria-hidden {...stylex.props(s.svg)}>
-            {kind === 'message' ? <Envelope /> : kind === 'cli' ? <Terminal /> : <ScreenWireframe wireframe={kind === 'third-party' ? 'form' : wireframe} error={error} />}
-          </svg>
+          {picture ? (
+            <img src={picture} alt="" loading="lazy" decoding="async" draggable={false} {...stylex.props(s.shot)} />
+          ) : (
+            <svg viewBox="0 0 100 62" preserveAspectRatio="none" aria-hidden {...stylex.props(s.svg)}>
+              {kind === 'message' ? <Envelope /> : kind === 'cli' ? <Terminal /> : <ScreenWireframe wireframe={kind === 'third-party' ? 'form' : wireframe} error={error} />}
+            </svg>
+          )}
         </button>
         {door && (
           <span {...stylex.props(s.door)}>
