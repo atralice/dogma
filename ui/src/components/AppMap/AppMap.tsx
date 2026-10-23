@@ -1171,8 +1171,10 @@ export function AppMap({
   ];
   /** What closes an open group: a check closes its copy, a stack or an action closes itself. */
   const closeOf = (f: { id: string }) => (f.id.startsWith('check:') ? toggleCheck : toggleOpen);
-  // Open groups: their frames, which a person drags to move the group.
-  for (const f of placement.frames) {
+  // Open groups: their frames, which a person drags to move the group. The surfaces step shows only the main doors:
+  // no group, and no line, draws there.
+  const frames = step === 0 ? [] : placement.frames;
+  for (const f of frames) {
     const b = boxOf(f.id) ?? { x: f.x, y: f.y, w: f.w, h: f.h, shape: 'card' as const };
     const id = f.id.slice(f.id.indexOf(':') + 1);
     const isAction = f.id.startsWith('action:') || f.id.startsWith('check:');
@@ -1202,7 +1204,7 @@ export function AppMap({
       },
     });
   }
-  flowNodes.push(layer('layer:top', 4, arcLayer(topLines)));
+  flowNodes.push(layer('layer:top', 4, arcLayer(step === 0 ? [] : topLines)));
   for (const n of shown) {
     if (!(step > 0 || view.mainDoors.includes(n.id))) continue;
     const b = boxOf(n.id);
@@ -1270,7 +1272,7 @@ export function AppMap({
       'layer:front',
       6,
       <>
-          {placement.frames.map((f) => {
+          {frames.map((f) => {
             const b = boxOf(f.id) ?? { x: f.x, y: f.y, w: f.w, h: f.h };
             const id = f.id.slice(f.id.indexOf(':') + 1);
             return (

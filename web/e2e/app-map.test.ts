@@ -227,6 +227,9 @@ test('Map: zoom has four steps; far shows the surfaces and their main doors', as
   await open('?node=sign-in');
   const zoom = page.getByRole('group', { name: 'Zoom' });
   assert.equal(await zoom.innerText().then((t) => t.includes('Screens')), true, 'it opens at the screens');
+  // An open stack, with its lines: far, it goes away with the rest.
+  await page.getByRole('button', { name: /^Screen Sign in/ }).dblclick();
+  await node('sign-in.invite').waitFor();
   await zoom.getByRole('button', { name: 'Zoom out' }).click();
   assert.ok((await page.locator('[data-frame="zone"]').count()) >= 5, 'the zones of a surface');
   await zoom.getByRole('button', { name: 'Zoom out' }).click();
@@ -234,6 +237,8 @@ test('Map: zoom has four steps; far shows the surfaces and their main doors', as
   assert.ok(await zoom.innerText().then((t) => t.includes('Surfaces')));
   assert.ok((await page.locator('[data-frame="surface"]').count()) >= 4, 'each surface is a frame');
   assert.ok((await page.locator('[data-node]').count()) <= 5, 'far, only the main doors are drawn');
+  assert.equal(await page.locator('[data-frame="group"]').count(), 0, 'no open group');
+  assert.equal(await page.locator('g[data-arc]').count(), 0, 'and no line to a place that is not drawn');
   await shot('app-map-9-far');
 
   await zoom.getByRole('button', { name: 'Zoom in' }).click();
