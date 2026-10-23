@@ -1,4 +1,4 @@
 id: web-product
 title: Web home page
-paths: ["web/src/app/r/*/*/page.tsx", "web/src/app/r/*/*/HomeView.tsx", "web/src/app/r/*/*/Dashboard.tsx", web/src/lib/glance.ts, web/src/lib/with-timeout.ts, web/src/lib/dashboard.ts, web/src/lib/waiting.ts]
+paths: ["web/src/app/r/*/*/page.tsx", "web/src/app/r/*/*/inbox/*.tsx", "web/src/app/r/*/*/Dashboard.tsx", web/src/lib/glance.ts, web/src/lib/with-timeout.ts, web/src/lib/dashboard.ts, web/src/lib/waiting.ts]
 deps: [core, ui, web-db, web-decisions, web-github]

@@ -47,7 +47,7 @@ Measured against section 1. Each line names its parts in the map, so the prune d
 ### Window: hosted. Paid.
 
 - **Sign in** with GitHub, or with an invitation link for a person who has no GitHub account. One window for everyone. Roles differ only by the areas each person decides. An invited person opens the Map, the feature pages, Decisions and Control (D-172-1). Parts: sign-in, preview-sign-in.
-- **Home is the app map.** Needs you (one list, each item with its age, D-185-1) and what changed with its proof and who approved it are above the map, and the decisions hang off its nodes. The stakeholder sees only her decisions, with no GitHub links. Parts: map-page, developer-dashboard, github-sync.
+- **Home is the app map.** The decisions hang off its nodes, and the map has the whole screen. Needs you (one list, each item with its age, D-185-1) and what changed with its proof and who approved it are on the Inbox tab. The stakeholder sees only her decisions, with no GitHub links. Parts: map-page, developer-dashboard, github-sync.
 - **Feature pages**, in user words: what it does, who decides it, its flows and its decisions. No code: no files or modules (non-goal 3). Flows have no page: the map draws them (D-181-1). Parts: feature-page.
 - **Decisions page** and one page per decision. Answer in the app. The answer is posted on the PR and the agent writes it into the file. Parts: decisions-page.
 - **Control page.** People, who decides each part and module, always ask. The stakeholder takes back or hands off an area, marks it critical and adds always-ask items; Send to the developer opens a GitHub issue (D-95-1). Every change becomes a prompt or a GitHub issue, never a write to git. Parts: control-page, edit-as-prompt.
@@ -70,7 +70,7 @@ Everything not on the list above. As of 2026-10-12:
 As of 2026-10-18 (#172):
 
 - The Product page, with its flow cards and the Behind the scenes list (D-172-2). The home is the map.
-- The Overseer view (D-172-1). Who decides each part is on the Control page, and Needs you is on the home. Her decisions has no list of its own: the Decisions page lists the answers.
+- The Overseer view (D-172-1). Who decides each part is on the Control page, and Needs you is on the Inbox tab. Her decisions has no list of its own: the Decisions page lists the answers.
 - The Copy agent pack button on the feature page.
 
 As of 2026-10-18 (#175), the bare minimum that helps people and works for agents:
@@ -93,7 +93,7 @@ As of 2026-10-19 (#181):
 
 - Flow pages (D-181-1). The map draws each flow as a line.
 - `map decisions --prompt` and Decide with an agent (D-181-2). People answer in the app.
-- The Changes panel of the feature page (D-181-3). What changed on the home stays.
+- The Changes panel of the feature page (D-181-3). What changed on the Inbox tab stays.
 - The tools catalog: `.map/tools.yaml`, `map doctor`, the Tools and Proof panels on Control (D-181-4). The proof template asks which tests ran. AppMap is rails and a window, with no registry (D-181-5).
 
 As of 2026-10-19 (#183):
@@ -548,7 +548,7 @@ The full product requirement for the stakeholder is in section 7. This section c
 
 ### 6a. Inbox
 
-Part of the home, above the map (section 2). It has two parts:
+The Inbox tab (section 2). It has two parts:
 
 - **Needs you:** PRs in zones she kept, and always-ask cases, waiting for her decision approval, each with its proof and plain summary (in her language). Decision questions only she can answer, from every open branch (5i), each shown as a decision card (6c).
 - **What changed:** changes finished since her last visit, each with its plain summary, the part it touched, and who approved it (her, or the developer).

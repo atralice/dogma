@@ -10,12 +10,13 @@ import { isInvitedPage } from '@/lib/invited-pages';
 
 export function RepoHeader({ owner, repo, config }: { owner: string; repo: string; config?: AppMapConfig }) {
   const pathname = usePathname();
-  // A person with no GitHub account (#93) sees the Map, Decisions and Control (D-172-1).
+  // A person with no GitHub account (#93) sees the Map, the Inbox, Decisions and Control (D-172-1).
   const invited = useInvited();
   const basePath = `/r/${owner}/${repo}`;
   
   const allTabs = [
     { id: 'map', label: 'Map', href: basePath },
+    { id: 'inbox', label: 'Inbox', href: `${basePath}/inbox` },
     { id: 'decisions', label: 'Decisions', href: `${basePath}/decisions` },
     { id: 'tickets', label: 'Tickets', href: `${basePath}/tickets` },
     { id: 'control', label: 'Control', href: `${basePath}/control` },
