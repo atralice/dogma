@@ -205,7 +205,7 @@ function placeNames<T extends { arc: AppMapGraphArc; at: { x: number; y: number 
       for (const p of spots) {
         const at = { x: p.x + dx, y: p.y + dy };
         // A screenshot of the control is a little taller than a pill (D-61).
-        const h = n.arc.picture ? 30 : NAME_H;
+        const h = n.arc.picture ? 34 : NAME_H;
         const r = { x0: at.x - half, y0: at.y - h / 2, x1: at.x + half, y1: at.y + h / 2 };
         const cost = obstacles.reduce((c, o) => c + overlap(r, o.r) * o.weight, 0) + placed.reduce((c, q) => c + overlap(r, q) * 10, 0);
         if (cost < best.cost) best = { at, cost, r };
@@ -238,8 +238,6 @@ const s = stylex.create({
   noSelect: { userSelect: 'none', WebkitUserSelect: 'none' },
   layerBox: (w: number, h: number) => ({ position: 'relative', width: w, height: h }),
   stubCount: { fontSize: 10, lineHeight: '18px', pointerEvents: 'auto', cursor: 'help' },
-  // The number of ways a far arc stands for: a small pill on the line, as large on the screen as the names far out.
-  farCount: (size: number) => ({ fontSize: size, lineHeight: 1, padding: `${size * 0.2}px ${size * 0.45}px`, borderRadius: size, backgroundColor: colors.canvas, borderWidth: 1, borderStyle: 'solid', borderColor: colors.line, transform: 'translate(-50%, -50%)', pointerEvents: 'auto', cursor: 'help' }),
   // The chip of a closed tray: on the lower right corner of the card, clear of the arcs that leave from the middle.
   chip: {
     transform: 'translate(-50%, -50%)',
@@ -362,6 +360,9 @@ const s = stylex.create({
   dashed: { borderTopStyle: 'dashed' },
   dotted: { borderTopStyle: 'dotted' },
   thin: { borderTopWidth: 1, opacity: 0.6 },
+  locked: { borderTopStyle: 'dashed', opacity: 0.45 },
+  sampleDot: { display: 'block', width: 12, height: 12, marginInline: 14, borderRadius: '50%', borderWidth: 2, borderStyle: 'solid', borderColor: 'currentColor' },
+  sampleCopy: { display: 'block', width: 40, textAlign: 'center', lineHeight: 1 },
 });
 
 /** One kind of React Flow node for the whole map: it draws what the map gives it. At module scope, so React Flow keeps it. */
@@ -376,7 +377,14 @@ const TRAY_GAP = 56;
 const trayPillW = (a: AppMapGraphArc) => 24 + (a.name?.length ?? 8) * 6.8 + (a.lock.length ? 18 : 0);
 
 /** A small picture of how the map draws a layer. */
-const Sample = ({ look }: { look: 'dashed' | 'dotted' | 'thin' }) => <span {...stylex.props(s.sample, s[look])} />;
+const Sample = ({ look }: { look: 'solid' | 'dashed' | 'dotted' | 'thin' | 'locked' | 'dot' | 'copy' }) =>
+  look === 'dot' ? (
+    <span {...stylex.props(s.sampleDot)} />
+  ) : look === 'copy' ? (
+    <span {...stylex.props(s.sampleCopy)}>⧉</span>
+  ) : (
+    <span {...stylex.props(s.sample, look !== 'solid' && s[look])} />
+  );
 
 /**
  * The app map: one graph of the places of an app and the ways between them, with the lantern, the whole map and the
@@ -405,7 +413,8 @@ export function AppMap({
   const [open, setOpen] = useState<Set<string>>(() => new Set());
   const [selection, setSelection] = useState<MapSelection>({ kind: 'node', id: drawnWith(view, new Set(), first) });
   const [layers, setLayers] = useState<MapLayers>(DEFAULT_MAP_LAYERS);
-  const [role, setRole] = useState(view.roles[0]?.id ?? '');
+  // No role at first: the map shows the whole app. A role is a choice in Layers; then what it cannot open is dark.
+  const [role, setRole] = useState('');
   // The trail holds places, never an action: opened at an action, it starts at the start of the map.
   const [trail, setTrail] = useState<string[]>(() => [drawnWith(view, new Set(), byId.get(first)?.kind === 'action' ? start : first)]);
   const [details, setDetails] = useState<MapSelection | null>(null);
@@ -529,10 +538,10 @@ export function AppMap({
   const moved = useMemo(() => movedBy[shape] ?? {}, [movedBy, shape]);
   const setMoved = (f: (m: Record<string, { dx: number; dy: number }>) => Record<string, { dx: number; dy: number }>) =>
     setMovedBy((all) => ({ ...all, [shape]: f(all[shape] ?? {}) }));
-  // Placement, by rules that every change goes through, so the map makes room and gives it back:
+  // Placement, by rules that every change goes through:
   // 1. a column whose places a layer hides gives its room back: the columns after it move left;
-  // 2. an open group (a stack of states, or an action) takes the room it needs where it is: what it would cover, and
-  //    all that is right of that, moves right;
+  // 2. an open group (a stack of states, an action, a tray, a check) floats over the map where it is: no other place
+  //    moves, so a click to open something never moves what you are looking at;
   // 3. a place a person dragged keeps its move, with all that it holds.
   const placement = useMemo(() => {
     const boxes = new Map<string, Box>();
@@ -557,20 +566,10 @@ export function AppMap({
     const frames: GroupFrame[] = [];
     /** The open group a place or frame is part of. */
     const owner = new Map<string, string>();
-    const makeRoom = (region: Box, keep: ReadonlySet<string>) => {
-      const under = [...boxes].filter(([id, b]) => !keep.has(id) && !hidden.has(id) && b.x < region.x + region.w + 24 && b.x + b.w > region.x - 24 && b.y < region.y + region.h + 24 && b.y + b.h + LABEL_H > region.y - 24);
-      if (!under.length) return;
-      const from = Math.min(...under.map(([, b]) => b.x));
-      const dx = region.x + region.w + 56 - from;
-      shiftFrom(from, dx, keep);
-      // The frames of groups that are open there move with their places.
-      for (const f of frames) if (!keep.has(f.id) && !keep.has(f.id.slice(f.id.indexOf(':') + 1)) && f.x >= from - 1) f.x += dx;
-    };
-    /** An open action or check: its box and its frame, with room made for them. */
+    /** An open action or check: its box and its frame, over the map. */
     const placeGroup = (key: string, g: ReturnType<typeof openAction>, frame: GroupFrame) => {
       boxes.set(key, g.box);
       frames.push(frame);
-      makeRoom(g.box, new Set([key]));
     };
     // Stacks first, so an action inside a stack opens there; then left to right.
     const stackFirst = (id: string) => (byId.get(id)?.states.length ? 0 : 1);
@@ -602,7 +601,6 @@ export function AppMap({
           owner.set(sid, id);
         }
         frames.push(st.frame);
-        makeRoom({ ...st.frame, shape: 'card' }, new Set([id, ...inner, ...Object.keys(st.boxes)]));
       } else if (n.kind === 'action' && b.shape === 'dot' && !owner.has(id)) {
         const g = openAction(view, id, b);
         placeGroup(id, g, g.frame);
@@ -617,7 +615,6 @@ export function AppMap({
       boxes.set(key, box);
       owner.set(key, id);
       frames.push({ id: key, label: '↻ Stays on this screen', x: box.x, y: box.y, w: box.w, h: box.h });
-      makeRoom(box, new Set([id, key]));
     }
     // An open check: a copy of its action in the place of the card, which moves right to make room.
     for (const id of line ? [] : checksOpen) {
@@ -769,6 +766,8 @@ export function AppMap({
     [view, target, d],
   );
   const shownSelection = useRef(selection);
+  /** The next selection comes from search, the trail or a door: the map brings it on the screen. */
+  const goTo = useRef(false);
   /** The person has selected something since the map opened: the map now follows the selection. */
   const followed = useRef(false);
   // A click selects. The map moves only to bring a selection that is off the screen on it (search, the trail, a link):
@@ -819,6 +818,10 @@ export function AppMap({
     }
     shownSelection.current = selection;
     followed.current = true;
+    // A click selects what you can see: the map does not move. Only a way to a place you may not see (search, the
+    // trail, a door, a link) brings it on the screen.
+    if (!goTo.current) return;
+    goTo.current = false;
     const timer = setTimeout(centre, DOUBLE_CLICK_MS);
     return () => clearTimeout(timer);
     // Centre on a new selection only: opening a group does not move the map.
@@ -957,6 +960,7 @@ export function AppMap({
   }, [walking]);
   /** Enter by a door: a new trail starts there. */
   const enter = (id: string) => {
+    goTo.current = true;
     setMode('lantern');
     setSelection({ kind: 'node', id });
     setTrail([id]);
@@ -983,7 +987,7 @@ export function AppMap({
     setFaces((f) => ({ ...f, [screen]: state }));
     choose(screen);
   };
-  const locked = (a: AppMapGraphArc) => a.lock.length > 0 && !a.lock.includes(role);
+  const locked = (a: AppMapGraphArc) => !!role && a.lock.length > 0 && !a.lock.includes(role);
   /** The map shows one role at a time (brief): a place that the role does not have is dark, unless it is selected. */
   const roleHas = (id: string) => {
     const roles = byId.get(id)?.roles ?? [];
@@ -1007,6 +1011,12 @@ export function AppMap({
       view.arcs.some((a) => a.to === id && !!a.from && inStack(d(a.from))));
   const cardBoxes = shown.filter((n) => n.kind !== 'action').map((n) => ({ id: n.id, b: boxOf(n.id)! })).filter((c) => !!c.b);
   const copyById = new Map(view.copies.map((c) => [c.key, c.id]));
+  /** The actions whose ways out go to places of different roles: their ways out are named by role. */
+  const roleFork = new Map<string, true>();
+  for (const n of view.nodes.filter((x) => x.kind === 'action')) {
+    const sets = new Set(view.arcs.filter((a) => a.from === n.id && !a.error && a.kind === 'move').map((a) => (byId.get(a.to)?.roles ?? []).join(',')));
+    if (sets.size > 1) roleFork.set(n.id, true);
+  }
   /** The copies that an arc on the map lands on: a copy with no arc to it does not show. */
   const copiesUsed = new Set<string>();
   for (const a of arcs) {
@@ -1037,8 +1047,16 @@ export function AppMap({
       arrow: target?.kind !== 'action' || openAct(target.id),
       label: a.name ? `${a.name}: to ${target?.title ?? a.to}` : `to ${target?.title ?? a.to}`,
     });
-    const showName = a.name && (flowId || (mode === 'lantern' && lit) || (selection.kind === 'arc' && selection.id === a.id));
+    // A selected place names its own ways out; the ways into it stay lit lines, as their names belong to other places.
+    const showName = a.name && (flowId || (mode === 'lantern' && lit && (selectedNode === null || d(a.from!) === selectedNode || inGroup(d(a.from!)))) || (selection.kind === 'arc' && selection.id === a.id));
     if (showName) named.push({ arc: a, at: nameAt(a, points, from, to), lit, text: a.name!, points });
+    // An action that sends each role to its own place (log in: athletes to Hoy, trainers to Atletas): each way out
+    // says which role takes it, so the fork reads without the role switch.
+    const forRole = !a.name && byId.get(d(a.from!))?.kind === 'action' && target?.roles.length ? roleFork.get(d(a.from!)) : undefined;
+    if (forRole && lit && (step >= 2 || flowId)) {
+      const text = target!.roles.map((r) => view.roles.find((x) => x.id === r)?.title ?? r).join(' · ');
+      named.push({ arc: { ...a, name: text }, at: nameAt({ ...a, name: text }, points, from, to), lit, text, points });
+    }
   }
   // An open tray: a line from the card into it, and a dotted line back, as Back on sheet 3: the person stays.
   for (const id of trays.keys()) {
@@ -1244,8 +1262,6 @@ export function AppMap({
   // Far out, the map draws each place one time (brief, Surfaces and zones): a surface that leads to another shows one
   // arc from its main door to the place it leads to when that is a main door, else to the main door of that surface.
   const farLines: MapArc[] = [];
-  /** How many ways each far arc stands for, at its middle. */
-  const farCounts: Array<{ id: string; at: Point; n: number; lit: boolean }> = [];
   if (!line && step === 0) {
     const bandAt = (x: Box) => view.bands.find((b) => x.x >= b.x - 1 && x.x <= b.x + b.width + 1 && x.y >= b.y - 1 && x.y <= b.y + b.height + 1);
     const ways = new Map<string, number>();
@@ -1264,7 +1280,6 @@ export function AppMap({
       const [p, q] = [boxOf(src), boxOf(dst)];
       // A way back between the same two doors takes its own lane, so the two do not draw as one.
       const lane = ways.has(`${dst}>${src}`) && src > dst ? 1 : 0;
-      if (p && q) farCounts.push({ id: key, at: pointAlong(arcPoints(p, q, lane), 0.5), n, lit: roleHas(src) && roleHas(dst) });
       if (p && q) farLines.push({ id: `far:${key}`, points: arcPoints(p, q, lane), width: Math.min(6, 1.5 + n / 2), tone: 'ink', arrow: true, lit: roleHas(src) && roleHas(dst), label: `${n} ways from ${nodeTitle(src)} to ${nodeTitle(dst)}` });
     }
   }
@@ -1616,11 +1631,6 @@ export function AppMap({
                 </>
               );
             })()}
-          {farCounts.map((c) => (
-            <Text key={`far:${c.id}`} variant="small" tone={c.lit ? 'default' : 'faint'} as="span" title={`${c.n} ways`} xstyle={[s.at(c.at.x, c.at.y), s.farCount(FAR_LABEL / t.scale)]}>
-              {c.n}
-            </Text>
-          ))}
           {hiddenStubs.map((h) => (
             <Text key={`hidden:${h.id}`} variant="small" tone="faint" as="span" title={`${h.count} arcs hidden by the view or the layers`} xstyle={[s.at(h.at.x, h.at.y - 9), s.stubCount]}>
               +{h.count}
@@ -1703,6 +1713,7 @@ export function AppMap({
               y={at.y}
               inputs={arc.inputs}
               picture={cardPicture(arc.picture)}
+              pictureWidth={nameWidth(arc) - 24}
               locked={locked(arc)}
               error={arc.error}
               sideEffect={arc.kind === 'side-effect'}
@@ -1749,6 +1760,12 @@ export function AppMap({
             roles={view.roles}
             role={role}
             onRole={setRole}
+            legend={[
+              { sample: <Sample look="solid" />, label: 'A way: a link or a button takes you there' },
+              { sample: <Sample look="dot" />, label: 'An action: the app runs it, then sends you on' },
+              { sample: <Sample look="locked" />, label: 'Locked for the role you picked' },
+              { sample: <Sample look="copy" />, label: 'A copy of a place shown elsewhere' },
+            ]}
           />
           {!line && <ZoomSteps step={step} steps={STEPS} onChange={(n) => zoomTo(n)} />}
           <MapButton shortcut="/" onClick={() => setSearch('')}>
@@ -1832,6 +1849,7 @@ export function AppMap({
           </Text>
           {crumbs(trail, (i) => {
             setTrail(trail.slice(0, i + 1));
+            goTo.current = true;
             setSelection({ kind: 'node', id: trail[i] });
           })}
         </nav>
@@ -1850,6 +1868,7 @@ export function AppMap({
           onClose={() => setSearch(null)}
           onSelect={(value) => {
             setSearch(null);
+            goTo.current = true;
             const i = value.indexOf(':');
             const [kind, id] = [value.slice(0, i), value.slice(i + 1)];
             if (kind === 'flow') setMode(`flow:${id}`);

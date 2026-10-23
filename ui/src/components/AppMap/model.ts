@@ -64,9 +64,11 @@ export const CARD_W = 140;
 export const CARD_H = Math.round(CARD_W * 0.62);
 export const LABEL_H = 36;
 /** About how wide the name of an arc draws: its text, its input squares and a lock. The layout and the map share it. */
-export const nameWidth = (a: Pick<AppMapGraphArc, 'name' | 'inputs' | 'lock' | 'picture'>) =>
-  // A screenshot of the control shows in place of the name, up to 200 wide (D-61).
-  a.picture ? 200 : a.name ? Math.min(200, 28 + a.name.length * 7 + (a.lock.length ? 18 : 0)) : 0;
+export const nameWidth = (a: Pick<AppMapGraphArc, 'name' | 'inputs' | 'lock' | 'picture'>) => {
+  const text = a.name ? 28 + a.name.length * 7 + (a.lock.length ? 18 : 0) : 0;
+  // A screenshot of the control shows in place of the name, a little wider than the name would be (D-61).
+  return Math.min(220, a.picture ? text + 44 : text);
+};
 /** A screen made for a phone is a tall card, as a phone is (D-65). It fits the row of a card, with its name under it. */
 export const PHONE_W = 58;
 export const PHONE_H = 124;
@@ -258,7 +260,8 @@ export function lastFlowStep(walk: ReadonlyArray<WalkStep> | null | undefined): 
 export function walkWays(view: AppMapView, flow: FlowLineView, at: string, role: string, step: number = flow.steps.indexOf(at)): WalkWay[] {
   const nodes = new Map(view.nodes.map(n => [n.id, n]));
   const moves = (from: string) => view.arcs.filter(a => a.from === from && a.kind === 'move' && !a.menu && nodes.has(a.to));
-  const shut = (a: AppMapGraphArc) => a.lock.length > 0 && !a.lock.includes(role);
+  // No role chosen: every way is open.
+  const shut = (a: AppMapGraphArc) => !!role && a.lock.length > 0 && !a.lock.includes(role);
   const ways: WalkWay[] = [];
   for (const a of moves(at)) {
     const n = nodes.get(a.to)!;
@@ -293,7 +296,7 @@ export function doorChecks(view: AppMapView): Map<string, string> {
  */
 export function checkWays(view: AppMapView, at: string, action: string, role: string): WalkWay[] {
   const nodes = new Map(view.nodes.map(n => [n.id, n]));
-  const shut = (lock: string[]) => lock.length > 0 && !lock.includes(role);
+  const shut = (lock: string[]) => !!role && lock.length > 0 && !lock.includes(role);
   const door = view.arcs.find(a => a.kind === 'door' && a.to === at);
   const outs = view.arcs.filter(a => a.from === action && a.kind === 'move' && nodes.has(a.to) && a.to !== at);
   return [
@@ -540,8 +543,11 @@ export function stayActions(nodes: readonly AppMapGraphNode[], arcs: readonly Ap
 export function openAction(view: AppMapView, id: string, dot: Box): { box: Box; frame: GroupFrame } {
   const n = view.nodes.find(x => x.id === id);
   const label = `Action · ${n?.title ?? id}`;
-  // Wide enough for the name in capitals and the close button.
-  const w = Math.max(240, Math.round(60 + label.length * 7.5)), h = 84;
+  // Wide enough for the name in capitals and the close button; tall enough for what it does, at about 6.6 px a
+  // letter and 25 px a line of the small text, so the text stays inside the box.
+  const w = Math.max(320, Math.round(60 + label.length * 7.5));
+  const lines = Math.ceil(((n?.what ?? '').length * 6.6) / (w - 32));
+  const h = Math.max(84, 52 + lines * 25);
   const box: Box = { x: dot.x - 12, y: dot.y - h / 2, w, h, shape: 'card' };
   return { box, frame: { id: `action:${id}`, label, note: n?.what, x: box.x, y: box.y, w, h } };
 }

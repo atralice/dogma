@@ -265,10 +265,12 @@ export interface LayersControlProps extends StyleProps {
   /** The role the map shows. One at a time. */
   role?: string;
   onRole?: (id: string) => void;
+  /** How to read the map: what each kind of line and mark means. */
+  legend?: ReadonlyArray<{ sample: ReactNode; label: string }>;
 }
 
 /** Layers show or hide one kind of thing. Closed, a button with the count of layers that are on. The role is a choice, not a switch. */
-export function LayersControl({ layers, onToggle, roles, role, onRole, xstyle, className, style }: LayersControlProps) {
+export function LayersControl({ layers, onToggle, roles, role, onRole, legend, xstyle, className, style }: LayersControlProps) {
   const { open, setOpen, ref } = usePopover();
   const id = useId();
   const on = layers.filter(l => l.on).length;
@@ -281,6 +283,18 @@ export function LayersControl({ layers, onToggle, roles, role, onRole, xstyle, c
       </button>
       {open && (
         <div id={id} role="group" aria-label="Layers" {...stylex.props(s.panel)}>
+          {legend && legend.length > 0 && (
+            <>
+              <span {...stylex.props(text.label, s.heading)}>How to read</span>
+              {legend.map(l => (
+                <div key={l.label} {...stylex.props(s.layer)}>
+                  <span aria-hidden {...stylex.props(s.sample)}>{l.sample}</span>
+                  <span {...stylex.props(s.layerName)}>{l.label}</span>
+                </div>
+              ))}
+              <div aria-hidden {...stylex.props(s.divider)} />
+            </>
+          )}
           <span {...stylex.props(text.label, s.heading)}>Layers</span>
           {layers.map(l => (
             <div key={l.id} {...stylex.props(s.layer)}>
@@ -296,6 +310,9 @@ export function LayersControl({ layers, onToggle, roles, role, onRole, xstyle, c
               <div aria-hidden {...stylex.props(s.divider)} />
               <span {...stylex.props(text.label, s.heading)}>Role · one at a time</span>
               <div role="radiogroup" aria-label="Role" {...stylex.props(s.roles)}>
+                <button type="button" role="radio" aria-checked={role === ''} onClick={() => onRole('')} {...stylex.props(s.role, role === '' && s.roleOn, shared.focusRingInset)}>
+                  All
+                </button>
                 {roles.map(r => (
                   <button key={r.id} type="button" role="radio" aria-checked={r.id === role} onClick={() => onRole(r.id)} {...stylex.props(s.role, r.id === role && s.roleOn, shared.focusRingInset)}>
                     {r.title}

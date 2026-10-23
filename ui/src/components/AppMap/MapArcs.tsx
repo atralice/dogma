@@ -183,6 +183,8 @@ const l = stylex.create({
   pictured: { padding: 0, backgroundColor: 'transparent', borderColor: 'transparent', borderRadius: radius.sm, overflow: 'hidden' },
   // A wide control (a full-width button) keeps its middle, where its text is.
   shot: { display: 'block', height: 28, width: 'auto', maxWidth: 200, objectFit: 'cover' },
+  // As wide as the room for the name, cut to its middle: a wide button keeps the size of its text, not its sides.
+  shotWidth: (w: number) => ({ width: w, maxWidth: w, objectFit: 'cover', objectPosition: 'center' }),
   line: { display: 'inline-flex', alignItems: 'center', gap: 6, minWidth: 0 },
   // A long form wraps in the pill: the root does not wrap, so this line must.
   needs: { fontSize: 11, lineHeight: '15px', fontWeight: 400, opacity: 0.85, whiteSpace: 'normal', textAlign: 'center' },
@@ -198,6 +200,8 @@ export interface ArcLabelProps extends StyleProps {
   inputs?: readonly string[];
   /** The address of a screenshot of the control. The label shows it in place of the name. */
   picture?: string;
+  /** The widest the screenshot may be: the room the map keeps for the name. */
+  pictureWidth?: number;
   /** The pointer's role does not have the node it lands on. */
   locked?: boolean;
   error?: boolean;
@@ -215,7 +219,7 @@ export interface ArcLabelProps extends StyleProps {
 const CONTROL_STYLE = { cta: l.cta, button: l.button, row: l.row, plain: l.plain, 'strong-link': l.strongLink, link: l.link, 'faint-link': l.faintLink } as const;
 
 /** The name of an arc, in the look of its control, at the middle of its line. */
-export function ArcLabel({ name, control, x, y, inputs = [], picture, locked, error, sideEffect, lit = true, selected, label, onSelect, onOpen, onDetails, xstyle, className, style }: ArcLabelProps) {
+export function ArcLabel({ name, control, x, y, inputs = [], picture, pictureWidth, locked, error, sideEffect, lit = true, selected, label, onSelect, onOpen, onDetails, xstyle, className, style }: ArcLabelProps) {
   // A screenshot that does not load gives the label its pill back.
   const [broken, setBroken] = useState<string>();
   const shot = picture && picture !== broken ? picture : undefined;
@@ -235,7 +239,7 @@ export function ArcLabel({ name, control, x, y, inputs = [], picture, locked, er
       <span {...stylex.props(l.line)}>
         {locked && <span aria-hidden>🔒︎</span>}
         {shot ? (
-          <img src={shot} alt="" loading="lazy" decoding="async" draggable={false} onError={() => setBroken(shot)} {...stylex.props(l.shot)} />
+          <img src={shot} alt="" loading="lazy" decoding="async" draggable={false} onError={() => setBroken(shot)} {...stylex.props(l.shot, pictureWidth !== undefined && l.shotWidth(pictureWidth))} />
         ) : (
           <span {...stylex.props(l.text)}>{name}</span>
         )}
