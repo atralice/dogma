@@ -195,7 +195,10 @@ async function main() {
 </html>`;
   // The screenshots of the places and of their controls (`picture:` on a node, a state or an arc), next to the pages, as the Map page links them.
   const holders = (map.nodes ?? []).flatMap((n) => [n.data, ...(n.data.states ?? [])]);
-  for (const pic of holders.flatMap((h) => [h.picture, ...(h.arcs ?? []).map((a) => a.picture)])) {
+  // A picture is a path, or one path for each view (D-66).
+  const paths = (p: unknown): unknown[] => (p && typeof p === 'object' ? Object.values(p) : [p]);
+  for (const pic of holders.flatMap((h) => [...paths(h.picture), ...(h.arcs ?? []).map((a) => a.picture)])) {
+    if (typeof pic !== 'string') continue;
     if (!pic || !existsSync(join(target, pic))) continue;
     mkdirSync(join(outDir, 'pictures', pic, '..'), { recursive: true });
     copyFileSync(join(target, pic), join(outDir, 'pictures', pic));

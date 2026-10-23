@@ -20,7 +20,12 @@ export interface AppMapGraphNode {
   address?: string;
   main: boolean;
   feature?: string;
+  /** The picture of its intended view. */
   picture?: string;
+  /** Its picture for each view, when the map has more than one (D-66). */
+  pictures?: { phone?: string; desktop?: string };
+  /** The device it is made for (D-65). */
+  view?: 'phone' | 'desktop';
   owner?: string;
 }
 
@@ -61,6 +66,12 @@ export const LABEL_H = 36;
 /** About how wide the name of an arc draws: its text, its input squares and a lock. The layout and the map share it. */
 export const nameWidth = (a: Pick<AppMapGraphArc, 'name' | 'inputs' | 'lock'>) =>
   a.name ? Math.min(200, 28 + a.name.length * 7 + (a.lock.length ? 18 : 0)) : 0;
+/** A screen made for a phone is a tall card, as a phone is (D-65). It fits the row of a card, with its name under it. */
+export const PHONE_W = 58;
+export const PHONE_H = 124;
+/** The size of the card of a place: a phone screen is tall, the rest are wide. */
+export const cardSize = (n: Pick<AppMapGraphNode, 'kind' | 'view'>) =>
+  (n.kind === 'screen' || n.kind === 'state') && n.view === 'phone' ? { w: PHONE_W, h: PHONE_H } : { w: CARD_W, h: CARD_H };
 /** Distance between two columns of places. */
 export const COL = 320;
 /** Where an action dot sits in the gap between two columns: past the middle, so the name of the arc into it has room. */
@@ -84,7 +95,9 @@ export interface SurfaceBand {
   /** A surface id, or `other` for places that no arc ties to a surface. */
   surface: string;
   title: string;
+  x: number;
   y: number;
+  width: number;
   height: number;
 }
 
@@ -111,6 +124,21 @@ export interface NodeDetails {
   feature?: { id: string; title: string; critical: boolean; control: string };
 }
 
+/**
+ * A place drawn one more time, near the places that lead to it, so that the layout does not turn around it (brief,
+ * Surfaces and zones): a place in another surface, or an error page that many screens share. It stays one node.
+ */
+export interface PlaceCopy {
+  /** `copy:<id>@<n>`: the key of its box. */
+  key: string;
+  /** The place it is a copy of. */
+  id: string;
+  box: Box;
+}
+
+/** The width of a copy: smaller than a card, so it reads as a pointer to the place. */
+export const COPY_W = 96;
+
 export interface AppMapView {
   details: Record<string, NodeDetails>;
   nodes: PlacedNode[];
@@ -120,6 +148,9 @@ export interface AppMapView {
   surfaceDoors: Record<string, string>;
   bands: SurfaceBand[];
   zones: ZoneFrame[];
+  copies: PlaceCopy[];
+  /** The copy that an arc lands on, by arc id, in place of the place itself. */
+  copyOf: Record<string, string>;
   width: number;
   height: number;
   flows: FlowLineView[];
@@ -471,7 +502,9 @@ export function stackActions(nodes: readonly AppMapGraphNode[], arcs: readonly A
   for (const a of arcs) {
     if (!a.from || kind.get(a.to) !== 'action') continue;
     const screen = screenOf.get(a.from);
-    if (screen && arcs.some(b => b.from === a.to && screenOf.get(b.to) === screen && b.to !== screen)) out.set(a.to, screen);
+    // An error state is not a step of the stack: an action that comes back only to an error stays on the screen, in
+    // the tray of each screen that starts it (D-67).
+    if (screen && arcs.some(b => b.from === a.to && !b.error && screenOf.get(b.to) === screen && b.to !== screen)) out.set(a.to, screen);
   }
   stackActionCache.set(arcs, out);
   return out;
@@ -479,9 +512,10 @@ export function stackActions(nodes: readonly AppMapGraphNode[], arcs: readonly A
 
 const stayActionCache = new WeakMap<object, Set<string>>();
 /**
- * The actions that leave the person where they are: no arc leaves them, no door goes through them, and a place
- * starts them. The map draws no dot for them: the place that starts them holds them in its tray (D-62). An action
- * with a side effect keeps its dot, so its dotted line shows what it causes (D-63).
+ * The actions that leave the person where they are: no arc leaves them but to an error, no door goes through them, and
+ * a place starts them. The map draws no dot for them: the place that starts them holds them in its tray (D-62), and the
+ * row of the tray names the errors (D-67). An action with a side effect keeps its dot, so its dotted line shows what it
+ * causes (D-63).
  */
 export function stayActions(nodes: readonly AppMapGraphNode[], arcs: readonly AppMapGraphArc[]): Set<string> {
   const hit = stayActionCache.get(arcs);
@@ -491,7 +525,7 @@ export function stayActions(nodes: readonly AppMapGraphNode[], arcs: readonly Ap
   for (const n of nodes) {
     if (n.kind !== 'action') continue;
     const into = arcs.filter(a => a.to === n.id);
-    if (arcs.some(a => a.from === n.id) || into.some(a => a.kind === 'door' || !a.from)) continue;
+    if (arcs.some(a => a.from === n.id && !a.error) || into.some(a => a.kind === 'door' || !a.from)) continue;
     if (into.some(a => kind.get(a.from!) !== 'action')) out.add(n.id);
   }
   stayActionCache.set(arcs, out);

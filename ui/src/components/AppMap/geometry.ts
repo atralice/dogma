@@ -86,3 +86,38 @@ const vertical = (points: Point[]) => {
 };
 /** A line that arcPoints routes from the bottom of a card to the top of another: it leaves and arrives up and down. */
 export const isVertical = (points: readonly Point[]) => verticalRoutes.has(points);
+
+/**
+ * A straight, level line that would cross a card on its way bows over the cards it crosses, as "sends the email" does
+ * on sheet 7. Other lines keep their points.
+ */
+export function overCards(points: Array<{ x: number; y: number }>, cards: Box[], labelH = 36) {
+  if (points.length !== 2 && points.length !== 3) return points;
+  const [p, q] = [points[0], points[points.length - 1]];
+  const hits = (a: Point, b: Point) =>
+    cards.filter((c) =>
+      [...Array(15)].some((_, i) => {
+        const t = (i + 1) / 16;
+        const [x, y] = [a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t];
+        return x > c.x - 4 && x < c.x + c.w + 4 && y > c.y - 4 && y < c.y + c.h + labelH;
+      }),
+    );
+  // A line with a bend already (a way back to an earlier column) keeps it where it crosses nothing.
+  const bend = points.length === 3 ? points[1] : null;
+  const crossed = bend ? [...new Set([...hits(p, bend), ...hits(bend, q)])] : hits(p, q);
+  if (!crossed.length) return points;
+  // Over the cards it crosses, or under them when that is nearer: the side whose bend crosses no card wins.
+  const mid = bend?.x ?? (p.x + q.x) / 2;
+  const over = { x: mid, y: Math.min(...crossed.map((b) => b.y)) - 34 };
+  const under = { x: mid, y: Math.max(...crossed.map((b) => b.y + b.h + labelH)) + 34 };
+  const cost = (w: Point) => hits(p, w).length + hits(w, q).length;
+  const level = Math.abs(q.y - p.y) <= Math.abs(q.x - p.x);
+  // Clear of every card between the two ends, when the nearer bends still cross one.
+  const between = cards.filter((c) => c.x + c.w > Math.min(p.x, q.x) && c.x < Math.max(p.x, q.x));
+  const top = { x: mid, y: Math.min(over.y, ...between.map((c) => c.y - 34)) };
+  const bottom = { x: mid, y: Math.max(under.y, ...between.map((c) => c.y + c.h + labelH + 34)) };
+  // The bend can also stand near either end, so the line drops onto its card past the cards in between.
+  const near = [Math.max(p.x, q.x) - 60, Math.min(p.x, q.x) + 60];
+  const sides = [over, under, top, bottom, ...near.flatMap((x) => [top, bottom].map((b) => ({ x, y: b.y })))].sort((a, b) => cost(a) - cost(b) || (level ? a.y - b.y : Math.abs(a.y - (p.y + q.y) / 2) - Math.abs(b.y - (p.y + q.y) / 2)));
+  return [p, sides[0], q];
+}

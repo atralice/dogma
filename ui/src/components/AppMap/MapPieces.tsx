@@ -76,8 +76,8 @@ const s = stylex.create({
     cursor: 'pointer',
   },
   frameLabelSize: (size: number) => ({ fontSize: size, lineHeight: `${Math.round(size * 1.3)}px`, top: size * 0.8 }),
-  // A surface far out: its name stands to the left of the band, where it covers no place.
-  frameLabelLeft: { left: 'auto', right: 'calc(100% + 0.8em)', top: 0, paddingInline: 0, textAlign: 'right' },
+  // A surface far out: its name stands over the band, where it covers no place and no surface beside it.
+  frameLabelLeft: { left: 0, top: 'auto', bottom: 'calc(100% + 0.25em)', paddingInline: 0, textAlign: 'left', whiteSpace: 'nowrap' },
   frameButton: { pointerEvents: 'auto', cursor: 'pointer', borderWidth: 0, padding: 0, textAlign: 'left' },
   pointer: {
     display: 'inline-flex',

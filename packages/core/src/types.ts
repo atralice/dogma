@@ -39,10 +39,22 @@ export interface AppMapConfig {
 }
 
 /** A product area a user enters. Surfaces group features. */
+/** The device a screen is made for (D-65). */
+export type View = 'phone' | 'desktop';
+export const VIEWS: readonly View[] = ['phone', 'desktop'];
+
+/**
+ * A screenshot, repo-relative: one path (the picture of the intended view), or one path for each view (D-66). The map
+ * shows the picture of the intended view and the details show both.
+ */
+export type Picture = string | { phone?: string; desktop?: string };
+
 export interface Surface {
   id: string;
   title: string;
   what: string;
+  /** The device its screens are made for. A node can set its own. Default: desktop (D-65). */
+  view?: View;
   /** How a user gets there, in plain words ("Trainer app, then Payments"). */
   reach?: string;
   /** Repo-relative files or directories where the surface starts in code. */
@@ -172,7 +184,7 @@ export interface NodeState {
   id: string;
   title: string;
   error?: boolean;
-  picture?: string;
+  picture?: Picture;
   arcs?: Arc[];
 }
 
@@ -195,8 +207,10 @@ export interface AppNode {
   feature?: string;
   /** The modules that build it, or that it runs through. Default: the feature's. */
   modules?: string[];
-  /** A screenshot, repo-relative. */
-  picture?: string;
+  /** A screenshot, repo-relative, or one for each view (D-66). */
+  picture?: Picture;
+  /** Screens: the device it is made for, when it is not the view of its surface (D-65). */
+  view?: View;
   door?: Door;
   arcs?: Arc[];
   /** Screens only. The screen itself is the default state. */

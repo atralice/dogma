@@ -13,19 +13,18 @@ import { BareModal, Modal, ModalBody, ModalDescription, ModalHeader, ModalTitle 
 import { InlineCode } from '../CodeBlock/CodeBlock.js';
 import { Text, TextLink } from '../Text/Text.js';
 import { AppMapNode, PlacePicture } from './AppMapNode.js';
-import { arcPoints, isVertical, type Box } from './geometry.js';
+import { arcPoints, isVertical, overCards, type Box } from './geometry.js';
 import type { Point } from '../Map/Map.js';
 import { ArcLabel, MapArcs, arcPath, arcWidth, pointAlong, type MapArc } from './MapArcs.js';
 import { LayersControl, MapButton, MapControlBar, MapMenu, ViewSelector, ZoomSteps } from './MapControls.js';
 import { ActionDot, FrameClose, MapFrame, MapPointer } from './MapPieces.js';
 import { useTween } from './useTween.js';
 import {
-  CARD_H,
   CARD_W,
+  COPY_W,
   DEFAULT_MAP_LAYERS,
   LABEL_H,
   nameWidth,
-  PAD,
   arcLanes,
   drawnArcs,
   drawnWith,
@@ -85,7 +84,6 @@ const STEP_SCALE = [0.2, 0.45, 0.9, 1.25];
 const stepOf = (scale: number) => (scale < 0.3 ? 0 : scale < 0.62 ? 1 : scale < 1.15 ? 2 : 3);
 /** The smallest scale of each step: below it, `stepOf` reads the step before. */
 const STEP_FLOOR = [MIN_SCALE, 0.3, 0.62, 1.15];
-const COPY_W = 96;
 /** How long the map waits after a click before it centres: the time of a double-click. */
 const DOUBLE_CLICK_MS = 260;
 /** The size on the screen of the names of surfaces and zones when the map is far: the map scales them up. */
@@ -213,25 +211,6 @@ function placeNames<T extends { arc: AppMapGraphArc; at: { x: number; y: number 
   });
 }
 
-/**
- * A straight, level line that would cross a card on its way bows over the cards it crosses, as "sends the email" does
- * on sheet 7. Other lines keep their points.
- */
-function overCards(points: Array<{ x: number; y: number }>, cards: Box[]) {
-  if (points.length !== 2) return points;
-  const [p, q] = points;
-  if (Math.abs(q.y - p.y) > Math.abs(q.x - p.x)) return points;
-  const crossed = cards.filter((b) =>
-    [...Array(15)].some((_, i) => {
-      const t = (i + 1) / 16;
-      const [x, y] = [p.x + (q.x - p.x) * t, p.y + (q.y - p.y) * t];
-      return x > b.x - 4 && x < b.x + b.w + 4 && y > b.y - 4 && y < b.y + b.h + LABEL_H;
-    }),
-  );
-  if (!crossed.length) return points;
-  return [p, { x: (p.x + q.x) / 2, y: Math.min(...crossed.map((b) => b.y)) - 34 }, q];
-}
-
 /** The second line under a card: the address, or what the place is when it has none. */
 function metaOf(n: PlacedNode): string | undefined {
   if (n.address) return n.address;
@@ -252,6 +231,8 @@ const s = stylex.create({
   noSelect: { userSelect: 'none', WebkitUserSelect: 'none' },
   layerBox: (w: number, h: number) => ({ position: 'relative', width: w, height: h }),
   stubCount: { fontSize: 10, lineHeight: '18px', pointerEvents: 'auto', cursor: 'help' },
+  // The number of ways a far arc stands for: a small pill on the line, as large on the screen as the names far out.
+  farCount: (size: number) => ({ fontSize: size, lineHeight: 1, padding: `${size * 0.2}px ${size * 0.45}px`, borderRadius: size, backgroundColor: colors.canvas, borderWidth: 1, borderStyle: 'solid', borderColor: colors.line, transform: 'translate(-50%, -50%)', pointerEvents: 'auto', cursor: 'help' }),
   // The chip of a closed tray: on the lower right corner of the card, clear of the arcs that leave from the middle.
   chip: {
     transform: 'translate(-50%, -50%)',
@@ -358,6 +339,11 @@ const s = stylex.create({
   surfaceSubtle: { backgroundColor: 'transparent', borderStyle: 'dashed', borderColor: colors.line, borderWidth: 1 },
   picture: { display: 'block', width: '100%', maxHeight: '60vh', objectFit: 'cover', objectPosition: 'top', marginBottom: 16, borderRadius: 8, borderWidth: 1, borderStyle: 'solid', borderColor: colors.line },
   pictureWrap: { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, marginBottom: 16 },
+  // A phone and a desktop picture side by side: the phone one narrow and tall, the desktop one wide.
+  pictures: { display: 'flex', gap: 16, alignItems: 'flex-start' },
+  phoneShot: { flex: '0 0 28%', minWidth: 0 },
+  desktopShot: { flex: '1 1 0', minWidth: 0 },
+  pictureFit: { objectFit: 'contain', marginBottom: 0 },
   height: (h: number | string) => ({ height: h }),
   controls: { position: 'absolute', left: 16, top: 12, right: 16, zIndex: 5 },
   // The map fills its box; React Flow draws the dot grid, moves the map and drags its places.
@@ -488,6 +474,10 @@ export function AppMap({
     }
     return m;
   }, [view, stays, hidden, d, line]);
+  /** The errors an action in a tray can end on, by name: the row says them, as the action has no dot to fork at (D-67). */
+  const failsOf = (action: string) => [
+    ...new Set(view.arcs.filter((a) => a.from === action && a.error && !hidden.has(a.to)).map((a) => byId.get(d(a.to))?.title ?? a.to)),
+  ];
   /** A tray the person opened or closed: it stays so, whatever the zoom. */
   const [trayPick, setTrayPick] = useState<Record<string, boolean>>({});
   const selArc = selection.kind === 'arc' ? view.arcs.find((a) => a.id === selection.id) : undefined;
@@ -505,7 +495,7 @@ export function AppMap({
         const pills = r.arcs.reduce((n, a) => n + trayPillW(a) + 6, 0);
         // The note after the controls: the action's name, and how many inputs it needs.
         const inputs = Math.max(0, ...r.arcs.map((a) => a.inputs.length));
-        const note = `${byId.get(r.action)?.title ?? ''}${inputs ? ` · needs ${inputs}` : ''}`;
+        const note = `${byId.get(r.action)?.title ?? ''}${inputs ? ` · needs ${inputs}` : ''}${failsOf(r.action).length ? ` · can fail: ${failsOf(r.action).join(', ')}` : ''}`;
         w = Math.max(w, 16 + pills + 10 + note.length * 6.6 + 16);
         const sel = r.arcs.find((a) => a.id === selArc?.id && a.inputs.length);
         const row = { ...r, y, needs: sel ? `needs ${sel.inputs.join(', ')}` : undefined };
@@ -543,6 +533,8 @@ export function AppMap({
       const b = base(n.id);
       if (b) boxes.set(n.id, b);
     }
+    // The copies of the map are places too: they make room and move with the rest. A flow line has none.
+    if (!line) for (const c of view.copies) if (!hidden.has(c.id)) boxes.set(c.key, c.box);
     const shiftFrom = (x0: number, dx: number, keep: ReadonlySet<string> = new Set()) => {
       for (const [id, b] of boxes) if (!keep.has(id) && b.x >= x0 - 1) boxes.set(id, { ...b, x: b.x + dx });
     };
@@ -724,10 +716,16 @@ export function AppMap({
   };
   // A surface holds the places in its band.
   const surfaceRect = (b: (typeof view.bands)[number]) => {
-    const r = around(view.nodes.filter((n) => n.box && n.box.y >= b.y - 1 && n.box.y <= b.y + b.height + 1 && !hidden.has(n.id)).map((n) => n.id));
+    // Surfaces sit side by side: a place is in the band whose box holds it, the copies too.
+    const inBand = (x: Box) => x.y >= b.y - 1 && x.y <= b.y + b.height + 1 && x.x >= b.x - 1 && x.x <= b.x + b.width + 1;
+    const ids = [
+      ...view.nodes.filter((n) => n.box && inBand(n.box) && !hidden.has(n.id)).map((n) => n.id),
+      ...view.copies.filter((c) => copiesUsed.has(c.key) && inBand(c.box)).map((c) => c.key),
+    ];
+    const r = around(ids);
     return r
       ? { x: r.x0 - 40, y: r.y0 - 56, width: r.x1 - r.x0 + 80, height: r.y1 - r.y0 + 80 }
-      : { x: PAD - 40, y: b.y - 56, width: view.width - PAD * 2 + 80, height: b.height + 80 };
+      : { x: b.x - 40, y: b.y - 56, width: b.width + 80, height: b.height + 80 };
   };
   // The zones step shows the zones of a surface by their names, large. Their places stay: a place that you can see at a
   // zoom does not go away at it.
@@ -798,9 +796,11 @@ export function AppMap({
     // The whole map fits on the screen when it can at the zoom step it is at, so every place shows.
     const fitWhole = () => {
       const n = stepOf(t.scale);
-      const scale = Math.min(STEP_SCALE[n], (size.w - 64) / width, (size.h - CONTROLS_H - 40) / height);
+      // Far out, the names of the surfaces stand over them, large: room for them under the controls.
+      const names = n <= 1 ? FAR_LABEL * 2.5 : 0;
+      const scale = Math.min(STEP_SCALE[n], (size.w - 64) / width, (size.h - CONTROLS_H - 40 - names) / height);
       if (scale < STEP_FLOOR[n]) return false;
-      setT({ scale, x: (size.w - width * scale) / 2, y: CONTROLS_H + (size.h - CONTROLS_H - height * scale) / 2 });
+      setT({ scale, x: (size.w - width * scale) / 2, y: CONTROLS_H + names + (size.h - CONTROLS_H - names - height * scale) / 2 });
       return true;
     };
     // After a new selection, wait out a double-click: if the map moved at once, the second click would miss the place.
@@ -977,6 +977,11 @@ export function AppMap({
     choose(screen);
   };
   const locked = (a: AppMapGraphArc) => a.lock.length > 0 && !a.lock.includes(role);
+  /** The map shows one role at a time (brief): a place that the role does not have is dark, unless it is selected. */
+  const roleHas = (id: string) => {
+    const roles = byId.get(id)?.roles ?? [];
+    return !role || roles.length === 0 || roles.includes(role);
+  };
   const selectedNode = selection.kind === 'node' ? d(selection.id) : null;
   const nodeTitle = (id: string) => byId.get(id)?.title ?? id;
 
@@ -994,18 +999,24 @@ export function AppMap({
       view.arcs.some((a) => a.from === id && inStack(a.to)) &&
       view.arcs.some((a) => a.to === id && !!a.from && inStack(d(a.from))));
   const cardBoxes = shown.filter((n) => n.kind !== 'action').map((n) => ({ id: n.id, b: boxOf(n.id)! })).filter((c) => !!c.b);
+  const copyById = new Map(view.copies.map((c) => [c.key, c.id]));
+  /** The copies that an arc on the map lands on: a copy with no arc to it does not show. */
+  const copiesUsed = new Set<string>();
   for (const a of arcs) {
     // A link in a message goes in through the check of the door (brief, rule 8): to its dot, or to its open box.
-    const through = !line && step >= 2 && a.via && checks.get(d(a.to)) === a.via ? d(a.to) : undefined;
-    const card = boxOf(d(a.to));
+    // An arc to a place in another surface, or to a shared error page, lands on the copy near where it starts.
+    const copy = !line && placement.boxes.has(view.copyOf[a.id]) && copyById.get(view.copyOf[a.id]) === d(a.to) ? view.copyOf[a.id] : undefined;
+    const through = !copy && !line && step >= 2 && a.via && checks.get(d(a.to)) === a.via ? d(a.to) : undefined;
+    const card = boxOf(copy ?? d(a.to));
     const checkAt: Box | undefined =
       through && card ? (checksOpen.has(through) ? boxOf(`check:${through}`) : checkDotAt(card)) : undefined;
     const [from, to] = [boxOf(d(a.from!)), checkAt ?? card];
     if (!from || !to) continue;
+    if (copy) copiesUsed.add(copy);
     const points = overCards(arcPoints(from, to, lanes.get(a.id) ?? 0), cardBoxes.filter((c) => c.id !== d(a.from!) && c.id !== d(a.to)).map((c) => c.b));
     // The lantern keeps every arc in its place, dark, as it keeps the places: a click changes only what is lit. Inside
     // an open stack, the ways between the screen, its actions and its states stay lit: the group is what you opened.
-    const lit = !light || light.arcs.has(a.id) || (inGroup(d(a.from!)) && inGroup(d(a.to)));
+    const lit = (!light || light.arcs.has(a.id) || (inGroup(d(a.from!)) && inGroup(d(a.to)))) && roleHas(d(a.from!));
     const own = (selectedNode !== null && d(a.from!) === selectedNode) || (selection.kind === 'arc' && selection.id === a.id);
     const target = byId.get(d(a.to));
     lines.push({
@@ -1204,14 +1215,49 @@ export function AppMap({
   /** Zoom to a step, centred on a point of the map (default: the selection, or the whole map from far). */
   const zoomTo = (n: number, at?: { x: number; y: number }) => {
     // Far: the whole map fits, and the scale stays under the step of the zones, so the step reads as far.
-    const scale = n === 0 ? Math.max(MIN_SCALE, Math.min(STEP_SCALE[0] + 0.08, (size.w - 64) / width, (size.h - 80) / height)) : STEP_SCALE[n];
+    const names = n <= 1 ? FAR_LABEL * 2.5 : 0;
+    const top = CONTROLS_H + names;
+    const scale = n === 0 ? Math.max(MIN_SCALE, Math.min(STEP_SCALE[0] + 0.08, (size.w - 64) / width, (size.h - top - 40) / height)) : STEP_SCALE[n];
     const c = at ?? (n === 0 ? { x: width / 2, y: height / 2 } : (centreOf(selection) ?? { x: width / 2, y: height / 2 }));
-    setT({ scale, x: size.w / 2 - c.x * scale, y: size.h / 2 - c.y * scale });
+    // Centred on the point, but a map larger than the screen does not leave an empty side: its edge stops at the edge.
+    const clamp = (v: number, room: number, len: number, from: number) => (len <= room ? from + (room - len) / 2 : Math.min(from + 24, Math.max(from + room - len - 24, v)));
+    setT({
+      scale,
+      x: clamp(size.w / 2 - c.x * scale, size.w, width * scale, 0),
+      y: clamp(top + (size.h - top) / 2 - c.y * scale, size.h - top, height * scale, top),
+    });
   };
   const groupLine = (l: MapArc) =>
     l.id.startsWith('open:') || l.id.startsWith('check:') || view.arcs.some((a) => a.id === l.id && (inGroup(a.to) || inGroup(a.from ?? '')));
   const topLines = lines.filter(groupLine);
   const baseLines = lines.filter((l) => !groupLine(l));
+  // Far out, the map draws each place one time (brief, Surfaces and zones): a surface that leads to another shows one
+  // arc from its main door to the place it leads to when that is a main door, else to the main door of that surface.
+  const farLines: MapArc[] = [];
+  /** How many ways each far arc stands for, at its middle. */
+  const farCounts: Array<{ id: string; at: Point; n: number; lit: boolean }> = [];
+  if (!line && step === 0) {
+    const bandAt = (x: Box) => view.bands.find((b) => x.x >= b.x - 1 && x.x <= b.x + b.width + 1 && x.y >= b.y - 1 && x.y <= b.y + b.height + 1);
+    const ways = new Map<string, number>();
+    for (const c of view.copies) {
+      const real = byId.get(c.id)?.box;
+      const [from, to] = [bandAt(c.box), real && bandAt(real)];
+      if (!from || !to || from === to) continue;
+      const src = view.surfaceDoors[from.surface];
+      const dst = view.mainDoors.includes(c.id) ? c.id : view.surfaceDoors[to.surface];
+      if (!src || !dst || src === dst) continue;
+      const key = `${src}>${dst}`;
+      ways.set(key, (ways.get(key) ?? 0) + view.arcs.filter((a) => view.copyOf[a.id] === c.key).length);
+    }
+    for (const [key, n] of ways) {
+      const [src, dst] = key.split('>');
+      const [p, q] = [boxOf(src), boxOf(dst)];
+      // A way back between the same two doors takes its own lane, so the two do not draw as one.
+      const lane = ways.has(`${dst}>${src}`) && src > dst ? 1 : 0;
+      if (p && q) farCounts.push({ id: key, at: pointAlong(arcPoints(p, q, lane), 0.5), n, lit: roleHas(src) && roleHas(dst) });
+      if (p && q) farLines.push({ id: `far:${key}`, points: arcPoints(p, q, lane), width: Math.min(6, 1.5 + n / 2), tone: 'ink', arrow: true, lit: roleHas(src) && roleHas(dst), label: `${n} ways from ${nodeTitle(src)} to ${nodeTitle(dst)}` });
+    }
+  }
 
   const doorOf = (id: string) => view.arcs.find((a) => a.kind === 'door' && a.to === id);
   const mainDoorItems = view.mainDoors.map((id) => ({ id, label: byId.get(id)?.title ?? id, meta: byId.get(id)?.address }));
@@ -1256,6 +1302,7 @@ export function AppMap({
                 label={b.title}
                 labelSize={step <= 1 ? FAR_LABEL / t.scale : undefined}
                 xstyle={step >= 2 && s.surfaceSubtle}
+                lit={view.nodes.some((n) => n.kind === 'screen' && n.box && n.box.x >= b.x - 1 && n.box.x <= b.x + b.width + 1 && n.box.y >= b.y - 1 && n.box.y <= b.y + b.height + 1 && roleHas(n.id))}
                 {...surfaceRect(b)}
                 onSelect={step <= 1 ? () => zoomTo(1, { x: view.width / 2, y: b.y + b.height / 2 }) : undefined}
               />
@@ -1280,7 +1327,7 @@ export function AppMap({
                 }}
               />
             ))}
-          {arcLayer(step === 0 ? [] : baseLines)}
+          {arcLayer(step === 0 ? farLines : baseLines)}
       </div>,
     ),
   ];
@@ -1323,7 +1370,7 @@ export function AppMap({
     const b = boxOf(n.id);
     if (!b) continue;
     const top = inGroup(n.id);
-    const lit = !light || light.nodes.has(n.id) || top;
+    const lit = ((!light || light.nodes.has(n.id)) && roleHas(n.id)) || top || (selection.kind === 'node' && d(selection.id) === n.id);
     const selected = selection.kind === 'node' && d(selection.id) === n.id;
     const label = `${KIND_WORD[n.kind]} ${n.title}${n.error ? ', error' : ''}${n.states.length ? `, ${n.states.length + 1} states` : ''}`;
     const door = doorOf(n.id);
@@ -1350,7 +1397,7 @@ export function AppMap({
       type: 'el',
       position: { x: b.x, y: b.y },
       width: CARD_W,
-      height: CARD_H + LABEL_H,
+      height: b.h + LABEL_H,
       zIndex: top ? 5 : 1,
       data: {
         drag: n.id,
@@ -1366,6 +1413,7 @@ export function AppMap({
             x={0}
             y={0}
             width={CARD_W}
+            card={b.w !== CARD_W ? { w: b.w, h: b.h } : undefined}
             lit={lit}
             selected={selected}
             door={door ? { locked: door.lock.length > 0, main: door.main, singleUse: door.singleUse, clock: !!door.schedule } : null}
@@ -1399,6 +1447,46 @@ export function AppMap({
               />
             );
           })}
+          {view.copies
+            .filter((c) => step > 0 && copiesUsed.has(c.key))
+            .map((c) => {
+              const n = byId.get(c.id)!;
+              const b = boxOf(c.key)!;
+              // A copy of an action is its dot, where another surface starts it.
+              if (b.shape === 'dot')
+                return (
+                  <ActionDot
+                    key={c.key}
+                    x={b.x}
+                    y={b.y}
+                    lit={(!light || light.nodes.has(c.id)) && roleHas(c.id)}
+                    selected={selection.kind === 'node' && selection.id === c.id}
+                    label={`Action ${n.title}, a copy`}
+                    onSelect={() => choose(c.id)}
+                    onOpen={() => toggleOpen(c.id)}
+                  />
+                );
+              return (
+                <AppMapNode
+                  key={c.key}
+                  kind={n.kind === 'action' ? 'screen' : n.kind}
+                  title={n.title}
+                  error={n.error}
+                  wireframe={n.wireframe}
+                  picture={cardPicture(n.picture)}
+                  x={b.x}
+                  y={b.y}
+                  width={Math.max(COPY_W, b.w)}
+                  card={b.w < COPY_W ? { w: b.w, h: b.h } : undefined}
+                  copy
+                  lit={(!light || light.nodes.has(c.id)) && roleHas(c.id)}
+                  selected={selection.kind === 'node' && d(selection.id) === c.id}
+                  label={`${KIND_WORD[n.kind]} ${n.title}, a copy`}
+                  data-copy-of={c.id}
+                  onSelect={() => choose(c.id)}
+                />
+              );
+            })}
           {copies.map((c) => {
             const n = byId.get(c.id)!;
             return (
@@ -1517,6 +1605,11 @@ export function AppMap({
                 </>
               );
             })()}
+          {farCounts.map((c) => (
+            <Text key={`far:${c.id}`} variant="small" tone={c.lit ? 'default' : 'faint'} as="span" title={`${c.n} ways`} xstyle={[s.at(c.at.x, c.at.y), s.farCount(FAR_LABEL / t.scale)]}>
+              {c.n}
+            </Text>
+          ))}
           {hiddenStubs.map((h) => (
             <Text key={`hidden:${h.id}`} variant="small" tone="faint" as="span" title={`${h.count} arcs hidden by the view or the layers`} xstyle={[s.at(h.at.x, h.at.y - 9), s.stubCount]}>
               +{h.count}
@@ -1575,6 +1668,11 @@ export function AppMap({
                       {nodeTitle(r.action)}
                       {inputs > 0 && !r.needs ? ` · needs ${inputs}` : ''}
                     </Text>
+                    {failsOf(r.action).length > 0 && (
+                      <Text variant="small" tone="crit" as="span" xstyle={[s.trayNote, !lit && s.chipDark]} title="The action can fail: the person sees this error">
+                        · can fail: {failsOf(r.action).join(', ')}
+                      </Text>
+                    )}
                   </div>
                   {r.needs && (
                     <Text variant="small" as="span" xstyle={s.trayNeeds}>
@@ -1810,8 +1908,22 @@ function Details({ view, hrefs, target, onClose, role }: { view: AppMapView; hre
       heading = n.title;
       kind = KIND_WORD[n.kind];
       // The screen itself: its screenshot when the map has one, else its wireframe, large.
+      // A screen with a picture for each view shows both, the intended view first (D-66).
+      const both = n.pictures?.phone && n.pictures.desktop && hrefs?.picture ? ([n.view === 'phone' ? 'phone' : 'desktop', n.view === 'phone' ? 'desktop' : 'phone'] as const) : null;
       picture =
-        n.picture && hrefs?.picture ? (
+        both && hrefs?.picture ? (
+          <span {...stylex.props(s.pictures)}>
+            {both.map((v, i) => (
+              <span key={v} {...stylex.props(s.pictureWrap, v === 'phone' ? s.phoneShot : s.desktopShot)}>
+                <img src={hrefs.picture!(n.pictures![v]!)} alt={`Screenshot of ${n.title} on a ${v}`} {...stylex.props(s.picture, s.pictureFit)} />
+                <Text variant="small" tone="muted">
+                  {v === 'phone' ? 'Phone' : 'Desktop'}
+                  {i === 0 ? ' · the view it is made for' : ''}
+                </Text>
+              </span>
+            ))}
+          </span>
+        ) : n.picture && hrefs?.picture ? (
           <img src={hrefs.picture(n.picture)} alt={`Screenshot of ${n.title}`} {...stylex.props(s.picture)} />
         ) : n.kind !== 'action' ? (
           <span {...stylex.props(s.pictureWrap)}>
@@ -1827,6 +1939,7 @@ function Details({ view, hrefs, target, onClose, role }: { view: AppMapView; hre
         value: n.address ? <InlineCode>{n.address}</InlineCode> : n.kind === 'state' ? `None: a state is reached by walking from ${title(n.screen!)}.` : 'None',
       });
       items.push({ term: 'Roles', value: n.roles.length ? n.roles.map(roleTitle).join(', ') : 'Everyone' });
+      if (n.kind === 'screen' || n.kind === 'state') items.push({ term: 'Made for', value: n.view === 'phone' ? 'A phone' : 'A desktop' });
       items.push({ term: 'Kind', value: n.error ? 'Error: it shows a failure' : 'Good' });
       if (n.states.length) items.push({ term: 'States', value: [n.title, ...n.states.map(title)].join(' · ') });
       if (n.owner) items.push({ term: 'Owner', value: n.owner });

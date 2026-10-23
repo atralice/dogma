@@ -30,6 +30,7 @@ const s = stylex.create({
   place: (left: number, top: number, width: number) => ({ left, top, width }),
   dark: { opacity: { default: 0.32, ':hover': 0.6 } },
   cardWrap: { position: 'relative' },
+  cardWidth: (w: number) => ({ width: w }),
   card: {
     position: 'relative',
     display: 'block',
@@ -202,6 +203,29 @@ function ScreenWireframe({ wireframe, error }: { wireframe: Wireframe; error?: b
   );
 }
 
+/** The wireframe of a screen made for a phone: tall, with a title, rows and the tab bar at the bottom. */
+function PhoneWireframe({ wireframe, error }: { wireframe: Wireframe; error?: boolean }) {
+  const p = (x: stylex.StyleXStyles) => stylex.props(x);
+  if (wireframe === 'form') {
+    return (
+      <>
+        <rect x={9} y={30} width={28} height={3.4} rx={1.7} {...p(s.bar)} />
+        <rect x={6} y={40} width={34} height={6} rx={1} {...p(s.field)} />
+        <rect x={6} y={50} width={34} height={6} rx={1} {...p(error ? s.fieldError : s.field)} />
+        <rect x={6} y={62} width={34} height={6} rx={1.8} {...p(s.accent)} />
+      </>
+    );
+  }
+  return (
+    <>
+      <rect x={5} y={9} width={20} height={4} rx={2} {...p(s.bar)} />
+      <rect x={5} y={18} width={36} height={14} rx={2} {...p(error ? s.fieldError : s.accent)} />
+      {[38, 47, 56, 65].map(y => <rect key={y} x={5} y={y} width={36} height={6} rx={1} {...p(s.field)} />)}
+      <rect x={13} y={88} width={20} height={5} rx={2.5} {...p(s.sidebar)} />
+    </>
+  );
+}
+
 function Envelope() {
   return (
     <>
@@ -237,6 +261,8 @@ export interface AppMapNodeProps extends Omit<HTMLAttributes<HTMLDivElement>, 't
   y: number;
   /** Width of the card. Default 128. */
   width?: number;
+  /** Width and height of the card when it is not wide, for a screen made for a phone (D-65). The name under it keeps `width`. */
+  card?: { w: number; h: number };
   /** Lit or dark: the lantern lights the selection and its one hop. */
   lit?: boolean;
   selected?: boolean;
@@ -268,6 +294,7 @@ export function AppMapNode({
   x,
   y,
   width = 128,
+  card,
   lit = true,
   selected,
   door,
@@ -283,7 +310,7 @@ export function AppMapNode({
   style,
   ...rest
 }: AppMapNodeProps) {
-  const h = cardHeight(width);
+  const h = card?.h ?? cardHeight(width);
   const deck = stack && stack > 1 ? Math.min(stack - 1, 2) : 0;
   const open = stop(onOpen);
   // A screenshot that does not load gives the card its wireframe back.
@@ -297,7 +324,7 @@ export function AppMapNode({
       data-error={error || undefined}
       {...sx([s.root, s.place(x, y, width), !lit && s.dark, xstyle], className, style)}
     >
-      <div {...stylex.props(s.cardWrap, s.height(h + deck * 5))}>
+      <div {...stylex.props(s.cardWrap, s.height(h + deck * 5), card && s.cardWidth(card.w))}>
         {[...Array(deck)].map((_, i) => (
           <span key={i} aria-hidden {...stylex.props(s.deck, s.deckAt((deck - i) * 5, h))} />
         ))}
@@ -321,9 +348,15 @@ export function AppMapNode({
           {picture && picture !== broken ? (
             <img src={picture} alt="" loading="lazy" decoding="async" draggable={false} onError={() => setBroken(picture)} {...stylex.props(s.shot)} />
           ) : (
-            <svg viewBox="0 0 100 62" preserveAspectRatio="none" aria-hidden {...stylex.props(s.svg)}>
-              {kind === 'message' ? <Envelope /> : kind === 'cli' ? <Terminal /> : <ScreenWireframe wireframe={kind === 'third-party' ? 'form' : wireframe} error={error} />}
-            </svg>
+            card && card.h > card.w ? (
+              <svg viewBox="0 0 46 100" preserveAspectRatio="none" aria-hidden {...stylex.props(s.svg)}>
+                <PhoneWireframe wireframe={wireframe} error={error} />
+              </svg>
+            ) : (
+              <svg viewBox="0 0 100 62" preserveAspectRatio="none" aria-hidden {...stylex.props(s.svg)}>
+                {kind === 'message' ? <Envelope /> : kind === 'cli' ? <Terminal /> : <ScreenWireframe wireframe={kind === 'third-party' ? 'form' : wireframe} error={error} />}
+              </svg>
+            )
           )}
         </button>
         {door && (

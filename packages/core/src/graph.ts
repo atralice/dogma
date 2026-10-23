@@ -1,4 +1,4 @@
-import type { AppMap, AppNode, Arc, ArcKind, ControlKind, NodeKind } from './types.js';
+import type { AppMap, AppNode, Arc, ArcKind, ControlKind, NodeKind, Picture, View } from './types.js';
 import { CONTROL_WEIGHTS } from './types.js';
 
 // The app map as one graph (docs/design/APP_MAP.md): every node, and every arc with the facts that the map derives.
@@ -29,7 +29,12 @@ export interface GraphNode {
   /** It has a main door. */
   main: boolean;
   feature?: string;
+  /** The picture of its intended view (D-66). */
   picture?: string;
+  /** Its picture for each view, when the map has more than one (D-66). */
+  pictures?: { phone?: string; desktop?: string };
+  /** The device it is made for: its own, else its surface's, else desktop (D-65). */
+  view: View;
   /** third-party: the company. */
   owner?: string;
 }
@@ -82,11 +87,20 @@ export function arcWeight(arc: Pick<Arc, 'control' | 'weight'>): number | null {
   return arc.control && arc.control in CONTROL_WEIGHTS ? CONTROL_WEIGHTS[arc.control] : null;
 }
 
+/** The picture of the intended view, and both pictures when the map gives one for each view (D-66). */
+function pictureOf(p: Picture | undefined, view: View): { picture?: string; pictures?: { phone?: string; desktop?: string } } {
+  if (!p) return {};
+  if (typeof p === 'string') return { picture: p };
+  return { picture: p[view] ?? p.phone ?? p.desktop, pictures: { phone: p.phone, desktop: p.desktop } };
+}
+
 export function buildGraph(map: AppMap): AppGraph {
   const files = (map.nodes ?? []).map(n => n.data).filter((n): n is AppNode => !!n && typeof n.id === 'string');
 
+  const surfaceView = new Map((map.surfaces ?? []).map(f => f.data).filter(Boolean).map(f => [f.id, f.view]));
   const nodes: GraphNode[] = [];
   for (const n of files) {
+    const view: View = n.view ?? (n.surface ? surfaceView.get(n.surface) : undefined) ?? 'desktop';
     const states = Array.isArray(n.states) ? n.states.filter(s => s && typeof s.id === 'string') : [];
     const base = {
       surface: n.surface,
@@ -104,11 +118,12 @@ export function buildGraph(map: AppMap): AppGraph {
       error: n.error === true,
       address: n.door?.address,
       main: n.door?.main === true,
-      picture: n.picture,
+      ...pictureOf(n.picture, view),
+      view,
       owner: n.owner,
     });
     for (const s of states) {
-      nodes.push({ id: `${n.id}.${s.id}`, kind: 'state', title: s.title, screen: n.id, states: [], ...base, error: s.error === true, main: false, picture: s.picture });
+      nodes.push({ id: `${n.id}.${s.id}`, kind: 'state', title: s.title, screen: n.id, states: [], ...base, error: s.error === true, main: false, ...pictureOf(s.picture, view), view });
     }
   }
   const byId = new Map(nodes.map(n => [n.id, n]));

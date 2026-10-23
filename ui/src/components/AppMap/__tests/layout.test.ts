@@ -1,4 +1,5 @@
 import { layoutAppMap, type AppMapInput } from '../layout.js';
+import { overCards } from '../geometry.js';
 import { stayActions, type AppMapGraphArc, type AppMapGraphNode } from '../model.js';
 
 const node = (id: string, extra: Partial<AppMapGraphNode> = {}): AppMapGraphNode => ({
@@ -61,4 +62,84 @@ describe('layoutAppMap', () => {
     const arcs = [arc('a', 'job'), { ...arc('a', 'job'), from: null, kind: 'door' as const }];
     expect(stayActions(nodes, arcs).size).toBe(0);
   });
+
+  it('puts an action that can only fail in the tray of its place, and of each place that starts it (D-67)', () => {
+    // a and b are two editors with an error state each. u is started on both, and comes back only to their errors.
+    const nodes = [
+      node('a', { main: true, states: ['a.err'] }), node('a.err', { kind: 'state', screen: 'a', error: true }),
+      node('b', { states: ['b.err'] }), node('b.err', { kind: 'state', screen: 'b', error: true }),
+      node('u', { kind: 'action' }),
+    ];
+    const arcs = [arc('a', 'b'), arc('a', 'u'), arc('b', 'u'), arc('u', 'a.err', { error: true }), arc('u', 'b.err', { error: true })];
+    expect([...stayActions(nodes, arcs)]).toEqual(['u']);
+    expect(layoutAppMap(map(nodes, arcs)).nodes.find((p) => p.id === 'u')!.box).toBeUndefined();
+  });
+
+  it('draws a copy of a place in another surface near the place that leads to it, in bands that do not overlap', () => {
+    const nodes = [node('login', { main: true, surface: 'auth' }), node('home', { surface: 'app' }), node('page', { surface: 'app' })];
+    const arcs = [arc('login', 'home'), arc('home', 'page'), arc('page', 'login')];
+    const view = layoutAppMap({
+      ...map(nodes, arcs),
+      mainDoors: ['login', 'home'],
+      surfaceDoors: { auth: 'login', app: 'home' },
+      surfaces: [{ id: 'auth', title: 'Sign in' }, { id: 'app', title: 'App' }],
+    });
+    // Each arc between the surfaces lands on a copy in its own surface.
+    const toHome = view.copyOf[arcs[0].id], toLogin = view.copyOf[arcs[2].id];
+    expect(view.copies.find((c) => c.key === toHome)?.id).toBe('home');
+    expect(view.copies.find((c) => c.key === toLogin)?.id).toBe('login');
+    expect(view.copyOf[arcs[1].id]).toBeUndefined();
+    // The copy is in the band of the place that leads to it, and the two bands sit side by side.
+    const [auth, app] = ['auth', 'app'].map((s) => view.bands.find((b) => b.surface === s)!);
+    const inBand = (bx: { x: number; y: number }, b: typeof auth) => bx.x >= b.x && bx.x <= b.x + b.width && bx.y >= b.y && bx.y <= b.y + b.height;
+    expect(inBand(view.copies.find((c) => c.key === toHome)!.box, auth)).toBe(true);
+    const apart = app.x > auth.x + auth.width || app.y > auth.y + auth.height;
+    expect(apart).toBe(true);
+  });
+
+  it('draws a copy of an error page that many screens share next to each screen', () => {
+    const nodes = [node('a', { main: true }), node('b'), node('err', { error: true }), node('x', { kind: 'action' }), node('y', { kind: 'action' })];
+    const arcs = [arc('a', 'b'), arc('a', 'x'), arc('x', 'b'), arc('x', 'err', { error: true }), arc('b', 'y'), arc('y', 'a'), arc('y', 'err', { error: true })];
+    const view = layoutAppMap(map(nodes, arcs));
+    const keys = new Set([view.copyOf[arcs[3].id], view.copyOf[arcs[6].id]]);
+    expect(keys.size).toBe(2);
+    expect([...keys].every((k) => view.copies.some((c) => c.key === k && c.id === 'err'))).toBe(true);
+  });
+
+  it('copies an action that two surfaces start, so no arc goes from one surface to the other', () => {
+    // A trainer page and an admin page both start pay, which leads to a screen in a third surface.
+    const nodes = [
+      node('t', { main: true, surface: 'trainer' }), node('a', { surface: 'admin' }), node('coach', { surface: 'athlete' }),
+      node('pay', { kind: 'action' }), node('done', { surface: 'trainer' }), node('admin-done', { surface: 'admin' }),
+    ];
+    const arcs = [arc('t', 'a'), arc('t', 'pay'), arc('a', 'pay'), arc('pay', 'done'), arc('pay', 'coach', { kind: 'side-effect' })];
+    const view = layoutAppMap({
+      ...map(nodes, arcs),
+      mainDoors: ['t', 'a'],
+      surfaceDoors: { trainer: 't', admin: 'a', athlete: 'coach' },
+      surfaces: [{ id: 'trainer', title: 'Trainer' }, { id: 'admin', title: 'Admin' }, { id: 'athlete', title: 'Athlete' }],
+    });
+    const bandOf = (b: { x: number; y: number }) => view.bands.find((x) => b.x >= x.x - 1 && b.x <= x.x + x.width + 1 && b.y >= x.y - 1 && b.y <= x.y + x.height + 1)?.surface;
+    const boxOf = (id: string) => view.nodes.find((n) => n.id === id)?.box ?? view.copies.find((c) => c.key === id)?.box;
+    // Every drawn arc has its two ends in one surface.
+    for (const a of view.arcs.filter((x) => x.from)) {
+      const [p, q] = [boxOf(a.from!), boxOf(view.copyOf[a.id] ?? a.to)];
+      if (p && q) expect(bandOf(q)).toBe(bandOf(p));
+    }
+    expect(view.copies.some((c) => c.id === 'pay' && c.box.shape === 'dot')).toBe(true);
+  });
+
+  it('bends a line that would cross a card around it, also a line that already bends back', () => {
+    const card = { x: 100, y: 0, w: 140, h: 87, shape: 'card' as const };
+    // The bend stands clear of the card and of the name under it.
+    const clear = (p: { y: number }) => p.y < card.y || p.y > card.y + card.h + 36;
+    const level = overCards([{ x: 0, y: 40 }, { x: 400, y: 40 }], [card]);
+    expect(level).toHaveLength(3);
+    expect(clear(level[1])).toBe(true);
+    const back = overCards([{ x: 400, y: 60 }, { x: 170, y: 50 }, { x: 0, y: 70 }], [card]);
+    expect(clear(back[1])).toBe(true);
+    // A line that crosses nothing keeps its points.
+    expect(overCards([{ x: 0, y: 300 }, { x: 400, y: 300 }], [card])).toHaveLength(2);
+  });
 });
+

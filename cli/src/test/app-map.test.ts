@@ -222,6 +222,9 @@ const CASES: Array<[string, Record<string, string | null>, string]> = [
   ['an arc from a screen has the text of its control', node('landing', 'id: landing\nkind: screen\nsurface: web\ntitle: Landing\ndoor: { address: /, main: true }\narcs:\n  - { to: sign-up }\n'), 'missing: the text of the control'],
   ['a side effect leaves from an action', node('log-in', 'id: log-in\nkind: screen\nsurface: web\ntitle: Log in\ndoor: { address: /login, main: true }\narcs:\n  - { name: Log in, to: dashboard, kind: side-effect }\n'), 'a side effect leaves from an action'],
   ['the screenshot of a control exists', node('log-in', 'id: log-in\nkind: screen\nsurface: web\ntitle: Log in\ndoor: { address: /login, main: true }\narcs:\n  - { name: Log in, to: dashboard, picture: shots/log-in.png }\n'), '[arcs[0].picture]: "shots/log-in.png" does not exist'],
+  ['a picture for each view names phone or desktop (D-66)', node('log-in', 'id: log-in\nkind: screen\nsurface: web\ntitle: Log in\ndoor: { address: /login, main: true }\npicture: { tablet: shots/a.png }\n'), '[picture.tablet]: a picture has one of: phone, desktop'],
+  ['each picture of a view exists (D-66)', node('log-in', 'id: log-in\nkind: screen\nsurface: web\ntitle: Log in\ndoor: { address: /login, main: true }\npicture: { phone: shots/phone.png }\n'), '[picture.phone]: "shots/phone.png" does not exist'],
+  ['the view of a surface is phone or desktop (D-65)', { '.map/surfaces/web.yaml': 'id: web\ntitle: Web app\nwhat: The web app.\nreach: Open acme.com.\nview: watch\n' }, '[view]: expected one of: phone, desktop'],
   ['a control is on the scale', node('log-in', 'id: log-in\nkind: screen\nsurface: web\ntitle: Log in\ndoor: { address: /login, main: true }\narcs:\n  - { name: Log in, to: dashboard, control: huge }\n'), '[arcs[0].control]: expected one of: cta'],
   ['a clock door is on an action', node('log-in', 'id: log-in\nkind: screen\nsurface: web\ntitle: Log in\ndoor: { schedule: daily, main: true }\n'), 'a clock door opens an action'],
   ['a door has an address or a schedule, not both', node('digest-job', 'id: digest-job\nkind: action\ntitle: Daily digest\ndoor: { schedule: daily, address: /cron }\n'), 'not both'],
@@ -250,3 +253,21 @@ test('app map - a flow step names a node, not a feature (D-42)', async () => {
   const result = await validate(repo(variant({ '.map/flows/join.yaml': 'id: join\ntitle: Join\nwhat: x\nsteps:\n  - feature: signup\n' })));
   assert.ok(has(result.errors, 'a step names a node of the app map (D-42)'));
 });
+
+test('app map - a screen shows the picture of its view, from its surface or its own (D-65, D-66)', async () => {
+  const root = repo({
+    ...APP,
+    '.map/surfaces/web.yaml': 'id: web\ntitle: Web app\nwhat: The web app.\nreach: Open acme.com.\nview: phone\n',
+    '.map/nodes/landing.yaml': APP['.map/nodes/landing.yaml'].replace('modules: [pages]\n', 'modules: [pages]\npicture: { phone: shots/p.png, desktop: shots/d.png }\n'),
+    'shots/p.png': 'x',
+    'shots/d.png': 'x',
+  });
+  const { map } = await load(root);
+  const landing = buildGraph(map).nodes.find((n) => n.id === 'landing')!;
+  assert.equal(landing.view, 'phone');
+  assert.equal(landing.picture, 'shots/p.png');
+  assert.deepEqual(landing.pictures, { phone: 'shots/p.png', desktop: 'shots/d.png' });
+  const result = await validate(root);
+  assert.ok(!result.errors.some((e) => e.includes('picture')), result.errors.join('\n'));
+});
+
