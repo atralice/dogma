@@ -252,6 +252,7 @@ const s = stylex.create({
   noSelect: { userSelect: 'none', WebkitUserSelect: 'none' },
   layerBox: (w: number, h: number) => ({ position: 'relative', width: w, height: h }),
   farFaint: { opacity: 0.5 },
+  dotName: { transform: 'translateX(-50%)', paddingInline: 4, borderRadius: 4, backgroundColor: colors.canvas, color: colors.inkMuted, fontSize: 11, lineHeight: '14px', whiteSpace: 'nowrap', pointerEvents: 'none' },
   stubCount: { fontSize: 10, lineHeight: '18px', pointerEvents: 'auto', cursor: 'help' },
   // The name of a far line: what goes from one surface to the other, at a size to read far out.
   farName: (size: number) => ({
@@ -1400,9 +1401,23 @@ export function AppMap({
   }
 
   // An open tray is a place too: no name sits on it.
+  // The actions that the selected place starts say what they are, small, under their dot: a line does not end at a
+  // circle with no name.
+  const dotNames =
+    step >= 2 && mode === 'lantern' && !line
+      ? [...fromSelected]
+          .filter((id) => !openAct(id) && boxOf(d(id))?.shape === 'dot' && d(id) === id)
+          .map((id) => {
+            const b = boxOf(id)!;
+            const t = nodeTitle(id);
+            const text = t.length > 26 ? `${t.slice(0, 25).replace(/\s+\S*$/, '')}…` : t;
+            return { id, x: b.x, y: b.y + 11, text, w: text.length * 5.6 + 10 };
+          })
+      : [];
   const labels =
     step >= 2
       ? placeNames(named, [
+          ...dotNames.flatMap((n) => Array.from({ length: Math.ceil(n.w / 16) + 1 }, (_, k) => ({ box: { x: n.x - n.w / 2 + k * 16, y: n.y + 7, w: 0, h: 0, shape: 'dot' as const }, lit: true }))),
           ...shown.map((n) => ({ box: boxOf(n.id), lit: !light || light.nodes.has(n.id) })),
           ...[...trays.keys()].map((id) => ({ box: boxOf(`tray:${id}`), lit: true })),
           ...view.copies.filter((c) => copiesUsed.has(c.key)).map((c) => ({ box: boxOf(c.key), lit: !light || litCopies.has(c.key) })),
@@ -1805,6 +1820,11 @@ export function AppMap({
               />
             );
           })}
+          {dotNames.map((n) => (
+            <span key={`dotname:${n.id}`} data-dot-name={n.id} {...stylex.props(s.at(n.x, n.y), s.dotName)}>
+              {n.text}
+            </span>
+          ))}
           {closedChecks.map((c) => (
             <ActionDot
               key={`check:${c.id}`}
