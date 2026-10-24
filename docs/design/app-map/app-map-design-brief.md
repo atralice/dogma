@@ -161,7 +161,7 @@ Zoom shows what a thing is made of. It has four steps:
 
 | Step | What the map shows |
 | --- | --- |
-| Far | The surfaces and their main doors |
+| Far | The surfaces and their main doors; the other places show faint, so a surface shows what it holds |
 | Closer | The zones of one surface, and the screens that are in no zone |
 | Closer again | The screens of one zone, with their arcs |
 | Closest | The inside of one screen: its states. With the technical switch on, the modules under it |

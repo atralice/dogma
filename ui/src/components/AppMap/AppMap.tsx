@@ -1621,11 +1621,13 @@ export function AppMap({
   }
   flowNodes.push(layer('layer:top', 4, arcLayer(topLines)));
   for (const n of shown) {
-    if (!(step > 0 || view.mainDoors.includes(n.id))) continue;
+    // Far out, the main doors stand out and the other places show faint, so a surface shows what it holds.
+    const faint = step === 0 && !view.mainDoors.includes(n.id);
+    if (faint && n.kind === 'action') continue;
     const b = boxOf(n.id);
     if (!b) continue;
     const top = inGroup(n.id);
-    const lit = ((!light || light.nodes.has(n.id)) && roleHas(n.id)) || top || (selection.kind === 'node' && d(selection.id) === n.id);
+    const lit = !faint && (((!light || light.nodes.has(n.id)) && roleHas(n.id)) || top || (selection.kind === 'node' && d(selection.id) === n.id));
     const selected = selection.kind === 'node' && d(selection.id) === n.id;
     const label = `${KIND_WORD[n.kind]} ${n.title}${n.error ? ', error' : ''}${n.states.length ? `, ${n.states.length + 1} states` : ''}`;
     const door = doorOf(n.id);
