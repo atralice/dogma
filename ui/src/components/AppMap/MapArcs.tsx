@@ -189,7 +189,9 @@ const l = stylex.create({
   // At most as wide as the room for the name, cut to its middle: a wide button keeps the size of its text, not its sides.
   // Never wider than its own size: a small icon button stays small.
   shotWidth: (w: number) => ({ maxWidth: Math.min(w, 120), objectFit: 'cover', objectPosition: 'center' }),
-  note: { flexShrink: 0, paddingInline: 4, fontSize: 10.5, fontWeight: 400, color: colors.inkMuted, whiteSpace: 'nowrap' },
+  // The note gives way first: what the screen shows always reads.
+  note: { flexShrink: 1, minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', paddingInline: 4, fontSize: 10.5, fontWeight: 400, color: colors.inkMuted, whiteSpace: 'nowrap' },
+  keep: { flexShrink: 0 },
   line: { display: 'inline-flex', alignItems: 'center', gap: 6, minWidth: 0, maxWidth: '100%' },
   // A long form wraps in the pill: the root does not wrap, so this line must. It has its own ink and ground: under a
   // filled button or a screenshot, the color of the control would not read on the map.
@@ -262,7 +264,7 @@ export function ArcLabel({ name, note, control, x, y, inputs = [], picture, pict
         {shot ? (
           <img src={shot} alt="" loading="lazy" decoding="async" draggable={false} onError={() => setBroken(shot)} {...stylex.props(l.shot, pictureWidth !== undefined && l.shotWidth(pictureWidth), selected && l.shotSelected)} />
         ) : (
-          <span {...stylex.props(l.text)}>{name}</span>
+          <span {...stylex.props(l.text, !!note && l.keep)}>{name}</span>
         )}
         {note && <span {...stylex.props(l.note)}>{note}</span>}
       </span>

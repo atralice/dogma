@@ -33,9 +33,11 @@ const page_ = process.argv[2] || 'http://localhost:5180/r/atralice/gb/map/';
       if (x < f.right - 2 && x + w > f.x + 2 && y < f.bottom - 2 && y + h > f.y + 2) fails.push(`opening ${label} covers ${k}`);
     }
   };
+  // On the map you can see: not under the panel of the selected place, on the right.
   const onScreen = async (card) => {
     const box = await card.boundingBox();
-    return !!box && box.x > 0 && box.y > 140 && box.x + box.width < 1440 && box.y + box.height < 900;
+    const panel = await p.evaluate(() => document.querySelector('aside')?.getBoundingClientRect().width ?? 0);
+    return !!box && box.x > 0 && box.y > 140 && box.x + box.width < 1440 - panel && box.y + box.height < 900;
   };
   for (const start of ['login', 'athlete-profile', 'trainer-athlete', 'admin-home']) {
   await p.goto(`${page_}?node=${start}`, { waitUntil: 'networkidle' });
@@ -66,7 +68,8 @@ const page_ = process.argv[2] || 'http://localhost:5180/r/atralice/gb/map/';
     await opening(name, p1, p2, key);
     // Close it with its close button.
     const close = p.getByRole('button', { name: new RegExp(`^Close ${name.replace(/^Screen /, '').replace(/, .*$/, '')}`) }).first();
-    if (await close.count()) await close.click(); else await card.dblclick();
+    // A group can open past the edge of what you see: then a double-click on the card closes it.
+    if (await close.count()) await close.click({ timeout: 1500 }).catch(() => card.dblclick()); else await card.dblclick();
     await p.waitForTimeout(500);
     opened++;
   }

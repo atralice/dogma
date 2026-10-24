@@ -19,6 +19,7 @@ import { ArcLabel, MapArcs, arcPath, arcWidth, pointAlong, type MapArc } from '.
 import { LayersControl, MapButton, MapControlBar, MapMenu, ViewSelector, ZoomSteps } from './MapControls.js';
 import { ActionDot, FrameClose, MapFrame, MapPointer } from './MapPieces.js';
 import { MapTry } from './MapTry.js';
+import { MapPlacePanel } from './MapPlacePanel.js';
 import { useTween } from './useTween.js';
 import {
   CARD_W,
@@ -460,6 +461,11 @@ export function AppMap({
   const [search, setSearch] = useState<string | null>(null);
   /** Try the app: the place it starts at, while it is open. */
   const [tryAt, setTryAt] = useState<string | null>(null);
+  /** The panel of the selected place: open unless the person hid it. The ways that a row of it lights. */
+  const [panelOpen, setPanelOpen] = useState(true);
+  const [hoverArcs, setHoverArcs] = useState<string[] | null>(null);
+  const lastPanel = useRef<string | null>(null);
+  const panelW = useRef(0);
   // The camera. React Flow moves the map itself, so a pan or a zoom does not draw the map again: the map draws again
   // only for a new zoom step, or, far out, for names that grow or shrink with the scale. `t` is what the map was drawn
   // for; `cam` is where the camera is now.
@@ -926,17 +932,19 @@ export function AppMap({
     // The place that the map opens at is in the middle of the screen; later, a selection is moved as little as it takes.
     const centre = (middle = false) =>
       setT((old) => {
-        if (middle) return { ...old, x: size.w / 2 - c.x * old.scale, y: CONTROLS_H + (size.h - CONTROLS_H) / 2 - c.y * old.scale };
+        // The panel of the selected place covers the right side: the middle is the middle of what is left.
+        const w = size.w - panelW.current;
+        if (middle) return { ...old, x: w / 2 - c.x * old.scale, y: CONTROLS_H + (size.h - CONTROLS_H) / 2 - c.y * old.scale };
         const b = sel ?? { x: c.x, y: c.y, w: 0, h: 0 };
         const [x0, y0] = [old.x + b.x * old.scale, old.y + b.y * old.scale];
         // The card of the ways under the pointer is part of what must show.
         const fork = selection.kind === 'node' && selection.id === walkAt ? 60 + 40 * Math.max(1, ways.length) : 0;
         const [x1, y1] = [old.x + (b.x + b.w) * old.scale, old.y + (b.y + b.h + (sel ? LABEL_H : 0)) * old.scale + fork];
         // Clear of the controls on top and of the trail or the walk at the bottom.
-        const [left, top, right, bottom] = [24, CONTROLS_H + 24, size.w - 24, size.h - 64];
+        const [left, top, right, bottom] = [24, CONTROLS_H + 24, w - 24, size.h - 64];
         if (x0 >= left && x1 <= right && y0 >= top && y1 <= bottom) return old;
         // Partly on the screen: moved as little as it takes. Off the screen: centred.
-        if (x1 < 0 || x0 > size.w || y1 < CONTROLS_H || y0 > size.h) return { ...old, x: size.w / 2 - c.x * old.scale, y: size.h / 2 - c.y * old.scale };
+        if (x1 < 0 || x0 > w || y1 < CONTROLS_H || y0 > size.h) return { ...old, x: w / 2 - c.x * old.scale, y: size.h / 2 - c.y * old.scale };
         const dx = x0 < left ? left - x0 : x1 > right ? Math.max(right - x1, left - x0) : 0;
         const dy = y0 < top ? top - y0 : y1 > bottom ? Math.max(bottom - y1, top - y0) : 0;
         return { ...old, x: old.x + dx, y: old.y + dy };
@@ -1025,6 +1033,12 @@ export function AppMap({
   };
 
   /** Where trying the app starts: the selected place, or the screen that starts a selected action or arc. */
+  // The panel shows the selected place at the screens zoom, in the lantern; not over Try it or a flow. With an action
+  // selected, it keeps the place before it, so it does not come and go.
+  const panelId = selection.kind === 'node' && byId.get(selection.id) && byId.get(selection.id)!.kind !== 'action' ? selection.id : lastPanel.current;
+  lastPanel.current = panelId;
+  const showPanel = panelOpen && !tryAt && !line && mode === 'lantern' && step >= 2 && !!panelId;
+  panelW.current = showPanel ? 340 : 0; // PANEL_W of MapPlacePanel
   const tryStart = () => {
     const id = selection.kind === 'node' ? selection.id : (view.arcs.find((a) => a.id === selection.id)?.from ?? start);
     if (byId.get(id)?.kind !== 'action') return id;
@@ -1252,17 +1266,18 @@ export function AppMap({
     const own =
       (selectedNode !== null && (d(a.from!) === selectedNode || (byId.get(a.from!)?.kind === 'action' && fromSelected.has(a.from!)))) || (selection.kind === 'arc' && selection.id === a.id);
     // Other lit ways (into the selection, or near it) show a step back: the selection's own ways lead.
-    const near = !own && lit && !!light && mode === 'lantern' && !walked.has(a.id);
+    const hovered = !!hoverArcs?.includes(a.id);
+    const near = !own && !hovered && lit && !!light && mode === 'lantern' && !walked.has(a.id);
     const target = byId.get(d(a.to));
     lines.push({
       id: a.id,
       points,
       vertical: isVertical(points),
       // The selection's own ways are lit by colour, not by weight: thin lines keep the map calm.
-      width: a.menu ? 1.2 : near ? Math.min(1.5, arcWidth(a.weight)) : own && mode === 'lantern' ? Math.min(2.2, arcWidth(a.weight)) : arcWidth(a.weight),
-      tone: locked(a) || a.menu ? 'faint' : a.error ? 'crit' : (own && mode === 'lantern') || walked.has(a.id) ? 'accent' : near ? 'muted' : 'ink',
+      width: hovered ? 3.5 : a.menu ? 1.2 : near ? Math.min(1.5, arcWidth(a.weight)) : own && mode === 'lantern' ? Math.min(2.2, arcWidth(a.weight)) : arcWidth(a.weight),
+      tone: hovered ? 'accent' : locked(a) || a.menu ? 'faint' : a.error ? 'crit' : (own && mode === 'lantern') || walked.has(a.id) ? 'accent' : near ? 'muted' : 'ink',
       dash: locked(a) || a.error ? 'dashed' : a.kind === 'side-effect' ? 'dotted' : 'solid',
-      lit,
+      lit: lit || hovered,
       arrow: target?.kind !== 'action' || openAct(target.id),
       label: a.name ? `${a.name}: to ${target?.title ?? a.to}` : `to ${target?.title ?? a.to}`,
     });
@@ -2029,7 +2044,8 @@ export function AppMap({
               key={arc.id}
               // What the screen shows, and small beside it, the note that tells two like controls apart.
               name={controlName(arc.name!).text}
-              note={controlName(arc.name!).note}
+              // A short note shows on the map; a long one is on hover, with the whole name.
+              note={(controlName(arc.name!).note?.length ?? 99) <= 18 ? controlName(arc.name!).note : undefined}
               control={arc.control}
               x={at.x}
               y={at.y}
@@ -2096,6 +2112,7 @@ export function AppMap({
             Search
           </MapButton>
           <MapButton onClick={() => setTryAt(tryStart())}>▶ Try it</MapButton>
+          {!panelOpen && <MapButton onClick={() => setPanelOpen(true)}>☰ What you can do</MapButton>}
         </MapControlBar>
       </div>
       <div ref={viewport} onClickCapture={onClickCapture} {...stylex.props(s.viewport, s.noSelect)}>
@@ -2189,6 +2206,25 @@ export function AppMap({
       </p>
 
       <Details view={view} hrefs={hrefs} target={details} onClose={() => setDetails(null)} role={role} />
+      {showPanel && panelId && (
+        <MapPlacePanel
+          view={view}
+          id={panelId}
+          role={role}
+          picture={hrefs?.picture}
+          onHover={setHoverArcs}
+          onGo={(id) => {
+            setHoverArcs(null);
+            goTo.current = true;
+            choose(id);
+          }}
+          onTry={() => setTryAt(panelId)}
+          onClose={() => {
+            setHoverArcs(null);
+            setPanelOpen(false);
+          }}
+        />
+      )}
       {tryAt && (
         <MapTry
           key={tryAt}
