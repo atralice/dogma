@@ -60,17 +60,22 @@ const s = stylex.create({
     width: '100%',
     paddingBlock: 8,
     paddingInline: 6,
-    borderWidth: 0,
+    boxSizing: 'border-box',
     borderBottomWidth: 1,
     borderBottomStyle: 'solid',
     borderBottomColor: colors.line,
     backgroundColor: { default: 'transparent', ':hover': colors.accentWash },
-    color: 'inherit',
-    font: 'inherit',
-    textAlign: 'left',
-    cursor: 'pointer',
+    fontSize: 13,
   },
   rowLocked: { opacity: 0.5 },
+  headButton: { display: 'flex', alignItems: 'baseline', gap: 6, flexWrap: 'wrap', padding: 0, borderWidth: 0, backgroundColor: 'transparent', color: 'inherit', font: 'inherit', fontSize: 13, textAlign: 'left', cursor: 'pointer', ':disabled': { cursor: 'default' } },
+  lines: { display: 'flex', flexDirection: 'column', gap: 2, paddingLeft: 8 },
+  // A place a way ends on: a link of its own.
+  group: { display: 'block', fontSize: 12.5, color: colors.inkMuted, lineHeight: '19px' },
+  or: { color: colors.inkFaint },
+  dest: { display: 'inline', padding: 0, borderWidth: 0, backgroundColor: 'transparent', color: colors.inkMuted, font: 'inherit', fontSize: 12.5, textAlign: 'left', cursor: 'pointer', textDecorationLine: { default: 'none', ':hover': 'underline' } },
+  // Whose a line is, when a way forks by role: 'Trainers', 'If not signed in'.
+  who: { display: 'inline-block', minWidth: 104, color: colors.ink, fontWeight: 500 },
   line1: { display: 'flex', alignItems: 'baseline', gap: 6, flexWrap: 'wrap', fontSize: 13 },
   control: { fontWeight: 600 },
   note: { fontSize: 11.5, color: colors.inkMuted },
@@ -109,8 +114,6 @@ export function MapPlacePanel({ view, id, role, picture, onHover, onGo, onTry, o
   const screen = byId.get(n.screen ?? id) ?? n;
   const { ways, menu } = screenWays(view, id, role);
   const path = n.pictures?.[n.view ?? 'desktop'] ?? n.picture ?? screen.picture;
-  // Where a way takes the person: the place, or where the action sends them when it works.
-  const lands = (w: ScreenWay) => w.to ?? w.outcomes.find((o) => !o.error)?.to;
   /** The roles of a place: those of its screen, for a state. */
   const rolesOf = (x: string) => (byId.get(byId.get(x)?.screen ?? x) ?? byId.get(x))?.roles ?? [];
   const here = rolesOf(id);
@@ -128,64 +131,71 @@ export function MapPlacePanel({ view, id, role, picture, onHover, onGo, onTry, o
     if (!via) return [];
     return [...new Map(view.arcs.filter((a) => a.from === via && a.to !== to && a.kind === 'move' && !a.error && byId.has(a.to)).map((a) => [a.to, a])).values()];
   };
-  /** Why the check sends a person there: its arc's name, else the roles of the place, else no session. */
-  const why = (a: { name?: string; to: string }) => a.name ?? (roleNames(a.to) ? `for ${roleNames(a.to)}` : 'if not signed in');
-  /** Where a way lands, said in full: the place first, with its roles; then where the door's check can send instead. */
-  const landing = (to: string) => {
-    // Only the branches that can happen to the person here: all of them from a place anyone reaches (sign-in, an
-    // action); from a role's place, those for its roles. A signed-in person is never sent to sign in.
+  /**
+   * Where a way can end, one line each: the place itself with its roles, then the other places that the door's check
+   * sends a person to, with why. Only the branches that can happen from here: all of them from a place anyone reaches
+   * (sign-in, an action); from a role's place, those for its roles. A signed-in person is never sent to sign in.
+   */
+  const endings = (to: string, cond?: string): Array<{ to: string; who: string }> => {
     const outs = checkOuts(to).filter((a) => (here.length ? rolesOf(a.to).some((r) => here.includes(r)) : true));
-    return (
-      <>
-        <span {...stylex.props(s.to)}>→ {said(to)}</span>
-        {outs.length > 0 && roleNames(to) ? <span {...stylex.props(s.other)}>{roleNames(to)}</span> : roleTag(to)}
-        {outs.length > 0 && (
-          <span {...stylex.props(s.small)}>
-            Or, by a check of the session: {outs.map((a) => `→ ${short(a.to)} (${why(a)})`).join(', ')}.
+    if (!outs.length) return [{ to, who: cond ?? '' }];
+    return [{ to, who: roleNames(to) || (cond ?? '') }, ...outs.map((a) => ({ to: a.to, who: a.name ?? (roleNames(a.to) || 'If not signed in') }))];
+  };
+  /** The lines of the places a way ends on: a link each, and whose it is when the way forks. */
+  // One line for each role (or reason): its places, each a link, with "or" between them.
+  const lines = (list: Array<{ to: string; who: string }>, fork: boolean, arcs: string[]) => {
+    const groups = new Map<string, string[]>();
+    for (const e of list) groups.set(fork ? e.who : '', [...(groups.get(fork ? e.who : '') ?? []), e.to]);
+    return [...groups].map(([who, tos]) => (
+      <span key={who || tos[0]} {...stylex.props(s.group)}>
+        {who ? <span {...stylex.props(s.who)}>{who}</span> : null}
+        <span>→ </span>
+        {tos.map((to, k) => (
+          <span key={to}>
+            {k > 0 && <span {...stylex.props(s.or)}> or </span>}
+            <button type="button" onMouseEnter={() => onHover(arcs)} onClick={() => onGo(to)} {...stylex.props(s.dest, shared.focusRing)}>
+              {said(to)}
+            </button>
+            {!fork && roleTag(to)}
           </span>
-        )}
-      </>
-    );
+        ))}
+      </span>
+    ));
   };
   const roleTag = (to: string) => other(to) && <span {...stylex.props(s.other)}>for {other(to)}</span>;
   const row = (w: ScreenWay) => {
     const { text: label, note } = controlName(w.name);
     const goes = w.outcomes.filter((o) => !o.error);
-    // An action with more than one way on (each role to its own place): all of them, and a click shows the action.
-    const to = goes.length > 1 ? undefined : lands(w);
     const fails = w.outcomes.filter((o) => o.error);
+    const arcs = [w.arc.id, ...w.outcomes.map((o) => o.arc.id)];
+    // Every place this way can end on: the place itself, or each result of its action, each through its door's check.
+    const ends = w.action
+      ? goes.flatMap((o) => endings(o.to, o.arc.name ?? (goes.length > 1 ? roleNames(o.to) : undefined)))
+      : w.to
+        ? endings(w.to)
+        : [];
+    const list = [...new Map(ends.map((e) => [e.to, e])).values()];
+    const fork = list.length > 1;
     return (
-      <li key={w.arc.id}>
+      <li key={w.arc.id} onMouseEnter={() => onHover(arcs)} onMouseLeave={() => onHover(null)} {...stylex.props(s.row, w.locked && s.rowLocked)}>
         <button
           type="button"
           disabled={w.locked}
-          onMouseEnter={() => onHover([w.arc.id, ...w.outcomes.map((o) => o.arc.id)])}
-          onMouseLeave={() => onHover(null)}
-          onFocus={() => onHover([w.arc.id, ...w.outcomes.map((o) => o.arc.id)])}
+          onFocus={() => onHover(arcs)}
           onBlur={() => onHover(null)}
           // A way that runs an action opens the action, where every way it ends is; a plain way goes to its place.
-          onClick={() => (w.action ? onGo(w.action.id) : to && onGo(to))}
-          {...stylex.props(s.row, w.locked && s.rowLocked, shared.focusRingInset)}
+          onClick={() => (w.action ? onGo(w.action.id) : w.to && onGo(w.to))}
+          {...stylex.props(s.headButton, shared.focusRingInset)}
         >
-          <span {...stylex.props(s.line1)}>
-            <span {...stylex.props(s.control)}>{label}</span>
-            {note && <span {...stylex.props(s.note)}>{note}</span>}
-            {goes.length > 1 ? (
-              goes.map((o) => (
-                <span key={o.arc.id} {...stylex.props(s.to)}>
-                  → {said(o.to)}
-                  {/* Each result of a fork says whose it is: log in sends each role home. */}
-                  {roleNames(o.to) && new Set(goes.map((g) => roleNames(g.to))).size > 1 ? ` (${roleNames(o.to)})` : ''}
-                </span>
-              ))
-            ) : (
-              to ? landing(to) : <span {...stylex.props(s.to)}>→ stays here</span>
-            )}
-          </span>
-          {w.action && <span {...stylex.props(s.small)}>The app runs “{w.action.title}”.</span>}
-          {fails.length > 0 && <span {...stylex.props(s.small, s.fail)}>When it fails: {[...new Set(fails.map((o) => title(o.to)))].join(', ')}</span>}
-          {w.locked && <span {...stylex.props(s.small)}>🔒︎ not for this role</span>}
+          <span {...stylex.props(s.control)}>{label}</span>
+          {note && <span {...stylex.props(s.note)}>{note}</span>}
+          {!fork && <span {...stylex.props(s.to)}>→ {list[0] ? said(list[0].to) : 'stays here'}</span>}
+          {!fork && list[0] && roleTag(list[0].to)}
         </button>
+        {fork && <span {...stylex.props(s.lines)}>{lines(list, true, arcs)}</span>}
+        {w.action && <span {...stylex.props(s.small)}>The app runs “{w.action.title}”.</span>}
+        {fails.length > 0 && <span {...stylex.props(s.small, s.fail)}>When it fails: {[...new Set(fails.map((o) => title(o.to)))].join(', ')}</span>}
+        {w.locked && <span {...stylex.props(s.small)}>🔒︎ not for this role</span>}
       </li>
     );
   };
@@ -213,8 +223,8 @@ export function MapPlacePanel({ view, id, role, picture, onHover, onGo, onTry, o
         <h3 {...stylex.props(s.heading)}>Started from</h3>
         <ul {...stylex.props(s.list)}>
           {starts.map((a) => (
-            <li key={a.id}>
-              <button type="button" onMouseEnter={() => onHover([a.id])} onMouseLeave={() => onHover(null)} onClick={() => onGo(a.from!)} {...stylex.props(s.row, shared.focusRingInset)}>
+            <li key={a.id} {...stylex.props(s.row)}>
+              <button type="button" onMouseEnter={() => onHover([a.id])} onMouseLeave={() => onHover(null)} onClick={() => onGo(a.from!)} {...stylex.props(s.headButton, shared.focusRingInset)}>
                 <span {...stylex.props(s.line1)}>
                   <span {...stylex.props(s.control)}>{controlName(a.name ?? title(a.from!)).text}</span>
                   <span {...stylex.props(s.to)}>on {short(a.from!)}</span>
@@ -225,18 +235,26 @@ export function MapPlacePanel({ view, id, role, picture, onHover, onGo, onTry, o
         </ul>
         <h3 {...stylex.props(s.heading)}>Then</h3>
         <ul {...stylex.props(s.list)}>
-          {ends.map((a) => (
-            <li key={a.id}>
-              <button type="button" onMouseEnter={() => onHover([a.id])} onMouseLeave={() => onHover(null)} onClick={() => onGo(a.to)} {...stylex.props(s.row, shared.focusRingInset)}>
-                <span {...stylex.props(s.line1)}>
-                  <span {...stylex.props(a.error ? s.fail : s.control)}>{a.error ? '✕ When it fails' : '✓ When it works'}</span>
-                  {a.error ? <span {...stylex.props(s.to)}>→ {short(a.to)}</span> : landing(a.to)}
-                  {fork && !a.error && rolesOf(a.to).length > 0 && <span {...stylex.props(s.other)}>for {rolesOf(a.to).map((x) => view.roles.find((v) => v.id === x)?.title ?? x).join(', ')}</span>}
-                </span>
-              </button>
-            </li>
-          ))}
-          {!ends.some((a) => !a.error) && <li {...stylex.props(s.small)}>✓ When it works, the person stays where they are.</li>}
+          {(() => {
+            const goes = ends.filter((a) => !a.error);
+            const list = [...new Map(goes.flatMap((a) => endings(a.to, a.name ?? (fork ? roleNames(a.to) : undefined))).map((e) => [e.to, e])).values()];
+            return list.length ? (
+              <li {...stylex.props(s.row)}>
+                <span {...stylex.props(s.control)}>✓ When it works</span>
+                <span {...stylex.props(s.lines)}>{lines(list, list.length > 1, goes.map((a) => a.id))}</span>
+              </li>
+            ) : (
+              <li {...stylex.props(s.row, s.small)}>✓ When it works, the person stays where they are.</li>
+            );
+          })()}
+          {ends
+            .filter((a) => a.error)
+            .map((a) => (
+              <li key={a.id} {...stylex.props(s.row)}>
+                <span {...stylex.props(s.fail)}>✕ When it fails{a.name ? ` (${a.name})` : ''}</span>
+                <span {...stylex.props(s.lines)}>{lines([{ to: a.to, who: '' }], false, [a.id])}</span>
+              </li>
+            ))}
         </ul>
         {changes.length > 0 && <span {...stylex.props(s.small)}>It also changes {changes.map(short).join(', ')}.</span>}
       </aside>
