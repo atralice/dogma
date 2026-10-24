@@ -20,7 +20,8 @@ const s = stylex.create({
     color: colors.ink,
     fontFamily: fonts.sans,
   },
-  bar: { display: 'flex', alignItems: 'center', gap: space.s2, flexWrap: 'wrap', paddingBlock: space.s3, paddingInline: space.s4, borderBottomWidth: 1, borderBottomStyle: 'solid', borderBottomColor: colors.line },
+  bar: { display: 'flex', flexDirection: 'column', gap: space.s2, paddingBlock: space.s3, paddingInline: space.s4, borderBottomWidth: 1, borderBottomStyle: 'solid', borderBottomColor: colors.line },
+  barRow: { display: 'flex', alignItems: 'center', gap: space.s2, flexWrap: 'wrap' },
   crumbs: { display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', minWidth: 0, flex: 1 },
   crumb: { color: colors.inkMuted, cursor: 'pointer', backgroundColor: 'transparent', borderWidth: 0, padding: 0, font: 'inherit', fontSize: 13 },
   crumbNow: { color: colors.ink, fontWeight: 600, cursor: 'default' },
@@ -212,45 +213,50 @@ export function MapTry({ view, start, flow: firstFlow, role: mapRole, onRole, pi
   return (
     <section aria-label={`Try ${screen.title}`} {...sx([s.root, xstyle], className, style)}>
       <div {...stylex.props(s.bar)}>
-        <button type="button" disabled={trail.length < 2} onClick={() => setTrail((t) => t.slice(0, -1))} {...stylex.props(s.button, shared.focusRing)}>
-          ← Back
-        </button>
-        <nav aria-label="Where you went" {...stylex.props(s.crumbs)}>
-          {trail.map(({ id }, i) => (
-            <span key={`${id}${i}`} style={{ display: 'contents' }}>
-              {i > 0 && <span aria-hidden {...stylex.props(s.muted)}>›</span>}
-              <button type="button" aria-current={i === trail.length - 1 || undefined} onClick={() => setTrail((t) => t.slice(0, i + 1))} {...stylex.props(s.crumb, i === trail.length - 1 && s.crumbNow, shared.focusRing)}>
-                {title(id)}
-              </button>
+        {/* Where you are on the first row; how you try it (a flow, a role) on the second, so a narrow window keeps both. */}
+        <div {...stylex.props(s.barRow)}>
+          <button type="button" disabled={trail.length < 2} onClick={() => setTrail((t) => t.slice(0, -1))} {...stylex.props(s.button, shared.focusRing)}>
+            ← Back
+          </button>
+          <nav aria-label="Where you went" {...stylex.props(s.crumbs)}>
+            {trail.map(({ id }, i) => (
+              <span key={`${id}${i}`} style={{ display: 'contents' }}>
+                {i > 0 && <span aria-hidden {...stylex.props(s.muted)}>›</span>}
+                <button type="button" aria-current={i === trail.length - 1 || undefined} onClick={() => setTrail((t) => t.slice(0, i + 1))} {...stylex.props(s.crumb, i === trail.length - 1 && s.crumbNow, shared.focusRing)}>
+                  {title(id)}
+                </button>
+              </span>
+            ))}
+          </nav>
+          <button type="button" onClick={() => onShow(at)} {...stylex.props(s.button, shared.focusRing)}>
+            Show on the map
+          </button>
+          <button type="button" aria-label="Close" onClick={onClose} {...stylex.props(s.button, shared.focusRing)}>
+            ✕
+          </button>
+        </div>
+        <div {...stylex.props(s.barRow)}>
+          {view.flows.length > 0 && (
+            <select aria-label="Follow a flow" value={flowId} onChange={(e) => follow(e.target.value)} {...stylex.props(s.button, s.picker, shared.focusRing)}>
+              <option value="">Follow a flow…</option>
+              {view.flows.map((f) => (
+                <option key={f.id} value={f.id}>
+                  {f.title}
+                </option>
+              ))}
+            </select>
+          )}
+          {view.roles.length > 0 && (
+            <span role="radiogroup" aria-label="As" {...stylex.props(s.chips)}>
+              <span {...stylex.props(s.muted)} style={{ fontSize: 13, alignSelf: 'center' }}>As</span>
+              {[{ id: '', title: 'Anyone' }, ...view.roles].map((r) => (
+                <button key={r.id} type="button" role="radio" aria-checked={role === r.id} onClick={() => pickRole(r.id)} {...stylex.props(s.button, role === r.id && s.on, shared.focusRing)}>
+                  {r.title}
+                </button>
+              ))}
             </span>
-          ))}
-        </nav>
-        {view.flows.length > 0 && (
-          <select aria-label="Follow a flow" value={flowId} onChange={(e) => follow(e.target.value)} {...stylex.props(s.button, s.picker, shared.focusRing)}>
-            <option value="">Follow a flow…</option>
-            {view.flows.map((f) => (
-              <option key={f.id} value={f.id}>
-                {f.title}
-              </option>
-            ))}
-          </select>
-        )}
-        {view.roles.length > 0 && (
-          <span role="radiogroup" aria-label="As" {...stylex.props(s.chips)}>
-            <span {...stylex.props(s.muted)} style={{ fontSize: 13, alignSelf: 'center' }}>As</span>
-            {[{ id: '', title: 'Anyone' }, ...view.roles].map((r) => (
-              <button key={r.id} type="button" role="radio" aria-checked={role === r.id} onClick={() => pickRole(r.id)} {...stylex.props(s.button, role === r.id && s.on, shared.focusRing)}>
-                {r.title}
-              </button>
-            ))}
-          </span>
-        )}
-        <button type="button" onClick={() => onShow(at)} {...stylex.props(s.button, shared.focusRing)}>
-          Show on the map
-        </button>
-        <button type="button" aria-label="Close" onClick={onClose} {...stylex.props(s.button, shared.focusRing)}>
-          ✕
-        </button>
+          )}
+        </div>
       </div>
       <div {...stylex.props(s.body)}>
         <div {...stylex.props(s.stage)}>

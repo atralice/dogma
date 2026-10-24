@@ -400,8 +400,10 @@ const TRAY_GAP = 56;
 const trayPillW = (a: AppMapGraphArc) => 24 + (a.name?.length ?? 8) * 6.8 + (a.lock.length ? 18 : 0);
 
 /** A small picture of how the map draws a layer. */
-const Sample = ({ look }: { look: 'solid' | 'dashed' | 'dotted' | 'thin' | 'locked' | 'dot' | 'copy' }) =>
-  look === 'dot' ? (
+const Sample = ({ look }: { look: 'solid' | 'dashed' | 'dotted' | 'thin' | 'locked' | 'dot' | 'copy' | 'try' }) =>
+  look === 'try' ? (
+    <span {...stylex.props(s.sampleCopy)}>▶</span>
+  ) : look === 'dot' ? (
     <span {...stylex.props(s.sampleDot)} />
   ) : look === 'copy' ? (
     <span {...stylex.props(s.sampleCopy)}>⧉</span>
@@ -1997,6 +1999,7 @@ export function AppMap({
               { sample: <Sample look="dot" />, label: 'An action: the app runs it, then sends you on' },
               { sample: <Sample look="locked" />, label: 'Locked for the role you picked' },
               { sample: <Sample look="copy" />, label: 'A copy of a place shown elsewhere' },
+              { sample: <Sample look="try" />, label: 'Double-click a screen, or ▶ Try it: use it as a person would' },
             ]}
           />
           {!line && <ZoomSteps step={step} steps={STEPS} onChange={(n) => zoomTo(n)} />}
