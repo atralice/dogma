@@ -7,7 +7,7 @@
     "build": "next build",
     "start": "next start",
     "lint": "tsc --noEmit",
-    "test": "node --conditions=import --require ./scripts/test-setup.cjs --import tsx --test 'src/lib/__tests__/*.test.ts'",
+    "test": "node --conditions=import --require ./scripts/test-setup.cjs --import tsx --test --test-isolation=none 'src/lib/__tests__/*.test.ts'",
     "test:e2e": "npm run preview:map && node --import tsx --test 'e2e/*.test.ts'",
     "screenshots": "npm run preview:map && node --import tsx scripts/screenshots/capture.ts",
     "preview:map": "node --conditions=import --require ./scripts/test-setup.cjs --import tsx scripts/preview/map-preview.ts",
