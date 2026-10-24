@@ -121,13 +121,33 @@ export function MapPlacePanel({ view, id, role, picture, onHover, onGo, onTry, o
   };
   /** Where a place is, said for this place: a state of the same screen shows on it. */
   const said = (to: string) => (to === id ? 'stays here' : byId.get(to)?.screen && byId.get(to)?.screen === (n.screen ?? id) ? `shows “${short(to)}”` : short(to));
+  const roleNames = (x: string) => rolesOf(x).map((r) => view.roles.find((v) => v.id === r)?.title ?? r).join(', ');
+  /** A door whose check sends each role to its own place: those places, by role. None when it does not fork. */
+  const forks = (to: string) => {
+    const via = view.arcs.find((a) => a.kind === 'door' && a.to === to && a.via)?.via;
+    const outs = via ? [...new Map(view.arcs.filter((a) => a.from === via && a.kind === 'move' && !a.error && byId.has(a.to)).map((a) => [a.to, a])).values()] : [];
+    return new Set(outs.map((a) => rolesOf(a.to).join(','))).size > 1 ? outs.map((a) => a.to) : null;
+  };
+  /** Where a way lands, said in full: one place, or the place of each role when the door forks. */
+  const landing = (to: string) =>
+    forks(to)?.map((x) => (
+      <span key={x} {...stylex.props(s.to)}>
+        → {short(x)}
+        {roleNames(x) ? ` (${roleNames(x)})` : ' (no session)'}
+      </span>
+    )) ?? (
+      <>
+        <span {...stylex.props(s.to)}>→ {said(to)}</span>
+        {roleTag(to)}
+      </>
+    );
   /** A door with a check (the app looks at the session first): where the check sends each role. */
   const through = (to: string) => {
+    if (forks(to)) return null;
     const via = view.arcs.find((a) => a.kind === 'door' && a.to === to && a.via)?.via;
     if (!via) return null;
     const outs = view.arcs.filter((a) => a.from === via && a.kind === 'move' && !a.error && byId.has(a.to));
     if (!outs.length) return null;
-    const roleNames = (x: string) => rolesOf(x).map((r) => view.roles.find((v) => v.id === r)?.title ?? r).join(', ');
     return (
       <span {...stylex.props(s.small)}>
         Opens through “{title(via)}”: {[...new Map(outs.map((a) => [a.to, a])).values()].map((a) => `→ ${short(a.to)}${roleNames(a.to) ? ` for ${roleNames(a.to)}` : ''}`).join(', ')}.
@@ -150,7 +170,8 @@ export function MapPlacePanel({ view, id, role, picture, onHover, onGo, onTry, o
           onMouseLeave={() => onHover(null)}
           onFocus={() => onHover([w.arc.id, ...w.outcomes.map((o) => o.arc.id)])}
           onBlur={() => onHover(null)}
-          onClick={() => (to ? onGo(to) : w.action && onGo(w.action.id))}
+          // A way that runs an action opens the action, where every way it ends is; a plain way goes to its place.
+          onClick={() => (w.action ? onGo(w.action.id) : to && onGo(to))}
           {...stylex.props(s.row, w.locked && s.rowLocked, shared.focusRingInset)}
         >
           <span {...stylex.props(s.line1)}>
@@ -163,10 +184,7 @@ export function MapPlacePanel({ view, id, role, picture, onHover, onGo, onTry, o
                 </span>
               ))
             ) : (
-              <>
-                <span {...stylex.props(s.to)}>→ {to ? said(to) : 'stays here'}</span>
-                {to && roleTag(to)}
-              </>
+              to ? landing(to) : <span {...stylex.props(s.to)}>→ stays here</span>
             )}
           </span>
           {w.action && <span {...stylex.props(s.small)}>The app runs “{w.action.title}”.</span>}
@@ -218,7 +236,7 @@ export function MapPlacePanel({ view, id, role, picture, onHover, onGo, onTry, o
               <button type="button" onMouseEnter={() => onHover([a.id])} onMouseLeave={() => onHover(null)} onClick={() => onGo(a.to)} {...stylex.props(s.row, shared.focusRingInset)}>
                 <span {...stylex.props(s.line1)}>
                   <span {...stylex.props(a.error ? s.fail : s.control)}>{a.error ? '✕ When it fails' : '✓ When it works'}</span>
-                  <span {...stylex.props(s.to)}>→ {short(a.to)}</span>
+                  {a.error ? <span {...stylex.props(s.to)}>→ {short(a.to)}</span> : landing(a.to)}
                   {!a.error && through(a.to)}
                   {fork && !a.error && rolesOf(a.to).length > 0 && <span {...stylex.props(s.other)}>for {rolesOf(a.to).map((x) => view.roles.find((v) => v.id === x)?.title ?? x).join(', ')}</span>}
                 </span>

@@ -451,7 +451,8 @@ export function AppMap({
   const [mode, setMode] = useState<string>(initialView === 'whole' || (initialView && flowIds.has(initialView)) ? initialView : 'lantern');
   /** Open stacks and actions. A stack opens in place. */
   const [open, setOpen] = useState<Set<string>>(() => new Set());
-  const [selection, setSelection] = useState<MapSelection>({ kind: 'node', id: drawnWith(view, new Set(), first) });
+  // A state is a place of its own: a link to one selects it, and the panel says what it does.
+  const [selection, setSelection] = useState<MapSelection>({ kind: 'node', id: ['state', 'action'].includes(byId.get(first)?.kind ?? '') ? first : drawnWith(view, new Set(), first) });
   const [layers, setLayers] = useState<MapLayers>(DEFAULT_MAP_LAYERS);
   // No role at first: the map shows the whole app. A role is a choice in Layers; then what it cannot open is dark.
   const [role, setRole] = useState('');
@@ -2259,8 +2260,9 @@ export function AppMap({
             else {
               setMode((m) => (m.startsWith('flow:') ? 'lantern' : m));
               const screen = byId.get(id)?.screen;
+              // A state found by name: its card shows it, and it is the selection, so the panel says what it does.
               if (screen) pickFace(screen, id);
-              else choose(id);
+              choose(id);
               // From far, a place found by name comes into view at the step of the screens.
               const b = step < 2 ? boxOf(d(id)) : undefined;
               if (b) zoomTo(2, { x: b.x + b.w / 2, y: b.y + b.h / 2 });
