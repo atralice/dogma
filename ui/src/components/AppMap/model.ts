@@ -473,6 +473,9 @@ export interface GroupFrame {
  * (sheet 2). An action dot that leads from the screen to its states sits between, and each arc from it goes to its own
  * row, so no arc crosses a card. The screen keeps its place. The frame covers what is under it while it is open.
  */
+/** The most states in one column of an open stack. */
+const STACK_ROWS = 5;
+
 export function openStack(view: AppMapView, screen: string, box: Box, hidden: ReadonlySet<string> = new Set(), after = -Infinity): { boxes: Record<string, Box>; frame: GroupFrame } {
   const n0 = view.nodes.find(x => x.id === screen)!;
   // A state that a layer hides takes no room in the frame.
@@ -481,11 +484,13 @@ export function openStack(view: AppMapView, screen: string, box: Box, hidden: Re
   // Past the action dots that the screen leads to, when a wide gap puts them past one column.
   const dots = view.arcs.filter(a => a.from === screen).map(a => view.nodes.find(x => x.id === a.to)).filter(x => x?.kind === 'action' && x.box).map(x => x!.box!.x);
   const x = Math.max(box.x + COL, after, ...dots.filter(d => d < box.x + 2 * COL).map(d => d + 54));
+  // Many states open in columns of at most STACK_ROWS, so a big stack is a block, not one long column.
   n.states.forEach((id, i) => {
-    boxes[id] = { x, y: box.y + i * ROW, w: CARD_W, h: CARD_H, shape: 'card' };
+    boxes[id] = { x: x + Math.floor(i / STACK_ROWS) * (CARD_W + 60), y: box.y + (i % STACK_ROWS) * ROW, w: CARD_W, h: CARD_H, shape: 'card' };
   });
-  const rows = Math.max(1, n.states.length);
-  return { boxes, frame: { id: `stack:${screen}`, label: `${n0.title} · ${n0.states.length + 1} states · select one, then close: the card shows it`, x: box.x - 24, y: box.y - 34, w: x - box.x + CARD_W + 48, h: (rows - 1) * ROW + CARD_H + LABEL_H + 58 } };
+  const rows = Math.max(1, Math.min(STACK_ROWS, n.states.length));
+  const cols = Math.max(1, Math.ceil(n.states.length / STACK_ROWS));
+  return { boxes, frame: { id: `stack:${screen}`, label: `${n0.title} · ${n0.states.length + 1} states · select one, then close: the card shows it`, x: box.x - 24, y: box.y - 34, w: x - box.x + cols * CARD_W + (cols - 1) * 60 + 48, h: (rows - 1) * ROW + CARD_H + LABEL_H + 58 } };
 }
 
 /** The draw id of a node while some stacks are open: a state in an open stack is drawn by itself. */

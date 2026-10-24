@@ -375,7 +375,8 @@ const s = stylex.create({
   // The map fills its box; React Flow draws the dot grid, moves the map and drags its places.
   viewport: { position: 'absolute', inset: 0, overflow: 'clip', backgroundColor: colors.canvas },
   at: (left: number, top: number) => ({ position: 'absolute', left, top }),
-  trail: { position: 'absolute', left: 16, bottom: 16, zIndex: 5, display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center', maxWidth: 'calc(100% - 32px)' },
+  // A control over the map: its own ground, so a card under it does not read as part of it.
+  trail: { position: 'absolute', left: 16, bottom: 16, zIndex: 5, display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center', maxWidth: 'calc(100% - 32px)', paddingBlock: 4, paddingInline: 8, borderRadius: 8, backgroundColor: colors.panel, borderWidth: 1, borderStyle: 'solid', borderColor: colors.line, boxShadow: shadows.overlay },
   crumb: { display: 'inline-flex', gap: 6, alignItems: 'center' },
   sample: { display: 'block', width: 40, height: 0, borderTopWidth: 2, borderTopStyle: 'solid', borderTopColor: 'currentColor' },
   dashed: { borderTopStyle: 'dashed' },
@@ -1170,8 +1171,8 @@ export function AppMap({
     if (copy) copiesUsed.add(copy);
     const points = route(arcPoints(from, to, lanes.get(a.id) ?? 0), [d(a.from!), d(a.to), copy ?? '']);
     // The lantern keeps every arc in its place, dark, as it keeps the places: a click changes only what is lit. Inside
-    // an open stack, the ways between the screen, its actions and its states stay lit: the group is what you opened.
-    const lit = (!light || light.arcs.has(a.id) || (inGroup(d(a.from!)) && inGroup(d(a.to)))) && roleHas(d(a.from!));
+    // an open stack too: a big stack with all its ways lit is a knot, so a click on a state lights its ways.
+    const lit = (!light || light.arcs.has(a.id)) && roleHas(d(a.from!));
     if (copy && lit) litCopies.add(copy);
     const own = (selectedNode !== null && d(a.from!) === selectedNode) || (selection.kind === 'arc' && selection.id === a.id);
     const target = byId.get(d(a.to));
@@ -1678,6 +1679,8 @@ export function AppMap({
             width={w}
             card={b.w < COPY_W ? { w: b.w, h: b.h } : undefined}
             copy
+            // A copy says that it is one, and where the place itself is.
+            meta={`copy · in ${view.bands.find((x) => x.surface === n.surface)?.title ?? 'another place'}`}
             lit={lit}
             selected={selection.kind === 'node' && d(selection.id) === c.id}
             label={`Copy of ${KIND_WORD[n.kind].toLowerCase()} ${n.title}`}
