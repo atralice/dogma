@@ -189,7 +189,8 @@ function placeNames<T extends { arc: AppMapGraphArc; at: { x: number; y: number 
   const obstacles = places.flatMap(({ box: b, lit }) => {
     if (!b) return [];
     const weight = lit ? 10 : 1;
-    if (b.shape === 'dot') return [{ r: { x0: b.x - 10, y0: b.y - 10, x1: b.x + 10, y1: b.y + 10 }, weight }];
+    // A dot is small and a person clicks it: a name never covers one, lit or dark.
+    if (b.shape === 'dot') return [{ r: { x0: b.x - 10, y0: b.y - 10, x1: b.x + 10, y1: b.y + 10 }, weight: 10 }];
     // The name under a card is as wide as a wide card, also under a tall phone card or a small copy.
     return [
       { r: { x0: b.x - 6, y0: b.y - 14, x1: b.x + b.w + 14, y1: b.y + b.h + 4 }, weight },
@@ -1158,6 +1159,7 @@ export function AppMap({
   const copiesUsed = new Set<string>();
   /** The copies that a lit line lands on. A copy stands for one way in: with no lit line to it, it is dark, as the copies of the same place elsewhere. */
   const litCopies = new Set<string>();
+  const ends: Array<{ a: AppMapGraphArc; copy?: string; from: Box; to: Box; raw: Point[] }> = [];
   for (const a of arcs) {
     // A link in a message goes in through the check of the door (brief, rule 8): to its dot, or to its open box.
     // An arc to a place in another surface, or to a shared error page, lands on the copy near where it starts.
@@ -1168,8 +1170,34 @@ export function AppMap({
       through && card ? (checksOpen.has(through) ? boxOf(`check:${through}`) : checkDotAt(card)) : undefined;
     const [from, to] = [boxOf(d(a.from!)), checkAt ?? card];
     if (!from || !to) continue;
+    ends.push({ a, copy, from, to, raw: arcPoints(from, to, lanes.get(a.id) ?? 0) });
+  }
+  // Many lines from one side of a card (a hub, as an admin home) leave from points along that side, in the order of
+  // where they go, so they fan out and their names do not pile up in one place. Many lines into one side, the same.
+  const fan = (side: 'out' | 'in') => {
+    const groups = new Map<string, typeof ends>();
+    for (const e of ends) {
+      const [b, p] = side === 'out' ? [e.from, e.raw[0]] : [e.to, e.raw[e.raw.length - 1]];
+      if (b.shape !== 'card' || e.raw.length !== 2 || isVertical(e.raw) || p.x !== (side === 'out' ? b.x + b.w : b.x)) continue;
+      const k = `${b.x},${b.y}`;
+      groups.set(k, [...(groups.get(k) ?? []), e]);
+    }
+    for (const g of groups.values()) {
+      if (g.length < 3) continue;
+      const other = (e: (typeof g)[number]) => (side === 'out' ? e.raw[1].y : e.raw[0].y);
+      g.sort((p, q) => other(p) - other(q));
+      g.forEach((e, k) => {
+        const b = side === 'out' ? e.from : e.to;
+        const y = b.y + (b.h * (k + 1)) / (g.length + 1);
+        e.raw = side === 'out' ? [{ ...e.raw[0], y }, e.raw[1]] : [e.raw[0], { ...e.raw[1], y }];
+      });
+    }
+  };
+  fan('out');
+  fan('in');
+  for (const { a, copy, from, to, raw } of ends) {
     if (copy) copiesUsed.add(copy);
-    const points = route(arcPoints(from, to, lanes.get(a.id) ?? 0), [d(a.from!), d(a.to), copy ?? '']);
+    const points = route(raw, [d(a.from!), d(a.to), copy ?? '']);
     // The lantern keeps every arc in its place, dark, as it keeps the places: a click changes only what is lit. Inside
     // an open stack too: a big stack with all its ways lit is a knot, so a click on a state lights its ways.
     const lit = (!light || light.arcs.has(a.id)) && roleHas(d(a.from!));

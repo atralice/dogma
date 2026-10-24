@@ -140,7 +140,8 @@ const l = stylex.create({
     alignItems: 'center',
     gap: 0,
     boxSizing: 'border-box',
-    maxWidth: 260,
+    // As wide as the map keeps room for a name (nameWidth): a longer name ends in an ellipsis.
+    maxWidth: 220,
     paddingBlock: 2,
     paddingInline: space.s2,
     borderRadius: radius.sm,
@@ -234,6 +235,7 @@ export function ArcLabel({ name, control, x, y, inputs = [], picture, pictureWid
     <button
       type="button"
       aria-label={label}
+      title={label}
       aria-pressed={selected ?? false}
       data-control={control ?? 'system'}
       data-lit={lit ? 'true' : 'false'}
