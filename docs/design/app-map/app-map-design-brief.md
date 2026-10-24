@@ -61,7 +61,7 @@ An arc joins exactly two nodes. A door is the one exception: it starts outside t
 | Kind | Move: it takes the user to the node. Side effect: it causes something at the node, and the user does not go there. A side effect leaves from an action | Move: "Log in" to the dashboard. Side effect: the action sends the confirm email |
 | Inputs | What the arc needs, with no values. This is how the map shows a form. A click lists the inputs. A double-click opens the technical side, such as the module that validates them | "Create account" needs a name, an email and a password |
 | Lock | Read from the roles of the node that the arc lands on. A role that does not have that node cannot use the arc | Only the owner can use "Upgrade" |
-| Menu mark | Set by hand on the component. Every arc from a marked component is a menu arc. Most of the time the map shows only a faint menu line with the menu icon, for the selected place and for a place with no other line | "Projects" in the sidebar |
+| Menu mark | Set by hand on the component. Every arc from a marked component is a menu arc. Most of the time the map shows only a faint menu line with the menu icon, for the selected place and for a place with no other line. A menu line that would cross a card is not drawn; the details of the place say where its menu goes | "Projects" in the sidebar |
 | Data | Open space for facts that come later | How often people use the arc |
 
 A control has a weight, from how prominent it is. The width of the arc follows the weight. A first scale:
@@ -139,7 +139,7 @@ A view selector changes the view. It lists the lantern, the whole map and every 
 
 Layers do not depend on the view. A layer shows or hides one kind of thing: errors, menu lines, side effects, the technical layer. The role is a choice, not a switch: the map shows one role at a time.
 
-A click selects and highlights. The selection moves no place, and the map moves only to bring the selection on the screen:
+The map opens with the selected place in the middle of the screen. A click selects and highlights. The selection moves no place, and the map moves only to bring the selection on the screen:
 
 - **a node**: the node, all arcs from it, and the nodes that they reach
 - **an arc**: the arc and the two nodes that it joins

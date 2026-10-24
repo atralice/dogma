@@ -5,6 +5,7 @@ import { shared } from '../../lib/styles.js';
 import { sx, type StyleProps } from '../../lib/sx.js';
 import { colors, fonts, radius, space } from '../../tokens/tokens.stylex.js';
 import type { Point } from '../Map/Map.js';
+import { curveOf } from './geometry.js';
 
 // The ways between places (sheet 3). The width follows the weight of the control. A move is solid, a side effect is
 // dotted, an error arc is orange and dashed, a locked arc is dashed and grey, Back and the clock are dotted. The name
@@ -39,22 +40,13 @@ export const arcWidth = (weight: number | null | undefined) => (weight == null ?
 /** A smooth path through the points: a horizontal cubic for two points, Catmull-Rom for more. With the end and its direction. */
 export function arcPath(p: readonly Point[], vertical = false): { d: string; end: Point; angle: number } {
   if (p.length < 2) return { d: '', end: p[0] ?? { x: 0, y: 0 }, angle: 0 };
+  const pieces = curveOf(p, vertical);
+  const d = `M${p[0].x} ${p[0].y}` + pieces.map(([, c1, c2, e]) => ` C${c1.x} ${c1.y} ${c2.x} ${c2.y} ${e.x} ${e.y}`).join('');
   const [a, b] = [p[0], p[p.length - 1]];
   if (p.length === 2) {
-    const dx = b.x - a.x, dy = b.y - a.y;
-    if (vertical || Math.abs(dy) > Math.abs(dx) * 1.4) {
-      const my = (a.y + b.y) / 2;
-      return { d: `M${a.x} ${a.y} C${a.x} ${my} ${b.x} ${my} ${b.x} ${b.y}`, end: b, angle: dy >= 0 ? Math.PI / 2 : -Math.PI / 2 };
-    }
-    const mx = (a.x + b.x) / 2;
-    return { d: `M${a.x} ${a.y} C${mx} ${a.y} ${mx} ${b.y} ${b.x} ${b.y}`, end: b, angle: dx >= 0 ? 0 : Math.PI };
-  }
-  let d = `M${p[0].x} ${p[0].y}`;
-  for (let i = 0; i < p.length - 1; i++) {
-    const p0 = p[i - 1] ?? p[i], p1 = p[i], p2 = p[i + 1], p3 = p[i + 2] ?? p2;
-    const c1 = { x: p1.x + (p2.x - p0.x) / 6, y: p1.y + (p2.y - p0.y) / 6 };
-    const c2 = { x: p2.x - (p3.x - p1.x) / 6, y: p2.y - (p3.y - p1.y) / 6 };
-    d += ` C${c1.x} ${c1.y} ${c2.x} ${c2.y} ${p2.x} ${p2.y}`;
+    // Level or upright at its end, as the curve comes in.
+    const up = vertical || Math.abs(b.y - a.y) > Math.abs(b.x - a.x) * 1.4;
+    return { d, end: b, angle: up ? (b.y >= a.y ? Math.PI / 2 : -Math.PI / 2) : b.x >= a.x ? 0 : Math.PI };
   }
   const prev = p[p.length - 2];
   return { d, end: b, angle: Math.atan2(b.y - prev.y, b.x - prev.x) };
@@ -183,8 +175,9 @@ const l = stylex.create({
   pictured: { padding: 0, backgroundColor: 'transparent', borderColor: 'transparent', borderRadius: radius.sm, overflow: 'hidden' },
   // A wide control (a full-width button) keeps its middle, where its text is.
   shot: { display: 'block', height: 28, width: 'auto', maxWidth: 200, objectFit: 'cover' },
-  // As wide as the room for the name, cut to its middle: a wide button keeps the size of its text, not its sides.
-  shotWidth: (w: number) => ({ width: w, maxWidth: w, objectFit: 'cover', objectPosition: 'center' }),
+  // At most as wide as the room for the name, cut to its middle: a wide button keeps the size of its text, not its sides.
+  // Never wider than its own size: a small icon button stays small.
+  shotWidth: (w: number) => ({ maxWidth: w, objectFit: 'cover', objectPosition: 'center' }),
   line: { display: 'inline-flex', alignItems: 'center', gap: 6, minWidth: 0 },
   // A long form wraps in the pill: the root does not wrap, so this line must. It has its own ink and ground: under a
   // filled button or a screenshot, the color of the control would not read on the map.

@@ -13,7 +13,7 @@ import { BareModal, Modal, ModalBody, ModalDescription, ModalHeader, ModalTitle 
 import { InlineCode } from '../CodeBlock/CodeBlock.js';
 import { Text, TextLink } from '../Text/Text.js';
 import { AppMapNode, PlacePicture } from './AppMapNode.js';
-import { arcPoints, isVertical, overCards, type Box } from './geometry.js';
+import { arcPoints, crossings, isVertical, overCards, type Box } from './geometry.js';
 import type { Point } from '../Map/Map.js';
 import { ArcLabel, MapArcs, arcPath, arcWidth, pointAlong, type MapArc } from './MapArcs.js';
 import { LayersControl, MapButton, MapControlBar, MapMenu, ViewSelector, ZoomSteps } from './MapControls.js';
@@ -852,6 +852,7 @@ export function AppMap({
     return new Set(view.arcs.filter((a) => a.from && inStack(d(a.from)) && into.has(a.to) && byId.get(a.to)?.kind === 'action').map((a) => a.to));
   }, [view, open, placement, byId, d]);
   const routes = useRef({ key: '', got: new Map<string, Point[]>() });
+  const landed = useMemo(() => new Set(Object.values(view.copyOf)), [view]);
   const arcById = useMemo(() => new Map(view.arcs.map((a) => [a.id, a])), [view]);
   const doors = useMemo(() => new Map(view.arcs.filter((a) => a.kind === 'door').map((a) => [a.to, a] as const).reverse()), [view]);
   const width = line ? line.width : view.width;
@@ -901,8 +902,10 @@ export function AppMap({
     const c = centreOf(selection);
     if (!c) return;
     const sel = selection.kind === 'node' ? target.get(d(selection.id)) : undefined;
-    const centre = () =>
+    // The place that the map opens at is in the middle of the screen; later, a selection is moved as little as it takes.
+    const centre = (middle = false) =>
       setT((old) => {
+        if (middle) return { ...old, x: size.w / 2 - c.x * old.scale, y: CONTROLS_H + (size.h - CONTROLS_H) / 2 - c.y * old.scale };
         const b = sel ?? { x: c.x, y: c.y, w: 0, h: 0 };
         const [x0, y0] = [old.x + b.x * old.scale, old.y + b.y * old.scale];
         // The card of the ways under the pointer is part of what must show.
@@ -931,7 +934,7 @@ export function AppMap({
     // A new size or view centres at once.
     // A map that fits on the screen opens whole, so every place shows; then it follows the selection.
     if (shownSelection.current === selection) {
-      if (!((mode === 'whole' || !followed.current) && fitWhole())) centre();
+      if (!((mode === 'whole' || !followed.current) && fitWhole())) centre(!followed.current);
       return;
     }
     shownSelection.current = selection;
@@ -940,7 +943,7 @@ export function AppMap({
     // trail, a door, a link) brings it on the screen.
     if (!goTo.current) return;
     goTo.current = false;
-    const timer = setTimeout(centre, DOUBLE_CLICK_MS);
+    const timer = setTimeout(() => centre(), DOUBLE_CLICK_MS);
     return () => clearTimeout(timer);
     // Centre on a new selection only: opening a group does not move the map.
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -1123,15 +1126,21 @@ export function AppMap({
   const openAct = (id: string) =>
     open.has(id) && (byId.get(id)?.kind === 'action' || id.startsWith('copy:')) && placement.boxes.get(id)?.shape === 'card';
   const inGroup = (id: string) => inStack(id) || openAct(id) || groupActs.has(id);
-  const cardBoxes = shown.filter((n) => n.kind !== 'action').map((n) => ({ id: n.id, b: boxOf(n.id)! })).filter((c) => !!c.b);
+  // The copies that arcs land on are cards too: a line goes around them.
+  const cardBoxes = [
+    ...shown.filter((n) => n.kind !== 'action').map((n) => ({ id: n.id, b: boxOf(n.id)! })),
+    ...(step > 0 && !line ? view.copies.filter((c) => landed.has(c.key) && !open.has(c.key) && !hidden.has(c.id)).map((c) => ({ id: c.key, b: boxOf(c.key)! })) : []),
+  ].filter((c) => !!c.b && c.b.shape === 'card');
   // Routing a line around the cards is the slow part of a redraw. The same ends past the same cards take the same
   // route, so a click, which changes only what is lit, routes nothing again.
   const cardsKey = cardBoxes.map((c) => `${c.id}:${Math.round(c.b.x)},${Math.round(c.b.y)},${Math.round(c.b.w)},${Math.round(c.b.h)}`).join(';');
   if (routes.current.key !== cardsKey) routes.current = { key: cardsKey, got: new Map() };
+  // The name under a narrow phone card is wider than the card: a line keeps clear of it too.
+  const obstacles = (ends: string[]) => cardBoxes.filter((c) => !ends.includes(c.id)).map((c) => ({ ...c.b, w: Math.max(c.b.w + 12, 120) }));
   const route = (points: Point[], ends: string[]) => {
     const k = `${ends.join('|')} ${points.map((p) => `${p.x},${p.y}`).join(' ')}`;
     let r = routes.current.got.get(k);
-    if (!r) routes.current.got.set(k, (r = overCards(points, cardBoxes.filter((c) => !ends.includes(c.id)).map((c) => c.b))));
+    if (!r) routes.current.got.set(k, (r = overCards(points, obstacles(ends))));
     return r;
   };
   const copyById = new Map(view.copies.map((c) => [c.key, c.id]));
@@ -1148,7 +1157,7 @@ export function AppMap({
     const [from, to] = [boxOf(d(a.from!)), checkAt ?? card];
     if (!from || !to) continue;
     if (copy) copiesUsed.add(copy);
-    const points = route(arcPoints(from, to, lanes.get(a.id) ?? 0), [d(a.from!), d(a.to)]);
+    const points = route(arcPoints(from, to, lanes.get(a.id) ?? 0), [d(a.from!), d(a.to), copy ?? '']);
     // The lantern keeps every arc in its place, dark, as it keeps the places: a click changes only what is lit. Inside
     // an open stack, the ways between the screen, its actions and its states stay lit: the group is what you opened.
     const lit = (!light || light.arcs.has(a.id) || (inGroup(d(a.from!)) && inGroup(d(a.to)))) && roleHas(d(a.from!));
@@ -1272,6 +1281,9 @@ export function AppMap({
       // Drawn left to right, or top to bottom: the line has no direction.
       const [from, to] = bp.x < bq.x || (bp.x === bq.x && bp.y < bq.y) ? [bp, bq] : [bq, bp];
       const points = route(arcPoints(from, to), [p, q]);
+      // A menu line that cannot go around the cards is not drawn: a menu is on most screens, and its long lines across
+      // the map would hide the arcs. The details of the place list where its menu goes.
+      if (crossings(points, obstacles([p, q])) > 0) continue;
       // A menu line looks the same lit or not: it says that two places are joined, never which way to go.
       const id = `menu:${key}`;
       // Locked for the role, as a locked arc is: dashed. The way in is locked; the way back out of it need not be.
@@ -2152,6 +2164,9 @@ function Details({ view, hrefs, target, onClose, role }: { view: AppMapView; hre
       if (n.kind === 'screen' || n.kind === 'state') items.push({ term: 'Made for', value: n.view === 'phone' ? 'A phone' : 'A desktop' });
       items.push({ term: 'Kind', value: n.error ? 'Error: it shows a failure' : 'Good' });
       if (n.states.length) items.push({ term: 'States', value: [n.title, ...n.states.map(title)].join(' · ') });
+      // A menu line is drawn only where it goes around the cards: the details always say where the menu goes.
+      const menu = [...new Set(view.arcs.filter((a) => a.menu && a.from === n.id).map((a) => `${a.name ?? title(a.to)} → ${title(a.to)}`))];
+      if (menu.length) items.push({ term: 'Menu', value: menu.join(' · ') });
       if (n.owner) items.push({ term: 'Owner', value: n.owner });
       if (info?.feature) {
         items.push({ term: 'Feature', value: hrefs?.feature ? <TextLink href={hrefs.feature(info.feature.id)}>{info.feature.title} →</TextLink> : info.feature.title });
