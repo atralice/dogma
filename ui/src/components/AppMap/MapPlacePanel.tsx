@@ -123,7 +123,13 @@ export function MapPlacePanel({ view, id, role, picture, onHover, onGo, onTry, o
     return r.length > 0 && here.length > 0 && !r.some((x) => here.includes(x)) ? r.map((x) => view.roles.find((v) => v.id === x)?.title ?? x).join(', ') : '';
   };
   /** Where a place is, said for this place: a state of the same screen shows on it. */
-  const said = (to: string) => (to === id ? 'stays here' : byId.get(to)?.screen && byId.get(to)?.screen === (n.screen ?? id) ? `shows “${short(to)}”` : short(to));
+  // A state of another screen is that screen, showing the state: 'Programa · Sin entrenamientos'.
+  const said = (to: string) => {
+    const sc = byId.get(to)?.screen;
+    if (to === id) return 'stays here';
+    if (sc && sc === (n.screen ?? id)) return `shows “${short(to)}”`;
+    return sc ? `${title(sc)} · ${short(to)}` : short(to);
+  };
   const roleNames = (x: string) => rolesOf(x).map((r) => view.roles.find((v) => v.id === r)?.title ?? r).join(', ');
   /** The other ways that the check of a door (the app looks at the session first) can send a person, with why. */
   const checkOuts = (to: string) => {
@@ -137,7 +143,9 @@ export function MapPlacePanel({ view, id, role, picture, onHover, onGo, onTry, o
    * (sign-in, an action); from a role's place, those for its roles. A signed-in person is never sent to sign in.
    */
   const endings = (to: string, cond?: string): Array<{ to: string; who: string }> => {
-    const outs = checkOuts(to).filter((a) => (here.length ? rolesOf(a.to).some((r) => here.includes(r)) : true));
+    // A role that the place itself is for goes there: it is not on another line too.
+    const mine = (r: string) => (here.length ? here.includes(r) : true) && !rolesOf(to).includes(r);
+    const outs = checkOuts(to).filter((a) => (rolesOf(a.to).length ? rolesOf(a.to).some(mine) : !here.length));
     if (!outs.length) return [{ to, who: cond ?? '' }];
     return [{ to, who: roleNames(to) || (cond ?? '') }, ...outs.map((a) => ({ to: a.to, who: a.name ?? (roleNames(a.to) || 'If not signed in') }))];
   };
@@ -193,6 +201,7 @@ export function MapPlacePanel({ view, id, role, picture, onHover, onGo, onTry, o
           {!fork && list[0] && roleTag(list[0].to)}
         </button>
         {fork && <span {...stylex.props(s.lines)}>{lines(list, true, arcs)}</span>}
+        {w.arc.inputs.length > 0 && <span {...stylex.props(s.small)}>You fill in {w.arc.inputs.join(', ')}.</span>}
         {w.action && <span {...stylex.props(s.small)}>The app runs “{w.action.title}”.</span>}
         {fails.length > 0 && <span {...stylex.props(s.small, s.fail)}>When it fails: {[...new Set(fails.map((o) => title(o.to)))].join(', ')}</span>}
         {w.locked && <span {...stylex.props(s.small)}>🔒︎ not for this role</span>}
