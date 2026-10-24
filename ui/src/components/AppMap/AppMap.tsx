@@ -3,7 +3,7 @@ import { Background, BackgroundVariant, ReactFlow, type Node as FlowNode, type N
 import '@xyflow/react/dist/base.css';
 import './appMap.css';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent } from 'react';
-import { shared } from '../../lib/styles.js';
+import { shared, text } from '../../lib/styles.js';
 import { sx, type StyleProps } from '../../lib/sx.js';
 import { Button } from '../Button/Button.js';
 import { colors, fonts, shadows } from '../../tokens/tokens.stylex.js';
@@ -257,7 +257,9 @@ const s = stylex.create({
   farItem: { backgroundColor: colors.canvas, paddingInline: 2 },
   farHome: { color: colors.ink, fontWeight: 600 },
   farMore: { color: colors.inkFaint },
-  farDim: { opacity: 0.3 },
+  farDim: { opacity: 0.45 },
+  zoneTitle: { paddingInline: 6, borderRadius: 4, backgroundColor: colors.raised, color: colors.inkMuted, whiteSpace: 'nowrap', pointerEvents: 'none' },
+  zoneTitleDim: { opacity: 0.35 },
   dotName: { transform: 'translateX(-50%)', paddingInline: 4, borderRadius: 4, backgroundColor: colors.canvas, color: colors.inkMuted, fontSize: 11, lineHeight: '14px', whiteSpace: 'nowrap', pointerEvents: 'none' },
   stubCount: { fontSize: 10, lineHeight: '18px', pointerEvents: 'auto', cursor: 'help' },
   // The name of a far line: what goes from one surface to the other, at a size to read far out.
@@ -1694,7 +1696,14 @@ export function AppMap({
                 labelSize={step <= 1 ? FAR_LABEL / t.scale : undefined}
                 xstyle={step >= 2 && s.surfaceSubtle}
                 lit={view.nodes.some((n) => n.kind === 'screen' && n.box && n.box.x >= b.x - 1 && n.box.x <= b.x + b.width + 1 && n.box.y >= b.y - 1 && n.box.y <= b.y + b.height + 1 && roleHas(n.id))}
-                {...surfaceRect(b)}
+                {...(() => {
+                  // Far out, a surface is as big as the list of its screens: one padding all round.
+                  const r = surfaceRect(b);
+                  if (step !== 0) return r;
+                  const f = farList(b);
+                  if (!f.list.length) return r;
+                  return { ...r, width: f.box.x1 - r.x + f.size * 1.6, height: f.box.y1 - r.y + f.size * 0.6 };
+                })()}
                 onSelect={step <= 1 ? () => zoomTo(1, { x: view.width / 2, y: b.y + b.height / 2 }) : undefined}
               />
             ))}
@@ -1963,6 +1972,14 @@ export function AppMap({
                 </div>
               );
             })}
+          {/* The title of a zone over the lines: a line passing behind it does not strike it through. */}
+          {step >= 2 &&
+            !line &&
+            view.zones.map(zoneRect).map((z) => (
+              <span key={`zt:${z.id}`} aria-hidden {...stylex.props(text.label, s.at(z.x + 14, z.y + 10), s.zoneTitle, !(!light || zoneFocus === z.id || [...light.nodes].some((id) => byId.get(id)?.zone === z.id)) && s.zoneTitleDim)}>
+                {z.title}
+              </span>
+            ))}
           {farNames.map((f) => (
             <span key={`far:${f.id}`} data-far-name={f.id} title={f.all.join('\n')} {...stylex.props(s.at(f.at.x, f.at.y), s.farName(FAR_LABEL / t.scale))}>
               {f.text}
