@@ -1517,7 +1517,10 @@ export function AppMap({
       // With no free spot, the line has no name on the map: its name shows when the pointer is on it.
       const spots = [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8, 0.15, 0.85].map((k) => pointAlong(points, k));
       const at = spots.find((a) => [...titles, ...farNames.map((f) => f.box)].every((r) => overlap(box(a), r) === 0));
-      if (at) farNames.push({ id: key, at, box: box(at), text, all: names });
+      // Only the lines of the selected place's surface carry names: the rest say what they are on hover.
+      const here = selectedNode ? bandAt(byId.get(selectedNode)?.box ?? { x: -1e9, y: -1e9, w: 0, h: 0, shape: 'dot' }) : undefined;
+      const mine = !here || [src, dst].some((id) => bandAt(boxOf(id) ?? { x: -1e9, y: -1e9, w: 0, h: 0, shape: 'dot' }) === here);
+      if (at && mine) farNames.push({ id: key, at, box: box(at), text, all: names });
     }
   }
 
