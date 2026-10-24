@@ -159,7 +159,8 @@ const l = stylex.create({
     transitionDuration: '160ms',
   },
   at: (left: number, top: number) => ({ left, top }),
-  text: { overflow: 'hidden', textOverflow: 'ellipsis' },
+  // Cut at the edge of the pill, with an ellipsis: a long name must not spill over the dot beside it.
+  text: { display: 'block', minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis' },
   cta: { backgroundColor: colors.accent, color: colors.onAccent, fontWeight: 600, borderRadius: radius.md, paddingInline: 10 },
   button: { backgroundColor: colors.panel, borderColor: colors.inkMuted, borderRadius: radius.md, paddingInline: 10 },
   row: { backgroundColor: colors.raised, borderColor: colors.line, borderRadius: radius.full, paddingInline: 10 },
@@ -179,7 +180,7 @@ const l = stylex.create({
   // At most as wide as the room for the name, cut to its middle: a wide button keeps the size of its text, not its sides.
   // Never wider than its own size: a small icon button stays small.
   shotWidth: (w: number) => ({ maxWidth: w, objectFit: 'cover', objectPosition: 'center' }),
-  line: { display: 'inline-flex', alignItems: 'center', gap: 6, minWidth: 0 },
+  line: { display: 'inline-flex', alignItems: 'center', gap: 6, minWidth: 0, maxWidth: '100%' },
   // A long form wraps in the pill: the root does not wrap, so this line must. It has its own ink and ground: under a
   // filled button or a screenshot, the color of the control would not read on the map.
   needs: {
