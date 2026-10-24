@@ -462,6 +462,8 @@ export function AppMap({
   const [open, setOpen] = useState<Set<string>>(() => new Set());
   // A state is a place of its own: a link to one selects it, and the panel says what it does.
   const [selection, setSelection] = useState<MapSelection>({ kind: 'node', id: ['state', 'action'].includes(byId.get(first)?.kind ?? '') ? first : drawnWith(view, new Set(), first) });
+  /** The selection the map opened with: until the person picks a place, the zones light every place. */
+  const firstSelection = useRef(selection);
   const [layers, setLayers] = useState<MapLayers>(DEFAULT_MAP_LAYERS);
   // No role at first: the map shows the whole app. A role is a choice in Layers; then what it cannot open is dark.
   const [role, setRole] = useState('');
@@ -478,6 +480,8 @@ export function AppMap({
   const panelW = useRef(0);
   /** The scale when the person started to move the map: a zoom far out goes on to the next step. */
   const moveFrom = useRef<number | null>(null);
+  /** Far out, the surface under the pointer when a zoom started: a zoom in goes to it. */
+  const moveOver = useRef<{ x: number; y: number } | null>(null);
   const farPx = useRef<{ x0: number; y0: number; w: number; h: number; k: number } | null>(null);
   // The camera. React Flow moves the map itself, so a pan or a zoom does not draw the map again: the map draws again
   // only for a new zoom step, or, far out, for names that grow or shrink with the scale. `t` is what the map was drawn
@@ -1849,6 +1853,7 @@ export function AppMap({
   ];
   /** What closes an open group: a check closes its copy, a stack or an action closes itself. */
   const closeOf = (f: { id: string }) => (f.id.startsWith('check:') ? toggleCheck : f.id.startsWith('tray:') ? toggleTray : toggleOpen);
+  const zonesAll = step <= 1 && selection === firstSelection.current;
   // Far out, the map is the grid of the surfaces only: open groups wait, closed in, for the next zoom in.
   const far = step === 0 && !line;
   // Open groups: their frames, which a person drags to move the group.
@@ -1892,7 +1897,9 @@ export function AppMap({
     const b = boxOf(n.id);
     if (!b) continue;
     const top = inGroup(n.id);
-    const lit = ((!light || light.nodes.has(n.id)) && roleHas(n.id)) || top || (selection.kind === 'node' && d(selection.id) === n.id);
+    // At the zones, before the person picks a place, every place of the chosen role is lit: the zoom shows what the app
+    // holds, not the ways of the place the map opened at.
+    const lit = ((zonesAll || !light || light.nodes.has(n.id)) && roleHas(n.id)) || top || (selection.kind === 'node' && d(selection.id) === n.id);
     const selected = selection.kind === 'node' && d(selection.id) === n.id;
     const label = `${KIND_WORD[n.kind]} ${n.title}${n.error ? ', error' : ''}${n.states.length ? `, ${n.states.length + 1} states` : ''}`;
     const door = doorOf(n.id);
@@ -1956,7 +1963,7 @@ export function AppMap({
     if (!(step > 0 && copiesUsed.has(c.key) && !open.has(c.key))) continue;
     const n = byId.get(c.id)!;
     const b = boxOf(c.key)!;
-    const lit = (!light || litCopies.has(c.key)) && roleHas(c.id);
+    const lit = (zonesAll || !light || litCopies.has(c.key)) && roleHas(c.id);
     // A copy of an action is its dot, where another surface starts it.
     if (b.shape === 'dot') {
       flowNodes.push({
@@ -2395,6 +2402,20 @@ export function AppMap({
             // A move of the map by the code comes with a stand-in event ({ sync: true }), not a DOM event.
             if (!(e instanceof Event)) return;
             moveFrom.current = cam.current.scale;
+            moveOver.current = null;
+            const el = viewport.current;
+            if (step === 0 && !line && el && 'clientX' in e) {
+              const r = el.getBoundingClientRect();
+              const c = cam.current;
+              const at = { x: ((e as MouseEvent).clientX - r.left - c.x) / c.scale, y: ((e as MouseEvent).clientY - r.top - c.y) / c.scale };
+              const b = view.bands.find((x) => {
+                const f = farList(x).frame;
+                return at.x >= f.x && at.x <= f.x + f.width && at.y >= f.y - (FAR * 2.4) / c.scale && at.y <= f.y + f.height;
+              });
+              // Its top left in the window, with its title: a surface can be larger than the window at the zones.
+              const [w, h] = [(size.w - 48) / STEP_SCALE[1], (size.h - size.top - 48) / STEP_SCALE[1]];
+              if (b) moveOver.current = { x: b.x - 24 / STEP_SCALE[1] + Math.min(b.width + 48 / STEP_SCALE[1], w) / 2, y: b.y - (FAR_LABEL * 3) / STEP_SCALE[1] + Math.min(b.height, h) / 2 };
+            }
             setMoving(true);
             // The person moves the map: the camera of a walk stops following, until Follow.
             if (walk) setFollow(false);
@@ -2405,7 +2426,7 @@ export function AppMap({
             const from = moveFrom.current;
             moveFrom.current = null;
             if (from === null || line || stepOf(cam.current.scale) !== 0 || Math.abs(cam.current.scale - from) < 0.001) return;
-            zoomTo(cam.current.scale > from ? 1 : 0);
+            zoomTo(cam.current.scale > from ? 1 : 0, cam.current.scale > from ? (moveOver.current ?? undefined) : undefined);
           }}
           onNodeDragStart={onNodeDragStart}
           onNodeDrag={onNodeDrag}
