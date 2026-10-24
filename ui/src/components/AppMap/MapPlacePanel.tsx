@@ -152,8 +152,23 @@ export function MapPlacePanel({ view, id, role, picture, onHover, onGo, onTry, o
   /** The lines of the places a way ends on: a link each, and whose it is when the way forks. */
   // One line for each role (or reason): its places, each a link, with "or" between them.
   const lines = (list: Array<{ to: string; who: string }>, fork: boolean, arcs: string[]) => {
+    // A role is on one line only: the most particular line first (fewest roles), and a role it names is not named again.
+    const titles = new Set(view.roles.map((r) => r.title));
+    const used = new Set<string>();
+    const sorted = [...list].sort((p, q) => p.who.split(', ').length - q.who.split(', ').length);
+    const kept: typeof list = [];
+    for (const e of sorted) {
+      const parts = e.who ? e.who.split(', ') : [];
+      if (!parts.length || !parts.every((x) => titles.has(x))) {
+        kept.push(e);
+        continue;
+      }
+      const left = parts.filter((x) => !used.has(x));
+      left.forEach((x) => used.add(x));
+      if (left.length) kept.push({ ...e, who: left.join(', ') });
+    }
     const groups = new Map<string, string[]>();
-    for (const e of list) groups.set(fork ? e.who : '', [...(groups.get(fork ? e.who : '') ?? []), e.to]);
+    for (const e of kept) groups.set(fork ? e.who : '', [...(groups.get(fork ? e.who : '') ?? []), e.to]);
     return [...groups].map(([who, tos]) => (
       <span key={who || tos[0]} {...stylex.props(s.group)}>
         {who ? <span {...stylex.props(s.who)}>{who}</span> : null}
@@ -196,10 +211,11 @@ export function MapPlacePanel({ view, id, role, picture, onHover, onGo, onTry, o
           {...stylex.props(s.headButton, shared.focusRingInset)}
         >
           <span {...stylex.props(s.control)}>{label}</span>
-          {note && <span {...stylex.props(s.note)}>{note}</span>}
           {!fork && <span {...stylex.props(s.to)}>→ {list[0] ? said(list[0].to) : 'stays here'}</span>}
           {!fork && list[0] && roleTag(list[0].to)}
         </button>
+        {/* The note that tells two like controls apart, under the name. */}
+        {note && <span {...stylex.props(s.note)}>{note}</span>}
         {fork && <span {...stylex.props(s.lines)}>{lines(list, true, arcs)}</span>}
         {w.arc.inputs.length > 0 && <span {...stylex.props(s.small)}>You fill in {w.arc.inputs.join(', ')}.</span>}
         {w.action && <span {...stylex.props(s.small)}>The app runs “{w.action.title}”.</span>}

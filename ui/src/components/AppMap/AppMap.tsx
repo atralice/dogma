@@ -2044,10 +2044,8 @@ export function AppMap({
           {labels.map(({ arc, at, lit }) => (
             <ArcLabel
               key={arc.id}
-              // What the screen shows, and small beside it, the note that tells two like controls apart.
+              // What the screen shows; the note that tells two like controls apart is on hover, with the whole name.
               name={controlName(arc.name!).text}
-              // A short note shows on the map; a long one is on hover, with the whole name.
-              note={(controlName(arc.name!).note?.length ?? 99) <= 18 ? controlName(arc.name!).note : undefined}
               control={arc.control}
               x={at.x}
               y={at.y}
