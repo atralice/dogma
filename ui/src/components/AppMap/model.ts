@@ -570,3 +570,58 @@ export function openAction(view: AppMapView, id: string, dot: Box): { box: Box; 
   const box: Box = { x: dot.x - 12, y: dot.y - h / 2, w, h, shape: 'card' };
   return { box, frame: { id: `action:${id}`, label, note, x: box.x, y: box.y, w, h } };
 }
+
+/** One thing a person can do on a screen: a control, and where it takes them. */
+export interface ScreenWay {
+  arc: AppMapGraphArc;
+  name: string;
+  /** The place it lands on, when no action runs between. */
+  to?: string;
+  /** The action that runs first, with its outcomes: where the person goes when it works and when it fails. */
+  action?: AppMapGraphNode;
+  outcomes: Array<{ arc: AppMapGraphArc; to: string; error: boolean; stays: boolean }>;
+  /** Places that the action changes for other people (side effects). */
+  changes: string[];
+  locked: boolean;
+}
+
+/**
+ * What a person can do on a place, as if they used the app: each control with where it goes, the action between and
+ * its outcomes; the menu apart; and the ways in. A state has the controls of its screen too.
+ */
+export function screenWays(view: AppMapView, at: string, role: string): { ways: ScreenWay[]; menu: ScreenWay[]; into: Array<{ from: string; name: string }> } {
+  const nodes = new Map(view.nodes.map(n => [n.id, n]));
+  const screen = nodes.get(at)?.screen ?? at;
+  const here = new Set([screen, ...(nodes.get(screen)?.states ?? [])]);
+  const shut = (a: AppMapGraphArc) => !!role && a.lock.length > 0 && !a.lock.includes(role);
+  const seen = new Set<string>();
+  const ways: ScreenWay[] = [], menu: ScreenWay[] = [];
+  for (const a of view.arcs.filter(x => x.kind === 'move' && (x.from === at || (x.from === screen && at !== screen)) && nodes.has(x.to))) {
+    const n = nodes.get(a.to)!;
+    const key = `${a.name ?? ''}>${a.to}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const act = n.kind === 'action' ? n : undefined;
+    const outs = act ? view.arcs.filter(b => b.from === act.id && b.kind === 'move' && nodes.has(b.to)) : [];
+    const way: ScreenWay = {
+      arc: a,
+      name: a.name ?? n.title,
+      to: act ? undefined : a.to,
+      action: act,
+      outcomes: outs.map(b => ({ arc: b, to: b.to, error: b.error, stays: here.has(b.to) })).sort((p, q) => Number(p.error) - Number(q.error)),
+      changes: act ? [...new Set(view.arcs.filter(b => b.from === act.id && b.kind === 'side-effect').map(b => b.to))] : [],
+      locked: shut(a),
+    };
+    (a.menu ? menu : ways).push(way);
+  }
+  // The ways in: from a place, or from the places whose action sends the person here.
+  const into: Array<{ from: string; name: string }> = [];
+  for (const a of view.arcs.filter(x => x.kind === 'move' && here.has(x.to) && x.from && !here.has(x.from))) {
+    const f = nodes.get(a.from!);
+    if (!f) continue;
+    if (f.kind !== 'action') into.push({ from: f.id, name: a.name ?? f.title });
+    else for (const b of view.arcs.filter(x => x.kind === 'move' && x.to === f.id && x.from && !here.has(x.from) && nodes.get(x.from)?.kind !== 'action')) into.push({ from: b.from!, name: `${b.name ?? f.title} · ${f.title}` });
+  }
+  const once = new Map(into.map(x => [`${x.from}|${x.name}`, x]));
+  return { ways, menu, into: [...once.values()] };
+}

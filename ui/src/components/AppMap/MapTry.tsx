@@ -1,0 +1,266 @@
+import * as stylex from '@stylexjs/stylex';
+import { useEffect, useState } from 'react';
+import { shared, text } from '../../lib/styles.js';
+import { sx, type StyleProps } from '../../lib/sx.js';
+import { colors, fonts, radius, space } from '../../tokens/tokens.stylex.js';
+import { PlacePicture } from './AppMapNode.js';
+import { actionBrief, screenWays, type AppMapView, type ScreenWay } from './model.js';
+
+// Try the app: one screen as a person sees it, what they can do on it, and where each thing takes them. A click goes
+// there, as in the app. The map shows where places are; this shows how the app is used, one screen at a time.
+
+const s = stylex.create({
+  root: {
+    position: 'absolute',
+    inset: 0,
+    zIndex: 20,
+    display: 'grid',
+    gridTemplateRows: 'auto minmax(0, 1fr)',
+    backgroundColor: colors.canvas,
+    color: colors.ink,
+    fontFamily: fonts.sans,
+  },
+  bar: { display: 'flex', alignItems: 'center', gap: space.s2, flexWrap: 'wrap', paddingBlock: space.s3, paddingInline: space.s4, borderBottomWidth: 1, borderBottomStyle: 'solid', borderBottomColor: colors.line },
+  crumbs: { display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap', minWidth: 0, flex: 1 },
+  crumb: { color: colors.inkMuted, cursor: 'pointer', backgroundColor: 'transparent', borderWidth: 0, padding: 0, font: 'inherit', fontSize: 13 },
+  crumbNow: { color: colors.ink, fontWeight: 600, cursor: 'default' },
+  button: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: 6,
+    height: 30,
+    paddingInline: 10,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderStyle: 'solid',
+    borderColor: colors.controlBorder,
+    backgroundColor: colors.panel,
+    color: colors.ink,
+    font: 'inherit',
+    fontSize: 13,
+    cursor: 'pointer',
+    ':disabled': { opacity: 0.4, cursor: 'default' },
+  },
+  on: { backgroundColor: colors.accent, color: colors.onAccent, borderColor: colors.accent },
+  body: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(320px, 440px)', minHeight: 0 },
+  stage: { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: space.s3, padding: space.s6, overflow: 'auto', minHeight: 0 },
+  tabs: { display: 'flex', gap: 6, flexWrap: 'wrap', justifyContent: 'center' },
+  picker: { maxWidth: 360 },
+  phone: { width: 340, flexShrink: 0, padding: 10, borderRadius: 40, backgroundColor: colors.ink, boxShadow: '0 12px 40px rgba(0,0,0,0.25)' },
+  desktop: { width: '100%', maxWidth: 900, flexShrink: 0, borderRadius: radius.md, overflow: 'hidden', borderWidth: 1, borderStyle: 'solid', borderColor: colors.lineStrong, boxShadow: '0 12px 40px rgba(0,0,0,0.2)' },
+  address: { display: 'flex', alignItems: 'center', height: 28, paddingInline: space.s3, backgroundColor: colors.raised, color: colors.inkMuted, fontFamily: fonts.mono, fontSize: 12 },
+  shot: { display: 'block', width: '100%', height: 'auto' },
+  phoneShot: { borderRadius: 30 },
+  side: { display: 'flex', flexDirection: 'column', gap: space.s4, padding: space.s6, overflow: 'auto', minHeight: 0, borderLeftWidth: 1, borderLeftStyle: 'solid', borderLeftColor: colors.line, backgroundColor: colors.panel },
+  muted: { color: colors.inkMuted },
+  mono: { fontFamily: fonts.mono, fontSize: 12, color: colors.inkMuted },
+  heading: { margin: 0, fontSize: 12, fontWeight: 600, letterSpacing: '0.06em', textTransform: 'uppercase', color: colors.inkMuted },
+  list: { display: 'flex', flexDirection: 'column', gap: space.s2, margin: 0, padding: 0, listStyle: 'none' },
+  way: { display: 'flex', flexDirection: 'column', gap: 6, padding: space.s3, borderRadius: radius.md, borderWidth: 1, borderStyle: 'solid', borderColor: colors.line, backgroundColor: colors.canvas },
+  wayLocked: { opacity: 0.5 },
+  head: { display: 'flex', alignItems: 'center', gap: space.s2, flexWrap: 'wrap', padding: 0, borderWidth: 0, backgroundColor: 'transparent', color: 'inherit', font: 'inherit', textAlign: 'left', cursor: 'pointer', ':disabled': { cursor: 'default' } },
+  control: { display: 'inline-flex', alignItems: 'center', height: 26, paddingInline: 10, borderRadius: radius.md, borderWidth: 1, borderStyle: 'solid', borderColor: colors.lineStrong, backgroundColor: colors.panel, fontSize: 13, fontWeight: 600 },
+  controlShot: { display: 'block', height: 28, width: 'auto', maxWidth: 220, objectFit: 'contain', borderRadius: radius.sm },
+  dest: { fontSize: 13, fontWeight: 600, textDecorationLine: 'underline', textUnderlineOffset: 3 },
+  runs: { fontSize: 12.5, lineHeight: '18px', color: colors.inkMuted },
+  outcomes: { display: 'flex', gap: 6, flexWrap: 'wrap' },
+  outcome: { display: 'inline-flex', alignItems: 'center', gap: 4, minHeight: 24, paddingBlock: 2, paddingInline: 8, borderRadius: 12, textAlign: 'left', borderWidth: 1, borderStyle: 'solid', borderColor: colors.line, backgroundColor: colors.panel, color: colors.ink, font: 'inherit', fontSize: 12, cursor: 'pointer' },
+  outcomeError: { borderColor: colors.crit, color: colors.crit },
+  chips: { display: 'flex', gap: 6, flexWrap: 'wrap' },
+  notFor: { padding: space.s3, borderRadius: radius.md, backgroundColor: colors.critWash, color: colors.crit, fontSize: 13 },
+});
+
+export interface MapTryProps extends StyleProps {
+  view: AppMapView;
+  /** The place to start at: a screen, a state or another place. */
+  start: string;
+  /** The role the person plays; '' is every role. */
+  role: string;
+  onRole: (id: string) => void;
+  /** The address of a repo-relative picture. */
+  picture?: (path: string) => string;
+  onClose: () => void;
+  /** Close and select the place on the map. */
+  onShow: (id: string) => void;
+}
+
+export function MapTry({ view, start, role, onRole, picture, onClose, onShow, xstyle, className, style }: MapTryProps) {
+  const [trail, setTrail] = useState([start]);
+  const at = trail[trail.length - 1];
+  const [more, setMore] = useState(false);
+  const byId = new Map(view.nodes.map((n) => [n.id, n]));
+  const title = (id: string) => byId.get(id)?.title ?? id;
+  const n = byId.get(at);
+  const screen = byId.get(n?.screen ?? at);
+  const go = (id: string) => {
+    setMore(false);
+    setTrail((t) => (t[t.length - 1] === id ? t : [...t, id]));
+  };
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  }, [onClose]);
+  if (!n || !screen) return null;
+  const { ways, menu, into } = screenWays(view, at, role);
+  const shotOf = (id: string) => {
+    const x = byId.get(id);
+    const own = x?.pictures?.[x.view ?? 'desktop'] ?? x?.picture;
+    const path = own ?? (x?.screen ? byId.get(x.screen)?.picture : undefined);
+    return path && picture ? picture(path) : undefined;
+  };
+  const phone = (n.view ?? screen.view) === 'phone';
+  const shot = shotOf(at);
+  const notFor = role && n.roles.length > 0 && !n.roles.includes(role);
+  const roleTitle = (id: string) => view.roles.find((r) => r.id === id)?.title ?? id;
+  // A way to a state of this screen shows that state; a way back to what shows now stays.
+  const where = (id: string) => (id === at ? 'Stays here' : byId.get(id)?.screen === screen.id ? `Shows “${title(id)}”` : id === screen.id ? `Back to ${title(id)}` : title(id));
+
+  const wayItem = (w: ScreenWay) => {
+    const control = w.arc.picture && picture ? <img src={picture(w.arc.picture)} alt={w.name} {...stylex.props(s.controlShot)} /> : <span {...stylex.props(s.control)}>{w.name}</span>;
+    return (
+      <li key={w.arc.id} data-way={w.arc.id} {...stylex.props(s.way, w.locked && s.wayLocked)}>
+        <button type="button" disabled={w.locked || !w.to} onClick={() => w.to && go(w.to)} aria-label={`${w.name}: ${w.to ? `to ${title(w.to)}` : `runs ${w.action?.title ?? ''}`}`} {...stylex.props(s.head, shared.focusRing)}>
+          {control}
+          {w.to && (
+            <>
+              <span aria-hidden>→</span>
+              <span {...stylex.props(s.dest)}>{where(w.to)}</span>
+            </>
+          )}
+          {w.locked && <span {...stylex.props(s.muted)}>🔒︎ only {w.arc.lock.map(roleTitle).join(', ')}</span>}
+        </button>
+        {w.arc.inputs.length > 0 && <span {...stylex.props(s.runs)}>You fill in {w.arc.inputs.join(', ')}.</span>}
+        {w.action && (
+          <span {...stylex.props(s.runs)}>
+            Runs “{w.action.title}”{w.action.what ? `: ${actionBrief(w.action.what)}` : '.'}
+          </span>
+        )}
+        {w.outcomes.length > 0 && (
+          <span {...stylex.props(s.outcomes)}>
+            {w.outcomes.map((o) => (
+              <button key={o.arc.id} type="button" disabled={w.locked} onClick={() => go(o.to)} {...stylex.props(s.outcome, o.error && s.outcomeError, shared.focusRing)}>
+                {o.error ? '✕ When it fails:' : '✓'} {o.arc.name ? `${o.arc.name} · ` : ''}
+                {o.error ? title(o.to) : where(o.to)}
+              </button>
+            ))}
+          </span>
+        )}
+        {w.changes.length > 0 && <span {...stylex.props(s.runs)}>It also changes {w.changes.map(title).join(', ')}, for {[...new Set(w.changes.flatMap((c) => byId.get(c)?.roles ?? []))].map(roleTitle).join(', ') || 'others'}.</span>}
+      </li>
+    );
+  };
+
+  return (
+    <section aria-label={`Try ${screen.title}`} {...sx([s.root, xstyle], className, style)}>
+      <div {...stylex.props(s.bar)}>
+        <button type="button" disabled={trail.length < 2} onClick={() => setTrail((t) => t.slice(0, -1))} {...stylex.props(s.button, shared.focusRing)}>
+          ← Back
+        </button>
+        <nav aria-label="Where you went" {...stylex.props(s.crumbs)}>
+          {trail.map((id, i) => (
+            <span key={`${id}${i}`} style={{ display: 'contents' }}>
+              {i > 0 && <span aria-hidden {...stylex.props(s.muted)}>›</span>}
+              <button type="button" aria-current={i === trail.length - 1 || undefined} onClick={() => setTrail((t) => t.slice(0, i + 1))} {...stylex.props(s.crumb, i === trail.length - 1 && s.crumbNow, shared.focusRing)}>
+                {title(id)}
+              </button>
+            </span>
+          ))}
+        </nav>
+        {view.roles.length > 0 && (
+          <span role="radiogroup" aria-label="As" {...stylex.props(s.chips)}>
+            <span {...stylex.props(s.muted)} style={{ fontSize: 13, alignSelf: 'center' }}>As</span>
+            {[{ id: '', title: 'Anyone' }, ...view.roles].map((r) => (
+              <button key={r.id} type="button" role="radio" aria-checked={role === r.id} onClick={() => onRole(r.id)} {...stylex.props(s.button, role === r.id && s.on, shared.focusRing)}>
+                {r.title}
+              </button>
+            ))}
+          </span>
+        )}
+        <button type="button" onClick={() => onShow(at)} {...stylex.props(s.button, shared.focusRing)}>
+          Show on the map
+        </button>
+        <button type="button" aria-label="Close" onClick={onClose} {...stylex.props(s.button, shared.focusRing)}>
+          ✕
+        </button>
+      </div>
+      <div {...stylex.props(s.body)}>
+        <div {...stylex.props(s.stage)}>
+          {screen.states.length > 0 && (
+            // A screen can show many states: one picker, not a row of tabs.
+            <label {...stylex.props(s.tabs)}>
+              <span {...stylex.props(s.muted)} style={{ fontSize: 13, alignSelf: 'center' }}>
+                The screen shows
+              </span>
+              <select value={at} onChange={(e) => go(e.target.value)} {...stylex.props(s.button, s.picker, shared.focusRing)}>
+                {[screen.id, ...screen.states].map((id) => (
+                  <option key={id} value={id}>
+                    {byId.get(id)?.error ? '⚠ ' : ''}
+                    {id === screen.id ? `${title(id)} (as it opens)` : title(id)}
+                  </option>
+                ))}
+              </select>
+              <span {...stylex.props(s.muted)} style={{ fontSize: 13, alignSelf: 'center' }}>
+                {screen.states.length + 1} states
+              </span>
+            </label>
+          )}
+          {phone ? (
+            <div {...stylex.props(s.phone)}>{shot ? <img src={shot} alt={`Screenshot of ${n.title}`} {...stylex.props(s.shot, s.phoneShot)} /> : <PlacePicture kind={n.kind === 'state' || n.kind === 'action' ? 'screen' : n.kind} wireframe={n.wireframe ?? screen.wireframe} error={n.error} width={320} />}</div>
+          ) : (
+            <div {...stylex.props(s.desktop)}>
+              <div {...stylex.props(s.address)}>{screen.address ?? n.title}</div>
+              {shot ? <img src={shot} alt={`Screenshot of ${n.title}`} {...stylex.props(s.shot)} /> : <PlacePicture kind={n.kind === 'state' || n.kind === 'action' ? 'screen' : n.kind} wireframe={n.wireframe ?? screen.wireframe} error={n.error} width={720} />}
+            </div>
+          )}
+        </div>
+        <div {...stylex.props(s.side)}>
+          <div>
+            <h2 {...stylex.props(text.title)} style={{ margin: 0 }}>
+              {n.title}
+            </h2>
+            {screen.address && <div {...stylex.props(s.mono)}>{screen.address}</div>}
+          </div>
+          {notFor && <div {...stylex.props(s.notFor)}>{roleTitle(role)} cannot open this place. It is for {n.roles.map(roleTitle).join(', ')}.</div>}
+          {n.what && (
+            <p {...stylex.props(text.body, s.muted)} style={{ margin: 0 }}>
+              {more || actionBrief(n.what) === n.what ? n.what : actionBrief(n.what)?.replace(/ …$/, '')}{' '}
+              {actionBrief(n.what) !== n.what && (
+                <button type="button" onClick={() => setMore((m) => !m)} {...stylex.props(s.crumb, shared.focusRing)}>
+                  {more ? 'Less' : 'More'}
+                </button>
+              )}
+            </p>
+          )}
+          <h3 {...stylex.props(s.heading)}>What you can do here</h3>
+          {ways.length ? <ul {...stylex.props(s.list)}>{ways.map(wayItem)}</ul> : <span {...stylex.props(s.muted)}>Nothing on this place leads on.</span>}
+          {menu.length > 0 && (
+            <>
+              <h3 {...stylex.props(s.heading)}>Menu</h3>
+              <span {...stylex.props(s.chips)}>
+                {menu.map((w) => (
+                  <button key={w.arc.id} type="button" disabled={w.locked || !w.to} onClick={() => w.to && go(w.to)} {...stylex.props(s.outcome, shared.focusRing)}>
+                    {w.locked ? '🔒︎ ' : ''}
+                    {w.name}
+                  </button>
+                ))}
+              </span>
+            </>
+          )}
+          {into.length > 0 && (
+            <>
+              <h3 {...stylex.props(s.heading)}>How you get here</h3>
+              <span {...stylex.props(s.chips)}>
+                {into.map((x) => (
+                  <button key={`${x.from}|${x.name}`} type="button" onClick={() => go(x.from)} {...stylex.props(s.outcome, shared.focusRing)}>
+                    {title(x.from)} · {x.name}
+                  </button>
+                ))}
+              </span>
+            </>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}

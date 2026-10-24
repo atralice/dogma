@@ -1,6 +1,6 @@
 import { layoutAppMap, type AppMapInput } from '../layout.js';
 import { overCards } from '../geometry.js';
-import { stayActions, type AppMapGraphArc, type AppMapGraphNode } from '../model.js';
+import { screenWays, stayActions, type AppMapGraphArc, type AppMapGraphNode } from '../model.js';
 
 const node = (id: string, extra: Partial<AppMapGraphNode> = {}): AppMapGraphNode => ({
   id, kind: 'screen', title: id, states: [], roles: [], error: false, main: false, surface: 'web', ...extra,
@@ -143,3 +143,31 @@ describe('layoutAppMap', () => {
   });
 });
 
+
+describe('screenWays', () => {
+  it('lists each control of a screen with the action between and its outcomes, the menu apart, and the ways in', () => {
+    const nodes = [
+      node('login'), node('home', { states: ['home.empty'] }), node('home.empty', { kind: 'state', screen: 'home' }),
+      node('save', { kind: 'action' }), node('err', { error: true }), node('panel', { roles: ['coach'] }), node('help'),
+    ];
+    const arcs = [
+      arc('login', 'home', { name: 'Log in' }),
+      arc('home', 'save', { name: 'Guardar' }), arc('save', 'home.empty', { name: undefined }), arc('save', 'err', { error: true, name: undefined }),
+      arc('save', 'panel', { kind: 'side-effect', name: undefined }),
+      arc('home', 'help', { name: 'Ayuda', menu: true }),
+      arc('home', 'panel', { name: 'Panel', lock: ['coach'] }),
+    ];
+    const view = layoutAppMap(map(nodes, arcs));
+    const { ways, menu, into } = screenWays(view, 'home', 'athlete');
+    expect(ways.map((w) => w.name)).toEqual(['Guardar', 'Panel']);
+    const save = ways[0];
+    expect(save.action?.id).toBe('save');
+    expect(save.outcomes.map((o) => [o.to, o.error, o.stays])).toEqual([['home.empty', false, true], ['err', true, false]]);
+    expect(save.changes).toEqual(['panel']);
+    expect(ways[1]).toMatchObject({ to: 'panel', locked: true });
+    expect(menu.map((w) => w.name)).toEqual(['Ayuda']);
+    expect(into).toEqual([{ from: 'login', name: 'Log in' }]);
+    // A state has the controls of its screen too.
+    expect(screenWays(view, 'home.empty', '').ways.map((w) => w.name)).toEqual(['Guardar', 'Panel']);
+  });
+});

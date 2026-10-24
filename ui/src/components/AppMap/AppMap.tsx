@@ -18,6 +18,7 @@ import type { Point } from '../Map/Map.js';
 import { ArcLabel, MapArcs, arcPath, arcWidth, pointAlong, type MapArc } from './MapArcs.js';
 import { LayersControl, MapButton, MapControlBar, MapMenu, ViewSelector, ZoomSteps } from './MapControls.js';
 import { ActionDot, FrameClose, MapFrame, MapPointer } from './MapPieces.js';
+import { MapTry } from './MapTry.js';
 import { useTween } from './useTween.js';
 import {
   CARD_W,
@@ -439,6 +440,8 @@ export function AppMap({
   const [trail, setTrail] = useState<string[]>(() => [drawnWith(view, new Set(), byId.get(first)?.kind === 'action' ? start : first)]);
   const [details, setDetails] = useState<MapSelection | null>(null);
   const [search, setSearch] = useState<string | null>(null);
+  /** Try the app: the place it starts at, while it is open. */
+  const [tryAt, setTryAt] = useState<string | null>(null);
   // The camera. React Flow moves the map itself, so a pan or a zoom does not draw the map again: the map draws again
   // only for a new zoom step, or, far out, for names that grow or shrink with the scale. `t` is what the map was drawn
   // for; `cam` is where the camera is now.
@@ -1003,6 +1006,12 @@ export function AppMap({
     e.preventDefault();
   };
 
+  /** Where trying the app starts: the selected place, or the screen that starts a selected action or arc. */
+  const tryStart = () => {
+    const id = selection.kind === 'node' ? selection.id : (view.arcs.find((a) => a.id === selection.id)?.from ?? start);
+    if (byId.get(id)?.kind !== 'action') return id;
+    return view.arcs.find((a) => a.to === id && a.from && byId.get(a.from)?.kind !== 'action')?.from ?? start;
+  };
   /** Select a place. It joins the trail, the places that you selected, to go back to one. */
   const choose = (id: string) => {
     setZoneFocus(null);
@@ -1962,6 +1971,7 @@ export function AppMap({
           <MapButton shortcut="/" onClick={() => setSearch('')}>
             Search
           </MapButton>
+          <MapButton onClick={() => setTryAt(tryStart())}>▶ Try it</MapButton>
         </MapControlBar>
       </div>
       <div ref={viewport} onClickCapture={onClickCapture} {...stylex.props(s.viewport, s.noSelect)}>
@@ -2055,6 +2065,22 @@ export function AppMap({
       </p>
 
       <Details view={view} hrefs={hrefs} target={details} onClose={() => setDetails(null)} role={role} />
+      {tryAt && (
+        <MapTry
+          key={tryAt}
+          view={view}
+          start={tryAt}
+          role={role}
+          onRole={setRole}
+          picture={hrefs?.picture}
+          onClose={() => setTryAt(null)}
+          onShow={(id) => {
+            setTryAt(null);
+            goTo.current = true;
+            choose(id);
+          }}
+        />
+      )}
 
       <BareModal open={search !== null} onClose={() => setSearch(null)} aria-label="Search the map">
         <CommandPalette
