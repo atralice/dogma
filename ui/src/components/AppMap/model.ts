@@ -633,3 +633,13 @@ export function screenWays(view: AppMapView, at: string, role: string): { ways: 
   const once = new Map(into.map(x => [`${x.from}|${x.name}`, x]));
   return { ways, menu, into: [...once.values()] };
 }
+
+/**
+ * The name of a control, split: what the screen shows ("Sem N", "‹"), and a note that tells it apart from a control
+ * with the same text ("encabezado de la semana"). A name with no note in parentheses is all text.
+ */
+export function controlName(name: string): { text: string; note?: string } {
+  const m = name.match(/^(.*?)\s*\(([^()]*)\)\s*$/);
+  if (!m || !m[1].trim()) return { text: name };
+  return { text: m[1].trim(), note: m[2].trim() };
+}

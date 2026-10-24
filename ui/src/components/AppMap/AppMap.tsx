@@ -28,6 +28,7 @@ import {
   nameWidth,
   arcLanes,
   drawnArcs,
+  controlName,
   drawnWith,
   flowLayout,
   hiddenNodes,
@@ -1973,7 +1974,8 @@ export function AppMap({
           {labels.map(({ arc, at, lit }) => (
             <ArcLabel
               key={arc.id}
-              name={arc.name}
+              // What the screen shows; the note that tells two like controls apart is on hover.
+              name={controlName(arc.name!).text}
               control={arc.control}
               x={at.x}
               y={at.y}

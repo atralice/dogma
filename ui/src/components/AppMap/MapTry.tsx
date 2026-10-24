@@ -4,7 +4,7 @@ import { shared, text } from '../../lib/styles.js';
 import { sx, type StyleProps } from '../../lib/sx.js';
 import { colors, fonts, radius, space } from '../../tokens/tokens.stylex.js';
 import { PlacePicture } from './AppMapNode.js';
-import { actionBrief, flowStepAt, screenWays, type AppMapView, type ScreenWay } from './model.js';
+import { actionBrief, controlName, flowStepAt, screenWays, type AppMapView, type ScreenWay } from './model.js';
 
 // Try the app: one screen as a person sees it, what they can do on it, and where each thing takes them. A click goes
 // there, as in the app. The map shows where places are; this shows how the app is used, one screen at a time.
@@ -70,6 +70,7 @@ const s = stylex.create({
   // As tall as a button: a wide bar is cut to its middle, where its text is, not squashed.
   controlShot: { display: 'block', boxSizing: 'border-box', height: 28, width: 'auto', maxWidth: 120, objectFit: 'cover', borderRadius: radius.sm, borderWidth: 1, borderStyle: 'solid', borderColor: colors.lineStrong },
   thumb: { display: 'block', height: 28, width: 'auto', maxWidth: 56, objectFit: 'cover', objectPosition: 'top', borderRadius: radius.sm, borderWidth: 1, borderStyle: 'solid', borderColor: colors.line },
+  note: { fontSize: 12, color: colors.inkMuted },
   dest: { fontSize: 13, fontWeight: 600, textDecorationLine: { default: 'none', ':hover': 'underline' }, textUnderlineOffset: 3 },
   runs: { fontSize: 12.5, lineHeight: '18px', color: colors.inkMuted },
   outcomes: { display: 'flex', gap: 6, flexWrap: 'wrap' },
@@ -195,7 +196,14 @@ export function MapTry({ view, start, flow: firstFlow, role: mapRole, onRole, pi
   const where = (id: string) => (id === at ? 'Stays here' : byId.get(id)?.screen === screen.id ? `Shows “${short(id, 48)}”` : id === screen.id ? `Back to ${title(id)}` : title(id));
 
   const wayItem = (w: ScreenWay) => {
-    const control = w.arc.picture && picture ? <ControlShot src={picture(w.arc.picture)} name={w.name} /> : <span {...stylex.props(s.control)}>{w.name}</span>;
+    const { text: label, note } = controlName(w.name);
+    const control = (
+      <>
+        {/* An icon (‹, ⋮) says what it is with its note. */}
+        {w.arc.picture && picture ? <ControlShot src={picture(w.arc.picture)} name={label.length > 1 || !note ? label : note} /> : <span {...stylex.props(s.control)}>{label}</span>}
+        {note && !(w.arc.picture && picture && label.length <= 1) && <span {...stylex.props(s.note)}>{note}</span>}
+      </>
+    );
     return (
       <li key={w.arc.id} data-way={w.arc.id} data-next={isNext(w) || undefined} {...stylex.props(s.way, w.locked && s.wayLocked, isNext(w) && s.wayNext)}>
         {isNext(w) && <span {...stylex.props(s.badge)}>Next step of the flow</span>}

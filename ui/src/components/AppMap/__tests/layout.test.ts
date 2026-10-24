@@ -1,6 +1,6 @@
 import { layoutAppMap, type AppMapInput } from '../layout.js';
 import { overCards } from '../geometry.js';
-import { screenWays, stayActions, type AppMapGraphArc, type AppMapGraphNode } from '../model.js';
+import { controlName, screenWays, stayActions, type AppMapGraphArc, type AppMapGraphNode } from '../model.js';
 
 const node = (id: string, extra: Partial<AppMapGraphNode> = {}): AppMapGraphNode => ({
   id, kind: 'screen', title: id, states: [], roles: [], error: false, main: false, surface: 'web', ...extra,
@@ -169,5 +169,14 @@ describe('screenWays', () => {
     expect(into).toEqual([{ from: 'login', name: 'Log in' }]);
     // A state has the controls of its screen too.
     expect(screenWays(view, 'home.empty', '').ways.map((w) => w.name)).toEqual(['Guardar', 'Panel']);
+  });
+});
+
+describe('controlName', () => {
+  it('splits what the screen shows from the note that tells two like controls apart', () => {
+    expect(controlName('Sem N (encabezado de la semana)')).toEqual({ text: 'Sem N', note: 'encabezado de la semana' });
+    expect(controlName('‹ (volver)')).toEqual({ text: '‹', note: 'volver' });
+    expect(controlName('Entrenar')).toEqual({ text: 'Entrenar' });
+    expect(controlName('(nombre del atleta)')).toEqual({ text: '(nombre del atleta)' });
   });
 });
