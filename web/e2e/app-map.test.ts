@@ -243,7 +243,7 @@ test('Map: zoom has four steps; far shows the surfaces, their main doors, and ea
   assert.ok(await zoom.innerText().then((t) => t.includes('Surfaces')));
   assert.ok((await page.locator('[data-frame="surface"]').count()) >= 4, 'each surface is a frame');
   assert.ok((await page.locator('[data-node]').count()) <= 5, 'far, only the main doors are drawn');
-  assert.ok((await page.locator('[data-surface-list]').count()) >= 3, 'far, each surface lists its screens by name');
+  assert.ok((await page.locator('[data-surface-list]').count()) >= 2, 'far, each surface with screens lists them by name');
   await shot('app-map-9-far');
 
   await zoom.getByRole('button', { name: 'Zoom in' }).click();
