@@ -178,10 +178,13 @@ const l = stylex.create({
   dark: { opacity: 0.25 },
   // The screenshot of the control is its own look: no pill around it (D-61).
   // A thin edge: a control on a white page would melt into a light map.
-  pictured: { padding: 0, backgroundColor: 'transparent', borderColor: colors.line, borderRadius: radius.sm, overflow: 'hidden' },
+  // The screenshot of the control (D-61), in one quiet frame for all: a hairline and a little room, so pictures of
+  // different pages read as one kind of thing on the map.
+  pictured: { padding: 2, backgroundColor: colors.panel, borderColor: colors.line, borderRadius: 6, overflow: 'hidden' },
   // A wide control (a full-width button) keeps its middle, where its text is.
   // At most 120 wide and a little dim: a wide white button must not be the brightest thing on the map.
-  shot: { display: 'block', height: 24, width: 'auto', maxWidth: 120, objectFit: 'cover', opacity: 0.88 },
+  shot: { display: 'block', height: 24, width: 'auto', maxWidth: 120, objectFit: 'cover', borderRadius: 4, opacity: 0.85 },
+  shotSelected: { opacity: 1 },
   // At most as wide as the room for the name, cut to its middle: a wide button keeps the size of its text, not its sides.
   // Never wider than its own size: a small icon button stays small.
   shotWidth: (w: number) => ({ maxWidth: Math.min(w, 120), objectFit: 'cover', objectPosition: 'center' }),
@@ -253,7 +256,7 @@ export function ArcLabel({ name, control, x, y, inputs = [], picture, pictureWid
       <span {...stylex.props(l.line)}>
         {locked && <span aria-hidden>🔒︎</span>}
         {shot ? (
-          <img src={shot} alt="" loading="lazy" decoding="async" draggable={false} onError={() => setBroken(shot)} {...stylex.props(l.shot, pictureWidth !== undefined && l.shotWidth(pictureWidth))} />
+          <img src={shot} alt="" loading="lazy" decoding="async" draggable={false} onError={() => setBroken(shot)} {...stylex.props(l.shot, pictureWidth !== undefined && l.shotWidth(pictureWidth), selected && l.shotSelected)} />
         ) : (
           <span {...stylex.props(l.text)}>{name}</span>
         )}
