@@ -117,6 +117,8 @@ export function MapTry({ view, start, flow: firstFlow, role: mapRole, onRole, pi
   const [allIn, setAllIn] = useState(false);
   const byId = new Map(view.nodes.map((n) => [n.id, n]));
   const title = (id: string) => byId.get(id)?.title ?? id;
+  // Some states are named with a whole sentence: where room is short, the start of it, with all of it on hover.
+  const short = (id: string, n = 36) => (title(id).length > n ? `${title(id).slice(0, n).replace(/[\s:,(]+\S*$/, '')}…` : title(id));
   const n = byId.get(at);
   const screen = byId.get(n?.screen ?? at);
   const go = (id: string) => {
@@ -168,7 +170,7 @@ export function MapTry({ view, start, flow: firstFlow, role: mapRole, onRole, pi
   const notFor = role && n.roles.length > 0 && !n.roles.includes(role);
   const roleTitle = (id: string) => view.roles.find((r) => r.id === id)?.title ?? id;
   // A way to a state of this screen shows that state; a way back to what shows now stays.
-  const where = (id: string) => (id === at ? 'Stays here' : byId.get(id)?.screen === screen.id ? `Shows “${title(id)}”` : id === screen.id ? `Back to ${title(id)}` : title(id));
+  const where = (id: string) => (id === at ? 'Stays here' : byId.get(id)?.screen === screen.id ? `Shows “${short(id, 48)}”` : id === screen.id ? `Back to ${title(id)}` : title(id));
 
   const wayItem = (w: ScreenWay) => {
     const control = w.arc.picture && picture ? <ControlShot src={picture(w.arc.picture)} name={w.name} /> : <span {...stylex.props(s.control)}>{w.name}</span>;
@@ -222,8 +224,8 @@ export function MapTry({ view, start, flow: firstFlow, role: mapRole, onRole, pi
             {trail.map(({ id }, i) => (
               <span key={`${id}${i}`} style={{ display: 'contents' }}>
                 {i > 0 && <span aria-hidden {...stylex.props(s.muted)}>›</span>}
-                <button type="button" aria-current={i === trail.length - 1 || undefined} onClick={() => setTrail((t) => t.slice(0, i + 1))} {...stylex.props(s.crumb, i === trail.length - 1 && s.crumbNow, shared.focusRing)}>
-                  {title(id)}
+                <button type="button" title={title(id)} aria-current={i === trail.length - 1 || undefined} onClick={() => setTrail((t) => t.slice(0, i + 1))} {...stylex.props(s.crumb, i === trail.length - 1 && s.crumbNow, shared.focusRing)}>
+                  {short(id)}
                 </button>
               </span>
             ))}
@@ -270,7 +272,7 @@ export function MapTry({ view, start, flow: firstFlow, role: mapRole, onRole, pi
                 {[screen.id, ...screen.states].map((id) => (
                   <option key={id} value={id}>
                     {byId.get(id)?.error ? '⚠ ' : ''}
-                    {id === screen.id ? `${title(id)} (as it opens)` : title(id)}
+                    {id === screen.id ? `${title(id)} (as it opens)` : short(id, 60)}
                   </option>
                 ))}
               </select>
@@ -295,7 +297,7 @@ export function MapTry({ view, start, flow: firstFlow, role: mapRole, onRole, pi
         </div>
         <div {...stylex.props(s.side)}>
           <div>
-            <h2 {...stylex.props(text.title)} style={{ margin: 0 }}>
+            <h2 {...stylex.props(n.title.length > 40 ? text.heading : text.title)} style={{ margin: 0 }}>
               {n.title}
             </h2>
             {screen.address && <div {...stylex.props(s.mono)}>{screen.address}</div>}
