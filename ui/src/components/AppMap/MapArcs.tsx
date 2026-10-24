@@ -32,14 +32,31 @@ export interface MapArc {
   label?: string;
   /** A two-point line leaves and arrives up and down. Default: by its slope. */
   vertical?: boolean;
+  /** Straight pieces with round corners, through the points, in place of a smooth curve. */
+  square?: boolean;
+  /** The size of the arrowhead. Default: by the width. */
+  head?: number;
 }
 
 /** The stroke width for a weight on the control scale (cta 10 … faint link 1.5). The system starts an arc with no weight. */
 export const arcWidth = (weight: number | null | undefined) => (weight == null ? 2 : Math.round((0.9 + weight * 0.36) * 10) / 10);
 
 /** A smooth path through the points: a horizontal cubic for two points, Catmull-Rom for more. With the end and its direction. */
-export function arcPath(p: readonly Point[], vertical = false): { d: string; end: Point; angle: number } {
+export function arcPath(p: readonly Point[], vertical = false, square = false, round = 0): { d: string; end: Point; angle: number } {
   if (p.length < 2) return { d: '', end: p[0] ?? { x: 0, y: 0 }, angle: 0 };
+  if (square) {
+    // Each corner is cut by a quarter curve, as large as the pieces on each side of it let it be.
+    let d = `M${p[0].x} ${p[0].y}`;
+    for (let i = 1; i < p.length - 1; i++) {
+      const [a, c, b] = [p[i - 1], p[i], p[i + 1]];
+      const [la, lb] = [Math.hypot(c.x - a.x, c.y - a.y), Math.hypot(b.x - c.x, b.y - c.y)];
+      const r = Math.min(round, la / 2, lb / 2);
+      const [ia, ib] = [la ? r / la : 0, lb ? r / lb : 0];
+      d += ` L${c.x - (c.x - a.x) * ia} ${c.y - (c.y - a.y) * ia} Q${c.x} ${c.y} ${c.x + (b.x - c.x) * ib} ${c.y + (b.y - c.y) * ib}`;
+    }
+    const [prev, end] = [p[p.length - 2], p[p.length - 1]];
+    return { d: d + ` L${end.x} ${end.y}`, end, angle: Math.atan2(end.y - prev.y, end.x - prev.x) };
+  }
   const pieces = curveOf(p, vertical);
   const d = `M${p[0].x} ${p[0].y}` + pieces.map(([, c1, c2, e]) => ` C${c1.x} ${c1.y} ${c2.x} ${c2.y} ${e.x} ${e.y}`).join('');
   const [a, b] = [p[0], p[p.length - 1]];
@@ -107,9 +124,9 @@ export function MapArcs({ arcs, width, height, onSelect, onOpen, xstyle, classNa
   return (
     <svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} {...sx([s.svg, xstyle], className, style)}>
       {sorted.map(a => {
-        const { d, end, angle } = arcPath(a.points, a.vertical);
+        const { d, end, angle } = arcPath(a.points, a.vertical, a.square, (a.head ?? 0) * 1.4);
         const [line, head] = TONE[a.tone ?? 'ink'];
-        const size = 6 + a.width * 1.1;
+        const size = a.head ?? 6 + a.width * 1.1;
         const tip = `M${end.x} ${end.y} L${end.x - size * Math.cos(angle - 0.45)} ${end.y - size * Math.sin(angle - 0.45)} L${end.x - size * Math.cos(angle + 0.45)} ${end.y - size * Math.sin(angle + 0.45)} Z`;
         return (
           <g key={a.id} data-arc={a.id} data-tone={a.tone ?? 'ink'} data-dash={a.dash ?? 'solid'} data-lit={a.lit === false ? 'false' : 'true'}>

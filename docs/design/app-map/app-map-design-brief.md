@@ -157,6 +157,8 @@ Far out, the line between two surfaces has a name: the controls that go from one
 
 With no place in the address, the map opens far out, on the apps and their screens; a name there goes to its screen. A link to a place opens at the screens.
 
+Far out is the farthest zoom: the grid of the apps does not change with the zoom, so one zoom in goes to the zones. The grid fills the window, up to half again as large. A line far out goes from the box of one app to the box of the other, with an arrow. It goes side to side between two apps next to each other, else through the gap between the rows. Each line has its own place on a box and its own track in a gap. A person can drag the box of an app; a click on it zooms in. Open groups wait closed in while the map is far out.
+
 The role is the first choice: it sits in the bar (As Everyone, Athletes, Trainers, Admins), not in a menu.
 
 A selected place has a panel on the right: its purpose in one line, the journeys (flows) that pass through it for the chosen role, which open on the map step by step; a small screenshot, what a person can do there and where each thing leads. A row lights its line on the map; a click goes there. The panel floats over the map, so the map does not move when it opens or closes. On a busy place (more than 6 named ways), the map draws its lines without names while the panel is open: the panel names them, and a row that the pointer is on names its line.

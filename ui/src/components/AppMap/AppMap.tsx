@@ -80,7 +80,8 @@ export interface AppMapProps extends StyleProps {
 }
 
 const KIND_WORD = { screen: 'Screen', state: 'State', message: 'Message', 'third-party': 'Third-party page', cli: 'CLI', action: 'Action' } as const;
-const MIN_SCALE = 0.1;
+/** Far out is the farthest the map zooms: past it, the grid of the surfaces does not change (Antonio, 2026-10-24). */
+const MIN_SCALE = 0.2;
 /** Zoom shows what a thing is made of, in four steps (brief, Navigation). The scale picks the step. */
 const STEPS = ['Surfaces', 'Zones', 'Screens', 'Inside a screen'];
 const STEP_SCALE = [0.2, 0.45, 0.9, 1.25];
@@ -102,11 +103,11 @@ const easeInOut = (k: number) => (k < 0.5 ? 4 * k ** 3 : 1 - (-2 * k + 2) ** 3 /
 const reduceMotion = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 let probe: SVGPathElement | null = null;
 /** A point at `k` (0 to 1) along lines as the map draws them: on the curve, not on the straight line between points. */
-function alongLines(paths: ReadonlyArray<{ points: readonly Point[]; vertical?: boolean }>, k: number): Point {
+function alongLines(paths: ReadonlyArray<{ points: readonly Point[]; vertical?: boolean; square?: boolean }>, k: number): Point {
   if (typeof document !== 'undefined' && !probe) probe = document.createElementNS('http://www.w3.org/2000/svg', 'path');
   const measured = paths.map((p) => {
     if (!probe?.getTotalLength) return { p, len: Math.hypot(p.points[p.points.length - 1].x - p.points[0].x, p.points[p.points.length - 1].y - p.points[0].y), d: '' };
-    const d = arcPath(p.points, p.vertical).d;
+    const d = arcPath(p.points, p.vertical, p.square).d;
     probe.setAttribute('d', d);
     return { p, len: probe.getTotalLength(), d };
   });
@@ -258,6 +259,7 @@ const s = stylex.create({
   farHome: { color: colors.ink, fontWeight: 600 },
   farMore: { color: colors.inkFaint },
   farDim: { opacity: 0.45 },
+  farHandle: (width: number, height: number) => ({ width, height, cursor: { default: 'grab', ':active': 'grabbing' }, pointerEvents: 'auto', touchAction: 'none' }),
   zoneTitle: { paddingInline: 6, borderRadius: 4, backgroundColor: colors.raised, color: colors.inkMuted, whiteSpace: 'nowrap', pointerEvents: 'none' },
   zoneTitleDim: { opacity: 0.35 },
   dotName: { transform: 'translateX(-50%)', paddingInline: 4, borderRadius: 4, backgroundColor: colors.canvas, color: colors.inkMuted, fontSize: 11, lineHeight: '14px', whiteSpace: 'nowrap', pointerEvents: 'none' },
@@ -474,6 +476,8 @@ export function AppMap({
   const [hoverArcs, setHoverArcs] = useState<string[] | null>(null);
   const lastPanel = useRef<string | null>(null);
   const panelW = useRef(0);
+  /** The scale when the person started to move the map: a zoom far out goes on to the next step. */
+  const moveFrom = useRef<number | null>(null);
   const farPx = useRef<{ x0: number; y0: number; w: number; h: number; k: number } | null>(null);
   // The camera. React Flow moves the map itself, so a pan or a zoom does not draw the map again: the map draws again
   // only for a new zoom step, or, far out, for names that grow or shrink with the scale. `t` is what the map was drawn
@@ -613,6 +617,8 @@ export function AppMap({
    * Where a person dragged places to, from where the map puts them. Each layout keeps its own: the map (the lantern
    * and the whole map share one shape) and each flow line. A place dragged on the map stays on its flow line.
    */
+  /** Far out, where the person dragged each surface from its place in the grid, in px on the screen. */
+  const [farMoved, setFarMoved] = useState<Record<string, Point>>({});
   const [movedBy, setMovedBy] = useState<Record<string, Record<string, { dx: number; dy: number }>>>({});
   const shape = flowId ? `flow:${flowId}` : 'map';
   const moved = useMemo(() => movedBy[shape] ?? {}, [movedBy, shape]);
@@ -1550,7 +1556,13 @@ export function AppMap({
     // Far: the whole map fits, and the scale stays under the step of the zones, so the step reads as far.
     const names = n <= 1 ? FAR_LABEL * 2.5 : 0;
     const top = size.top + names;
-    const scale = n === 0 ? Math.max(MIN_SCALE, Math.min(STEP_SCALE[0] + 0.08, (size.w - 64) / width, (size.h - top - 40) / height)) : STEP_SCALE[n];
+    const scale = STEP_SCALE[n];
+    // Far out, the grid of the surfaces is centred in the window: it has its own size on the screen.
+    const g = farPx.current;
+    if (n === 0 && g && !line) {
+      setT({ scale, x: (size.w - g.w) / 2 - g.x0 * scale, y: size.top + FAR_LABEL * 2.5 * g.k + Math.max(16, (size.h - size.top - FAR_LABEL * 2.5 * g.k - g.h) / 2) - g.y0 * scale });
+      return;
+    }
     const c = at ?? (n === 0 ? { x: width / 2, y: height / 2 } : (centreOf(selection) ?? { x: width / 2, y: height / 2 }));
     // Centred on the point, but a map larger than the screen does not leave an empty side: its edge stops at the edge.
     const clamp = (v: number, room: number, len: number, from: number) => (len <= room ? from + (room - len) / 2 : Math.min(from + 24, Math.max(from + room - len - 24, v)));
@@ -1575,7 +1587,7 @@ export function AppMap({
    * Far out, each surface is the list of its screens by name, its home first, a name that two screens share once with
    * how many. The surfaces sit in a tidy grid there, titles on one line: where the places sit closer in does not matter.
    */
-  type FarSurface = { list: Array<{ id: string; title: string; home: boolean; n: number }>; more: number; size: number; at: Point; box: Rect; frame: { x: number; y: number; width: number; height: number } };
+  type FarSurface = { list: Array<{ id: string; title: string; home: boolean; n: number }>; more: number; size: number; at: Point; box: Rect; frame: { x: number; y: number; width: number; height: number }; r: number; c: number };
   const winW = size.w;
   // A big window shows the far grid larger, up to half again: the names stay easy to read and the grid fills it.
   let farK = 1;
@@ -1617,16 +1629,17 @@ export function AppMap({
     const out = new Map<string, FarSurface>();
     lists.forEach((l, i) => {
       const [c, r] = [i % cols, Math.floor(i / cols)];
-      const x = x0 + colW.slice(0, c).reduce((a, v) => a + v + g, 0);
-      const y = y0 + rowH.slice(0, r).reduce((a, v) => a + v * m + g, 0);
+      const mv = farMoved[l.b.surface] ?? { x: 0, y: 0 };
+      const x = x0 + colW.slice(0, c).reduce((a, v) => a + v + g, 0) + mv.x / t.scale;
+      const y = y0 + rowH.slice(0, r).reduce((a, v) => a + v * m + g, 0) + mv.y / t.scale;
       const at = { x: x + sz * 1.6, y: y + sz * 1.4 };
       const box: Rect = { x0: at.x, y0: at.y, x1: at.x + Math.max(...l.list.map((e) => e.title.length + 3), 4) * sz * 0.6, y1: at.y + (l.list.length + 1) * sz * 1.45 };
-      out.set(l.b.surface, { list: l.list, more: l.more, size: sz, at, box, frame: { x, y, width: l.w * m, height: l.h * m } });
+      out.set(l.b.surface, { list: l.list, more: l.more, size: sz, at, box, frame: { x, y, width: l.w * m, height: l.h * m }, r, c });
     });
     return out;
   })();
   const FAR = FAR_LABEL * farK;
-  const farList = (b: (typeof view.bands)[number]): FarSurface => farGrid.get(b.surface) ?? { list: [], more: 0, size: 0, at: { x: 0, y: 0 }, box: { x0: 0, y0: 0, x1: 0, y1: 0 }, frame: { x: 0, y: 0, width: 0, height: 0 } };
+  const farList = (b: (typeof view.bands)[number]): FarSurface => farGrid.get(b.surface) ?? { list: [], more: 0, size: 0, at: { x: 0, y: 0 }, box: { x0: 0, y0: 0, x1: 0, y1: 0 }, frame: { x: 0, y: 0, width: 0, height: 0 }, r: 0, c: 0 };
   if (!line && step === 0) {
     const bandAt = (x: Box) => view.bands.find((b) => x.x >= b.x - 1 && x.x <= b.x + b.width + 1 && x.y >= b.y - 1 && x.y <= b.y + b.height + 1);
     const ways = new Map<string, number>();
@@ -1657,31 +1670,84 @@ export function AppMap({
       for (const a of through) names.add(a.kind === 'side-effect' ? `~${by(a)}` : a.name ?? by(a));
       what.set(key, names);
     }
+    // The lines go through the gaps of the grid, so none crosses a box: side to side between two boxes next to each
+    // other in a row, else through the gap between the rows (or under the row), out of the bottom or the top of a box.
+    // Each line has its own place on the edge of a box and its own track in a gap, so no two lines draw as one.
+    const routes = new Map<string, Point[]>();
+    {
+      const u = farK / t.scale;
+      const cells = [...farGrid.values()];
+      const cellOf = (id: string) => {
+        const b0 = byId.get(id)?.box;
+        const band = b0 && bandAt(b0);
+        return band && farList(band);
+      };
+      const bottomOf = (r: number) => Math.max(...cells.filter((f) => f.r === r).map((f) => f.frame.y + f.frame.height));
+      const topOf = (r: number) => Math.min(...cells.filter((f) => f.r === r).map((f) => f.frame.y)) - (FAR * 2.4) / t.scale;
+      type Side = 'top' | 'bottom' | 'left' | 'right';
+      type Spec = { key: string; P: FarSurface; Q: FarSurface; sp: Side; sq: Side; gap?: string; g?: number };
+      const specs: Spec[] = [];
+      for (const key of ways.keys()) {
+        const [src, dst] = key.split('>');
+        const [P, Q] = [cellOf(src), cellOf(dst)];
+        if (!P || !Q || P === Q) continue;
+        if (P.r === Q.r && Math.abs(P.c - Q.c) === 1) specs.push({ key, P, Q, sp: Q.c > P.c ? 'right' : 'left', sq: Q.c > P.c ? 'left' : 'right' });
+        else if (P.r === Q.r) specs.push({ key, P, Q, sp: 'bottom', sq: 'bottom', gap: `under:${P.r}`, g: bottomOf(P.r) + 30 * u });
+        else {
+          const [hi, lo] = P.r < Q.r ? [P.r, Q.r] : [Q.r, P.r];
+          specs.push({ key, P, Q, sp: P.r < Q.r ? 'bottom' : 'top', sq: P.r < Q.r ? 'top' : 'bottom', gap: `gap:${hi}`, g: (bottomOf(hi) + topOf(lo)) / 2 });
+        }
+      }
+      // The places on each edge, in the order of where the lines go, so they do not cross at the box.
+      const ports = new Map<string, Array<{ key: string; toward: number }>>();
+      const port = (f: FarSurface, side: Side, key: string, other: FarSurface) => {
+        const id = `${f.r}:${f.c}:${side}`;
+        const toward = side === 'left' || side === 'right' ? other.frame.y : other.frame.x + (other.c > f.c ? 1 : 0);
+        ports.set(id, [...(ports.get(id) ?? []), { key, toward }]);
+      };
+      for (const sp of specs) {
+        port(sp.P, sp.sp, sp.key, sp.Q);
+        port(sp.Q, sp.sq, sp.key, sp.P);
+      }
+      const at = (f: FarSurface, side: Side, key: string): Point => {
+        const list = [...(ports.get(`${f.r}:${f.c}:${side}`) ?? [])].sort((p, q) => p.toward - q.toward || (p.key < q.key ? -1 : 1));
+        const i = list.findIndex((x) => x.key === key);
+        const k = (i + 1) / (list.length + 1);
+        const fr = f.frame;
+        // Top and bottom: right of the title, which is over the left of a box.
+        if (side === 'top') return { x: fr.x + fr.width * (0.45 + 0.5 * k), y: fr.y - 6 * u };
+        if (side === 'bottom') return { x: fr.x + fr.width * (0.45 + 0.5 * k), y: fr.y + fr.height + 6 * u };
+        return { x: side === 'left' ? fr.x - 6 * u : fr.x + fr.width + 6 * u, y: fr.y + Math.min(fr.height, 120 * u) * k };
+      };
+      // The tracks in each gap, the shortest line nearest to the boxes it joins.
+      const tracks = new Map<string, Spec[]>();
+      for (const sp of specs) if (sp.gap) tracks.set(sp.gap, [...(tracks.get(sp.gap) ?? []), sp]);
+      for (const sp of specs) {
+        const [e0, e1] = [at(sp.P, sp.sp, sp.key), at(sp.Q, sp.sq, sp.key)];
+        if (!sp.gap) {
+          // Side to side: straight, at the height of its places.
+          const y = (e0.y + e1.y) / 2;
+          routes.set(sp.key, [{ ...e0, y }, { x: (e0.x + e1.x) / 2, y }, { ...e1, y }]);
+          continue;
+        }
+        const list = tracks.get(sp.gap)!;
+        const i = list.indexOf(sp);
+        const g = sp.g! + (i - (list.length - 1) / 2) * 9 * u;
+        // Square corners, a little round (the line is `square`).
+        routes.set(sp.key, Math.abs(e1.x - e0.x) < 1 ? [e0, e1] : [e0, { x: e0.x, y: g }, { x: e1.x, y: g }, e1]);
+      }
+    }
     // The lines with the most ways first: they get their names first.
     for (const [key, n] of [...ways].sort((p, q) => q[1] - p[1])) {
       const [src, dst] = key.split('>');
-      // From the home of one surface to the home of the other, as the lists name them ("⌂ Hoy" to "⌂ Atletas"): far
-      // out, a surface is its box and the list of its screens.
-      const area = (id: string) => {
-        const b0 = byId.get(id)?.box;
-        const band = b0 && bandAt(b0);
-        if (!band) return undefined;
-        const { list, size, at } = farList(band);
-        const home = list[0];
-        if (!home) return undefined;
-        return { x: at.x - size * 0.3, y: at.y, w: (home.title.length + 3) * size * 0.62, h: size * 1.45, shape: 'card' as const };
-      };
-      const [p0, q0] = [area(src), area(dst)];
-      // A way back between the same two surfaces takes its own lane, so the two do not draw as one.
-      const lane = ways.has(`${dst}>${src}`) && src > dst ? 1 : 0;
-      if (!p0 || !q0) continue;
-      const shift = (lane * 28 * farK) / t.scale;
-      const [p, q] = [{ ...p0, y: p0.y + shift }, { ...q0, y: q0.y + shift }];
-      const points = arcPoints(p, q);
+      // From the box of one surface to the box of the other: far out, a line says that one app leads to the other, so it
+      // starts and ends at the apps, not at a row of their lists (Antonio, 2026-10-24).
+      const points = routes.get(key);
+      if (!points) continue;
       const all = [...(what.get(key) ?? [])];
       const [goes, changes] = [all.filter((x) => !x.startsWith('~')), all.filter((x) => x.startsWith('~')).map((x) => x.slice(1))];
       const names = [...goes, ...changes.map((x) => `${x} (changes ${nodeTitle(dst)})`)];
-            farLines.push({ id: `far:${key}`, points, width: Math.min(6, 1.5 + n / 2), tone: 'ink', arrow: true, lit: roleHas(src) && roleHas(dst), label: `From ${nodeTitle(src)} to ${nodeTitle(dst)}: ${names.join(', ')}` });
+            farLines.push({ id: `far:${key}`, points, square: true, head: (8 * farK) / t.scale, width: ((1 + Math.min(3, n) * 0.2) * farK) / t.scale, tone: 'ink', arrow: true, lit: roleHas(src) && roleHas(dst), label: `From ${nodeTitle(src)} to ${nodeTitle(dst)}: ${names.join(', ')}` });
       // A far line says what goes from one surface to the other, so it is not only a line (Antonio, 2026-10-23).
       // One short line far out: the first way, and an ellipsis when there are more; all of them on hover.
       const first = goes[0] ?? `changes ${nodeTitle(dst)}: ${changes[0]}`;
@@ -1781,8 +1847,10 @@ export function AppMap({
   ];
   /** What closes an open group: a check closes its copy, a stack or an action closes itself. */
   const closeOf = (f: { id: string }) => (f.id.startsWith('check:') ? toggleCheck : f.id.startsWith('tray:') ? toggleTray : toggleOpen);
+  // Far out, the map is the grid of the surfaces only: open groups wait, closed in, for the next zoom in.
+  const far = step === 0 && !line;
   // Open groups: their frames, which a person drags to move the group.
-  for (const f of placement.frames) {
+  for (const f of far ? [] : placement.frames) {
     const b = boxOf(f.id) ?? { x: f.x, y: f.y, w: f.w, h: f.h, shape: 'card' as const };
     const id = f.id.slice(f.id.indexOf(':') + 1);
     const isAction = f.id.startsWith('action:') || f.id.startsWith('check:');
@@ -1812,7 +1880,7 @@ export function AppMap({
       },
     });
   }
-  flowNodes.push(layer('layer:top', 4, arcLayer(topLines)));
+  flowNodes.push(layer('layer:top', 4, arcLayer(far ? [] : topLines)));
   for (const n of shown) {
     // Far out, the main doors stand out and the other places show faint, so a surface shows what it holds.
     // Far out, a surface lists its screens by name (below): only its main doors are drawn, where the lines between
@@ -1945,7 +2013,7 @@ export function AppMap({
       'layer:front',
       6,
       <>
-          {placement.frames.map((f) => {
+          {(far ? [] : placement.frames).map((f) => {
             const b = boxOf(f.id) ?? { x: f.x, y: f.y, w: f.w, h: f.h };
             const id = f.id.slice(f.id.indexOf(':') + 1);
             return (
@@ -1958,7 +2026,7 @@ export function AppMap({
               />
             );
           })}
-          {copies.map((c) => {
+          {(far ? [] : copies).map((c) => {
             const n = byId.get(c.id)!;
             return (
               <AppMapNode
@@ -1978,12 +2046,12 @@ export function AppMap({
               />
             );
           })}
-          {dotNames.map((n) => (
+          {(far ? [] : dotNames).map((n) => (
             <span key={`dotname:${n.id}`} data-dot-name={n.id} {...stylex.props(s.at(n.x, n.y), s.dotName)}>
               {n.text}
             </span>
           ))}
-          {closedChecks.map((c) => (
+          {(far ? [] : closedChecks).map((c) => (
             <ActionDot
               key={`check:${c.id}`}
               x={c.at.x}
@@ -1998,9 +2066,36 @@ export function AppMap({
           {step === 0 &&
             !line &&
             view.bands.map((b) => {
-              const { list, more, size, at } = farList(b);
+              const { list, more, size, at, frame } = farList(b);
               if (!list.length) return null;
-              return (
+              return [
+                // The box of a surface: a drag moves it, a click zooms in on it.
+                <div
+                  key={`drag:${b.surface}`}
+                  data-surface-drag={b.surface}
+                  aria-hidden
+                  onPointerDown={(e) => {
+                    if (e.button !== 0) return;
+                    e.stopPropagation();
+                    const start = { x: e.clientX, y: e.clientY };
+                    const from = farMoved[b.surface] ?? { x: 0, y: 0 };
+                    let moved = false;
+                    const move = (ev: PointerEvent) => {
+                      const [dx, dy] = [ev.clientX - start.x, ev.clientY - start.y];
+                      if (!moved && Math.hypot(dx, dy) < 4) return;
+                      moved = true;
+                      setFarMoved((o) => ({ ...o, [b.surface]: { x: from.x + dx, y: from.y + dy } }));
+                    };
+                    const up = () => {
+                      window.removeEventListener('pointermove', move);
+                      window.removeEventListener('pointerup', up);
+                      if (!moved) zoomTo(1, { x: view.width / 2, y: b.y + b.height / 2 });
+                    };
+                    window.addEventListener('pointermove', move);
+                    window.addEventListener('pointerup', up);
+                  }}
+                  {...stylex.props(s.at(frame.x, frame.y), s.farHandle(frame.width, frame.height))}
+                />,
                 <div
                   key={`list:${b.surface}`}
                   data-surface-list={b.surface}
@@ -2027,8 +2122,8 @@ export function AppMap({
                     </div>
                   ))}
                   {more > 0 && <div {...stylex.props(s.farMore)}>+{more} more</div>}
-                </div>
-              );
+                </div>,
+              ];
             })}
           {/* The title of a zone over the lines: a line passing behind it does not strike it through. */}
           {step >= 2 &&
@@ -2297,11 +2392,19 @@ export function AppMap({
           onMoveStart={(e) => {
             // A move of the map by the code comes with a stand-in event ({ sync: true }), not a DOM event.
             if (!(e instanceof Event)) return;
+            moveFrom.current = cam.current.scale;
             setMoving(true);
             // The person moves the map: the camera of a walk stops following, until Follow.
             if (walk) setFollow(false);
           }}
-          onMoveEnd={() => setMoving(false)}
+          onMoveEnd={() => {
+            setMoving(false);
+            // Far out, the grid does not change with the zoom: a zoom in goes on to the zones, a zoom out back to the grid.
+            const from = moveFrom.current;
+            moveFrom.current = null;
+            if (from === null || line || stepOf(cam.current.scale) !== 0 || Math.abs(cam.current.scale - from) < 0.001) return;
+            zoomTo(cam.current.scale > from ? 1 : 0);
+          }}
           onNodeDragStart={onNodeDragStart}
           onNodeDrag={onNodeDrag}
           onNodeDragStop={onNodeDragStop}
