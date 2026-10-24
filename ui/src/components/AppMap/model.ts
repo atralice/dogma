@@ -601,7 +601,9 @@ export function screenWays(view: AppMapView, at: string, role: string): { ways: 
   const shut = (a: AppMapGraphArc) => !!role && a.lock.length > 0 && !a.lock.includes(role);
   const seen = new Set<string>();
   const ways: ScreenWay[] = [], menu: ScreenWay[] = [];
-  for (const a of view.arcs.filter(x => x.kind === 'move' && (x.from === at || (x.from === screen && at !== screen)) && nodes.has(x.to))) {
+  // A state's own controls first: they are what is new on the screen.
+  const own = (x: AppMapGraphArc) => (x.from === at ? 0 : 1);
+  for (const a of view.arcs.filter(x => x.kind === 'move' && (x.from === at || (x.from === screen && at !== screen)) && nodes.has(x.to)).sort((p, q) => own(p) - own(q))) {
     const n = nodes.get(a.to)!;
     const key = `${a.name ?? ''}>${a.to}`;
     if (seen.has(key)) continue;
@@ -615,7 +617,8 @@ export function screenWays(view: AppMapView, at: string, role: string): { ways: 
       action: act,
       outcomes: outs.map(b => ({ arc: b, to: b.to, error: b.error, stays: here.has(b.to) })).sort((p, q) => Number(p.error) - Number(q.error)),
       changes: act ? [...new Set(view.arcs.filter(b => b.from === act.id && b.kind === 'side-effect').map(b => b.to))] : [],
-      locked: shut(a),
+      // Locked by the arc, or because the place or the action it leads to is not for the role.
+      locked: shut(a) || (!!role && n.roles.length > 0 && !n.roles.includes(role)),
     };
     (a.menu ? menu : ways).push(way);
   }

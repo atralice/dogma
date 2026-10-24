@@ -60,7 +60,8 @@ const s = stylex.create({
   wayLocked: { opacity: 0.5 },
   head: { display: 'flex', alignItems: 'center', gap: space.s2, flexWrap: 'wrap', padding: 0, borderWidth: 0, backgroundColor: 'transparent', color: 'inherit', font: 'inherit', textAlign: 'left', cursor: 'pointer', ':disabled': { cursor: 'default' } },
   control: { display: 'inline-flex', alignItems: 'center', height: 26, paddingInline: 10, borderRadius: radius.md, borderWidth: 1, borderStyle: 'solid', borderColor: colors.lineStrong, backgroundColor: colors.panel, fontSize: 13, fontWeight: 600 },
-  controlShot: { display: 'block', height: 28, width: 'auto', maxWidth: 220, objectFit: 'contain', borderRadius: radius.sm },
+  // As tall as a button: a wide bar is cut to its middle, where its text is, not squashed.
+  controlShot: { display: 'block', height: 28, width: 'auto', maxWidth: 120, objectFit: 'cover', borderRadius: radius.sm },
   dest: { fontSize: 13, fontWeight: 600, textDecorationLine: 'underline', textUnderlineOffset: 3 },
   runs: { fontSize: 12.5, lineHeight: '18px', color: colors.inkMuted },
   outcomes: { display: 'flex', gap: 6, flexWrap: 'wrap' },
@@ -84,16 +85,28 @@ export interface MapTryProps extends StyleProps {
   onShow: (id: string) => void;
 }
 
-export function MapTry({ view, start, role, onRole, picture, onClose, onShow, xstyle, className, style }: MapTryProps) {
+export function MapTry({ view, start, role: mapRole, onRole, picture, onClose, onShow, xstyle, className, style }: MapTryProps) {
   const [trail, setTrail] = useState([start]);
+  // With no role chosen on the map, try the screen as the first role it is for.
+  const [role, setRole] = useState(() => {
+    const x = view.nodes.find((m) => m.id === start);
+    const roles = (x?.screen ? view.nodes.find((m) => m.id === x.screen) : x)?.roles ?? [];
+    return mapRole || roles[0] || '';
+  });
+  const pickRole = (id: string) => {
+    setRole(id);
+    onRole(id);
+  };
   const at = trail[trail.length - 1];
   const [more, setMore] = useState(false);
+  const [allIn, setAllIn] = useState(false);
   const byId = new Map(view.nodes.map((n) => [n.id, n]));
   const title = (id: string) => byId.get(id)?.title ?? id;
   const n = byId.get(at);
   const screen = byId.get(n?.screen ?? at);
   const go = (id: string) => {
     setMore(false);
+    setAllIn(false);
     setTrail((t) => (t[t.length - 1] === id ? t : [...t, id]));
   };
   useEffect(() => {
@@ -103,10 +116,16 @@ export function MapTry({ view, start, role, onRole, picture, onClose, onShow, xs
   }, [onClose]);
   if (!n || !screen) return null;
   const { ways, menu, into } = screenWays(view, at, role);
-  const shotOf = (id: string) => {
+  // Two places with the same name (an error page in each app) are one way in to a reader.
+  const intoOnce = [...new Map(into.map((x) => [`${title(x.from)}|${x.name}`, x])).values()];
+  const ownShot = (id: string) => {
     const x = byId.get(id);
-    const own = x?.pictures?.[x.view ?? 'desktop'] ?? x?.picture;
-    const path = own ?? (x?.screen ? byId.get(x.screen)?.picture : undefined);
+    return x?.pictures?.[x.view ?? 'desktop'] ?? x?.picture;
+  };
+  // A state with no picture of its own shows its screen, and says so.
+  const borrowed = !ownShot(at) && at !== screen.id;
+  const shotOf = (id: string) => {
+    const path = ownShot(id) ?? (byId.get(id)?.screen ? ownShot(byId.get(id)!.screen!) : undefined);
     return path && picture ? picture(path) : undefined;
   };
   const phone = (n.view ?? screen.view) === 'phone';
@@ -117,7 +136,13 @@ export function MapTry({ view, start, role, onRole, picture, onClose, onShow, xs
   const where = (id: string) => (id === at ? 'Stays here' : byId.get(id)?.screen === screen.id ? `Shows “${title(id)}”` : id === screen.id ? `Back to ${title(id)}` : title(id));
 
   const wayItem = (w: ScreenWay) => {
-    const control = w.arc.picture && picture ? <img src={picture(w.arc.picture)} alt={w.name} {...stylex.props(s.controlShot)} /> : <span {...stylex.props(s.control)}>{w.name}</span>;
+    // The name always, so an icon or a wide bar still says what it is; its picture beside it.
+    const control = (
+      <>
+        {w.arc.picture && picture && <img src={picture(w.arc.picture)} alt="" {...stylex.props(s.controlShot)} />}
+        <span {...stylex.props(s.control)}>{w.name}</span>
+      </>
+    );
     return (
       <li key={w.arc.id} data-way={w.arc.id} {...stylex.props(s.way, w.locked && s.wayLocked)}>
         <button type="button" disabled={w.locked || !w.to} onClick={() => w.to && go(w.to)} aria-label={`${w.name}: ${w.to ? `to ${title(w.to)}` : `runs ${w.action?.title ?? ''}`}`} {...stylex.props(s.head, shared.focusRing)}>
@@ -128,7 +153,7 @@ export function MapTry({ view, start, role, onRole, picture, onClose, onShow, xs
               <span {...stylex.props(s.dest)}>{where(w.to)}</span>
             </>
           )}
-          {w.locked && <span {...stylex.props(s.muted)}>🔒︎ only {w.arc.lock.map(roleTitle).join(', ')}</span>}
+          {w.locked && <span {...stylex.props(s.muted)}>🔒︎ only {(w.arc.lock.length ? w.arc.lock : (w.action ?? byId.get(w.to ?? ''))?.roles ?? []).map(roleTitle).join(', ')}</span>}
         </button>
         {w.arc.inputs.length > 0 && <span {...stylex.props(s.runs)}>You fill in {w.arc.inputs.join(', ')}.</span>}
         {w.action && (
@@ -136,8 +161,10 @@ export function MapTry({ view, start, role, onRole, picture, onClose, onShow, xs
             Runs “{w.action.title}”{w.action.what ? `: ${actionBrief(w.action.what)}` : '.'}
           </span>
         )}
-        {w.outcomes.length > 0 && (
+        {(w.outcomes.length > 0 || w.action) && (
           <span {...stylex.props(s.outcomes)}>
+            {/* An action with no way on when it works keeps the person where they are. */}
+            {w.action && !w.outcomes.some((o) => !o.error) && <span {...stylex.props(s.outcome)}>✓ Stays here</span>}
             {w.outcomes.map((o) => (
               <button key={o.arc.id} type="button" disabled={w.locked} onClick={() => go(o.to)} {...stylex.props(s.outcome, o.error && s.outcomeError, shared.focusRing)}>
                 {o.error ? '✕ When it fails:' : '✓'} {o.arc.name ? `${o.arc.name} · ` : ''}
@@ -171,7 +198,7 @@ export function MapTry({ view, start, role, onRole, picture, onClose, onShow, xs
           <span role="radiogroup" aria-label="As" {...stylex.props(s.chips)}>
             <span {...stylex.props(s.muted)} style={{ fontSize: 13, alignSelf: 'center' }}>As</span>
             {[{ id: '', title: 'Anyone' }, ...view.roles].map((r) => (
-              <button key={r.id} type="button" role="radio" aria-checked={role === r.id} onClick={() => onRole(r.id)} {...stylex.props(s.button, role === r.id && s.on, shared.focusRing)}>
+              <button key={r.id} type="button" role="radio" aria-checked={role === r.id} onClick={() => pickRole(r.id)} {...stylex.props(s.button, role === r.id && s.on, shared.focusRing)}>
                 {r.title}
               </button>
             ))}
@@ -204,6 +231,11 @@ export function MapTry({ view, start, role, onRole, picture, onClose, onShow, xs
                 {screen.states.length + 1} states
               </span>
             </label>
+          )}
+          {borrowed && shot && (
+            <span {...stylex.props(s.muted)} style={{ fontSize: 13 }}>
+              No picture of “{n.title}” yet: this is the screen as it opens.
+            </span>
           )}
           {phone ? (
             <div {...stylex.props(s.phone)}>{shot ? <img src={shot} alt={`Screenshot of ${n.title}`} {...stylex.props(s.shot, s.phoneShot)} /> : <PlacePicture kind={n.kind === 'state' || n.kind === 'action' ? 'screen' : n.kind} wireframe={n.wireframe ?? screen.wireframe} error={n.error} width={320} />}</div>
@@ -251,11 +283,16 @@ export function MapTry({ view, start, role, onRole, picture, onClose, onShow, xs
             <>
               <h3 {...stylex.props(s.heading)}>How you get here</h3>
               <span {...stylex.props(s.chips)}>
-                {into.map((x) => (
+                {(allIn ? intoOnce : intoOnce.slice(0, 6)).map((x) => (
                   <button key={`${x.from}|${x.name}`} type="button" onClick={() => go(x.from)} {...stylex.props(s.outcome, shared.focusRing)}>
                     {title(x.from)} · {x.name}
                   </button>
                 ))}
+                {intoOnce.length > 6 && (
+                  <button type="button" onClick={() => setAllIn((v) => !v)} {...stylex.props(s.crumb, shared.focusRing)}>
+                    {allIn ? 'Fewer' : `${intoOnce.length - 6} more`}
+                  </button>
+                )}
               </span>
             </>
           )}
