@@ -474,6 +474,7 @@ export function AppMap({
   const [hoverArcs, setHoverArcs] = useState<string[] | null>(null);
   const lastPanel = useRef<string | null>(null);
   const panelW = useRef(0);
+  const farPx = useRef<{ x0: number; y0: number; w: number; h: number } | null>(null);
   // The camera. React Flow moves the map itself, so a pan or a zoom does not draw the map again: the map draws again
   // only for a new zoom step, or, far out, for names that grow or shrink with the scale. `t` is what the map was drawn
   // for; `cam` is where the camera is now.
@@ -962,6 +963,14 @@ export function AppMap({
     // The whole map fits on the screen when it can at the zoom step it is at, so every place shows.
     const fitWhole = () => {
       const n = stepOf(cam.current.scale);
+      // Far out, the map is the grid of the surfaces: centred in the window, at the scale it is at.
+      const g = farPx.current;
+      if (n === 0 && g && !line) {
+        const sc = cam.current.scale;
+        const top = CONTROLS_H + FAR_LABEL * 2.5;
+        setT({ scale: sc, x: (size.w - g.w) / 2 - g.x0 * sc, y: top + Math.max(16, (size.h - top - g.h) / 2) - g.y0 * sc });
+        return true;
+      }
       // Far out, the names of the surfaces stand over them, large: room for them under the controls.
       const names = n <= 1 ? FAR_LABEL * 2.5 : 0;
       const scale = Math.min(STEP_SCALE[n], (size.w - 64) / width, (size.h - CONTROLS_H - 40 - names) / height);
@@ -1563,6 +1572,7 @@ export function AppMap({
    * how many. The surfaces sit in a tidy grid there, titles on one line: where the places sit closer in does not matter.
    */
   type FarSurface = { list: Array<{ id: string; title: string; home: boolean; n: number }>; more: number; size: number; at: Point; box: Rect; frame: { x: number; y: number; width: number; height: number } };
+  const winW = size.w;
   const farGrid = (() => {
     if (step !== 0 || line) return new Map<string, FarSurface>();
     const size = (FAR_LABEL * 0.85) / t.scale;
@@ -1583,11 +1593,16 @@ export function AppMap({
       const h = (Math.max(1, shown.length) + 1) * size * 1.45 + size * 1.6;
       return { b, list: shown, more: list.length - shown.length, w, h };
     });
-    const cols = Math.min(3, lists.length);
     const gap = (FAR_LABEL * 7) / t.scale;
-    const colW = Array.from({ length: cols }, (_, c) => Math.max(...lists.filter((_, i) => i % cols === c).map((l) => l.w)));
+    // As many columns as the window holds, up to three: a narrow window gets a taller grid, never a cut one.
+    const widthsFor = (c: number) => Array.from({ length: c }, (_, k) => Math.max(...lists.filter((_, i) => i % c === k).map((l) => l.w)));
+    let cols = Math.min(3, lists.length);
+    while (cols > 1 && (widthsFor(cols).reduce((a, v) => a + v, 0) + gap * (cols - 1)) * t.scale > winW - 64) cols--;
+    const colW = widthsFor(cols);
     const rowH = Array.from({ length: Math.ceil(lists.length / cols) }, (_, r) => Math.max(...lists.slice(r * cols, r * cols + cols).map((l) => l.h)));
     const [x0, y0] = [Math.min(...view.bands.map((b) => b.x)), Math.min(...view.bands.map((b) => b.y))];
+    // The size of the grid on the screen, for the camera to centre it.
+    farPx.current = { x0, y0, w: (colW.reduce((a, v) => a + v, 0) + gap * (cols - 1)) * t.scale, h: (rowH.reduce((a, v) => a + v, 0) + gap * (rowH.length - 1)) * t.scale };
     const out = new Map<string, FarSurface>();
     lists.forEach((l, i) => {
       const [c, r] = [i % cols, Math.floor(i / cols)];
