@@ -2101,6 +2101,7 @@ export function AppMap({
           key={tryAt}
           view={view}
           start={tryAt}
+          flow={flowId ?? undefined}
           role={role}
           onRole={setRole}
           picture={hrefs?.picture}

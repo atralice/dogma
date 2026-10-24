@@ -4,7 +4,7 @@ import { shared, text } from '../../lib/styles.js';
 import { sx, type StyleProps } from '../../lib/sx.js';
 import { colors, fonts, radius, space } from '../../tokens/tokens.stylex.js';
 import { PlacePicture } from './AppMapNode.js';
-import { actionBrief, screenWays, type AppMapView, type ScreenWay } from './model.js';
+import { actionBrief, flowStepAt, screenWays, type AppMapView, type ScreenWay } from './model.js';
 
 // Try the app: one screen as a person sees it, what they can do on it, and where each thing takes them. A click goes
 // there, as in the app. The map shows where places are; this shows how the app is used, one screen at a time.
@@ -58,10 +58,16 @@ const s = stylex.create({
   list: { display: 'flex', flexDirection: 'column', gap: space.s2, margin: 0, padding: 0, listStyle: 'none' },
   way: { display: 'flex', flexDirection: 'column', gap: 6, padding: space.s3, borderRadius: radius.md, borderWidth: 1, borderStyle: 'solid', borderColor: colors.line, backgroundColor: colors.canvas },
   wayLocked: { opacity: 0.5 },
+  // The way the flow goes on: what to do next.
+  wayNext: { borderColor: colors.accent, boxShadow: `0 0 0 3px ${colors.accentWash}` },
+  badge: { alignSelf: 'flex-start', paddingInline: 8, borderRadius: radius.full, backgroundColor: colors.accent, color: colors.onAccent, fontSize: 11, fontWeight: 600, lineHeight: '18px' },
+  outcomeNext: { borderColor: colors.accent, backgroundColor: colors.accentWash },
+  flowNote: { padding: space.s3, borderRadius: radius.md, backgroundColor: colors.accentWash, fontSize: 13, lineHeight: '19px' },
   head: { display: 'flex', alignItems: 'center', gap: space.s2, flexWrap: 'wrap', padding: 0, borderWidth: 0, backgroundColor: 'transparent', color: 'inherit', font: 'inherit', textAlign: 'left', cursor: 'pointer', ':disabled': { cursor: 'default' } },
   control: { display: 'inline-flex', alignItems: 'center', height: 26, paddingInline: 10, borderRadius: radius.md, borderWidth: 1, borderStyle: 'solid', borderColor: colors.lineStrong, backgroundColor: colors.panel, fontSize: 13, fontWeight: 600 },
   // As tall as a button: a wide bar is cut to its middle, where its text is, not squashed.
   controlShot: { display: 'block', height: 28, width: 'auto', maxWidth: 120, objectFit: 'cover', borderRadius: radius.sm },
+  thumb: { display: 'block', height: 36, width: 'auto', maxWidth: 64, objectFit: 'cover', objectPosition: 'top', borderRadius: radius.sm, borderWidth: 1, borderStyle: 'solid', borderColor: colors.line },
   dest: { fontSize: 13, fontWeight: 600, textDecorationLine: 'underline', textUnderlineOffset: 3 },
   runs: { fontSize: 12.5, lineHeight: '18px', color: colors.inkMuted },
   outcomes: { display: 'flex', gap: 6, flexWrap: 'wrap' },
@@ -75,6 +81,8 @@ export interface MapTryProps extends StyleProps {
   view: AppMapView;
   /** The place to start at: a screen, a state or another place. */
   start: string;
+  /** A flow to follow from its first step, in place of `start`. */
+  flow?: string;
   /** The role the person plays; '' is every role. */
   role: string;
   onRole: (id: string) => void;
@@ -85,8 +93,12 @@ export interface MapTryProps extends StyleProps {
   onShow: (id: string) => void;
 }
 
-export function MapTry({ view, start, role: mapRole, onRole, picture, onClose, onShow, xstyle, className, style }: MapTryProps) {
-  const [trail, setTrail] = useState([start]);
+export function MapTry({ view, start, flow: firstFlow, role: mapRole, onRole, picture, onClose, onShow, xstyle, className, style }: MapTryProps) {
+  // Where the person went, and the step of the flow each place is (none: off the flow).
+  const [flowId, setFlowId] = useState(firstFlow && view.flows.some((f) => f.id === firstFlow) ? firstFlow : '');
+  const flow = view.flows.find((f) => f.id === flowId);
+  // On a flow, from the selected step when it is one, else from the first.
+  const [trail, setTrail] = useState<Array<{ id: string; step?: number }>>(() => (flow ? (flow.steps.includes(start) ? [{ id: start, step: flow.steps.indexOf(start) }] : [{ id: flow.steps[0], step: 0 }]) : [{ id: start }]));
   // With no role chosen on the map, try the screen as the first role it is for.
   const [role, setRole] = useState(() => {
     const x = view.nodes.find((m) => m.id === start);
@@ -97,7 +109,9 @@ export function MapTry({ view, start, role: mapRole, onRole, picture, onClose, o
     setRole(id);
     onRole(id);
   };
-  const at = trail[trail.length - 1];
+  const at = trail[trail.length - 1].id;
+  const step = trail[trail.length - 1].step;
+  const lastStep = [...trail].reverse().find((t) => t.step !== undefined)?.step ?? -1;
   const [more, setMore] = useState(false);
   const [allIn, setAllIn] = useState(false);
   const byId = new Map(view.nodes.map((n) => [n.id, n]));
@@ -107,7 +121,13 @@ export function MapTry({ view, start, role: mapRole, onRole, picture, onClose, o
   const go = (id: string) => {
     setMore(false);
     setAllIn(false);
-    setTrail((t) => (t[t.length - 1] === id ? t : [...t, id]));
+    setTrail((t) => (t[t.length - 1].id === id ? t : [...t, { id, step: flow ? flowStepAt(flow.steps, id, lastStep) : undefined }]));
+  };
+  /** Follow a flow: it starts at its first step. None: the trail goes on from where it is. */
+  const follow = (id: string) => {
+    const f = view.flows.find((x) => x.id === id);
+    setFlowId(id);
+    setTrail(f ? [{ id: f.steps[0], step: 0 }] : [{ id: at }]);
   };
   useEffect(() => {
     const key = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
@@ -115,7 +135,21 @@ export function MapTry({ view, start, role: mapRole, onRole, picture, onClose, o
     return () => window.removeEventListener('keydown', key);
   }, [onClose]);
   if (!n || !screen) return null;
-  const { ways, menu, into } = screenWays(view, at, role);
+  const { ways: all, menu: menuAll, into } = screenWays(view, at, role);
+  // On a flow: the way to its next step, by the flow's own arcs, else by where it lands.
+  // An action is not a place here: it runs inside the way that starts it. The next step is the next place, and its
+  // arcs are those of the steps in between.
+  let nextAt = step === undefined || !flow ? -1 : step + 1;
+  while (flow && nextAt > 0 && nextAt < flow.steps.length && byId.get(flow.steps[nextAt])?.kind === 'action') nextAt++;
+  const nextId = flow && nextAt > 0 ? flow.steps[nextAt] : undefined;
+  const between = flow && step !== undefined && nextId ? flow.segments.slice(step, nextAt) : [];
+  const seg = nextId ? { arcs: between.every((x) => x.arcs) ? between.flatMap((x) => x.arcs!) : null } : undefined;
+  const placeSteps = flow?.steps.filter((id) => byId.get(id)?.kind !== 'action') ?? [];
+  const isNext = (w: ScreenWay) => !!nextId && (seg?.arcs?.[0] === w.arc.id || (!seg?.arcs && (w.to === nextId || w.outcomes.some((o) => o.to === nextId))));
+  // The flow's way first; a menu item when the flow goes on through the menu.
+  const ways = [...menuAll.filter(isNext), ...[...all].sort((p, q) => Number(isNext(q)) - Number(isNext(p)))];
+  const menu = menuAll.filter((w) => !isNext(w));
+  const nextOutcome = (o: { arc: { id: string }; to: string }) => !!nextId && (seg?.arcs?.includes(o.arc.id) || (!seg?.arcs && o.to === nextId));
   // Two places with the same name (an error page in each app) are one way in to a reader.
   const intoOnce = [...new Map(into.map((x) => [`${title(x.from)}|${x.name}`, x])).values()];
   const ownShot = (id: string) => {
@@ -144,12 +178,15 @@ export function MapTry({ view, start, role: mapRole, onRole, picture, onClose, o
       </>
     );
     return (
-      <li key={w.arc.id} data-way={w.arc.id} {...stylex.props(s.way, w.locked && s.wayLocked)}>
+      <li key={w.arc.id} data-way={w.arc.id} data-next={isNext(w) || undefined} {...stylex.props(s.way, w.locked && s.wayLocked, isNext(w) && s.wayNext)}>
+        {isNext(w) && <span {...stylex.props(s.badge)}>Next step of the flow</span>}
         <button type="button" disabled={w.locked || !w.to} onClick={() => w.to && go(w.to)} aria-label={`${w.name}: ${w.to ? `to ${title(w.to)}` : `runs ${w.action?.title ?? ''}`}`} {...stylex.props(s.head, shared.focusRing)}>
           {control}
           {w.to && (
             <>
               <span aria-hidden>→</span>
+              {/* A small picture of where it leads, so two ways with the same name read apart. */}
+              {w.to !== at && shotOf(w.to) && <img src={shotOf(w.to)} alt="" {...stylex.props(s.thumb)} />}
               <span {...stylex.props(s.dest)}>{where(w.to)}</span>
             </>
           )}
@@ -166,7 +203,7 @@ export function MapTry({ view, start, role: mapRole, onRole, picture, onClose, o
             {/* An action with no way on when it works keeps the person where they are. */}
             {w.action && !w.outcomes.some((o) => !o.error) && <span {...stylex.props(s.outcome)}>✓ Stays here</span>}
             {w.outcomes.map((o) => (
-              <button key={o.arc.id} type="button" disabled={w.locked} onClick={() => go(o.to)} {...stylex.props(s.outcome, o.error && s.outcomeError, shared.focusRing)}>
+              <button key={o.arc.id} type="button" disabled={w.locked} onClick={() => go(o.to)} {...stylex.props(s.outcome, o.error && s.outcomeError, nextOutcome(o) && s.outcomeNext, shared.focusRing)}>
                 {o.error ? '✕ When it fails:' : '✓'} {o.arc.name ? `${o.arc.name} · ` : ''}
                 {o.error ? title(o.to) : where(o.to)}
               </button>
@@ -185,7 +222,7 @@ export function MapTry({ view, start, role: mapRole, onRole, picture, onClose, o
           ← Back
         </button>
         <nav aria-label="Where you went" {...stylex.props(s.crumbs)}>
-          {trail.map((id, i) => (
+          {trail.map(({ id }, i) => (
             <span key={`${id}${i}`} style={{ display: 'contents' }}>
               {i > 0 && <span aria-hidden {...stylex.props(s.muted)}>›</span>}
               <button type="button" aria-current={i === trail.length - 1 || undefined} onClick={() => setTrail((t) => t.slice(0, i + 1))} {...stylex.props(s.crumb, i === trail.length - 1 && s.crumbNow, shared.focusRing)}>
@@ -194,6 +231,16 @@ export function MapTry({ view, start, role: mapRole, onRole, picture, onClose, o
             </span>
           ))}
         </nav>
+        {view.flows.length > 0 && (
+          <select aria-label="Follow a flow" value={flowId} onChange={(e) => follow(e.target.value)} {...stylex.props(s.button, s.picker, shared.focusRing)}>
+            <option value="">Follow a flow…</option>
+            {view.flows.map((f) => (
+              <option key={f.id} value={f.id}>
+                {f.title}
+              </option>
+            ))}
+          </select>
+        )}
         {view.roles.length > 0 && (
           <span role="radiogroup" aria-label="As" {...stylex.props(s.chips)}>
             <span {...stylex.props(s.muted)} style={{ fontSize: 13, alignSelf: 'center' }}>As</span>
@@ -253,6 +300,22 @@ export function MapTry({ view, start, role: mapRole, onRole, picture, onClose, o
             </h2>
             {screen.address && <div {...stylex.props(s.mono)}>{screen.address}</div>}
           </div>
+          {flow && (
+            <div role="status" {...stylex.props(s.flowNote)}>
+              <strong>{flow.title}</strong>
+              {step === undefined
+                ? ' · off the flow here: Back goes back to it.'
+                : ` · step ${flow.steps.slice(0, step + 1).filter((id) => byId.get(id)?.kind !== 'action').length} of ${placeSteps.length}${nextId ? `. Next: ${title(nextId)}.` : '. This is the last step.'}`}
+              {nextId && seg && !seg.arcs && !ways.some(isNext) && (
+                <>
+                  {' '}
+                  <button type="button" onClick={() => go(nextId)} {...stylex.props(s.crumb, shared.focusRing)}>
+                    The map names no way to it: go there
+                  </button>
+                </>
+              )}
+            </div>
+          )}
           {notFor && <div {...stylex.props(s.notFor)}>{roleTitle(role)} cannot open this place. It is for {n.roles.map(roleTitle).join(', ')}.</div>}
           {n.what && (
             <p {...stylex.props(text.body, s.muted)} style={{ margin: 0 }}>

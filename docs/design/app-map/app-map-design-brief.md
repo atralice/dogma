@@ -155,7 +155,7 @@ Far out, the line between two surfaces has a name: the controls that go from one
 - **an arc with no dot**: a modal with the details of the arc
 - **a screen with no states**: a modal with its details. What the modal shows is not decided
 
-**Try it** shows one screen as a person uses it: its screenshot in the device it is made for, what the person can do on it, and where each thing leads. For an action, it says what the app runs, where the person goes when it works and when it fails, and what it changes for other roles. A click goes there, as in the app, and Back goes back. The role is a choice here too: a way that the role cannot take is locked. A screen with states has a picker for what the screen shows.
+**Try it** shows one screen as a person uses it: its screenshot in the device it is made for, what the person can do on it, and where each thing leads. For an action, it says what the app runs, where the person goes when it works and when it fails, and what it changes for other roles. A click goes there, as in the app, and Back goes back. The role is a choice here too: a way that the role cannot take is locked. A screen with states has a picker for what the screen shows. Try it can also follow a flow: it starts at the first step, says which step the person is at, and marks the way to the next step. An action in a flow is not a step of its own here: it runs inside the way that starts it.
 
 Zoom shows what a thing is made of. It has four steps:
 
