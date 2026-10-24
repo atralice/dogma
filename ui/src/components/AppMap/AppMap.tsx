@@ -1194,6 +1194,8 @@ export function AppMap({
   const copiesUsed = new Set<string>();
   /** The copies that a lit line lands on. A copy stands for one way in: with no lit line to it, it is dark, as the copies of the same place elsewhere. */
   const litCopies = new Set<string>();
+  /** The places and dots that a lit line leads into. */
+  const litInto = new Set<string>();
   /** The actions that the selected place starts: their ways on are the selection's own ways too. */
   const fromSelected = new Set(selectedNode ? view.arcs.filter((a) => a.from && d(a.from) === selectedNode && byId.get(a.to)?.kind === 'action').map((a) => a.to) : []);
   const busy = showPanel && !!selectedNode && arcs.filter((a) => a.name && a.from && d(a.from) === selectedNode).length > 6;
@@ -1264,6 +1266,7 @@ export function AppMap({
     // an open stack too: a big stack with all its ways lit is a knot, so a click on a state lights its ways.
     const lit = (!light || light.arcs.has(a.id)) && roleHas(d(a.from!));
     if (copy && lit) litCopies.add(copy);
+    if (lit) litInto.add(d(a.to));
     // The selection's own ways: from it, and on from the actions it starts.
     const own =
       (selectedNode !== null && (d(a.from!) === selectedNode || (byId.get(a.from!)?.kind === 'action' && fromSelected.has(a.from!)))) || (selection.kind === 'arc' && selection.id === a.id);
@@ -1452,8 +1455,11 @@ export function AppMap({
             const text = t.length > 26 ? `${t.slice(0, 25).replace(/\s+\S*$/, '')}…` : t;
             return { id, x: b.x, y: b.y + 11, text, w: text.length * 5.6 + 10 };
           })
-          // A name that would sit on the title of a zone stays on hover only.
+          // A name that would sit on the title of a zone or on a card stays on hover only; a dot that no lit line
+          // reaches has no name, as no line shows where it is from.
+          .filter((n) => litInto.has(n.id))
           .filter((n) => !zoneTitles.some((z) => n.x + n.w / 2 > z.x0 && n.x - n.w / 2 < z.x1 && n.y + 14 > z.y0 && n.y < z.y1))
+          .filter((n) => !cardBoxes.some(({ b }) => n.x + n.w / 2 > b.x - 30 && n.x - n.w / 2 < b.x + b.w + 6 && n.y + 14 > b.y - 12 && n.y < b.y + b.h + LABEL_H))
       : [];
   const labels =
     step >= 2
