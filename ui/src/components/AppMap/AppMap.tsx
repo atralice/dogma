@@ -257,6 +257,7 @@ const s = stylex.create({
   farItem: { backgroundColor: colors.canvas, paddingInline: 2 },
   farHome: { color: colors.ink, fontWeight: 600 },
   farMore: { color: colors.inkFaint },
+  farDim: { opacity: 0.3 },
   dotName: { transform: 'translateX(-50%)', paddingInline: 4, borderRadius: 4, backgroundColor: colors.canvas, color: colors.inkMuted, fontSize: 11, lineHeight: '14px', whiteSpace: 'nowrap', pointerEvents: 'none' },
   stubCount: { fontSize: 10, lineHeight: '18px', pointerEvents: 'auto', cursor: 'help' },
   // The name of a far line: what goes from one surface to the other, at a size to read far out.
@@ -1641,7 +1642,9 @@ export function AppMap({
       // Only the lines of the selected place's surface carry names: the rest say what they are on hover.
       const here = selectedNode ? bandAt(byId.get(selectedNode)?.box ?? { x: -1e9, y: -1e9, w: 0, h: 0, shape: 'dot' }) : undefined;
       const mine = !here || [src, dst].some((id) => bandAt(boxOf(id) ?? { x: -1e9, y: -1e9, w: 0, h: 0, shape: 'dot' }) === here);
-      if (at && mine) farNames.push({ id: key, at, box: box(at), text, all: names });
+      // A line that the chosen role hides has no name either.
+      const shows = !role || (roleHas(src) && roleHas(dst)) || !!layers.others;
+      if (at && mine && shows) farNames.push({ id: key, at, box: box(at), text, all: names });
     }
   }
 
@@ -1941,7 +1944,12 @@ export function AppMap({
               const { list, more, size, at } = farList(b);
               if (!list.length) return null;
               return (
-                <div key={`list:${b.surface}`} data-surface-list={b.surface} {...stylex.props(s.at(at.x, at.y), s.farList(size))}>
+                <div
+                  key={`list:${b.surface}`}
+                  data-surface-list={b.surface}
+                  // The surfaces of other roles dim with their frame.
+                  {...stylex.props(s.at(at.x, at.y), s.farList(size), !view.nodes.some((n) => n.kind === 'screen' && n.box && n.box.x >= b.x - 1 && n.box.x <= b.x + b.width + 1 && n.box.y >= b.y - 1 && n.box.y <= b.y + b.height + 1 && roleHas(n.id)) && s.farDim)}
+                >
                   {list.map((e) => (
                     <div key={e.title}>
                       <span {...stylex.props(s.farItem, e.home && s.farHome)}>
