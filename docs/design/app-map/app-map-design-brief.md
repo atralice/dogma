@@ -127,7 +127,7 @@ The map is always the same graph. A view is a way to display it: a view hides, g
 
 | View | What it does |
 | --- | --- |
-| Lantern (default) | Starts at a main door. Shows the selected node, its arcs and the nodes that they reach: one hop. The other nodes keep their place, dark |
+| Lantern (default) | Starts at a main door. Shows the selected node, its arcs and the nodes that they reach: one hop. The other nodes keep their place, dark. Their lines are hidden; the layer "Lines of other places" shows them, dark |
 | Whole map | Shows every node, lit |
 | Flow | Shows one named flow: its nodes in order, as a line |
 

@@ -1303,7 +1303,8 @@ export function AppMap({
   // The map on React Flow: each place, dot and open group is a node that a person can drag; the areas, the lines and
   // the names are layers, one node each over the whole map, that let the hand through except on their own controls.
   // The lines draw in two layers: under the open groups and over them.
-  // In the lantern, a line that the selection does not light is hidden, unless the "Other lines" layer is on.
+  // In the lantern, a line that the selection does not light is hidden, unless the layer "Lines of other places" is on:
+  // dark lines that run off to far places read as noise (Antonio, 2026-10-23).
   const arcLayer = (arcs: MapArc[]) => (
     <MapArcs
       width={width}

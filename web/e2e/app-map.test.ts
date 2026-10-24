@@ -42,7 +42,15 @@ test('Map: the lantern opens at the start door, and a click lights the place, it
   assert.equal(await signIn.getAttribute('aria-pressed'), 'true', 'the map opens at its start, the sign-in door');
   assert.ok(await lit('github-oauth'), 'one hop from Sign in: the GitHub sign-in page');
   assert.ok(!(await lit('tickets')), 'the rest keeps its place, dark');
-  assert.ok((await page.locator('g[data-arc][data-lit="false"]').count()) > 0, 'the other arcs keep their place, dark: a click changes only what is lit');
+  assert.equal(await page.locator('g[data-arc][data-lit="false"]').count(), 0, 'the lines of other places are hidden: only what the selection touches draws');
+  // The layer "Lines of other places" draws them again, dark, in their place.
+  await page.getByRole('button', { name: 'Layers' }).click();
+  await page.getByRole('switch', { name: 'Lines of other places' }).click();
+  await page.keyboard.press('Escape');
+  assert.ok((await page.locator('g[data-arc][data-lit="false"]').count()) > 0, 'with the layer on, the other arcs keep their place, dark');
+  await page.getByRole('button', { name: 'Layers' }).click();
+  await page.getByRole('switch', { name: 'Lines of other places' }).click();
+  await page.keyboard.press('Escape');
   assert.ok(await page.getByRole('button', { name: /^Sign in with GitHub: from Sign in/ }).first().isVisible(), 'a lit arc shows its name, in the look of its control');
   await shot('app-map-1-lantern');
 
