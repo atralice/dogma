@@ -1037,6 +1037,13 @@ export function AppMap({
     e.preventDefault();
   };
 
+  /** The roles of a place: those of its screen, for a state. */
+  const placeRoles = (id: string) => (byId.get(byId.get(id)?.screen ?? id) ?? byId.get(id))?.roles ?? [];
+  /** The surface a place is in, by name. */
+  const surfaceTitle = (id: string) => {
+    const n = byId.get(byId.get(id)?.screen ?? id) ?? byId.get(id);
+    return view.bands.find((b) => b.surface === n?.surface)?.title;
+  };
   /** Where trying the app starts: the selected place, or the screen that starts a selected action or arc. */
   // The panel shows the selected place or action at the screens zoom, in the lantern; not over Try it or a flow. It
   // floats over the map, so it never moves the map.
@@ -2158,7 +2165,8 @@ export function AppMap({
     <div onKeyDown={shortcuts ? undefined : searchKey} {...sx([s.root, rootHeight !== undefined && s.height(rootHeight), xstyle], className, style)}>
       <div {...stylex.props(s.controls, s.noSelect)}>
         <MapControlBar xstyle={s.controlsOn}>
-          <ViewSelector value={mode} flows={view.flows} onChange={setMode} />
+          {/* With a role chosen, the flows of that role: its jobs, not every flow of the app. */}
+          <ViewSelector value={mode} flows={role ? view.flows.filter((f) => `flow:${f.id}` === mode || f.steps.some((x) => placeRoles(x).includes(role))) : view.flows} onChange={setMode} />
           <RoleSwitch roles={view.roles} role={role} onRole={setRole} />
           <MapMenu label="Main doors" trigger="Doors" sections={[{ heading: 'Main doors', items: mainDoorItems }]} onChange={enter} />
           <LayersControl
@@ -2348,9 +2356,11 @@ export function AppMap({
             <CommandGroup label="Places">
               {view.nodes
                 .filter((n) => matches(`${n.title} ${n.id}`, search ?? ''))
+                // The chosen role's places first: two screens named Atletas, the trainer's one first for a trainer.
+                .sort((p, q) => Number(!!role && placeRoles(q.id).includes(role)) - Number(!!role && placeRoles(p.id).includes(role)))
                 .slice(0, 30)
                 .map((n) => (
-                  <CommandItem key={n.id} value={`node:${n.id}`} icon={n.kind === 'action' ? '•' : n.kind === 'message' ? '✉' : '▭'} meta={KIND_WORD[n.kind]}>
+                  <CommandItem key={n.id} value={`node:${n.id}`} icon={n.kind === 'action' ? '•' : n.kind === 'message' ? '✉' : '▭'} meta={`${KIND_WORD[n.kind]}${surfaceTitle(n.id) ? ` · ${surfaceTitle(n.id)}` : ''}`}>
                     {n.title}
                   </CommandItem>
                 ))}
