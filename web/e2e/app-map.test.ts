@@ -232,7 +232,7 @@ test('Map: details, search, and a selection that moves nothing', async () => {
   assert.equal(await page.locator('.react-flow__viewport').getAttribute('style'), map, 'the map does not move');
 });
 
-test('Map: zoom has four steps; far shows the surfaces, their main doors lit and the other places faint', async () => {
+test('Map: zoom has four steps; far shows the surfaces, their main doors, and each surface lists its screens', async () => {
   await open('?node=sign-in');
   const zoom = page.getByRole('group', { name: 'Zoom' });
   assert.equal(await zoom.innerText().then((t) => t.includes('Screens')), true, 'it opens at the screens');
@@ -242,7 +242,8 @@ test('Map: zoom has four steps; far shows the surfaces, their main doors lit and
   await page.waitForTimeout(350);
   assert.ok(await zoom.innerText().then((t) => t.includes('Surfaces')));
   assert.ok((await page.locator('[data-frame="surface"]').count()) >= 4, 'each surface is a frame');
-  assert.ok((await page.locator('[data-node]').count()) > 5, 'far, the other places show too, faint');
+  assert.ok((await page.locator('[data-node]').count()) <= 5, 'far, only the main doors are drawn');
+  assert.ok((await page.locator('[data-surface-list]').count()) >= 3, 'far, each surface lists its screens by name');
   await shot('app-map-9-far');
 
   await zoom.getByRole('button', { name: 'Zoom in' }).click();

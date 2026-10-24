@@ -6,7 +6,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type
 import { shared } from '../../lib/styles.js';
 import { sx, type StyleProps } from '../../lib/sx.js';
 import { Button } from '../Button/Button.js';
-import { colors, shadows } from '../../tokens/tokens.stylex.js';
+import { colors, fonts, shadows } from '../../tokens/tokens.stylex.js';
 import { CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandPalette, matches } from '../CommandPalette/CommandPalette.js';
 import { KeyValue, type KeyValueItem } from '../KeyValue/KeyValue.js';
 import { BareModal, Modal, ModalBody, ModalDescription, ModalHeader, ModalTitle } from '../Modal/Modal.js';
@@ -252,7 +252,11 @@ const s = stylex.create({
   // The map is moved, clicked and double-clicked, not read as text: no text selection on it. The details can be.
   noSelect: { userSelect: 'none', WebkitUserSelect: 'none' },
   layerBox: (w: number, h: number) => ({ position: 'relative', width: w, height: h }),
-  farFaint: { opacity: 0.5 },
+  farList: (size: number) => ({ fontSize: size, lineHeight: 1.45, color: colors.inkMuted, fontFamily: fonts.sans, whiteSpace: 'nowrap', pointerEvents: 'none' }),
+  // On the canvas ground, so a line that passes behind does not cross the letters.
+  farItem: { backgroundColor: colors.canvas, paddingInline: 2 },
+  farHome: { color: colors.ink, fontWeight: 600 },
+  farMore: { color: colors.inkFaint },
   dotName: { transform: 'translateX(-50%)', paddingInline: 4, borderRadius: 4, backgroundColor: colors.canvas, color: colors.inkMuted, fontSize: 11, lineHeight: '14px', whiteSpace: 'nowrap', pointerEvents: 'none' },
   stubCount: { fontSize: 10, lineHeight: '18px', pointerEvents: 'auto', cursor: 'help' },
   // The name of a far line: what goes from one surface to the other, at a size to read far out.
@@ -1540,6 +1544,28 @@ export function AppMap({
   // arc from its main door to the place it leads to when that is a main door, else to the main door of that surface.
   const farLines: MapArc[] = [];
   const farNames: Array<{ id: string; at: Point; box: Rect; text: string; all: string[] }> = [];
+  /** Far out, the screens of a surface by name, its home first; a name that two screens share once, with how many. */
+  const farList = (b: (typeof view.bands)[number]) => {
+    const inBand = (x: Box) => x.x >= b.x - 1 && x.x <= b.x + b.width + 1 && x.y >= b.y - 1 && x.y <= b.y + b.height + 1;
+    const home = view.surfaceDoors[b.surface];
+    const screens = view.nodes
+      .filter((n) => n.kind === 'screen' && !n.error && n.box && inBand(n.box))
+      .sort((p, q) => Number(q.id === home) - Number(p.id === home) || p.box!.y - q.box!.y || p.box!.x - q.box!.x);
+    const names = new Map<string, { title: string; home: boolean; n: number }>();
+    for (const n of screens) {
+      const e = names.get(n.title);
+      if (e) e.n++;
+      else names.set(n.title, { title: n.title, home: n.id === home, n: 1 });
+    }
+    const r = surfaceRect(b);
+    const size = (FAR_LABEL * 0.85) / t.scale;
+    const max = Math.max(3, Math.floor((r.height - (FAR_LABEL * 3) / t.scale) / (size * 1.45)));
+    const list = [...names.values()];
+    const shown = list.slice(0, max);
+    const at = { x: r.x + size * 1.6, y: r.y + (FAR_LABEL * 1.8) / t.scale };
+    const box: Rect = { x0: at.x, y0: at.y, x1: at.x + Math.max(...shown.map((e) => e.title.length + 3)) * size * 0.6, y1: at.y + (shown.length + 1) * size * 1.45 };
+    return { list: shown, more: list.length - shown.length, size, at, box };
+  };
   if (!line && step === 0) {
     const bandAt = (x: Box) => view.bands.find((b) => x.x >= b.x - 1 && x.x <= b.x + b.width + 1 && x.y >= b.y - 1 && x.y <= b.y + b.height + 1);
     const ways = new Map<string, number>();
@@ -1550,6 +1576,8 @@ export function AppMap({
       const r = surfaceRect(b);
       return { x0: r.x, y0: r.y - (FAR_LABEL * 2.4) / t.scale, x1: r.x + (b.title.length * FAR_LABEL * 0.8) / t.scale, y1: r.y + 4 / t.scale };
     });
+    // The lists of screens are in the way too: a line's name does not cover them.
+    titles.push(...view.bands.map((b) => farList(b).box));
     for (const c of view.copies) {
       const real = byId.get(c.id)?.box;
       // A copy of an action is where a surface starts it: its arcs stay in that surface, so no one goes far.
@@ -1707,12 +1735,13 @@ export function AppMap({
   flowNodes.push(layer('layer:top', 4, arcLayer(topLines)));
   for (const n of shown) {
     // Far out, the main doors stand out and the other places show faint, so a surface shows what it holds.
-    const faint = step === 0 && !view.mainDoors.includes(n.id);
-    if (faint && n.kind === 'action') continue;
+    // Far out, a surface lists its screens by name (below): only its main doors are drawn, where the lines between
+    // surfaces start and end.
+    if (step === 0 && !view.mainDoors.includes(n.id)) continue;
     const b = boxOf(n.id);
     if (!b) continue;
     const top = inGroup(n.id);
-    const lit = !faint && (((!light || light.nodes.has(n.id)) && roleHas(n.id)) || top || (selection.kind === 'node' && d(selection.id) === n.id));
+    const lit = ((!light || light.nodes.has(n.id)) && roleHas(n.id)) || top || (selection.kind === 'node' && d(selection.id) === n.id);
     const selected = selection.kind === 'node' && d(selection.id) === n.id;
     const label = `${KIND_WORD[n.kind]} ${n.title}${n.error ? ', error' : ''}${n.states.length ? `, ${n.states.length + 1} states` : ''}`;
     const door = doorOf(n.id);
@@ -1756,9 +1785,7 @@ export function AppMap({
             y={0}
             width={CARD_W}
             card={b.w !== CARD_W ? { w: b.w, h: b.h } : undefined}
-            // Far out, a place that is not a main door shows faint, but still shows what the surface holds.
-            lit={lit || faint}
-            xstyle={faint && s.farFaint}
+            lit={lit}
             selected={selected}
             door={door ? { locked: door.lock.length > 0, main: door.main, singleUse: door.singleUse, clock: !!door.schedule } : null}
             stack={n.states.length && !open.has(n.id) ? n.states.length + 1 : undefined}
@@ -1886,6 +1913,27 @@ export function AppMap({
               onOpen={() => toggleCheck(c.id)}
             />
           ))}
+          {/* Far out, each surface says what it holds: its screens by name, its home first. */}
+          {step === 0 &&
+            !line &&
+            view.bands.map((b) => {
+              const { list, more, size, at } = farList(b);
+              if (!list.length) return null;
+              return (
+                <div key={`list:${b.surface}`} data-surface-list={b.surface} {...stylex.props(s.at(at.x, at.y), s.farList(size))}>
+                  {list.map((e) => (
+                    <div key={e.title}>
+                      <span {...stylex.props(s.farItem, e.home && s.farHome)}>
+                        {e.home ? '⌂ ' : ''}
+                        {e.title}
+                        {e.n > 1 ? ` ×${e.n}` : ''}
+                      </span>
+                    </div>
+                  ))}
+                  {more > 0 && <div {...stylex.props(s.farMore)}>+{more} more</div>}
+                </div>
+              );
+            })}
           {farNames.map((f) => (
             <span key={`far:${f.id}`} data-far-name={f.id} title={f.all.join('\n')} {...stylex.props(s.at(f.at.x, f.at.y), s.farName(FAR_LABEL / t.scale))}>
               {f.text}
