@@ -35,8 +35,12 @@ const zoomOut = async () => {
   await page.waitForTimeout(400);
 };
 
-test('Map: the lantern opens at the start door, and a click lights the place, its arcs in and out, and the places at their ends', async () => {
+test('Map: with no place to open at, it opens far out on the apps; the lantern at a place lights it, its arcs, and the places at their ends', async () => {
   await open('');
+  await page.locator('[data-surface-list]').first().waitFor();
+  assert.ok((await page.locator('[data-surface-list]').count()) >= 2, 'far out, each app lists its screens');
+  assert.ok(!page.url().includes('node='), 'the address stays clean until the person picks a place');
+  await open('?node=sign-in');
   const signIn = page.getByRole('button', { name: /^Screen Sign in/ });
   await signIn.waitFor();
   assert.equal(await signIn.getAttribute('aria-pressed'), 'true', 'the map opens at its start, the sign-in door');

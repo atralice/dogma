@@ -254,7 +254,7 @@ const s = stylex.create({
   layerBox: (w: number, h: number) => ({ position: 'relative', width: w, height: h }),
   farList: (size: number) => ({ fontSize: size, lineHeight: 1.45, color: colors.inkMuted, fontFamily: fonts.sans, whiteSpace: 'nowrap', pointerEvents: 'none' }),
   // On the canvas ground, so a line that passes behind does not cross the letters.
-  farItem: { backgroundColor: colors.canvas, paddingInline: 2 },
+  farItem: { padding: 0, paddingInline: 2, borderWidth: 0, backgroundColor: colors.canvas, color: 'inherit', font: 'inherit', textAlign: 'left', cursor: 'pointer', pointerEvents: 'auto', textDecorationLine: { default: 'none', ':hover': 'underline' } },
   farHome: { color: colors.ink, fontWeight: 600 },
   farMore: { color: colors.inkFaint },
   farDim: { opacity: 0.45 },
@@ -477,7 +477,9 @@ export function AppMap({
   // The camera. React Flow moves the map itself, so a pan or a zoom does not draw the map again: the map draws again
   // only for a new zoom step, or, far out, for names that grow or shrink with the scale. `t` is what the map was drawn
   // for; `cam` is where the camera is now.
-  const [t, setDrawnAt] = useState({ x: 0, y: 0, scale: STEP_SCALE[2] });
+  // With no place to open at, the map opens far out, on the apps and their screens: what the app is, before where a
+  // line goes. A link to a place opens at the screens.
+  const [t, setDrawnAt] = useState({ x: 0, y: 0, scale: STEP_SCALE[initialSelected && byId.has(initialSelected) ? 2 : 0] });
   const cam = useRef(t);
   const flowApi = useRef<ReactFlowInstance | null>(null);
   const drawAgain = (a: number, b: number) => stepOf(a) !== stepOf(b) || (stepOf(b) <= 1 && Math.abs(a - b) / a > 0.03);
@@ -987,7 +989,8 @@ export function AppMap({
   }, [selection, line, mode, size.w, size.h, width, height]);
   // The address keeps the place and the view, so a link opens the same map.
   useEffect(() => {
-    if (!syncUrl) return;
+    // The address keeps what the person chose: a map opened far out keeps a clean address until then.
+    if (!syncUrl || (!followed.current && !initialSelected)) return;
     const url = new URL(window.location.href);
     url.searchParams.set(selection.kind, selection.id);
     url.searchParams.delete(selection.kind === 'node' ? 'arc' : 'node');
@@ -1559,20 +1562,20 @@ export function AppMap({
    * Far out, each surface is the list of its screens by name, its home first, a name that two screens share once with
    * how many. The surfaces sit in a tidy grid there, titles on one line: where the places sit closer in does not matter.
    */
-  type FarSurface = { list: Array<{ title: string; home: boolean; n: number }>; more: number; size: number; at: Point; box: Rect; frame: { x: number; y: number; width: number; height: number } };
+  type FarSurface = { list: Array<{ id: string; title: string; home: boolean; n: number }>; more: number; size: number; at: Point; box: Rect; frame: { x: number; y: number; width: number; height: number } };
   const farGrid = (() => {
     if (step !== 0 || line) return new Map<string, FarSurface>();
     const size = (FAR_LABEL * 0.85) / t.scale;
     const lists = view.bands.map((b) => {
       const inBand = (x: Box) => x.x >= b.x - 1 && x.x <= b.x + b.width + 1 && x.y >= b.y - 1 && x.y <= b.y + b.height + 1;
       const home = view.surfaceDoors[b.surface];
-      const names = new Map<string, { title: string; home: boolean; n: number }>();
+      const names = new Map<string, { id: string; title: string; home: boolean; n: number }>();
       for (const n of view.nodes
         .filter((x) => x.kind === 'screen' && !x.error && x.box && inBand(x.box))
         .sort((p, q) => Number(q.id === home) - Number(p.id === home) || p.box!.y - q.box!.y || p.box!.x - q.box!.x)) {
         const e = names.get(n.title);
         if (e) e.n++;
-        else names.set(n.title, { title: n.title, home: n.id === home, n: 1 });
+        else names.set(n.title, { id: n.id, title: n.title, home: n.id === home, n: 1 });
       }
       const list = [...names.values()];
       const shown = list.slice(0, 14);
@@ -1979,11 +1982,21 @@ export function AppMap({
                 >
                   {list.map((e) => (
                     <div key={e.title}>
-                      <span {...stylex.props(s.farItem, e.home && s.farHome)}>
+                      {/* A name goes to its screen, at the zoom of the screens. */}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const box = byId.get(e.id)?.box;
+                          goTo.current = true;
+                          choose(e.id);
+                          if (box) zoomTo(2, { x: box.x + box.w / 2, y: box.y + box.h / 2 });
+                        }}
+                        {...stylex.props(s.farItem, e.home && s.farHome, shared.focusRing)}
+                      >
                         {e.home ? '⌂ ' : ''}
                         {e.title}
                         {e.n > 1 ? ` ×${e.n}` : ''}
-                      </span>
+                      </button>
                     </div>
                   ))}
                   {more > 0 && <div {...stylex.props(s.farMore)}>+{more} more</div>}
