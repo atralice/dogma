@@ -574,6 +574,16 @@ export function AppMap({
     // Stacks first, so an action inside a stack opens there; then left to right.
     const stackFirst = (id: string) => (byId.get(id)?.states.length ? 0 : 1);
     for (const id of [...open].sort((p, q) => stackFirst(p) - stackFirst(q) || (boxes.get(p)?.x ?? 0) - (boxes.get(q)?.x ?? 0))) {
+      // A copy of an action opens where the copy is, the place you double-clicked, not at the action far away.
+      const copyOfAct = id.startsWith('copy:') ? view.copies.find((c) => c.key === id && c.box.shape === 'dot') : undefined;
+      if (copyOfAct) {
+        const at = boxes.get(id);
+        if (at && !hidden.has(copyOfAct.id)) {
+          const g = openAction(view, copyOfAct.id, at);
+          placeGroup(id, g, { ...g.frame, id: `action:${id}` });
+        }
+        continue;
+      }
       const n = byId.get(id);
       const b = boxes.get(id);
       if (!n || !b || hidden.has(id)) continue;
@@ -1004,7 +1014,8 @@ export function AppMap({
   // An open group covers what is under it: its frame, its lines and its places draw above the rest of the map. An
   // action that leads from an open stack into it draws there too, so its dot shows inside the frame.
   const inStack = (id: string) => placement.owner.has(id) || (open.has(id) && !!byId.get(id)?.states.length);
-  const openAct = (id: string) => open.has(id) && byId.get(id)?.kind === 'action' && placement.boxes.get(id)?.shape === 'card';
+  const openAct = (id: string) =>
+    open.has(id) && (byId.get(id)?.kind === 'action' || id.startsWith('copy:')) && placement.boxes.get(id)?.shape === 'card';
   const inGroup = (id: string) =>
     inStack(id) ||
     openAct(id) ||
@@ -1384,7 +1395,7 @@ export function AppMap({
             width={b.w}
             height={b.h}
             selected={isAction && selection.kind === 'node' && selection.id === id}
-            onSelect={() => (isAction ? choose(id) : setSelection({ kind: 'node', id }))}
+            onSelect={() => (isAction ? choose(copyById.get(id) ?? id) : setSelection({ kind: 'node', id }))}
             onClose={() => closeOf(f)(id)}
           />
         ),
@@ -1475,7 +1486,7 @@ export function AppMap({
             );
           })}
           {view.copies
-            .filter((c) => step > 0 && copiesUsed.has(c.key))
+            .filter((c) => step > 0 && copiesUsed.has(c.key) && !open.has(c.key))
             .map((c) => {
               const n = byId.get(c.id)!;
               const b = boxOf(c.key)!;
@@ -1490,7 +1501,7 @@ export function AppMap({
                     selected={selection.kind === 'node' && selection.id === c.id}
                     label={`Copy of action ${n.title}`}
                     onSelect={() => choose(c.id)}
-                    onOpen={() => toggleOpen(c.id)}
+                    onOpen={() => toggleOpen(c.key)}
                   />
                 );
               return (

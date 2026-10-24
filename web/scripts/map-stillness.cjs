@@ -8,9 +8,6 @@ const page_ = process.argv[2] || 'http://localhost:5180/r/atralice/gb/map/';
   const p = await b.newPage({ viewport: { width: 1440, height: 900 } });
   const fails = [];
   let clicks = 0, opened = 0;
-  for (const start of ['login', 'athlete-profile', 'trainer-athlete', 'admin-home']) {
-  await p.goto(`${page_}?node=${start}`, { waitUntil: 'networkidle' });
-  await p.waitForTimeout(800);
   const camera = () => p.evaluate(() => document.querySelector('.react-flow__viewport').style.transform);
   // Where each card on the screen is, by its label.
   const places = () => p.evaluate(() => Object.fromEntries([...document.querySelectorAll('[data-kind]:not([data-map-copy])')].map(e => {
@@ -22,6 +19,9 @@ const page_ = process.argv[2] || 'http://localhost:5180/r/atralice/gb/map/';
     const box = await card.boundingBox();
     return !!box && box.x > 0 && box.y > 140 && box.x + box.width < 1440 && box.y + box.height < 900;
   };
+  for (const start of ['login', 'athlete-profile', 'trainer-athlete', 'admin-home']) {
+  await p.goto(`${page_}?node=${start}`, { waitUntil: 'networkidle' });
+  await p.waitForTimeout(800);
   // Each card by its node id, so a details icon that shows on a selected card is never taken for it.
   const ids = await p.evaluate(() => [...document.querySelectorAll('[data-kind="screen"][data-node]:not([data-map-copy])')].map(e => e.dataset.node));
   const visibleCards = [];
@@ -60,6 +60,27 @@ const page_ = process.argv[2] || 'http://localhost:5180/r/atralice/gb/map/';
     if (c0 !== await camera()) fails.push(`a click on a copy moved the camera (from ${start})`);
   }
   }
+  // An action dot (or a copy of one) on the screen opens its box on the screen, and no place moves.
+  let dots = 0;
+  for (const start of ['trainer-athlete-week', 'athlete-day', 'admin-user']) {
+    await p.goto(`${page_}?node=${start}`, { waitUntil: 'networkidle' });
+    await p.waitForTimeout(800);
+    const labels = await p.evaluate(() => [...document.querySelectorAll('button')].filter(b => /^(Action|Copy of action) /.test(b.getAttribute('aria-label') || '')).filter(b => { const r = b.getBoundingClientRect(); return r.x > 20 && r.y > 150 && r.right < innerWidth - 20 && r.bottom < innerHeight - 20; }).map(b => b.getAttribute('aria-label')).slice(0, 3));
+    for (const label of labels) {
+      await p.goto(`${page_}?node=${start}`, { waitUntil: 'networkidle' });
+      await p.waitForTimeout(800);
+      const [c0, p0] = [await camera(), await places()];
+      await p.getByRole('button', { name: label, exact: true }).first().dblclick();
+      await p.waitForTimeout(800);
+      const box = await p.evaluate(() => { const f = [...document.querySelectorAll('[data-frame="group"]')].pop(); if (!f) return null; const r = f.getBoundingClientRect(); return { x: r.x, y: r.y, right: r.right, bottom: r.bottom }; });
+      if (!box) fails.push(`double-click did not open ${label}`);
+      else if (box.right < 0 || box.x > 1440 || box.bottom < 0 || box.y > 900) fails.push(`${label} opened off the screen`);
+      if (c0 !== await camera()) fails.push(`opening ${label} moved the camera`);
+      const m = moved(p0, await places()); if (m.length) fails.push(`opening ${label} moved ${m.length} places`);
+      dots++;
+    }
+  }
+  console.log(`opened ${dots} action dots`);
   console.log(`clicked ${clicks} cards, opened ${opened} stacks; ${fails.length ? 'FAIL' : 'PASS'}`);
   for (const f of fails) console.log(' ', f);
   process.exitCode = fails.length ? 1 : 0;
