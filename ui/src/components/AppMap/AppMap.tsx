@@ -176,6 +176,8 @@ const overlap = (a: Rect, b: Rect) => Math.max(0, Math.min(a.x1, b.x1) - Math.ma
 const NAME_H = 24;
 /** Where along its line a name may sit, from the middle out. */
 const SPOTS = [0.5, 0.45, 0.55, 0.4, 0.6, 0.35, 0.65, 0.3, 0.7, 0.25, 0.75, 0.2, 0.8, 0.15, 0.85];
+/** Where the names of a hub's ways may sit: past the middle first. */
+const HUB_SPOTS = [0.65, 0.7, 0.6, 0.75, 0.55, 0.8, 0.5, 0.85, 0.45, 0.4, 0.35];
 
 /**
  * Where the names of arcs go, so that none covers a place, its name, an action dot or another name. Each name tries
@@ -199,9 +201,14 @@ function placeNames<T extends { arc: AppMapGraphArc; at: { x: number; y: number 
     ];
   });
   const placed: Rect[] = [];
+  // A place with many named ways (an admin home): their names sit further along, toward where each goes, so they do
+  // not pile up in one column next to it.
+  const out = new Map<string, number>();
+  for (const n of named) out.set(n.arc.from ?? '', (out.get(n.arc.from ?? '') ?? 0) + 1);
   return named.map((n) => {
     const half = nameWidth(n.arc) / 2;
-    const spots = [n.at, ...SPOTS.map((k) => pointAlong(n.points, k))];
+    const hub = (out.get(n.arc.from ?? '') ?? 0) > 6;
+    const spots = hub ? HUB_SPOTS.map((k) => pointAlong(n.points, k)) : [n.at, ...SPOTS.map((k) => pointAlong(n.points, k))];
     let best = { at: n.at, cost: Infinity, r: { x0: 0, y0: 0, x1: 0, y1: 0 } };
     // Only what is in reach of the spots can be covered: the rest of the map is not counted for each spot.
     const reach = { x0: Math.min(...spots.map((p) => p.x)) - half - 80, y0: Math.min(...spots.map((p) => p.y)) - 80, x1: Math.max(...spots.map((p) => p.x)) + half + 120, y1: Math.max(...spots.map((p) => p.y)) + 80 };

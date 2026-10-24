@@ -75,7 +75,8 @@ const s = stylex.create({
   runs: { fontSize: 12.5, lineHeight: '18px', color: colors.inkMuted },
   outcomes: { display: 'flex', gap: 6, flexWrap: 'wrap' },
   outcome: { display: 'inline-flex', alignItems: 'center', gap: 4, minHeight: 24, paddingBlock: 2, paddingInline: 8, borderRadius: 12, textAlign: 'left', borderWidth: 1, borderStyle: 'solid', borderColor: colors.line, backgroundColor: colors.panel, color: colors.ink, font: 'inherit', fontSize: 12, cursor: 'pointer' },
-  outcomeError: { borderColor: colors.crit, color: colors.crit },
+  // A failure says so, quietly: the way that works is what a person reads first.
+  outcomeError: { borderStyle: 'dashed', borderColor: colors.line, color: colors.crit },
   chips: { display: 'flex', gap: 6, flexWrap: 'wrap' },
   notFor: { padding: space.s3, borderRadius: radius.md, backgroundColor: colors.critWash, color: colors.crit, fontSize: 13 },
 });
@@ -168,8 +169,11 @@ export function MapTry({ view, start, flow: firstFlow, role: mapRole, onRole, pi
   const placeSteps = flow?.steps.filter((id) => byId.get(id)?.kind !== 'action') ?? [];
   // An action that the flow names as its next step, on the place itself (Crear invitación): its control is the next step.
   const nextAct = flow && step !== undefined && byId.get(flow.steps[step + 1])?.kind === 'action' ? flow.steps[step + 1] : undefined;
-  const isNext = (w: ScreenWay) =>
+  const leads = (w: ScreenWay) =>
     nextAct ? w.action?.id === nextAct : !!nextId && (seg?.arcs?.[0] === w.arc.id || w.to === nextId || w.outcomes.some((o) => o.to === nextId && !o.error));
+  // One way is the next step: the flow's own arc when it names one, else the first that leads there.
+  const nextWay = [...all, ...menuAll].find((w) => leads(w) && seg?.arcs?.[0] === w.arc.id) ?? [...all, ...menuAll].find(leads);
+  const isNext = (w: ScreenWay) => w === nextWay;
   /** Run the action of the flow's next step: the person stays, and the flow goes on past it. */
   const run = (act: string) => setTrail((t) => [...t, { id: at, step: flow!.steps.indexOf(act, step) }]);
   // The flow's way first; a menu item when the flow goes on through the menu.
