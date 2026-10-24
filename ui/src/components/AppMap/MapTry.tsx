@@ -205,6 +205,11 @@ export function MapTry({ view, start, flow: firstFlow, role: mapRole, onRole, pi
   const shot = shotOf(at);
   const notFor = role && n.roles.length > 0 && !n.roles.includes(role);
   const roleTitle = (id: string) => view.roles.find((r) => r.id === id)?.title ?? id;
+  /** A way into a place that none of this screen's roles can open: it goes on as another person. */
+  const crossTo = (to: string) => {
+    const [r, h] = [rolesOf(to), rolesOf(at)];
+    return r.length > 0 && h.length > 0 && !r.some((x) => h.includes(x)) ? r.map(roleTitle).join(', ') : '';
+  };
   // A way to a state of this screen shows that state; a way back to what shows now stays.
   const where = (id: string) => (id === at ? 'Stays here' : byId.get(id)?.screen === screen.id ? `Shows “${short(id, 48)}”` : id === screen.id ? `Back to ${title(id)}` : title(id));
 
@@ -228,6 +233,7 @@ export function MapTry({ view, start, flow: firstFlow, role: mapRole, onRole, pi
               {/* A small picture of where it leads, so two ways with the same name read apart. */}
               {w.to !== at && shotOf(w.to) && <img src={shotOf(w.to)} alt="" {...stylex.props(s.thumb)} />}
               <span {...stylex.props(s.dest)}>{where(w.to)}</span>
+              {crossTo(w.to) && <span {...stylex.props(s.note)}>· for {crossTo(w.to)}</span>}
             </>
           )}
           {w.locked && <span {...stylex.props(s.muted)}>🔒︎ only {(w.arc.lock.length ? w.arc.lock : (w.action ?? byId.get(w.to ?? ''))?.roles ?? []).map(roleTitle).join(', ')}</span>}

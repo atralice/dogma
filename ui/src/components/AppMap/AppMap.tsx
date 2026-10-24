@@ -1033,9 +1033,9 @@ export function AppMap({
   };
 
   /** Where trying the app starts: the selected place, or the screen that starts a selected action or arc. */
-  // The panel shows the selected place at the screens zoom, in the lantern; not over Try it or a flow. With an action
-  // selected, it keeps the place before it, so it does not come and go.
-  const panelId = selection.kind === 'node' && byId.get(selection.id) && byId.get(selection.id)!.kind !== 'action' ? selection.id : lastPanel.current;
+  // The panel shows the selected place or action at the screens zoom, in the lantern; not over Try it or a flow. It
+  // floats over the map, so it never moves the map.
+  const panelId = selection.kind === 'node' && byId.get(selection.id) ? selection.id : lastPanel.current;
   lastPanel.current = panelId;
   const showPanel = panelOpen && !tryAt && !line && mode === 'lantern' && step >= 2 && !!panelId;
   panelW.current = showPanel ? 340 : 0; // PANEL_W of MapPlacePanel
@@ -2219,7 +2219,7 @@ export function AppMap({
             goTo.current = true;
             choose(id);
           }}
-          onTry={() => setTryAt(panelId)}
+          onTry={() => setTryAt(tryStart())}
           onClose={() => {
             setHoverArcs(null);
             setPanelOpen(false);
