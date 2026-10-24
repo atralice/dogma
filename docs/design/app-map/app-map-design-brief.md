@@ -148,6 +148,10 @@ A double-click opens:
 
 - **a dot** (an action on an arc or on a door): the group opens in place, and the view grows to include that part of the map
 - **a screen with states**: the stack opens in place
+
+An open group stays where it opens, and so does the camera. The places that the group covers move down, with the places under them in the same columns. When the surface grows, the surfaces under it move down too. An open box of an action shows the first sentence of what the action does. The details show all of it.
+
+Far out, the line between two surfaces has a name: the controls that go from one surface to the other, and the actions that change places in the other surface. When there is no room for a name, the name shows when the pointer is on the line.
 - **an arc with no dot**: a modal with the details of the arc
 - **a screen with no states**: a modal with its details. What the modal shows is not decided
 

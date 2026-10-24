@@ -95,13 +95,16 @@ export function overCards(points: Array<{ x: number; y: number }>, cards: Box[],
   if (points.length !== 2 && points.length !== 3) return points;
   const [p, q] = [points[0], points[points.length - 1]];
   const hits = (a: Point, b: Point) =>
-    cards.filter((c) =>
-      [...Array(15)].some((_, i) => {
-        const t = (i + 1) / 16;
-        const [x, y] = [a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t];
-        return x > c.x - 4 && x < c.x + c.w + 4 && y > c.y - 4 && y < c.y + c.h + labelH;
-      }),
-    );
+    cards.filter((c) => {
+      const [x0, x1, y0, y1] = [c.x - 4, c.x + c.w + 4, c.y - 4, c.y + c.h + labelH];
+      // Most cards are nowhere near the line: a card outside its box is not hit.
+      if (Math.max(a.x, b.x) <= x0 || Math.min(a.x, b.x) >= x1 || Math.max(a.y, b.y) <= y0 || Math.min(a.y, b.y) >= y1) return false;
+      for (let i = 1; i <= 15; i++) {
+        const [x, y] = [a.x + ((b.x - a.x) * i) / 16, a.y + ((b.y - a.y) * i) / 16];
+        if (x > x0 && x < x1 && y > y0 && y < y1) return true;
+      }
+      return false;
+    });
   // A line with a bend already (a way back to an earlier column) keeps it where it crosses nothing.
   const bend = points.length === 3 ? points[1] : null;
   const crossed = bend ? [...new Set([...hits(p, bend), ...hits(bend, q)])] : hits(p, q);
@@ -118,6 +121,7 @@ export function overCards(points: Array<{ x: number; y: number }>, cards: Box[],
   const bottom = { x: mid, y: Math.max(under.y, ...between.map((c) => c.y + c.h + labelH + 34)) };
   // The bend can also stand near either end, so the line drops onto its card past the cards in between.
   const near = [Math.max(p.x, q.x) - 60, Math.min(p.x, q.x) + 60];
-  const sides = [over, under, top, bottom, ...near.flatMap((x) => [top, bottom].map((b) => ({ x, y: b.y })))].sort((a, b) => cost(a) - cost(b) || (level ? a.y - b.y : Math.abs(a.y - (p.y + q.y) / 2) - Math.abs(b.y - (p.y + q.y) / 2)));
-  return [p, sides[0], q];
+  const sides = [over, under, top, bottom, ...near.flatMap((x) => [top, bottom].map((b) => ({ x, y: b.y })))].map((w) => ({ w, c: cost(w) }));
+  sides.sort((a, b) => a.c - b.c || (level ? a.w.y - b.w.y : Math.abs(a.w.y - (p.y + q.y) / 2) - Math.abs(b.w.y - (p.y + q.y) / 2)));
+  return [p, sides[0].w, q];
 }

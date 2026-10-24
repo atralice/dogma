@@ -83,7 +83,8 @@ async function main() {
       'next/navigation': join(webDir, 'scripts/screenshots/stubs/navigation.ts'),
       '@': join(webDir, 'src'),
     },
-    define: { 'process.env.NODE_ENV': '"development"', 'process.platform': '"browser"' },
+    minify: true,
+    define: { 'process.env.NODE_ENV': '"production"', 'process.platform': '"browser"' },
     loader: { '.css': 'empty' },
     logLevel: 'warning',
   });

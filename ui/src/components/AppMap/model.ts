@@ -489,8 +489,11 @@ export function openStack(view: AppMapView, screen: string, box: Box, hidden: Re
 }
 
 /** The draw id of a node while some stacks are open: a state in an open stack is drawn by itself. */
+const screenCache = new WeakMap<object, Map<string, string | undefined>>();
 export function drawnWith(view: AppMapView, open: ReadonlySet<string>, id: string): string {
-  const screen = view.nodes.find(n => n.id === id)?.screen ?? stackActions(view.nodes, view.arcs).get(id);
+  let screens = screenCache.get(view.nodes);
+  if (!screens) screenCache.set(view.nodes, (screens = new Map(view.nodes.map(n => [n.id, n.screen]))));
+  const screen = screens.get(id) ?? stackActions(view.nodes, view.arcs).get(id);
   return screen && !open.has(screen) ? screen : id;
 }
 
@@ -544,14 +547,26 @@ export function stayActions(nodes: readonly AppMapGraphNode[], arcs: readonly Ap
  * An open action: a box in the place of its dot, that says what the action does (sheet 4). The arcs come to the box and
  * leave from it. The box shows no modules: the map shows no code (D-177-1).
  */
+/**
+ * What an open action box says: the first sentence of what the action does, cut at about two lines. The details
+ * show all of it.
+ */
+export function actionBrief(what: string | undefined): string | undefined {
+  if (!what) return undefined;
+  const first = what.match(/^.*?[.!?](?=\s|$)/)?.[0] ?? what;
+  const cut = first.length > 120 ? `${first.slice(0, 120).replace(/\s+\S*$/, '')}…` : first;
+  return cut.length < what.trim().length && !cut.endsWith('…') ? `${cut} …` : cut;
+}
+
 export function openAction(view: AppMapView, id: string, dot: Box): { box: Box; frame: GroupFrame } {
   const n = view.nodes.find(x => x.id === id);
   const label = `Action · ${n?.title ?? id}`;
+  const note = actionBrief(n?.what);
   // Wide enough for the name in capitals and the close button; tall enough for what it does, at about 6.6 px a
   // letter and 25 px a line of the small text, so the text stays inside the box.
   const w = Math.max(320, Math.round(60 + label.length * 7.5));
-  const lines = Math.ceil(((n?.what ?? '').length * 6.6) / (w - 32));
+  const lines = Math.ceil(((note ?? '').length * 6.6) / (w - 32));
   const h = Math.max(84, 52 + lines * 25);
   const box: Box = { x: dot.x - 12, y: dot.y - h / 2, w, h, shape: 'card' };
-  return { box, frame: { id: `action:${id}`, label, note: n?.what, x: box.x, y: box.y, w, h } };
+  return { box, frame: { id: `action:${id}`, label, note, x: box.x, y: box.y, w, h } };
 }

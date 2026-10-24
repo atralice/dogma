@@ -1,5 +1,6 @@
 // Use the map as a person does and fail if something moves that should not: a click on a place you can see does not
-// move the camera, and opening a group (a stack or an action) or clicking a copy moves no other place on the screen.
+// move the camera or a place. Opening a group (a stack or an action) moves neither the camera nor what you opened, and
+// no place stays under the group: what it would cover moves down, and nothing else moves.
 // Usage: node scripts/map-stillness.cjs <map page URL>, with the preview served (npm run preview:map).
 const { chromium } = require('playwright');
 const page_ = process.argv[2] || 'http://localhost:5180/r/atralice/gb/map/';
@@ -10,11 +11,28 @@ const page_ = process.argv[2] || 'http://localhost:5180/r/atralice/gb/map/';
   let clicks = 0, opened = 0;
   const camera = () => p.evaluate(() => document.querySelector('.react-flow__viewport').style.transform);
   // Where each card on the screen is, by its label.
-  const places = () => p.evaluate(() => Object.fromEntries([...document.querySelectorAll('[data-kind]:not([data-map-copy])')].map(e => {
+  // The copies too: each place by its node on the map, as one place can have more than one copy.
+  const places = () => p.evaluate(() => Object.fromEntries([...document.querySelectorAll('.react-flow__node [data-kind]')].map(e => {
     const r = e.getBoundingClientRect();
-    return [e.querySelector('button')?.getAttribute('aria-label') ?? '', `${Math.round(r.x)},${Math.round(r.y)}`];
-  }).filter(([, at]) => !at.startsWith('-'))));
-  const moved = (a, c) => Object.keys(a).filter(k => c[k] !== undefined && a[k] !== c[k]);
+    return [e.closest('.react-flow__node').dataset.id, `${Math.round(r.x)},${Math.round(r.y)},${Math.round(r.width)},${Math.round(r.height)},${e.dataset.kind}`];
+  }).filter(([k, at]) => k.startsWith('place:') && !at.startsWith('-'))));
+  const xy = (v) => v.split(',').slice(0, 2).join(',');
+  const moved = (a, c) => Object.keys(a).filter(k => c[k] !== undefined && xy(a[k]) !== xy(c[k]));
+  // After an opening: a place that moved went straight down, and no place that was there before is under the group.
+  const opening = async (label, before, after, keep) => {
+    const f = await p.evaluate(() => { const f = [...document.querySelectorAll('[data-frame="group"]')].pop(); if (!f) return null; const r = f.getBoundingClientRect(); return { x: r.x, y: r.y, right: r.right, bottom: r.bottom }; });
+    if (!f) return;
+    for (const k of moved(before, after).filter(k => k !== keep)) {
+      const [[x0, y0], [x1, y1]] = [before[k], after[k]].map(v => v.split(',').map(Number));
+      if (Math.abs(x1 - x0) > 1 || y1 < y0) fails.push(`opening ${label} moved ${k} sideways or up`);
+    }
+    for (const [k, v] of Object.entries(after)) {
+      // An action dot inside an open stack is part of it: only cards count.
+      if (k === keep || before[k] === undefined || v.endsWith(',action')) continue;
+      const [x, y, w, h] = v.split(',').map(Number);
+      if (x < f.right - 2 && x + w > f.x + 2 && y < f.bottom - 2 && y + h > f.y + 2) fails.push(`opening ${label} covers ${k}`);
+    }
+  };
   const onScreen = async (card) => {
     const box = await card.boundingBox();
     return !!box && box.x > 0 && box.y > 140 && box.x + box.width < 1440 && box.y + box.height < 900;
@@ -43,8 +61,9 @@ const page_ = process.argv[2] || 'http://localhost:5180/r/atralice/gb/map/';
     if (await p.locator('[data-frame="group"]').count() <= frames) fails.push(`double-click did not open ${name}`);
     const [c2, p2] = [await camera(), await places()];
     if (c1 !== c2) fails.push(`opening moved the camera: ${name}`);
-    const m2 = moved(p1, p2).filter(k => k !== name);
-    if (m2.length) fails.push(`opening ${name} moved: ${m2.slice(0, 4).join(' | ')}`);
+    const key = `place:${await card.evaluate(e => e.closest('[data-node]').dataset.node)}`;
+    if (p1[key] && p2[key] && xy(p1[key]) !== xy(p2[key])) fails.push(`opening ${name} moved it`);
+    await opening(name, p1, p2, key);
     // Close it with its close button.
     const close = p.getByRole('button', { name: new RegExp(`^Close ${name.replace(/^Screen /, '').replace(/, .*$/, '')}`) }).first();
     if (await close.count()) await close.click(); else await card.dblclick();
@@ -60,7 +79,7 @@ const page_ = process.argv[2] || 'http://localhost:5180/r/atralice/gb/map/';
     if (c0 !== await camera()) fails.push(`a click on a copy moved the camera (from ${start})`);
   }
   }
-  // An action dot (or a copy of one) on the screen opens its box on the screen, and no place moves.
+  // An action dot (or a copy of one) on the screen opens its box on the screen, over no place.
   let dots = 0;
   for (const start of ['trainer-athlete-week', 'athlete-day', 'admin-user']) {
     await p.goto(`${page_}?node=${start}`, { waitUntil: 'networkidle' });
@@ -76,7 +95,7 @@ const page_ = process.argv[2] || 'http://localhost:5180/r/atralice/gb/map/';
       if (!box) fails.push(`double-click did not open ${label}`);
       else if (box.right < 0 || box.x > 1440 || box.bottom < 0 || box.y > 900) fails.push(`${label} opened off the screen`);
       if (c0 !== await camera()) fails.push(`opening ${label} moved the camera`);
-      const m = moved(p0, await places()); if (m.length) fails.push(`opening ${label} moved ${m.length} places`);
+      await opening(label, p0, await places());
       dots++;
     }
   }
