@@ -5,7 +5,7 @@
 import { existsSync, readFileSync, readdirSync } from 'fs';
 import { join, resolve } from 'path';
 import { loadMap, type VirtualFS } from '@appmap/core';
-import { arcPoints, overCards, type Box } from '@appmap/ui/app-map';
+import { arcPoints, crossings as cardsCrossed, overCards, type Box } from '@appmap/ui/app-map';
 import { buildAppMapView } from '@/lib/app-map';
 
 const args = process.argv.slice(2);
@@ -41,7 +41,7 @@ async function main() {
   const boxOf = (id: string): Box | undefined =>
     byId.get(id)?.box ?? (byId.get(id)?.screen ? byId.get(byId.get(id)!.screen!)?.box : undefined) ?? view.copies.find(c => c.key === id)?.box;
   const cards = view.nodes.filter(n => n.box?.shape === 'card');
-  const lines: Array<{ id: string; kind: string; segs: Seg[]; from: string; to: string }> = [];
+  const lines: Array<{ id: string; kind: string; segs: Seg[]; pts: Array<{ x: number; y: number }>; from: string; to: string }> = [];
   for (const a of view.arcs) {
     if (!a.from || a.menu || a.kind === 'door') continue;
     const copy = view.copyOf?.[a.id];
@@ -51,7 +51,7 @@ async function main() {
     const ends = new Set([p, q]);
     const pts = overCards(arcPoints(p, q), cards.map(c => c.box!).filter(b => !ends.has(b)));
     const segs = pts.slice(1).map((pt, i) => [pts[i], pt] as Seg);
-    lines.push({ id: a.id, kind: a.error ? 'error' : a.kind === 'side-effect' ? 'side-effect' : 'move', segs, from: a.from, to: a.to });
+    lines.push({ id: a.id, kind: a.error ? 'error' : a.kind === 'side-effect' ? 'side-effect' : 'move', segs, pts, from: a.from, to: a.to });
   }
   const count = (pick: (k: string) => boolean) => {
     const ls = lines.filter(l => pick(l.kind));
@@ -59,7 +59,8 @@ async function main() {
     for (let i = 0; i < ls.length; i++) for (let j = i + 1; j < ls.length; j++) if (ls[i].segs.some(s => ls[j].segs.some(t => cross(s, t)))) crossings++;
     for (const l of ls) {
       const ends = new Set([boxOf(l.from), boxOf(l.to)]);
-      if (cards.some(c => !ends.has(c.box) && l.segs.some(s => through(s, c.box!)))) overCards++;
+      // On the curve that the map draws through the points.
+      if (cardsCrossed(l.pts, cards.filter(c => !ends.has(c.box)).map(c => c.box!)) > 0) overCards++;
       length += l.segs.reduce((s, [a, b]) => s + Math.hypot(b.x - a.x, b.y - a.y), 0);
     }
     return { arcs: ls.length, crossings, overCards, meanLength: Math.round(length / Math.max(1, ls.length)) };
@@ -133,7 +134,7 @@ async function main() {
     // The arcs that go through a card that is not one of their ends.
     for (const l of lines) {
       const ends = new Set([boxOf(l.from), boxOf(l.to)]);
-      const hit = cards.filter(c => !ends.has(c.box) && l.segs.some(s => through(s, c.box!)));
+      const hit = cards.filter(c => !ends.has(c.box) && cardsCrossed(l.pts, [c.box!]) > 0);
       if (hit.length) console.log(l.kind.padEnd(11), `${l.from} -> ${l.to}`, 'over', hit.map(c => c.id).join(', '));
     }
   }

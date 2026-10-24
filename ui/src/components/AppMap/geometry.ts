@@ -171,8 +171,9 @@ export function overCards(points: Array<{ x: number; y: number }>, cards: Box[],
   const top = { x: mid, y: Math.min(over.y, ...between.map((c) => c.y - 34)) };
   const bottom = { x: mid, y: Math.max(under.y, ...between.map((c) => c.y + c.h + labelH + 34)) };
   // The bend can also stand near either end, so the line drops onto its card past the cards in between.
-  const near = [Math.max(p.x, q.x) - 60, Math.min(p.x, q.x) + 60];
-  const sides = [over, under, top, bottom, ...near.flatMap((x) => [top, bottom].map((b) => ({ x, y: b.y })))].map((w) => ({ w, c: cost(w) }));
+  // Or a quarter of the way along, where the cards in between leave a gap.
+  const near = [Math.max(p.x, q.x) - 60, Math.min(p.x, q.x) + 60, (3 * p.x + q.x) / 4, (p.x + 3 * q.x) / 4];
+  const sides = [over, under, top, bottom, ...near.flatMap((x) => [over, under, top, bottom].map((b) => ({ x, y: b.y })))].map((w) => ({ w, c: cost(w) }));
   sides.sort((a, b) => a.c - b.c || (level ? a.w.y - b.w.y : Math.abs(a.w.y - (p.y + q.y) / 2) - Math.abs(b.w.y - (p.y + q.y) / 2)));
   return [p, sides[0].w, q];
 }
