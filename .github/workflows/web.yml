@@ -4,6 +4,8 @@ name: Web
 # The web tests read this repo's .map/, so pushes to main also run them when .map/ changes.
 on:
   pull_request:
+    # ready_for_review: a draft skips the jobs below, so the checks run when it is marked ready.
+    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - 'web/**'
       - 'ui/**'
@@ -21,8 +23,13 @@ on:
       - 'packages/core/**'
   workflow_dispatch:
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   web:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

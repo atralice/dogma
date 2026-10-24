@@ -5,11 +5,16 @@
 # parts too. It does not run on pushes to main, so an open proposal that merged does not turn later commits red.
 # The checkout of a pull request is the merge commit, so its first parent is the base branch: `--base HEAD^1` reads her
 # parts from the base map and the changes from git. No token needed. A run by hand checks proposals only.
+# A new push cancels the run of the push before it, so only the newest commit is checked.
 name: Open proposals
 
 on:
   pull_request:
   workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   open-proposals:
