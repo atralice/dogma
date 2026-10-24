@@ -174,7 +174,8 @@ const l = stylex.create({
   selected: { boxShadow: `0 0 0 3px ${colors.accentWash}` },
   dark: { opacity: 0.25 },
   // The screenshot of the control is its own look: no pill around it (D-61).
-  pictured: { padding: 0, backgroundColor: 'transparent', borderColor: 'transparent', borderRadius: radius.sm, overflow: 'hidden' },
+  // A thin edge: a control on a white page would melt into a light map.
+  pictured: { padding: 0, backgroundColor: 'transparent', borderColor: colors.lineStrong, borderRadius: radius.sm, overflow: 'hidden' },
   // A wide control (a full-width button) keeps its middle, where its text is.
   shot: { display: 'block', height: 28, width: 'auto', maxWidth: 200, objectFit: 'cover' },
   // At most as wide as the room for the name, cut to its middle: a wide button keeps the size of its text, not its sides.

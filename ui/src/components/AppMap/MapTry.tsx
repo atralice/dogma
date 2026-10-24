@@ -66,7 +66,7 @@ const s = stylex.create({
   head: { display: 'flex', alignItems: 'center', gap: space.s2, flexWrap: 'wrap', padding: 0, borderWidth: 0, backgroundColor: 'transparent', color: 'inherit', font: 'inherit', textAlign: 'left', cursor: 'pointer', ':disabled': { cursor: 'default' } },
   control: { display: 'inline-flex', alignItems: 'center', height: 26, paddingInline: 10, borderRadius: radius.md, borderWidth: 1, borderStyle: 'solid', borderColor: colors.lineStrong, backgroundColor: colors.panel, fontSize: 13, fontWeight: 600 },
   // As tall as a button: a wide bar is cut to its middle, where its text is, not squashed.
-  controlShot: { display: 'block', height: 28, width: 'auto', maxWidth: 120, objectFit: 'cover', borderRadius: radius.sm },
+  controlShot: { display: 'block', boxSizing: 'border-box', height: 28, width: 'auto', maxWidth: 120, objectFit: 'cover', borderRadius: radius.sm, borderWidth: 1, borderStyle: 'solid', borderColor: colors.lineStrong },
   thumb: { display: 'block', height: 36, width: 'auto', maxWidth: 64, objectFit: 'cover', objectPosition: 'top', borderRadius: radius.sm, borderWidth: 1, borderStyle: 'solid', borderColor: colors.line },
   dest: { fontSize: 13, fontWeight: 600, textDecorationLine: 'underline', textUnderlineOffset: 3 },
   runs: { fontSize: 12.5, lineHeight: '18px', color: colors.inkMuted },
@@ -170,13 +170,7 @@ export function MapTry({ view, start, flow: firstFlow, role: mapRole, onRole, pi
   const where = (id: string) => (id === at ? 'Stays here' : byId.get(id)?.screen === screen.id ? `Shows “${title(id)}”` : id === screen.id ? `Back to ${title(id)}` : title(id));
 
   const wayItem = (w: ScreenWay) => {
-    // The name always, so an icon or a wide bar still says what it is; its picture beside it.
-    const control = (
-      <>
-        {w.arc.picture && picture && <img src={picture(w.arc.picture)} alt="" {...stylex.props(s.controlShot)} />}
-        <span {...stylex.props(s.control)}>{w.name}</span>
-      </>
-    );
+    const control = w.arc.picture && picture ? <ControlShot src={picture(w.arc.picture)} name={w.name} /> : <span {...stylex.props(s.control)}>{w.name}</span>;
     return (
       <li key={w.arc.id} data-way={w.arc.id} data-next={isNext(w) || undefined} {...stylex.props(s.way, w.locked && s.wayLocked, isNext(w) && s.wayNext)}>
         {isNext(w) && <span {...stylex.props(s.badge)}>Next step of the flow</span>}
@@ -362,5 +356,29 @@ export function MapTry({ view, start, flow: firstFlow, role: mapRole, onRole, pi
         </div>
       </div>
     </section>
+  );
+}
+
+/**
+ * The picture of a control, as the person sees it. An icon or a wide bar does not say what it is: its name goes beside
+ * it. A picture that does not load gives its place to the name.
+ */
+function ControlShot({ src, name }: { src: string; name: string }) {
+  const [shape, setShape] = useState<'button' | 'unclear' | 'broken'>('button');
+  if (shape === 'broken') return <span {...stylex.props(s.control)}>{name}</span>;
+  return (
+    <>
+      <img
+        src={src}
+        alt={name}
+        onError={() => setShape('broken')}
+        onLoad={(e) => {
+          const r = e.currentTarget.naturalWidth / Math.max(1, e.currentTarget.naturalHeight);
+          if (r < 1.8 || r > 7) setShape('unclear');
+        }}
+        {...stylex.props(s.controlShot)}
+      />
+      {shape === 'unclear' && <span {...stylex.props(s.control)}>{name}</span>}
+    </>
   );
 }

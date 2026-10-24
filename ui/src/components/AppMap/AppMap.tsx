@@ -1113,7 +1113,8 @@ export function AppMap({
     });
   };
   /** Double-click: a dot or a stack opens in place; a place with no group opens its details. */
-  const openNode = (n: PlacedNode) => (n.kind === 'action' || n.states.length ? toggleOpen(n.id) : setDetails({ kind: 'node', id: n.id }));
+  // A double-click opens: an action or a stack in place; another place in Try it, as a person uses it.
+  const openNode = (n: PlacedNode) => (n.kind === 'action' || n.states.length ? toggleOpen(n.id) : setTryAt(n.id));
   /** Pick a state of a stack: its card shows it, with its arcs, and it is selected. */
   const pickFace = (screen: string, state: string) => {
     setFaces((f) => ({ ...f, [screen]: state }));
