@@ -1243,7 +1243,8 @@ export function AppMap({
       id: a.id,
       points,
       vertical: isVertical(points),
-      width: a.menu ? 1.2 : near ? Math.min(1.5, arcWidth(a.weight)) : arcWidth(a.weight),
+      // The selection's own ways are lit by colour, not by weight: thin lines keep the map calm.
+      width: a.menu ? 1.2 : near ? Math.min(1.5, arcWidth(a.weight)) : own && mode === 'lantern' ? Math.min(2.2, arcWidth(a.weight)) : arcWidth(a.weight),
       tone: locked(a) || a.menu ? 'faint' : a.error ? 'crit' : (own && mode === 'lantern') || walked.has(a.id) ? 'accent' : near ? 'muted' : 'ink',
       dash: locked(a) || a.error ? 'dashed' : a.kind === 'side-effect' ? 'dotted' : 'solid',
       lit,
@@ -1423,6 +1424,8 @@ export function AppMap({
           ...view.copies.filter((c) => copiesUsed.has(c.key)).map((c) => ({ box: boxOf(c.key), lit: !light || litCopies.has(c.key) })),
           // The dot of a door's check, left of its card.
           ...closedChecks.map((c) => ({ box: { x: c.at.x, y: c.at.y, w: 0, h: 0, shape: 'dot' as const }, lit: c.lit })),
+          // The title of each zone, over its top edge: a name does not run into it.
+          ...view.zones.map(zoneRect).flatMap((z) => Array.from({ length: Math.ceil(Math.min(z.w, 220) / 16) }, (_, k) => ({ box: { x: z.x + 8 + k * 16, y: z.y + 16, w: 0, h: 0, shape: 'dot' as const }, lit: true }))),
         ])
       : [];
 
