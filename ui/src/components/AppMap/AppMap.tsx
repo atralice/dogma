@@ -1555,27 +1555,48 @@ export function AppMap({
   const farLines: MapArc[] = [];
   const farNames: Array<{ id: string; at: Point; box: Rect; text: string; all: string[] }> = [];
   /** Far out, the screens of a surface by name, its home first; a name that two screens share once, with how many. */
-  const farList = (b: (typeof view.bands)[number]) => {
-    const inBand = (x: Box) => x.x >= b.x - 1 && x.x <= b.x + b.width + 1 && x.y >= b.y - 1 && x.y <= b.y + b.height + 1;
-    const home = view.surfaceDoors[b.surface];
-    const screens = view.nodes
-      .filter((n) => n.kind === 'screen' && !n.error && n.box && inBand(n.box))
-      .sort((p, q) => Number(q.id === home) - Number(p.id === home) || p.box!.y - q.box!.y || p.box!.x - q.box!.x);
-    const names = new Map<string, { title: string; home: boolean; n: number }>();
-    for (const n of screens) {
-      const e = names.get(n.title);
-      if (e) e.n++;
-      else names.set(n.title, { title: n.title, home: n.id === home, n: 1 });
-    }
-    const r = surfaceRect(b);
+  /**
+   * Far out, each surface is the list of its screens by name, its home first, a name that two screens share once with
+   * how many. The surfaces sit in a tidy grid there, titles on one line: where the places sit closer in does not matter.
+   */
+  type FarSurface = { list: Array<{ title: string; home: boolean; n: number }>; more: number; size: number; at: Point; box: Rect; frame: { x: number; y: number; width: number; height: number } };
+  const farGrid = (() => {
+    if (step !== 0 || line) return new Map<string, FarSurface>();
     const size = (FAR_LABEL * 0.85) / t.scale;
-    const max = Math.max(3, Math.floor((r.height - (FAR_LABEL * 3) / t.scale) / (size * 1.45)));
-    const list = [...names.values()];
-    const shown = list.slice(0, max);
-    const at = { x: r.x + size * 1.6, y: r.y + (FAR_LABEL * 1.8) / t.scale };
-    const box: Rect = { x0: at.x, y0: at.y, x1: at.x + Math.max(...shown.map((e) => e.title.length + 3)) * size * 0.6, y1: at.y + (shown.length + 1) * size * 1.45 };
-    return { list: shown, more: list.length - shown.length, size, at, box };
-  };
+    const lists = view.bands.map((b) => {
+      const inBand = (x: Box) => x.x >= b.x - 1 && x.x <= b.x + b.width + 1 && x.y >= b.y - 1 && x.y <= b.y + b.height + 1;
+      const home = view.surfaceDoors[b.surface];
+      const names = new Map<string, { title: string; home: boolean; n: number }>();
+      for (const n of view.nodes
+        .filter((x) => x.kind === 'screen' && !x.error && x.box && inBand(x.box))
+        .sort((p, q) => Number(q.id === home) - Number(p.id === home) || p.box!.y - q.box!.y || p.box!.x - q.box!.x)) {
+        const e = names.get(n.title);
+        if (e) e.n++;
+        else names.set(n.title, { title: n.title, home: n.id === home, n: 1 });
+      }
+      const list = [...names.values()];
+      const shown = list.slice(0, 14);
+      const w = Math.max(b.title.length * 0.9, ...shown.map((e) => e.title.length + 3)) * size * 0.62 + size * 3.2;
+      const h = (Math.max(1, shown.length) + 1) * size * 1.45 + size * 1.6;
+      return { b, list: shown, more: list.length - shown.length, w, h };
+    });
+    const cols = Math.min(3, lists.length);
+    const gap = (FAR_LABEL * 7) / t.scale;
+    const colW = Array.from({ length: cols }, (_, c) => Math.max(...lists.filter((_, i) => i % cols === c).map((l) => l.w)));
+    const rowH = Array.from({ length: Math.ceil(lists.length / cols) }, (_, r) => Math.max(...lists.slice(r * cols, r * cols + cols).map((l) => l.h)));
+    const [x0, y0] = [Math.min(...view.bands.map((b) => b.x)), Math.min(...view.bands.map((b) => b.y))];
+    const out = new Map<string, FarSurface>();
+    lists.forEach((l, i) => {
+      const [c, r] = [i % cols, Math.floor(i / cols)];
+      const x = x0 + colW.slice(0, c).reduce((a, v) => a + v + gap, 0);
+      const y = y0 + rowH.slice(0, r).reduce((a, v) => a + v + gap, 0);
+      const at = { x: x + size * 1.6, y: y + size * 1.4 };
+      const box: Rect = { x0: at.x, y0: at.y, x1: at.x + Math.max(...l.list.map((e) => e.title.length + 3), 4) * size * 0.6, y1: at.y + (l.list.length + 1) * size * 1.45 };
+      out.set(l.b.surface, { list: l.list, more: l.more, size, at, box, frame: { x, y, width: l.w, height: l.h } });
+    });
+    return out;
+  })();
+  const farList = (b: (typeof view.bands)[number]): FarSurface => farGrid.get(b.surface) ?? { list: [], more: 0, size: 0, at: { x: 0, y: 0 }, box: { x0: 0, y0: 0, x1: 0, y1: 0 }, frame: { x: 0, y: 0, width: 0, height: 0 } };
   if (!line && step === 0) {
     const bandAt = (x: Box) => view.bands.find((b) => x.x >= b.x - 1 && x.x <= b.x + b.width + 1 && x.y >= b.y - 1 && x.y <= b.y + b.height + 1);
     const ways = new Map<string, number>();
@@ -1583,7 +1604,7 @@ export function AppMap({
     const what = new Map<string, Set<string>>();
     // The title of each surface, over its top left corner, large at this zoom.
     const titles = view.bands.map((b) => {
-      const r = surfaceRect(b);
+      const r = farList(b).frame;
       return { x0: r.x, y0: r.y - (FAR_LABEL * 2.4) / t.scale, x1: r.x + (b.title.length * FAR_LABEL * 0.8) / t.scale, y1: r.y + 4 / t.scale };
     });
     // The lists of screens are in the way too: a line's name does not cover them.
@@ -1699,10 +1720,7 @@ export function AppMap({
                 {...(() => {
                   // Far out, a surface is as big as the list of its screens: one padding all round.
                   const r = surfaceRect(b);
-                  if (step !== 0) return r;
-                  const f = farList(b);
-                  if (!f.list.length) return r;
-                  return { ...r, width: f.box.x1 - r.x + f.size * 1.6, height: f.box.y1 - r.y + f.size * 0.6 };
+                  return step === 0 && farList(b).list.length ? farList(b).frame : r;
                 })()}
                 onSelect={step <= 1 ? () => zoomTo(1, { x: view.width / 2, y: b.y + b.height / 2 }) : undefined}
               />
