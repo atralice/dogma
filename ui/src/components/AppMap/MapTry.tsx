@@ -1,9 +1,10 @@
 import * as stylex from '@stylexjs/stylex';
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { shared, text } from '../../lib/styles.js';
 import { sx, type StyleProps } from '../../lib/sx.js';
 import { colors, fonts, radius, space } from '../../tokens/tokens.stylex.js';
 import { PlacePicture } from './AppMapNode.js';
+import { findControls, type Spot } from './findControls.js';
 import { actionBrief, controlName, flowStepAt, screenWays, type AppMapView, type ScreenWay } from './model.js';
 
 // Try the app: one screen as a person sees it, what they can do on it, and where each thing takes them. A click goes
@@ -61,6 +62,28 @@ const s = stylex.create({
   address: { display: 'flex', alignItems: 'center', height: 28, paddingInline: space.s3, backgroundColor: colors.raised, color: colors.inkMuted, fontFamily: fonts.mono, fontSize: 12 },
   shot: { display: 'block', width: '100%', height: 'auto' },
   phoneShot: { borderRadius: 30 },
+  // The phone fits the window: its picture is never taller than the room under the bar.
+  phoneFit: { width: 'auto', maxWidth: '100%' },
+  maxH: (maxHeight: number) => ({ maxHeight }),
+  phoneBox: { width: 'fit-content', maxWidth: 340 },
+  // A picture with the places of its controls over it: a click there does what the control does.
+  shotBox: { position: 'relative', display: 'block', lineHeight: 0 },
+  spot: (x: number, y: number, w: number, h: number) => ({ left: `${x * 100}%`, top: `${y * 100}%`, width: `${w * 100}%`, height: `${h * 100}%` }),
+  spotButton: {
+    position: 'absolute',
+    padding: 0,
+    borderRadius: 8,
+    borderWidth: 2,
+    borderStyle: 'solid',
+    borderColor: { default: 'transparent', ':hover': colors.accent, ':focus-visible': colors.accent },
+    backgroundColor: { default: 'transparent', ':hover': 'rgba(127, 127, 127, 0.12)' },
+    cursor: 'pointer',
+  },
+  // The place of a control shows faintly while the pointer is on the screen, so a person sees what is there to click.
+  spotShown: { borderStyle: 'dashed', borderColor: colors.accent },
+  spotHot: { borderColor: colors.accent, backgroundColor: 'rgba(127, 127, 127, 0.12)' },
+  // A control that the person cannot use here (another role's, or an action off the flow) is not a target.
+  spotOff: { cursor: 'default', borderColor: 'transparent', backgroundColor: 'transparent' },
   side: { display: 'flex', flexDirection: 'column', gap: space.s4, padding: space.s6, overflow: 'auto', minHeight: 0, borderLeftWidth: 1, borderLeftStyle: 'solid', borderLeftColor: colors.line, backgroundColor: colors.panel },
   muted: { color: colors.inkMuted },
   mono: { fontFamily: fonts.mono, fontSize: 12, color: colors.inkMuted },
@@ -69,6 +92,8 @@ const s = stylex.create({
   // Hairlines, not boxes: a row for each way.
   way: { display: 'flex', flexDirection: 'column', gap: 6, paddingBlock: 12, paddingInline: 4, borderBottomWidth: 1, borderBottomStyle: 'solid', borderBottomColor: colors.line },
   wayLocked: { opacity: 0.5 },
+  // The way whose control the pointer is on, on the screen.
+  wayHot: { backgroundColor: colors.raised },
   // The way the flow goes on: what to do next.
   wayNext: { paddingInline: 10, borderRadius: radius.md, backgroundColor: colors.accentWash, borderBottomColor: 'transparent' },
   badge: { alignSelf: 'flex-start', paddingInline: 8, borderRadius: radius.full, backgroundColor: colors.accent, color: colors.onAccent, fontSize: 11, fontWeight: 600, lineHeight: '18px' },
@@ -126,6 +151,8 @@ export function MapTry({ view, start, flow: firstFlow, role: mapRole, onRole, pi
   const step = trail[trail.length - 1].step;
   const lastStep = [...trail].reverse().find((t) => t.step !== undefined)?.step ?? -1;
   const [more, setMore] = useState(false);
+  /** The way whose control the pointer is on, in the list or on the screen: both show it. */
+  const [hot, setHot] = useState<string | null>(null);
   const [allIn, setAllIn] = useState(false);
   const byId = new Map(view.nodes.map((n) => [n.id, n]));
   const title = (id: string) => byId.get(id)?.title ?? id;
@@ -213,6 +240,16 @@ export function MapTry({ view, start, flow: firstFlow, role: mapRole, onRole, pi
   // A way to a state of this screen shows that state; a way back to what shows now stays.
   const where = (id: string) => (id === at ? 'Stays here' : byId.get(id)?.screen === screen.id ? `Shows “${short(id, 48)}”` : id === screen.id ? `Back to ${title(id)}` : title(id));
 
+  /** What a click on a way does: go where it leads, or run the action that is the flow's next step. */
+  const canTake = (w: ScreenWay) => !w.locked && (!!w.to || (!!nextAct && w.action?.id === nextAct));
+  const take = (w: ScreenWay) => (w.to ? go(w.to) : nextAct && w.action?.id === nextAct && run(nextAct));
+  // The controls with a picture: the screen shows them where they are, and a click there takes the way.
+  const spotted = [...ways, ...menu].filter((w) => w.arc.picture && picture);
+  const controls = spotted.map((w) => ({ id: w.arc.id, src: picture!(w.arc.picture!), label: `${w.name}${w.to ? ` → ${where(w.to)}` : ''}`, enabled: canTake(w) }));
+  const takeId = (id: string) => {
+    const w = spotted.find((x) => x.arc.id === id);
+    if (w && canTake(w)) take(w);
+  };
   const wayItem = (w: ScreenWay) => {
     const { text: label, note } = controlName(w.name);
     const control = (
@@ -223,9 +260,9 @@ export function MapTry({ view, start, flow: firstFlow, role: mapRole, onRole, pi
       </>
     );
     return (
-      <li key={w.arc.id} data-way={w.arc.id} data-next={isNext(w) || undefined} {...stylex.props(s.way, w.locked && s.wayLocked, isNext(w) && s.wayNext)}>
+      <li key={w.arc.id} data-way={w.arc.id} data-next={isNext(w) || undefined} onMouseEnter={() => setHot(w.arc.id)} onMouseLeave={() => setHot(null)} {...stylex.props(s.way, w.locked && s.wayLocked, isNext(w) && s.wayNext, hot === w.arc.id && s.wayHot)}>
         {isNext(w) && <span {...stylex.props(s.badge)}>Next step of the flow</span>}
-        <button type="button" disabled={w.locked || (!w.to && !(nextAct && w.action?.id === nextAct))} onClick={() => (w.to ? go(w.to) : nextAct && w.action?.id === nextAct && run(nextAct))} aria-label={`${w.name}: ${w.to ? `to ${title(w.to)}` : `runs ${w.action?.title ?? ''}`}`} {...stylex.props(s.head, shared.focusRing)}>
+        <button type="button" disabled={!canTake(w)} onClick={() => take(w)} aria-label={`${w.name}: ${w.to ? `to ${title(w.to)}` : `runs ${w.action?.title ?? ''}`}`} {...stylex.props(s.head, shared.focusRing)}>
           {control}
           {w.to && (
             <>
@@ -349,11 +386,11 @@ export function MapTry({ view, start, flow: firstFlow, role: mapRole, onRole, pi
             </span>
           )}
           {phone ? (
-            <div {...stylex.props(s.phone)}>{shot ? <img src={shot} alt={`Screenshot of ${n.title}`} decoding="async" {...stylex.props(s.shot, s.phoneShot)} /> : <PlacePicture kind={n.kind === 'state' || n.kind === 'action' ? 'screen' : n.kind} wireframe={n.wireframe ?? screen.wireframe} error={n.error} width={320} />}</div>
+            <div {...stylex.props(s.phone, s.phoneBox)}>{shot ? <ShotWithSpots src={shot} alt={`Screenshot of ${n.title}`} controls={controls} hot={hot} onHot={setHot} onTake={takeId} xstyle={[s.phoneShot, s.phoneFit]} fit /> : <PlacePicture kind={n.kind === 'state' || n.kind === 'action' ? 'screen' : n.kind} wireframe={n.wireframe ?? screen.wireframe} error={n.error} width={320} />}</div>
           ) : (
             <div {...stylex.props(s.desktop)}>
               <div {...stylex.props(s.address)}>{screen.address ?? n.title}</div>
-              {shot ? <img src={shot} alt={`Screenshot of ${n.title}`} decoding="async" {...stylex.props(s.shot)} /> : <PlacePicture kind={n.kind === 'state' || n.kind === 'action' ? 'screen' : n.kind} wireframe={n.wireframe ?? screen.wireframe} error={n.error} width={720} />}
+              {shot ? <ShotWithSpots src={shot} alt={`Screenshot of ${n.title}`} controls={controls} hot={hot} onHot={setHot} onTake={takeId} /> : <PlacePicture kind={n.kind === 'state' || n.kind === 'action' ? 'screen' : n.kind} wireframe={n.wireframe ?? screen.wireframe} error={n.error} width={720} />}
             </div>
           )}
         </div>
@@ -451,5 +488,57 @@ function ControlShot({ src, name }: { src: string; name: string }) {
       />
       {shape === 'unclear' && <span {...stylex.props(s.control)}>{name}</span>}
     </>
+  );
+}
+
+/**
+ * A screenshot with the places of its controls over it, found on the picture (findControls): a click there does what
+ * the control does, as in the app. A control that the picture does not show has no place: its way is in the list.
+ */
+function ShotWithSpots({ src, alt, controls, hot, onHot, onTake, fit, xstyle }: { src: string; alt: string; controls: ReadonlyArray<{ id: string; src: string; label: string; enabled: boolean }>; hot: string | null; onHot: (id: string | null) => void; onTake: (id: string) => void; fit?: boolean; xstyle?: stylex.StyleXStyles }) {
+  const [spots, setSpots] = useState<Map<string, Spot>>(() => new Map());
+  // With `fit`, the picture is as tall as the room from where it starts to the bottom of the window, so all of it shows.
+  const box = useRef<HTMLSpanElement>(null);
+  const [room, setRoom] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    if (!fit) return;
+    const measure = () => box.current && setRoom(Math.max(320, window.innerHeight - box.current.getBoundingClientRect().top - 36));
+    measure();
+    window.addEventListener('resize', measure);
+    return () => window.removeEventListener('resize', measure);
+  }, [fit, src]);
+  const [over, setOver] = useState(false);
+  const key = controls.map((c) => `${c.id}=${c.src}`).join('|');
+  useEffect(() => {
+    let live = true;
+    setSpots(new Map());
+    void findControls(src, controls).then((m) => live && setSpots(m));
+    return () => {
+      live = false;
+    };
+    // The controls are the same while their ids and pictures are.
+  }, [src, key]);
+  return (
+    <span ref={box} onMouseEnter={() => setOver(true)} onMouseLeave={() => setOver(false)} {...stylex.props(s.shotBox)}>
+      <img src={src} alt={alt} decoding="async" {...stylex.props(s.shot, xstyle, room !== null && s.maxH(room))} />
+      {controls.map((c) => {
+        const sp = spots.get(c.id);
+        if (!sp) return null;
+        return (
+          <button
+            key={c.id}
+            type="button"
+            data-spot={c.id}
+            aria-label={c.label}
+            title={c.label}
+            disabled={!c.enabled}
+            onClick={() => onTake(c.id)}
+            onMouseEnter={() => onHot(c.id)}
+            onMouseLeave={() => onHot(null)}
+            {...stylex.props(s.spotButton, s.spot(sp.x, sp.y, sp.w, sp.h), over && c.enabled && s.spotShown, hot === c.id && c.enabled && s.spotHot, !c.enabled && s.spotOff, shared.focusRing)}
+          />
+        );
+      })}
+    </span>
   );
 }

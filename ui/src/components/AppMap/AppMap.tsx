@@ -1206,6 +1206,14 @@ export function AppMap({
     const roles = byId.get(id)?.roles ?? [];
     return !role || roles.length === 0 || roles.includes(role);
   };
+  /**
+   * A surface belongs to the chosen role when its home does: a page in it that has no role (an error page) does not
+   * light the rest. The far view and the zones say the same (review, 2026-10-24).
+   */
+  const surfaceLit = (b: { surface: string }) => {
+    const home = view.surfaceDoors[b.surface];
+    return !home || roleHas(home);
+  };
   const selectedNode = selection.kind === 'node' ? d(selection.id) : null;
   const nodeTitle = (id: string) => byId.get(id)?.title ?? id;
 
@@ -1869,7 +1877,7 @@ export function AppMap({
                 label={b.title}
                 labelSize={step <= 1 ? FAR / t.scale : undefined}
                 xstyle={step >= 2 && s.surfaceSubtle}
-                lit={view.nodes.some((n) => n.kind === 'screen' && n.box && n.box.x >= b.x - 1 && n.box.x <= b.x + b.width + 1 && n.box.y >= b.y - 1 && n.box.y <= b.y + b.height + 1 && roleHas(n.id))}
+                lit={surfaceLit(b)}
                 {...(() => {
                   // Far out, a surface is as big as the list of its screens: one padding all round.
                   const r = surfaceRect(b);
@@ -2176,7 +2184,7 @@ export function AppMap({
                   key={`list:${b.surface}`}
                   data-surface-list={b.surface}
                   // The surfaces of other roles dim with their frame.
-                  {...stylex.props(s.at(at.x, at.y), s.farList(size), !view.nodes.some((n) => n.kind === 'screen' && n.box && n.box.x >= b.x - 1 && n.box.x <= b.x + b.width + 1 && n.box.y >= b.y - 1 && n.box.y <= b.y + b.height + 1 && roleHas(n.id)) && s.farDim)}
+                  {...stylex.props(s.at(at.x, at.y), s.farList(size), !surfaceLit(b) && s.farDim)}
                 >
                   {list.map((e) => (
                     <div key={e.title}>

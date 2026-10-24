@@ -159,7 +159,9 @@ With no place in the address, the map opens far out, on the apps and their scree
 
 Far out is the farthest zoom: the grid of the apps does not change with the zoom, so one zoom in goes to the zones. The grid fills the window, up to half again as large. Far out, two apps that lead to each other have one line, with an arrow at each end that a way goes to. The line goes from the box of one app to the box of the other: side to side between two apps next to each other, else through the gap between the rows. Each line has its own place on a box and its own track in a gap. Each line has a name on it: its first two ways, and how many more. All the ways show when the pointer is on the line. A person can drag the box of an app; a click on it zooms in. Open groups wait closed in while the map is far out.
 
-Until the person picks a place (or the address names one), every place is lit, no lines draw, and no panel opens: the map shows what the apps hold. At the zones, the names of the places are drawn at a size to read. Action dots and copies show only with a lit line. The zoom buttons zoom on the middle of what the person sees.
+Until the person picks a place (or the address names one), every place is lit, no lines draw, and no panel opens: the map shows what the apps hold. At the zones, the names of the places are drawn at a size to read. Action dots and copies show only with a lit line. The zoom buttons zoom on the middle of what the person sees. With a role chosen, an app is the role's when its home is: the far view and the zones dim the same apps.
+
+In Try it, the controls on the screenshot are buttons: a click there takes the way, as in the app. The map finds each control picture on the screenshot, so a control that the screenshot does not show has no button; its way is in the list. The controls show while the pointer is on the screen, and a way in the list shows its control. The phone fits the window.
 
 The role is the first choice: it sits in the bar (As Everyone, Athletes, Trainers, Admins), not in a menu.
 
