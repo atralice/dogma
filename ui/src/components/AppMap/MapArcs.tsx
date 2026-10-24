@@ -180,10 +180,11 @@ const l = stylex.create({
   // A thin edge: a control on a white page would melt into a light map.
   pictured: { padding: 0, backgroundColor: 'transparent', borderColor: colors.line, borderRadius: radius.sm, overflow: 'hidden' },
   // A wide control (a full-width button) keeps its middle, where its text is.
-  shot: { display: 'block', height: 24, width: 'auto', maxWidth: 200, objectFit: 'cover' },
+  // At most 120 wide and a little dim: a wide white button must not be the brightest thing on the map.
+  shot: { display: 'block', height: 24, width: 'auto', maxWidth: 120, objectFit: 'cover', opacity: 0.88 },
   // At most as wide as the room for the name, cut to its middle: a wide button keeps the size of its text, not its sides.
   // Never wider than its own size: a small icon button stays small.
-  shotWidth: (w: number) => ({ maxWidth: w, objectFit: 'cover', objectPosition: 'center' }),
+  shotWidth: (w: number) => ({ maxWidth: Math.min(w, 120), objectFit: 'cover', objectPosition: 'center' }),
   line: { display: 'inline-flex', alignItems: 'center', gap: 6, minWidth: 0, maxWidth: '100%' },
   // A long form wraps in the pill: the root does not wrap, so this line must. It has its own ink and ground: under a
   // filled button or a screenshot, the color of the control would not read on the map.

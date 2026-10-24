@@ -1171,7 +1171,7 @@ export function AppMap({
   const litCopies = new Set<string>();
   /** The actions that the selected place starts: their ways on are the selection's own ways too. */
   const fromSelected = new Set(selectedNode ? view.arcs.filter((a) => a.from && d(a.from) === selectedNode && byId.get(a.to)?.kind === 'action').map((a) => a.to) : []);
-  const ends: Array<{ a: AppMapGraphArc; copy?: string; from: Box; to: Box; raw: Point[] }> = [];
+  const ends: Array<{ a: AppMapGraphArc; copy?: string; from: Box; to: Box; raw: Point[]; pair: string }> = [];
   for (const a of arcs) {
     // A link in a message goes in through the check of the door (brief, rule 8): to its dot, or to its open box.
     // An arc to a place in another surface, or to a shared error page, lands on the copy near where it starts.
@@ -1182,8 +1182,13 @@ export function AppMap({
       through && card ? (checksOpen.has(through) ? boxOf(`check:${through}`) : checkDotAt(card)) : undefined;
     const [from, to] = [boxOf(d(a.from!)), checkAt ?? card];
     if (!from || !to) continue;
-    ends.push({ a, copy, from, to, raw: arcPoints(from, to, lanes.get(a.id) ?? 0) });
+    ends.push({ a, copy, from, to, raw: arcPoints(from, to, lanes.get(a.id) ?? 0), pair: `${d(a.from!)}>${copy ?? d(a.to)}:${a.kind}:${a.error}` });
   }
+  // Ways from one place to the same place (four controls on Inicio that open Invitaciones) are one line: their names
+  // sit along it. Side by side, they read as a tangle.
+  const pairs = new Map<string, number>();
+  for (const e of ends) pairs.set(e.pair, (pairs.get(e.pair) ?? 0) + 1);
+  for (const e of ends) if ((pairs.get(e.pair) ?? 0) > 1) e.raw = arcPoints(e.from, e.to, 0);
   // Many lines from one side of a card (a hub, as an admin home) leave from points along that side, in the order of
   // where they go, so they fan out and their names do not pile up in one place. Many lines into one side, the same.
   const fan = (side: 'out' | 'in') => {
@@ -1195,14 +1200,18 @@ export function AppMap({
       groups.set(k, [...(groups.get(k) ?? []), e]);
     }
     for (const g of groups.values()) {
-      if (g.length < 3) continue;
+      // One port for each line: ways merged into one line share it.
+      const ports = [...new Set(g.map((e) => e.pair))];
+      if (ports.length < 3) continue;
       const other = (e: (typeof g)[number]) => (side === 'out' ? e.raw[1].y : e.raw[0].y);
-      g.sort((p, q) => other(p) - other(q));
-      g.forEach((e, k) => {
+      const at = new Map(ports.map((p) => [p, other(g.find((e) => e.pair === p)!)]));
+      ports.sort((p, q) => at.get(p)! - at.get(q)!);
+      for (const e of g) {
+        const k = ports.indexOf(e.pair);
         const b = side === 'out' ? e.from : e.to;
-        const y = b.y + (b.h * (k + 1)) / (g.length + 1);
+        const y = b.y + (b.h * (k + 1)) / (ports.length + 1);
         e.raw = side === 'out' ? [{ ...e.raw[0], y }, e.raw[1]] : [e.raw[0], { ...e.raw[1], y }];
-      });
+      }
     }
   };
   fan('out');
