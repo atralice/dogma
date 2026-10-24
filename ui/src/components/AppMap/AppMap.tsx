@@ -1146,6 +1146,8 @@ export function AppMap({
   const copyById = new Map(view.copies.map((c) => [c.key, c.id]));
   /** The copies that an arc on the map lands on: a copy with no arc to it does not show. */
   const copiesUsed = new Set<string>();
+  /** The copies that a lit line lands on. A copy stands for one way in: with no lit line to it, it is dark, as the copies of the same place elsewhere. */
+  const litCopies = new Set<string>();
   for (const a of arcs) {
     // A link in a message goes in through the check of the door (brief, rule 8): to its dot, or to its open box.
     // An arc to a place in another surface, or to a shared error page, lands on the copy near where it starts.
@@ -1161,6 +1163,7 @@ export function AppMap({
     // The lantern keeps every arc in its place, dark, as it keeps the places: a click changes only what is lit. Inside
     // an open stack, the ways between the screen, its actions and its states stay lit: the group is what you opened.
     const lit = (!light || light.arcs.has(a.id) || (inGroup(d(a.from!)) && inGroup(d(a.to)))) && roleHas(d(a.from!));
+    if (copy && lit) litCopies.add(copy);
     const own = (selectedNode !== null && d(a.from!) === selectedNode) || (selection.kind === 'arc' && selection.id === a.id);
     const target = byId.get(d(a.to));
     lines.push({
@@ -1330,7 +1333,7 @@ export function AppMap({
       ? placeNames(named, [
           ...shown.map((n) => ({ box: boxOf(n.id), lit: !light || light.nodes.has(n.id) })),
           ...[...trays.keys()].map((id) => ({ box: boxOf(`tray:${id}`), lit: true })),
-          ...view.copies.filter((c) => copiesUsed.has(c.key)).map((c) => ({ box: boxOf(c.key), lit: !light || light.nodes.has(c.id) })),
+          ...view.copies.filter((c) => copiesUsed.has(c.key)).map((c) => ({ box: boxOf(c.key), lit: !light || litCopies.has(c.key) })),
           // The dot of a door's check, left of its card.
           ...closedChecks.map((c) => ({ box: { x: c.at.x, y: c.at.y, w: 0, h: 0, shape: 'dot' as const }, lit: c.lit })),
         ])
@@ -1627,7 +1630,7 @@ export function AppMap({
     if (!(step > 0 && copiesUsed.has(c.key) && !open.has(c.key))) continue;
     const n = byId.get(c.id)!;
     const b = boxOf(c.key)!;
-    const lit = (!light || light.nodes.has(c.id)) && roleHas(c.id);
+    const lit = (!light || litCopies.has(c.key)) && roleHas(c.id);
     // A copy of an action is its dot, where another surface starts it.
     if (b.shape === 'dot') {
       flowNodes.push({
