@@ -1303,11 +1303,12 @@ export function AppMap({
   // The map on React Flow: each place, dot and open group is a node that a person can drag; the areas, the lines and
   // the names are layers, one node each over the whole map, that let the hand through except on their own controls.
   // The lines draw in two layers: under the open groups and over them.
+  // In the lantern, a line that the selection does not light is hidden, unless the "Other lines" layer is on.
   const arcLayer = (arcs: MapArc[]) => (
     <MapArcs
       width={width}
       height={height}
-      arcs={arcs}
+      arcs={light && !layers.others ? arcs.filter((l) => l.lit !== false) : arcs}
       onSelect={(id) => view.arcs.some((a) => a.id === id) && setSelection({ kind: 'arc', id })}
       onOpen={(id) => view.arcs.some((a) => a.id === id) && setDetails({ kind: 'arc', id })}
     />
@@ -1768,6 +1769,7 @@ export function AppMap({
               { id: 'errors', label: 'Errors', on: layers.errors, sample: <Sample look="dashed" /> },
               { id: 'sideEffects', label: 'Side effects', on: layers.sideEffects, sample: <Sample look="dotted" /> },
               { id: 'menu', label: 'Menu lines', on: layers.menu, sample: <Sample look="thin" /> },
+              { id: 'others', label: 'Lines of other places', on: !!layers.others, sample: <Sample look="locked" /> },
             ]}
             onToggle={(id) => setLayers((l) => ({ ...l, [id]: !l[id as keyof typeof l] }))}
             roles={view.roles}

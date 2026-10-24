@@ -357,8 +357,10 @@ export interface MapLayers {
   sideEffects: boolean;
   /** The faint menu lines. A menu arc is never drawn as an arc: a menu is on most screens, so its arcs join everything. */
   menu: boolean;
+  /** In the lantern, the lines of the places that are not lit, dark. Off: the map shows only what the selection touches. */
+  others?: boolean;
 }
-export const DEFAULT_MAP_LAYERS: MapLayers = { errors: true, sideEffects: true, menu: true };
+export const DEFAULT_MAP_LAYERS: MapLayers = { errors: true, sideEffects: true, menu: true, others: true };
 
 export type MapSelection = { kind: 'node'; id: string } | { kind: 'arc'; id: string };
 
