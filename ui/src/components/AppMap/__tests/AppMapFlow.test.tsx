@@ -30,7 +30,7 @@ describe('AppMap in a flow', () => {
     const { container } = render(<AppMap view={view} initialView="flow:f" height={400} />);
     const d = container.querySelector('[data-arc="home>0"] path')!.getAttribute('d')!;
     // The second step starts one card and one gap to the right of the first.
-    expect(d.split(' ').slice(-2)[0]).toBe(String(PAD + CARD_W + 180));
+    expect(d.split(' ').slice(-2)[0]).toBe(String(PAD + CARD_W + 150));
   });
 
   it('centres a flow line, draws a place once, and leaves room for the name before an action dot', () => {
@@ -51,7 +51,7 @@ describe('AppMap in a flow', () => {
     expect(line.boxes.b.x).toBeLessThan(line.boxes.c.x);
     expect(line.width - (line.boxes.c.x + CARD_W)).toBe(line.boxes.a.x);
     // The dot sits past the room for the name of the arc into it.
-    expect(line.boxes.go.x - (line.boxes.a.x + CARD_W)).toBeGreaterThanOrEqual(200);
+    expect(line.boxes.go.x - (line.boxes.a.x + CARD_W)).toBeGreaterThanOrEqual(160);
   });
 
   it('opens a stack as a column one column to the right, so each arc from the dot keeps to its row', () => {

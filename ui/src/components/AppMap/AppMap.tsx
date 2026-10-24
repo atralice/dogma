@@ -932,7 +932,8 @@ export function AppMap({
     if (walk) return;
     if (line) {
       // A flow opens at a size to read, from its first step: a long flow scrolls to the right.
-      const scale = Math.min(1, Math.max(0.75, (size.w - 64) / width));
+      // The whole flow fits the window when it can be read there (down to half size); a longer one scrolls.
+      const scale = Math.min(1.2, Math.max(0.5, (size.w - 64) / width));
       const fits = width * scale <= size.w - 64;
       setT({ scale, x: fits ? (size.w - width * scale) / 2 : 24, y: CONTROLS_H + (size.h - CONTROLS_H) / 2 - (height / 2) * scale });
       return;

@@ -162,10 +162,10 @@ export interface AppMapView {
 }
 
 /** Room on a flow line between two cards, and before each action dot: the name of the arc into a dot sits there. */
-const FLOW_GAP = 180;
-const FLOW_DOT_ROOM = 200;
+const FLOW_GAP = 150;
+const FLOW_DOT_ROOM = 170;
 /** Room between the last dot before a card and the card. */
-const FLOW_DOT_LEAD = 120;
+const FLOW_DOT_LEAD = 100;
 
 /**
  * Positions of a flow drawn as a line: its steps in order, left to right. Places that are not steps are not drawn.
@@ -190,7 +190,9 @@ export function flowLayout(view: AppMapView, flowId: string): { boxes: Record<st
     if (i > 0) {
       const seg = into(id);
       const dots = seg ? via(seg).length : 0;
-      x += CARD_W + (dots ? dots * FLOW_DOT_ROOM + FLOW_DOT_LEAD : FLOW_GAP);
+      // An action step is a dot: it takes the room of its name, not of a card.
+      const prev = view.nodes.find(nd => nd.id === steps[i - 1]);
+      x += (prev?.kind === 'action' ? CARD_W / 2 : CARD_W) + (dots ? dots * FLOW_DOT_ROOM + FLOW_DOT_LEAD : FLOW_GAP);
     }
     const n = view.nodes.find(nd => nd.id === id);
     // A card has the shape it has on the map (a phone screen is tall), centred on the line of the flow.

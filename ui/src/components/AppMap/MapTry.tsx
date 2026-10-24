@@ -313,7 +313,7 @@ export function MapTry({ view, start, flow: firstFlow, role: mapRole, onRole, pi
           {view.roles.length > 0 && (
             <span role="radiogroup" aria-label="As" {...stylex.props(s.chips)}>
               <span {...stylex.props(s.muted)} style={{ fontSize: 13, alignSelf: 'center' }}>As</span>
-              {[{ id: '', title: 'Anyone' }, ...view.roles].map((r) => (
+              {[{ id: '', title: 'Everyone' }, ...view.roles].map((r) => (
                 <button key={r.id} type="button" role="radio" aria-checked={role === r.id} onClick={() => pickRole(r.id)} {...stylex.props(s.button, role === r.id && s.on, shared.focusRing)}>
                   {r.title}
                 </button>
