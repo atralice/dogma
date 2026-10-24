@@ -188,7 +188,8 @@ test('Map: a double-click opens a stack in place; the state selected when it clo
   await page.getByRole('button', { name: 'Close Answer on the branch' }).waitFor();
   await page.waitForTimeout(400); // the box grows out of the dot
   assert.ok(await page.getByText('Action · Answer on the branch').isVisible(), 'a box in the place of the dot');
-  assert.ok(await page.getByText('Posts the answer on the pull request as the AppMap GitHub App.').isVisible(), 'that says what the action does');
+  // In the open box on the map (the panel of the selected action says it too).
+  assert.ok(await page.locator('[data-frame="group"]').getByText('Posts the answer on the pull request as the AppMap GitHub App.').isVisible(), 'that says what the action does');
   assert.equal(await page.locator('g[data-arc="answer-on-branch>0"]').count(), 1, 'its arc leaves from the box');
   assert.equal(await page.getByRole('button', { name: /^Module / }).count(), 0, 'and no code (D-177-1)');
   await shot('app-map-7-action');
