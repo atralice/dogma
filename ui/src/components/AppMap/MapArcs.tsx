@@ -28,6 +28,8 @@ export interface MapArc {
   lit?: boolean;
   /** An arrowhead at the end. Default true. */
   arrow?: boolean;
+  /** An arrowhead at the start too: the line goes both ways. */
+  arrowStart?: boolean;
   /** Read by screen readers and used as the tooltip. */
   label?: string;
   /** A two-point line leaves and arrives up and down. Default: by its slope. */
@@ -127,11 +129,14 @@ export function MapArcs({ arcs, width, height, onSelect, onOpen, xstyle, classNa
         const { d, end, angle } = arcPath(a.points, a.vertical, a.square, (a.head ?? 0) * 1.4);
         const [line, head] = TONE[a.tone ?? 'ink'];
         const size = a.head ?? 6 + a.width * 1.1;
-        const tip = `M${end.x} ${end.y} L${end.x - size * Math.cos(angle - 0.45)} ${end.y - size * Math.sin(angle - 0.45)} L${end.x - size * Math.cos(angle + 0.45)} ${end.y - size * Math.sin(angle + 0.45)} Z`;
+        const tipAt = (e: Point, an: number) => `M${e.x} ${e.y} L${e.x - size * Math.cos(an - 0.45)} ${e.y - size * Math.sin(an - 0.45)} L${e.x - size * Math.cos(an + 0.45)} ${e.y - size * Math.sin(an + 0.45)} Z`;
+        const tip = tipAt(end, angle);
+        const [p0, p1] = [a.points[0], a.points[1]];
         return (
           <g key={a.id} data-arc={a.id} data-tone={a.tone ?? 'ink'} data-dash={a.dash ?? 'solid'} data-lit={a.lit === false ? 'false' : 'true'}>
             <path d={d} strokeWidth={a.width} {...stylex.props(s.line, line, a.dash === 'dashed' && s.dashed, a.dash === 'dotted' && s.dotted, a.lit === false && s.dark)} />
             {a.arrow !== false && <path d={tip} {...stylex.props(head, a.lit === false && s.dark)} />}
+            {a.arrowStart && p1 && <path d={tipAt(p0, Math.atan2(p0.y - p1.y, p0.x - p1.x))} {...stylex.props(head, a.lit === false && s.dark)} />}
             {onSelect && (
               <path
                 d={d}
