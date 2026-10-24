@@ -165,11 +165,16 @@ export function MapTry({ view, start, flow: firstFlow, role: mapRole, onRole, pi
   const between = flow && step !== undefined && nextId ? flow.segments.slice(step, nextAt) : [];
   const seg = nextId ? { arcs: between.every((x) => x.arcs) ? between.flatMap((x) => x.arcs!) : null } : undefined;
   const placeSteps = flow?.steps.filter((id) => byId.get(id)?.kind !== 'action') ?? [];
-  const isNext = (w: ScreenWay) => !!nextId && (seg?.arcs?.[0] === w.arc.id || (!seg?.arcs && (w.to === nextId || w.outcomes.some((o) => o.to === nextId))));
+  // An action that the flow names as its next step, on the place itself (Crear invitación): its control is the next step.
+  const nextAct = flow && step !== undefined && byId.get(flow.steps[step + 1])?.kind === 'action' ? flow.steps[step + 1] : undefined;
+  const isNext = (w: ScreenWay) =>
+    nextAct ? w.action?.id === nextAct : !!nextId && (seg?.arcs?.[0] === w.arc.id || w.to === nextId || w.outcomes.some((o) => o.to === nextId && !o.error));
+  /** Run the action of the flow's next step: the person stays, and the flow goes on past it. */
+  const run = (act: string) => setTrail((t) => [...t, { id: at, step: flow!.steps.indexOf(act, step) }]);
   // The flow's way first; a menu item when the flow goes on through the menu.
   const ways = [...menuAll.filter(isNext), ...[...all].sort((p, q) => Number(isNext(q)) - Number(isNext(p)))];
   const menu = menuAll.filter((w) => !isNext(w));
-  const nextOutcome = (o: { arc: { id: string }; to: string }) => !!nextId && (seg?.arcs?.includes(o.arc.id) || (!seg?.arcs && o.to === nextId));
+  const nextOutcome = (o: { arc: { id: string }; to: string; error?: boolean }) => !!nextId && !o.error && (seg?.arcs?.includes(o.arc.id) || o.to === nextId);
   // Two places with the same name (an error page in each app) are one way in to a reader.
   const intoOnce = [...new Map(into.map((x) => [`${title(x.from)}|${x.name}`, x])).values()];
   const ownShot = (id: string) => {
@@ -194,7 +199,7 @@ export function MapTry({ view, start, flow: firstFlow, role: mapRole, onRole, pi
     return (
       <li key={w.arc.id} data-way={w.arc.id} data-next={isNext(w) || undefined} {...stylex.props(s.way, w.locked && s.wayLocked, isNext(w) && s.wayNext)}>
         {isNext(w) && <span {...stylex.props(s.badge)}>Next step of the flow</span>}
-        <button type="button" disabled={w.locked || !w.to} onClick={() => w.to && go(w.to)} aria-label={`${w.name}: ${w.to ? `to ${title(w.to)}` : `runs ${w.action?.title ?? ''}`}`} {...stylex.props(s.head, shared.focusRing)}>
+        <button type="button" disabled={w.locked || (!w.to && !(nextAct && w.action?.id === nextAct))} onClick={() => (w.to ? go(w.to) : nextAct && w.action?.id === nextAct && run(nextAct))} aria-label={`${w.name}: ${w.to ? `to ${title(w.to)}` : `runs ${w.action?.title ?? ''}`}`} {...stylex.props(s.head, shared.focusRing)}>
           {control}
           {w.to && (
             <>
@@ -217,7 +222,7 @@ export function MapTry({ view, start, flow: firstFlow, role: mapRole, onRole, pi
             {/* An action with no way on when it works keeps the person where they are. */}
             {w.action && !w.outcomes.some((o) => !o.error) && <span {...stylex.props(s.outcome)}>✓ Stays here</span>}
             {w.outcomes.map((o) => (
-              <button key={o.arc.id} type="button" disabled={w.locked} onClick={() => go(o.to)} {...stylex.props(s.outcome, o.error && s.outcomeError, nextOutcome(o) && s.outcomeNext, shared.focusRing)}>
+              <button key={o.arc.id} type="button" data-next={nextOutcome(o) || undefined} disabled={w.locked} onClick={() => go(o.to)} {...stylex.props(s.outcome, o.error && s.outcomeError, nextOutcome(o) && s.outcomeNext, shared.focusRing)}>
                 {o.error ? '✕ When it fails:' : '✓'} {o.arc.name ? `${o.arc.name} · ` : ''}
                 {o.error ? title(o.to) : where(o.to)}
               </button>
@@ -338,7 +343,7 @@ export function MapTry({ view, start, flow: firstFlow, role: mapRole, onRole, pi
               <strong>{flow.title}</strong>
               {step === undefined
                 ? ' · off the flow here: Back goes back to it.'
-                : ` · step ${flow.steps.slice(0, step + 1).filter((id) => byId.get(id)?.kind !== 'action').length} of ${placeSteps.length}${nextId ? `. Next: ${title(nextId)}.` : '. This is the last step.'}`}
+                : ` · step ${flow.steps.slice(0, step + 1).filter((id) => byId.get(id)?.kind !== 'action').length} of ${placeSteps.length}${nextAct ? `. Next: ${title(nextAct)}, here.` : nextId ? `. Next: ${short(nextId, 48)}.` : '. This is the last step.'}`}
               {nextId && seg && !seg.arcs && !ways.some(isNext) && (
                 <>
                   {' '}
