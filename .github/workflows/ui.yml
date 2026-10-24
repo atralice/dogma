@@ -2,17 +2,25 @@ name: UI
 
 on:
   pull_request:
+    # ready_for_review: a draft skips the jobs below, so the checks run when it is marked ready.
+    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - 'ui/**'
       - 'package-lock.json'
+      - '.github/workflows/ui.yml'
   push:
     branches:
       - main
     paths:
       - 'ui/**'
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
 jobs:
   check:
+    if: github.event_name != 'pull_request' || !github.event.pull_request.draft
     runs-on: ubuntu-latest
     defaults:
       run:
