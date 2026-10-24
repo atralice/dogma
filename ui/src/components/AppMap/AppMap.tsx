@@ -251,6 +251,7 @@ const s = stylex.create({
   // The map is moved, clicked and double-clicked, not read as text: no text selection on it. The details can be.
   noSelect: { userSelect: 'none', WebkitUserSelect: 'none' },
   layerBox: (w: number, h: number) => ({ position: 'relative', width: w, height: h }),
+  farFaint: { opacity: 0.5 },
   stubCount: { fontSize: 10, lineHeight: '18px', pointerEvents: 'auto', cursor: 'help' },
   // The name of a far line: what goes from one surface to the other, at a size to read far out.
   farName: (size: number) => ({
@@ -1691,7 +1692,9 @@ export function AppMap({
             y={0}
             width={CARD_W}
             card={b.w !== CARD_W ? { w: b.w, h: b.h } : undefined}
-            lit={lit}
+            // Far out, a place that is not a main door shows faint, but still shows what the surface holds.
+            lit={lit || faint}
+            xstyle={faint && s.farFaint}
             selected={selected}
             door={door ? { locked: door.lock.length > 0, main: door.main, singleUse: door.singleUse, clock: !!door.schedule } : null}
             stack={n.states.length && !open.has(n.id) ? n.states.length + 1 : undefined}

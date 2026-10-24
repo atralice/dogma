@@ -46,7 +46,16 @@ const s = stylex.create({
   body: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr) minmax(320px, 440px)', minHeight: 0 },
   stage: { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: space.s3, padding: space.s6, overflow: 'auto', minHeight: 0 },
   tabs: { display: 'flex', gap: 6, flexWrap: 'wrap', justifyContent: 'center' },
-  picker: { maxWidth: 360 },
+  // A picker looks like the other buttons: no native arrow, a small chevron in the ink colour.
+  picker: {
+    maxWidth: 360,
+    appearance: 'none',
+    paddingRight: 28,
+    backgroundImage: 'linear-gradient(45deg, transparent 50%, currentColor 50%), linear-gradient(135deg, currentColor 50%, transparent 50%)',
+    backgroundPosition: 'calc(100% - 15px) 50%, calc(100% - 10px) 50%',
+    backgroundSize: '5px 5px, 5px 5px',
+    backgroundRepeat: 'no-repeat',
+  },
   phone: { width: 340, flexShrink: 0, padding: 10, borderRadius: 40, backgroundColor: colors.ink, boxShadow: '0 12px 40px rgba(0,0,0,0.25)' },
   desktop: { width: '100%', maxWidth: 900, flexShrink: 0, borderRadius: radius.md, overflow: 'hidden', borderWidth: 1, borderStyle: 'solid', borderColor: colors.lineStrong, boxShadow: '0 12px 40px rgba(0,0,0,0.2)' },
   address: { display: 'flex', alignItems: 'center', height: 28, paddingInline: space.s3, backgroundColor: colors.raised, color: colors.inkMuted, fontFamily: fonts.mono, fontSize: 12 },
