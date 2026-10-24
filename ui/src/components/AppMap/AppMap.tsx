@@ -474,7 +474,7 @@ export function AppMap({
   const [hoverArcs, setHoverArcs] = useState<string[] | null>(null);
   const lastPanel = useRef<string | null>(null);
   const panelW = useRef(0);
-  const farPx = useRef<{ x0: number; y0: number; w: number; h: number } | null>(null);
+  const farPx = useRef<{ x0: number; y0: number; w: number; h: number; k: number } | null>(null);
   // The camera. React Flow moves the map itself, so a pan or a zoom does not draw the map again: the map draws again
   // only for a new zoom step, or, far out, for names that grow or shrink with the scale. `t` is what the map was drawn
   // for; `cam` is where the camera is now.
@@ -498,7 +498,9 @@ export function AppMap({
     },
     [seen],
   );
-  const [size, setSize] = useState({ w: 1200, h: 720 });
+  // top: the height of the controls over the map; they take two rows in a narrow window.
+  const [size, setSize] = useState({ w: 1200, h: 720, top: CONTROLS_H });
+  const bar = useRef<HTMLDivElement>(null);
   /** A zone that the person selected: its places are lit, with a copy of each place in no zone that leads in or out. */
   const [zoneFocus, setZoneFocus] = useState<string | null>(null);
   const flowId = mode.startsWith('flow:') ? mode.slice(5) : null;
@@ -903,8 +905,9 @@ export function AppMap({
   useEffect(() => {
     const el = viewport.current;
     if (!el) return;
-    const ro = new ResizeObserver(([e]) => setSize({ w: e.contentRect.width, h: e.contentRect.height }));
+    const ro = new ResizeObserver(() => setSize({ w: el.clientWidth, h: el.clientHeight, top: Math.max(CONTROLS_H, (bar.current?.offsetHeight ?? 0) - 18) }));
     ro.observe(el);
+    if (bar.current) ro.observe(bar.current);
     return () => ro.disconnect();
   }, []);
   const centreOf = useCallback(
@@ -935,7 +938,7 @@ export function AppMap({
       // The whole flow fits the window when it can be read there (down to half size); a longer one scrolls.
       const scale = Math.min(1.2, Math.max(0.5, (size.w - 64) / width));
       const fits = width * scale <= size.w - 64;
-      setT({ scale, x: fits ? (size.w - width * scale) / 2 : 24, y: CONTROLS_H + (size.h - CONTROLS_H) / 2 - (height / 2) * scale });
+      setT({ scale, x: fits ? (size.w - width * scale) / 2 : 24, y: size.top + (size.h - size.top) / 2 - (height / 2) * scale });
       return;
     }
     const c = centreOf(selection);
@@ -946,17 +949,17 @@ export function AppMap({
       setT((old) => {
         // The panel of the selected place covers the right side: the middle is the middle of what is left.
         const w = size.w - panelW.current;
-        if (middle) return { ...old, x: w / 2 - c.x * old.scale, y: CONTROLS_H + (size.h - CONTROLS_H) / 2 - c.y * old.scale };
+        if (middle) return { ...old, x: w / 2 - c.x * old.scale, y: size.top + (size.h - size.top) / 2 - c.y * old.scale };
         const b = sel ?? { x: c.x, y: c.y, w: 0, h: 0 };
         const [x0, y0] = [old.x + b.x * old.scale, old.y + b.y * old.scale];
         // The card of the ways under the pointer is part of what must show.
         const fork = selection.kind === 'node' && selection.id === walkAt ? 60 + 40 * Math.max(1, ways.length) : 0;
         const [x1, y1] = [old.x + (b.x + b.w) * old.scale, old.y + (b.y + b.h + (sel ? LABEL_H : 0)) * old.scale + fork];
         // Clear of the controls on top and of the trail or the walk at the bottom.
-        const [left, top, right, bottom] = [24, CONTROLS_H + 24, w - 24, size.h - 64];
+        const [left, top, right, bottom] = [24, size.top + 24, w - 24, size.h - 64];
         if (x0 >= left && x1 <= right && y0 >= top && y1 <= bottom) return old;
         // Partly on the screen: moved as little as it takes. Off the screen: centred.
-        if (x1 < 0 || x0 > w || y1 < CONTROLS_H || y0 > size.h) return { ...old, x: w / 2 - c.x * old.scale, y: size.h / 2 - c.y * old.scale };
+        if (x1 < 0 || x0 > w || y1 < size.top || y0 > size.h) return { ...old, x: w / 2 - c.x * old.scale, y: size.h / 2 - c.y * old.scale };
         const dx = x0 < left ? left - x0 : x1 > right ? Math.max(right - x1, left - x0) : 0;
         const dy = y0 < top ? top - y0 : y1 > bottom ? Math.max(bottom - y1, top - y0) : 0;
         return { ...old, x: old.x + dx, y: old.y + dy };
@@ -968,15 +971,15 @@ export function AppMap({
       const g = farPx.current;
       if (n === 0 && g && !line) {
         const sc = cam.current.scale;
-        const top = CONTROLS_H + FAR_LABEL * 2.5;
+        const top = size.top + FAR_LABEL * 2.5 * g.k;
         setT({ scale: sc, x: (size.w - g.w) / 2 - g.x0 * sc, y: top + Math.max(16, (size.h - top - g.h) / 2) - g.y0 * sc });
         return true;
       }
       // Far out, the names of the surfaces stand over them, large: room for them under the controls.
       const names = n <= 1 ? FAR_LABEL * 2.5 : 0;
-      const scale = Math.min(STEP_SCALE[n], (size.w - 64) / width, (size.h - CONTROLS_H - 40 - names) / height);
+      const scale = Math.min(STEP_SCALE[n], (size.w - 64) / width, (size.h - size.top - 40 - names) / height);
       if (scale < STEP_FLOOR[n]) return false;
-      setT({ scale, x: (size.w - width * scale) / 2, y: CONTROLS_H + names + (size.h - CONTROLS_H - names - height * scale) / 2 });
+      setT({ scale, x: (size.w - width * scale) / 2, y: size.top + names + (size.h - size.top - names - height * scale) / 2 });
       return true;
     };
     // After a new selection, wait out a double-click: if the map moved at once, the second click would miss the place.
@@ -996,7 +999,7 @@ export function AppMap({
     return () => clearTimeout(timer);
     // Centre on a new selection only: opening a group does not move the map.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selection, line, mode, size.w, size.h, width, height]);
+  }, [selection, line, mode, size.w, size.h, size.top, width, height]);
   // The address keeps the place and the view, so a link opens the same map.
   useEffect(() => {
     // The address keeps what the person chose: a map opened far out keeps a clean address until then.
@@ -1107,7 +1110,7 @@ export function AppMap({
     if (!b) return;
     setT((old) => {
       const scale = Math.max(old.scale, WALK_SCALE);
-      return { scale, x: size.w * 0.38 - (b.x + b.w / 2) * scale, y: CONTROLS_H + (size.h - CONTROLS_H) * 0.32 - (b.y + b.h / 2) * scale };
+      return { scale, x: size.w * 0.38 - (b.x + b.w / 2) * scale, y: size.top + (size.h - size.top) * 0.32 - (b.y + b.h / 2) * scale };
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [walkAt, walk?.length, follow, size.w, size.h]);
@@ -1546,7 +1549,7 @@ export function AppMap({
   const zoomTo = (n: number, at?: { x: number; y: number }) => {
     // Far: the whole map fits, and the scale stays under the step of the zones, so the step reads as far.
     const names = n <= 1 ? FAR_LABEL * 2.5 : 0;
-    const top = CONTROLS_H + names;
+    const top = size.top + names;
     const scale = n === 0 ? Math.max(MIN_SCALE, Math.min(STEP_SCALE[0] + 0.08, (size.w - 64) / width, (size.h - top - 40) / height)) : STEP_SCALE[n];
     const c = at ?? (n === 0 ? { x: width / 2, y: height / 2 } : (centreOf(selection) ?? { x: width / 2, y: height / 2 }));
     // Centred on the point, but a map larger than the screen does not leave an empty side: its edge stops at the edge.
@@ -1574,9 +1577,12 @@ export function AppMap({
    */
   type FarSurface = { list: Array<{ id: string; title: string; home: boolean; n: number }>; more: number; size: number; at: Point; box: Rect; frame: { x: number; y: number; width: number; height: number } };
   const winW = size.w;
+  // A big window shows the far grid larger, up to half again: the names stay easy to read and the grid fills it.
+  let farK = 1;
   const farGrid = (() => {
     if (step !== 0 || line) return new Map<string, FarSurface>();
-    const size = (FAR_LABEL * 0.85) / t.scale;
+    // Sizes on the screen first, then in map units at the end.
+    const px = FAR_LABEL * 0.85;
     const lists = view.bands.map((b) => {
       const inBand = (x: Box) => x.x >= b.x - 1 && x.x <= b.x + b.width + 1 && x.y >= b.y - 1 && x.y <= b.y + b.height + 1;
       const home = view.surfaceDoors[b.surface];
@@ -1590,31 +1596,36 @@ export function AppMap({
       }
       const list = [...names.values()];
       const shown = list.slice(0, 14);
-      const w = Math.max(b.title.length * 0.9, ...shown.map((e) => e.title.length + 3)) * size * 0.62 + size * 3.2;
-      const h = (Math.max(1, shown.length) + 1) * size * 1.45 + size * 1.6;
+      const w = Math.max(b.title.length * 0.9, ...shown.map((e) => e.title.length + 3)) * px * 0.62 + px * 3.2;
+      const h = (Math.max(1, shown.length) + 1) * px * 1.45 + px * 1.6;
       return { b, list: shown, more: list.length - shown.length, w, h };
     });
-    const gap = (FAR_LABEL * 7) / t.scale;
+    const gap = FAR_LABEL * 7;
     // As many columns as the window holds, up to three: a narrow window gets a taller grid, never a cut one.
     const widthsFor = (c: number) => Array.from({ length: c }, (_, k) => Math.max(...lists.filter((_, i) => i % c === k).map((l) => l.w)));
+    const sum = (v: number[]) => v.reduce((a, x) => a + x, 0) + gap * (v.length - 1);
     let cols = Math.min(3, lists.length);
-    while (cols > 1 && (widthsFor(cols).reduce((a, v) => a + v, 0) + gap * (cols - 1)) * t.scale > winW - 64) cols--;
-    const colW = widthsFor(cols);
+    while (cols > 1 && sum(widthsFor(cols)) > winW - 64) cols--;
     const rowH = Array.from({ length: Math.ceil(lists.length / cols) }, (_, r) => Math.max(...lists.slice(r * cols, r * cols + cols).map((l) => l.h)));
+    farK = Math.max(1, Math.min(1.5, (winW - 96) / sum(widthsFor(cols)), (size.h - size.top - 64) / (sum(rowH) + FAR_LABEL * 2.5)));
+    const m = farK / t.scale;
+    const colW = widthsFor(cols).map((v) => v * m);
+    const [sz, g] = [px * m, gap * m];
     const [x0, y0] = [Math.min(...view.bands.map((b) => b.x)), Math.min(...view.bands.map((b) => b.y))];
     // The size of the grid on the screen, for the camera to centre it.
-    farPx.current = { x0, y0, w: (colW.reduce((a, v) => a + v, 0) + gap * (cols - 1)) * t.scale, h: (rowH.reduce((a, v) => a + v, 0) + gap * (rowH.length - 1)) * t.scale };
+    farPx.current = { x0, y0, w: sum(widthsFor(cols)) * farK, h: sum(rowH) * farK, k: farK };
     const out = new Map<string, FarSurface>();
     lists.forEach((l, i) => {
       const [c, r] = [i % cols, Math.floor(i / cols)];
-      const x = x0 + colW.slice(0, c).reduce((a, v) => a + v + gap, 0);
-      const y = y0 + rowH.slice(0, r).reduce((a, v) => a + v + gap, 0);
-      const at = { x: x + size * 1.6, y: y + size * 1.4 };
-      const box: Rect = { x0: at.x, y0: at.y, x1: at.x + Math.max(...l.list.map((e) => e.title.length + 3), 4) * size * 0.6, y1: at.y + (l.list.length + 1) * size * 1.45 };
-      out.set(l.b.surface, { list: l.list, more: l.more, size, at, box, frame: { x, y, width: l.w, height: l.h } });
+      const x = x0 + colW.slice(0, c).reduce((a, v) => a + v + g, 0);
+      const y = y0 + rowH.slice(0, r).reduce((a, v) => a + v * m + g, 0);
+      const at = { x: x + sz * 1.6, y: y + sz * 1.4 };
+      const box: Rect = { x0: at.x, y0: at.y, x1: at.x + Math.max(...l.list.map((e) => e.title.length + 3), 4) * sz * 0.6, y1: at.y + (l.list.length + 1) * sz * 1.45 };
+      out.set(l.b.surface, { list: l.list, more: l.more, size: sz, at, box, frame: { x, y, width: l.w * m, height: l.h * m } });
     });
     return out;
   })();
+  const FAR = FAR_LABEL * farK;
   const farList = (b: (typeof view.bands)[number]): FarSurface => farGrid.get(b.surface) ?? { list: [], more: 0, size: 0, at: { x: 0, y: 0 }, box: { x0: 0, y0: 0, x1: 0, y1: 0 }, frame: { x: 0, y: 0, width: 0, height: 0 } };
   if (!line && step === 0) {
     const bandAt = (x: Box) => view.bands.find((b) => x.x >= b.x - 1 && x.x <= b.x + b.width + 1 && x.y >= b.y - 1 && x.y <= b.y + b.height + 1);
@@ -1624,7 +1635,7 @@ export function AppMap({
     // The title of each surface, over its top left corner, large at this zoom.
     const titles = view.bands.map((b) => {
       const r = farList(b).frame;
-      return { x0: r.x, y0: r.y - (FAR_LABEL * 2.4) / t.scale, x1: r.x + (b.title.length * FAR_LABEL * 0.8) / t.scale, y1: r.y + 4 / t.scale };
+      return { x0: r.x, y0: r.y - (FAR * 2.4) / t.scale, x1: r.x + (b.title.length * FAR * 0.8) / t.scale, y1: r.y + 4 / t.scale };
     });
     // The lists of screens are in the way too: a line's name does not cover them.
     titles.push(...view.bands.map((b) => farList(b).box));
@@ -1664,7 +1675,7 @@ export function AppMap({
       // A way back between the same two surfaces takes its own lane, so the two do not draw as one.
       const lane = ways.has(`${dst}>${src}`) && src > dst ? 1 : 0;
       if (!p0 || !q0) continue;
-      const shift = (lane * 28) / t.scale;
+      const shift = (lane * 28 * farK) / t.scale;
       const [p, q] = [{ ...p0, y: p0.y + shift }, { ...q0, y: q0.y + shift }];
       const points = arcPoints(p, q);
       const all = [...(what.get(key) ?? [])];
@@ -1676,7 +1687,7 @@ export function AppMap({
       const first = goes[0] ?? `changes ${nodeTitle(dst)}: ${changes[0]}`;
       const text = names.length > 1 ? `${first} …` : first;
       // Along its line, at the first spot that no other far name and no surface title covers.
-      const [w, h] = [Math.min(text.length, 34) * FAR_LABEL * 0.58 + FAR_LABEL, FAR_LABEL * 1.9].map((v) => v / t.scale);
+      const [w, h] = [Math.min(text.length, 34) * FAR * 0.58 + FAR, FAR * 1.9].map((v) => v / t.scale);
       const box = (at: Point) => ({ x0: at.x - w / 2, x1: at.x + w / 2, y0: at.y - h / 2, y1: at.y + h / 2 });
       // With no free spot, the line has no name on the map: its name shows when the pointer is on it.
       const spots = [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8, 0.15, 0.85].map((k) => pointAlong(points, k));
@@ -1733,7 +1744,7 @@ export function AppMap({
                 key={`surface:${b.surface}`}
                 variant="surface"
                 label={b.title}
-                labelSize={step <= 1 ? FAR_LABEL / t.scale : undefined}
+                labelSize={step <= 1 ? FAR / t.scale : undefined}
                 xstyle={step >= 2 && s.surfaceSubtle}
                 lit={view.nodes.some((n) => n.kind === 'screen' && n.box && n.box.x >= b.x - 1 && n.box.x <= b.x + b.width + 1 && n.box.y >= b.y - 1 && n.box.y <= b.y + b.height + 1 && roleHas(n.id))}
                 {...(() => {
@@ -2028,7 +2039,7 @@ export function AppMap({
               </span>
             ))}
           {farNames.map((f) => (
-            <span key={`far:${f.id}`} data-far-name={f.id} title={f.all.join('\n')} {...stylex.props(s.at(f.at.x, f.at.y), s.farName(FAR_LABEL / t.scale))}>
+            <span key={`far:${f.id}`} data-far-name={f.id} title={f.all.join('\n')} {...stylex.props(s.at(f.at.x, f.at.y), s.farName(FAR / t.scale))}>
               {f.text}
             </span>
           ))}
@@ -2235,7 +2246,7 @@ export function AppMap({
 
   return (
     <div onKeyDown={shortcuts ? undefined : searchKey} {...sx([s.root, rootHeight !== undefined && s.height(rootHeight), xstyle], className, style)}>
-      <div {...stylex.props(s.controls, s.noSelect)}>
+      <div ref={bar} {...stylex.props(s.controls, s.noSelect)}>
         <MapControlBar xstyle={s.controlsOn}>
           {/* With a role chosen, the flows of that role: its jobs, not every flow of the app. */}
           <ViewSelector value={mode} flows={role ? view.flows.filter((f) => `flow:${f.id}` === mode || f.steps.some((x) => placeRoles(x).includes(role))) : view.flows} onChange={setMode} />
