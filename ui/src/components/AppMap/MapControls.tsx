@@ -52,7 +52,7 @@ const s = stylex.create({
     left: 0,
     zIndex: 20,
     minWidth: 240,
-    maxHeight: 420,
+    maxHeight: 'min(560px, calc(100vh - 140px))',
     overflowY: 'auto',
     boxSizing: 'border-box',
     paddingBlock: 6,
@@ -283,6 +283,23 @@ export function LayersControl({ layers, onToggle, roles, role, onRole, legend, x
       </button>
       {open && (
         <div id={id} role="group" aria-label="Layers" {...stylex.props(s.panel)}>
+          {/* The role first: it changes what the whole map shows. */}
+          {roles.length > 0 && onRole && (
+            <>
+              <span {...stylex.props(text.label, s.heading)}>Role · one at a time</span>
+              <div role="radiogroup" aria-label="Role" {...stylex.props(s.roles)}>
+                <button type="button" role="radio" aria-checked={role === ''} onClick={() => onRole('')} {...stylex.props(s.role, role === '' && s.roleOn, shared.focusRingInset)}>
+                  All
+                </button>
+                {roles.map(r => (
+                  <button key={r.id} type="button" role="radio" aria-checked={r.id === role} onClick={() => onRole(r.id)} {...stylex.props(s.role, r.id === role && s.roleOn, shared.focusRingInset)}>
+                    {r.title}
+                  </button>
+                ))}
+              </div>
+              <div aria-hidden {...stylex.props(s.divider)} />
+            </>
+          )}
           {legend && legend.length > 0 && (
             <>
               <span {...stylex.props(text.label, s.heading)}>How to read</span>
@@ -305,22 +322,6 @@ export function LayersControl({ layers, onToggle, roles, role, onRole, legend, x
               </button>
             </div>
           ))}
-          {roles.length > 0 && onRole && (
-            <>
-              <div aria-hidden {...stylex.props(s.divider)} />
-              <span {...stylex.props(text.label, s.heading)}>Role · one at a time</span>
-              <div role="radiogroup" aria-label="Role" {...stylex.props(s.roles)}>
-                <button type="button" role="radio" aria-checked={role === ''} onClick={() => onRole('')} {...stylex.props(s.role, role === '' && s.roleOn, shared.focusRingInset)}>
-                  All
-                </button>
-                {roles.map(r => (
-                  <button key={r.id} type="button" role="radio" aria-checked={r.id === role} onClick={() => onRole(r.id)} {...stylex.props(s.role, r.id === role && s.roleOn, shared.focusRingInset)}>
-                    {r.title}
-                  </button>
-                ))}
-              </div>
-            </>
-          )}
         </div>
       )}
     </div>
