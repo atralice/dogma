@@ -183,11 +183,13 @@ const l = stylex.create({
   pictured: { padding: 2, backgroundColor: colors.panel, borderColor: colors.line, borderRadius: 6, overflow: 'hidden' },
   // A wide control (a full-width button) keeps its middle, where its text is.
   // At most 120 wide and a little dim: a wide white button must not be the brightest thing on the map.
-  shot: { display: 'block', height: 24, width: 'auto', maxWidth: 120, objectFit: 'cover', borderRadius: 4, opacity: 0.85 },
-  shotSelected: { opacity: 1 },
+  // Dimmed until it matters: a white button on the page must not outshine the selected card.
+  shot: { display: 'block', height: 24, width: 'auto', maxWidth: 120, objectFit: 'cover', borderRadius: 4, filter: { default: 'brightness(0.75)', ':hover': 'none' } },
+  shotSelected: { filter: 'none' },
   // At most as wide as the room for the name, cut to its middle: a wide button keeps the size of its text, not its sides.
   // Never wider than its own size: a small icon button stays small.
   shotWidth: (w: number) => ({ maxWidth: Math.min(w, 120), objectFit: 'cover', objectPosition: 'center' }),
+  note: { flexShrink: 0, paddingInline: 4, fontSize: 10.5, fontWeight: 400, color: colors.inkMuted, whiteSpace: 'nowrap' },
   line: { display: 'inline-flex', alignItems: 'center', gap: 6, minWidth: 0, maxWidth: '100%' },
   // A long form wraps in the pill: the root does not wrap, so this line must. It has its own ink and ground: under a
   // filled button or a screenshot, the color of the control would not read on the map.
@@ -208,6 +210,8 @@ const l = stylex.create({
 
 export interface ArcLabelProps extends StyleProps {
   name: ReactNode;
+  /** What tells this control apart from a like one on the same screen, shown small beside it. */
+  note?: string;
   /** The control that holds the arc; none: the system starts it. */
   control?: ArcControl;
   x: number;
@@ -235,7 +239,7 @@ export interface ArcLabelProps extends StyleProps {
 const CONTROL_STYLE = { cta: l.cta, button: l.button, row: l.row, plain: l.plain, 'strong-link': l.strongLink, link: l.link, 'faint-link': l.faintLink } as const;
 
 /** The name of an arc, in the look of its control, at the middle of its line. */
-export function ArcLabel({ name, control, x, y, inputs = [], picture, pictureWidth, locked, error, sideEffect, lit = true, selected, label, onSelect, onOpen, onDetails, xstyle, className, style }: ArcLabelProps) {
+export function ArcLabel({ name, note, control, x, y, inputs = [], picture, pictureWidth, locked, error, sideEffect, lit = true, selected, label, onSelect, onOpen, onDetails, xstyle, className, style }: ArcLabelProps) {
   // A screenshot that does not load gives the label its pill back.
   const [broken, setBroken] = useState<string>();
   const shot = picture && picture !== broken ? picture : undefined;
@@ -260,6 +264,7 @@ export function ArcLabel({ name, control, x, y, inputs = [], picture, pictureWid
         ) : (
           <span {...stylex.props(l.text)}>{name}</span>
         )}
+        {note && <span {...stylex.props(l.note)}>{note}</span>}
       </span>
       {selected && inputs.length > 0 && <span {...stylex.props(l.needs)}>needs {inputs.join(', ')}</span>}
     </button>
