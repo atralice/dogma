@@ -122,36 +122,29 @@ export function MapPlacePanel({ view, id, role, picture, onHover, onGo, onTry, o
   /** Where a place is, said for this place: a state of the same screen shows on it. */
   const said = (to: string) => (to === id ? 'stays here' : byId.get(to)?.screen && byId.get(to)?.screen === (n.screen ?? id) ? `shows “${short(to)}”` : short(to));
   const roleNames = (x: string) => rolesOf(x).map((r) => view.roles.find((v) => v.id === r)?.title ?? r).join(', ');
-  /** A door whose check sends each role to its own place: those places, by role. None when it does not fork. */
-  const forks = (to: string) => {
+  /** The other ways that the check of a door (the app looks at the session first) can send a person, with why. */
+  const checkOuts = (to: string) => {
     const via = view.arcs.find((a) => a.kind === 'door' && a.to === to && a.via)?.via;
-    const outs = via ? [...new Map(view.arcs.filter((a) => a.from === via && a.kind === 'move' && !a.error && byId.has(a.to)).map((a) => [a.to, a])).values()] : [];
-    return new Set(outs.map((a) => rolesOf(a.to).join(','))).size > 1 ? outs.map((a) => a.to) : null;
+    if (!via) return [];
+    return [...new Map(view.arcs.filter((a) => a.from === via && a.to !== to && a.kind === 'move' && !a.error && byId.has(a.to)).map((a) => [a.to, a])).values()];
   };
-  /** Where a way lands, said in full: one place, or the place of each role when the door forks. */
-  const landing = (to: string) =>
-    forks(to)?.map((x) => (
-      <span key={x} {...stylex.props(s.to)}>
-        → {short(x)}
-        {roleNames(x) ? ` (${roleNames(x)})` : ' (no session)'}
-      </span>
-    )) ?? (
+  /** Why the check sends a person there: its arc's name, else the roles of the place, else no session. */
+  const why = (a: { name?: string; to: string }) => a.name ?? (roleNames(a.to) ? `for ${roleNames(a.to)}` : 'if not signed in');
+  /** Where a way lands, said in full: the place first, with its roles; then where the door's check can send instead. */
+  const landing = (to: string) => {
+    // Only the branches that can happen to the person here: all of them from a place anyone reaches (sign-in, an
+    // action); from a role's place, those for its roles. A signed-in person is never sent to sign in.
+    const outs = checkOuts(to).filter((a) => (here.length ? rolesOf(a.to).some((r) => here.includes(r)) : true));
+    return (
       <>
         <span {...stylex.props(s.to)}>→ {said(to)}</span>
-        {roleTag(to)}
+        {outs.length > 0 && roleNames(to) ? <span {...stylex.props(s.other)}>{roleNames(to)}</span> : roleTag(to)}
+        {outs.length > 0 && (
+          <span {...stylex.props(s.small)}>
+            Or, by a check of the session: {outs.map((a) => `→ ${short(a.to)} (${why(a)})`).join(', ')}.
+          </span>
+        )}
       </>
-    );
-  /** A door with a check (the app looks at the session first): where the check sends each role. */
-  const through = (to: string) => {
-    if (forks(to)) return null;
-    const via = view.arcs.find((a) => a.kind === 'door' && a.to === to && a.via)?.via;
-    if (!via) return null;
-    const outs = view.arcs.filter((a) => a.from === via && a.kind === 'move' && !a.error && byId.has(a.to));
-    if (!outs.length) return null;
-    return (
-      <span {...stylex.props(s.small)}>
-        Opens through “{title(via)}”: {[...new Map(outs.map((a) => [a.to, a])).values()].map((a) => `→ ${short(a.to)}${roleNames(a.to) ? ` for ${roleNames(a.to)}` : ''}`).join(', ')}.
-      </span>
     );
   };
   const roleTag = (to: string) => other(to) && <span {...stylex.props(s.other)}>for {other(to)}</span>;
@@ -180,7 +173,9 @@ export function MapPlacePanel({ view, id, role, picture, onHover, onGo, onTry, o
             {goes.length > 1 ? (
               goes.map((o) => (
                 <span key={o.arc.id} {...stylex.props(s.to)}>
-                  → {said(o.to)} {roleTag(o.to)}
+                  → {said(o.to)}
+                  {/* Each result of a fork says whose it is: log in sends each role home. */}
+                  {roleNames(o.to) && new Set(goes.map((g) => roleNames(g.to))).size > 1 ? ` (${roleNames(o.to)})` : ''}
                 </span>
               ))
             ) : (
@@ -188,7 +183,6 @@ export function MapPlacePanel({ view, id, role, picture, onHover, onGo, onTry, o
             )}
           </span>
           {w.action && <span {...stylex.props(s.small)}>The app runs “{w.action.title}”.</span>}
-          {to && through(to)}
           {fails.length > 0 && <span {...stylex.props(s.small, s.fail)}>When it fails: {[...new Set(fails.map((o) => title(o.to)))].join(', ')}</span>}
           {w.locked && <span {...stylex.props(s.small)}>🔒︎ not for this role</span>}
         </button>
@@ -237,7 +231,6 @@ export function MapPlacePanel({ view, id, role, picture, onHover, onGo, onTry, o
                 <span {...stylex.props(s.line1)}>
                   <span {...stylex.props(a.error ? s.fail : s.control)}>{a.error ? '✕ When it fails' : '✓ When it works'}</span>
                   {a.error ? <span {...stylex.props(s.to)}>→ {short(a.to)}</span> : landing(a.to)}
-                  {!a.error && through(a.to)}
                   {fork && !a.error && rolesOf(a.to).length > 0 && <span {...stylex.props(s.other)}>for {rolesOf(a.to).map((x) => view.roles.find((v) => v.id === x)?.title ?? x).join(', ')}</span>}
                 </span>
               </button>
