@@ -90,6 +90,8 @@ const vertical = (points: Point[]) => {
 };
 /** A line that arcPoints routes from the bottom of a card to the top of another: it leaves and arrives up and down. */
 export const isVertical = (points: readonly Point[]) => verticalRoutes.has(points);
+/** Mark points as an upright line, as arcPoints does, after they are moved. */
+export const asVertical = (points: Point[]) => vertical(points);
 
 /**
  * The curve that the map draws through the points of a line, as cubic pieces (start, control, control, end). Two points:

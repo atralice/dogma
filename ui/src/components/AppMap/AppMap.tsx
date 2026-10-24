@@ -13,7 +13,7 @@ import { BareModal, Modal, ModalBody, ModalDescription, ModalHeader, ModalTitle 
 import { InlineCode } from '../CodeBlock/CodeBlock.js';
 import { Text, TextLink } from '../Text/Text.js';
 import { AppMapNode, PlacePicture } from './AppMapNode.js';
-import { arcPoints, crossings, isVertical, overCards, type Box } from './geometry.js';
+import { arcPoints, asVertical, crossings, isVertical, overCards, type Box } from './geometry.js';
 import type { Point } from '../Map/Map.js';
 import { ArcLabel, MapArcs, arcPath, arcWidth, pointAlong, type MapArc } from './MapArcs.js';
 import { LayersControl, MapButton, MapControlBar, MapMenu, ViewSelector, ZoomSteps } from './MapControls.js';
@@ -1205,7 +1205,8 @@ export function AppMap({
     const groups = new Map<string, typeof ends>();
     for (const e of ends) {
       const [b, p] = side === 'out' ? [e.from, e.raw[0]] : [e.to, e.raw[e.raw.length - 1]];
-      if (b.shape !== 'card' || e.raw.length !== 2 || isVertical(e.raw) || p.x !== (side === 'out' ? b.x + b.w : b.x)) continue;
+      // Straight lines and lines with a bend alike: each leaves the side at its own point.
+      if (b.shape !== 'card' || e.raw.length > 3 || isVertical(e.raw) || p.x !== (side === 'out' ? b.x + b.w : b.x)) continue;
       const k = `${b.x},${b.y}`;
       groups.set(k, [...(groups.get(k) ?? []), e]);
     }
@@ -1213,19 +1214,33 @@ export function AppMap({
       // One port for each line: ways merged into one line share it.
       const ports = [...new Set(g.map((e) => e.pair))];
       if (ports.length < 3) continue;
-      const other = (e: (typeof g)[number]) => (side === 'out' ? e.raw[1].y : e.raw[0].y);
+      const other = (e: (typeof g)[number]) => (side === 'out' ? e.raw[1].y : e.raw[e.raw.length - 2].y);
       const at = new Map(ports.map((p) => [p, other(g.find((e) => e.pair === p)!)]));
       ports.sort((p, q) => at.get(p)! - at.get(q)!);
       for (const e of g) {
         const k = ports.indexOf(e.pair);
         const b = side === 'out' ? e.from : e.to;
         const y = b.y + (b.h * (k + 1)) / (ports.length + 1);
-        e.raw = side === 'out' ? [{ ...e.raw[0], y }, e.raw[1]] : [e.raw[0], { ...e.raw[1], y }];
+        const last = e.raw.length - 1;
+        e.raw = e.raw.map((pt, j) => ((side === 'out' ? j === 0 : j === last) ? { ...pt, y } : pt));
       }
     }
   };
   fan('out');
   fan('in');
+  // Lines that leave a card from its bottom (to a card under it) spread along the right of the bottom edge: the
+  // name and the address are under its left.
+  const downs = new Map<string, typeof ends>();
+  for (const e of ends) if (isVertical(e.raw) && e.from.shape === 'card' && e.raw[0].y === e.from.y + e.from.h) downs.set(`${e.from.x},${e.from.y}`, [...(downs.get(`${e.from.x},${e.from.y}`) ?? []), e]);
+  for (const g of downs.values()) {
+    const ports = [...new Set(g.map((e) => e.pair))];
+    if (ports.length < 2) continue;
+    for (const e of g) {
+      const k = ports.indexOf(e.pair);
+      const x = e.from.x + e.from.w * 0.45 + ((e.from.w * 0.5) * (k + 0.5)) / ports.length;
+      e.raw = asVertical([{ ...e.raw[0], x }, ...e.raw.slice(1)]);
+    }
+  }
   for (const { a, copy, from, to, raw } of ends) {
     if (copy) copiesUsed.add(copy);
     const points = route(raw, [d(a.from!), d(a.to), copy ?? '']);
@@ -1405,6 +1420,7 @@ export function AppMap({
   // An open tray is a place too: no name sits on it.
   // The actions that the selected place starts say what they are, small, under their dot: a line does not end at a
   // circle with no name.
+  const zoneTitles = step >= 2 ? view.zones.map(zoneRect).map((z) => ({ x0: z.x, x1: z.x + Math.min(z.w, 240), y0: z.y, y1: z.y + 30 })) : [];
   const dotNames =
     step >= 2 && mode === 'lantern' && !line
       ? [...fromSelected]
@@ -1415,6 +1431,8 @@ export function AppMap({
             const text = t.length > 26 ? `${t.slice(0, 25).replace(/\s+\S*$/, '')}…` : t;
             return { id, x: b.x, y: b.y + 11, text, w: text.length * 5.6 + 10 };
           })
+          // A name that would sit on the title of a zone stays on hover only.
+          .filter((n) => !zoneTitles.some((z) => n.x + n.w / 2 > z.x0 && n.x - n.w / 2 < z.x1 && n.y + 14 > z.y0 && n.y < z.y1))
       : [];
   const labels =
     step >= 2
