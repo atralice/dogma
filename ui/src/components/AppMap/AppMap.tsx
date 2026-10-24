@@ -1196,6 +1196,7 @@ export function AppMap({
   const litCopies = new Set<string>();
   /** The actions that the selected place starts: their ways on are the selection's own ways too. */
   const fromSelected = new Set(selectedNode ? view.arcs.filter((a) => a.from && d(a.from) === selectedNode && byId.get(a.to)?.kind === 'action').map((a) => a.to) : []);
+  const busy = showPanel && !!selectedNode && arcs.filter((a) => a.name && a.from && d(a.from) === selectedNode).length > 6;
   const ends: Array<{ a: AppMapGraphArc; copy?: string; from: Box; to: Box; raw: Point[]; pair: string }> = [];
   for (const a of arcs) {
     // A link in a message goes in through the check of the door (brief, rule 8): to its dot, or to its open box.
@@ -1284,7 +1285,10 @@ export function AppMap({
       label: a.name ? `${a.name}: to ${target?.title ?? a.to}` : `to ${target?.title ?? a.to}`,
     });
     // A selected place names its own ways out; the ways into it stay lit lines, as their names belong to other places.
-    const showName = a.name && (flowId || (mode === 'lantern' && lit && (selectedNode === null || d(a.from!) === selectedNode || inGroup(d(a.from!)))) || (selection.kind === 'arc' && selection.id === a.id));
+    // A busy place (more than 6 named ways) with its panel open: the panel names its ways, so the map draws the lines
+    // and names only the way that a row points at. Names on a busy place pile up.
+    const quiet = busy && d(a.from!) === selectedNode && !hovered;
+    const showName = a.name && !quiet && (flowId || (mode === 'lantern' && lit && (selectedNode === null || d(a.from!) === selectedNode || inGroup(d(a.from!)))) || (selection.kind === 'arc' && selection.id === a.id) || hovered);
     if (showName) named.push({ arc: a, at: nameAt(a, points, from, to), lit, text: a.name!, points });
     // An action that sends each role to its own place (log in: athletes to Hoy, trainers to Atletas): each way out
     // says which role takes it, so the fork reads without the role switch.
