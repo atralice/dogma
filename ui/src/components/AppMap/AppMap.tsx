@@ -1599,11 +1599,24 @@ export function AppMap({
     // The lines with the most ways first: they get their names first.
     for (const [key, n] of [...ways].sort((p, q) => q[1] - p[1])) {
       const [src, dst] = key.split('>');
-      const [p, q] = [boxOf(src), boxOf(dst)];
-      // A way back between the same two doors takes its own lane, so the two do not draw as one.
+      // From the home of one surface to the home of the other, as the lists name them ("⌂ Hoy" to "⌂ Atletas"): far
+      // out, a surface is its box and the list of its screens.
+      const area = (id: string) => {
+        const b0 = byId.get(id)?.box;
+        const band = b0 && bandAt(b0);
+        if (!band) return undefined;
+        const { list, size, at } = farList(band);
+        const home = list[0];
+        if (!home) return undefined;
+        return { x: at.x - size * 0.3, y: at.y, w: (home.title.length + 3) * size * 0.62, h: size * 1.45, shape: 'card' as const };
+      };
+      const [p0, q0] = [area(src), area(dst)];
+      // A way back between the same two surfaces takes its own lane, so the two do not draw as one.
       const lane = ways.has(`${dst}>${src}`) && src > dst ? 1 : 0;
-      if (!p || !q) continue;
-      const points = arcPoints(p, q, lane);
+      if (!p0 || !q0) continue;
+      const shift = (lane * 28) / t.scale;
+      const [p, q] = [{ ...p0, y: p0.y + shift }, { ...q0, y: q0.y + shift }];
+      const points = arcPoints(p, q);
       const all = [...(what.get(key) ?? [])];
       const [goes, changes] = [all.filter((x) => !x.startsWith('~')), all.filter((x) => x.startsWith('~')).map((x) => x.slice(1))];
       const names = [...goes, ...changes.map((x) => `${x} (changes ${nodeTitle(dst)})`)];
@@ -1737,7 +1750,8 @@ export function AppMap({
     // Far out, the main doors stand out and the other places show faint, so a surface shows what it holds.
     // Far out, a surface lists its screens by name (below): only its main doors are drawn, where the lines between
     // surfaces start and end.
-    if (step === 0 && !view.mainDoors.includes(n.id)) continue;
+    // Far out, a surface is its box and the list of its screens: no card is drawn.
+    if (step === 0) continue;
     const b = boxOf(n.id);
     if (!b) continue;
     const top = inGroup(n.id);

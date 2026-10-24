@@ -78,6 +78,7 @@ const s = stylex.create({
   who: { display: 'inline-block', minWidth: 104, color: colors.ink, fontWeight: 500 },
   line1: { display: 'flex', alignItems: 'baseline', gap: 6, flexWrap: 'wrap', fontSize: 13 },
   control: { fontWeight: 600 },
+  placeholder: { fontStyle: 'italic', fontWeight: 500, color: colors.inkMuted },
   note: { fontSize: 11.5, color: colors.inkMuted },
   to: { color: colors.inkMuted },
   small: { fontSize: 12, lineHeight: '17px', color: colors.inkMuted },
@@ -117,15 +118,15 @@ export function MapPlacePanel({ view, id, role, picture, onHover, onGo, onTry, o
   const { ways, menu } = screenWays(view, id, role);
   // Controls that do the same (three rows of a list that all open the athlete): one row, with how many.
   const merged = [...ways.reduce((m, w) => {
-    const k = `${w.action?.id ?? ''}>${w.to ?? ''}>${w.locked}`;
+    // Only controls with the same text: different controls keep a row each.
+    const k = `${controlName(w.name).text}>${w.action?.id ?? ''}>${w.to ?? ''}>${w.locked}`;
     const prev = m.get(k);
     if (!prev) m.set(k, { ...w, count: 1 });
     else {
-      const [a, b] = [controlName(prev.name).text, controlName(w.name).text];
-      m.set(k, { ...prev, name: a === b ? a : `${a} · ${b}`, count: prev.count + 1, outcomes: prev.outcomes });
+      m.set(k, { ...prev, count: prev.count + 1 });
     }
     return m;
-  }, new Map<string, ScreenWay & { count: number }>()).values()].map((w) => (w.count > 1 && !w.name.includes(' · ') ? { ...w, name: `${controlName(w.name).text} ×${w.count}` } : w));
+  }, new Map<string, ScreenWay & { count: number }>()).values()].map((w) => (w.count > 1 ? { ...w, name: `${controlName(w.name).text} ×${w.count}` } : w));
   const path = n.pictures?.[n.view ?? 'desktop'] ?? n.picture ?? screen.picture;
   /** The roles of a place: those of its screen, for a state. */
   const rolesOf = (x: string) => (byId.get(byId.get(x)?.screen ?? x) ?? byId.get(x))?.roles ?? [];
@@ -225,7 +226,8 @@ export function MapPlacePanel({ view, id, role, picture, onHover, onGo, onTry, o
           onClick={() => (w.action ? onGo(w.action.id) : w.to && onGo(w.to))}
           {...stylex.props(s.headButton, shared.focusRingInset)}
         >
-          <span {...stylex.props(s.control)}>{label}</span>
+          {/* A name in parentheses stands for what the app shows there (the person's initials): not a literal label. */}
+          <span {...stylex.props(s.control, /^\(.*\)( ×\d+)?$/.test(label) && s.placeholder)}>{label}</span>
           {!fork && <span {...stylex.props(s.to)}>→ {list[0] ? said(list[0].to) : 'stays here'}</span>}
           {!fork && list[0] && roleTag(list[0].to)}
         </button>
