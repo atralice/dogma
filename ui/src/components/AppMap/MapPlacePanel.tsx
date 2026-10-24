@@ -50,7 +50,8 @@ const s = stylex.create({
     cursor: 'pointer',
     whiteSpace: 'nowrap',
   },
-  shot: { display: 'block', width: '100%', height: 150, objectFit: 'cover', objectPosition: 'top', borderRadius: radius.md, borderWidth: 1, borderStyle: 'solid', borderColor: colors.line },
+  // The whole screen, so a page with its form in the middle does not show as blank.
+  shot: { display: 'block', width: '100%', height: 190, objectFit: 'contain', backgroundColor: colors.canvas, borderRadius: radius.md, borderWidth: 1, borderStyle: 'solid', borderColor: colors.line },
   heading: { margin: 0, fontSize: 11.5, fontWeight: 600, letterSpacing: '0.06em', textTransform: 'uppercase', color: colors.inkMuted },
   list: { display: 'flex', flexDirection: 'column', margin: 0, padding: 0, listStyle: 'none', borderTopWidth: 1, borderTopStyle: 'solid', borderTopColor: colors.line },
   row: {

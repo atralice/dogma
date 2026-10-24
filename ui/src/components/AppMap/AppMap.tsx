@@ -1566,9 +1566,11 @@ export function AppMap({
     const c = at ?? (n === 0 ? { x: width / 2, y: height / 2 } : (centreOf(selection) ?? { x: width / 2, y: height / 2 }));
     // Centred on the point, but a map larger than the screen does not leave an empty side: its edge stops at the edge.
     const clamp = (v: number, room: number, len: number, from: number) => (len <= room ? from + (room - len) / 2 : Math.min(from + 24, Math.max(from + room - len - 24, v)));
+    // At the screens, the panel of the selection floats over the right of the map: centre in the room left of it.
+    const room = size.w - (n >= 2 && panelOpen && !tryAt && !line && mode === 'lantern' ? 340 : 0);
     setT({
       scale,
-      x: clamp(size.w / 2 - c.x * scale, size.w, width * scale, 0),
+      x: clamp(room / 2 - c.x * scale, room, width * scale, 0),
       y: clamp(top + (size.h - top) / 2 - c.y * scale, size.h - top, height * scale, top),
     });
   };
