@@ -71,7 +71,7 @@ export const nameWidth = (a: Pick<AppMapGraphArc, 'name' | 'inputs' | 'lock' | '
 };
 /** A screen made for a phone is a tall card, as a phone is (D-65). It fits the row of a card, with its name under it. */
 export const PHONE_W = 58;
-export const PHONE_H = 124;
+export const PHONE_H = 112;
 /** The size of the card of a place: a phone screen is tall, the rest are wide. */
 export const cardSize = (n: Pick<AppMapGraphNode, 'kind' | 'view'>) =>
   (n.kind === 'screen' || n.kind === 'state') && n.view === 'phone' ? { w: PHONE_W, h: PHONE_H } : { w: CARD_W, h: CARD_H };

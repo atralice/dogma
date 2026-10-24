@@ -1360,7 +1360,8 @@ export function AppMap({
       const points = route(arcPoints(from, to), [p, q]);
       // A menu line that cannot go around the cards is not drawn: a menu is on most screens, and its long lines across
       // the map would hide the arcs. The details of the place list where its menu goes.
-      if (crossings(points, obstacles([p, q])) > 0) continue;
+      // Tested with a margin: a menu line is optional, so it keeps well clear of cards and their names.
+      if (crossings(points, obstacles([p, q]).map((b) => ({ ...b, x: b.x - 10, y: b.y - 6, w: b.w + 20, h: b.h + 12 }))) > 0) continue;
       // A menu line looks the same lit or not: it says that two places are joined, never which way to go.
       const id = `menu:${key}`;
       // Locked for the role, as a locked arc is: dashed. The way in is locked; the way back out of it need not be.
@@ -1772,8 +1773,9 @@ export function AppMap({
             card={b.w < COPY_W ? { w: b.w, h: b.h } : undefined}
             copy
             // A copy says that it is one, and where the place itself is.
-            // A copy says that it is one; its label says where the place itself is.
-            meta="copy"
+            // The ⧉ badge says that it is a copy; under its name, the app the place is in, so a way into another
+            // role's app says so.
+            meta={view.bands.find((x) => x.surface === n.surface)?.title ?? 'copy'}
             lit={lit}
             selected={selection.kind === 'node' && d(selection.id) === c.id}
             label={`Copy of ${KIND_WORD[n.kind].toLowerCase()} ${n.title}, in ${view.bands.find((x) => x.surface === n.surface)?.title ?? 'another place'}`}
