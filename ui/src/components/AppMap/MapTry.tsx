@@ -122,15 +122,31 @@ export function MapTry({ view, start, flow: firstFlow, role: mapRole, onRole, pi
   const short = (id: string, n = 36) => (title(id).length > n ? `${title(id).slice(0, n).replace(/[\s:,(]+\S*$/, '')}…` : title(id));
   const n = byId.get(at);
   const screen = byId.get(n?.screen ?? at);
+  /** The roles of a place: those of its screen, for a state. */
+  const rolesOf = (id: string) => {
+    const x = byId.get(id);
+    return (x?.screen ? byId.get(x.screen) : x)?.roles ?? [];
+  };
+  const firstPlace = (f: (typeof view.flows)[number]) => f.steps.find((id) => byId.get(id)?.kind !== 'action') ?? f.steps[0];
+  /** A flow can pass from one person to another (an invite reaches the person invited): the role follows, and says so. */
+  const [handoff, setHandoff] = useState('');
+  const playAs = (id: string, onFlow: boolean) => {
+    const roles = rolesOf(id);
+    if (!onFlow || !role || roles.length === 0 || roles.includes(role)) return setHandoff('');
+    setRole(roles[0]);
+    setHandoff(`Another person goes on from here: you now try it as ${view.roles.find((r) => r.id === roles[0])?.title ?? roles[0]}.`);
+  };
   const go = (id: string) => {
     setMore(false);
     setAllIn(false);
+    playAs(id, !!flow);
     setTrail((t) => (t[t.length - 1].id === id ? t : [...t, { id, step: flow ? flowStepAt(flow.steps, id, lastStep) : undefined }]));
   };
   /** Follow a flow: it starts at its first step. None: the trail goes on from where it is. */
   const follow = (id: string) => {
     const f = view.flows.find((x) => x.id === id);
     setFlowId(id);
+    if (f) playAs(firstPlace(f), true);
     setTrail(f ? [{ id: f.steps[0], step: 0 }] : [{ id: at }]);
   };
   useEffect(() => {
@@ -242,11 +258,24 @@ export function MapTry({ view, start, flow: firstFlow, role: mapRole, onRole, pi
           {view.flows.length > 0 && (
             <select aria-label="Follow a flow" value={flowId} onChange={(e) => follow(e.target.value)} {...stylex.props(s.button, s.picker, shared.focusRing)}>
               <option value="">Follow a flow…</option>
-              {view.flows.map((f) => (
-                <option key={f.id} value={f.id}>
-                  {f.title}
-                </option>
-              ))}
+              {/* With a role chosen, its own flows first; the others apart. */}
+              {(role ? [`For ${roleTitle(role)}`, 'Other roles'] : ['']).map((g, k) => {
+                const mine = (f: (typeof view.flows)[number]) => !role || rolesOf(firstPlace(f)).length === 0 || rolesOf(firstPlace(f)).includes(role);
+                const list = view.flows.filter((f) => (k === 0 ? mine(f) : !mine(f)));
+                const options = list.map((f) => (
+                  <option key={f.id} value={f.id}>
+                    {f.title}
+                  </option>
+                ));
+                if (!list.length) return null;
+                return g ? (
+                  <optgroup key={g} label={g}>
+                    {options}
+                  </optgroup>
+                ) : (
+                  options
+                );
+              })}
             </select>
           )}
           {view.roles.length > 0 && (
@@ -305,6 +334,7 @@ export function MapTry({ view, start, flow: firstFlow, role: mapRole, onRole, pi
           </div>
           {flow && (
             <div role="status" {...stylex.props(s.flowNote)}>
+              {handoff && <div>{handoff}</div>}
               <strong>{flow.title}</strong>
               {step === undefined
                 ? ' · off the flow here: Back goes back to it.'
@@ -313,7 +343,7 @@ export function MapTry({ view, start, flow: firstFlow, role: mapRole, onRole, pi
                 <>
                   {' '}
                   <button type="button" onClick={() => go(nextId)} {...stylex.props(s.crumb, shared.focusRing)}>
-                    The map names no way to it: go there
+                    Go to the next step
                   </button>
                 </>
               )}
