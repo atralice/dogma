@@ -231,7 +231,7 @@ export function MapTry({ view, start, flow: firstFlow, role: mapRole, onRole, pi
             <>
               <span aria-hidden>→</span>
               {/* A small picture of where it leads, so two ways with the same name read apart. */}
-              {w.to !== at && shotOf(w.to) && <img src={shotOf(w.to)} alt="" {...stylex.props(s.thumb)} />}
+              {w.to !== at && shotOf(w.to) && <img src={shotOf(w.to)} alt="" decoding="async" loading="lazy" {...stylex.props(s.thumb)} />}
               <span {...stylex.props(s.dest)}>{where(w.to)}</span>
               {crossTo(w.to) && <span {...stylex.props(s.note)}>· for {crossTo(w.to)}</span>}
             </>
@@ -349,11 +349,11 @@ export function MapTry({ view, start, flow: firstFlow, role: mapRole, onRole, pi
             </span>
           )}
           {phone ? (
-            <div {...stylex.props(s.phone)}>{shot ? <img src={shot} alt={`Screenshot of ${n.title}`} {...stylex.props(s.shot, s.phoneShot)} /> : <PlacePicture kind={n.kind === 'state' || n.kind === 'action' ? 'screen' : n.kind} wireframe={n.wireframe ?? screen.wireframe} error={n.error} width={320} />}</div>
+            <div {...stylex.props(s.phone)}>{shot ? <img src={shot} alt={`Screenshot of ${n.title}`} decoding="async" {...stylex.props(s.shot, s.phoneShot)} /> : <PlacePicture kind={n.kind === 'state' || n.kind === 'action' ? 'screen' : n.kind} wireframe={n.wireframe ?? screen.wireframe} error={n.error} width={320} />}</div>
           ) : (
             <div {...stylex.props(s.desktop)}>
               <div {...stylex.props(s.address)}>{screen.address ?? n.title}</div>
-              {shot ? <img src={shot} alt={`Screenshot of ${n.title}`} {...stylex.props(s.shot)} /> : <PlacePicture kind={n.kind === 'state' || n.kind === 'action' ? 'screen' : n.kind} wireframe={n.wireframe ?? screen.wireframe} error={n.error} width={720} />}
+              {shot ? <img src={shot} alt={`Screenshot of ${n.title}`} decoding="async" {...stylex.props(s.shot)} /> : <PlacePicture kind={n.kind === 'state' || n.kind === 'action' ? 'screen' : n.kind} wireframe={n.wireframe ?? screen.wireframe} error={n.error} width={720} />}
             </div>
           )}
         </div>

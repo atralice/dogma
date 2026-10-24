@@ -273,7 +273,7 @@ export function MapPlacePanel({ view, id, role, picture, onHover, onGo, onTry, o
           ✕
         </button>
       </div>
-      {path && picture && <img src={picture(path)} alt={`Screenshot of ${n.title}`} {...stylex.props(s.shot)} />}
+      {path && picture && <img src={picture(path)} alt={`Screenshot of ${n.title}`} decoding="async" {...stylex.props(s.shot)} />}
       <button type="button" onClick={onTry} {...stylex.props(s.button, shared.focusRing)}>
         ▶ Try it, as a person uses it
       </button>
