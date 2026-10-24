@@ -14,7 +14,7 @@ import { curveOf } from './geometry.js';
 
 
 /** The look of a line. `ink` is a lit arc; `accent` is on the selection; `crit` lands on an error; `faint` is locked or a menu arc; `menu` is a menu line, half seen, lit or not. */
-export type ArcTone = 'ink' | 'accent' | 'crit' | 'faint' | 'menu';
+export type ArcTone = 'ink' | 'muted' | 'accent' | 'crit' | 'faint' | 'menu';
 export type ArcDash = 'solid' | 'dashed' | 'dotted';
 
 export interface MapArc {
@@ -72,11 +72,14 @@ const s = stylex.create({
   svg: { position: 'absolute', inset: 0, overflow: 'visible', pointerEvents: 'none' },
   line: { fill: 'none', strokeLinecap: 'round', transitionProperty: 'opacity, stroke', transitionDuration: '160ms' },
   ink: { stroke: colors.ink },
+  // A way into the selection, or near it: it shows, a step back from the selection's own ways.
+  muted: { stroke: colors.inkMuted },
   accent: { stroke: colors.accent },
   crit: { stroke: colors.crit },
   faint: { stroke: colors.inkFaint },
   menu: { stroke: colors.inkFaint, opacity: 0.35 },
   headInk: { fill: colors.ink },
+  headMuted: { fill: colors.inkMuted },
   headAccent: { fill: colors.accent },
   headCrit: { fill: colors.crit },
   headFaint: { fill: colors.inkFaint },
@@ -86,7 +89,7 @@ const s = stylex.create({
   hit: { fill: 'none', stroke: 'transparent', strokeWidth: 14, pointerEvents: 'stroke', cursor: 'pointer' },
 });
 
-const TONE = { ink: [s.ink, s.headInk], accent: [s.accent, s.headAccent], crit: [s.crit, s.headCrit], faint: [s.faint, s.headFaint], menu: [s.menu, s.headFaint] } as const;
+const TONE = { ink: [s.ink, s.headInk], muted: [s.muted, s.headMuted], accent: [s.accent, s.headAccent], crit: [s.crit, s.headCrit], faint: [s.faint, s.headFaint], menu: [s.menu, s.headFaint] } as const;
 
 export interface MapArcsProps extends StyleProps {
   arcs: readonly MapArc[];
@@ -175,9 +178,9 @@ const l = stylex.create({
   dark: { opacity: 0.25 },
   // The screenshot of the control is its own look: no pill around it (D-61).
   // A thin edge: a control on a white page would melt into a light map.
-  pictured: { padding: 0, backgroundColor: 'transparent', borderColor: colors.lineStrong, borderRadius: radius.sm, overflow: 'hidden' },
+  pictured: { padding: 0, backgroundColor: 'transparent', borderColor: colors.line, borderRadius: radius.sm, overflow: 'hidden' },
   // A wide control (a full-width button) keeps its middle, where its text is.
-  shot: { display: 'block', height: 28, width: 'auto', maxWidth: 200, objectFit: 'cover' },
+  shot: { display: 'block', height: 24, width: 'auto', maxWidth: 200, objectFit: 'cover' },
   // At most as wide as the room for the name, cut to its middle: a wide button keeps the size of its text, not its sides.
   // Never wider than its own size: a small icon button stays small.
   shotWidth: (w: number) => ({ maxWidth: w, objectFit: 'cover', objectPosition: 'center' }),

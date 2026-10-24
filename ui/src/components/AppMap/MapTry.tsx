@@ -56,11 +56,12 @@ const s = stylex.create({
   muted: { color: colors.inkMuted },
   mono: { fontFamily: fonts.mono, fontSize: 12, color: colors.inkMuted },
   heading: { margin: 0, fontSize: 12, fontWeight: 600, letterSpacing: '0.06em', textTransform: 'uppercase', color: colors.inkMuted },
-  list: { display: 'flex', flexDirection: 'column', gap: space.s2, margin: 0, padding: 0, listStyle: 'none' },
-  way: { display: 'flex', flexDirection: 'column', gap: 6, padding: space.s3, borderRadius: radius.md, borderWidth: 1, borderStyle: 'solid', borderColor: colors.line, backgroundColor: colors.canvas },
+  list: { display: 'flex', flexDirection: 'column', margin: 0, padding: 0, listStyle: 'none', borderTopWidth: 1, borderTopStyle: 'solid', borderTopColor: colors.line },
+  // Hairlines, not boxes: a row for each way.
+  way: { display: 'flex', flexDirection: 'column', gap: 6, paddingBlock: 12, paddingInline: 4, borderBottomWidth: 1, borderBottomStyle: 'solid', borderBottomColor: colors.line },
   wayLocked: { opacity: 0.5 },
   // The way the flow goes on: what to do next.
-  wayNext: { borderColor: colors.accent, boxShadow: `0 0 0 3px ${colors.accentWash}` },
+  wayNext: { paddingInline: 10, borderRadius: radius.md, backgroundColor: colors.accentWash, borderBottomColor: 'transparent' },
   badge: { alignSelf: 'flex-start', paddingInline: 8, borderRadius: radius.full, backgroundColor: colors.accent, color: colors.onAccent, fontSize: 11, fontWeight: 600, lineHeight: '18px' },
   outcomeNext: { borderColor: colors.accent, backgroundColor: colors.accentWash },
   flowNote: { padding: space.s3, borderRadius: radius.md, backgroundColor: colors.accentWash, fontSize: 13, lineHeight: '19px' },
@@ -68,8 +69,8 @@ const s = stylex.create({
   control: { display: 'inline-flex', alignItems: 'center', height: 26, paddingInline: 10, borderRadius: radius.md, borderWidth: 1, borderStyle: 'solid', borderColor: colors.lineStrong, backgroundColor: colors.panel, fontSize: 13, fontWeight: 600 },
   // As tall as a button: a wide bar is cut to its middle, where its text is, not squashed.
   controlShot: { display: 'block', boxSizing: 'border-box', height: 28, width: 'auto', maxWidth: 120, objectFit: 'cover', borderRadius: radius.sm, borderWidth: 1, borderStyle: 'solid', borderColor: colors.lineStrong },
-  thumb: { display: 'block', height: 36, width: 'auto', maxWidth: 64, objectFit: 'cover', objectPosition: 'top', borderRadius: radius.sm, borderWidth: 1, borderStyle: 'solid', borderColor: colors.line },
-  dest: { fontSize: 13, fontWeight: 600, textDecorationLine: 'underline', textUnderlineOffset: 3 },
+  thumb: { display: 'block', height: 28, width: 'auto', maxWidth: 56, objectFit: 'cover', objectPosition: 'top', borderRadius: radius.sm, borderWidth: 1, borderStyle: 'solid', borderColor: colors.line },
+  dest: { fontSize: 13, fontWeight: 600, textDecorationLine: { default: 'none', ':hover': 'underline' }, textUnderlineOffset: 3 },
   runs: { fontSize: 12.5, lineHeight: '18px', color: colors.inkMuted },
   outcomes: { display: 'flex', gap: 6, flexWrap: 'wrap' },
   outcome: { display: 'inline-flex', alignItems: 'center', gap: 4, minHeight: 24, paddingBlock: 2, paddingInline: 8, borderRadius: 12, textAlign: 'left', borderWidth: 1, borderStyle: 'solid', borderColor: colors.line, backgroundColor: colors.panel, color: colors.ink, font: 'inherit', fontSize: 12, cursor: 'pointer' },

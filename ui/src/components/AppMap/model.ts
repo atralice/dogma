@@ -490,7 +490,7 @@ export function openStack(view: AppMapView, screen: string, box: Box, hidden: Re
   });
   const rows = Math.max(1, Math.min(STACK_ROWS, n.states.length));
   const cols = Math.max(1, Math.ceil(n.states.length / STACK_ROWS));
-  return { boxes, frame: { id: `stack:${screen}`, label: `${n0.title} · ${n0.states.length + 1} states · select one, then close: the card shows it`, x: box.x - 24, y: box.y - 34, w: x - box.x + cols * CARD_W + (cols - 1) * 60 + 48, h: (rows - 1) * ROW + CARD_H + LABEL_H + 58 } };
+  return { boxes, frame: { id: `stack:${screen}`, label: `${n0.title} · ${n0.states.length + 1} states`, x: box.x - 24, y: box.y - 34, w: x - box.x + cols * CARD_W + (cols - 1) * 60 + 48, h: (rows - 1) * ROW + CARD_H + LABEL_H + 58 } };
 }
 
 /** The draw id of a node while some stacks are open: a state in an open stack is drawn by itself. */

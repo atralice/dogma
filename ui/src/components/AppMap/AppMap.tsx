@@ -248,15 +248,16 @@ const s = stylex.create({
   farName: (size: number) => ({
     transform: 'translate(-50%, -50%)',
     width: 'max-content',
-    maxWidth: size * 33,
+    maxWidth: size * 21,
     paddingInline: size * 0.5,
     borderRadius: size * 0.4,
     backgroundColor: colors.canvas,
-    color: colors.ink,
+    color: colors.inkMuted,
     fontSize: size,
     lineHeight: 1.3,
-    textAlign: 'center',
-    whiteSpace: 'pre-line',
+    whiteSpace: 'nowrap',
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
     pointerEvents: 'auto',
     cursor: 'help',
   }),
@@ -372,7 +373,10 @@ const s = stylex.create({
   desktopShot: { flex: '1 1 0', minWidth: 0 },
   pictureFit: { objectFit: 'contain', marginBottom: 0 },
   height: (h: number | string) => ({ height: h }),
-  controls: { position: 'absolute', left: 16, top: 12, right: 16, zIndex: 5 },
+  // The bar itself takes clicks; the fade around it lets them through to the map.
+  controlsOn: { pointerEvents: 'auto', width: 'fit-content', maxWidth: '100%' },
+  // The controls float over the map; a fade under them keeps the places behind from showing through as text.
+  controls: { position: 'absolute', left: 0, top: 0, right: 0, zIndex: 5, paddingTop: 12, paddingInline: 16, paddingBottom: 18, backgroundImage: `linear-gradient(${colors.canvas} 55%, transparent)`, pointerEvents: 'none' },
   // The map fills its box; React Flow draws the dot grid, moves the map and drags its places.
   viewport: { position: 'absolute', inset: 0, overflow: 'clip', backgroundColor: colors.canvas },
   at: (left: number, top: number) => ({ position: 'absolute', left, top }),
@@ -1152,6 +1156,9 @@ export function AppMap({
   // The name under a narrow phone card is wider than the card: a line keeps clear of it too.
   const obstacles = (ends: string[]) => cardBoxes.filter((c) => !ends.includes(c.id)).map((c) => ({ ...c.b, w: Math.max(c.b.w + 12, 120) }));
   const route = (points: Point[], ends: string[]) => {
+    // While a place is dragged, its lines go straight: routing every line around every card at each move is slow.
+    // They go around the cards again when it is dropped.
+    if (draggingNode) return points;
     const k = `${ends.join('|')} ${points.map((p) => `${p.x},${p.y}`).join(' ')}`;
     let r = routes.current.got.get(k);
     if (!r) routes.current.got.set(k, (r = overCards(points, obstacles(ends))));
@@ -1162,6 +1169,8 @@ export function AppMap({
   const copiesUsed = new Set<string>();
   /** The copies that a lit line lands on. A copy stands for one way in: with no lit line to it, it is dark, as the copies of the same place elsewhere. */
   const litCopies = new Set<string>();
+  /** The actions that the selected place starts: their ways on are the selection's own ways too. */
+  const fromSelected = new Set(selectedNode ? view.arcs.filter((a) => a.from && d(a.from) === selectedNode && byId.get(a.to)?.kind === 'action').map((a) => a.to) : []);
   const ends: Array<{ a: AppMapGraphArc; copy?: string; from: Box; to: Box; raw: Point[] }> = [];
   for (const a of arcs) {
     // A link in a message goes in through the check of the door (brief, rule 8): to its dot, or to its open box.
@@ -1205,14 +1214,18 @@ export function AppMap({
     // an open stack too: a big stack with all its ways lit is a knot, so a click on a state lights its ways.
     const lit = (!light || light.arcs.has(a.id)) && roleHas(d(a.from!));
     if (copy && lit) litCopies.add(copy);
-    const own = (selectedNode !== null && d(a.from!) === selectedNode) || (selection.kind === 'arc' && selection.id === a.id);
+    // The selection's own ways: from it, and on from the actions it starts.
+    const own =
+      (selectedNode !== null && (d(a.from!) === selectedNode || (byId.get(a.from!)?.kind === 'action' && fromSelected.has(a.from!)))) || (selection.kind === 'arc' && selection.id === a.id);
+    // Other lit ways (into the selection, or near it) show a step back: the selection's own ways lead.
+    const near = !own && lit && !!light && mode === 'lantern' && !walked.has(a.id);
     const target = byId.get(d(a.to));
     lines.push({
       id: a.id,
       points,
       vertical: isVertical(points),
-      width: a.menu ? 1.2 : arcWidth(a.weight),
-      tone: locked(a) || a.menu ? 'faint' : a.error ? 'crit' : (own && mode === 'lantern') || walked.has(a.id) ? 'accent' : 'ink',
+      width: a.menu ? 1.2 : near ? Math.min(1.5, arcWidth(a.weight)) : arcWidth(a.weight),
+      tone: locked(a) || a.menu ? 'faint' : a.error ? 'crit' : (own && mode === 'lantern') || walked.has(a.id) ? 'accent' : near ? 'muted' : 'ink',
       dash: locked(a) || a.error ? 'dashed' : a.kind === 'side-effect' ? 'dotted' : 'solid',
       lit,
       arrow: target?.kind !== 'action' || openAct(target.id),
@@ -1450,6 +1463,11 @@ export function AppMap({
     const ways = new Map<string, number>();
     /** What the ways between two surfaces are: the names of their arcs, or where they lead. */
     const what = new Map<string, Set<string>>();
+    // The title of each surface, over its top left corner, large at this zoom.
+    const titles = view.bands.map((b) => {
+      const r = surfaceRect(b);
+      return { x0: r.x, y0: r.y - (FAR_LABEL * 2.4) / t.scale, x1: r.x + (b.title.length * FAR_LABEL * 0.8) / t.scale, y1: r.y + 4 / t.scale };
+    });
     for (const c of view.copies) {
       const real = byId.get(c.id)?.box;
       // A copy of an action is where a surface starts it: its arcs stay in that surface, so no one goes far.
@@ -1479,17 +1497,17 @@ export function AppMap({
       const all = [...(what.get(key) ?? [])];
       const [goes, changes] = [all.filter((x) => !x.startsWith('~')), all.filter((x) => x.startsWith('~')).map((x) => x.slice(1))];
       const names = [...goes, ...changes.map((x) => `${x} (changes ${nodeTitle(dst)})`)];
-      const few = (xs: string[]) => (xs.length > 2 ? `${xs.slice(0, 2).join(' · ')} · ${xs.length - 2} more` : xs.join(' · '));
-      farLines.push({ id: `far:${key}`, points, width: Math.min(6, 1.5 + n / 2), tone: 'ink', arrow: true, lit: roleHas(src) && roleHas(dst), label: `From ${nodeTitle(src)} to ${nodeTitle(dst)}: ${names.join(', ')}` });
+            farLines.push({ id: `far:${key}`, points, width: Math.min(6, 1.5 + n / 2), tone: 'ink', arrow: true, lit: roleHas(src) && roleHas(dst), label: `From ${nodeTitle(src)} to ${nodeTitle(dst)}: ${names.join(', ')}` });
       // A far line says what goes from one surface to the other, so it is not only a line (Antonio, 2026-10-23).
-      const text = [goes.length ? few(goes) : '', changes.length ? `changes it: ${few(changes)}` : ''].filter(Boolean).join('\n');
-      // Along its line, at the first spot that no other far name covers.
-      const rows = text.split('\n');
-      const [w, h] = [Math.min(Math.max(...rows.map((r) => r.length)), 60) * FAR_LABEL * 0.58 + FAR_LABEL, (rows.length + 0.6) * FAR_LABEL * 1.3].map((v) => v / t.scale);
+      // One short line far out: the first way, and an ellipsis when there are more; all of them on hover.
+      const first = goes[0] ?? `changes ${nodeTitle(dst)}: ${changes[0]}`;
+      const text = names.length > 1 ? `${first} …` : first;
+      // Along its line, at the first spot that no other far name and no surface title covers.
+      const [w, h] = [Math.min(text.length, 34) * FAR_LABEL * 0.58 + FAR_LABEL, FAR_LABEL * 1.9].map((v) => v / t.scale);
       const box = (at: Point) => ({ x0: at.x - w / 2, x1: at.x + w / 2, y0: at.y - h / 2, y1: at.y + h / 2 });
       // With no free spot, the line has no name on the map: its name shows when the pointer is on it.
       const spots = [0.5, 0.4, 0.6, 0.3, 0.7, 0.2, 0.8, 0.15, 0.85].map((k) => pointAlong(points, k));
-      const at = spots.find((a) => farNames.every((f) => overlap(box(a), f.box) === 0));
+      const at = spots.find((a) => [...titles, ...farNames.map((f) => f.box)].every((r) => overlap(box(a), r) === 0));
       if (at) farNames.push({ id: key, at, box: box(at), text, all: names });
     }
   }
@@ -1711,10 +1729,11 @@ export function AppMap({
             card={b.w < COPY_W ? { w: b.w, h: b.h } : undefined}
             copy
             // A copy says that it is one, and where the place itself is.
-            meta={`copy · in ${view.bands.find((x) => x.surface === n.surface)?.title ?? 'another place'}`}
+            // A copy says that it is one; its label says where the place itself is.
+            meta="copy"
             lit={lit}
             selected={selection.kind === 'node' && d(selection.id) === c.id}
-            label={`Copy of ${KIND_WORD[n.kind].toLowerCase()} ${n.title}`}
+            label={`Copy of ${KIND_WORD[n.kind].toLowerCase()} ${n.title}, in ${view.bands.find((x) => x.surface === n.surface)?.title ?? 'another place'}`}
             data-copy-of={c.id}
             data-map-copy
             onSelect={() => choose(c.id)}
@@ -1980,7 +1999,7 @@ export function AppMap({
   return (
     <div onKeyDown={shortcuts ? undefined : searchKey} {...sx([s.root, rootHeight !== undefined && s.height(rootHeight), xstyle], className, style)}>
       <div {...stylex.props(s.controls, s.noSelect)}>
-        <MapControlBar>
+        <MapControlBar xstyle={s.controlsOn}>
           <ViewSelector value={mode} flows={view.flows} onChange={setMode} />
           <MapMenu label="Main doors" trigger="Doors" sections={[{ heading: 'Main doors', items: mainDoorItems }]} onChange={enter} />
           <LayersControl
