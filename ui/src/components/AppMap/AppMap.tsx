@@ -1267,7 +1267,8 @@ export function AppMap({
       (selectedNode !== null && (d(a.from!) === selectedNode || (byId.get(a.from!)?.kind === 'action' && fromSelected.has(a.from!)))) || (selection.kind === 'arc' && selection.id === a.id);
     // Other lit ways (into the selection, or near it) show a step back: the selection's own ways lead.
     const hovered = !!hoverArcs?.includes(a.id);
-    const near = !own && !hovered && lit && !!light && mode === 'lantern' && !walked.has(a.id);
+    // While a row of the panel is pointed at, the selection's other ways step back too: only that way leads.
+    const near = ((!own && lit && !!light) || (own && !!hoverArcs)) && !hovered && mode === 'lantern' && !walked.has(a.id);
     const target = byId.get(d(a.to));
     lines.push({
       id: a.id,
@@ -1275,7 +1276,7 @@ export function AppMap({
       vertical: isVertical(points),
       // The selection's own ways are lit by colour, not by weight: thin lines keep the map calm.
       width: hovered ? 3.5 : a.menu ? 1.2 : near ? Math.min(1.5, arcWidth(a.weight)) : own && mode === 'lantern' ? Math.min(2.2, arcWidth(a.weight)) : arcWidth(a.weight),
-      tone: hovered ? 'accent' : locked(a) || a.menu ? 'faint' : a.error ? 'crit' : (own && mode === 'lantern') || walked.has(a.id) ? 'accent' : near ? 'muted' : 'ink',
+      tone: hovered ? 'accent' : locked(a) || a.menu ? 'faint' : a.error ? 'crit' : near ? 'muted' : (own && mode === 'lantern') || walked.has(a.id) ? 'accent' : 'ink',
       dash: locked(a) || a.error ? 'dashed' : a.kind === 'side-effect' ? 'dotted' : 'solid',
       lit: lit || hovered,
       arrow: target?.kind !== 'action' || openAct(target.id),
