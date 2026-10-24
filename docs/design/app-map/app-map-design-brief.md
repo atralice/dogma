@@ -155,7 +155,9 @@ Far out, the line between two surfaces has a name: the controls that go from one
 - **an arc with no dot**: a modal with the details of the arc
 - **a screen with no states**: Try it opens at that screen. The details icon on a selected card shows its facts
 
-A selected place has a panel on the right: a small screenshot, what a person can do there and where each thing leads. A row lights its line on the map; a click goes there. The panel floats over the map, so the map does not move when it opens or closes. On a busy place (more than 6 named ways), the map draws its lines without names while the panel is open: the panel names them, and a row that the pointer is on names its line.
+The role is the first choice: it sits in the bar (As Everyone, Athletes, Trainers, Admins), not in a menu.
+
+A selected place has a panel on the right: its purpose in one line, the journeys (flows) that pass through it for the chosen role, which open on the map step by step; a small screenshot, what a person can do there and where each thing leads. A row lights its line on the map; a click goes there. The panel floats over the map, so the map does not move when it opens or closes. On a busy place (more than 6 named ways), the map draws its lines without names while the panel is open: the panel names them, and a row that the pointer is on names its line.
 
 **Try it** shows one screen as a person uses it: its screenshot in the device it is made for, what the person can do on it, and where each thing leads. For an action, it says what the app runs, where the person goes when it works and when it fails, and what it changes for other roles. A click goes there, as in the app, and Back goes back. The role is a choice here too: a way that the role cannot take is locked. A screen with states has a picker for what the screen shows. Try it can also follow a flow: it starts at the first step, says which step the person is at, and marks the way to the next step. An action in a flow is not a step of its own here: it runs inside the way that starts it.
 

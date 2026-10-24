@@ -101,10 +101,12 @@ export interface MapPlacePanelProps extends StyleProps {
   /** Go to a place: select it on the map. */
   onGo: (id: string) => void;
   onTry: () => void;
+  /** Show a flow on the map, step by step. */
+  onFlow?: (id: string) => void;
   onClose: () => void;
 }
 
-export function MapPlacePanel({ view, id, role, picture, onHover, onGo, onTry, onClose, xstyle, className, style }: MapPlacePanelProps) {
+export function MapPlacePanel({ view, id, role, picture, onHover, onGo, onTry, onFlow, onClose, xstyle, className, style }: MapPlacePanelProps) {
   const byId = new Map(view.nodes.map((n) => [n.id, n]));
   const title = (x: string) => byId.get(x)?.title ?? x;
   // Some states are named with a whole sentence: its start, here.
@@ -113,10 +115,23 @@ export function MapPlacePanel({ view, id, role, picture, onHover, onGo, onTry, o
   if (!n) return null;
   const screen = byId.get(n.screen ?? id) ?? n;
   const { ways, menu } = screenWays(view, id, role);
+  // Controls that do the same (three rows of a list that all open the athlete): one row, with how many.
+  const merged = [...ways.reduce((m, w) => {
+    const k = `${w.action?.id ?? ''}>${w.to ?? ''}>${w.locked}`;
+    const prev = m.get(k);
+    if (!prev) m.set(k, { ...w, count: 1 });
+    else {
+      const [a, b] = [controlName(prev.name).text, controlName(w.name).text];
+      m.set(k, { ...prev, name: a === b ? a : `${a} · ${b}`, count: prev.count + 1, outcomes: prev.outcomes });
+    }
+    return m;
+  }, new Map<string, ScreenWay & { count: number }>()).values()].map((w) => (w.count > 1 && !w.name.includes(' · ') ? { ...w, name: `${controlName(w.name).text} ×${w.count}` } : w));
   const path = n.pictures?.[n.view ?? 'desktop'] ?? n.picture ?? screen.picture;
   /** The roles of a place: those of its screen, for a state. */
   const rolesOf = (x: string) => (byId.get(byId.get(x)?.screen ?? x) ?? byId.get(x))?.roles ?? [];
   const here = rolesOf(id);
+  // The journeys (flows) that pass here, of the chosen role when there is one: a click shows the flow on the map.
+  const journeys = view.flows.filter((f) => f.steps.some((x) => x === id || x === screen.id) && (!role || f.steps.some((x) => rolesOf(x).includes(role))));
   /** A way into a place that none of this place's roles can open: it goes on as another person. */
   const other = (to: string) => {
     const r = rolesOf(to);
@@ -293,6 +308,7 @@ export function MapPlacePanel({ view, id, role, picture, onHover, onGo, onTry, o
             {n.title}
           </h2>
           {screen.address && <div {...stylex.props(s.mono)}>{screen.address}</div>}
+          {n.what && <div {...stylex.props(s.small)}>{actionBrief(n.what)?.replace(/ …$/, '')}</div>}
         </div>
         <button type="button" aria-label="Hide the panel" onClick={onClose} {...stylex.props(s.button, shared.focusRing)}>
           ✕
@@ -302,8 +318,20 @@ export function MapPlacePanel({ view, id, role, picture, onHover, onGo, onTry, o
       <button type="button" onClick={onTry} {...stylex.props(s.button, shared.focusRing)}>
         ▶ Try it, as a person uses it
       </button>
+      {journeys.length > 0 && onFlow && (
+        <>
+          <h3 {...stylex.props(s.heading)}>Journeys through here</h3>
+          <span {...stylex.props(s.chips)}>
+            {journeys.slice(0, 6).map((f) => (
+              <button key={f.id} type="button" onClick={() => onFlow(f.id)} {...stylex.props(s.button, shared.focusRing)}>
+                {f.title} →
+              </button>
+            ))}
+          </span>
+        </>
+      )}
       <h3 {...stylex.props(s.heading)}>What you can do here</h3>
-      {ways.length ? <ul {...stylex.props(s.list)}>{ways.map(row)}</ul> : <span {...stylex.props(s.small)}>Nothing on this place leads on.</span>}
+      {ways.length ? <ul {...stylex.props(s.list)}>{merged.map(row)}</ul> : <span {...stylex.props(s.small)}>Nothing on this place leads on.</span>}
       {menu.length > 0 && (
         <>
           <h3 {...stylex.props(s.heading)}>Menu</h3>

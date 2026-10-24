@@ -16,7 +16,7 @@ import { AppMapNode, PlacePicture } from './AppMapNode.js';
 import { arcPoints, asVertical, crossings, isVertical, overCards, type Box } from './geometry.js';
 import type { Point } from '../Map/Map.js';
 import { ArcLabel, MapArcs, arcPath, arcWidth, pointAlong, type MapArc } from './MapArcs.js';
-import { LayersControl, MapButton, MapControlBar, MapMenu, ViewSelector, ZoomSteps } from './MapControls.js';
+import { LayersControl, MapButton, MapControlBar, MapMenu, RoleSwitch, ViewSelector, ZoomSteps } from './MapControls.js';
 import { ActionDot, FrameClose, MapFrame, MapPointer } from './MapPieces.js';
 import { MapTry } from './MapTry.js';
 import { MapPlacePanel } from './MapPlacePanel.js';
@@ -2097,6 +2097,7 @@ export function AppMap({
       <div {...stylex.props(s.controls, s.noSelect)}>
         <MapControlBar xstyle={s.controlsOn}>
           <ViewSelector value={mode} flows={view.flows} onChange={setMode} />
+          <RoleSwitch roles={view.roles} role={role} onRole={setRole} />
           <MapMenu label="Main doors" trigger="Doors" sections={[{ heading: 'Main doors', items: mainDoorItems }]} onChange={enter} />
           <LayersControl
             layers={[
@@ -2106,9 +2107,7 @@ export function AppMap({
               { id: 'others', label: 'Lines of other places', on: !!layers.others, sample: <Sample look="locked" /> },
             ]}
             onToggle={(id) => setLayers((l) => ({ ...l, [id]: !l[id as keyof typeof l] }))}
-            roles={view.roles}
-            role={role}
-            onRole={setRole}
+            roles={[]}
             legend={[
               { sample: <Sample look="solid" />, label: 'A way: a link or a button takes you there' },
               { sample: <Sample look="dot" />, label: 'An action: the app runs it, then sends you on' },
@@ -2229,6 +2228,10 @@ export function AppMap({
             choose(id);
           }}
           onTry={() => setTryAt(tryStart())}
+          onFlow={(f) => {
+            setHoverArcs(null);
+            setMode(`flow:${f}`);
+          }}
           onClose={() => {
             setHoverArcs(null);
             setPanelOpen(false);

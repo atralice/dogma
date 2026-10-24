@@ -362,3 +362,36 @@ export function MapButton({ children, shortcut, onClick, xstyle, className, styl
 export function MapControlBar({ children, xstyle, className, style }: StyleProps & { children: ReactNode }) {
   return <div {...sx([s.bar, xstyle], className, style)}>{children}</div>;
 }
+
+const rs = stylex.create({
+  group: { display: 'inline-flex', alignItems: 'center', height: 30, boxSizing: 'border-box', padding: 2, gap: 2, borderRadius: radius.md, borderWidth: 1, borderStyle: 'solid', borderColor: colors.lineStrong, backgroundColor: colors.panel },
+  label: { paddingInline: 6, fontSize: 12, color: colors.inkMuted, fontFamily: fonts.sans },
+  item: {
+    height: 24,
+    paddingInline: 9,
+    borderRadius: 5,
+    borderWidth: 0,
+    backgroundColor: { default: 'transparent', ':hover': colors.raised },
+    color: colors.ink,
+    fontFamily: fonts.sans,
+    fontSize: 12.5,
+    fontWeight: 500,
+    cursor: 'pointer',
+  },
+  on: { backgroundColor: { default: colors.accent, ':hover': colors.accent }, color: colors.onAccent },
+});
+
+/** The role the map shows, in the bar: it is the first choice a reader makes, so it is not hidden in a menu. */
+export function RoleSwitch({ roles, role, onRole, xstyle, className, style }: StyleProps & { roles: ReadonlyArray<{ id: string; title: string }>; role: string; onRole: (id: string) => void }) {
+  if (!roles.length) return null;
+  return (
+    <div role="radiogroup" aria-label="Role" {...sx([rs.group, xstyle], className, style)}>
+      <span {...stylex.props(rs.label)}>As</span>
+      {[{ id: '', title: 'Everyone' }, ...roles].map((r) => (
+        <button key={r.id} type="button" role="radio" aria-checked={r.id === role} onClick={() => onRole(r.id)} {...stylex.props(rs.item, r.id === role && rs.on, shared.focusRing)}>
+          {r.title}
+        </button>
+      ))}
+    </div>
+  );
+}
