@@ -3,13 +3,13 @@
 // With --branch, the pages show the map on that git branch.
 // With --sync[=N], it runs the GitHub sync on the N newest pull requests (default 30) and the recent commits (rebuild window),
 // through `gh`, into an in-process Postgres (PGlite), and the pages show what the database gives them.
-// Writes web/.preview/r/<owner>/<repo>/{,map,inbox,decisions,tickets,control,f/<id>,decisions/<uid>}/index.html at the app's own paths, so the
+// Writes web/.preview/r/<owner>/<repo>/{,map,system,inbox,decisions,tickets,control,f/<id>,decisions/<uid>}/index.html at the app's own paths, so the
 // header links work. Serve web/.preview (launch config map-preview) and open http://localhost:5180.
 // With --example, the root address keeps the map it opens (scripts/preview/examples.ts draws the app map examples).
 import { build } from 'esbuild';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'fs';
 import { join, resolve } from 'path';
-import { loadMap, ONBOARD_PROMPT, personByGithub, type VirtualFS } from '@appmap/core';
+import { loadMap, ONBOARD_PROMPT, personByGithub, systemMap, type VirtualFS } from '@appmap/core';
 import { execFileSync } from 'child_process';
 import { buildAppMapView } from '@/lib/app-map';
 import { buildControlView, buildDecisionsView, buildFeatureView, type FeatureView } from '@/lib/glance';
@@ -166,6 +166,7 @@ async function main() {
     config: map.config,
     actor,
     appMap: map.nodes?.length ? buildAppMapView(map) : null,
+    system: systemMap(map),
     onboardPrompt: ONBOARD_PROMPT,
     decisions: decisionsView,
     control: buildControlView(map),
@@ -205,7 +206,7 @@ async function main() {
     copyFileSync(join(target, pic), join(outDir, 'pictures', pic));
   }
   const base = join(outDir, 'r', owner, repo);
-  const pages = [['', 'Map'], ['map', 'Map'], ['inbox', 'Inbox'], ['decisions', 'Decisions'], ['tickets', 'Tickets'], ['control', 'Control']];
+  const pages = [['', 'Map'], ['map', 'Map'], ['system', 'System'], ['inbox', 'Inbox'], ['decisions', 'Decisions'], ['tickets', 'Tickets'], ['control', 'Control']];
   for (const [path, view] of Object.entries(features)) pages.push([path, view.title]);
   // Each decision has its own page (#147).
   for (const d of decisionsView.all) pages.push([`decisions/${d.uid}`, `${d.id} ${d.title}`]);

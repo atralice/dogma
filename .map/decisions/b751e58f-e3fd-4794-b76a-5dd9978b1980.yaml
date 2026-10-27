@@ -1,0 +1,43 @@
+uid: b751e58f-e3fd-4794-b76a-5dd9978b1980
+id: D-69
+title: What the System page shows, and to whom
+question:
+  type: choice
+  instructions: >-
+    D-68 puts the technical map on a System page of its own. The page shows the repo, its apps, its modules by title,
+    and the data sources and services. An app uses the modules of its features and the modules that hold its entry
+    files. A module uses a module, reads or writes a data source, and calls a service. Two calls are open: whether the page shows the files of a
+    module, and whether a person invited with no GitHub account (D-172-1) sees the page.
+  criteria:
+    members-no-paths: >-
+      Only people with access to the repo see the page. It shows modules by title, with no file paths, as D-177-1 kept
+      the paths out of the browser.
+    members-with-paths: Only people with access to the repo see the page. A module also lists its files.
+    everyone-no-paths: Invited people see the page too. It shows modules by title, with no file paths.
+scope: feature:map-page
+proposed:
+  value: members-no-paths
+  by: claude
+  at: "2026-10-26"
+  why: >-
+    A module title says what the code does; the files are in the repo for whoever reads code. Invited people do not
+    read code, and D-172-1 gives them the pages that they use.
+options:
+  members-no-paths:
+    gain: No file paths go to the browser. Invited people keep the pages that they use.
+    cost: A developer opens the repo to see the files of a module.
+    when: Pick it when the page is for developers who have the repo.
+    example: On the System page of gb, "Payments library" uses "Database client". No paths show.
+    reverse: { cost: easy, why: "A list of paths in the module box, or one more page in the invited list." }
+  members-with-paths:
+    gain: A developer sees the files of each module on the page.
+    cost: File paths go to the browser, which D-177-1 kept out.
+    when: Pick it when developers use the page to find code.
+    example: '"Payments library" shows src/lib/payments/** under its title.'
+    reverse: { cost: easy, why: "Take the list out of the module box." }
+  everyone-no-paths:
+    gain: An invited stakeholder also sees what the system runs on.
+    cost: A code view goes to people who do not read code.
+    when: Pick it when stakeholders ask about the system.
+    example: An invited person opens the System tab of gb and sees PostgreSQL and Sentry under the libraries.
+    reverse: { cost: easy, why: "One entry in the list of invited pages." }

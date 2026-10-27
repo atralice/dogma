@@ -16,6 +16,8 @@ export function RepoHeader({ owner, repo, config }: { owner: string; repo: strin
   
   const allTabs = [
     { id: 'map', label: 'Map', href: basePath },
+    // What the apps run on (D-68).
+    { id: 'system', label: 'System', href: `${basePath}/system` },
     { id: 'inbox', label: 'Inbox', href: `${basePath}/inbox` },
     { id: 'decisions', label: 'Decisions', href: `${basePath}/decisions` },
     { id: 'tickets', label: 'Tickets', href: `${basePath}/tickets` },

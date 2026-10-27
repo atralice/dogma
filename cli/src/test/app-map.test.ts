@@ -3,7 +3,7 @@ import { strict as assert } from 'node:assert';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { dirname, join } from 'path';
-import { buildGraph, featureFlows, flowFeatures, flowLine, flowNodes, formatCheck } from '@appmap/core';
+import { buildGraph, featureFlows, flowFeatures, flowLine, flowNodes, formatCheck, systemMap } from '@appmap/core';
 import { check, load, validate } from '../cli-adapter.js';
 
 // The app map (docs/design/APP_MAP.md): nodes, arcs, doors, states, sources and map zones, and the graph that core derives.
@@ -160,6 +160,18 @@ test('app map - a valid map with every kind of node passes', async () => {
   const result = await validate(repo(APP));
   assert.deepEqual(result.errors, []);
   assert.deepEqual(result.warnings, []);
+});
+
+test('system map - an app uses the modules of its features, modules use modules and sources, and no file path shows (D-68, D-69)', async () => {
+  const { map } = await load(repo(APP));
+  const sys = systemMap(map);
+  const arc = (from: string, to: string) => sys.arcs.find(a => a.from === from && a.to === to)?.kind;
+  assert.equal(arc('app:web', 'module:accounts'), 'uses', 'Sign up is on the web app and runs on Accounts');
+  assert.equal(arc('module:accounts', 'module:email'), 'uses');
+  assert.equal(arc('module:accounts', 'source:db'), 'reads-writes');
+  assert.equal(arc('module:email', 'source:mailer'), 'calls');
+  assert.equal(sys.nodes.find(n => n.id === 'source:mailer')?.owner, 'third-party', 'a service is a third party by default');
+  assert.ok(!JSON.stringify(sys).includes('src/'), 'no file path goes to the page');
 });
 
 test('app map - the graph derives weight, lock, error arcs, doors, states and the start', async () => {
