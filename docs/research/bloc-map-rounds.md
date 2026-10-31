@@ -47,7 +47,7 @@ Numbers are from `web/scripts/layout-metrics.ts`. Its arcs are straight lines be
 2. **Surfaces side by side.** With no lines between them, each surface is packed in rows in the order that login leads to them: Sign-in, Athlete, Trainer, Admin. Each role reads as its own app.
 3. **The far zoom shows how the roles connect.** It draws one arc for each pair of surfaces, from main door to main door, with the number of ways on it, as reader 3 asked for. Before, it was 4 empty boxes.
 4. **One role at a time.** The places and surfaces that the chosen role cannot open are dark, so that role's app stands out.
-5. **Phone screens are tall cards (D-65).** A surface has `view: phone | desktop`. Athlete and Sign-in are phone apps, and the map shows it.
+5. **Phone screens are tall cards (D-71).** A surface has `view: phone | desktop`. Athlete and Sign-in are phone apps, and the map shows it.
 6. **A phone and a desktop picture for each screen (D-66).** `picture: { phone, desktop }`. The card shows the intended view; the details show both.
 7. **An action that can only fail stays in the tray (D-67).** Its tray row says "can fail: Error". The week editors lost about 20 dots and their long lines.
 8. **Fewer crossings in each column.** Sweeps order the cards of a column by the places they join, and keep an order only when the surface crosses less: 338 → 262.
@@ -75,7 +75,7 @@ Screens: `bloc-round-3/s-athlete.png`, `s-athlete-profile.png`, `s-trainer.png`,
 
 ## Open decisions
 
-- **D-65 "The intended view of a screen".** Proposed: `view` on the surface, and a screen can override it.
+- **D-71 "The intended view of a screen".** Proposed: `view` on the surface, and a screen can override it.
 - **D-66 "A phone and a desktop picture of one screen".** Proposed: `picture` is a path or `{phone, desktop}`.
 - **D-67 "An action that can only fail also goes in the tray".** Proposed: tray-with-errors.
 

@@ -24,7 +24,7 @@ export interface AppMapGraphNode {
   picture?: string;
   /** Its picture for each view, when the map has more than one (D-66). */
   pictures?: { phone?: string; desktop?: string };
-  /** The device it is made for (D-65). */
+  /** The device it is made for (D-71). */
   view?: 'phone' | 'desktop';
   owner?: string;
 }
@@ -69,7 +69,7 @@ export const nameWidth = (a: Pick<AppMapGraphArc, 'name' | 'inputs' | 'lock' | '
   // A screenshot of the control shows in place of the name, a little wider than the name would be (D-61).
   return Math.min(220, a.picture ? text + 44 : text);
 };
-/** A screen made for a phone is a tall card, as a phone is (D-65). It fits the row of a card, with its name under it. */
+/** A screen made for a phone is a tall card, as a phone is (D-71). It fits the row of a card, with its name under it. */
 export const PHONE_W = 58;
 export const PHONE_H = 112;
 /** The size of the card of a place: a phone screen is tall, the rest are wide. */
