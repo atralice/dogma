@@ -6682,7 +6682,7 @@ people: []
 
 // src/version.ts
 var VERSION = "0.2.0";
-var BUILD_ID = true ? "1b198083" : "dev";
+var BUILD_ID = true ? "eade06f4" : "dev";
 
 // src/update.ts
 import { execFileSync as execFileSync3, spawnSync } from "child_process";
