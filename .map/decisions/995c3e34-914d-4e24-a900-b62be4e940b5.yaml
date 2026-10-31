@@ -28,5 +28,5 @@ options:
   rich-criteria:
     gain: Each option and its card are together in one place in the file.
     risk: The question no longer has the Jev shape, so this goes against D-17 and needs a new answer to it.
-    example: "criteria: { all-heads: { label: Every decision, gain: ..., cost: ... } }"
+    example: "criteria: { all-heads: { label: Every decision, gain: ..., risk: ... } }"
     reverse: { cost: hard, why: "Every reader of criteria changes, and old files must migrate." }

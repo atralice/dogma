@@ -5988,6 +5988,7 @@ function validate(map2, options = {}) {
       else if (!d.answer)
         warn(file, "follow_up", "an open question has no code change to follow up yet");
     }
+    const openAgentProposal = !!d.proposed && isAgent(d.proposed.by) && !d.answer;
     if (d.options !== void 0) {
       if (!d.options || typeof d.options !== "object" || Array.isArray(d.options))
         err(file, "options", "expected option value \u2192 { gain, risk, example, reverse }");
@@ -6027,15 +6028,15 @@ function validate(map2, options = {}) {
           if (!(v in d.options))
             warn(file, "options", `no card for option "${v}": give every option, also the ones not proposed`);
       }
-    } else if (d.proposed && isAgent(d.proposed.by) && !d.answer) {
+    } else if (openAgentProposal) {
       warn(file, "options", "an agent proposal has no decision card: add options with gain, risk, example and reverse for each option");
     }
     if (d.verify !== void 0) {
-      if (!isText(d.verify))
+      if (!isText(d.verify) || String(d.verify).trim().includes("\n"))
         err(file, "verify", "must be one line of text: how we will know that the answer worked");
       else
         checkSte(file, "verify", d.verify);
-    } else if (d.proposed && isAgent(d.proposed.by) && !d.answer) {
+    } else if (openAgentProposal) {
       warn(file, "verify", "an agent proposal has no verify line: add one line that says how we will know that the answer worked");
     }
     if (d.refused !== void 0) {
@@ -6682,7 +6683,7 @@ people: []
 
 // src/version.ts
 var VERSION = "0.2.0";
-var BUILD_ID = true ? "eade06f4" : "dev";
+var BUILD_ID = true ? "40c89815" : "dev";
 
 // src/update.ts
 import { execFileSync as execFileSync3, spawnSync } from "child_process";

@@ -574,6 +574,13 @@ test('decisions - a decision card: each option with gain, risk, example and cost
   assert.ok(has(old.warnings, '[options.hide.cost]: cost is now risk'));
   assert.ok(has(old.warnings, '[options.hide.when]: when left the card'));
   assert.ok(has((await validate(variant(dec(40, { question: choice, proposed, verify: '[1, 2]' })))).errors, '[verify]: must be one line of text'));
+  assert.ok(has((await validate(variant(dec(40, { question: choice, proposed, verify: '"One line.\\nTwo lines."' })))).errors, '[verify]: must be one line of text'));
+  // An answered decision, or a proposal by a person, can leave verify out (D-65).
+  const noVerify = await validate(variant({
+    ...dec(40, { question: choice, answer: '{ value: hide, by: agos, at: 2026-10-06, why: Fewer results. }', options: `{ hide: ${card()}, show: ${card()} }` }),
+    ...dec(41, { question: choice, proposed: '{ value: hide, by: agos, at: 2026-10-05, why: Fewer results. }' }),
+  }));
+  assert.ok(![...noVerify.errors, ...noVerify.warnings].some(w => w.includes('[verify')), noVerify.warnings.join('\n'));
   assert.ok(has(bad.errors, '[refused[0].value]: the answer cannot be a refused option'));
   assert.ok(has(bad.errors, '[refused[1].why]: missing: the reason the person gave'));
   assert.ok(has(bad.errors, '[refused[1].by]: claude is an agent: only a person refuses an option'));

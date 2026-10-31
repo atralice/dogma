@@ -479,6 +479,8 @@ export function validate(map: AppMap, options: ValidateOptions = {}): Validation
       if (!isText(d.follow_up) || !/^https?:\/\/\S+$/.test(d.follow_up)) err(file, 'follow_up', 'must be the URL of the ticket for the code change');
       else if (!d.answer) warn(file, 'follow_up', 'an open question has no code change to follow up yet');
     }
+    // A proposal by an agent with no answer yet needs a card and a verify line (D-65).
+    const openAgentProposal = !!d.proposed && isAgent(d.proposed.by) && !d.answer;
     // Decision card (spec 6c): each option with gain, risk, an example and the cost to reverse (D-65).
     if (d.options !== undefined) {
       if (!d.options || typeof d.options !== 'object' || Array.isArray(d.options)) err(file, 'options', 'expected option value → { gain, risk, example, reverse }');
@@ -504,14 +506,14 @@ export function validate(map: AppMap, options: ValidateOptions = {}): Validation
         }
         for (const v of values) if (!(v in d.options)) warn(file, 'options', `no card for option "${v}": give every option, also the ones not proposed`);
       }
-    } else if (d.proposed && isAgent(d.proposed.by) && !d.answer) {
+    } else if (openAgentProposal) {
       warn(file, 'options', 'an agent proposal has no decision card: add options with gain, risk, example and reverse for each option');
     }
     // verify: one line that says how we will know that the answer worked (D-65). An old decision with an answer can leave it out.
     if (d.verify !== undefined) {
-      if (!isText(d.verify)) err(file, 'verify', 'must be one line of text: how we will know that the answer worked');
+      if (!isText(d.verify) || String(d.verify).trim().includes('\n')) err(file, 'verify', 'must be one line of text: how we will know that the answer worked');
       else checkSte(file, 'verify', d.verify);
-    } else if (d.proposed && isAgent(d.proposed.by) && !d.answer) {
+    } else if (openAgentProposal) {
       warn(file, 'verify', 'an agent proposal has no verify line: add one line that says how we will know that the answer worked');
     }
     if (d.refused !== undefined) {
