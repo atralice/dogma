@@ -96,3 +96,9 @@ test('usage - the rows of the branch come from the transcripts of the checkout, 
 test('usage - with no rows, the table is a template for the agent', () => {
   assert.ok(usageTemplate([]).includes('| 1 | <YYYY-MM-DDTHH:MMZ> |'));
 });
+
+test('usage table: rows say to paste them as they are; no rows leave a row to fill in', () => {
+  const row = { start: '2026-10-23T20:17Z', end: '2026-10-23T22:12Z', tokens: 1, agentTime: '5m', stepIns: 0 };
+  assert.match(usageTemplate([row]), /Paste this table as it is/);
+  assert.doesNotMatch(usageTemplate([]), /Paste this table/);
+});

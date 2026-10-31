@@ -2,7 +2,8 @@
 
 import { agentsBlock, approvalLines, loadMap, gateLines, formatCheck, summarizeByDir, DEFAULT_CLI, LOCAL_CLI, SCHEMA_VERSION } from '@appmap/core';
 import { validate, check, proof, writeAgentsBlock, hookDecision, load, init, defaultCli } from './cli-adapter.js';
-import { VERSION } from './version.js';
+import { VERSION, BUILD_ID } from './version.js';
+import { staleCliWarning, update } from './update.js';
 import { GitFS, changedFiles } from './git-fs.js';
 
 function printHelp() {
@@ -12,6 +13,7 @@ AppMap CLI v${VERSION} - Schema v${SCHEMA_VERSION}
 Usage:
   map init                           Set up AppMap in this repo, or update its copy of the CLI: copies
                                      the CLI to .map/bin/, starts .map/appmap.yaml, writes the AppMap block
+  map update                         Replace this repo's copy of the CLI with the latest one (runs init from the latest)
   map validate [--json] [--verbose]  Check .map/: fields, pointers, drift, control, credentials
                                      (--verbose lists every file that is not mapped yet)
   map check <file>... [--json]       Before a change: GO, ASK (continue and record proposals) or REFUSE
@@ -63,7 +65,7 @@ async function main() {
     process.exit(0);
   }
   if (args.includes('--version') || args.includes('-v')) {
-    console.log(VERSION);
+    console.log(`${VERSION} (build ${BUILD_ID})`);
     process.exit(0);
   }
 
@@ -76,8 +78,12 @@ async function main() {
     if (command === 'init') {
       for (const line of await init(cwd)) console.log(`✓ ${line}`);
       console.log(`Next: map the code (see the appmap-onboard skill), then run \`${LOCAL_CLI} validate\`.`);
+    } else if (command === 'update') {
+      process.exit(update(cwd));
     } else if (command === 'validate') {
       const result = await validate(cwd);
+      const stale = staleCliWarning(cwd);
+      if (stale) result.warnings.push(stale);
       if (json) {
         console.log(JSON.stringify(result, null, 2));
       } else {
