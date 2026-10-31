@@ -21,6 +21,11 @@ question:
       Only the entries that show the branch count, and agent time runs from each prompt to the last entry before the
       next prompt. Work before the branch was made is lost, and a long wait is counted.
 scope: feature:proof-template
+answer:
+  value: turn-by-end-and-idle-cap
+  by: antonio
+  at: "2026-10-31"
+  recorded_by: claude
 proposed:
   value: turn-by-end-and-idle-cap
   by: claude
