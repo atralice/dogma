@@ -60,7 +60,7 @@ Owners are people, not GitHub handles, and never come from CODEOWNERS.
 | `audiences` | no | Audience ids from `audiences`. |
 | `owners` | no | Person ids. None means "no owner yet". |
 | `deprecated` | no | `true` hides it from views. |
-| `view` | no | `phone` or `desktop`: the device its screens are made for. Default `desktop`. The map draws a phone screen as a tall card (D-65). |
+| `view` | no | `phone` or `desktop`: the device its screens are made for. Default `desktop`. The map draws a phone screen as a tall card (D-71). |
 
 ## Feature
 
@@ -142,7 +142,7 @@ The app map is a 2D graph of the app: places (nodes) and the ways between them (
 | `feature` | no | Its feature. Control, decisions and e2e coverage come from the feature; a node has no marks of its own. |
 | `modules` | no | The modules that build it, or that an action runs through. Default: the feature's. |
 | `picture` | no | A screenshot, repo-relative: one path (the picture of the intended view), or `{phone, desktop}` with a path for each view. The card shows the intended view; the details show both (D-66). |
-| `view` | no | Screens: `phone` or `desktop`, when the screen is made for another device than its surface (D-65). |
+| `view` | no | Screens: `phone` or `desktop`, when the screen is made for another device than its surface (D-71). |
 | `door` | no | `{address, main?, single_use?, action?}`, or `{schedule}` for a clock door on an action. `address` is the URL, or the command for a CLI; `:id` in it is data the door needs. `action` is the dot of the door: the check of the lock, the fetch, and where a failed check goes. A node with no door is reached only by walking. |
 | `arcs` | no | The arcs that leave this node (below). |
 | `states` | screen | `[{id, title, error?, picture?, arcs?}]`. The screen itself is the default state: good, with the door. A state has no door and no address. Its node id is `<screen>.<state>`. |

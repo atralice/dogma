@@ -24,14 +24,12 @@ proposed:
 options:
   tray-with-errors:
     gain: A busy screen has one chip in place of many dots and lines. The error is still on the map, in the row.
-    cost: The error is text in the tray, not a line to the error page. A click on the error page does not light the action.
-    when: Pick it when many actions on a screen stay when they work.
+    risk: The error is text in the tray, not a line to the error page. A click on the error page does not light the action.
     example: 'On Semana in gb, "Agregar ejercicio" is a row of the tray with "can fail: Error".'
     reverse: { cost: easy, why: "One condition in the rule and the row text." }
   dot:
     gain: Each error is a line that you can follow to the error page.
-    cost: The week editors of gb have about 20 dots and long lines that cross.
-    when: Pick it when a map has few such actions.
+    risk: The week editors of gb have about 20 dots and long lines that cross.
     example: On Semana in gb, "Agregar ejercicio" keeps a dot with a dashed line to Error.
     reverse: { cost: easy, why: "Nothing to change." }
 answer:
