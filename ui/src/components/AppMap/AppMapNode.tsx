@@ -261,7 +261,7 @@ export interface AppMapNodeProps extends Omit<HTMLAttributes<HTMLDivElement>, 't
   y: number;
   /** Width of the card. Default 128. */
   width?: number;
-  /** Width and height of the card when it is not wide, for a screen made for a phone (D-65). The name under it keeps `width`. */
+  /** Width and height of the card when it is not wide, for a screen made for a phone (D-71). The name under it keeps `width`. */
   card?: { w: number; h: number };
   /** Lit or dark: the lantern lights the selection and its one hop. */
   lit?: boolean;

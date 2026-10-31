@@ -39,7 +39,7 @@ export interface AppMapConfig {
 }
 
 /** A product area a user enters. Surfaces group features. */
-/** The device a screen is made for (D-65). */
+/** The device a screen is made for (D-71). */
 export type View = 'phone' | 'desktop';
 export const VIEWS: readonly View[] = ['phone', 'desktop'];
 
@@ -53,7 +53,7 @@ export interface Surface {
   id: string;
   title: string;
   what: string;
-  /** The device its screens are made for. A node can set its own. Default: desktop (D-65). */
+  /** The device its screens are made for. A node can set its own. Default: desktop (D-71). */
   view?: View;
   /** How a user gets there, in plain words ("Trainer app, then Payments"). */
   reach?: string;
@@ -209,7 +209,7 @@ export interface AppNode {
   modules?: string[];
   /** A screenshot, repo-relative, or one for each view (D-66). */
   picture?: Picture;
-  /** Screens: the device it is made for, when it is not the view of its surface (D-65). */
+  /** Screens: the device it is made for, when it is not the view of its surface (D-71). */
   view?: View;
   door?: Door;
   arcs?: Arc[];
