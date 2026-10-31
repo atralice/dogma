@@ -25,13 +25,11 @@ proposed:
 options:
   remove:
     gain: One way to answer, in the app.
-    cost: No agent explains an open question before the person answers.
-    when: Pick it when the decision card explains enough.
+    risk: No agent explains an open question before the person answers.
     example: Antonio reads the card of D-43-1 and selects an option.
     reverse: { cost: some-work, why: "The prompt comes back from git history." }
   keep:
     gain: An agent explains each question from the code.
-    cost: A third way to answer.
-    when: Pick it when questions need the code to be understood.
+    risk: A third way to answer.
     example: Antonio ticks three questions and opens the prompt in Claude Code.
     reverse: { cost: easy, why: "Remove it later." }

@@ -25,32 +25,28 @@ proposed:
 options:
   two-numbers:
     gain: About 700 lines, a token on each machine and two tables go. The two numbers come from GitHub and the pull request.
-    cost: No split by step or model. D-107-2 is superseded on the day it was answered.
-    when: Pick it when you want to know how much and how fast, and not where inside a session it goes.
+    risk: No split by step or model. D-107-2 is superseded on the day it was answered.
     example: A pull request shows the tokens and the time from pick to merge. Nothing says which step ran on which model.
     reverse:
       cost: some-work
       why: The pipeline comes back from git, with the split by step.
   step-and-model:
     gain: D-107-2 stands. Tokens by step and model answer the question that a model per step asks.
-    cost: The hooks, the API and the tables stay. Non-goal 5 gets a written exception.
-    when: Pick it when the model-per-step question is live now.
+    risk: The hooks, the API and the tables stay. Non-goal 5 gets a written exception.
     example: The Measure page shows the tokens of the review step on one model and of the build step on another.
     reverse:
       cost: easy
       why: One decision drops it later.
   pr-table-by-step:
     gain: The split survives without the pipeline. One row for each step in the usage table of the pull request.
-    cost: Only work with a pull request counts, and the agent fills the table.
-    when: Pick it when you want the prune and the split, and accept a coarser count.
+    risk: Only work with a pull request counts, and the agent fills the table.
     example: The usage table has a row for groom and a row for build, each with its model and tokens.
     reverse:
       cost: easy
       why: Only the template changes.
   collect-all-no-new-code:
     gain: No data is lost, and D-107-2 stands. Nothing new is built for it.
-    cost: The pipeline and the Measure page stay, about 1,100 lines, and a token on each machine that runs agents.
-    when: Pick it when data is cheap to keep and the question that needs it comes later.
+    risk: The pipeline and the Measure page stay, about 1,100 lines, and a token on each machine that runs agents.
     example: The hooks keep sending sessions, asks, tokens by step and model. The Measure page shows them as today. A new chart or a new event type is a decision first.
     reverse:
       cost: easy

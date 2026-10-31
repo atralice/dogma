@@ -17,24 +17,21 @@ proposed:
 options:
   node-or-feature:
     gain: Today's flows keep working. The map draws the line from the node steps.
-    cost: Two shapes of step.
-    when: Pick it to add nodes to flows one at a time.
+    risk: Two shapes of step.
     example: The onboarding flow keeps its feature steps and adds the Sign in screen as a node step.
     reverse:
       cost: easy
       why: A later rule can drop one shape.
   nodes-only:
     gain: One shape of step.
-    cost: Every flow is rewritten now. A feature with no node cannot be a step.
-    when: Pick it when the app map is the only map of flows.
+    risk: Every flow is rewritten now. A feature with no node cannot be a step.
     example: The onboarding flow lists the Sign in screen, the Repositories screen and the Product screen.
     reverse:
       cost: some-work
       why: Feature steps must come back in the schema and the flows.
   features-only:
     gain: No change to the flows.
-    cost: A feature with several screens has no order on the line.
-    when: Pick it when each feature is one screen.
+    risk: A feature with several screens has no order on the line.
     example: The e2e-review flow stays as its three features.
     reverse:
       cost: easy

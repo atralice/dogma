@@ -27,13 +27,11 @@ proposed:
 options:
   always-defaults:
     gain: No copy to update.
-    cost: No local change.
-    when: Pick it with D-183-5.
+    risk: No local change.
     example: A new AppMap version changes the ticket prompt in every repo.
     reverse: { cost: easy, why: "Add the fallback again." }
   fallback:
     gain: A local copy.
-    cost: It drifts.
-    when: Pick it with repo files.
+    risk: It drifts.
     example: A repo keeps an old prompt.
     reverse: { cost: easy, why: "Remove it later." }

@@ -21,8 +21,7 @@ proposed:
 options:
   remove:
     gain: About 1200 lines, five routes and one flow go. The signal stays in map validate and in the proof bundle.
-    cost: Nobody sees coverage in the window. A missing test shows only in validate and in proof.
-    when: Pick it when you judge a change from its proof, not from a coverage table.
+    risk: Nobody sees coverage in the window. A missing test shows only in validate and in proof.
     example: >-
       Sign-in is critical and has no test. Today Control says "E2E tests: 20 of 36 features". After, the validate
       warning on each pull request says it, and the proof bundle for a sign-in change says "tests: none".
@@ -31,16 +30,14 @@ options:
       why: The pages come back from git, but the map pages that they hang off will have changed.
   shrink:
     gain: The gap is visible on each feature page. About 150 lines instead of 1200.
-    cost: Still a code view in the window, and still code to keep.
-    when: Pick it when you want the gap visible without a pull request.
+    risk: Still a code view in the window, and still code to keep.
     example: The sign-in feature page shows "no E2E test" and a prompt to write one.
     reverse:
       cost: easy
       why: One line on one page.
   keep:
     gain: Nothing changes. The e2e-review flow stays critical.
-    cost: 1200 lines and five routes for a view that shows tests by file.
-    when: Pick it when you open the dashboard.
+    risk: 1200 lines and five routes for a view that shows tests by file.
     example: As today.
     reverse:
       cost: easy

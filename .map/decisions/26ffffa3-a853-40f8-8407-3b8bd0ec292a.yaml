@@ -31,13 +31,11 @@ refused:
 options:
   pr-description:
     gain: The decision log stays short, and each entry is a call that a person owns.
-    cost: A non-critical call is only in the pull request, not in the map.
-    when: Pick it when the log must stay readable for the stakeholder.
+    risk: A non-critical call is only in the pull request, not in the map.
     example: The agent picks a sort order for a list and writes it in the pull request. It records no decision.
     reverse: { cost: some-work, why: "Add an entry type, a filter in the gate, and a rule in the prompt." }
   auto-accepted:
     gain: Every call is in the map, and a person can reverse it later.
-    cost: Many entries for each pull request. A new entry type, and the gate must skip it.
-    when: Pick it when a team must audit each call of an agent.
+    risk: Many entries for each pull request. A new entry type, and the gate must skip it.
     example: The agent records "sort the list by date" as an auto-accepted entry.
     reverse: { cost: some-work, why: "Remove the entries and the entry type." }

@@ -34,19 +34,16 @@ proposed:
 options:
   tray:
     gain: A busy screen has one chip in place of many lines and dots. The map shows the actions only when you look at that screen.
-    cost: A closed tray hides the names of the controls. An action that many screens start shows in the tray of each screen.
-    when: Pick it when many actions on a screen do not move the person.
+    risk: A closed tray hides the names of the controls. An action that many screens start shows in the tray of each screen.
     example: The Semana card shows "↻ 18". Inside a screen, a tray lists Restar, Sumar and Listo on the row "Update sets".
     reverse: { cost: some-work, why: "The rule is one function, and the tray is in the map component." }
   return-arc:
     gain: Each action keeps its dot, and the line back shows that the person stays.
-    cost: Each action adds two lines. A shared action sits far from its screens, so the return lines are long.
-    when: Pick it when screens start few of these actions.
+    risk: Each action adds two lines. A shared action sits far from its screens, so the return lines are long.
     example: From the Crear dot, a dotted line curves back down into Biblioteca.
     reverse: { cost: easy, why: "The return lines are one loop in the map component." }
   keep:
     gain: No change.
-    cost: The line looks like a dead end, and busy screens stay cluttered.
-    when: Pick it when the map must show each action as a dot.
+    risk: The line looks like a dead end, and busy screens stay cluttered.
     example: Crear goes to a dot and stops there.
     reverse: { cost: easy, why: "Nothing changes." }

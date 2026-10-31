@@ -30,13 +30,11 @@ proposed:
 options:
   keep-dot:
     gain: The map still shows what the action causes, such as an email or a comment.
-    cost: These actions keep a dot and a line on a busy screen.
-    when: Pick it when side effects are few and matter to the reader.
+    risk: These actions keep a dot and a line on a busy screen.
     example: Answer on the branch keeps its dot, with a dotted line to the comment on the pull request.
     reverse: { cost: easy, why: "One condition in the rule." }
   tray:
     gain: Every action that keeps the person on the screen is in one place.
-    cost: The map does not show the side effect, and a message can lose its only line in.
-    when: Pick it when side effects are many and clutter the map.
+    risk: The map does not show the side effect, and a message can lose its only line in.
     example: Answer on the branch shows only as a row in the tray of Decisions and Inbox.
     reverse: { cost: easy, why: "One condition in the rule." }

@@ -23,19 +23,16 @@ proposed:
 options:
   yes-all:
     gain: Nobody can take a part or a decision away from her without her approval.
-    cost: She also approves a hand-off that she asked for, in the pull request that records it.
-    when: Pick it when the stakeholder must keep control of what she decides.
+    risk: She also approves a hand-off that she asked for, in the pull request that records it.
     example: A pull request removes the mark on the Billing library. Agos gets it in Needs you and approves or rejects it.
     reverse: { cost: easy, why: "One rule in the gate." }
   decisions-only:
     gain: Changes to control.yaml stay quick for the developer.
-    cost: The developer can remove her mark, and then change her part with no approval from her.
-    when: Pick it when the developer and the stakeholder trust each other with control changes.
+    risk: The developer can remove her mark, and then change her part with no approval from her.
     example: A pull request removes the mark on the Billing library and merges with the review of Antonio only.
     reverse: { cost: easy, why: "One rule in the gate." }
   no:
     gain: The simplest rule. Only files in her parts need her.
-    cost: Her decisions and her marks can be removed with no approval from her.
-    when: Pick it when only one person has both roles.
+    risk: Her decisions and her marks can be removed with no approval from her.
     example: A pull request deletes the decision D-9 of Agos. It merges with the review of Antonio only.
     reverse: { cost: easy, why: "One rule in the gate." }

@@ -26,13 +26,11 @@ proposed:
 options:
   remove:
     gain: One control rule, with no mode.
-    cost: No way to make an agent stop and ask before a call.
-    when: Pick it when proposals before the merge are enough.
+    risk: No way to make an agent stop and ask before a call.
     example: An agent on a payments ticket records its call as a proposal and finishes.
     reverse: { cost: some-work, why: "The mark and the prompt come back from git history." }
   keep:
     gain: A person can ask to be in the loop for one ticket.
-    cost: A mode, a prompt and an exception in every rule text.
-    when: Pick it when some work needs a person at each call.
+    risk: A mode, a prompt and an exception in every rule text.
     example: Antonio marks the payments ticket important, and the agent stops before each call.
     reverse: { cost: easy, why: "Remove it later." }

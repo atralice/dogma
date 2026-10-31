@@ -31,13 +31,11 @@ proposed:
 options:
   remove:
     gain: One window, on the default branch. No branch state to keep in a cookie.
-    cost: A person cannot see the whole map of a branch before the merge.
-    when: Pick it when Needs you and the preview are enough.
+    risk: A person cannot see the whole map of a branch before the merge.
     example: Antonio opens a proposal from Needs you, answers it, and checks the change in the pull request preview.
     reverse: { cost: some-work, why: "The picker, the bar and the branch reads come back from git history." }
   keep:
     gain: A person sees the map of a branch and what it changes.
-    cost: A second way to look at a branch, and a code view of the modules touched.
-    when: Pick it when people review the map of a branch.
+    risk: A second way to look at a branch, and a code view of the modules touched.
     example: Antonio picks claude/91-search and sees one feature added.
     reverse: { cost: easy, why: "Remove it later." }

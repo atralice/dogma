@@ -27,13 +27,11 @@ proposed:
 options:
   nothing:
     gain: Less code in validate.
-    cost: None.
-    when: Pick it with D-183-5.
+    risk: None.
     example: map validate reads no .map/prompts.
     reverse: { cost: easy, why: "Add the checks again." }
   strict:
     gain: Checks for repo templates.
-    cost: Nothing to check.
-    when: Pick it with repo files.
+    risk: Nothing to check.
     example: Validate reports a missing placeholder.
     reverse: { cost: easy, why: "Remove them later." }

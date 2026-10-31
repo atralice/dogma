@@ -28,19 +28,16 @@ proposed:
 options:
   copy-in-repo:
     gain: Each command and the hook run fast with no network. The hook line is the same in every repo.
-    cost: A 250 KB file in each repo. Each repo updates its copy when it runs init again.
-    when: Pick it when the hook must be fast.
+    risk: A 250 KB file in each repo. Each repo updates its copy when it runs init again.
     example: In Funes, the hook runs `node .map/bin/map.mjs hook`.
     reverse: { cost: some-work, why: "Remove the copies and change the agents block and hooks back to npx." }
   npx-github:
     gain: Nothing to commit, and each command runs the newest CLI.
-    cost: 3 to 14 seconds for each command and each edit, and a network call each time.
-    when: Pick it when few commands run.
+    risk: 3 to 14 seconds for each command and each edit, and a network call each time.
     example: In Funes, each edit waits for npx.
     reverse: { cost: easy, why: "Change the command back." }
   npm-package:
     gain: Fast after the first run, with a fixed version.
-    cost: A package to publish for each release, and an npm account.
-    when: Pick it when AppMap has many users.
+    risk: A package to publish for each release, and an npm account.
     example: Funes runs `npx @appmap/cli@0.3.0 hook`.
     reverse: { cost: some-work, why: "Stop the releases and change the commands." }

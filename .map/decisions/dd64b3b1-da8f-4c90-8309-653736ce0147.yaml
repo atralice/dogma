@@ -27,13 +27,11 @@ proposed:
 options:
   remove:
     gain: What changed shows only what merged, who approved it, and its proof.
-    cost: No warning when a change goes past its ticket.
-    when: Pick it when the proof says it.
+    risk: No warning when a change goes past its ticket.
     example: A merged change shows its plain summary.
     reverse: { cost: some-work, why: "The flag comes back from git history." }
   keep:
     gain: A warning stays.
-    cost: It rests on a guess.
-    when: Pick it when the guess is good.
+    risk: It rests on a guess.
     example: A change shows web-db as not in the ticket.
     reverse: { cost: easy, why: "Remove it later." }

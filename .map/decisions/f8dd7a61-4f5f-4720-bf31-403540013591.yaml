@@ -27,19 +27,16 @@ proposed:
 options:
   prompt-carries-origin:
     gain: No new setting. The links always use the address of the AppMap that built the prompt.
-    cost: Output of the CLI on its own has no AppMap link.
-    when: Pick it when most work starts from an AppMap prompt.
+    risk: Output of the CLI on its own has no AppMap link.
     example: The ticket prompt says "Link decisions as https://<AppMap>/r/atralice/appmap/decisions/<uid>", and the pull request description lists D-14 as a link.
     reverse: { cost: easy, why: "Add the field later. The link shape stays the same." }
   appmap-yaml-field:
     gain: Every tool prints the link, also with no AppMap prompt.
-    cost: A new setting in each repo. It must change when the address of AppMap changes.
-    when: Pick it when AppMap has a stable domain.
+    risk: A new setting in each repo. It must change when the address of AppMap changes.
     example: "app: https://appmap.example.com in .map/appmap.yaml, and map decisions prints a link for each decision."
     reverse: { cost: easy, why: "Remove the field. Tools fall back to the id and the file path." }
   github-file:
     gain: No address and no setting.
-    cost: The link opens YAML on GitHub, not the decision page in AppMap.
-    when: Pick it when the people who read decisions use GitHub.
+    risk: The link opens YAML on GitHub, not the decision page in AppMap.
     example: D-14 links to .map/decisions/26fdaecf-....yaml on GitHub.
     reverse: { cost: easy, why: "Change the link shape in the prompt and the CLI." }

@@ -28,19 +28,16 @@ proposed:
 options:
   flow-or-internal:
     gain: Each user-facing feature is in a flow, and the home shows all features.
-    cost: A new optional field internal, and a new error in map validate.
-    when: Pick it when the flow view must cover the whole app.
+    risk: A new optional field internal, and a new error in map validate.
     example: database gets internal true. sign-in is a step of Onboarding.
     reverse: { cost: easy, why: "Remove the check. The field can stay." }
   one-flow:
     gain: Each feature has one home.
-    cost: Goes against D-38. Shared features like sign-in must pick one flow.
-    when: Pick it when flows never share steps.
+    risk: Goes against D-38. Shared features like sign-in must pick one flow.
     example: sign-in is in Onboarding only, not in Answer decisions.
     reverse: { cost: some-work, why: "Flows that lost a shared step must get it back." }
   no-rule:
     gain: No schema change.
-    cost: Features can fall out of the flow view, and nothing warns.
-    when: Pick it when flows are a summary, not a full index.
+    risk: Features can fall out of the flow view, and nothing warns.
     example: theme-toggle is in no flow and shows under "Not in a flow".
     reverse: { cost: easy, why: "Add the check later." }

@@ -27,19 +27,16 @@ proposed:
 options:
   fallback:
     gain: No setup. A project follows AppMap's changes until it writes its own file, one template at a time.
-    cost: A project that owns a file does not see the later changes to the default. It must compare by hand.
-    when: Pick it when most projects use the defaults.
+    risk: A project that owns a file does not see the later changes to the default. It must compare by hand.
     example: Bloc has no .map/prompts/, so its Tickets page uses AppMap's text. AppMap has its own copies.
     reverse: { cost: easy, why: "Remove the default and require the files." }
   copy-at-onboarding:
     gain: Each project sees all of its prompt text in its repo.
-    cost: Each project must merge each later change to the defaults by hand.
-    when: Pick it when each project changes its templates.
+    risk: Each project must merge each later change to the defaults by hand.
     example: The onboarding skill writes .map/prompts/ in Bloc on the first day.
     reverse: { cost: easy, why: "Delete the files that match the defaults." }
   overlay:
     gain: A project gets later changes and keeps its own rules.
-    cost: A project cannot remove or reword text that AppMap keeps.
-    when: Pick it when projects only add rules.
+    risk: A project cannot remove or reword text that AppMap keeps.
     example: Bloc adds a rule about its test command at the end of the ticket prompt.
     reverse: { cost: some-work, why: "Turn each addition into a full template." }

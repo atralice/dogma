@@ -26,19 +26,16 @@ proposed:
 options:
   strict:
     gain: A broken template fails CI before an agent uses it.
-    cost: A project must keep each required placeholder.
-    when: Pick it when a wrong prompt costs agent time.
+    risk: A project must keep each required placeholder.
     example: ticket.md without {{ticket}} fails map validate.
     reverse: { cost: easy, why: "Change the errors to warnings." }
   warnings:
     gain: A project can try new templates and CI stays green.
-    cost: A broken template can reach the agent.
-    when: Pick it while projects test their templates.
+    risk: A broken template can reach the agent.
     example: ticket.md without {{involved}} shows a warning, and the important flag has no effect.
     reverse: { cost: easy, why: "Change the warnings to errors." }
   none:
     gain: No rules to learn.
-    cost: A typo in a placeholder shows in the prompt as text.
-    when: Pick it when only AppMap edits the templates.
+    risk: A typo in a placeholder shows in the prompt as text.
     example: "{{tiket}} goes to the agent as it is."
     reverse: { cost: easy, why: "Add the checks." }

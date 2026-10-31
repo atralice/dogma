@@ -26,19 +26,16 @@ proposed:
 options:
   remove:
     gain: One way to send work. The feature page only shows the feature and its decisions.
-    cost: No prompt from the feature page. A person writes the issue in the tracker.
-    when: Pick it when Tickets is enough.
+    risk: No prompt from the feature page. A person writes the issue in the tracker.
     example: Antonio reads a feature, then opens an issue in GitHub and picks it in Tickets.
     reverse: { cost: some-work, why: "The actions come back from git history." }
   suggest-only:
     gain: A stakeholder can still file a request with context.
-    cost: One more control to keep.
-    when: Pick it when people file requests from the window.
+    risk: One more control to keep.
     example: Agos selects Suggest a change and GitHub opens a filled issue.
     reverse: { cost: easy, why: "Remove it later." }
   keep:
     gain: Nothing changes.
-    cost: Three prompt builders next to Tickets.
-    when: Pick it when people use them.
+    risk: Three prompt builders next to Tickets.
     example: Antonio selects Hand to an agent on Sign In.
     reverse: { cost: easy, why: "Remove them later." }

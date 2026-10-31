@@ -28,8 +28,8 @@ const proposal: Decision = {
   scope: 'feature:decisions-page',
   proposed: { value: 'hide', by: 'claude', at: '2026-10-05', why: 'A shorter list.' },
   options: {
-    hide: { gain: 'A short list.', cost: 'Old clients are hard to find.', when: 'Clients rarely come back.', example: 'Lucía is not in the list.', reverse: { cost: 'easy', why: 'A filter.' } },
-    show: { gain: 'History is one search away.', cost: 'A longer list.', when: 'Clients come back.', example: 'Lucía (archived) is last.', reverse: { cost: 'easy', why: 'A filter.' } },
+    hide: { gain: 'A short list.', risk: 'Old clients are hard to find.', example: 'Lucía is not in the list.', reverse: { cost: 'easy', why: 'A filter.' } },
+    show: { gain: 'History is one search away.', risk: 'A longer list.', example: 'Lucía (archived) is last.', reverse: { cost: 'easy', why: 'A filter.' } },
   },
 };
 const withDecision = async (d: Decision): Promise<AppMap> => {

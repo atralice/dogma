@@ -25,13 +25,11 @@ proposed:
 options:
   list:
     gain: One removal is one decision. The log has fewer decisions that only restate a removal.
-    cost: A chain can join, so the history of a decision can come from several old decisions.
-    when: Pick it when removals end several decisions at once.
+    risk: A chain can join, so the history of a decision can come from several old decisions.
     example: The removal of the prompt templates is one decision that replaces D-145-5, D-149-1, D-149-2 and D-149-3.
     reverse: { cost: some-work, why: "Split each decision with a list into one decision for each old decision." }
   one-each:
     gain: Each chain is a simple line.
-    cost: A removal makes one new decision for each old decision.
-    when: Pick it when removals are rare.
+    risk: A removal makes one new decision for each old decision.
     example: The removal of the prompt templates takes four decisions.
     reverse: { cost: easy, why: "Allow a list later." }

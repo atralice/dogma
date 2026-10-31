@@ -24,13 +24,11 @@ proposed:
 options:
   answers-stay:
     gain: Nothing to track after each push.
-    cost: A later change in her part needs no new answer when the branch already has a decision of hers.
-    when: Pick it with D-96-2.
+    risk: A later change in her part needs no new answer when the branch already has a decision of hers.
     example: Agos answers D-96-4. The agent fixes a test and pushes. The gate still passes.
     reverse: { cost: easy, why: "A rule in the gate." }
   until-her-parts-change:
     gain: A later change in her part goes back to her.
-    cost: The gate must compare commits on GitHub.
-    when: Pick it with a review as the approval.
+    risk: The gate must compare commits on GitHub.
     example: Agos approves. A later commit changes Billing. Agos approves again.
     reverse: { cost: easy, why: "A rule in the gate." }

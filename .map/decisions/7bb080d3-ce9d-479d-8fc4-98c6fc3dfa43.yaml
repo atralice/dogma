@@ -28,8 +28,7 @@ proposed:
 options:
   trailer-and-comment:
     gain: An agent that reads the line, or runs git blame or git log on it, finds the decision.
-    cost: Each answer adds a comment to the code. A comment can become stale when the answer changes.
-    when: Pick it when agents must find a decision before they change the code that follows it.
+    risk: Each answer adds a comment to the code. A comment can become stale when the answer changes.
     example: >-
       packages/core/src/flows.ts has "A step names a node (D-42)" above the code that reads flow steps. The commit
       that made the change has "Decision: D-42".
@@ -38,8 +37,7 @@ options:
       why: Remove the line from the agents block. Old comments and trailers do no harm.
   trailer-only:
     gain: No change to the code. git log --grep and git blame find the decision.
-    cost: An agent that reads the file only, without git, does not see it. Squash merges can drop the trailer.
-    when: Pick it when comments in the code are not wanted.
+    risk: An agent that reads the file only, without git, does not see it. Squash merges can drop the trailer.
     example: >-
       The commit that changes flows.ts has "Decision: D-42". The file has no comment.
     reverse:
@@ -47,8 +45,7 @@ options:
       why: Remove the line from the agents block.
   comment-only:
     gain: The pointer is at the line, where grep and file reads find it.
-    cost: The history does not show which commit followed the answer.
-    when: Pick it when commit messages are not reliable, for example with squash merges.
+    risk: The history does not show which commit followed the answer.
     example: >-
       flows.ts has "A step names a node (D-42)". No commit names D-42.
     reverse:
@@ -56,8 +53,7 @@ options:
       why: Remove the line from the agents block.
   files-only:
     gain: Nothing changes. The code stays free of decision ids.
-    cost: An agent finds a decision only when it reads the pack or the decision files first.
-    when: Pick it when agents always read the pack before they change code.
+    risk: An agent finds a decision only when it reads the pack or the decision files first.
     example: >-
       An agent changes how flows.ts reads steps and does not see D-42, because nothing in the file or the history points
       to it.

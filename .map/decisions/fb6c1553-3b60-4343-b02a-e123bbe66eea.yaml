@@ -21,20 +21,17 @@ proposed:
 options:
   arc-picture:
     gain: The arc shows the real control. A test can make the file with one call to locator.screenshot.
-    cost: One more file for each arc that has a picture. The file can get old when the page changes.
-    when: Pick it when the screenshots come from e2e tests or from an agent with a browser.
+    risk: One more file for each arc that has a picture. The file can get old when the page changes.
     example: The Entrenar arc on Hoy in gb shows the black Entrenar button from the page.
     reverse: { cost: easy, why: "Remove the field from the schema. The map shows the pill again." }
   crop-box:
     gain: No more files. The control and its screen come from one screenshot, so they agree.
-    cost: The box gets wrong when the page or the screenshot size changes. The map must know the image size.
-    when: Pick it when each screen has one screenshot and the repo must stay small.
+    risk: The box gets wrong when the page or the screenshot size changes. The map must know the image size.
     example: The Entrenar arc on Hoy in gb names a box on athlete-today.png.
     reverse: { cost: some-work, why: "Remove the field and the code that cuts the image." }
   pill-only:
     gain: No schema change and no files.
-    cost: The arc does not look like the control that a person clicks.
-    when: Pick it when the pill is enough.
+    risk: The arc does not look like the control that a person clicks.
     example: The Entrenar arc on Hoy in gb stays a white AppMap pill.
     reverse: { cost: easy, why: "Nothing to change." }
 answer:

@@ -24,13 +24,11 @@ proposed:
 options:
   answers-only:
     gain: One way to approve. The gate reads files only, with no setting and no network access.
-    cost: She approves the calls that the agent recorded, not the pull request as a whole. The agent must record a decision for each change in her parts.
-    when: Pick it when her approvals are about calls, not about the code.
+    risk: She approves the calls that the agent recorded, not the pull request as a whole. The agent must record a decision for each change in her parts.
     example: An agent changes the Billing library and records D-96-4 "Show the fee before payment?". Agos answers it in AppMap. Then the gate passes.
     reverse: { cost: some-work, why: "The approval code of pull request 131 is in git history and can come back." }
   gate-reads-reviews:
     gain: She has one button for the whole pull request.
-    cost: A second way to approve, with a setting for the App login, rules for new commits and calls to the GitHub API.
-    when: Pick it when she must approve changes that have no recorded call.
+    risk: A second way to approve, with a setting for the App login, rules for new commits and calls to the GitHub API.
     example: Agos opens a card for pull request 131 and selects Approve.
     reverse: { cost: some-work, why: "Remove the approval code from core, the CLI, the workflow and the web app." }

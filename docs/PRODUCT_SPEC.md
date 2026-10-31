@@ -593,16 +593,17 @@ When an agent hits a question mid-task that the code can't answer ("should archi
 
 **Decision cards.** Every decision question shown to a person shows its options side by side. For each option:
 - **Gain:** what you get.
-- **Cost:** what you give up.
-- **When to pick it:** the situation where this option is right.
+- **Risk:** what can go wrong with this option.
 - **Example:** what it looks like in this app, in plain words.
 - **Cost to reverse:** easy, some work, or hard, with one line on why.
 
-The agent's recommendation is marked, with its reason. A made-up example, "Should archived clients still show in search?":
-- **Hide them.** Gain: a shorter, cleaner search. Cost: a coach can't quickly find an old client's history. Pick it when archived clients rarely come back. Example: a coach searches "Lucía" and sees only active clients. Cost to reverse: easy, it's a filter.
-- **Show them, marked "archived".** Gain: history is one search away. Cost: longer results. Pick it when clients often come back after a break. Example: the coach sees "Lucía (archived)" at the bottom. Cost to reverse: easy.
+The proposal also has one **verify** line: how we will know that the chosen answer worked. Until 2026-10-31 each option had cost and "when to pick it"; when repeated gain, cost and the reason of the proposal (Antonio's decision, 2026-10-31, D-65).
 
-**Agents record decisions in this shape.** When an agent proposes a decision, its entry in the decisions log has the question, the options with these five fields, its recommendation, and the scope. The answer records which option was picked, by whom and when. Refused options are recorded as refused, with the reason, so agents don't propose them again. The Phase 1 minimal entry (what, why or "confirmed by", who, when) stays valid. Options are added when there were options. Agents still never write the reason for a behavior on their own: the card's tradeoffs explain the options, and only the person's answer becomes the decision.
+The agent's recommendation is marked, with its reason. A made-up example, "Should archived clients still show in search?":
+- **Hide them.** Gain: a shorter, cleaner search. Risk: a coach can't quickly find an old client's history. Example: a coach searches "Lucía" and sees only active clients. Cost to reverse: easy, it's a filter.
+- **Show them, marked "archived".** Gain: history is one search away. Risk: longer results. Example: the coach sees "Lucía (archived)" at the bottom. Cost to reverse: easy.
+
+**Agents record decisions in this shape.** When an agent proposes a decision, its entry in the decisions log has the question, the options with these four fields, its verify line, its recommendation, and the scope. The answer records which option was picked, by whom and when. Refused options are recorded as refused, with the reason, so agents don't propose them again. The Phase 1 minimal entry (what, why or "confirmed by", who, when) stays valid. Options are added when there were options. Agents still never write the reason for a behavior on their own: the card's tradeoffs explain the options, and only the person's answer becomes the decision.
 
 **Scoring.** The v1 scoring skill (local, 0-to-1 against a rubric) becomes an optional helper for flagging changes in parts nobody marked. It isn't the main routing rule. Marks, delegation and the always-ask list are clearer to a non-technical stakeholder than a score.
 
@@ -613,7 +614,7 @@ The agent's recommendation is marked, with its reason. A made-up example, "Shoul
 3. GitHub shows who approved each PR and when, including the stakeholder's approval, and she needs no GitHub account.
 4. A mid-task question the code can't answer becomes a proposal, not a decision, and reaches the right person before merge. Their answer becomes a decision entry that later sessions use without asking again.
 5. Contradiction test (from v1): a decision edited to contradict the code is flagged as bug or outdated, and the agent doesn't pick a side.
-6. Every decision question shown to a person is a decision card: each option with gain, cost, when to pick it, an example and cost to reverse. Agent-proposed decisions are recorded in this shape.
+6. Every decision question shown to a person is a decision card: each option with gain, risk, an example and cost to reverse, and the decision has one verify line (D-65). Agent-proposed decisions are recorded in this shape.
 7. When something needs the stakeholder, it appears at the top of her dashboard, in her language.
 
 ### Exit test (AppMap): the stakeholder, web app only
@@ -856,7 +857,7 @@ Resolved on 2026-10-04:
 - Decision ids: `D-{ticket}-{n}` with `raised_in` (the ticket URL). Plain `D-n` when there's no ticket (6c)
 - AppMap may put a prompt into the developer's agent when a person clicks. The developer presses Enter to run it. No scheduling or automatic triggers (5l, section 3)
 - Slack: no, anywhere (section 3)
-- Decision cards: each option shows gain, cost, when to pick it, an example and cost to reverse (6c)
+- Decision cards: each option shows gain, risk, an example and cost to reverse, and the decision shows its verify line (6c, D-65)
 - **Summaries for people with no agent** (2026-10-04, to try): when the PR is ready, the developer's agent writes the plain summary into the PR description, in English for now. The web app reads it from GitHub when it shows the page and stores nothing. No server-side agent is needed for summaries.
 - **Language** (2026-10-04): English only for now, including the Phase 2 exit test. Translation comes later (4b)
 - **A2, questions:** no in the web app. A person who wants to ask about the app needs their own agent (section 7)

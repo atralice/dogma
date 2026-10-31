@@ -27,13 +27,11 @@ proposed:
 options:
   in-core:
     gain: No folder to keep.
-    cost: No file to read the prompt in the repo.
-    when: Pick it with D-183-5.
+    risk: No file to read the prompt in the repo.
     example: The prompt text is in packages/core.
     reverse: { cost: easy, why: "Add the folder again." }
   map-markdown:
     gain: A file to read.
-    cost: A copy that drifts.
-    when: Pick it with repo files.
+    risk: A copy that drifts.
     example: The repo has .map/prompts/ticket.md.
     reverse: { cost: easy, why: "Remove it later." }

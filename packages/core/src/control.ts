@@ -98,12 +98,16 @@ export function controlFor(map: AppMap, subject: string): EffectiveControl {
 
 export type Verdict = 'go' | 'ask' | 'refuse';
 
-/** How an agent records a call that a person owns: a decision with `proposed` and no `answer`. */
+/**
+ * How an agent records a call that a person owns: a decision with `proposed` and no `answer`.
+ * The card has gain, risk, example and reverse, and the decision has verify (D-65).
+ */
 export const PROPOSAL_STEPS =
   'Record the call as a proposal: add .map/decisions/<uid>.yaml, where <uid> is a new UUID. ' +
   'Give it uid, id (on a ticket: D-<ticket>-<n>, for example D-43-1 for issue 43, with raised_in: <ticket URL>; with no ticket: the next free D-number), title, question (type, instructions, and criteria with every option, also the ones that you did not choose), and scope (the part or module). ' +
   'Add proposed: { value, by: <your agent id from people>, at: <YYYY-MM-DD>, why }: your recommendation and its reason. ' +
-  'Add a decision card in options: for each option, <option>: { gain, cost, when (when to pick it), example (in this app, in plain words), reverse: { cost: easy | some-work | hard, why } }. ' +
+  'Add a decision card in options: for each option, <option>: { gain, risk (what can go wrong), example (in this app, in plain words), reverse: { cost: easy | some-work | hard, why } }. ' +
+  'Add verify: one line that says how we will know that the answer worked. ' +
   'The card explains the options; it is never the reason for a behavior. Do not propose an option that is in refused. ' +
   'Do not add an answer: only the person who decides gives it. Then run `map validate`.';
 

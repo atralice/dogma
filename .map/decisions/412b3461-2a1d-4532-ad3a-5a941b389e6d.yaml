@@ -21,24 +21,21 @@ proposed:
 options:
   remove:
     gain: About 550 lines, a pairing flow, a table and a process on the machine go.
-    cost: No one-click hand-off with the result in the window. Check results live in the answer of the agent.
-    when: Pick it when you copy prompts anyway, and you do not look at the check results on Control.
+    risk: No one-click hand-off with the result in the window. Check results live in the answer of the agent.
     example: On Tickets, Hand to an agent disappears. Open in Claude Code stays and opens the prompt there.
     reverse:
       cost: some-work
       why: The command and the panel come back from git. The pairing must be done again.
   handoff-only:
     gain: One click still puts the prompt into Claude Code. About 200 lines go.
-    cost: The companion still runs on the machine, and the pairing stays.
-    when: Pick it when you use Hand to an agent most days and never look at the checks.
+    risk: The companion still runs on the machine, and the pairing stays.
     example: Hand to an agent stays on Tickets and the feature pages. The Setup panel shows prompts only.
     reverse:
       cost: easy
       why: The checks come back from git.
   keep:
     gain: Nothing changes.
-    cost: 550 lines and a process on the machine, for two clicks that a deep link covers.
-    when: Pick it when the result in the window matters to you.
+    risk: 550 lines and a process on the machine, for two clicks that a deep link covers.
     example: As today.
     reverse:
       cost: easy

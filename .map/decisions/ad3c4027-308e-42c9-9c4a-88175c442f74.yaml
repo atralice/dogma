@@ -27,19 +27,16 @@ answer:
 options:
   workflow-file:
     gain: One place for the workflow, which map validate checks.
-    cost: A new kind of map file.
-    when: Pick it when the workflow grows past models.
+    risk: A new kind of map file.
     example: .map/workflow.yaml names a model for plan and another for build.
     reverse: { cost: easy, why: "Move the steps to another file." }
   template-front-matter:
     gain: No new file.
-    cost: Each ticket template repeats the models.
-    when: Pick it when only the prompts use the models.
+    risk: Each ticket template repeats the models.
     example: ticket.md starts with models and plan.
     reverse: { cost: some-work, why: "Move the models out of each template." }
   appmap-yaml:
     gain: No new file.
-    cost: appmap.yaml grows with a part that changes often.
-    when: Pick it when the workflow stays small.
+    risk: appmap.yaml grows with a part that changes often.
     example: appmap.yaml gets workflow and models.
     reverse: { cost: easy, why: "Move the field to its own file." }

@@ -27,19 +27,16 @@ proposed:
 options:
   sections:
     gain: People see and edit the goal and the parts in the issue. The same parser reads Done when.
-    cost: A person can write the section by hand with an id that the map does not have. AppMap drops that id.
-    when: Pick it when people read the tickets on GitHub.
+    risk: A person can write the section by hand with an id that the map does not have. AppMap drops that id.
     example: Issue 151 gets "## Map parts" with feature:ticket-prompt on one line.
     reverse: { cost: easy, why: "Change the parser and the grooming template." }
   marker:
     gain: The result is easy for AppMap to find, and it does not change the text people see.
-    cost: People cannot see or edit the parts on GitHub without the raw text.
-    when: Pick it when the issue text must stay as the author wrote it.
+    risk: People cannot see or edit the parts on GitHub without the raw text.
     example: The body ends with a hidden appmap:groomed block.
     reverse: { cost: easy, why: "Read the sections instead." }
   labels:
     gain: The tracker can filter tickets by part.
-    cost: Many labels in each repo, and labels have no order or goal.
-    when: Pick it when the team filters tickets by label.
+    risk: Many labels in each repo, and labels have no order or goal.
     example: Issue 151 gets the label part:feature:ticket-prompt.
     reverse: { cost: some-work, why: "Remove the labels from each issue." }

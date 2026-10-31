@@ -25,13 +25,11 @@ proposed:
 options:
   critical:
     gain: A change to who decides always goes to the stakeholder.
-    cost: A small fix in control.yaml, such as a typo, also asks the stakeholder.
-    when: Pick it when control changes must have the stakeholder's approval.
+    risk: A small fix in control.yaml, such as a typo, also asks the stakeholder.
     example: 'The Funes setup adds control.yaml, and its proof says "Critical: yes".'
     reverse: { cost: easy, why: "Remove the control.yaml check from the proof." }
   by-parts:
     gain: The proof stays as before.
-    cost: The developer can approve a change to who decides alone.
-    when: Pick it when the developer owns control.
+    risk: The developer can approve a change to who decides alone.
     example: 'The Funes setup proof says "Critical: no".'
     reverse: { cost: easy, why: "Add the check." }

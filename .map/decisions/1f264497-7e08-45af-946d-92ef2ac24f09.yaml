@@ -26,13 +26,11 @@ proposed:
 options:
   remove:
     gain: One less command.
-    cost: No list of decisions in the terminal.
-    when: Pick it when the page and the files are enough.
+    risk: No list of decisions in the terminal.
     example: A developer opens the Decisions page.
     reverse: { cost: easy, why: "The command comes back from git history." }
   keep:
     gain: A list in the terminal.
-    cost: A command to keep.
-    when: Pick it when people work in the terminal.
+    risk: A command to keep.
     example: A developer runs map decisions D-42.
     reverse: { cost: easy, why: "Remove it later." }

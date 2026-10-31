@@ -222,16 +222,18 @@ describe('buildDecisionsView', () => {
 
 
 describe('decision cards', () => {
-  test('each option carries its card and refusal', () => {
-    const card = { gain: 'G', cost: 'C', when: 'W', example: 'E', reverse: { cost: 'easy' as const, why: 'Y' } };
+  test('each option carries its card and refusal, and the decision its verify line (D-65)', () => {
+    const card = { gain: 'G', risk: 'R', example: 'E', reverse: { cost: 'easy' as const, why: 'Y' } };
     const d = dq(9, 'global', {
       question: { type: 'choice', instructions: 'Which?', criteria: { a: 'Option A', b: 'Option B' } },
       proposed: { value: 'a', by: 'agos', at: '2026-10-05', why: 'Simpler.' },
+      verify: 'The list is shorter.',
       options: { a: card, b: card },
       refused: [{ value: 'b', why: 'Too slow.', by: 'agos', at: '2026-10-06' }],
     });
     const view = buildDecisionsView(makeMap({ decisions: [{ file: 'decisions/x.yaml', data: d }] })).all[0];
     assert.deepEqual(view.options[0], { value: 'a', label: 'Option A', card });
     assert.deepEqual(view.options[1].refused, { why: 'Too slow.', by: 'Agos', at: '2026-10-06' });
+    assert.equal(view.verify, 'The list is shorter.');
   });
 });

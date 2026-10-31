@@ -26,13 +26,11 @@ proposed:
 options:
   proof-line:
     gain: The developer sees the unasked change in review, before the merge.
-    cost: One more line for the agent to fill in each proof bundle.
-    when: Pick it when review is where the risk is caught.
+    risk: One more line for the agent to fill in each proof bundle.
     example: A proof says "Not in the ticket - Core library".
     reverse: { cost: easy, why: "Remove the line from the template." }
   web-only:
     gain: The proof bundle stays as it is.
-    cost: The flag shows only after the merge.
-    when: Pick it when the proof bundle is already long.
+    risk: The flag shows only after the merge.
     example: What changed shows "not in the ticket - Core library" the day after the merge.
     reverse: { cost: easy, why: "Add the line." }

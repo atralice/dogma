@@ -27,19 +27,16 @@ proposed:
 options:
   first-flow:
     gain: Old maps and maps with no flows still pass. No new setting.
-    cost: A map with no flows shows no flow view, and nothing warns about it.
-    when: Pick it when flows come after the first map.
+    risk: A map with no flows shows no flow view, and nothing warns about it.
     example: The example maps have no features and no change. AppMap's own map has flows, so each feature must be in a flow or internal.
     reverse: { cost: easy, why: "Remove the condition in the validator." }
   always:
     gain: Each map must have a flow view from the start.
-    cost: Each map that has no flows fails until a person adds flows or internal marks.
-    when: Pick it when each repo must have flows before it uses AppMap.
+    risk: Each map that has no flows fails until a person adds flows or internal marks.
     example: A repo onboarded before flows fails map validate and the merge gate until it gets flows.
     reverse: { cost: easy, why: "Add the condition back." }
   setting:
     gain: Each repo chooses when the check starts.
-    cost: A new setting in appmap.yaml that a person must know about and turn on.
-    when: Pick it when some repos never want flows.
+    risk: A new setting in appmap.yaml that a person must know about and turn on.
     example: appmap.yaml gets a field such as flows_required true.
     reverse: { cost: some-work, why: "Maps that use the setting must remove it." }

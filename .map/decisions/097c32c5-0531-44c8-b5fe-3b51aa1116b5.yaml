@@ -32,21 +32,18 @@ proposed:
 options:
   map-proof:
     gain: Real numbers in each pull request with no work from the agent, and they can be read back from the pull requests later.
-    cost: >-
+    risk: >-
       The CLI reads files outside the repo, in the Claude Code folder. The numbers follow the transcript format of
       Claude Code, which can change. A session counts only the part that it did on the branch.
-    when: Pick it when the cost of each change is a question that people ask.
     example: Antonio opens a pull request and sees "1 | 2026-10-23T17:55Z | 2026-10-23T18:40Z | 182000 | 31m | 2".
     reverse: { cost: easy, why: "Remove the reader; the template comes back." }
   agent:
     gain: No code to keep.
-    cost: The table shows unknown in each cell, as in the pull requests now.
-    when: Pick it when the numbers do not matter.
+    risk: The table shows unknown in each cell, as in the pull requests now.
     example: The pull request shows "1 | unknown | unknown | unknown | unknown | 0".
     reverse: { cost: easy, why: "Add the reader later." }
   remove:
     gain: A shorter proof.
-    cost: No record of the cost of each change.
-    when: Pick it when nobody reads the table.
+    risk: No record of the cost of each change.
     example: The pull request has the plain summary and the proof, and no usage table.
     reverse: { cost: easy, why: "Add the table again." }

@@ -30,19 +30,16 @@ proposed:
 options:
   remove:
     gain: No catalog to keep, no grants, no doctor. AppMap is rails and a window.
-    cost: Agents get no list of granted tools from AppMap, and the proof has no default test command.
-    when: Pick it when agents find tools and tests in the repo.
+    risk: Agents get no list of granted tools from AppMap, and the proof has no default test command.
     example: An agent reads package.json, runs the tests, and writes them in the proof.
     reverse: { cost: some-work, why: "The catalog, doctor and panel come back from git history; each repo writes its file again." }
   remove-proof-in-appmap:
     gain: The proof keeps a known test command.
-    cost: A new setting in appmap.yaml.
-    when: Pick it when agents run the wrong tests.
+    risk: A new setting in appmap.yaml.
     example: appmap.yaml has proof tests npm test.
     reverse: { cost: easy, why: "Remove the field." }
   keep:
     gain: Agents know which tools they may use.
-    cost: A catalog, grants and a command to keep.
-    when: Pick it when agents use tools they must not use.
+    risk: A catalog, grants and a command to keep.
     example: The Control page grants the staging database to agents.
     reverse: { cost: easy, why: "Remove it later." }

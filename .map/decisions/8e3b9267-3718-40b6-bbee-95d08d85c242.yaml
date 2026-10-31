@@ -31,19 +31,16 @@ proposed:
 options:
   private-too:
     gain: The stakeholder of a private app can oversee it with no GitHub account, as spec section 7 asks.
-    cost: Persons who cannot read the repository on GitHub see its decisions, part names and plain summaries. GitHub is no longer the only list of who can see them.
-    when: Pick it when the stakeholder must use AppMap on private client apps.
+    risk: Persons who cannot read the repository on GitHub see its decisions, part names and plain summaries. GitHub is no longer the only list of who can see them.
     example: Agos opens her invitation link for a private client app and sees the Overseer view.
     reverse: { cost: easy, why: "One check in the sign-in code decides it. Removing it closes private repositories again." }
   public-only:
     gain: D-29 stays true. GitHub stays the only list of who can see a private repository.
-    cost: The stakeholder of a private app cannot use AppMap without a GitHub account.
-    when: Pick it when every private app has stakeholders with GitHub accounts.
+    risk: The stakeholder of a private app cannot use AppMap without a GitHub account.
     example: Agos opens her link for a private client app and sees "You are signed in. This app is private."
     reverse: { cost: easy, why: "This is the code now. Allowing private repositories is one check." }
   github-only:
     gain: One way to sign in. No login identities in the database except GitHub logins.
-    cost: Ticket 93 is not done. A stakeholder must have a GitHub account and read access.
-    when: Pick it when the stakeholders of all apps are on GitHub.
+    risk: Ticket 93 is not done. A stakeholder must have a GitHub account and read access.
     example: Agos makes a GitHub account, and the developer adds her to the repository.
     reverse: { cost: some-work, why: "The invitation code, tables and pages come out, and come back from git history." }

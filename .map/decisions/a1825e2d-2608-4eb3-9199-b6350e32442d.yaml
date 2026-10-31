@@ -19,24 +19,21 @@ proposed:
 options:
   id-title-answer:
     gain: The person reads what was decided where the decision is named. No page to open, no memory needed.
-    cost: Longer lines in prompts and pull requests. One helper in core, and each place that prints an id changes.
-    when: Pick it when people read prompts, pull requests and pages, and agents write them.
+    risk: Longer lines in prompts and pull requests. One helper in core, and each place that prints an id changes.
     example: "A pull request says \"Follows D-14 Agents only propose: yes\" instead of \"Follows D-14\"."
     reverse:
       cost: easy
       why: The helper prints less.
   id-and-title:
     gain: Shorter lines. The title says what the question was about.
-    cost: The person still does not see what was decided.
-    when: Pick it when the answer is long and the title is enough.
+    risk: The person still does not see what was decided.
     example: "A pull request says \"Follows D-14 Agents only propose\"."
     reverse:
       cost: easy
       why: The helper prints more.
   id-only:
     gain: Shortest. The link opens the page (D-145-2 Links to decisions).
-    cost: The person must open each link to know what it says.
-    when: Pick it when every reader has the page open.
+    risk: The person must open each link to know what it says.
     example: "A pull request says \"Follows D-14\"."
     reverse:
       cost: easy

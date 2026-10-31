@@ -32,7 +32,7 @@ const FIELDS: Record<string, readonly string[]> = {
   sources: ['id', 'kind', 'title', 'what', 'owner'],
   zones: ['id', 'title', 'surface', 'what'],
   flows: ['id', 'title', 'what', 'reach', 'steps', 'tests', 'owners', 'deprecated'],
-  decisions: ['uid', 'id', 'title', 'question', 'scope', 'assignee', 'answer', 'proposed', 'supersedes', 'follow_up', 'raised_in', 'options', 'refused'],
+  decisions: ['uid', 'id', 'title', 'question', 'scope', 'assignee', 'answer', 'proposed', 'verify', 'supersedes', 'follow_up', 'raised_in', 'options', 'refused'],
 };
 const V3_HINTS: Record<string, string> = {
   status: 'v4 stores no work status: remove it, or set `deprecated: true`',
@@ -479,21 +479,25 @@ export function validate(map: AppMap, options: ValidateOptions = {}): Validation
       if (!isText(d.follow_up) || !/^https?:\/\/\S+$/.test(d.follow_up)) err(file, 'follow_up', 'must be the URL of the ticket for the code change');
       else if (!d.answer) warn(file, 'follow_up', 'an open question has no code change to follow up yet');
     }
-    // Decision card (spec 6c): each option with gain, cost, when to pick it, an example and the cost to reverse.
+    // Decision card (spec 6c): each option with gain, risk, an example and the cost to reverse (D-65).
     if (d.options !== undefined) {
-      if (!d.options || typeof d.options !== 'object' || Array.isArray(d.options)) err(file, 'options', 'expected option value → { gain, cost, when, example, reverse }');
+      if (!d.options || typeof d.options !== 'object' || Array.isArray(d.options)) err(file, 'options', 'expected option value → { gain, risk, example, reverse }');
       else {
         const values = answerOptions(d).map(o => String(o.value));
         for (const [value, card] of Object.entries(d.options)) {
           const field = `options.${value}`;
           if (values.length && !values.includes(value)) err(file, field, `"${value}" is not an option of this question (expected one of: ${values.join(', ')})`);
-          if (!card || typeof card !== 'object') { err(file, field, 'expected { gain, cost, when, example, reverse }'); continue; }
-          for (const key of ['gain', 'cost', 'when', 'example'] as const) {
+          if (!card || typeof card !== 'object') { err(file, field, 'expected { gain, risk, example, reverse }'); continue; }
+          for (const key of ['gain', 'risk', 'example'] as const) {
             if (!isText(card[key])) err(file, `${field}.${key}`, 'missing required field');
             else checkSte(file, `${field}.${key}`, card[key]);
           }
           // A comma in a YAML flow mapping ({ why: a, b }) splits the text into a new key: report it.
-          for (const key of Object.keys(card)) if (!['gain', 'cost', 'when', 'example', 'reverse'].includes(key)) warn(file, `${field}.${key}`, 'unknown field (quote text that has a comma)');
+          for (const key of Object.keys(card)) {
+            if (key === 'cost') warn(file, `${field}.cost`, 'cost is now risk: what can go wrong with this option (D-65)');
+            else if (key === 'when') warn(file, `${field}.when`, 'when left the card (D-65): remove it');
+            else if (!['gain', 'risk', 'example', 'reverse'].includes(key)) warn(file, `${field}.${key}`, 'unknown field (quote text that has a comma)');
+          }
           for (const key of Object.keys(card.reverse ?? {})) if (key !== 'cost' && key !== 'why') warn(file, `${field}.reverse.${key}`, 'unknown field (quote text that has a comma)');
           if (!REVERSE_COSTS.includes(card.reverse?.cost)) err(file, `${field}.reverse.cost`, `expected one of: ${REVERSE_COSTS.join(', ')}`);
           if (!isText(card.reverse?.why)) err(file, `${field}.reverse.why`, 'missing: one line on why');
@@ -501,7 +505,14 @@ export function validate(map: AppMap, options: ValidateOptions = {}): Validation
         for (const v of values) if (!(v in d.options)) warn(file, 'options', `no card for option "${v}": give every option, also the ones not proposed`);
       }
     } else if (d.proposed && isAgent(d.proposed.by) && !d.answer) {
-      warn(file, 'options', 'an agent proposal has no decision card: add options with gain, cost, when, example and reverse for each option');
+      warn(file, 'options', 'an agent proposal has no decision card: add options with gain, risk, example and reverse for each option');
+    }
+    // verify: one line that says how we will know that the answer worked (D-65). An old decision with an answer can leave it out.
+    if (d.verify !== undefined) {
+      if (!isText(d.verify)) err(file, 'verify', 'must be one line of text: how we will know that the answer worked');
+      else checkSte(file, 'verify', d.verify);
+    } else if (d.proposed && isAgent(d.proposed.by) && !d.answer) {
+      warn(file, 'verify', 'an agent proposal has no verify line: add one line that says how we will know that the answer worked');
     }
     if (d.refused !== undefined) {
       if (!Array.isArray(d.refused)) err(file, 'refused', 'expected a list of { value, why, by, at }');
