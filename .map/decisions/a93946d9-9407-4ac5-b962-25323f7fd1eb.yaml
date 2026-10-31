@@ -27,13 +27,11 @@ proposed:
 options:
   remove:
     gain: No file and no step list to keep.
-    cost: A team cannot tell agents which model to use for each step.
-    when: Pick it when agents pick their own models.
+    risk: A team cannot tell agents which model to use for each step.
     example: The ticket prompt has rules and the proof, and no step list.
     reverse: { cost: some-work, why: "The file and its checks come back from git history." }
   workflow-file:
     gain: A team names a model for each step.
-    cost: A setting to keep.
-    when: Pick it when a team runs a fixed workflow.
+    risk: A setting to keep.
     example: plan uses one model and build another.
     reverse: { cost: easy, why: "Remove it later." }

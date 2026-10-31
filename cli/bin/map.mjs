@@ -5275,7 +5275,7 @@ function controlFor(map2, subject) {
   }
   return strictest(marksFor(map2, subjects));
 }
-var PROPOSAL_STEPS = "Record the call as a proposal: add .map/decisions/<uid>.yaml, where <uid> is a new UUID. Give it uid, id (on a ticket: D-<ticket>-<n>, for example D-43-1 for issue 43, with raised_in: <ticket URL>; with no ticket: the next free D-number), title, question (type, instructions, and criteria with every option, also the ones that you did not choose), and scope (the part or module). Add proposed: { value, by: <your agent id from people>, at: <YYYY-MM-DD>, why }: your recommendation and its reason. Add a decision card in options: for each option, <option>: { gain, cost, when (when to pick it), example (in this app, in plain words), reverse: { cost: easy | some-work | hard, why } }. The card explains the options; it is never the reason for a behavior. Do not propose an option that is in refused. Do not add an answer: only the person who decides gives it. Then run `map validate`.";
+var PROPOSAL_STEPS = "Record the call as a proposal: add .map/decisions/<uid>.yaml, where <uid> is a new UUID. Give it uid, id (on a ticket: D-<ticket>-<n>, for example D-43-1 for issue 43, with raised_in: <ticket URL>; with no ticket: the next free D-number), title, question (type, instructions, and criteria with every option, also the ones that you did not choose), and scope (the part or module). Add proposed: { value, by: <your agent id from people>, at: <YYYY-MM-DD>, why }: your recommendation and its reason. Add a decision card in options: for each option, <option>: { gain, risk (what can go wrong), example (in this app, in plain words), reverse: { cost: easy | some-work | hard, why } }. Add verify: one line that says how we will know that the answer worked. The card explains the options; it is never the reason for a behavior. Do not propose an option that is in refused. Do not add an answer: only the person who decides gives it. Then run `map validate`.";
 var ASK_STEPS = `Do not stop. Make your best call, continue, and record each call that you make in this area. ${PROPOSAL_STEPS} A call that an answered decision already makes needs no proposal.`;
 function checkFiles(map2, files) {
   const modules = map2.modules.map((z) => z.data);
@@ -5404,7 +5404,7 @@ var FIELDS = {
   sources: ["id", "kind", "title", "what", "owner"],
   zones: ["id", "title", "surface", "what"],
   flows: ["id", "title", "what", "reach", "steps", "tests", "owners", "deprecated"],
-  decisions: ["uid", "id", "title", "question", "scope", "assignee", "answer", "proposed", "supersedes", "follow_up", "raised_in", "options", "refused"]
+  decisions: ["uid", "id", "title", "question", "scope", "assignee", "answer", "proposed", "verify", "supersedes", "follow_up", "raised_in", "options", "refused"]
 };
 var V3_HINTS = {
   status: "v4 stores no work status: remove it, or set `deprecated: true`",
@@ -5988,9 +5988,10 @@ function validate(map2, options = {}) {
       else if (!d.answer)
         warn(file, "follow_up", "an open question has no code change to follow up yet");
     }
+    const openAgentProposal = !!d.proposed && isAgent(d.proposed.by) && !d.answer;
     if (d.options !== void 0) {
       if (!d.options || typeof d.options !== "object" || Array.isArray(d.options))
-        err(file, "options", "expected option value \u2192 { gain, cost, when, example, reverse }");
+        err(file, "options", "expected option value \u2192 { gain, risk, example, reverse }");
       else {
         const values = answerOptions(d).map((o) => String(o.value));
         for (const [value, card] of Object.entries(d.options)) {
@@ -5998,18 +5999,18 @@ function validate(map2, options = {}) {
           if (values.length && !values.includes(value))
             err(file, field, `"${value}" is not an option of this question (expected one of: ${values.join(", ")})`);
           if (!card || typeof card !== "object") {
-            err(file, field, "expected { gain, cost, when, example, reverse }");
+            err(file, field, "expected { gain, risk, example, reverse }");
             continue;
           }
-          for (const key of ["gain", "cost", "when", "example"]) {
+          for (const key of ["gain", "risk", "example"]) {
             if (!isText(card[key]))
               err(file, `${field}.${key}`, "missing required field");
             else
               checkSte(file, `${field}.${key}`, card[key]);
           }
           for (const key of Object.keys(card))
-            if (!["gain", "cost", "when", "example", "reverse"].includes(key))
-              warn(file, `${field}.${key}`, "unknown field (quote text that has a comma)");
+            if (!["gain", "risk", "example", "reverse"].includes(key))
+              warn(file, `${field}.${key}`, key === "cost" || key === "when" ? "old card field (D-65): cost is now risk, when is gone" : "unknown field (quote text that has a comma)");
           for (const key of Object.keys(card.reverse ?? {}))
             if (key !== "cost" && key !== "why")
               warn(file, `${field}.reverse.${key}`, "unknown field (quote text that has a comma)");
@@ -6022,8 +6023,16 @@ function validate(map2, options = {}) {
           if (!(v in d.options))
             warn(file, "options", `no card for option "${v}": give every option, also the ones not proposed`);
       }
-    } else if (d.proposed && isAgent(d.proposed.by) && !d.answer) {
-      warn(file, "options", "an agent proposal has no decision card: add options with gain, cost, when, example and reverse for each option");
+    } else if (openAgentProposal) {
+      warn(file, "options", "an agent proposal has no decision card: add options with gain, risk, example and reverse for each option");
+    }
+    if (d.verify !== void 0) {
+      if (!isText(d.verify) || d.verify.trim().includes("\n"))
+        err(file, "verify", "must be one line of text: how we will know that the answer worked");
+      else
+        checkSte(file, "verify", d.verify);
+    } else if (openAgentProposal) {
+      warn(file, "verify", "an agent proposal has no verify line: add one line that says how we will know that the answer worked");
     }
     if (d.refused !== void 0) {
       if (!Array.isArray(d.refused))
@@ -6669,7 +6678,7 @@ people: []
 
 // src/version.ts
 var VERSION = "0.2.0";
-var BUILD_ID = true ? "1b198083" : "dev";
+var BUILD_ID = true ? "18a38e23" : "dev";
 
 // src/update.ts
 import { execFileSync as execFileSync3, spawnSync } from "child_process";

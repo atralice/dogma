@@ -26,13 +26,11 @@ proposed:
 options:
   one-list:
     gain: One place to look.
-    cost: None.
-    when: Pick it when the lists hold the same items.
+    risk: None.
     example: Antonio sees review 171, waiting 2 h, in Needs you.
     reverse: { cost: some-work, why: "The strip comes back from git history." }
   two-lists:
     gain: A short strip at the top.
-    cost: The same items twice.
-    when: Pick it when the strip shows other items.
+    risk: The same items twice.
     example: The strip and Needs you both list review 171.
     reverse: { cost: easy, why: "Merge them later." }

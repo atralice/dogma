@@ -24,13 +24,11 @@ proposed:
 options:
   remove:
     gain: The feature page shows the feature and its decisions only.
-    cost: No list of the pull requests in progress on one feature.
-    when: Pick it when What changed is enough.
+    risk: No list of the pull requests in progress on one feature.
     example: Antonio reads what merged on Sign In in What changed.
     reverse: { cost: some-work, why: "The panel comes back from git history." }
   keep:
     gain: Work in progress on a feature in one place.
-    cost: A second list of changes.
-    when: Pick it when people follow one feature closely.
+    risk: A second list of changes.
     example: The Sign In page shows two open pull requests.
     reverse: { cost: easy, why: "Remove it later." }

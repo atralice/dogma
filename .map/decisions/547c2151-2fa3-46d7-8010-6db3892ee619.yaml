@@ -27,13 +27,11 @@ proposed:
 options:
   remove:
     gain: No second list of env names to keep in step.
-    cost: A new developer gets no Check and Set up prompts from AppMap.
-    when: Pick it when the app's README is enough.
+    risk: A new developer gets no Check and Set up prompts from AppMap.
     example: A developer reads web/.env.example to set up the app.
     reverse: { cost: some-work, why: "The file, panel and import come back from git history; the dropped names are imported again." }
   keep:
     gain: Setup prompts for each name.
-    cost: A second list next to .env.example.
-    when: Pick it when setup is hard.
+    risk: A second list next to .env.example.
     example: Antonio selects Check all on Control.
     reverse: { cost: easy, why: "Remove it later." }

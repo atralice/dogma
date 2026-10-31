@@ -27,13 +27,11 @@ proposed:
 options:
   remove:
     gain: A shorter proof.
-    cost: The agent does not list modules past the ticket.
-    when: Pick it when the summary says it.
+    risk: The agent does not list modules past the ticket.
     example: The proof has no Not in the ticket line.
     reverse: { cost: easy, why: "Add the line again." }
   keep:
     gain: A list of modules past the ticket.
-    cost: It has no source.
-    when: Pick it when tickets name parts.
+    risk: It has no source.
     example: The proof lists web-db.
     reverse: { cost: easy, why: "Remove it later." }

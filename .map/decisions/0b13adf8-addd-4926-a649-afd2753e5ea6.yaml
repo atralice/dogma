@@ -17,24 +17,21 @@ proposed:
 options:
   core-whole-split-rest:
     gain: The stakeholder's mark does not change. The web app shows real modules behind each action.
-    cost: core stays coarse on the technical layer.
-    when: Pick it when a control change must wait.
+    risk: core stays coarse on the technical layer.
     example: The Log in action runs through web-auth and github-app. The Map Validate action runs through core.
     reverse:
       cost: easy
       why: core can split later, with a new mark.
   split-all:
     gain: The technical layer is right from the start.
-    cost: A control change in the same pull request, which needs the stakeholder.
-    when: Pick it when the stakeholder answers in the same pull request.
+    risk: A control change in the same pull request, which needs the stakeholder.
     example: core splits into loader, validator, control, decisions and packs, each with its mark.
     reverse:
       cost: easy
       why: Modules can merge again.
   ten-zones:
     gain: Nothing moves.
-    cost: An open action dot shows one big module, which the brief calls too large.
-    when: Pick it for a first demo only.
+    risk: An open action dot shows one big module, which the brief calls too large.
     example: Every action in Mission Control runs through the one module web.
     reverse:
       cost: easy

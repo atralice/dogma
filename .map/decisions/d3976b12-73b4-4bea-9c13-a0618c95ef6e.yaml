@@ -31,13 +31,11 @@ proposed:
 options:
   rule-no-list:
     gain: The home is only the map. Nothing to keep under it.
-    cost: A person cannot open the page of database, local-preview or theme-toggle from the window.
-    when: Pick it when internal features matter only to agents.
+    risk: A person cannot open the page of database, local-preview or theme-toggle from the window.
     example: Antonio opens the home and sees the map. The database feature is in .map/features/ for agents.
     reverse: { cost: easy, why: "The list comes back from git history." }
   list-under-map:
     gain: Every feature has a link in the window.
-    cost: A second list under the map, and the page scrolls past the map to reach it.
-    when: Pick it when people must open internal features in the window.
+    risk: A second list under the map, and the page scrolls past the map to reach it.
     example: Under the map, "Behind the scenes" links to Database, Local preview and Theme toggle.
     reverse: { cost: easy, why: "Remove the list." }

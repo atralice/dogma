@@ -31,19 +31,16 @@ proposed:
 options:
   remove:
     gain: No collector, endpoint or page to keep. The window shows only what a person judges or decides.
-    cost: No chart of cost and speed across changes.
-    when: Pick it when cost and speed are not a question that people ask now.
+    risk: No chart of cost and speed across changes.
     example: Antonio opens the window and sees the Map, Decisions, Tickets and Control. The cost of one change is in its pull request.
     reverse: { cost: some-work, why: "The page and the collector come back from git history; the data from the gap is lost." }
   github-only:
     gain: Some numbers stay with no plugin.
-    cost: The page reads GitHub.
-    when: Pick it when GitHub numbers are enough.
+    risk: The page reads GitHub.
     example: Measure shows pull requests merged per week from the GitHub sync.
     reverse: { cost: easy, why: "Remove the page later." }
   hooks-in-settings:
     gain: Usage by step and model stays.
-    cost: Hooks and an endpoint to keep, and a token in each repo.
-    when: Pick it when cost by step and model matters.
+    risk: Hooks and an endpoint to keep, and a token in each repo.
     example: The repo settings send session counts to AppMap.
     reverse: { cost: easy, why: "Remove the hooks later." }

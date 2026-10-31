@@ -29,8 +29,7 @@ proposed:
 options:
   decisions-in-check:
     gain: Agents see the decisions that apply to the code they change, at the moment they change it. They do not pay for a pack read on every task.
-    cost: An agent sees a decision only when it edits a file in its scope. It does not see a decision before it plans the work.
-    when: Pick it when agents must not undo decisions, and the extra cost of a pack read is not worth it.
+    risk: An agent sees a decision only when it edits a file in its scope. It does not see a decision before it plans the work.
     example: >-
       An agent edits packages/core/src/flows.ts. The hook says GO or ASK, as today, and lists "D-42 Flow steps on the
       app map: A step names a node".
@@ -39,24 +38,21 @@ options:
       why: Put the pack step back in the agents block and the work skill.
   pack-optional:
     gain: Agents that want context can still read it. The cost goes away for agents that do not.
-    cost: In the benchmark, agents did not use a tool that was not part of their habits. They would likely skip the pack, and the decisions in it.
-    when: Pick it when agents get decisions some other way.
+    risk: In the benchmark, agents did not use a tool that was not part of their habits. They would likely skip the pack, and the decisions in it.
     example: The agents block says "Run map pack when you need context about a part". The agent does not run it.
     reverse:
       cost: easy
       why: Change one line in the agents block.
   pack-first:
     gain: Nothing changes. Agents see the part's decisions before they plan.
-    cost: Each task pays for the pack read. In the benchmark this did not make agents faster or better.
-    when: Pick it when a benchmark shows that the pack helps on some kind of work.
+    risk: Each task pays for the pack read. In the benchmark this did not make agents faster or better.
     example: An agent runs map pack, then map pack workout-day, then starts to read the code.
     reverse:
       cost: easy
       why: Nothing to undo.
   no-index:
     gain: Less to maintain.
-    cost: Control and the map for people lose the modules and entries that they use. This goes against D-46 "What AppMap is".
-    when: Pick it only if AppMap drops control and the window.
+    risk: Control and the map for people lose the modules and entries that they use. This goes against D-46 "What AppMap is".
     example: map check cannot say ASK for a file in a critical module, because no module points to the file.
     reverse:
       cost: hard

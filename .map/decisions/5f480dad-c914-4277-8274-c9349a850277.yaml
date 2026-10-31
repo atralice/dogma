@@ -27,13 +27,11 @@ proposed:
 options:
   remove:
     gain: Nothing left of the step system.
-    cost: None.
-    when: Pick it with D-183-9.
+    risk: None.
     example: The repo has no workflow.yaml.
     reverse: { cost: easy, why: "Add the file again." }
   keep-file:
     gain: Steps stay.
-    cost: A setting.
-    when: Pick it with D-107-1.
+    risk: A setting.
     example: workflow.yaml lists plan and build.
     reverse: { cost: easy, why: "Remove it later." }

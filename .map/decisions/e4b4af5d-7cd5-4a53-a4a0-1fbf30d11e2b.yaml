@@ -26,19 +26,16 @@ answer:
 options:
   step-command:
     gain: Usage per step and per model, in one session or many.
-    cost: The agent must run one more command at each step.
-    when: Pick it when steps share a session.
+    risk: The agent must run one more command at each step.
     example: The agent runs map step build, and the tokens after it count for build.
     reverse: { cost: easy, why: "Remove the command and the split." }
   model-only:
     gain: Nothing new for the agent to do.
-    cost: No usage per step.
-    when: Pick it when one model runs all the steps.
+    risk: No usage per step.
     example: Measure shows the tokens of each model only.
     reverse: { cost: easy, why: "Add the command." }
   session-per-step:
     gain: No command, because each session is one step.
-    cost: Each step needs a hand-off to a new session.
-    when: Pick it when the harness cannot change the model in a session.
+    risk: Each step needs a hand-off to a new session.
     example: Plan runs in one session and build in the next.
     reverse: { cost: some-work, why: "Join the steps in one session again." }

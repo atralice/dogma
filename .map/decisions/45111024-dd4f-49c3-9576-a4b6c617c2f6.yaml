@@ -29,19 +29,16 @@ proposed:
 options:
   issue-with-her-answer:
     gain: One step for her. The issue on GitHub keeps her call with her name and the time.
-    cost: An agent writes answer.by with her id. She sees no question about it. Only the issue shows that she made the call.
-    when: Pick it when the issue that the AppMap App opens is enough proof of her call.
+    risk: An agent writes answer.by with her id. She sees no question about it. Only the issue shows that she made the call.
     example: Agos selects Hand off on Core library and Send. Antonio sends the prompt to his agent. The pull request has D-140-1 with her answer yes.
     reverse: { cost: easy, why: "Change one prompt line from an answer to a proposal." }
   issue-with-proposal:
     gain: No agent writes in her name. She answers a question in AppMap, as for each other decision.
-    cost: Two steps for her. She sends the change, and later answers the proposal on the pull request.
-    when: Pick it when only answers that she gives on a pull request count.
+    risk: Two steps for her. She sends the change, and later answers the proposal on the pull request.
     example: Agos sends Hand off Core library. Later, Needs you asks her "Do these control changes apply?" and she answers yes.
     reverse: { cost: easy, why: "Change one prompt line from a proposal to an answer." }
   appmap-opens-pr:
     gain: No agent and no developer step before the pull request.
-    cost: The web app writes to the repository. That goes against the rule that only agents write to their branches.
-    when: Pick it when the web app may write to the repository.
+    risk: The web app writes to the repository. That goes against the rule that only agents write to their branches.
     example: Agos selects Send, and a pull request by the AppMap App appears.
     reverse: { cost: some-work, why: "Remove the write code and the Contents (write) permission of the App." }

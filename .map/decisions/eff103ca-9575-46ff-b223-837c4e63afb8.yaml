@@ -30,19 +30,16 @@ proposed:
 options:
   remove:
     gain: One way to work with AppMap, the files and the CLI. Nothing to install or keep in step.
-    cost: No usage events from the plugin, so no Measure numbers from the hooks.
-    when: Pick it when agents work well from the files and the AGENTS.md block.
+    risk: No usage events from the plugin, so no Measure numbers from the hooks.
     example: A developer runs the onboarding prompt, and the repo has .map/, the AGENTS.md block and the hook in its settings.
     reverse: { cost: some-work, why: "The plugin files come back from git history, and installs must be made again." }
   hooks-only:
     gain: Usage events from every repo stay.
-    cost: A plugin to install and keep in step for one feature.
-    when: Pick it when the Measure page stays.
+    risk: A plugin to install and keep in step for one feature.
     example: The plugin sends session counts and times, and the hook comes from the repo settings.
     reverse: { cost: easy, why: "Remove the plugin later." }
   keep:
     gain: Nothing changes for current installs.
-    cost: Two ways to give the same answers, and the MCP server drifts.
-    when: Pick it when agents need tools in place of commands.
+    risk: Two ways to give the same answers, and the MCP server drifts.
     example: An agent calls check_files through MCP.
     reverse: { cost: easy, why: "Remove the plugin later." }

@@ -26,13 +26,11 @@ proposed:
 options:
   one-branch:
     gain: One review, one preview and one merge for the tickets. No rebase or base change after each merge.
-    cost: A ticket cannot merge before the others. To drop a ticket, the agent must remove its changes from the branch.
-    when: Pick it when the tickets are small and related, and ship together.
+    risk: A ticket cannot merge before the others. To drop a ticket, the agent must remove its changes from the branch.
     example: Antonio picks 150 and 151. The agent opens one pull request that closes both.
     reverse: { cost: easy, why: "Change the prompt back to the stacked template." }
   stacked:
     gain: Each ticket gets its own review and merge.
-    cost: After each merge, the next pull request must change its base and merge main. Antonio found this hard to manage.
-    when: Pick it when the tickets must ship one at a time.
+    risk: After each merge, the next pull request must change its base and merge main. Antonio found this hard to manage.
     example: Antonio picks 150 and 151. The agent opens two pull requests, and 151 targets the branch of 150.
     reverse: { cost: easy, why: "Change the prompt to the one-branch template." }

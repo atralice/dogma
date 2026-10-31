@@ -31,19 +31,16 @@ proposed:
 options:
   same-window:
     gain: One window for every person. Nothing to build or keep only for invited persons.
-    cost: An invited person sees the decisions, part names and plain summaries on more pages than before.
-    when: Pick it when the stakeholder must use the same pages as the developer.
+    risk: An invited person sees the decisions, part names and plain summaries on more pages than before.
     example: Agos opens her invitation link for a private client app and sees its Map, then answers a decision on the Decisions page.
     reverse: { cost: some-work, why: "One path check in the invitation code limits the pages again." }
   map-and-decisions:
     gain: An invited person sees less.
-    cost: The stakeholder cannot take back or hand off an area, because those changes are on the Control page.
-    when: Pick it when invited persons only answer decisions.
+    risk: The stakeholder cannot take back or hand off an area, because those changes are on the Control page.
     example: Agos sees the Map and Decisions tabs, and Control is not found for her.
     reverse: { cost: easy, why: "Add or remove a page in the list of pages for invited persons." }
   keep-overseer:
     gain: Invited persons keep the page they know.
-    cost: Two windows. The spec asks for one, and the overseer view repeats Needs you, What changed and Control.
-    when: Pick it when invited persons need a page with a different layout.
+    risk: Two windows. The spec asks for one, and the overseer view repeats Needs you, What changed and Control.
     example: Agos opens her link and sees the Overseer view. Antonio sees the Map.
     reverse: { cost: easy, why: "The overseer view is in git history." }

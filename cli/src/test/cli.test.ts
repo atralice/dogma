@@ -545,13 +545,14 @@ test('decisions - ticket ids D-{ticket}-{n} and raised_in: validate checks the f
   assert.deepEqual(parseDecisionId('D-12'), { ticket: undefined, n: 12 });
 });
 
-test('decisions - a decision card: each option with gain, cost, when, example and cost to reverse; refused options keep the reason', async () => {
+test('decisions - a decision card: each option with gain, risk, example and cost to reverse, and a verify line (D-65); refused options keep the reason', async () => {
   const choice = `{ type: choice, instructions: Should archived clients show in search?, criteria: { hide: Hide them., show: Show them marked archived. } }`;
-  const card = (reverse = 'easy') => `{ gain: A short search., cost: Old history is harder to find., when: Clients rarely come back., example: A coach sees only active clients., reverse: { cost: ${reverse}, why: It is a filter. } }`;
+  const card = (reverse = 'easy') => `{ gain: A short search., risk: Old history is harder to find., example: A coach sees only active clients., reverse: { cost: ${reverse}, why: It is a filter. } }`;
   const proposed = '{ value: hide, by: claude, at: 2026-10-05, why: Most clients do not come back. }';
-  const ok = await validate(variant(dec(40, { question: choice, proposed, options: `{ hide: ${card()}, show: ${card('some-work')} }` })));
+  const verify = 'A search for an archived client finds nothing.';
+  const ok = await validate(variant(dec(40, { question: choice, proposed, verify, options: `{ hide: ${card()}, show: ${card('some-work')} }` })));
   assert.deepEqual(ok.errors, []);
-  assert.ok(!ok.warnings.some(w => w.includes('[options')));
+  assert.ok(!ok.warnings.some(w => w.includes('[options') || w.includes('[verify')));
 
   const bad = await validate(
     variant({
@@ -561,11 +562,24 @@ test('decisions - a decision card: each option with gain, cost, when, example an
     })
   );
   assert.ok(has(bad.errors, '[options.hide.reverse.cost]: expected one of: easy, some-work, hard'));
-  const comma = await validate(variant(dec(40, { question: choice, options: `{ hide: { gain: a, cost: b, when: c, example: d, reverse: { cost: easy, why: x, y } }, show: ${card()} }` })));
+  const comma = await validate(variant(dec(40, { question: choice, options: `{ hide: { gain: a, risk: b, example: d, reverse: { cost: easy, why: x, y } }, show: ${card()} }` })));
   assert.ok(has(comma.warnings, '[options.hide.reverse.y]: unknown field (quote text that has a comma)'));
   assert.ok(has(bad.errors, '[options.maybe]: "maybe" is not an option of this question'));
   assert.ok(has(bad.warnings, '[options]: no card for option "show"'));
   assert.ok(has(bad.warnings, '[options]: an agent proposal has no decision card'));
+  assert.ok(has(bad.warnings, '[verify]: an agent proposal has no verify line'));
+  // The old card fields point to the new ones (D-65).
+  const old = await validate(variant(dec(40, { question: choice, proposed, verify, options: `{ hide: { gain: a, cost: b, when: c, example: d, reverse: { cost: easy, why: x } }, show: ${card()} }` })));
+  assert.ok(has(old.errors, '[options.hide.risk]: missing required field'));
+  assert.ok(has(old.warnings, '[options.hide.cost]: old card field (D-65)'));
+  assert.ok(has((await validate(variant(dec(40, { question: choice, proposed, verify: '[1, 2]' })))).errors, '[verify]: must be one line of text'));
+  assert.ok(has((await validate(variant(dec(40, { question: choice, proposed, verify: '"One line.\\nTwo lines."' })))).errors, '[verify]: must be one line of text'));
+  // An answered decision, or a proposal by a person, can leave verify out (D-65).
+  const noVerify = await validate(variant({
+    ...dec(40, { question: choice, answer: '{ value: hide, by: agos, at: 2026-10-06, why: Fewer results. }', options: `{ hide: ${card()}, show: ${card()} }` }),
+    ...dec(41, { question: choice, proposed: '{ value: hide, by: agos, at: 2026-10-05, why: Fewer results. }' }),
+  }));
+  assert.ok(![...noVerify.errors, ...noVerify.warnings].some(w => w.includes('[verify')), noVerify.warnings.join('\n'));
   assert.ok(has(bad.errors, '[refused[0].value]: the answer cannot be a refused option'));
   assert.ok(has(bad.errors, '[refused[1].why]: missing: the reason the person gave'));
   assert.ok(has(bad.errors, '[refused[1].by]: claude is an agent: only a person refuses an option'));

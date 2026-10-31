@@ -25,13 +25,11 @@ proposed:
 options:
   opt-in:
     gain: The always-ask list shows only items that apply to the app.
-    cost: An app with money must add the item. If nobody adds it, agents do not ask about money.
-    when: Pick it when many repos have no money.
+    risk: An app with money must add the item. If nobody adds it, agents do not ask about money.
     example: Funes shows no money item. A gym app adds "The change touches prices or payments."
     reverse: { cost: easy, why: "Put the item back in the built-in list." }
   built-in:
     gain: No app forgets to ask about money.
-    cost: Each check in an app with no money shows an item that does not apply.
-    when: Pick it when most repos handle money.
+    risk: Each check in an app with no money shows an item that does not apply.
     example: Funes shows the money item in each check.
     reverse: { cost: easy, why: "Remove the item from the built-in list." }

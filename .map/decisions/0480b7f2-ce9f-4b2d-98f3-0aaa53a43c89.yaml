@@ -24,13 +24,11 @@ proposed:
 options:
   remove:
     gain: One view of a flow, on the map.
-    cost: No table of the steps of a flow in the window.
-    when: Pick it when the map line is enough.
+    risk: No table of the steps of a flow in the window.
     example: Antonio picks Onboarding in the view menu and the map shows its steps as a line.
     reverse: { cost: some-work, why: "The page comes back from git history." }
   keep:
     gain: A plain list of the steps.
-    cost: A second view of the same flow.
-    when: Pick it when people read flows as lists.
+    risk: A second view of the same flow.
     example: Antonio opens the Onboarding page and reads six steps.
     reverse: { cost: easy, why: "Remove it later." }

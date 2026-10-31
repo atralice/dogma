@@ -27,13 +27,11 @@ proposed:
 options:
   defaults-only:
     gain: One set of prompts, always up to date.
-    cost: A team cannot change a prompt for its repo.
-    when: Pick it when the defaults fit.
+    risk: A team cannot change a prompt for its repo.
     example: A ticket prompt is the same in every repo.
     reverse: { cost: some-work, why: "The loader and map prompts come back from git history." }
   repo-files:
     gain: A team can change a prompt.
-    cost: Copies drift from the defaults.
-    when: Pick it when teams need their own prompts.
+    risk: Copies drift from the defaults.
     example: A repo edits .map/prompts/ticket.md.
     reverse: { cost: easy, why: "Remove them later." }

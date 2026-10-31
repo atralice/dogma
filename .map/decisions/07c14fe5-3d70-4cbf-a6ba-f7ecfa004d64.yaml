@@ -22,13 +22,11 @@ proposed:
 options:
   per-commit:
     gain: Simple. She approved exactly the code that merges.
-    cost: She approves again after each push, also after the agent writes her answer or fixes a test.
-    when: Pick it when every change in the pull request is hers to see.
+    risk: She approves again after each push, also after the agent writes her answer or fixes a test.
     example: Agos approves. The agent writes D-96-1 into the branch. Agos gets the pull request again.
     reverse: { cost: easy, why: "One rule in the gate." }
   until-her-parts-change:
     gain: She approves once. Technical fixes and decision files do not send the pull request back to her.
-    cost: The gate compares the commits after her approval, which is one more GitHub call. She must see which part changed when the pull request comes back.
-    when: Pick it when the developer approves the technical part, as the spec says.
+    risk: The gate compares the commits after her approval, which is one more GitHub call. She must see which part changed when the pull request comes back.
     example: Agos approves. The agent fixes a test in the CLI. The gate passes. Then the agent changes the Sign In page. The pull request goes back to Agos.
     reverse: { cost: easy, why: "One rule in the gate." }

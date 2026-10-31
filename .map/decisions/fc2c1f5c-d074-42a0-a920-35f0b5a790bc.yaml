@@ -17,24 +17,21 @@ proposed:
 options:
   nodes-dir:
     gain: An arc names its target with a plain id. A review reads a screen with its ways out in one file.
-    cost: A kind field on every file.
-    when: Pick it when agents draft the files and people review them in pull requests.
+    risk: A kind field on every file.
     example: The file sign-up.yaml holds the Sign up screen, its states and the Create account arc.
     reverse:
       cost: some-work
       why: A script can split the directory by kind later.
   dir-per-kind:
     gain: The layout mirrors the directories that exist today.
-    cost: Ids need a prefix or a check across directories. An arc lives apart from its control.
-    when: Pick it when each kind has its own tooling.
+    risk: Ids need a prefix or a check across directories. An arc lives apart from its control.
     example: screens/sign-up.yaml and arcs/sign-up-create-account.yaml.
     reverse:
       cost: some-work
       why: A script can merge the directories.
   one-file:
     gain: The simplest start.
-    cost: Every branch edits the same file, so merges conflict. A review diff is one big file.
-    when: Pick it for a very small app.
+    risk: Every branch edits the same file, so merges conflict. A review diff is one big file.
     example: app.yaml with forty nodes and two hundred arcs.
     reverse:
       cost: some-work

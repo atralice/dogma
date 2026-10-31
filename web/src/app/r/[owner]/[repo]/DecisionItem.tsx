@@ -57,7 +57,7 @@ export function AnswerForm({ d, onAnswer, change, onDone }: { d: DecisionView; o
   );
 }
 
-/** The decision card (spec 6c): the options side by side, each with its tradeoffs. The recommendation is marked. */
+/** The decision card (spec 6c): the options side by side, each with gain, risk, example and the cost to reverse (D-65). The recommendation is marked. */
 export function DecisionCard({ d }: { d: DecisionView }) {
   return (
     <div role="list" aria-label={`Options for ${d.id}`} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))', gap: '12px' }}>
@@ -83,8 +83,7 @@ export function DecisionCard({ d }: { d: DecisionView }) {
             {o.card ? (
               <>
                 {row('Gain', o.card.gain)}
-                {row('Cost', o.card.cost)}
-                {row('Pick it when', o.card.when)}
+                {row('Risk', o.card.risk)}
                 {row('Example', o.card.example)}
                 {o.card.reverse && row('Cost to reverse', `${String(o.card.reverse.cost ?? '').replace('-', ' ')}. ${o.card.reverse.why ?? ''}`.trim())}
               </>
@@ -204,6 +203,7 @@ export function DecisionItem({
           )}
           {d.answer?.said && <Text variant="small" tone="muted">In their words: “{d.answer.said.text}”</Text>}
           {!d.answer && d.proposed?.why && <Text variant="small" tone="muted">{d.proposed.by}'s reason: {d.proposed.why}</Text>}
+          {d.verify && <Text variant="small" tone="muted">Verify: {d.verify}</Text>}
           <Text variant="small" tone="faint">
             {d.answer ? `Answered by ${d.answer.byline}` : `Waiting for ${d.assignee?.name ?? 'the person who decides this area'}`} · {d.scopeTitle}
           </Text>

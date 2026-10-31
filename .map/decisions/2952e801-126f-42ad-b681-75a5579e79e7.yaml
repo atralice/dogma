@@ -28,13 +28,11 @@ proposed:
 options:
   pr-only:
     gain: One place that blocks, with no form to fill.
-    cost: Nobody is warned before the agent works.
-    when: Pick it when the agent records the superseding decision itself (D-53).
+    risk: Nobody is warned before the agent works.
     example: A pull request changes a rule of D-42 and adds a decision that supersedes it; it waits for Antonio's answer.
     reverse: { cost: some-work, why: "A warning on Tickets is new code." }
   restore-steps:
     gain: An early warning.
-    cost: New code on Tickets.
-    when: Pick it when contradictions reach the pull request too late.
+    risk: New code on Tickets.
     example: The ticket prompt lists the decisions that the ticket can contradict.
     reverse: { cost: easy, why: "Remove the warning." }

@@ -25,13 +25,11 @@ proposed:
 options:
   remove:
     gain: The prompts get one step shorter, and the CLI loses a command that nothing reads.
-    cost: None now.
-    when: Pick it when usage collection leaves.
+    risk: None now.
     example: The ticket prompt lists the workflow steps with no "run map step" line.
     reverse: { cost: easy, why: "The command comes back from git history." }
   keep:
     gain: Nothing to remove.
-    cost: Every prompt asks the agent to run a command that has no effect.
-    when: Pick it when usage by step comes back soon.
+    risk: Every prompt asks the agent to run a command that has no effect.
     example: The agent runs map step build, and nothing reads the file.
     reverse: { cost: easy, why: "Remove the command later." }

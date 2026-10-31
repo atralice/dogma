@@ -25,13 +25,11 @@ proposed:
 options:
   only-with-e2e:
     gain: No warnings that nobody can clear. The rule needs no setting.
-    cost: A repo with no e2e tests gets no reminder to add them.
-    when: Pick it when some repos cannot have e2e tests.
+    risk: A repo with no e2e tests gets no reminder to add them.
     example: Funes has no e2e warnings. AppMap, which has e2e tests, still warns for a critical part with none.
     reverse: { cost: easy, why: "Remove the check for e2e tests in the map." }
   always:
     gain: Each repo sees each critical part with no e2e tests.
-    cost: Repos with no e2e tests always have warnings.
-    when: Pick it when every repo must have e2e tests.
+    risk: Repos with no e2e tests always have warnings.
     example: Funes has two e2e warnings in each validate.
     reverse: { cost: easy, why: "Add the check back." }

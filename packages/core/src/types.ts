@@ -299,16 +299,16 @@ export const REVERSE_COSTS: readonly ReverseCost[] = ['easy', 'some-work', 'hard
 /**
  * One option of a decision card (spec 6c): its tradeoffs, so a person can pick without reading code.
  * The tradeoffs explain the option. They are never the reason for a behavior: only the answer is.
+ * The card has gain, risk, example and reverse, and the decision has verify (D-65).
  */
 export interface OptionCard {
   /** What you get. */
   gain: string;
-  /** What you give up. */
-  cost: string;
-  /** The situation where this option is right. */
-  when: string;
+  /** What can go wrong with this option. */
+  risk: string;
   /** What it looks like in this app, in plain words. */
   example: string;
+  /** The cost to undo the option once it is in the code, with one line on why. */
   reverse: { cost: ReverseCost; why: string };
 }
 
@@ -337,6 +337,8 @@ export interface Decision {
   /** Absent while the question is open. */
   answer?: Answer;
   proposed?: Proposal;
+  /** One line: how we will know that the chosen answer worked (D-65). Optional in old decisions that have an answer. */
+  verify?: string;
   /**
    * The `uid` of the decision this one replaces, or a list when one decision ends several, for example a removal that
    * ends every decision about what it removes (D-58). Each decision is replaced at most once.

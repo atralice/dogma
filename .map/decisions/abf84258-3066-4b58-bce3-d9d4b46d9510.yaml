@@ -27,19 +27,16 @@ proposed:
 options:
   map-markdown:
     gain: The map loader reads the files, and map validate checks them. Each template is a plain text file.
-    cost: .map/ gets a file kind that is not YAML.
-    when: Pick it when the templates belong with the map.
+    risk: .map/ gets a file kind that is not YAML.
     example: .map/prompts/ticket.md has the prompt for one ticket.
     reverse: { cost: easy, why: "Move the files and change the directory in the loader." }
   root-markdown:
     gain: The templates are easy to find, outside the map.
-    cost: A second place that AppMap reads, with its own reader in the CLI and the web app.
-    when: Pick it when people other than map users edit the templates.
+    risk: A second place that AppMap reads, with its own reader in the CLI and the web app.
     example: prompts/ticket.md at the root of the repo.
     reverse: { cost: easy, why: "Move the files." }
   map-yaml:
     gain: One file, in the same format as the rest of the map.
-    cost: Long text in YAML is hard to read and easy to break with indentation.
-    when: Pick it when the templates are short.
+    risk: Long text in YAML is hard to read and easy to break with indentation.
     example: "prompts.yaml has ticket: | and the text under it."
     reverse: { cost: some-work, why: "Split the file into one file for each template." }

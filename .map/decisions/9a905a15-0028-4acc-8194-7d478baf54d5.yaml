@@ -27,25 +27,21 @@ proposed:
 options:
   invite-link:
     gain: No new setting, no email service and no password to keep. The developer controls each sign-in.
-    cost: The developer sends a new link when the session ends, after 30 days or after a rebuild. Anyone with an unused link can use it.
-    when: Pick it while there are few stakeholders and the developer talks to them.
+    risk: The developer sends a new link when the session ends, after 30 days or after a rebuild. Anyone with an unused link can use it.
     example: Antonio selects "Invite Agos without GitHub" on the Control page and sends the link to Agos in a chat.
     reverse: { cost: easy, why: "Another sign-in can come next to it. The invitation tables stay useful." }
   email-link:
     gain: The person signs in alone, each time, with no developer.
-    cost: An email service, its secret and its settings. The database keeps email addresses.
-    when: Pick it when stakeholders sign in often and the developer must not send links.
+    risk: An email service, its secret and its settings. The database keeps email addresses.
     example: Agos types her email address and gets a link in her inbox.
     reverse: { cost: some-work, why: "Remove the email provider and its settings." }
   password:
     gain: The person signs in alone, with no email service.
-    cost: Passwords to keep safe, and a reset that needs the developer or an email service.
-    when: Pick it when stakeholders sign in often and there is no email service.
+    risk: Passwords to keep safe, and a reset that needs the developer or an email service.
     example: Agos signs in with her email address and a password that she set from the invitation.
     reverse: { cost: some-work, why: "Remove the password hashes and the reset." }
   google:
     gain: The person signs in with an account that they already have.
-    cost: A Google OAuth app and its settings, and the person must have a Google account.
-    when: Pick it when all stakeholders have Google accounts.
+    risk: A Google OAuth app and its settings, and the person must have a Google account.
     example: Agos selects Sign in with Google.
     reverse: { cost: some-work, why: "Remove the provider and its settings." }

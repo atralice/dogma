@@ -20,20 +20,17 @@ proposed:
 options:
   full-question:
     gain: The person answers in the chat, with no file or page to open.
-    cost: A longer message for each proposal.
-    when: Pick it when people answer proposals in the chat with the agent.
+    risk: A longer message for each proposal.
     example: "The agent writes: D-1 What un-skip clears. Clear the whole day, or keep RPE and enjoyment? Then one line for each option, and its recommendation."
     reverse: { cost: easy, why: "Remove one sentence from the agents block." }
   id-title-recommendation:
     gain: Short messages.
-    cost: The person must open the decision to know what each option does.
-    when: Pick it when the person has the decision page open.
+    risk: The person must open the decision to know what each option does.
     example: "The agent writes: D-1 What un-skip clears. I recommend clear-day."
     reverse: { cost: easy, why: "Change one sentence in the agents block." }
   link-only:
     gain: Shortest.
-    cost: The person must open each link before an answer.
-    when: Pick it when every reader works from the decisions page.
+    risk: The person must open each link before an answer.
     example: "The agent writes: Please answer D-1, with a link."
     reverse: { cost: easy, why: "Nothing to undo." }
 answer:

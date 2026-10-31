@@ -22,13 +22,11 @@ proposed:
 options:
   options-map:
     gain: The question keeps the Jev shape (D-17), and every old decision stays valid.
-    cost: The option text and its card are in two places in the file.
-    when: Pick it when Jev, or another tool, reads the question as it is now.
+    risk: The option text and its card are in two places in the file.
     example: "D-72-1 has criteria with two options, and options with one card for each of them."
     reverse: { cost: some-work, why: "A move into criteria needs a script that rewrites each decision file with a card." }
   rich-criteria:
     gain: Each option and its card are together in one place in the file.
-    cost: The question no longer has the Jev shape, so this goes against D-17 and needs a new answer to it.
-    when: Pick it when the Jev shape is no longer needed.
-    example: "criteria: { all-heads: { label: Every decision, gain: ..., cost: ... } }"
+    risk: The question no longer has the Jev shape, so this goes against D-17 and needs a new answer to it.
+    example: "criteria: { all-heads: { label: Every decision, gain: ..., risk: ... } }"
     reverse: { cost: hard, why: "Every reader of criteria changes, and old files must migrate." }

@@ -25,19 +25,16 @@ proposed:
 options:
   developer-invites-stakeholder:
     gain: The smallest group of persons who can see the app without GitHub. Each invitation has a clear owner.
-    cost: Other persons in people, such as a second owner, cannot sign in without GitHub.
-    when: Pick it while each app has one stakeholder.
+    risk: Other persons in people, such as a second owner, cannot sign in without GitHub.
     example: Antonio invites Agos. Nobody else can be invited.
     reverse: { cost: easy, why: "The check of who can be invited is one line." }
   developer-invites-people:
     gain: Other owners with no GitHub account can see the overseer view.
-    cost: More persons see the app. The overseer view needs a version for persons who are not the stakeholder.
-    when: Pick it when an app has more than one owner with no GitHub account.
+    risk: More persons see the app. The overseer view needs a version for persons who are not the stakeholder.
     example: Antonio invites Agos and her business partner.
     reverse: { cost: easy, why: "Limit the invitation again to the stakeholder." }
   readers-invite-people:
     gain: The developer is not needed to invite.
-    cost: Any reader can let persons see the app, and it is less clear who let a person in.
-    when: Pick it when many developers work on the app.
+    risk: Any reader can let persons see the app, and it is less clear who let a person in.
     example: A contractor with read access invites a client.
     reverse: { cost: easy, why: "Limit the invitation again to the developer." }

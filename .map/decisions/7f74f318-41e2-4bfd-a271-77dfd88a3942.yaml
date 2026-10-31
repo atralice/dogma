@@ -27,13 +27,11 @@ proposed:
 options:
   guess-only:
     gain: No section format, no grooming step.
-    cost: A wrong guess is not corrected by the ticket.
-    when: Pick it when the guess is good enough.
+    risk: A wrong guess is not corrected by the ticket.
     example: A ticket that says Sign In gets the part Sign In.
     reverse: { cost: some-work, why: "The reader comes back from git history." }
   read-section:
     gain: A person can set the parts by hand.
-    cost: A format to keep and a flag that depends on it.
-    when: Pick it when tickets often name no part.
+    risk: A format to keep and a flag that depends on it.
     example: An issue lists feature:sign-in under Map parts.
     reverse: { cost: easy, why: "Remove it later." }

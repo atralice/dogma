@@ -25,13 +25,11 @@ proposed:
 options:
   remove:
     gain: One less command and one less step in each prompt.
-    cost: A person on the command line has no one-page summary of a part.
-    when: Pick it when agents find the code by search.
+    risk: A person on the command line has no one-page summary of a part.
     example: The ticket prompt names Sign In, its control line and its decisions, and the agent searches the code.
     reverse: { cost: some-work, why: "The packer comes back from git history." }
   keep:
     gain: A compact slice of the map for a part.
-    cost: A command and a step that D-53 found add nothing.
-    when: Pick it when agents get lost in a large repo.
+    risk: A command and a step that D-53 found add nothing.
     example: An agent runs map pack sign-in before the work.
     reverse: { cost: easy, why: "Remove it later." }

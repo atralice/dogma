@@ -29,19 +29,16 @@ proposed:
 options:
   every-push-not-required:
     gain: Open proposals show on each pull request at once, with no review step. No required check blocks a merge.
-    cost: A pull request with an open proposal can merge if the developer does not look at the red check.
-    when: Pick it when the developer merges each pull request by hand and reads its checks.
+    risk: A pull request with an open proposal can merge if the developer does not look at the red check.
     example: An agent records D-150-1 and pushes. The Validate Schema check of the pull request is red until Agos answers.
     reverse: { cost: easy, why: "Make the check required again in the branch protection of main." }
   every-push-required:
     gain: A pull request with an open proposal cannot merge.
-    cost: Each push with an open proposal fails a required check, also while the work is in progress.
-    when: Pick it when merges must never skip an answer.
+    risk: Each push with an open proposal fails a required check, also while the work is in progress.
     example: Antonio cannot merge pull request 150 until Agos answers D-150-1.
     reverse: { cost: easy, why: "Remove the check from the branch protection of main." }
   on-review:
     gain: The check runs once, before the merge, so pushes in progress do not fail.
-    cost: The check waits for a review, and blocks a merge until a person reviews again after each push.
-    when: Pick it when each pull request gets a review before the merge.
+    risk: The check waits for a review, and blocks a merge until a person reviews again after each push.
     example: Antonio pushes a fix, and the check waits as Expected until he submits a review.
     reverse: { cost: easy, why: "Change the workflow trigger back to reviews." }

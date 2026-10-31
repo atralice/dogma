@@ -18,24 +18,21 @@ proposed:
 options:
   module-and-zone:
     gain: One word for one thing, in the files, the CLI and the page.
-    cost: About 150 files and the CLI bundle change. AppMap's own map migrates to schema v5.
-    when: Pick it when the app map is a feature of AppMap for good.
+    risk: About 150 files and the CLI bundle change. AppMap's own map migrates to schema v5.
     example: control.yaml marks module:core. The Tickets zone holds the screens about tickets.
     reverse:
       cost: some-work
       why: A rename back is the same work again.
   zone-and-area:
     gain: No migration.
-    cost: The code area does not have the name that the brief gives it.
-    when: Pick it when a migration is too much for now.
+    risk: The code area does not have the name that the brief gives it.
     example: Features keep zones. The map groups screens in areas.
     reverse:
       cost: easy
       why: Only the new word changes.
   module-on-page-only:
     gain: No migration.
-    cost: Two words for one thing.
-    when: Pick it for a demo only.
+    risk: Two words for one thing.
     example: The file says zone and the page says module.
     reverse:
       cost: easy
