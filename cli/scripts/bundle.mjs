@@ -13,9 +13,9 @@ const cliDir = fileURLToPath(new URL('..', import.meta.url));
 // The build id: a hash of the CLI and core sources (not the tests) and of the bundled packages' versions, so a repo can
 // tell that its copy is old.
 const sources = dir =>
-  readdirSync(dir, { withFileTypes: true }).flatMap(e =>
-    e.isDirectory() ? (e.name === 'test' ? [] : sources(join(dir, e.name))) : e.name.endsWith('.ts') ? [join(dir, e.name)] : [],
-  );
+  readdirSync(dir, { recursive: true })
+    .filter(f => f.endsWith('.ts') && !/(^|\/)test\//.test(f))
+    .map(f => join(dir, f));
 const require = createRequire(`${cliDir}../packages/core/package.json`);
 const hash = createHash('sha256');
 for (const f of [...sources(`${cliDir}src`), ...sources(`${cliDir}../packages/core/src`)].sort()) hash.update(relative(cliDir, f)).update(readFileSync(f));

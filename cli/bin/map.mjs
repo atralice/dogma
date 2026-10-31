@@ -6669,11 +6669,11 @@ people: []
 
 // src/version.ts
 var VERSION = "0.2.0";
-var BUILD_ID = true ? "7a438838" : "dev";
+var BUILD_ID = true ? "1b198083" : "dev";
 
 // src/update.ts
 import { execFileSync as execFileSync3, spawnSync } from "child_process";
-import { readFileSync as readFileSync4, writeFileSync as writeFileSync2 } from "fs";
+import { readFileSync as readFileSync4, rmSync, writeFileSync as writeFileSync2 } from "fs";
 import { tmpdir } from "os";
 import { dirname as dirname3, join as join3, resolve as resolve2 } from "path";
 var NPX = ["npx", "-y", "--prefer-online", PACKAGE_SPEC];
@@ -6681,10 +6681,10 @@ var DAY = 24 * 3600 * 1e3;
 var CACHE = join3(tmpdir(), "appmap-latest-build.json");
 var parseBuild = (out) => out.match(/\(build ([0-9a-f]{8})\)/)?.[1] ?? null;
 var askLatest = () => parseBuild(execFileSync3(NPX[0], [...NPX.slice(1), "--version"], { encoding: "utf-8", timeout: 1e4, stdio: ["ignore", "pipe", "ignore"] }));
-function latestBuild(cache = CACHE, ask = askLatest, now = Date.now()) {
+function latestBuild(cache = CACHE, ask = askLatest) {
   try {
     const saved = JSON.parse(readFileSync4(cache, "utf-8"));
-    if (now - saved.at < DAY) return saved.build;
+    if (Date.now() - saved.at < DAY) return saved.build;
   } catch {
   }
   let build = null;
@@ -6693,29 +6693,23 @@ function latestBuild(cache = CACHE, ask = askLatest, now = Date.now()) {
   } catch {
   }
   try {
-    writeFileSync2(cache, JSON.stringify({ at: now, build }));
+    writeFileSync2(cache, JSON.stringify({ at: Date.now(), build }));
   } catch {
   }
   return build;
 }
-var staleMessage = (current, latest) => !latest || latest === current || current === "dev" ? null : `This repo's AppMap CLI (build ${current}) differs from the latest on main (build ${latest}). If yours is the older one, run \`${LOCAL_CLI} update\`, then commit ${LOCAL_CLI_PATH} and the AppMap block.`;
 function staleCliWarning(cwd) {
   const mapDir = findMapDir(cwd);
   if (!mapDir || process.env.CI || resolve2(bundlePath()) !== resolve2(join3(dirname3(mapDir), LOCAL_CLI_PATH))) return null;
-  return staleMessage(BUILD_ID, latestBuild());
+  const latest = latestBuild();
+  return !latest || latest === BUILD_ID ? null : `This repo's AppMap CLI (build ${BUILD_ID}) differs from the latest on main (build ${latest}). If yours is the older one, run \`${LOCAL_CLI} update\`, then commit ${LOCAL_CLI_PATH} and the AppMap block.`;
 }
 function update(cwd) {
-  const mapDir = findMapDir(cwd);
-  if (!mapDir) throw new Error(`.map/ directory not found. To start one, run \`${DEFAULT_CLI} init\``);
+  if (!findMapDir(cwd)) throw new Error(`.map/ directory not found. To start one, run \`${DEFAULT_CLI} init\``);
   const run = spawnSync(NPX[0], [...NPX.slice(1), "init"], { cwd, stdio: "inherit" });
-  try {
-    writeFileSync2(CACHE, JSON.stringify({ at: 0, build: null }));
-  } catch {
-  }
-  if (run.status !== 0) return run.status ?? 1;
-  const now = parseBuild(spawnSync("node", [join3(dirname3(mapDir), LOCAL_CLI_PATH), "--version"], { encoding: "utf-8" }).stdout ?? "");
-  console.log(now === BUILD_ID ? `Already the latest (build ${BUILD_ID}).` : `Updated from build ${BUILD_ID} to build ${now}. Commit ${LOCAL_CLI_PATH} and the AppMap block.`);
-  return 0;
+  rmSync(CACHE, { force: true });
+  if (run.status === 0) console.log(`Was build ${BUILD_ID}. Run \`${LOCAL_CLI} --version\` for the new one, then commit ${LOCAL_CLI_PATH} and the AppMap block.`);
+  return run.status ?? 1;
 }
 
 // src/git-fs.ts

@@ -81,6 +81,7 @@ test('usage - the rows of the branch come from the transcripts of the checkout, 
     const table = usageTemplate(rows);
     assert.ok(table.includes('| 2 | 2026-10-23T10:30Z | 2026-10-23T10:31Z | 230 | 1m | 0 |'));
     assert.ok(!table.includes('secret prompt') && !table.includes('<YYYY'));
+    assert.match(table, /<!-- Paste this table as it is\./);
     git('update-ref', `refs/remotes/origin/${B}`, 'HEAD');
     git('symbolic-ref', 'refs/remotes/origin/HEAD', `refs/remotes/origin/${B}`);
     assert.deepEqual(branchUsage(repo), [], 'the default branch has no rows');
@@ -95,10 +96,5 @@ test('usage - the rows of the branch come from the transcripts of the checkout, 
 
 test('usage - with no rows, the table is a template for the agent', () => {
   assert.ok(usageTemplate([]).includes('| 1 | <YYYY-MM-DDTHH:MMZ> |'));
-});
-
-test('usage table: rows say to paste them as they are; no rows leave a row to fill in', () => {
-  const row = { start: '2026-10-23T20:17Z', end: '2026-10-23T22:12Z', tokens: 1, agentTime: '5m', stepIns: 0 };
-  assert.match(usageTemplate([row]), /<!-- Paste this table as it is\./);
   assert.doesNotMatch(usageTemplate([]), /Paste this table/);
 });
