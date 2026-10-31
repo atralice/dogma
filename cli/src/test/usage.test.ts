@@ -28,7 +28,7 @@ const jsonl = (...entries: object[]) => entries.map(e => JSON.stringify(e)).join
 test('usage - tokens leave out cache reads, and each message counts once', () => {
   const row = sessionUsage(jsonl(prompt(0), reply(1, 'm1'), reply(2, 'm1'), reply(3, 'm2')), B)!;
   assert.equal(row.tokens, 230);
-  const sub = jsonl(reply(2, 's1'));
+  const sub = jsonl(reply(1, 's1'));
   assert.equal(sessionUsage(jsonl(prompt(0), reply(1, 'm1')), B, [sub])!.tokens, 230, 'subagent tokens count');
 });
 
@@ -49,13 +49,31 @@ test('usage - step-ins: later prompts, questions, and permissions that the perso
   assert.equal(row.stepIns, 3, 'the question once, one permission, one later prompt; a permission from config is not one');
 });
 
-test('usage - only the entries on the branch count, and a session that came to the branch late has a turn', () => {
-  const row = sessionUsage(jsonl(prompt(0, 'main'), reply(1, 'x', undefined, [], 'main'), reply(3, 'a'), reply(6, 'b'), prompt(10)), B)!;
-  assert.equal(row.start, '2026-10-23T10:03Z');
-  assert.equal(row.tokens, 230);
-  assert.equal(row.stepIns, 1);
-  assert.equal(row.agentTime, '3m');
+test('usage - a turn belongs to the branch of its last entry, so work before the branch was made counts (D-70)', () => {
+  const row = sessionUsage(
+    jsonl(prompt(0, 'main'), reply(1, 'x', undefined, [], 'main'), reply(3, 'a', undefined, [], 'old'), reply(6, 'b'), prompt(10, 'old'), reply(12, 'c', undefined, [], 'other')),
+    B
+  )!;
+  assert.equal(row.start, '2026-10-23T10:00Z');
+  assert.equal(row.end, '2026-10-23T10:06Z');
+  assert.equal(row.tokens, 345);
+  assert.equal(row.agentTime, '6m');
+  assert.equal(row.stepIns, 0, 'the prompt that began the work on the branch is not a step-in');
   assert.equal(sessionUsage(jsonl(prompt(0, 'main')), B), null);
+});
+
+test('usage - two turns of one session go to two branches, and the base branch owns no turn', () => {
+  const log = jsonl(prompt(0, 'a'), reply(5, 'a1', undefined, [], 'a'), prompt(10, 'a'), reply(15, 'b1', undefined, [], 'b'), reply(16, 'b2', undefined, [], 'main'));
+  assert.deepEqual([sessionUsage(log, 'a')!.agentTime, sessionUsage(log, 'a')!.tokens], ['5m', 115]);
+  assert.deepEqual([sessionUsage(log, 'b', [], new Set(), 'main')!.agentTime, sessionUsage(log, 'b', [], new Set(), 'main')!.tokens], ['6m', 230]);
+  assert.equal(sessionUsage(log, 'main', [], new Set(), 'main'), null);
+});
+
+test('usage - a wait of more than 30 minutes is not agent time, and subagents count in the turns of the branch only', () => {
+  const log = jsonl(prompt(0), reply(5, 'a'), reply(125, 'b'), reply(130, 'c'), prompt(600, 'main'), reply(601, 'd', undefined, [], 'main'));
+  const row = sessionUsage(log, B, [jsonl(reply(2, 's1'), reply(300, 's2'))], new Set(), 'main')!;
+  assert.equal(row.agentTime, '10m');
+  assert.equal(row.tokens, 115 * 4, 'a, b, c and s1; s2 ran between the turns');
 });
 
 test('usage - the rows of the branch come from the transcripts of the checkout, oldest first, with no prompt text', () => {

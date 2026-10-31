@@ -6454,42 +6454,48 @@ var minutes = (ms) => {
   return m < 60 ? `${m}m` : `${Math.floor(m / 60)}h ${m % 60}m`;
 };
 var minute = (ms) => new Date(ms).toISOString().slice(0, 16) + "Z";
-function sessionUsage(jsonl, branch, subagents = [], seen = /* @__PURE__ */ new Set()) {
-  const onBranch = (e) => e.gitBranch === branch && (e.type === "user" || e.type === "assistant");
-  const main2 = parse2(jsonl).filter(onBranch);
-  const times = main2.map((e) => Date.parse(e.timestamp ?? "")).filter((t) => !Number.isNaN(t));
-  if (!times.length) return null;
+var IDLE_MS = 30 * 6e4;
+function sessionUsage(jsonl, branch, subagents = [], seen = /* @__PURE__ */ new Set(), base) {
+  const time = (e) => Date.parse(e.timestamp ?? "");
+  const main2 = parse2(jsonl).filter((e) => (e.type === "user" || e.type === "assistant") && !Number.isNaN(time(e)));
+  const turns = [];
+  for (const e of main2) {
+    if (isHumanPrompt(e) || !turns.length) turns.push([e]);
+    else turns[turns.length - 1].push(e);
+  }
+  const owner = (t) => [...t].reverse().find((e) => e.gitBranch && e.gitBranch !== base)?.gitBranch;
+  const mine = turns.filter((t) => owner(t) === branch);
+  if (!mine.length) return null;
+  const spans = mine.map((t) => [time(t[0]), time(t[t.length - 1])]);
+  const inTurn = (e) => spans.some(([from, to]) => time(e) >= from && time(e) <= to);
   const tokens = /* @__PURE__ */ new Map();
-  for (const e of [...main2, ...subagents.flatMap((s) => parse2(s).filter(onBranch))]) {
+  for (const e of [...mine.flat(), ...subagents.flatMap((s) => parse2(s).filter((x) => !Number.isNaN(time(x)) && inTurn(x)))]) {
     const u = e.message?.usage;
     if (e.type !== "assistant" || !u || !e.message?.id || seen.has(e.message.id)) continue;
     tokens.set(e.message.id, (u.input_tokens || 0) + (u.output_tokens || 0) + (u.cache_creation_input_tokens || 0));
   }
   for (const id of tokens.keys()) seen.add(id);
   let agentMs = 0;
-  let turn = isHumanPrompt(main2[0]) ? null : [times[0], times[0]];
   let prompts = 0;
   const questions = /* @__PURE__ */ new Set();
   const asked = /* @__PURE__ */ new Set();
-  for (const e of main2) {
-    const t = Date.parse(e.timestamp ?? "");
-    if (isHumanPrompt(e)) {
-      prompts++;
-      if (turn) agentMs += turn[1] - turn[0];
-      turn = Number.isNaN(t) ? null : [t, t];
-    } else if (turn && !Number.isNaN(t)) turn[1] = t;
-    for (const b of blocks(e)) {
-      if (b.type === "tool_use" && b.name === "AskUserQuestion") questions.add(String(b.id));
-      if (b.type === "tool_result" && e.permissionDecision?.source?.startsWith("user")) asked.add(String(b.tool_use_id));
-    }
+  for (const t of mine) {
+    t.forEach((e, i) => {
+      if (isHumanPrompt(e)) prompts++;
+      const gap = i ? time(e) - time(t[i - 1]) : 0;
+      if (gap <= IDLE_MS) agentMs += gap;
+      for (const b of blocks(e)) {
+        if (b.type === "tool_use" && b.name === "AskUserQuestion") questions.add(String(b.id));
+        if (b.type === "tool_result" && e.permissionDecision?.source?.startsWith("user")) asked.add(String(b.tool_use_id));
+      }
+    });
   }
-  if (turn) agentMs += turn[1] - turn[0];
-  const stepIns = prompts - (isHumanPrompt(main2[0]) ? 1 : 0) + (/* @__PURE__ */ new Set([...questions, ...asked])).size;
-  const at = Math.min(...times);
+  const stepIns = Math.max(prompts - 1, 0) + (/* @__PURE__ */ new Set([...questions, ...asked])).size;
+  const at = Math.min(...spans.map((s) => s[0]));
   return {
     at,
     start: minute(at),
-    end: minute(Math.max(...times)),
+    end: minute(Math.max(...spans.map((s) => s[1]))),
     tokens: [...tokens.values()].reduce((a, n) => a + n, 0),
     agentTime: minutes(agentMs),
     stepIns
@@ -6521,13 +6527,13 @@ function branchUsage(root) {
         if (!text.includes(needle)) continue;
         const subDir = join(dir, file.slice(0, -".jsonl".length), "subagents");
         const subagents = existsSync2(subDir) ? readdirSync2(subDir).filter((f) => f.endsWith(".jsonl")).map((f) => readFileSync2(join(subDir, f), "utf-8")) : [];
-        const at = sessionUsage(text, branch)?.at;
+        const at = sessionUsage(text, branch, [], /* @__PURE__ */ new Set(), base ?? void 0)?.at;
         if (at !== void 0) sessions.push({ text, subagents, at });
       }
     }
     const seen = /* @__PURE__ */ new Set();
     return sessions.sort((a, b) => a.at - b.at).map((s) => {
-      const { at: _, ...row } = sessionUsage(s.text, branch, s.subagents, seen);
+      const { at: _, ...row } = sessionUsage(s.text, branch, s.subagents, seen, base ?? void 0);
       return row;
     });
   } catch {
@@ -6695,7 +6701,7 @@ people: []
 
 // src/version.ts
 var VERSION = "0.2.0";
-var BUILD_ID = true ? "5a7f38bc" : "dev";
+var BUILD_ID = true ? "945fca32" : "dev";
 
 // src/update.ts
 import { execFileSync as execFileSync3, spawnSync } from "child_process";
