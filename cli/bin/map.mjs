@@ -6008,14 +6008,9 @@ function validate(map2, options = {}) {
             else
               checkSte(file, `${field}.${key}`, card[key]);
           }
-          for (const key of Object.keys(card)) {
-            if (key === "cost")
-              warn(file, `${field}.cost`, "cost is now risk: what can go wrong with this option (D-65)");
-            else if (key === "when")
-              warn(file, `${field}.when`, "when left the card (D-65): remove it");
-            else if (!["gain", "risk", "example", "reverse"].includes(key))
-              warn(file, `${field}.${key}`, "unknown field (quote text that has a comma)");
-          }
+          for (const key of Object.keys(card))
+            if (!["gain", "risk", "example", "reverse"].includes(key))
+              warn(file, `${field}.${key}`, key === "cost" || key === "when" ? "old card field (D-65): cost is now risk, when is gone" : "unknown field (quote text that has a comma)");
           for (const key of Object.keys(card.reverse ?? {}))
             if (key !== "cost" && key !== "why")
               warn(file, `${field}.reverse.${key}`, "unknown field (quote text that has a comma)");
@@ -6032,7 +6027,7 @@ function validate(map2, options = {}) {
       warn(file, "options", "an agent proposal has no decision card: add options with gain, risk, example and reverse for each option");
     }
     if (d.verify !== void 0) {
-      if (!isText(d.verify) || String(d.verify).trim().includes("\n"))
+      if (!isText(d.verify) || d.verify.trim().includes("\n"))
         err(file, "verify", "must be one line of text: how we will know that the answer worked");
       else
         checkSte(file, "verify", d.verify);
@@ -6683,7 +6678,7 @@ people: []
 
 // src/version.ts
 var VERSION = "0.2.0";
-var BUILD_ID = true ? "40c89815" : "dev";
+var BUILD_ID = true ? "18a38e23" : "dev";
 
 // src/update.ts
 import { execFileSync as execFileSync3, spawnSync } from "child_process";

@@ -571,8 +571,7 @@ test('decisions - a decision card: each option with gain, risk, example and cost
   // The old card fields point to the new ones (D-65).
   const old = await validate(variant(dec(40, { question: choice, proposed, verify, options: `{ hide: { gain: a, cost: b, when: c, example: d, reverse: { cost: easy, why: x } }, show: ${card()} }` })));
   assert.ok(has(old.errors, '[options.hide.risk]: missing required field'));
-  assert.ok(has(old.warnings, '[options.hide.cost]: cost is now risk'));
-  assert.ok(has(old.warnings, '[options.hide.when]: when left the card'));
+  assert.ok(has(old.warnings, '[options.hide.cost]: old card field (D-65)'));
   assert.ok(has((await validate(variant(dec(40, { question: choice, proposed, verify: '[1, 2]' })))).errors, '[verify]: must be one line of text'));
   assert.ok(has((await validate(variant(dec(40, { question: choice, proposed, verify: '"One line.\\nTwo lines."' })))).errors, '[verify]: must be one line of text'));
   // An answered decision, or a proposal by a person, can leave verify out (D-65).

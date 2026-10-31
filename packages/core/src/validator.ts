@@ -479,9 +479,8 @@ export function validate(map: AppMap, options: ValidateOptions = {}): Validation
       if (!isText(d.follow_up) || !/^https?:\/\/\S+$/.test(d.follow_up)) err(file, 'follow_up', 'must be the URL of the ticket for the code change');
       else if (!d.answer) warn(file, 'follow_up', 'an open question has no code change to follow up yet');
     }
-    // A proposal by an agent with no answer yet needs a card and a verify line (D-65).
+    // Card and verify (D-65): an open agent proposal needs both. The card (spec 6c) gives gain, risk, example and reverse.
     const openAgentProposal = !!d.proposed && isAgent(d.proposed.by) && !d.answer;
-    // Decision card (spec 6c): each option with gain, risk, an example and the cost to reverse (D-65).
     if (d.options !== undefined) {
       if (!d.options || typeof d.options !== 'object' || Array.isArray(d.options)) err(file, 'options', 'expected option value → { gain, risk, example, reverse }');
       else {
@@ -495,11 +494,7 @@ export function validate(map: AppMap, options: ValidateOptions = {}): Validation
             else checkSte(file, `${field}.${key}`, card[key]);
           }
           // A comma in a YAML flow mapping ({ why: a, b }) splits the text into a new key: report it.
-          for (const key of Object.keys(card)) {
-            if (key === 'cost') warn(file, `${field}.cost`, 'cost is now risk: what can go wrong with this option (D-65)');
-            else if (key === 'when') warn(file, `${field}.when`, 'when left the card (D-65): remove it');
-            else if (!['gain', 'risk', 'example', 'reverse'].includes(key)) warn(file, `${field}.${key}`, 'unknown field (quote text that has a comma)');
-          }
+          for (const key of Object.keys(card)) if (!['gain', 'risk', 'example', 'reverse'].includes(key)) warn(file, `${field}.${key}`, key === 'cost' || key === 'when' ? 'old card field (D-65): cost is now risk, when is gone' : 'unknown field (quote text that has a comma)');
           for (const key of Object.keys(card.reverse ?? {})) if (key !== 'cost' && key !== 'why') warn(file, `${field}.reverse.${key}`, 'unknown field (quote text that has a comma)');
           if (!REVERSE_COSTS.includes(card.reverse?.cost)) err(file, `${field}.reverse.cost`, `expected one of: ${REVERSE_COSTS.join(', ')}`);
           if (!isText(card.reverse?.why)) err(file, `${field}.reverse.why`, 'missing: one line on why');
@@ -511,7 +506,7 @@ export function validate(map: AppMap, options: ValidateOptions = {}): Validation
     }
     // verify: one line that says how we will know that the answer worked (D-65). An old decision with an answer can leave it out.
     if (d.verify !== undefined) {
-      if (!isText(d.verify) || String(d.verify).trim().includes('\n')) err(file, 'verify', 'must be one line of text: how we will know that the answer worked');
+      if (!isText(d.verify) || d.verify.trim().includes('\n')) err(file, 'verify', 'must be one line of text: how we will know that the answer worked');
       else checkSte(file, 'verify', d.verify);
     } else if (openAgentProposal) {
       warn(file, 'verify', 'an agent proposal has no verify line: add one line that says how we will know that the answer worked');

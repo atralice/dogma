@@ -134,7 +134,7 @@ export function decisionView(map: AppMap, d: Decision, followUpStates: Record<st
       said: a.said,
     },
     proposed: d.proposed && { value: d.proposed.value, label: answerLabel(d, d.proposed.value), by: name(d.proposed.by), why: d.proposed.why, ...(d.proposed.at && { at: String(d.proposed.at) }) },
-    ...(d.verify && { verify: d.verify }),
+    verify: d.verify,
     assignee: assignee ? { id: assignee, name: name(assignee) } : undefined,
     scope: d.scope,
     scopeTitle: scopeTitle(map, d.scope),

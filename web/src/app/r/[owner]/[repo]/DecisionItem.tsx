@@ -83,8 +83,7 @@ export function DecisionCard({ d }: { d: DecisionView }) {
             {o.card ? (
               <>
                 {row('Gain', o.card.gain)}
-                {/* An old card (before D-65) has cost in place of risk: show its text. */}
-                {row('Risk', o.card.risk ?? (o.card as { cost?: string }).cost)}
+                {row('Risk', o.card.risk)}
                 {row('Example', o.card.example)}
                 {o.card.reverse && row('Cost to reverse', `${String(o.card.reverse.cost ?? '').replace('-', ' ')}. ${o.card.reverse.why ?? ''}`.trim())}
               </>

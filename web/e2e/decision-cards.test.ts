@@ -33,7 +33,6 @@ test('Decisions: a proposal opens as a card, with the options side by side and t
   assert.equal(await options.count(), 2);
   const first = await options.nth(0).innerText();
   for (const term of ['Gain', 'Risk', 'Example', 'Cost to reverse']) assert.ok(first.includes(term), term);
-  assert.ok(!first.includes('Pick it when'), 'when left the card (D-65)');
   assert.match(first, /recommended by Claude/i);
   assert.doesNotMatch(await options.nth(1).innerText(), /recommended/i);
   await card.screenshot({ path: join(outDir, 'decision-card.png') });

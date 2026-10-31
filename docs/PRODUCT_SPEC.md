@@ -597,7 +597,7 @@ When an agent hits a question mid-task that the code can't answer ("should archi
 - **Example:** what it looks like in this app, in plain words.
 - **Cost to reverse:** easy, some work, or hard, with one line on why.
 
-The proposal also has one **verify** line: how we will know that the chosen answer worked. Until 2026-10-31 each option also had cost and a `when` line (when to pick it). The `when` line repeated gain, cost and the reason of the proposal (Antonio's decision, 2026-10-31, D-65).
+The proposal also has one **verify** line: how we will know that the chosen answer worked (D-65).
 
 The agent's recommendation is marked, with its reason. A made-up example, "Should archived clients still show in search?":
 - **Hide them.** Gain: a shorter, cleaner search. Risk: a coach can't quickly find an old client's history. Example: a coach searches "Lucía" and sees only active clients. Cost to reverse: easy, it's a filter.
