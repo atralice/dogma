@@ -191,7 +191,7 @@ Also in the lantern:
 
 ## The technical layer
 
-**The System page (D-68).** The technical map is a page of its own, the System tab, not a layer of the app map. It shows the apps of the repo, the modules that they use, and the data sources and services. The apps are in the first column. A module is one column after the nearest box that uses it. The data sources and services are in the last column. By default, only the lines from the apps and the lines to the data sources and services show; a line between two modules shows when the pointer is on one of them. A click on a box opens its panel: what it uses, what uses it, and the data and services that it reaches. Modules show by title, with no file paths (D-69, proposed). Later, a product with more than one repo shows each repo on this page.
+**The System page (D-68).** The technical map is a page of its own, the System tab, not a layer of the app map. It shows the apps of the repo, the modules that they use, and the data sources and services. The apps are in the first column. A module is one column after the nearest box that uses it. The data sources and services are in the last column. By default, only the lines from the apps and the lines to the data sources and services show; a line between two modules shows when the pointer is on one of them. A click on a box opens its panel: what it uses, what uses it, and the data and services that it reaches. Modules show by title, with no file paths (D-69). Later, a product with more than one repo shows each repo on this page.
 
 The rest of this section is the layer that D-177-1 removed from the app map.
 

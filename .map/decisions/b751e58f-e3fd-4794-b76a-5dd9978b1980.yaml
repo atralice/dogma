@@ -41,3 +41,8 @@ options:
     when: Pick it when stakeholders ask about the system.
     example: An invited person opens the System tab of gb and sees PostgreSQL and Sentry under the libraries.
     reverse: { cost: easy, why: "One entry in the list of invited pages." }
+answer:
+  value: members-no-paths
+  by: antonio
+  at: "2026-10-31"
+  recorded_by: claude
