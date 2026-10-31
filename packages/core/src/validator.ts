@@ -1,5 +1,5 @@
 import type { AppMap, Decision } from './types.js';
-import { ARC_KINDS, CONTROL_KINDS, DECIDERS, MESSAGE_CHANNELS, NODE_KINDS, PREVIOUS_SCHEMA_VERSION, SOURCE_KINDS, QUESTION_TYPES, REVERSE_COSTS, SCHEMA_VERSION } from './types.js';
+import { ARC_KINDS, CONTROL_KINDS, DECIDERS, VIEWS, MESSAGE_CHANNELS, NODE_KINDS, PREVIOUS_SCHEMA_VERSION, SOURCE_KINDS, QUESTION_TYPES, REVERSE_COSTS, SCHEMA_VERSION } from './types.js';
 import { DEFAULT_ALWAYS_ASK } from './control.js';
 import { isGap, presentFeatures } from './coverage.js';
 import { flowFeatures, flowsOf } from './flows.js';
@@ -22,10 +22,10 @@ export interface ValidateOptions {
 
 // Fields each kind accepts. Anything else is a warning, with a hint for fields that v3 had.
 const FIELDS: Record<string, readonly string[]> = {
-  surfaces: ['id', 'title', 'what', 'reach', 'entry', 'appears_in', 'audiences', 'owners', 'deprecated'],
+  surfaces: ['id', 'title', 'what', 'reach', 'entry', 'appears_in', 'audiences', 'owners', 'deprecated', 'view'],
   features: ['id', 'surface', 'title', 'what', 'reach', 'entry', 'modules', 'tests', 'appears_in', 'audiences', 'owners', 'deprecated', 'internal'],
   modules: ['id', 'title', 'paths', 'deps', 'reads', 'writes', 'calls', 'owners'],
-  nodes: ['id', 'kind', 'title', 'what', 'surface', 'zone', 'roles', 'error', 'entry', 'feature', 'modules', 'picture', 'door', 'arcs', 'states', 'owner', 'channel'],
+  nodes: ['id', 'kind', 'title', 'what', 'surface', 'zone', 'roles', 'error', 'entry', 'feature', 'modules', 'picture', 'view', 'door', 'arcs', 'states', 'owner', 'channel'],
   states: ['id', 'title', 'error', 'picture', 'arcs'],
   arcs: ['name', 'to', 'control', 'weight', 'kind', 'inputs', 'menu', 'picture', 'data'],
   door: ['address', 'schedule', 'main', 'single_use', 'action'],
@@ -125,6 +125,17 @@ export function validate(map: AppMap, options: ValidateOptions = {}): Validation
     if (typeof text === 'string') for (const w of steWarnings(text)) warn(file, field, w);
   };
   /** `entry` and `tests`: plain repo-relative paths that must exist. */
+  /** A picture is one path, or a map with a path for phone and for desktop (D-66). Each path must exist. */
+  const checkPicture = (file: string, field: string, value: unknown) => {
+    if (value === undefined) return;
+    const paths = isText(value) ? [value as string] : value && typeof value === 'object' && !Array.isArray(value) ? Object.entries(value) : null;
+    if (!paths) return err(file, field, 'expected a path, or a map with phone and desktop paths');
+    for (const p of paths) {
+      const [key, path] = typeof p === 'string' ? [null, p] : p;
+      if (key !== null && !VIEWS.includes(key as never)) err(file, `${field}.${key}`, `a picture has one of: ${VIEWS.join(', ')}`);
+      else if (!isText(path) || (files && !pathExists(files, path as string))) err(file, key ? `${field}.${key}` : field, `"${String(path)}" does not exist`);
+    }
+  };
   const checkPaths = (file: string, field: 'entry' | 'tests', value: unknown, required: boolean) => {
     if (value === undefined || (Array.isArray(value) && value.length === 0)) {
       if (required) err(file, field, 'missing: point to where it starts in the code');
@@ -184,6 +195,7 @@ export function validate(map: AppMap, options: ValidateOptions = {}): Validation
     checkOwners(file, s.owners);
     checkSte(file, 'what', s.what);
     checkSte(file, 'reach', s.reach);
+    if (s.view !== undefined && !VIEWS.includes(s.view)) err(file, 'view', `expected one of: ${VIEWS.join(', ')}`);
   }
 
   for (const { file, data: f } of map.features) {
@@ -312,7 +324,8 @@ export function validate(map: AppMap, options: ValidateOptions = {}): Validation
       if (!Array.isArray(n.modules)) err(file, 'modules', 'expected a list of module ids');
       else for (const m of n.modules) if (!moduleIds.has(m)) err(file, 'modules', `unknown module "${m}"`);
     }
-    if (n.picture !== undefined && (!isText(n.picture) || (files && !pathExists(files, n.picture)))) err(file, 'picture', `"${String(n.picture)}" does not exist`);
+    checkPicture(file, 'picture', n.picture);
+    if (n.view !== undefined && (kind !== 'screen' || !VIEWS.includes(n.view))) err(file, 'view', `a screen has one of: ${VIEWS.join(', ')}`);
     if (kind === 'third-party' && !isText(n.owner)) err(file, 'owner', 'missing: the company that owns the page');
     if (n.owner !== undefined && kind !== 'third-party') warn(file, 'owner', 'only a third-party page has an owner');
     if (n.channel !== undefined && (kind !== 'message' || !MESSAGE_CHANNELS.includes(n.channel))) err(file, 'channel', `a message has one of: ${MESSAGE_CHANNELS.join(', ')}`);
@@ -349,7 +362,7 @@ export function validate(map: AppMap, options: ValidateOptions = {}): Validation
           else seen.add(state.id as string);
           if (!isText(state.title)) err(file, `${f}.title`, 'missing required field');
           if (state.error !== undefined && typeof state.error !== 'boolean') err(file, `${f}.error`, 'expected true or false');
-          if (state.picture !== undefined && (!isText(state.picture) || (files && !pathExists(files, state.picture as string)))) err(file, `${f}.picture`, `"${String(state.picture)}" does not exist`);
+          checkPicture(file, `${f}.picture`, state.picture);
           checkArcs(file, `${f}.arcs`, 'state', state.arcs);
         });
       }

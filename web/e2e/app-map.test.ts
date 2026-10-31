@@ -35,14 +35,26 @@ const zoomOut = async () => {
   await page.waitForTimeout(400);
 };
 
-test('Map: the lantern opens at the start door, and a click lights the place, its arcs in and out, and the places at their ends', async () => {
+test('Map: with no place to open at, it opens far out on the apps; the lantern at a place lights it, its arcs, and the places at their ends', async () => {
   await open('');
+  await page.locator('[data-surface-list]').first().waitFor();
+  assert.ok((await page.locator('[data-surface-list]').count()) >= 2, 'far out, each app lists its screens');
+  assert.ok(!page.url().includes('node='), 'the address stays clean until the person picks a place');
+  await open('?node=sign-in');
   const signIn = page.getByRole('button', { name: /^Screen Sign in/ });
   await signIn.waitFor();
   assert.equal(await signIn.getAttribute('aria-pressed'), 'true', 'the map opens at its start, the sign-in door');
   assert.ok(await lit('github-oauth'), 'one hop from Sign in: the GitHub sign-in page');
   assert.ok(!(await lit('tickets')), 'the rest keeps its place, dark');
-  assert.ok((await page.locator('g[data-arc][data-lit="false"]').count()) > 0, 'the other arcs keep their place, dark: a click changes only what is lit');
+  assert.equal(await page.locator('g[data-arc][data-lit="false"]').count(), 0, 'the lines of other places are hidden: only what the selection touches draws');
+  // The layer "Lines of other places" draws them again, dark, in their place.
+  await page.getByRole('button', { name: 'Layers' }).click();
+  await page.getByRole('switch', { name: 'Lines of other places' }).click();
+  await page.keyboard.press('Escape');
+  assert.ok((await page.locator('g[data-arc][data-lit="false"]').count()) > 0, 'with the layer on, the other arcs keep their place, dark');
+  await page.getByRole('button', { name: 'Layers' }).click();
+  await page.getByRole('switch', { name: 'Lines of other places' }).click();
+  await page.keyboard.press('Escape');
   assert.ok(await page.getByRole('button', { name: /^Sign in with GitHub: from Sign in/ }).first().isVisible(), 'a lit arc shows its name, in the look of its control');
   await shot('app-map-1-lantern');
 
@@ -180,7 +192,8 @@ test('Map: a double-click opens a stack in place; the state selected when it clo
   await page.getByRole('button', { name: 'Close Answer on the branch' }).waitFor();
   await page.waitForTimeout(400); // the box grows out of the dot
   assert.ok(await page.getByText('Action · Answer on the branch').isVisible(), 'a box in the place of the dot');
-  assert.ok(await page.getByText('Posts the answer on the pull request as the AppMap GitHub App.').isVisible(), 'that says what the action does');
+  // In the open box on the map (the panel of the selected action says it too).
+  assert.ok(await page.locator('[data-frame="group"]').getByText('Posts the answer on the pull request as the AppMap GitHub App.').isVisible(), 'that says what the action does');
   assert.equal(await page.locator('g[data-arc="answer-on-branch>0"]').count(), 1, 'its arc leaves from the box');
   assert.equal(await page.getByRole('button', { name: /^Module / }).count(), 0, 'and no code (D-177-1)');
   await shot('app-map-7-action');
@@ -223,7 +236,7 @@ test('Map: details, search, and a selection that moves nothing', async () => {
   assert.equal(await page.locator('.react-flow__viewport').getAttribute('style'), map, 'the map does not move');
 });
 
-test('Map: zoom has four steps; far shows the surfaces and their main doors', async () => {
+test('Map: zoom has four steps; far shows the surfaces, their main doors, and each surface lists its screens', async () => {
   await open('?node=sign-in');
   const zoom = page.getByRole('group', { name: 'Zoom' });
   assert.equal(await zoom.innerText().then((t) => t.includes('Screens')), true, 'it opens at the screens');
@@ -234,6 +247,7 @@ test('Map: zoom has four steps; far shows the surfaces and their main doors', as
   assert.ok(await zoom.innerText().then((t) => t.includes('Surfaces')));
   assert.ok((await page.locator('[data-frame="surface"]').count()) >= 4, 'each surface is a frame');
   assert.ok((await page.locator('[data-node]').count()) <= 5, 'far, only the main doors are drawn');
+  assert.ok((await page.locator('[data-surface-list]').count()) >= 2, 'far, each surface with screens lists them by name');
   await shot('app-map-9-far');
 
   await zoom.getByRole('button', { name: 'Zoom in' }).click();
@@ -247,13 +261,14 @@ test('Map: zoom has four steps; far shows the surfaces and their main doors', as
 test('Map: a zone lights its places, with a copy of each place in no zone that leads in or out', async () => {
   await open('?node=decisions');
   await page.locator('[data-frame="zone"]').getByRole('button', { name: 'Decisions', exact: true }).click();
-  const copies = await page.locator('[data-copy-of]').evaluateAll((els) => els.map((e) => e.getAttribute('data-copy-of')));
+  // The copies of the focused zone; the map's own copies (data-map-copy) stay.
+  const copies = await page.locator('[data-copy-of]:not([data-map-copy])').evaluateAll((els) => els.map((e) => e.getAttribute('data-copy-of')));
   assert.ok(copies.length > 0, 'a place in no zone leads into Decisions or out of it');
   assert.ok(await lit('decisions'));
   assert.ok(!(await lit('tickets')), 'another zone is dark');
   await shot('app-map-10-zone');
   await page.locator(`[data-copy-of="${copies[0]}"]`).getByRole('button').first().click();
-  assert.equal(await page.locator('[data-copy-of]').count(), 0, 'a click on a copy selects the place itself');
+  assert.equal(await page.locator('[data-copy-of]:not([data-map-copy])').count(), 0, 'a click on a copy selects the place itself');
   assert.match(page.url(), new RegExp(`[?&]node=${copies[0]}`));
 });
 

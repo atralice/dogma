@@ -1,33 +1,35 @@
 import * as stylex from '@stylexjs/stylex';
-import { Background, BackgroundVariant, ReactFlow, type Node as FlowNode, type NodeProps } from '@xyflow/react';
+import { Background, BackgroundVariant, ReactFlow, type Node as FlowNode, type NodeProps, type ReactFlowInstance } from '@xyflow/react';
 import '@xyflow/react/dist/base.css';
 import './appMap.css';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode, type KeyboardEvent as ReactKeyboardEvent, type MouseEvent as ReactMouseEvent } from 'react';
-import { shared } from '../../lib/styles.js';
+import { shared, text } from '../../lib/styles.js';
 import { sx, type StyleProps } from '../../lib/sx.js';
 import { Button } from '../Button/Button.js';
-import { colors, shadows } from '../../tokens/tokens.stylex.js';
+import { colors, fonts, shadows } from '../../tokens/tokens.stylex.js';
 import { CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList, CommandPalette, matches } from '../CommandPalette/CommandPalette.js';
 import { KeyValue, type KeyValueItem } from '../KeyValue/KeyValue.js';
 import { BareModal, Modal, ModalBody, ModalDescription, ModalHeader, ModalTitle } from '../Modal/Modal.js';
 import { InlineCode } from '../CodeBlock/CodeBlock.js';
 import { Text, TextLink } from '../Text/Text.js';
 import { AppMapNode, PlacePicture } from './AppMapNode.js';
-import { arcPoints, isVertical, type Box } from './geometry.js';
+import { arcPoints, asVertical, crossings, isVertical, overCards, type Box } from './geometry.js';
 import type { Point } from '../Map/Map.js';
 import { ArcLabel, MapArcs, arcPath, arcWidth, pointAlong, type MapArc } from './MapArcs.js';
-import { LayersControl, MapButton, MapControlBar, MapMenu, ViewSelector, ZoomSteps } from './MapControls.js';
+import { LayersControl, MapButton, MapControlBar, MapMenu, RoleSwitch, ViewSelector, ZoomSteps } from './MapControls.js';
 import { ActionDot, FrameClose, MapFrame, MapPointer } from './MapPieces.js';
+import { MapTry } from './MapTry.js';
+import { MapPlacePanel } from './MapPlacePanel.js';
 import { useTween } from './useTween.js';
 import {
-  CARD_H,
   CARD_W,
+  COPY_W,
   DEFAULT_MAP_LAYERS,
   LABEL_H,
   nameWidth,
-  PAD,
   arcLanes,
   drawnArcs,
+  controlName,
   drawnWith,
   flowLayout,
   hiddenNodes,
@@ -77,15 +79,17 @@ export interface AppMapProps extends StyleProps {
   hrefs?: { feature?: (id: string) => string; picture?: (path: string) => string };
 }
 
+/** Nothing lit: no lines draw. */
+const NO_LIGHT = { nodes: new Set<string>(), arcs: new Set<string>() };
 const KIND_WORD = { screen: 'Screen', state: 'State', message: 'Message', 'third-party': 'Third-party page', cli: 'CLI', action: 'Action' } as const;
-const MIN_SCALE = 0.1;
+/** Far out is the farthest the map zooms: past it, the grid of the surfaces does not change (Antonio, 2026-10-24). */
+const MIN_SCALE = 0.2;
 /** Zoom shows what a thing is made of, in four steps (brief, Navigation). The scale picks the step. */
 const STEPS = ['Surfaces', 'Zones', 'Screens', 'Inside a screen'];
 const STEP_SCALE = [0.2, 0.45, 0.9, 1.25];
 const stepOf = (scale: number) => (scale < 0.3 ? 0 : scale < 0.62 ? 1 : scale < 1.15 ? 2 : 3);
 /** The smallest scale of each step: below it, `stepOf` reads the step before. */
 const STEP_FLOOR = [MIN_SCALE, 0.3, 0.62, 1.15];
-const COPY_W = 96;
 /** How long the map waits after a click before it centres: the time of a double-click. */
 const DOUBLE_CLICK_MS = 260;
 /** The size on the screen of the names of surfaces and zones when the map is far: the map scales them up. */
@@ -101,11 +105,11 @@ const easeInOut = (k: number) => (k < 0.5 ? 4 * k ** 3 : 1 - (-2 * k + 2) ** 3 /
 const reduceMotion = () => typeof window !== 'undefined' && !!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 let probe: SVGPathElement | null = null;
 /** A point at `k` (0 to 1) along lines as the map draws them: on the curve, not on the straight line between points. */
-function alongLines(paths: ReadonlyArray<{ points: readonly Point[]; vertical?: boolean }>, k: number): Point {
+function alongLines(paths: ReadonlyArray<{ points: readonly Point[]; vertical?: boolean; square?: boolean }>, k: number): Point {
   if (typeof document !== 'undefined' && !probe) probe = document.createElementNS('http://www.w3.org/2000/svg', 'path');
   const measured = paths.map((p) => {
     if (!probe?.getTotalLength) return { p, len: Math.hypot(p.points[p.points.length - 1].x - p.points[0].x, p.points[p.points.length - 1].y - p.points[0].y), d: '' };
-    const d = arcPath(p.points, p.vertical).d;
+    const d = arcPath(p.points, p.vertical, p.square).d;
     probe.setAttribute('d', d);
     return { p, len: probe.getTotalLength(), d };
   });
@@ -176,6 +180,8 @@ const overlap = (a: Rect, b: Rect) => Math.max(0, Math.min(a.x1, b.x1) - Math.ma
 const NAME_H = 24;
 /** Where along its line a name may sit, from the middle out. */
 const SPOTS = [0.5, 0.45, 0.55, 0.4, 0.6, 0.35, 0.65, 0.3, 0.7, 0.25, 0.75, 0.2, 0.8, 0.15, 0.85];
+/** Where the names of a hub's ways may sit: past the middle first. */
+const HUB_SPOTS = [0.65, 0.7, 0.6, 0.75, 0.55, 0.8, 0.5, 0.85, 0.45, 0.4, 0.35];
 
 /**
  * Where the names of arcs go, so that none covers a place, its name, an action dot or another name. Each name tries
@@ -189,20 +195,37 @@ function placeNames<T extends { arc: AppMapGraphArc; at: { x: number; y: number 
   // A card, its door and badges, its deck of states, and the name and address under it.
   const obstacles = places.flatMap(({ box: b, lit }) => {
     if (!b) return [];
-    const r = b.shape === 'dot' ? { x0: b.x - 10, y0: b.y - 10, x1: b.x + 10, y1: b.y + 10 } : { x0: b.x - 6, y0: b.y - 14, x1: b.x + b.w + 14, y1: b.y + b.h + LABEL_H + 16 };
-    return [{ r, weight: lit ? 10 : 1 }];
+    const weight = lit ? 10 : 1;
+    // A dot is small and a person clicks it: a name never covers one, lit or dark.
+    if (b.shape === 'dot') return [{ r: { x0: b.x - 10, y0: b.y - 10, x1: b.x + 10, y1: b.y + 10 }, weight: 10 }];
+    // The name under a card is as wide as a wide card, also under a tall phone card or a small copy.
+    return [
+      { r: { x0: b.x - 6, y0: b.y - 14, x1: b.x + b.w + 14, y1: b.y + b.h + 4 }, weight },
+      { r: { x0: b.x - 6, y0: b.y + b.h, x1: b.x + Math.max(b.w, CARD_W) + 14, y1: b.y + b.h + LABEL_H + 16 }, weight },
+    ];
   });
   const placed: Rect[] = [];
+  // A place with many named ways (an admin home): their names sit further along, toward where each goes, so they do
+  // not pile up in one column next to it.
+  const out = new Map<string, number>();
+  for (const n of named) out.set(n.arc.from ?? '', (out.get(n.arc.from ?? '') ?? 0) + 1);
   return named.map((n) => {
     const half = nameWidth(n.arc) / 2;
-    const spots = [n.at, ...SPOTS.map((k) => pointAlong(n.points, k))];
+    const hub = (out.get(n.arc.from ?? '') ?? 0) > 6;
+    const spots = hub ? HUB_SPOTS.map((k) => pointAlong(n.points, k)) : [n.at, ...SPOTS.map((k) => pointAlong(n.points, k))];
     let best = { at: n.at, cost: Infinity, r: { x0: 0, y0: 0, x1: 0, y1: 0 } };
+    // Only what is in reach of the spots can be covered: the rest of the map is not counted for each spot.
+    const reach = { x0: Math.min(...spots.map((p) => p.x)) - half - 80, y0: Math.min(...spots.map((p) => p.y)) - 80, x1: Math.max(...spots.map((p) => p.x)) + half + 120, y1: Math.max(...spots.map((p) => p.y)) + 80 };
+    const near = obstacles.filter((o) => overlap(reach, o.r) > 0);
+    const nearNames = placed.filter((q) => overlap(reach, q) > 0);
     // On the line first; then just over or under it; then beside it, where a line bows close past the cards.
-    for (const [dx, dy] of [0, 40, 80, -40].flatMap((dx) => [0, -14, 14, -NAME_H, NAME_H, -36, 36].map((dy) => [dx, dy]))) {
+    for (const [dx, dy] of [0, 40, 80, -40, 120, -80].flatMap((dx) => [0, -14, 14, -NAME_H, NAME_H, -36, 36, -56, 56].map((dy) => [dx, dy]))) {
       for (const p of spots) {
         const at = { x: p.x + dx, y: p.y + dy };
-        const r = { x0: at.x - half, y0: at.y - NAME_H / 2, x1: at.x + half, y1: at.y + NAME_H / 2 };
-        const cost = obstacles.reduce((c, o) => c + overlap(r, o.r) * o.weight, 0) + placed.reduce((c, q) => c + overlap(r, q) * 10, 0);
+        // A screenshot of the control is a little taller than a pill (D-61).
+        const h = n.arc.picture ? 34 : NAME_H;
+        const r = { x0: at.x - half, y0: at.y - h / 2, x1: at.x + half, y1: at.y + h / 2 };
+        const cost = near.reduce((c, o) => c + overlap(r, o.r) * o.weight, 0) + nearNames.reduce((c, q) => c + overlap(r, q) * 10, 0);
         if (cost < best.cost) best = { at, cost, r };
         if (cost === 0) break;
       }
@@ -211,25 +234,6 @@ function placeNames<T extends { arc: AppMapGraphArc; at: { x: number; y: number 
     placed.push(best.r);
     return { ...n, at: best.at };
   });
-}
-
-/**
- * A straight, level line that would cross a card on its way bows over the cards it crosses, as "sends the email" does
- * on sheet 7. Other lines keep their points.
- */
-function overCards(points: Array<{ x: number; y: number }>, cards: Box[]) {
-  if (points.length !== 2) return points;
-  const [p, q] = points;
-  if (Math.abs(q.y - p.y) > Math.abs(q.x - p.x)) return points;
-  const crossed = cards.filter((b) =>
-    [...Array(15)].some((_, i) => {
-      const t = (i + 1) / 16;
-      const [x, y] = [p.x + (q.x - p.x) * t, p.y + (q.y - p.y) * t];
-      return x > b.x - 4 && x < b.x + b.w + 4 && y > b.y - 4 && y < b.y + b.h + LABEL_H;
-    }),
-  );
-  if (!crossed.length) return points;
-  return [p, { x: (p.x + q.x) / 2, y: Math.min(...crossed.map((b) => b.y)) - 34 }, q];
 }
 
 /** The second line under a card: the address, or what the place is when it has none. */
@@ -251,7 +255,36 @@ const s = stylex.create({
   // The map is moved, clicked and double-clicked, not read as text: no text selection on it. The details can be.
   noSelect: { userSelect: 'none', WebkitUserSelect: 'none' },
   layerBox: (w: number, h: number) => ({ position: 'relative', width: w, height: h }),
+  farList: (size: number) => ({ fontSize: size, lineHeight: 1.45, color: colors.inkMuted, fontFamily: fonts.sans, whiteSpace: 'nowrap', pointerEvents: 'none' }),
+  // On the canvas ground, so a line that passes behind does not cross the letters.
+  farItem: { padding: 0, paddingInline: 2, borderWidth: 0, backgroundColor: colors.canvas, color: 'inherit', font: 'inherit', textAlign: 'left', cursor: 'pointer', pointerEvents: 'auto', textDecorationLine: { default: 'none', ':hover': 'underline' } },
+  farHome: { color: colors.ink, fontWeight: 600 },
+  farMore: { color: colors.inkFaint },
+  farDim: { opacity: 0.45 },
+  farHandle: (width: number, height: number) => ({ width, height, cursor: { default: 'grab', ':active': 'grabbing' }, pointerEvents: 'auto', touchAction: 'none' }),
+  zoneTitle: { paddingInline: 6, borderRadius: 4, backgroundColor: colors.raised, color: colors.inkMuted, whiteSpace: 'nowrap', pointerEvents: 'none' },
+  zoneTitleDim: { opacity: 0.35 },
+  // At the zones, the name of a place at a size to read, as wide as the room to the next place.
+  zoneName: (size: number, maxWidth: number) => ({ fontSize: size, lineHeight: 1.3, maxWidth, fontFamily: fonts.sans, fontWeight: 500, color: colors.ink, whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis', pointerEvents: 'none' }),
+  dotName: { transform: 'translateX(-50%)', paddingInline: 4, borderRadius: 4, backgroundColor: colors.canvas, color: colors.inkMuted, fontSize: 11, lineHeight: '14px', whiteSpace: 'nowrap', pointerEvents: 'none' },
   stubCount: { fontSize: 10, lineHeight: '18px', pointerEvents: 'auto', cursor: 'help' },
+  // The name of a far line: what goes from one surface to the other, at a size to read far out.
+  farName: (size: number) => ({
+    transform: 'translate(-50%, -50%)',
+    width: 'max-content',
+    maxWidth: size * 21,
+    paddingInline: size * 0.5,
+    borderRadius: size * 0.4,
+    backgroundColor: colors.canvas,
+    color: colors.inkMuted,
+    fontSize: size,
+    lineHeight: 1.3,
+    whiteSpace: 'nowrap',
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    pointerEvents: 'auto',
+    cursor: 'help',
+  }),
   // The chip of a closed tray: on the lower right corner of the card, clear of the arcs that leave from the middle.
   chip: {
     transform: 'translate(-50%, -50%)',
@@ -358,17 +391,29 @@ const s = stylex.create({
   surfaceSubtle: { backgroundColor: 'transparent', borderStyle: 'dashed', borderColor: colors.line, borderWidth: 1 },
   picture: { display: 'block', width: '100%', maxHeight: '60vh', objectFit: 'cover', objectPosition: 'top', marginBottom: 16, borderRadius: 8, borderWidth: 1, borderStyle: 'solid', borderColor: colors.line },
   pictureWrap: { display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 8, marginBottom: 16 },
+  // A phone and a desktop picture side by side: the phone one narrow and tall, the desktop one wide.
+  pictures: { display: 'flex', gap: 16, alignItems: 'flex-start' },
+  phoneShot: { flex: '0 0 28%', minWidth: 0 },
+  desktopShot: { flex: '1 1 0', minWidth: 0 },
+  pictureFit: { objectFit: 'contain', marginBottom: 0 },
   height: (h: number | string) => ({ height: h }),
-  controls: { position: 'absolute', left: 16, top: 12, right: 16, zIndex: 5 },
+  // The bar itself takes clicks; the fade around it lets them through to the map.
+  controlsOn: { pointerEvents: 'auto', width: 'fit-content', maxWidth: '100%' },
+  // The controls float over the map; a fade under them keeps the places behind from showing through as text.
+  controls: { position: 'absolute', left: 0, top: 0, right: 0, zIndex: 5, paddingTop: 12, paddingInline: 16, paddingBottom: 18, backgroundImage: `linear-gradient(${colors.canvas} 55%, transparent)`, pointerEvents: 'none' },
   // The map fills its box; React Flow draws the dot grid, moves the map and drags its places.
   viewport: { position: 'absolute', inset: 0, overflow: 'clip', backgroundColor: colors.canvas },
   at: (left: number, top: number) => ({ position: 'absolute', left, top }),
-  trail: { position: 'absolute', left: 16, bottom: 16, zIndex: 5, display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center', maxWidth: 'calc(100% - 32px)' },
+  // A control over the map: its own ground, so a card under it does not read as part of it.
+  trail: { position: 'absolute', left: 16, bottom: 16, zIndex: 5, display: 'flex', flexWrap: 'wrap', gap: 6, alignItems: 'center', maxWidth: 'calc(100% - 32px)', paddingBlock: 4, paddingInline: 8, borderRadius: 8, backgroundColor: colors.panel, borderWidth: 1, borderStyle: 'solid', borderColor: colors.line, boxShadow: shadows.overlay },
   crumb: { display: 'inline-flex', gap: 6, alignItems: 'center' },
   sample: { display: 'block', width: 40, height: 0, borderTopWidth: 2, borderTopStyle: 'solid', borderTopColor: 'currentColor' },
   dashed: { borderTopStyle: 'dashed' },
   dotted: { borderTopStyle: 'dotted' },
   thin: { borderTopWidth: 1, opacity: 0.6 },
+  locked: { borderTopStyle: 'dashed', opacity: 0.45 },
+  sampleDot: { display: 'block', width: 12, height: 12, marginInline: 14, borderRadius: '50%', borderWidth: 2, borderStyle: 'solid', borderColor: 'currentColor' },
+  sampleCopy: { display: 'block', width: 40, textAlign: 'center', lineHeight: 1 },
 });
 
 /** One kind of React Flow node for the whole map: it draws what the map gives it. At module scope, so React Flow keeps it. */
@@ -383,7 +428,16 @@ const TRAY_GAP = 56;
 const trayPillW = (a: AppMapGraphArc) => 24 + (a.name?.length ?? 8) * 6.8 + (a.lock.length ? 18 : 0);
 
 /** A small picture of how the map draws a layer. */
-const Sample = ({ look }: { look: 'dashed' | 'dotted' | 'thin' }) => <span {...stylex.props(s.sample, s[look])} />;
+const Sample = ({ look }: { look: 'solid' | 'dashed' | 'dotted' | 'thin' | 'locked' | 'dot' | 'copy' | 'try' }) =>
+  look === 'try' ? (
+    <span {...stylex.props(s.sampleCopy)}>▶</span>
+  ) : look === 'dot' ? (
+    <span {...stylex.props(s.sampleDot)} />
+  ) : look === 'copy' ? (
+    <span {...stylex.props(s.sampleCopy)}>⧉</span>
+  ) : (
+    <span {...stylex.props(s.sample, look !== 'solid' && s[look])} />
+  );
 
 /**
  * The app map: one graph of the places of an app and the ways between them, with the lantern, the whole map and the
@@ -410,15 +464,57 @@ export function AppMap({
   const [mode, setMode] = useState<string>(initialView === 'whole' || (initialView && flowIds.has(initialView)) ? initialView : 'lantern');
   /** Open stacks and actions. A stack opens in place. */
   const [open, setOpen] = useState<Set<string>>(() => new Set());
-  const [selection, setSelection] = useState<MapSelection>({ kind: 'node', id: drawnWith(view, new Set(), first) });
+  // A state is a place of its own: a link to one selects it, and the panel says what it does.
+  const [selection, setSelection] = useState<MapSelection>({ kind: 'node', id: ['state', 'action'].includes(byId.get(first)?.kind ?? '') ? first : drawnWith(view, new Set(), first) });
+  /** The selection the map opened with: until the person picks a place, the zones light every place. */
+  const firstSelection = useRef(selection);
+  // The person picked a place, or the address named one: only then does the panel of a place open.
+  const picked = selection !== firstSelection.current || !!(initialSelected && byId.has(initialSelected));
   const [layers, setLayers] = useState<MapLayers>(DEFAULT_MAP_LAYERS);
-  const [role, setRole] = useState(view.roles[0]?.id ?? '');
+  // No role at first: the map shows the whole app. A role is a choice in Layers; then what it cannot open is dark.
+  const [role, setRole] = useState('');
   // The trail holds places, never an action: opened at an action, it starts at the start of the map.
   const [trail, setTrail] = useState<string[]>(() => [drawnWith(view, new Set(), byId.get(first)?.kind === 'action' ? start : first)]);
   const [details, setDetails] = useState<MapSelection | null>(null);
   const [search, setSearch] = useState<string | null>(null);
-  const [t, setT] = useState({ x: 0, y: 0, scale: STEP_SCALE[2] });
-  const [size, setSize] = useState({ w: 1200, h: 720 });
+  /** Try the app: the place it starts at, while it is open. */
+  const [tryAt, setTryAt] = useState<string | null>(null);
+  /** The panel of the selected place: open unless the person hid it. The ways that a row of it lights. */
+  const [panelOpen, setPanelOpen] = useState(true);
+  const [hoverArcs, setHoverArcs] = useState<string[] | null>(null);
+  const lastPanel = useRef<string | null>(null);
+  const panelW = useRef(0);
+  /** The scale when the person started to move the map: a zoom far out goes on to the next step. */
+  const moveFrom = useRef<number | null>(null);
+  /** Far out, the surface under the pointer when a zoom started: a zoom in goes to it. */
+  const moveOver = useRef<{ x: number; y: number } | null>(null);
+  const farPx = useRef<{ x0: number; y0: number; w: number; h: number; k: number } | null>(null);
+  // The camera. React Flow moves the map itself, so a pan or a zoom does not draw the map again: the map draws again
+  // only for a new zoom step, or, far out, for names that grow or shrink with the scale. `t` is what the map was drawn
+  // for; `cam` is where the camera is now.
+  // With no place to open at, the map opens far out, on the apps and their screens: what the app is, before where a
+  // line goes. A link to a place opens at the screens.
+  const [t, setDrawnAt] = useState({ x: 0, y: 0, scale: STEP_SCALE[initialSelected && byId.has(initialSelected) ? 2 : 0] });
+  const cam = useRef(t);
+  const flowApi = useRef<ReactFlowInstance | null>(null);
+  const drawAgain = (a: number, b: number) => stepOf(a) !== stepOf(b) || (stepOf(b) <= 1 && Math.abs(a - b) / a > 0.03);
+  const seen = useCallback((v: { x: number; y: number; scale: number }) => {
+    cam.current = v;
+    setDrawnAt((old) => (drawAgain(old.scale, v.scale) ? v : old));
+  }, []);
+  /** Move the camera from code: the map moves, and draws again only when it must. */
+  const setT = useCallback(
+    (next: { x: number; y: number; scale: number } | ((old: { x: number; y: number; scale: number }) => { x: number; y: number; scale: number })) => {
+      const v = typeof next === 'function' ? next(cam.current) : next;
+      if (v === cam.current) return;
+      flowApi.current?.setViewport({ x: v.x, y: v.y, zoom: v.scale });
+      seen(v);
+    },
+    [seen],
+  );
+  // top: the height of the controls over the map; they take two rows in a narrow window.
+  const [size, setSize] = useState({ w: 1200, h: 720, top: CONTROLS_H });
+  const bar = useRef<HTMLDivElement>(null);
   /** A zone that the person selected: its places are lit, with a copy of each place in no zone that leads in or out. */
   const [zoneFocus, setZoneFocus] = useState<string | null>(null);
   const flowId = mode.startsWith('flow:') ? mode.slice(5) : null;
@@ -488,6 +584,10 @@ export function AppMap({
     }
     return m;
   }, [view, stays, hidden, d, line]);
+  /** The errors an action in a tray can end on, by name: the row says them, as the action has no dot to fork at (D-67). */
+  const failsOf = (action: string) => [
+    ...new Set(view.arcs.filter((a) => a.from === action && a.error && !hidden.has(a.to)).map((a) => byId.get(d(a.to))?.title ?? a.to)),
+  ];
   /** A tray the person opened or closed: it stays so, whatever the zoom. */
   const [trayPick, setTrayPick] = useState<Record<string, boolean>>({});
   const selArc = selection.kind === 'arc' ? view.arcs.find((a) => a.id === selection.id) : undefined;
@@ -505,7 +605,7 @@ export function AppMap({
         const pills = r.arcs.reduce((n, a) => n + trayPillW(a) + 6, 0);
         // The note after the controls: the action's name, and how many inputs it needs.
         const inputs = Math.max(0, ...r.arcs.map((a) => a.inputs.length));
-        const note = `${byId.get(r.action)?.title ?? ''}${inputs ? ` · needs ${inputs}` : ''}`;
+        const note = `${byId.get(r.action)?.title ?? ''}${inputs ? ` · needs ${inputs}` : ''}${failsOf(r.action).length ? ` · can fail: ${failsOf(r.action).join(', ')}` : ''}`;
         w = Math.max(w, 16 + pills + 10 + note.length * 6.6 + 16);
         const sel = r.arcs.find((a) => a.id === selArc?.id && a.inputs.length);
         const row = { ...r, y, needs: sel ? `needs ${sel.inputs.join(', ')}` : undefined };
@@ -527,15 +627,17 @@ export function AppMap({
    * Where a person dragged places to, from where the map puts them. Each layout keeps its own: the map (the lantern
    * and the whole map share one shape) and each flow line. A place dragged on the map stays on its flow line.
    */
+  /** Far out, where the person dragged each surface from its place in the grid, in px on the screen. */
+  const [farMoved, setFarMoved] = useState<Record<string, Point>>({});
   const [movedBy, setMovedBy] = useState<Record<string, Record<string, { dx: number; dy: number }>>>({});
   const shape = flowId ? `flow:${flowId}` : 'map';
   const moved = useMemo(() => movedBy[shape] ?? {}, [movedBy, shape]);
   const setMoved = (f: (m: Record<string, { dx: number; dy: number }>) => Record<string, { dx: number; dy: number }>) =>
     setMovedBy((all) => ({ ...all, [shape]: f(all[shape] ?? {}) }));
-  // Placement, by rules that every change goes through, so the map makes room and gives it back:
+  // Placement, by rules that every change goes through:
   // 1. a column whose places a layer hides gives its room back: the columns after it move left;
-  // 2. an open group (a stack of states, or an action) takes the room it needs where it is: what it would cover, and
-  //    all that is right of that, moves right;
+  // 2. an open group (a stack of states, an action, a tray, a check) opens where it is, and what it would cover moves
+  //    down out of its way: the group and the camera stay, so you still see what you opened;
   // 3. a place a person dragged keeps its move, with all that it holds.
   const placement = useMemo(() => {
     const boxes = new Map<string, Box>();
@@ -543,6 +645,8 @@ export function AppMap({
       const b = base(n.id);
       if (b) boxes.set(n.id, b);
     }
+    // The copies of the map are places too: they make room and move with the rest. A flow line has none.
+    if (!line) for (const c of view.copies) if (!hidden.has(c.id)) boxes.set(c.key, c.box);
     const shiftFrom = (x0: number, dx: number, keep: ReadonlySet<string> = new Set()) => {
       for (const [id, b] of boxes) if (!keep.has(id) && b.x >= x0 - 1) boxes.set(id, { ...b, x: b.x + dx });
     };
@@ -558,24 +662,24 @@ export function AppMap({
     const frames: GroupFrame[] = [];
     /** The open group a place or frame is part of. */
     const owner = new Map<string, string>();
-    const makeRoom = (region: Box, keep: ReadonlySet<string>) => {
-      const under = [...boxes].filter(([id, b]) => !keep.has(id) && !hidden.has(id) && b.x < region.x + region.w + 24 && b.x + b.w > region.x - 24 && b.y < region.y + region.h + 24 && b.y + b.h + LABEL_H > region.y - 24);
-      if (!under.length) return;
-      const from = Math.min(...under.map(([, b]) => b.x));
-      const dx = region.x + region.w + 56 - from;
-      shiftFrom(from, dx, keep);
-      // The frames of groups that are open there move with their places.
-      for (const f of frames) if (!keep.has(f.id) && !keep.has(f.id.slice(f.id.indexOf(':') + 1)) && f.x >= from - 1) f.x += dx;
-    };
-    /** An open action or check: its box and its frame, with room made for them. */
+    /** An open action or check: its box and its frame, over the map. */
     const placeGroup = (key: string, g: ReturnType<typeof openAction>, frame: GroupFrame) => {
       boxes.set(key, g.box);
       frames.push(frame);
-      makeRoom(g.box, new Set([key]));
     };
     // Stacks first, so an action inside a stack opens there; then left to right.
     const stackFirst = (id: string) => (byId.get(id)?.states.length ? 0 : 1);
     for (const id of [...open].sort((p, q) => stackFirst(p) - stackFirst(q) || (boxes.get(p)?.x ?? 0) - (boxes.get(q)?.x ?? 0))) {
+      // A copy of an action opens where the copy is, the place you double-clicked, not at the action far away.
+      const copyOfAct = id.startsWith('copy:') ? view.copies.find((c) => c.key === id && c.box.shape === 'dot') : undefined;
+      if (copyOfAct) {
+        const at = boxes.get(id);
+        if (at && !hidden.has(copyOfAct.id)) {
+          const g = openAction(view, copyOfAct.id, at);
+          placeGroup(id, g, { ...g.frame, id: `action:${id}` });
+        }
+        continue;
+      }
       const n = byId.get(id);
       const b = boxes.get(id);
       if (!n || !b || hidden.has(id)) continue;
@@ -603,7 +707,6 @@ export function AppMap({
           owner.set(sid, id);
         }
         frames.push(st.frame);
-        makeRoom({ ...st.frame, shape: 'card' }, new Set([id, ...inner, ...Object.keys(st.boxes)]));
       } else if (n.kind === 'action' && b.shape === 'dot' && !owner.has(id)) {
         const g = openAction(view, id, b);
         placeGroup(id, g, g.frame);
@@ -618,7 +721,6 @@ export function AppMap({
       boxes.set(key, box);
       owner.set(key, id);
       frames.push({ id: key, label: '↻ Stays on this screen', x: box.x, y: box.y, w: box.w, h: box.h });
-      makeRoom(box, new Set([id, key]));
     }
     // An open check: a copy of its action in the place of the card, which moves right to make room.
     for (const id of line ? [] : checksOpen) {
@@ -636,6 +738,54 @@ export function AppMap({
       for (let o = owner.get(k), n = 0; o && n < 8; o = owner.get(o), n++) if (o === id) return true;
       return false;
     };
+    // Rule 2: what an open group would cover in its surface moves down, with all under it in those columns; the
+    // surfaces under that one move down as much as it grows. The group and all left, right and over it stay.
+    if (!line) {
+      const inBand = (x: Box, b: (typeof view.bands)[number]) => x.x >= b.x - 1 && x.x <= b.x + b.width + 1 && x.y >= b.y - 1 && x.y <= b.y + b.height + 1;
+      const bandOf = new Map<string, number>();
+      for (const [k, b] of boxes) {
+        const i = view.bands.findIndex((x) => inBand(b, x));
+        if (i >= 0) bandOf.set(k, i);
+      }
+      const bottom = view.bands.map((b) => b.y + b.height);
+      const landed = new Set(Object.values(view.copyOf));
+      const extent = (b: Box) => (b.shape === 'dot' ? { x0: b.x - 10, x1: b.x + 10, y0: b.y - 10, y1: b.y + 10 } : { x0: b.x, x1: b.x + b.w, y0: b.y, y1: b.y + b.h + LABEL_H });
+      /** Move places down, with the open groups that they hold. */
+      const down = (keys: string[], dy: number) => {
+        const all = new Set(keys);
+        for (const k of boxes.keys()) if (keys.some((g) => holds(g, k))) all.add(k);
+        for (const k of all) boxes.set(k, { ...boxes.get(k)!, y: boxes.get(k)!.y + dy });
+        for (const f of frames) if (all.has(owner.get(f.id) ?? '')) f.y += dy;
+      };
+      for (const f of frames) {
+        const g = owner.get(f.id)!;
+        const band = bandOf.get(g);
+        // A group inside an open stack makes its room in the stack.
+        if (owner.has(g) || band === undefined) continue;
+        const r = { x0: f.x, x1: f.x + f.w, y0: f.y, y1: f.y + f.h };
+        const ofGroup = (k: string) => k === g || owner.get(k) === g;
+        // An action between the screen and its states is part of the open stack: it stays in it.
+        const between = (k: string) =>
+          byId.get(k)?.kind === 'action' && view.arcs.some((a) => a.to === k && !!a.from && ofGroup(a.from)) && view.arcs.some((a) => a.from === k && ofGroup(a.to));
+        const zone = [...boxes].filter(([k, b]) => {
+          if (k === g || owner.has(k) || bandOf.get(k) !== band) return false;
+          const e = extent(b);
+          return e.x1 > r.x0 && e.x0 < r.x1 && e.y1 > r.y0 && !between(k);
+        });
+        // A copy that no arc lands on does not show: it makes no room, but it moves with its column.
+        const hit = zone.filter(([k, b]) => (!k.startsWith('copy:') || landed.has(k)) && extent(b).y0 < r.y1);
+        if (!hit.length) continue;
+        const dy = r.y1 + 40 - Math.min(...hit.map(([, b]) => extent(b).y0));
+        down(zone.map(([k]) => k), dy);
+        const grow = Math.max(...zone.map(([k]) => extent(boxes.get(k)!).y1)) + 40 - bottom[band];
+        if (grow <= 0) continue;
+        const own = view.bands[band];
+        const under = view.bands.map((_, i) => i).filter((i) => i !== band && view.bands[i].y >= bottom[band] - 1 && view.bands[i].x < own.x + own.width && view.bands[i].x + view.bands[i].width > own.x);
+        down([...boxes.keys()].filter((k) => under.includes(bandOf.get(k) ?? -1) && !owner.has(k)), grow);
+        bottom[band] += grow;
+        for (const i of under) bottom[i] += grow;
+      }
+    }
     for (const [id, m] of Object.entries(moved)) {
       const b = boxes.get(id);
       if (b) boxes.set(id, { ...b, x: b.x + m.dx, y: b.y + m.dy });
@@ -675,7 +825,10 @@ export function AppMap({
     const arcIds = new Set(arcs.filter((a) => nodes.has(d(a.from!)) && nodes.has(d(a.to))).map((a) => a.id));
     return { nodes, arcs: arcIds };
   }, [zoneFocus, view, arcs, d]);
-  const light = mode === 'lantern' ? (zoneLight ?? hop) : null;
+  // Before the person picks a place (or the address names one), every place is lit and no place's lines draw: the
+  // map shows what the app holds, not the ways of the place it opened at (review, 2026-10-24).
+  const allLit = !picked && !flowId && mode === 'lantern' && !zoneFocus;
+  const light = mode === 'lantern' ? (allLit ? NO_LIGHT : (zoneLight ?? hop)) : null;
   // What the map draws: the placement, eased from where things were (useTween). A selection moves no place.
   const target = useMemo(() => {
     const m = new Map<string, Box>();
@@ -724,10 +877,16 @@ export function AppMap({
   };
   // A surface holds the places in its band.
   const surfaceRect = (b: (typeof view.bands)[number]) => {
-    const r = around(view.nodes.filter((n) => n.box && n.box.y >= b.y - 1 && n.box.y <= b.y + b.height + 1 && !hidden.has(n.id)).map((n) => n.id));
+    // Surfaces sit side by side: a place is in the band whose box holds it, the copies too.
+    const inBand = (x: Box) => x.y >= b.y - 1 && x.y <= b.y + b.height + 1 && x.x >= b.x - 1 && x.x <= b.x + b.width + 1;
+    const ids = [
+      ...view.nodes.filter((n) => n.box && inBand(n.box) && !hidden.has(n.id)).map((n) => n.id),
+      ...view.copies.filter((c) => copiesUsed.has(c.key) && inBand(c.box)).map((c) => c.key),
+    ];
+    const r = around(ids);
     return r
       ? { x: r.x0 - 40, y: r.y0 - 56, width: r.x1 - r.x0 + 80, height: r.y1 - r.y0 + 80 }
-      : { x: PAD - 40, y: b.y - 56, width: view.width - PAD * 2 + 80, height: b.height + 80 };
+      : { x: b.x - 40, y: b.y - 56, width: b.width + 80, height: b.height + 80 };
   };
   // The zones step shows the zones of a surface by their names, large. Their places stay: a place that you can see at a
   // zoom does not go away at it.
@@ -736,6 +895,25 @@ export function AppMap({
     [view, line, hidden, placement],
   );
   const lanes = useMemo(() => arcLanes(view, arcs, open), [view, arcs, open]);
+  /** The actions whose ways out go to places of different roles: their ways out are named by role. */
+  const roleFork = useMemo(() => {
+    const m = new Map<string, true>();
+    for (const n of view.nodes.filter((x) => x.kind === 'action')) {
+      const sets = new Set(view.arcs.filter((a) => a.from === n.id && !a.error && a.kind === 'move').map((a) => (byId.get(a.to)?.roles ?? []).join(',')));
+      if (sets.size > 1) m.set(n.id, true);
+    }
+    return m;
+  }, [view, byId]);
+  /** The actions between two places of an open stack: they are in the group too. */
+  const groupActs = useMemo(() => {
+    const inStack = (id: string) => placement.owner.has(id) || (open.has(id) && !!byId.get(id)?.states.length);
+    const into = new Set(view.arcs.filter((a) => inStack(a.to)).map((a) => a.from));
+    return new Set(view.arcs.filter((a) => a.from && inStack(d(a.from)) && into.has(a.to) && byId.get(a.to)?.kind === 'action').map((a) => a.to));
+  }, [view, open, placement, byId, d]);
+  const routes = useRef({ key: '', got: new Map<string, Point[]>() });
+  const landed = useMemo(() => new Set(Object.values(view.copyOf)), [view]);
+  const arcById = useMemo(() => new Map(view.arcs.map((a) => [a.id, a])), [view]);
+  const doors = useMemo(() => new Map(view.arcs.filter((a) => a.kind === 'door').map((a) => [a.to, a] as const).reverse()), [view]);
   const width = line ? line.width : view.width;
   const height = line ? line.height : view.height;
 
@@ -746,8 +924,9 @@ export function AppMap({
   useEffect(() => {
     const el = viewport.current;
     if (!el) return;
-    const ro = new ResizeObserver(([e]) => setSize({ w: e.contentRect.width, h: e.contentRect.height }));
+    const ro = new ResizeObserver(() => setSize({ w: el.clientWidth, h: el.clientHeight, top: Math.max(CONTROLS_H, (bar.current?.offsetHeight ?? 0) - 18) }));
     ro.observe(el);
+    if (bar.current) ro.observe(bar.current);
     return () => ro.disconnect();
   }, []);
   const centreOf = useCallback(
@@ -764,6 +943,8 @@ export function AppMap({
     [view, target, d],
   );
   const shownSelection = useRef(selection);
+  /** The next selection comes from search, the trail or a door: the map brings it on the screen. */
+  const goTo = useRef(false);
   /** The person has selected something since the map opened: the map now follows the selection. */
   const followed = useRef(false);
   // A click selects. The map moves only to bring a selection that is off the screen on it (search, the trail, a link):
@@ -772,54 +953,76 @@ export function AppMap({
     // A walk has its own camera.
     if (walk) return;
     if (line) {
-      const scale = Math.min(1, Math.max(MIN_SCALE, (size.w - 64) / width));
-      setT({ scale, x: (size.w - width * scale) / 2, y: size.h / 2 - (height / 2) * scale });
+      // A flow opens at a size to read, from its first step: a long flow scrolls to the right.
+      // The whole flow fits the window when it can be read there (down to half size); a longer one scrolls.
+      const scale = Math.min(1.2, Math.max(0.5, (size.w - 64) / width));
+      const fits = width * scale <= size.w - 64;
+      setT({ scale, x: fits ? (size.w - width * scale) / 2 : 24, y: size.top + (size.h - size.top) / 2 - (height / 2) * scale });
       return;
     }
     const c = centreOf(selection);
     if (!c) return;
     const sel = selection.kind === 'node' ? target.get(d(selection.id)) : undefined;
-    const centre = () =>
+    // The place that the map opens at is in the middle of the screen; later, a selection is moved as little as it takes.
+    const centre = (middle = false) =>
       setT((old) => {
+        // The panel of the selected place covers the right side: the middle is the middle of what is left.
+        const w = size.w - panelW.current;
+        if (middle) return { ...old, x: w / 2 - c.x * old.scale, y: size.top + (size.h - size.top) / 2 - c.y * old.scale };
         const b = sel ?? { x: c.x, y: c.y, w: 0, h: 0 };
         const [x0, y0] = [old.x + b.x * old.scale, old.y + b.y * old.scale];
         // The card of the ways under the pointer is part of what must show.
         const fork = selection.kind === 'node' && selection.id === walkAt ? 60 + 40 * Math.max(1, ways.length) : 0;
         const [x1, y1] = [old.x + (b.x + b.w) * old.scale, old.y + (b.y + b.h + (sel ? LABEL_H : 0)) * old.scale + fork];
         // Clear of the controls on top and of the trail or the walk at the bottom.
-        const [left, top, right, bottom] = [24, CONTROLS_H + 24, size.w - 24, size.h - 64];
+        const [left, top, right, bottom] = [24, size.top + 24, w - 24, size.h - 64];
         if (x0 >= left && x1 <= right && y0 >= top && y1 <= bottom) return old;
         // Partly on the screen: moved as little as it takes. Off the screen: centred.
-        if (x1 < 0 || x0 > size.w || y1 < CONTROLS_H || y0 > size.h) return { ...old, x: size.w / 2 - c.x * old.scale, y: size.h / 2 - c.y * old.scale };
+        if (x1 < 0 || x0 > w || y1 < size.top || y0 > size.h) return { ...old, x: w / 2 - c.x * old.scale, y: size.h / 2 - c.y * old.scale };
         const dx = x0 < left ? left - x0 : x1 > right ? Math.max(right - x1, left - x0) : 0;
         const dy = y0 < top ? top - y0 : y1 > bottom ? Math.max(bottom - y1, top - y0) : 0;
         return { ...old, x: old.x + dx, y: old.y + dy };
       });
     // The whole map fits on the screen when it can at the zoom step it is at, so every place shows.
     const fitWhole = () => {
-      const n = stepOf(t.scale);
-      const scale = Math.min(STEP_SCALE[n], (size.w - 64) / width, (size.h - CONTROLS_H - 40) / height);
+      const n = stepOf(cam.current.scale);
+      // Far out, the map is the grid of the surfaces: centred in the window, at the scale it is at.
+      const g = farPx.current;
+      if (n === 0 && g && !line) {
+        const sc = cam.current.scale;
+        const top = size.top + FAR_LABEL * 2.5 * g.k;
+        setT({ scale: sc, x: (size.w - g.w) / 2 - g.x0 * sc, y: top + Math.max(16, (size.h - top - g.h) / 2) - g.y0 * sc });
+        return true;
+      }
+      // Far out, the names of the surfaces stand over them, large: room for them under the controls.
+      const names = n <= 1 ? FAR_LABEL * 2.5 : 0;
+      const scale = Math.min(STEP_SCALE[n], (size.w - 64) / width, (size.h - size.top - 40 - names) / height);
       if (scale < STEP_FLOOR[n]) return false;
-      setT({ scale, x: (size.w - width * scale) / 2, y: CONTROLS_H + (size.h - CONTROLS_H - height * scale) / 2 });
+      setT({ scale, x: (size.w - width * scale) / 2, y: size.top + names + (size.h - size.top - names - height * scale) / 2 });
       return true;
     };
     // After a new selection, wait out a double-click: if the map moved at once, the second click would miss the place.
     // A new size or view centres at once.
     // A map that fits on the screen opens whole, so every place shows; then it follows the selection.
     if (shownSelection.current === selection) {
-      if (!((mode === 'whole' || !followed.current) && fitWhole())) centre();
+      if (!((mode === 'whole' || !followed.current) && fitWhole())) centre(!followed.current);
       return;
     }
     shownSelection.current = selection;
     followed.current = true;
-    const timer = setTimeout(centre, DOUBLE_CLICK_MS);
+    // A click selects what you can see: the map does not move. Only a way to a place you may not see (search, the
+    // trail, a door, a link) brings it on the screen.
+    if (!goTo.current) return;
+    goTo.current = false;
+    const timer = setTimeout(() => centre(), DOUBLE_CLICK_MS);
     return () => clearTimeout(timer);
     // Centre on a new selection only: opening a group does not move the map.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [selection, line, mode, size.w, size.h, width, height]);
+  }, [selection, line, mode, size.w, size.h, size.top, width, height]);
   // The address keeps the place and the view, so a link opens the same map.
   useEffect(() => {
-    if (!syncUrl) return;
+    // The address keeps what the person chose: a map opened far out keeps a clean address until then.
+    if (!syncUrl || (!followed.current && !initialSelected)) return;
     const url = new URL(window.location.href);
     url.searchParams.set(selection.kind, selection.id);
     url.searchParams.delete(selection.kind === 'node' ? 'arc' : 'node');
@@ -872,6 +1075,25 @@ export function AppMap({
     e.preventDefault();
   };
 
+  /** The roles of a place: those of its screen, for a state. */
+  const placeRoles = (id: string) => (byId.get(byId.get(id)?.screen ?? id) ?? byId.get(id))?.roles ?? [];
+  /** The surface a place is in, by name. */
+  const surfaceTitle = (id: string) => {
+    const n = byId.get(byId.get(id)?.screen ?? id) ?? byId.get(id);
+    return view.bands.find((b) => b.surface === n?.surface)?.title;
+  };
+  /** Where trying the app starts: the selected place, or the screen that starts a selected action or arc. */
+  // The panel shows the selected place or action at the screens zoom, in the lantern; not over Try it or a flow. It
+  // floats over the map, so it never moves the map.
+  const panelId = selection.kind === 'node' && byId.get(selection.id) ? selection.id : lastPanel.current;
+  lastPanel.current = panelId;
+  const showPanel = panelOpen && picked && !tryAt && !line && mode === 'lantern' && step >= 2 && !!panelId;
+  panelW.current = showPanel ? 340 : 0; // PANEL_W of MapPlacePanel
+  const tryStart = () => {
+    const id = selection.kind === 'node' ? selection.id : (view.arcs.find((a) => a.id === selection.id)?.from ?? start);
+    if (byId.get(id)?.kind !== 'action') return id;
+    return view.arcs.find((a) => a.to === id && a.from && byId.get(a.from)?.kind !== 'action')?.from ?? start;
+  };
   /** Select a place. It joins the trail, the places that you selected, to go back to one. */
   const choose = (id: string) => {
     setZoneFocus(null);
@@ -907,7 +1129,7 @@ export function AppMap({
     if (!b) return;
     setT((old) => {
       const scale = Math.max(old.scale, WALK_SCALE);
-      return { scale, x: size.w * 0.38 - (b.x + b.w / 2) * scale, y: CONTROLS_H + (size.h - CONTROLS_H) * 0.32 - (b.y + b.h / 2) * scale };
+      return { scale, x: size.w * 0.38 - (b.x + b.w / 2) * scale, y: size.top + (size.h - size.top) * 0.32 - (b.y + b.h / 2) * scale };
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [walkAt, walk?.length, follow, size.w, size.h]);
@@ -950,6 +1172,7 @@ export function AppMap({
   }, [walking]);
   /** Enter by a door: a new trail starts there. */
   const enter = (id: string) => {
+    goTo.current = true;
     setMode('lantern');
     setSelection({ kind: 'node', id });
     setTrail([id]);
@@ -970,13 +1193,27 @@ export function AppMap({
     });
   };
   /** Double-click: a dot or a stack opens in place; a place with no group opens its details. */
-  const openNode = (n: PlacedNode) => (n.kind === 'action' || n.states.length ? toggleOpen(n.id) : setDetails({ kind: 'node', id: n.id }));
+  // A double-click opens: an action or a stack in place; another place in Try it, as a person uses it.
+  const openNode = (n: PlacedNode) => (n.kind === 'action' || n.states.length ? toggleOpen(n.id) : setTryAt(n.id));
   /** Pick a state of a stack: its card shows it, with its arcs, and it is selected. */
   const pickFace = (screen: string, state: string) => {
     setFaces((f) => ({ ...f, [screen]: state }));
     choose(screen);
   };
-  const locked = (a: AppMapGraphArc) => a.lock.length > 0 && !a.lock.includes(role);
+  const locked = (a: AppMapGraphArc) => !!role && a.lock.length > 0 && !a.lock.includes(role);
+  /** The map shows one role at a time (brief): a place that the role does not have is dark, unless it is selected. */
+  const roleHas = (id: string) => {
+    const roles = byId.get(id)?.roles ?? [];
+    return !role || roles.length === 0 || roles.includes(role);
+  };
+  /**
+   * A surface belongs to the chosen role when its home does: a page in it that has no role (an error page) does not
+   * light the rest. The far view and the zones say the same (review, 2026-10-24).
+   */
+  const surfaceLit = (b: { surface: string }) => {
+    const home = view.surfaceDoors[b.surface];
+    return !home || roleHas(home);
+  };
   const selectedNode = selection.kind === 'node' ? d(selection.id) : null;
   const nodeTitle = (id: string) => byId.get(id)?.title ?? id;
 
@@ -986,41 +1223,140 @@ export function AppMap({
   // An open group covers what is under it: its frame, its lines and its places draw above the rest of the map. An
   // action that leads from an open stack into it draws there too, so its dot shows inside the frame.
   const inStack = (id: string) => placement.owner.has(id) || (open.has(id) && !!byId.get(id)?.states.length);
-  const openAct = (id: string) => open.has(id) && byId.get(id)?.kind === 'action' && placement.boxes.get(id)?.shape === 'card';
-  const inGroup = (id: string) =>
-    inStack(id) ||
-    openAct(id) ||
-    (byId.get(id)?.kind === 'action' &&
-      view.arcs.some((a) => a.from === id && inStack(a.to)) &&
-      view.arcs.some((a) => a.to === id && !!a.from && inStack(d(a.from))));
-  const cardBoxes = shown.filter((n) => n.kind !== 'action').map((n) => ({ id: n.id, b: boxOf(n.id)! })).filter((c) => !!c.b);
+  const openAct = (id: string) =>
+    open.has(id) && (byId.get(id)?.kind === 'action' || id.startsWith('copy:')) && placement.boxes.get(id)?.shape === 'card';
+  const inGroup = (id: string) => inStack(id) || openAct(id) || groupActs.has(id);
+  // The copies that arcs land on are cards too: a line goes around them.
+  const cardBoxes = [
+    ...shown.filter((n) => n.kind !== 'action').map((n) => ({ id: n.id, b: boxOf(n.id)! })),
+    ...(step > 0 && !line ? view.copies.filter((c) => landed.has(c.key) && !open.has(c.key) && !hidden.has(c.id)).map((c) => ({ id: c.key, b: boxOf(c.key)! })) : []),
+  ].filter((c) => !!c.b && c.b.shape === 'card');
+  // Routing a line around the cards is the slow part of a redraw. The same ends past the same cards take the same
+  // route, so a click, which changes only what is lit, routes nothing again.
+  const cardsKey = cardBoxes.map((c) => `${c.id}:${Math.round(c.b.x)},${Math.round(c.b.y)},${Math.round(c.b.w)},${Math.round(c.b.h)}`).join(';');
+  if (routes.current.key !== cardsKey) routes.current = { key: cardsKey, got: new Map() };
+  // The name under a narrow phone card is wider than the card: a line keeps clear of it too.
+  const obstacles = (ends: string[]) => cardBoxes.filter((c) => !ends.includes(c.id)).map((c) => ({ ...c.b, w: Math.max(c.b.w + 12, 120) }));
+  const route = (points: Point[], ends: string[]) => {
+    // While a place is dragged, its lines go straight: routing every line around every card at each move is slow.
+    // They go around the cards again when it is dropped.
+    if (draggingNode) return points;
+    const k = `${ends.join('|')} ${points.map((p) => `${p.x},${p.y}`).join(' ')}`;
+    let r = routes.current.got.get(k);
+    if (!r) routes.current.got.set(k, (r = overCards(points, obstacles(ends))));
+    return r;
+  };
+  const copyById = new Map(view.copies.map((c) => [c.key, c.id]));
+  /** The copies that an arc on the map lands on: a copy with no arc to it does not show. */
+  const copiesUsed = new Set<string>();
+  /** The copies that a lit line lands on. A copy stands for one way in: with no lit line to it, it is dark, as the copies of the same place elsewhere. */
+  const litCopies = new Set<string>();
+  /** The places and dots that a lit line leads into. */
+  const litInto = new Set<string>();
+  /** The actions that the selected place starts: their ways on are the selection's own ways too. */
+  const fromSelected = new Set(selectedNode ? view.arcs.filter((a) => a.from && d(a.from) === selectedNode && byId.get(a.to)?.kind === 'action').map((a) => a.to) : []);
+  const busy = showPanel && !!selectedNode && arcs.filter((a) => a.name && a.from && d(a.from) === selectedNode).length > 6;
+  const ends: Array<{ a: AppMapGraphArc; copy?: string; from: Box; to: Box; raw: Point[]; pair: string }> = [];
   for (const a of arcs) {
     // A link in a message goes in through the check of the door (brief, rule 8): to its dot, or to its open box.
-    const through = !line && step >= 2 && a.via && checks.get(d(a.to)) === a.via ? d(a.to) : undefined;
-    const card = boxOf(d(a.to));
+    // An arc to a place in another surface, or to a shared error page, lands on the copy near where it starts.
+    const copy = !line && placement.boxes.has(view.copyOf[a.id]) && copyById.get(view.copyOf[a.id]) === d(a.to) ? view.copyOf[a.id] : undefined;
+    const through = !copy && !line && step >= 2 && a.via && checks.get(d(a.to)) === a.via ? d(a.to) : undefined;
+    const card = boxOf(copy ?? d(a.to));
     const checkAt: Box | undefined =
       through && card ? (checksOpen.has(through) ? boxOf(`check:${through}`) : checkDotAt(card)) : undefined;
     const [from, to] = [boxOf(d(a.from!)), checkAt ?? card];
     if (!from || !to) continue;
-    const points = overCards(arcPoints(from, to, lanes.get(a.id) ?? 0), cardBoxes.filter((c) => c.id !== d(a.from!) && c.id !== d(a.to)).map((c) => c.b));
+    ends.push({ a, copy, from, to, raw: arcPoints(from, to, lanes.get(a.id) ?? 0), pair: `${d(a.from!)}>${copy ?? d(a.to)}:${a.kind}:${a.error}` });
+  }
+  // Ways from one place to the same place (four controls on Inicio that open Invitaciones) are one line: their names
+  // sit along it. Side by side, they read as a tangle.
+  const pairs = new Map<string, number>();
+  for (const e of ends) pairs.set(e.pair, (pairs.get(e.pair) ?? 0) + 1);
+  for (const e of ends) if ((pairs.get(e.pair) ?? 0) > 1) e.raw = arcPoints(e.from, e.to, 0);
+  // Many lines from one side of a card (a hub, as an admin home) leave from points along that side, in the order of
+  // where they go, so they fan out and their names do not pile up in one place. Many lines into one side, the same.
+  const fan = (side: 'out' | 'in') => {
+    const groups = new Map<string, typeof ends>();
+    for (const e of ends) {
+      const [b, p] = side === 'out' ? [e.from, e.raw[0]] : [e.to, e.raw[e.raw.length - 1]];
+      // Straight lines and lines with a bend alike: each leaves the side at its own point.
+      if (b.shape !== 'card' || e.raw.length > 3 || isVertical(e.raw) || p.x !== (side === 'out' ? b.x + b.w : b.x)) continue;
+      const k = `${b.x},${b.y}`;
+      groups.set(k, [...(groups.get(k) ?? []), e]);
+    }
+    for (const g of groups.values()) {
+      // One port for each line: ways merged into one line share it.
+      const ports = [...new Set(g.map((e) => e.pair))];
+      if (ports.length < 3) continue;
+      const other = (e: (typeof g)[number]) => (side === 'out' ? e.raw[1].y : e.raw[e.raw.length - 2].y);
+      const at = new Map(ports.map((p) => [p, other(g.find((e) => e.pair === p)!)]));
+      ports.sort((p, q) => at.get(p)! - at.get(q)!);
+      for (const e of g) {
+        const k = ports.indexOf(e.pair);
+        const b = side === 'out' ? e.from : e.to;
+        const y = b.y + (b.h * (k + 1)) / (ports.length + 1);
+        const last = e.raw.length - 1;
+        e.raw = e.raw.map((pt, j) => ((side === 'out' ? j === 0 : j === last) ? { ...pt, y } : pt));
+      }
+    }
+  };
+  fan('out');
+  fan('in');
+  // Lines that leave a card from its bottom (to a card under it) spread along the right of the bottom edge: the
+  // name and the address are under its left.
+  const downs = new Map<string, typeof ends>();
+  for (const e of ends) if (isVertical(e.raw) && e.from.shape === 'card' && e.raw[0].y === e.from.y + e.from.h) downs.set(`${e.from.x},${e.from.y}`, [...(downs.get(`${e.from.x},${e.from.y}`) ?? []), e]);
+  for (const g of downs.values()) {
+    const ports = [...new Set(g.map((e) => e.pair))];
+    if (ports.length < 2) continue;
+    for (const e of g) {
+      const k = ports.indexOf(e.pair);
+      const x = e.from.x + e.from.w * 0.45 + ((e.from.w * 0.5) * (k + 0.5)) / ports.length;
+      e.raw = asVertical([{ ...e.raw[0], x }, ...e.raw.slice(1)]);
+    }
+  }
+  for (const { a, copy, from, to, raw } of ends) {
+    if (copy) copiesUsed.add(copy);
+    const points = route(raw, [d(a.from!), d(a.to), copy ?? '']);
     // The lantern keeps every arc in its place, dark, as it keeps the places: a click changes only what is lit. Inside
-    // an open stack, the ways between the screen, its actions and its states stay lit: the group is what you opened.
-    const lit = !light || light.arcs.has(a.id) || (inGroup(d(a.from!)) && inGroup(d(a.to)));
-    const own = (selectedNode !== null && d(a.from!) === selectedNode) || (selection.kind === 'arc' && selection.id === a.id);
+    // an open stack too: a big stack with all its ways lit is a knot, so a click on a state lights its ways.
+    const lit = (!light || light.arcs.has(a.id)) && roleHas(d(a.from!));
+    if (copy && lit) litCopies.add(copy);
+    if (lit) litInto.add(d(a.to));
+    // The selection's own ways: from it, and on from the actions it starts.
+    const own =
+      (selectedNode !== null && (d(a.from!) === selectedNode || (byId.get(a.from!)?.kind === 'action' && fromSelected.has(a.from!)))) || (selection.kind === 'arc' && selection.id === a.id);
+    // Other lit ways (into the selection, or near it) show a step back: the selection's own ways lead.
+    const hovered = !!hoverArcs?.includes(a.id);
+    // While a row of the panel is pointed at, the selection's other ways step back too: only that way leads.
+    const near = ((!own && lit && !!light) || (own && !!hoverArcs)) && !hovered && mode === 'lantern' && !walked.has(a.id);
     const target = byId.get(d(a.to));
     lines.push({
       id: a.id,
       points,
       vertical: isVertical(points),
-      width: a.menu ? 1.2 : arcWidth(a.weight),
-      tone: locked(a) || a.menu ? 'faint' : a.error ? 'crit' : (own && mode === 'lantern') || walked.has(a.id) ? 'accent' : 'ink',
+      // The selection's own ways are lit by colour, not by weight: thin lines keep the map calm.
+      width: hovered ? 3.5 : a.menu ? 1.2 : near ? Math.min(1.5, arcWidth(a.weight)) : own && mode === 'lantern' ? Math.min(2.2, arcWidth(a.weight)) : arcWidth(a.weight),
+      tone: hovered ? 'accent' : locked(a) || a.menu ? 'faint' : a.error ? 'crit' : near ? 'muted' : (own && mode === 'lantern') || walked.has(a.id) ? 'accent' : 'ink',
       dash: locked(a) || a.error ? 'dashed' : a.kind === 'side-effect' ? 'dotted' : 'solid',
-      lit,
+      lit: lit || hovered,
       arrow: target?.kind !== 'action' || openAct(target.id),
       label: a.name ? `${a.name}: to ${target?.title ?? a.to}` : `to ${target?.title ?? a.to}`,
     });
-    const showName = a.name && (flowId || (mode === 'lantern' && lit) || (selection.kind === 'arc' && selection.id === a.id));
+    // A selected place names its own ways out; the ways into it stay lit lines, as their names belong to other places.
+    // A busy place (more than 6 named ways) with its panel open: the panel names its ways, so the map draws the lines
+    // and names only the way that a row points at. Names on a busy place pile up.
+    const quiet = busy && d(a.from!) === selectedNode && !hovered;
+    const showName = a.name && !quiet && (flowId || (mode === 'lantern' && lit && (selectedNode === null || d(a.from!) === selectedNode || inGroup(d(a.from!)))) || (selection.kind === 'arc' && selection.id === a.id) || hovered);
     if (showName) named.push({ arc: a, at: nameAt(a, points, from, to), lit, text: a.name!, points });
+    // An action that sends each role to its own place (log in: athletes to Hoy, trainers to Atletas): each way out
+    // says which role takes it, so the fork reads without the role switch.
+    const forRole = !a.name && byId.get(d(a.from!))?.kind === 'action' && target?.roles.length ? roleFork.get(d(a.from!)) : undefined;
+    if (forRole && lit && (step >= 2 || flowId)) {
+      const text = target!.roles.map((r) => view.roles.find((x) => x.id === r)?.title ?? r).join(' · ');
+      named.push({ arc: { ...a, name: text }, at: nameAt({ ...a, name: text }, points, from, to), lit, text, points });
+    }
   }
   // An open tray: a line from the card into it, and a dotted line back, as Back on sheet 3: the person stays.
   for (const id of trays.keys()) {
@@ -1063,7 +1399,7 @@ export function AppMap({
         if (!tb || hidden.has(target)) continue;
         const lane = lanesOf.get(to) ?? 0;
         lanesOf.set(to, lane + 1);
-        const points = overCards(arcPoints(cb, tb, lane), cardBoxes.filter((c) => c.id !== to && c.id !== n.id).map((c) => c.b));
+        const points = route(arcPoints(cb, tb, lane), [to, n.id]);
         lines.push({
           id: `check:${n.id}>${target}`,
           points,
@@ -1117,7 +1453,11 @@ export function AppMap({
       if (!bp || !bq) continue;
       // Drawn left to right, or top to bottom: the line has no direction.
       const [from, to] = bp.x < bq.x || (bp.x === bq.x && bp.y < bq.y) ? [bp, bq] : [bq, bp];
-      const points = overCards(arcPoints(from, to), cardBoxes.filter((c) => c.id !== p && c.id !== q).map((c) => c.b));
+      const points = route(arcPoints(from, to), [p, q]);
+      // A menu line that cannot go around the cards is not drawn: a menu is on most screens, and its long lines across
+      // the map would hide the arcs. The details of the place list where its menu goes.
+      // Tested with a margin: a menu line is optional, so it keeps well clear of cards and their names.
+      if (crossings(points, obstacles([p, q]).map((b) => ({ ...b, x: b.x - 10, y: b.y - 6, w: b.w + 20, h: b.h + 12 }))) > 0) continue;
       // A menu line looks the same lit or not: it says that two places are joined, never which way to go.
       const id = `menu:${key}`;
       // Locked for the role, as a locked arc is: dashed. The way in is locked; the way back out of it need not be.
@@ -1131,12 +1471,18 @@ export function AppMap({
   const hiddenStubs: Array<{ id: string; at: { x: number; y: number }; count: number }> = [];
   if (!line && step >= 2) {
     const drawnIds = new Set(lines.map((l) => l.id));
-    const ends = (a: AppMapGraphArc) => [d(a.from!), d(a.to)];
+    // A menu arc that a menu line tells is not hidden.
+    // An arc into a tray is not hidden: the chip or the tray tells it.
+    const byEnd = new Map<string, AppMapGraphArc[]>();
+    for (const a of view.arcs) {
+      if (!a.from || a.kind === 'door' || linked.has(a.id) || stays.has(a.to)) continue;
+      const [p, q] = [d(a.from), d(a.to)];
+      if (p === q) continue;
+      for (const e of [p, q]) byEnd.set(e, [...(byEnd.get(e) ?? []), a]);
+    }
     for (const n of shown) {
       if (n.kind === 'action') continue;
-      // A menu arc that a menu line tells is not hidden.
-      // An arc into a tray is not hidden: the chip or the tray tells it.
-      const mine = view.arcs.filter((a) => a.from && a.kind !== 'door' && !linked.has(a.id) && !stays.has(a.to) && ends(a).includes(n.id) && ends(a)[0] !== ends(a)[1]);
+      const mine = byEnd.get(n.id) ?? [];
       if (!mine.length || mine.some((a) => drawnIds.has(a.id)) || menuLinks.some((m) => m.ends.includes(n.id))) continue;
       const b = boxOf(n.id);
       if (!b) continue;
@@ -1153,11 +1499,36 @@ export function AppMap({
   }
 
   // An open tray is a place too: no name sits on it.
+  // The actions that the selected place starts say what they are, small, under their dot: a line does not end at a
+  // circle with no name.
+  const zoneTitles = step >= 2 ? view.zones.map(zoneRect).map((z) => ({ x0: z.x, x1: z.x + Math.min(z.w, 240), y0: z.y, y1: z.y + 30 })) : [];
+  const dotNames =
+    step >= 2 && mode === 'lantern' && !line
+      ? [...fromSelected]
+          .filter((id) => !openAct(id) && boxOf(d(id))?.shape === 'dot' && d(id) === id)
+          .map((id) => {
+            const b = boxOf(id)!;
+            const t = nodeTitle(id);
+            const text = t.length > 26 ? `${t.slice(0, 25).replace(/\s+\S*$/, '')}…` : t;
+            return { id, x: b.x, y: b.y + 11, text, w: text.length * 5.6 + 10 };
+          })
+          // A name that would sit on the title of a zone or on a card stays on hover only; a dot that no lit line
+          // reaches has no name, as no line shows where it is from.
+          .filter((n) => litInto.has(n.id))
+          .filter((n) => !zoneTitles.some((z) => n.x + n.w / 2 > z.x0 && n.x - n.w / 2 < z.x1 && n.y + 14 > z.y0 && n.y < z.y1))
+          .filter((n) => !cardBoxes.some(({ b }) => n.x + n.w / 2 > b.x - 30 && n.x - n.w / 2 < b.x + b.w + 6 && n.y + 14 > b.y - 12 && n.y < b.y + b.h + LABEL_H))
+      : [];
   const labels =
     step >= 2
       ? placeNames(named, [
+          ...dotNames.flatMap((n) => Array.from({ length: Math.ceil(n.w / 16) + 1 }, (_, k) => ({ box: { x: n.x - n.w / 2 + k * 16, y: n.y + 7, w: 0, h: 0, shape: 'dot' as const }, lit: true }))),
           ...shown.map((n) => ({ box: boxOf(n.id), lit: !light || light.nodes.has(n.id) })),
           ...[...trays.keys()].map((id) => ({ box: boxOf(`tray:${id}`), lit: true })),
+          ...view.copies.filter((c) => copiesUsed.has(c.key)).map((c) => ({ box: boxOf(c.key), lit: !light || litCopies.has(c.key) })),
+          // The dot of a door's check, left of its card.
+          ...closedChecks.map((c) => ({ box: { x: c.at.x, y: c.at.y, w: 0, h: 0, shape: 'dot' as const }, lit: c.lit })),
+          // The title of each zone, over its top edge: a name does not run into it.
+          ...view.zones.map(zoneRect).flatMap((z) => Array.from({ length: Math.ceil(Math.min(z.w, 220) / 16) }, (_, k) => ({ box: { x: z.x + 8 + k * 16, y: z.y + 16, w: 0, h: 0, shape: 'dot' as const }, lit: true }))),
         ])
       : [];
 
@@ -1204,30 +1575,280 @@ export function AppMap({
   /** Zoom to a step, centred on a point of the map (default: the selection, or the whole map from far). */
   const zoomTo = (n: number, at?: { x: number; y: number }) => {
     // Far: the whole map fits, and the scale stays under the step of the zones, so the step reads as far.
-    const scale = n === 0 ? Math.max(MIN_SCALE, Math.min(STEP_SCALE[0] + 0.08, (size.w - 64) / width, (size.h - 80) / height)) : STEP_SCALE[n];
+    const names = n <= 1 ? FAR_LABEL * 2.5 : 0;
+    const top = size.top + names;
+    const scale = STEP_SCALE[n];
+    // Far out, the grid of the surfaces is centred in the window: it has its own size on the screen.
+    const g = farPx.current;
+    if (n === 0 && g && !line) {
+      setT({ scale, x: (size.w - g.w) / 2 - g.x0 * scale, y: size.top + FAR_LABEL * 2.5 * g.k + Math.max(16, (size.h - size.top - FAR_LABEL * 2.5 * g.k - g.h) / 2) - g.y0 * scale });
+      return;
+    }
     const c = at ?? (n === 0 ? { x: width / 2, y: height / 2 } : (centreOf(selection) ?? { x: width / 2, y: height / 2 }));
-    setT({ scale, x: size.w / 2 - c.x * scale, y: size.h / 2 - c.y * scale });
+    // Centred on the point, but a map larger than the screen does not leave an empty side: its edge stops at the edge.
+    const clamp = (v: number, room: number, len: number, from: number) => (len <= room ? from + (room - len) / 2 : Math.min(from + 24, Math.max(from + room - len - 24, v)));
+    // At the screens, the panel of the selection floats over the right of the map: centre in the room left of it.
+    const room = size.w - (n >= 2 && panelOpen && picked && !tryAt && !line && mode === 'lantern' ? 340 : 0);
+    setT({
+      scale,
+      x: clamp(room / 2 - c.x * scale, room, width * scale, 0),
+      y: clamp(top + (size.h - top) / 2 - c.y * scale, size.h - top, height * scale, top),
+    });
   };
-  const groupLine = (l: MapArc) =>
-    l.id.startsWith('open:') || l.id.startsWith('check:') || view.arcs.some((a) => a.id === l.id && (inGroup(a.to) || inGroup(a.from ?? '')));
+  const groupLine = (l: MapArc) => {
+    const a = arcById.get(l.id);
+    return l.id.startsWith('open:') || l.id.startsWith('check:') || (!!a && (inGroup(a.to) || inGroup(a.from ?? '')));
+  };
   const topLines = lines.filter(groupLine);
   const baseLines = lines.filter((l) => !groupLine(l));
+  // Far out, the map draws each place one time (brief, Surfaces and zones): a surface that leads to another shows one
+  // arc from its main door to the place it leads to when that is a main door, else to the main door of that surface.
+  const farLines: MapArc[] = [];
+  const farNames: Array<{ id: string; at: Point; box: Rect; text: string; all: string[] }> = [];
+  /** Far out, the screens of a surface by name, its home first; a name that two screens share once, with how many. */
+  /**
+   * Far out, each surface is the list of its screens by name, its home first, a name that two screens share once with
+   * how many. The surfaces sit in a tidy grid there, titles on one line: where the places sit closer in does not matter.
+   */
+  type FarSurface = { list: Array<{ id: string; title: string; home: boolean; n: number }>; more: number; size: number; at: Point; box: Rect; frame: { x: number; y: number; width: number; height: number }; r: number; c: number };
+  const winW = size.w;
+  // A big window shows the far grid larger, up to half again: the names stay easy to read and the grid fills it.
+  let farK = 1;
+  const farGrid = (() => {
+    if (step !== 0 || line) return new Map<string, FarSurface>();
+    // Sizes on the screen first, then in map units at the end.
+    const px = FAR_LABEL * 0.85;
+    const lists = view.bands.map((b) => {
+      const inBand = (x: Box) => x.x >= b.x - 1 && x.x <= b.x + b.width + 1 && x.y >= b.y - 1 && x.y <= b.y + b.height + 1;
+      const home = view.surfaceDoors[b.surface];
+      const names = new Map<string, { id: string; title: string; home: boolean; n: number }>();
+      for (const n of view.nodes
+        .filter((x) => x.kind === 'screen' && !x.error && x.box && inBand(x.box))
+        .sort((p, q) => Number(q.id === home) - Number(p.id === home) || p.box!.y - q.box!.y || p.box!.x - q.box!.x)) {
+        const e = names.get(n.title);
+        if (e) e.n++;
+        else names.set(n.title, { id: n.id, title: n.title, home: n.id === home, n: 1 });
+      }
+      const list = [...names.values()];
+      const shown = list.slice(0, 14);
+      const w = Math.max(b.title.length * 0.9, ...shown.map((e) => e.title.length + 3)) * px * 0.62 + px * 3.2;
+      const h = (Math.max(1, shown.length) + 1) * px * 1.45 + px * 1.6;
+      return { b, list: shown, more: list.length - shown.length, w, h };
+    });
+    // Room between the boxes for the lines and their names.
+    // Between columns, room for a line's name; between rows, for the lines' tracks.
+    const [colGap, rowGap] = [FAR_LABEL * 17, FAR_LABEL * 10];
+    // As many columns as the window holds, up to three: a narrow window gets a taller grid, never a cut one.
+    const widthsFor = (c: number) => Array.from({ length: c }, (_, k) => Math.max(...lists.filter((_, i) => i % c === k).map((l) => l.w)));
+    const sum = (v: number[], gap = colGap) => v.reduce((a, x) => a + x, 0) + gap * (v.length - 1);
+    let cols = Math.min(3, lists.length);
+    while (cols > 1 && sum(widthsFor(cols)) > winW - 64) cols--;
+    const rowH = Array.from({ length: Math.ceil(lists.length / cols) }, (_, r) => Math.max(...lists.slice(r * cols, r * cols + cols).map((l) => l.h)));
+    farK = Math.max(1, Math.min(1.5, (winW - 96) / sum(widthsFor(cols)), (size.h - size.top - 64) / (sum(rowH, rowGap) + FAR_LABEL * 2.5)));
+    const m = farK / t.scale;
+    const colW = widthsFor(cols).map((v) => v * m);
+    const [sz, g, gr] = [px * m, colGap * m, rowGap * m];
+    const [x0, y0] = [Math.min(...view.bands.map((b) => b.x)), Math.min(...view.bands.map((b) => b.y))];
+    // The size of the grid on the screen, for the camera to centre it.
+    farPx.current = { x0, y0, w: sum(widthsFor(cols)) * farK, h: sum(rowH, rowGap) * farK, k: farK };
+    const out = new Map<string, FarSurface>();
+    lists.forEach((l, i) => {
+      const [c, r] = [i % cols, Math.floor(i / cols)];
+      const mv = farMoved[l.b.surface] ?? { x: 0, y: 0 };
+      const x = x0 + colW.slice(0, c).reduce((a, v) => a + v + g, 0) + mv.x / t.scale;
+      const y = y0 + rowH.slice(0, r).reduce((a, v) => a + v * m + gr, 0) + mv.y / t.scale;
+      const at = { x: x + sz * 1.6, y: y + sz * 1.4 };
+      const box: Rect = { x0: at.x, y0: at.y, x1: at.x + Math.max(...l.list.map((e) => e.title.length + 3), 4) * sz * 0.6, y1: at.y + (l.list.length + 1) * sz * 1.45 };
+      out.set(l.b.surface, { list: l.list, more: l.more, size: sz, at, box, frame: { x, y, width: l.w * m, height: l.h * m }, r, c });
+    });
+    return out;
+  })();
+  const FAR = FAR_LABEL * farK;
+  const farList = (b: (typeof view.bands)[number]): FarSurface => farGrid.get(b.surface) ?? { list: [], more: 0, size: 0, at: { x: 0, y: 0 }, box: { x0: 0, y0: 0, x1: 0, y1: 0 }, frame: { x: 0, y: 0, width: 0, height: 0 }, r: 0, c: 0 };
+  if (!line && step === 0) {
+    const bandAt = (x: Box) => view.bands.find((b) => x.x >= b.x - 1 && x.x <= b.x + b.width + 1 && x.y >= b.y - 1 && x.y <= b.y + b.height + 1);
+    const ways = new Map<string, number>();
+    /** What the ways between two surfaces are: the names of their arcs, or where they lead. */
+    const what = new Map<string, Set<string>>();
+    // The title of each surface, over its top left corner, large at this zoom.
+    const titles = view.bands.map((b) => {
+      const r = farList(b).frame;
+      return { x0: r.x, y0: r.y - (FAR * 2.4) / t.scale, x1: r.x + (b.title.length * FAR * 0.8) / t.scale, y1: r.y + 4 / t.scale };
+    });
+    // The lists of screens are in the way too: a line's name does not cover them.
+    titles.push(...view.bands.map((b) => farList(b).box));
+    for (const c of view.copies) {
+      const real = byId.get(c.id)?.box;
+      // A copy of an action is where a surface starts it: its arcs stay in that surface, so no one goes far.
+      if (c.box.shape === 'dot') continue;
+      const [from, to] = [bandAt(c.box), real && bandAt(real)];
+      if (!from || !to || from === to) continue;
+      const src = view.surfaceDoors[from.surface];
+      const dst = view.mainDoors.includes(c.id) ? c.id : view.surfaceDoors[to.surface];
+      if (!src || !dst || src === dst) continue;
+      const key = `${src}>${dst}`;
+      const through = view.arcs.filter((a) => view.copyOf[a.id] === c.key);
+      ways.set(key, (ways.get(key) ?? 0) + through.length);
+      const names = what.get(key) ?? new Set<string>();
+      const by = (a: AppMapGraphArc) => nodeTitle(copyById.get(a.from!) ?? drawnWith(view, new Set(), a.from!));
+      // A way to go is named by its control; a side effect, by the action that changes the far place.
+      for (const a of through) names.add(a.kind === 'side-effect' ? `~${by(a)}` : a.name ?? by(a));
+      what.set(key, names);
+    }
+    // One line for each two surfaces that lead to each other, with an arrow at each end that a way goes to: two lines
+    // side by side, one each way, read as one and their names mix (review, 2026-10-24).
+    const pairs = new Map<string, { a: string; b: string; n: number }>();
+    for (const [key, n] of ways) {
+      const [src, dst] = key.split('>');
+      const id = src < dst ? `${src}|${dst}` : `${dst}|${src}`;
+      const p = pairs.get(id) ?? { a: src, b: dst, n: 0 };
+      p.n += n;
+      pairs.set(id, p);
+    }
+    // The lines go through the gaps of the grid, so none crosses a box: side to side between two boxes next to each
+    // other in a row, else through the gap between the rows (or under the row), out of the bottom or the top of a box.
+    // Each line has its own place on the edge of a box and its own track in a gap, so no two lines draw as one.
+    const routes = new Map<string, Point[]>();
+    {
+      const u = farK / t.scale;
+      const cells = [...farGrid.values()];
+      const cellOf = (id: string) => {
+        const b0 = byId.get(id)?.box;
+        const band = b0 && bandAt(b0);
+        return band && farList(band);
+      };
+      const bottomOf = (r: number) => Math.max(...cells.filter((f) => f.r === r).map((f) => f.frame.y + f.frame.height));
+      const topOf = (r: number) => Math.min(...cells.filter((f) => f.r === r).map((f) => f.frame.y)) - (FAR * 2.4) / t.scale;
+      type Side = 'top' | 'bottom' | 'left' | 'right';
+      type Spec = { key: string; P: FarSurface; Q: FarSurface; sp: Side; sq: Side; gap?: string; g?: number; room?: number };
+      const specs: Spec[] = [];
+      for (const [key, { a: src, b: dst }] of pairs) {
+        const [P, Q] = [cellOf(src), cellOf(dst)];
+        if (!P || !Q || P === Q) continue;
+        if (P.r === Q.r && Math.abs(P.c - Q.c) === 1) specs.push({ key, P, Q, sp: Q.c > P.c ? 'right' : 'left', sq: Q.c > P.c ? 'left' : 'right' });
+        // In one row with a box between: under the row, in the gap to the next row when there is one, with its lines.
+        else if (P.r === Q.r) {
+          const below = cells.some((f) => f.r === P.r + 1);
+          specs.push({ key, P, Q, sp: 'bottom', sq: 'bottom', gap: `gap:${P.r}`, g: below ? (bottomOf(P.r) + topOf(P.r + 1)) / 2 : bottomOf(P.r) + 30 * u, room: below ? topOf(P.r + 1) - bottomOf(P.r) : 60 * u });
+        }
+        else {
+          const [hi, lo] = P.r < Q.r ? [P.r, Q.r] : [Q.r, P.r];
+          specs.push({ key, P, Q, sp: P.r < Q.r ? 'bottom' : 'top', sq: P.r < Q.r ? 'top' : 'bottom', gap: `gap:${hi}`, g: (bottomOf(hi) + topOf(lo)) / 2, room: topOf(lo) - bottomOf(hi) });
+        }
+      }
+      // The places on each edge, in the order of where the lines go, so they do not cross at the box.
+      const ports = new Map<string, Array<{ key: string; toward: number }>>();
+      const port = (f: FarSurface, side: Side, key: string, other: FarSurface) => {
+        const id = `${f.r}:${f.c}:${side}`;
+        const toward = side === 'left' || side === 'right' ? other.frame.y : other.frame.x + (other.c > f.c ? 1 : 0);
+        ports.set(id, [...(ports.get(id) ?? []), { key, toward }]);
+      };
+      for (const sp of specs) {
+        port(sp.P, sp.sp, sp.key, sp.Q);
+        port(sp.Q, sp.sq, sp.key, sp.P);
+      }
+      const at = (f: FarSurface, side: Side, key: string): Point => {
+        const list = [...(ports.get(`${f.r}:${f.c}:${side}`) ?? [])].sort((p, q) => p.toward - q.toward || (p.key < q.key ? -1 : 1));
+        const i = list.findIndex((x) => x.key === key);
+        const k = (i + 1) / (list.length + 1);
+        const fr = f.frame;
+        // Top and bottom: right of the title, which is over the left of a box.
+        if (side === 'top') return { x: fr.x + fr.width * (0.45 + 0.5 * k), y: fr.y - 6 * u };
+        if (side === 'bottom') return { x: fr.x + fr.width * (0.45 + 0.5 * k), y: fr.y + fr.height + 6 * u };
+        return { x: side === 'left' ? fr.x - 6 * u : fr.x + fr.width + 6 * u, y: fr.y + Math.min(fr.height, 120 * u) * k };
+      };
+      // The tracks in each gap, as far apart as a name is high, so each name sits on its own track.
+      const tracks = new Map<string, Spec[]>();
+      for (const sp of specs) if (sp.gap) tracks.set(sp.gap, [...(tracks.get(sp.gap) ?? []), sp]);
+      for (const sp of specs) {
+        const [e0, e1] = [at(sp.P, sp.sp, sp.key), at(sp.Q, sp.sq, sp.key)];
+        if (!sp.gap) {
+          // Side to side: straight, at the height of its places.
+          const y = (e0.y + e1.y) / 2;
+          routes.set(sp.key, [{ ...e0, y }, { x: (e0.x + e1.x) / 2, y }, { ...e1, y }]);
+          continue;
+        }
+        const list = tracks.get(sp.gap)!;
+        const i = list.indexOf(sp);
+        // Clear of the boxes over and under the gap.
+        const step = Math.min(26 * u, Math.max(0, Math.min(...list.map((x) => x.room ?? 0)) - 32 * u) / Math.max(1, list.length - 1));
+        const g = sp.g! + (i - (list.length - 1) / 2) * step;
+        // Square corners, a little round (the line is `square`).
+        routes.set(sp.key, Math.abs(e1.x - e0.x) < 1 ? [e0, e1] : [e0, { x: e0.x, y: g }, { x: e1.x, y: g }, e1]);
+      }
+    }
+    /** The ways from one surface to the other: the names of its controls first, then what it changes there. */
+    const waysOf = (src: string, dst: string) => {
+      const all = [...(what.get(`${src}>${dst}`) ?? [])];
+      return { goes: all.filter((x) => !x.startsWith('~')), changes: all.filter((x) => x.startsWith('~')).map((x) => x.slice(1)) };
+    };
+    // The lines with the most ways first: they get their names first.
+    for (const [key, { a: src, b: dst, n }] of [...pairs].sort((p, q) => q[1].n - p[1].n)) {
+      // From the box of one surface to the box of the other: far out, a line says that one app leads to the other, so it
+      // starts and ends at the apps, not at a row of their lists (Antonio, 2026-10-24).
+      const points = routes.get(key);
+      if (!points) continue;
+      const [there, back] = [waysOf(src, dst), waysOf(dst, src)];
+      const hasThere = ways.has(`${src}>${dst}`);
+      const hasBack = ways.has(`${dst}>${src}`);
+      const say = (from: string, to: string, w: { goes: string[]; changes: string[] }) =>
+        `${nodeTitle(from)} → ${nodeTitle(to)}: ${[...w.goes, ...w.changes.map((x) => `${x} (changes ${nodeTitle(to)})`)].join(', ')}`;
+      const all = [...(hasThere ? [say(src, dst, there)] : []), ...(hasBack ? [say(dst, src, back)] : [])];
+      farLines.push({ id: `far:${key}`, points, square: true, head: (8 * farK) / t.scale, width: ((1 + Math.min(3, n) * 0.2) * farK) / t.scale, tone: 'ink', arrow: hasThere, arrowStart: hasBack, lit: roleHas(src) && roleHas(dst), label: all.join('\n') });
+      // A far line says what goes from one surface to the other, so it is not only a line (Antonio, 2026-10-23).
+      // Every line has a short name far out: its first two ways, and how many more; all of them on hover.
+      // A name in brackets stands for text the person types (a placeholder): a plain name says more, so it goes first.
+      const goes = [...new Set([...there.goes, ...back.goes])].sort((p, q) => Number(p.startsWith('(')) - Number(q.startsWith('(')));
+      const name = (k: number) => (goes.length ? `${goes.slice(0, k).join(', ')}${goes.length > k ? ` +${goes.length - k}` : ''}` : 'Shared data');
+      // On its own line, at the first spot that no other far name, no surface title and no list covers. A short line
+      // that has no room for two names takes one, and how many more.
+      const sized = (text: string) => {
+        const [w, h] = [Math.min(text.length, 40) * FAR * 0.58 + FAR, FAR * 1.9].map((v) => v / t.scale);
+        return { text, w, h, box: (at: Point) => ({ x0: at.x - w / 2, x1: at.x + w / 2, y0: at.y - h / 2, y1: at.y + h / 2 }) };
+      };
+      // First along its longest straight piece (its track in a gap), then anywhere along it.
+      const fr = Array.from({ length: 19 }, (_, i) => 0.5 + (i % 2 ? 1 : -1) * Math.ceil(i / 2) * 0.05);
+      const longest = points.slice(1).reduce((best, q, i) => (Math.hypot(q.x - points[i].x, q.y - points[i].y) > Math.hypot(best[1].x - best[0].x, best[1].y - best[0].y) ? [points[i], q] : best), [points[0], points[1]] as Point[]);
+      const spots = [...fr.map((k) => pointAlong(longest, k)), ...fr.map((k) => pointAlong(points, k))];
+      // Not over another line either, so it is clear which line a name is for.
+      const others = [...routes].filter(([k]) => k !== key).flatMap(([, pts]) => Array.from({ length: 41 }, (_, i) => pointAlong(pts, i / 40)));
+      // The ends of its own line show too, with their arrows.
+      const ends = [points[0], points[points.length - 1]];
+      const clear = (q: Point, r: Rect, m = 0) => q.x < r.x0 - m || q.x > r.x1 + m || q.y < r.y0 - m || q.y > r.y1 + m;
+      const free = (r: Rect): boolean =>
+        [...titles, ...farNames.map((f) => f.box)].every((o) => overlap(r, o) === 0) && others.every((q) => clear(q, r)) && ends.every((q) => clear(q, r, (24 * farK) / t.scale));
+      // Over the line, beside it, when the line is too short to carry it.
+      const lifted = (h: number) => spots.map((a) => ({ x: a.x, y: a.y - h * 0.75 }));
+      const fit = [name(2), name(1)].map(sized).flatMap((z) => [...spots, ...lifted(z.h)].map((a) => ({ z, a }))).find(({ z, a }) => free(z.box(a))) ?? { z: sized(name(1)), a: spots[0] };
+      const { text, box } = fit.z;
+      const at = fit.a;
+      // A line that the chosen role hides has no name.
+      const shows = !role || (roleHas(src) && roleHas(dst)) || !!layers.others;
+      if (shows) farNames.push({ id: key, at, box: box(at), text, all });
+    }
+  }
 
-  const doorOf = (id: string) => view.arcs.find((a) => a.kind === 'door' && a.to === id);
+  const doorOf = (id: string) => doors.get(id);
   const mainDoorItems = view.mainDoors.map((id) => ({ id, label: byId.get(id)?.title ?? id, meta: byId.get(id)?.address }));
 
   // The map on React Flow: each place, dot and open group is a node that a person can drag; the areas, the lines and
   // the names are layers, one node each over the whole map, that let the hand through except on their own controls.
   // The lines draw in two layers: under the open groups and over them.
+  // In the lantern, a line that the selection does not light is hidden, unless the layer "Lines of other places" is on:
+  // dark lines that run off to far places read as noise (Antonio, 2026-10-23).
   const arcLayer = (arcs: MapArc[]) => (
     <MapArcs
       width={width}
       height={height}
-      arcs={arcs}
+      arcs={light && !layers.others ? arcs.filter((l) => l.lit !== false) : arcs}
       onSelect={(id) => view.arcs.some((a) => a.id === id) && setSelection({ kind: 'arc', id })}
       onOpen={(id) => view.arcs.some((a) => a.id === id) && setDetails({ kind: 'arc', id })}
     />
   );
+  const zonesAll = allLit;
+  // At the zones, a card's own name is too small to read: the names draw at a size to read, over the map (below).
+  const zones = step === 1 && !line;
+  const zoneNames: Array<{ id: string; x: number; y: number; text: string; lit: boolean }> = [];
   const layer = (id: string, z: number, el: ReactNode): FlowNode => ({
     id,
     type: 'el',
@@ -1254,9 +1875,14 @@ export function AppMap({
                 key={`surface:${b.surface}`}
                 variant="surface"
                 label={b.title}
-                labelSize={step <= 1 ? FAR_LABEL / t.scale : undefined}
+                labelSize={step <= 1 ? FAR / t.scale : undefined}
                 xstyle={step >= 2 && s.surfaceSubtle}
-                {...surfaceRect(b)}
+                lit={surfaceLit(b)}
+                {...(() => {
+                  // Far out, a surface is as big as the list of its screens: one padding all round.
+                  const r = surfaceRect(b);
+                  return step === 0 && farList(b).list.length ? farList(b).frame : r;
+                })()}
                 onSelect={step <= 1 ? () => zoomTo(1, { x: view.width / 2, y: b.y + b.height / 2 }) : undefined}
               />
             ))}
@@ -1273,21 +1899,24 @@ export function AppMap({
                 width={z.w}
                 height={z.h}
                 selected={zoneFocus === z.id}
-                lit={!light || zoneFocus === z.id || step < 2 || [...light.nodes].some((id) => byId.get(id)?.zone === z.id)}
+                lit={!light || allLit || zoneFocus === z.id || step < 2 || [...light.nodes].some((id) => byId.get(id)?.zone === z.id)}
                 onSelect={() => {
                   setZoneFocus(zoneFocus === z.id ? null : z.id);
                   if (step < 2) zoomTo(2, { x: z.x + z.w / 2, y: z.y + z.h / 2 });
                 }}
               />
             ))}
-          {arcLayer(step === 0 ? [] : baseLines)}
+          {/* At the zones, before a place is picked, no lines: the zoom shows what each app holds. */}
+          {arcLayer(step === 0 ? farLines : zones && zonesAll ? [] : baseLines)}
       </div>,
     ),
   ];
   /** What closes an open group: a check closes its copy, a stack or an action closes itself. */
   const closeOf = (f: { id: string }) => (f.id.startsWith('check:') ? toggleCheck : f.id.startsWith('tray:') ? toggleTray : toggleOpen);
+  // Far out, the map is the grid of the surfaces only: open groups wait, closed in, for the next zoom in.
+  const far = step === 0 && !line;
   // Open groups: their frames, which a person drags to move the group.
-  for (const f of placement.frames) {
+  for (const f of far ? [] : placement.frames) {
     const b = boxOf(f.id) ?? { x: f.x, y: f.y, w: f.w, h: f.h, shape: 'card' as const };
     const id = f.id.slice(f.id.indexOf(':') + 1);
     const isAction = f.id.startsWith('action:') || f.id.startsWith('check:');
@@ -1310,25 +1939,33 @@ export function AppMap({
             width={b.w}
             height={b.h}
             selected={isAction && selection.kind === 'node' && selection.id === id}
-            onSelect={() => (isAction ? choose(id) : setSelection({ kind: 'node', id }))}
+            onSelect={() => (isAction ? choose(copyById.get(id) ?? id) : setSelection({ kind: 'node', id }))}
             onClose={() => closeOf(f)(id)}
           />
         ),
       },
     });
   }
-  flowNodes.push(layer('layer:top', 4, arcLayer(topLines)));
+  flowNodes.push(layer('layer:top', 4, arcLayer(far || (zones && zonesAll) ? [] : topLines)));
   for (const n of shown) {
-    if (!(step > 0 || view.mainDoors.includes(n.id))) continue;
+    // Far out, the main doors stand out and the other places show faint, so a surface shows what it holds.
+    // Far out, a surface lists its screens by name (below): only its main doors are drawn, where the lines between
+    // surfaces start and end.
+    // Far out, a surface is its box and the list of its screens: no card is drawn.
+    if (step === 0) continue;
     const b = boxOf(n.id);
     if (!b) continue;
     const top = inGroup(n.id);
-    const lit = !light || light.nodes.has(n.id) || top;
-    const selected = selection.kind === 'node' && d(selection.id) === n.id;
+    // At the zones, before the person picks a place, every place of the chosen role is lit: the zoom shows what the app
+    // holds, not the ways of the place the map opened at.
+    const lit = ((zonesAll || !light || light.nodes.has(n.id)) && roleHas(n.id)) || top || (selection.kind === 'node' && d(selection.id) === n.id);
+    const selected = picked && selection.kind === 'node' && d(selection.id) === n.id;
     const label = `${KIND_WORD[n.kind]} ${n.title}${n.error ? ', error' : ''}${n.states.length ? `, ${n.states.length + 1} states` : ''}`;
     const door = doorOf(n.id);
     if (n.kind === 'action') {
       if (openAct(n.id)) continue;
+      // An action shows only on a lit line (at the zones) or once a place is picked: alone, a dot says nothing.
+      if (zonesAll || (zones && !light?.nodes.has(n.id))) continue;
       flowNodes.push({
         id: `place:${n.id}`,
         type: 'el',
@@ -1344,21 +1981,22 @@ export function AppMap({
       continue;
     }
     // A stack card stands for the state picked inside it: its name, and its arcs.
+    if (zones) zoneNames.push({ id: n.id, x: b.x, y: b.y + b.h, text: n.title, lit });
     const face = !open.has(n.id) && faces[n.id] && faces[n.id] !== n.id ? byId.get(faces[n.id]) : undefined;
     flowNodes.push({
       id: `place:${n.id}`,
       type: 'el',
       position: { x: b.x, y: b.y },
       width: CARD_W,
-      height: CARD_H + LABEL_H,
+      height: b.h + LABEL_H,
       zIndex: top ? 5 : 1,
       data: {
         drag: n.id,
         el: (
           <AppMapNode
             kind={n.kind}
-            title={n.title}
-            meta={face ? `state · ${face.title}` : metaOf(n)}
+            title={zones ? '' : n.title}
+            meta={zones ? undefined : face ? `state · ${face.title}` : metaOf(n)}
             error={face ? face.error : n.error}
             wireframe={n.wireframe}
             // A state with no screenshot shows the screenshot of its screen.
@@ -1366,6 +2004,7 @@ export function AppMap({
             x={0}
             y={0}
             width={CARD_W}
+            card={b.w !== CARD_W ? { w: b.w, h: b.h } : undefined}
             lit={lit}
             selected={selected}
             door={door ? { locked: door.lock.length > 0, main: door.main, singleUse: door.singleUse, clock: !!door.schedule } : null}
@@ -1381,12 +2020,74 @@ export function AppMap({
       },
     });
   }
+  // The copies of far places: places on the map like the rest, under an open group, and a person can drag them.
+  for (const c of view.copies) {
+    if (!(step > 0 && copiesUsed.has(c.key) && !open.has(c.key))) continue;
+    // At the zones, a copy shows only with the lit line that leads to it.
+    if ((zones && !litCopies.has(c.key)) || zonesAll) continue;
+    const n = byId.get(c.id)!;
+    const b = boxOf(c.key)!;
+    const lit = (zonesAll || !light || litCopies.has(c.key)) && roleHas(c.id);
+    // A copy of an action is its dot, where another surface starts it.
+    if (b.shape === 'dot') {
+      flowNodes.push({
+        id: `place:${c.key}`,
+        type: 'el',
+        position: { x: b.x - DOT_R, y: b.y - DOT_R },
+        width: DOT_R * 2,
+        height: DOT_R * 2,
+        zIndex: 1,
+        data: {
+          drag: c.key,
+          el: <ActionDot x={DOT_R} y={DOT_R} lit={lit} selected={selection.kind === 'node' && selection.id === c.id} label={`Copy of action ${n.title}`} onSelect={() => choose(c.id)} onOpen={() => toggleOpen(c.key)} />,
+        },
+      });
+      continue;
+    }
+    const w = Math.max(COPY_W, b.w);
+    if (zones) zoneNames.push({ id: c.key, x: b.x, y: b.y + b.h, text: n.title, lit });
+    flowNodes.push({
+      id: `place:${c.key}`,
+      type: 'el',
+      position: { x: b.x, y: b.y },
+      width: w,
+      height: b.h + LABEL_H,
+      zIndex: 1,
+      data: {
+        drag: c.key,
+        el: (
+          <AppMapNode
+            kind={n.kind === 'action' ? 'screen' : n.kind}
+            title={zones ? '' : n.title}
+            error={n.error}
+            wireframe={n.wireframe}
+            picture={cardPicture(n.picture)}
+            x={0}
+            y={0}
+            width={w}
+            card={b.w < COPY_W ? { w: b.w, h: b.h } : undefined}
+            copy
+            // A copy says that it is one, and where the place itself is.
+            // The ⧉ badge says that it is a copy; under its name, the app the place is in, so a way into another
+            // role's app says so.
+            meta={view.bands.find((x) => x.surface === n.surface)?.title ?? 'copy'}
+            lit={lit}
+            selected={selection.kind === 'node' && d(selection.id) === c.id}
+            label={`Copy of ${KIND_WORD[n.kind].toLowerCase()} ${n.title}, in ${view.bands.find((x) => x.surface === n.surface)?.title ?? 'another place'}`}
+            data-copy-of={c.id}
+            data-map-copy
+            onSelect={() => choose(c.id)}
+          />
+        ),
+      },
+    });
+  }
   flowNodes.push(
     layer(
       'layer:front',
       6,
       <>
-          {placement.frames.map((f) => {
+          {(far ? [] : placement.frames).map((f) => {
             const b = boxOf(f.id) ?? { x: f.x, y: f.y, w: f.w, h: f.h };
             const id = f.id.slice(f.id.indexOf(':') + 1);
             return (
@@ -1399,7 +2100,7 @@ export function AppMap({
               />
             );
           })}
-          {copies.map((c) => {
+          {(far ? [] : copies).map((c) => {
             const n = byId.get(c.id)!;
             return (
               <AppMapNode
@@ -1413,13 +2114,28 @@ export function AppMap({
                 width={COPY_W}
                 copy
                 selected={selection.kind === 'node' && d(selection.id) === c.id}
-                label={`${KIND_WORD[n.kind]} ${n.title}, a copy`}
+                label={`Copy of ${KIND_WORD[n.kind].toLowerCase()} ${n.title}`}
                 data-copy-of={c.id}
                 onSelect={() => choose(c.id)}
               />
             );
           })}
-          {closedChecks.map((c) => (
+          {zoneNames.map((z) => {
+            // As wide as the room to the next name to its right in the same row, and no wider than a short name.
+            const next = Math.min(...zoneNames.filter((o) => o !== z && o.x > z.x && Math.abs(o.y - z.y) < 30 / t.scale).map((o) => o.x));
+            const maxWidth = Math.min(160 / t.scale, (Number.isFinite(next) ? next - z.x : Infinity) - 8 / t.scale);
+            return (
+              <span key={`zn:${z.id}`} data-zone-name={z.id} {...stylex.props(s.at(z.x, z.y + 3 / t.scale), s.zoneName(11 / t.scale, Math.max(CARD_W, maxWidth)), !z.lit && s.farDim)}>
+                {z.text}
+              </span>
+            );
+          })}
+          {(far ? [] : dotNames).map((n) => (
+            <span key={`dotname:${n.id}`} data-dot-name={n.id} {...stylex.props(s.at(n.x, n.y), s.dotName)}>
+              {n.text}
+            </span>
+          ))}
+          {(far ? [] : closedChecks).map((c) => (
             <ActionDot
               key={`check:${c.id}`}
               x={c.at.x}
@@ -1429,6 +2145,82 @@ export function AppMap({
               onSelect={() => choose(c.id)}
               onOpen={() => toggleCheck(c.id)}
             />
+          ))}
+          {/* Far out, each surface says what it holds: its screens by name, its home first. */}
+          {step === 0 &&
+            !line &&
+            view.bands.map((b) => {
+              const { list, more, size, at, frame } = farList(b);
+              if (!list.length) return null;
+              return [
+                // The box of a surface: a drag moves it, a click zooms in on it.
+                <div
+                  key={`drag:${b.surface}`}
+                  data-surface-drag={b.surface}
+                  aria-hidden
+                  onPointerDown={(e) => {
+                    if (e.button !== 0) return;
+                    e.stopPropagation();
+                    const start = { x: e.clientX, y: e.clientY };
+                    const from = farMoved[b.surface] ?? { x: 0, y: 0 };
+                    let moved = false;
+                    const move = (ev: PointerEvent) => {
+                      const [dx, dy] = [ev.clientX - start.x, ev.clientY - start.y];
+                      if (!moved && Math.hypot(dx, dy) < 4) return;
+                      moved = true;
+                      setFarMoved((o) => ({ ...o, [b.surface]: { x: from.x + dx, y: from.y + dy } }));
+                    };
+                    const up = () => {
+                      window.removeEventListener('pointermove', move);
+                      window.removeEventListener('pointerup', up);
+                      if (!moved) zoomTo(1, { x: view.width / 2, y: b.y + b.height / 2 });
+                    };
+                    window.addEventListener('pointermove', move);
+                    window.addEventListener('pointerup', up);
+                  }}
+                  {...stylex.props(s.at(frame.x, frame.y), s.farHandle(frame.width, frame.height))}
+                />,
+                <div
+                  key={`list:${b.surface}`}
+                  data-surface-list={b.surface}
+                  // The surfaces of other roles dim with their frame.
+                  {...stylex.props(s.at(at.x, at.y), s.farList(size), !surfaceLit(b) && s.farDim)}
+                >
+                  {list.map((e) => (
+                    <div key={e.title}>
+                      {/* A name goes to its screen, at the zoom of the screens. */}
+                      <button
+                        type="button"
+                        onClick={() => {
+                          const box = byId.get(e.id)?.box;
+                          goTo.current = true;
+                          choose(e.id);
+                          if (box) zoomTo(2, { x: box.x + box.w / 2, y: box.y + box.h / 2 });
+                        }}
+                        {...stylex.props(s.farItem, e.home && s.farHome, shared.focusRing)}
+                      >
+                        {e.home ? '⌂ ' : ''}
+                        {e.title}
+                        {e.n > 1 ? ` ×${e.n}` : ''}
+                      </button>
+                    </div>
+                  ))}
+                  {more > 0 && <div {...stylex.props(s.farMore)}>+{more} more</div>}
+                </div>,
+              ];
+            })}
+          {/* The title of a zone over the lines: a line passing behind it does not strike it through. */}
+          {step >= 2 &&
+            !line &&
+            view.zones.map(zoneRect).map((z) => (
+              <span key={`zt:${z.id}`} aria-hidden {...stylex.props(text.label, s.at(z.x + 14, z.y + 10), s.zoneTitle, !(!light || allLit || zoneFocus === z.id || [...light.nodes].some((id) => byId.get(id)?.zone === z.id)) && s.zoneTitleDim)}>
+                {z.title}
+              </span>
+            ))}
+          {farNames.map((f) => (
+            <span key={`far:${f.id}`} data-far-name={f.id} title={f.all.join('\n')} {...stylex.props(s.at(f.at.x, f.at.y), s.farName(FAR / t.scale))}>
+              {f.text}
+            </span>
           ))}
           {menuLinks.map((m) => (
             <span key={m.id} data-menu-link={m.ends.join(' ')} data-locked={m.shut || undefined} role="img" aria-label={`Menu: ${m.names.join(', ')}${m.shut ? ', locked' : ''}`} title={`Menu\n${m.names.join('\n')}`} {...stylex.props(s.at(m.at.x, m.at.y), s.menuIcon)}>
@@ -1575,6 +2367,11 @@ export function AppMap({
                       {nodeTitle(r.action)}
                       {inputs > 0 && !r.needs ? ` · needs ${inputs}` : ''}
                     </Text>
+                    {failsOf(r.action).length > 0 && (
+                      <Text variant="small" tone="crit" as="span" xstyle={[s.trayNote, !lit && s.chipDark]} title="The action can fail: the person sees this error">
+                        · can fail: {failsOf(r.action).join(', ')}
+                      </Text>
+                    )}
                   </div>
                   {r.needs && (
                     <Text variant="small" as="span" xstyle={s.trayNeeds}>
@@ -1588,12 +2385,14 @@ export function AppMap({
           {labels.map(({ arc, at, lit }) => (
             <ArcLabel
               key={arc.id}
-              name={arc.name}
+              // What the screen shows; the note that tells two like controls apart is on hover, with the whole name.
+              name={controlName(arc.name!).text}
               control={arc.control}
               x={at.x}
               y={at.y}
               inputs={arc.inputs}
               picture={cardPicture(arc.picture)}
+              pictureWidth={nameWidth(arc) - 24}
               locked={locked(arc)}
               error={arc.error}
               sideEffect={arc.kind === 'side-effect'}
@@ -1626,25 +2425,46 @@ export function AppMap({
 
   return (
     <div onKeyDown={shortcuts ? undefined : searchKey} {...sx([s.root, rootHeight !== undefined && s.height(rootHeight), xstyle], className, style)}>
-      <div {...stylex.props(s.controls, s.noSelect)}>
-        <MapControlBar>
-          <ViewSelector value={mode} flows={view.flows} onChange={setMode} />
+      <div ref={bar} {...stylex.props(s.controls, s.noSelect)}>
+        <MapControlBar xstyle={s.controlsOn}>
+          {/* With a role chosen, the flows of that role: its jobs, not every flow of the app. */}
+          <ViewSelector value={mode} flows={role ? view.flows.filter((f) => `flow:${f.id}` === mode || f.steps.some((x) => placeRoles(x).includes(role))) : view.flows} onChange={setMode} />
+          <RoleSwitch roles={view.roles} role={role} onRole={setRole} />
           <MapMenu label="Main doors" trigger="Doors" sections={[{ heading: 'Main doors', items: mainDoorItems }]} onChange={enter} />
           <LayersControl
             layers={[
               { id: 'errors', label: 'Errors', on: layers.errors, sample: <Sample look="dashed" /> },
               { id: 'sideEffects', label: 'Side effects', on: layers.sideEffects, sample: <Sample look="dotted" /> },
               { id: 'menu', label: 'Menu lines', on: layers.menu, sample: <Sample look="thin" /> },
+              { id: 'others', label: 'Lines of other places', on: !!layers.others, sample: <Sample look="locked" /> },
             ]}
             onToggle={(id) => setLayers((l) => ({ ...l, [id]: !l[id as keyof typeof l] }))}
-            roles={view.roles}
-            role={role}
-            onRole={setRole}
+            roles={[]}
+            legend={[
+              { sample: <Sample look="solid" />, label: 'A way: a link or a button takes you there' },
+              { sample: <Sample look="dot" />, label: 'An action: the app runs it, then sends you on' },
+              { sample: <Sample look="locked" />, label: 'Locked for the role you picked' },
+              { sample: <Sample look="copy" />, label: 'A copy of a place shown elsewhere' },
+              { sample: <Sample look="try" />, label: 'Double-click a screen, or ▶ Try it: use it as a person would' },
+            ]}
           />
-          {!line && <ZoomSteps step={step} steps={STEPS} onChange={(n) => zoomTo(n)} />}
+          {!line && (
+            <ZoomSteps
+              step={step}
+              steps={STEPS}
+              // Closer in, the buttons zoom on the middle of what you see: the map does not jump to the selection.
+              onChange={(n) => {
+                const c = cam.current;
+                const room = size.w - panelW.current;
+                zoomTo(n, step >= 1 && n >= 1 ? { x: (room / 2 - c.x) / c.scale, y: (size.top + (size.h - size.top) / 2 - c.y) / c.scale } : undefined);
+              }}
+            />
+          )}
           <MapButton shortcut="/" onClick={() => setSearch('')}>
             Search
           </MapButton>
+          <MapButton onClick={() => setTryAt(tryStart())}>▶ Try it</MapButton>
+          {!panelOpen && <MapButton onClick={() => setPanelOpen(true)}>☰ What you can do</MapButton>}
         </MapControlBar>
       </div>
       <div ref={viewport} onClickCapture={onClickCapture} {...stylex.props(s.viewport, s.noSelect)}>
@@ -1658,16 +2478,42 @@ export function AppMap({
           data-motion={moving || draggingNode ? 'moving' : walk && follow ? 'walking' : undefined}
           nodes={flowNodes}
           nodeTypes={NODE_TYPES}
-          viewport={{ x: t.x, y: t.y, zoom: t.scale }}
-          onViewportChange={(v) => setT({ x: v.x, y: v.y, scale: v.zoom })}
+          defaultViewport={{ x: cam.current.x, y: cam.current.y, zoom: cam.current.scale }}
+          onInit={(api) => {
+            flowApi.current = api;
+            api.setViewport({ x: cam.current.x, y: cam.current.y, zoom: cam.current.scale });
+          }}
+          onMove={(_, v) => seen({ x: v.x, y: v.y, scale: v.zoom })}
           onMoveStart={(e) => {
             // A move of the map by the code comes with a stand-in event ({ sync: true }), not a DOM event.
             if (!(e instanceof Event)) return;
+            moveFrom.current = cam.current.scale;
+            moveOver.current = null;
+            const el = viewport.current;
+            if (step === 0 && !line && el && 'clientX' in e) {
+              const r = el.getBoundingClientRect();
+              const c = cam.current;
+              const at = { x: ((e as MouseEvent).clientX - r.left - c.x) / c.scale, y: ((e as MouseEvent).clientY - r.top - c.y) / c.scale };
+              const b = view.bands.find((x) => {
+                const f = farList(x).frame;
+                return at.x >= f.x && at.x <= f.x + f.width && at.y >= f.y - (FAR * 2.4) / c.scale && at.y <= f.y + f.height;
+              });
+              // Its top left in the window, with its title: a surface can be larger than the window at the zones.
+              const [w, h] = [(size.w - 48) / STEP_SCALE[1], (size.h - size.top - 48) / STEP_SCALE[1]];
+              if (b) moveOver.current = { x: b.x - 24 / STEP_SCALE[1] + Math.min(b.width + 48 / STEP_SCALE[1], w) / 2, y: b.y - (FAR_LABEL * 3) / STEP_SCALE[1] + Math.min(b.height, h) / 2 };
+            }
             setMoving(true);
             // The person moves the map: the camera of a walk stops following, until Follow.
             if (walk) setFollow(false);
           }}
-          onMoveEnd={() => setMoving(false)}
+          onMoveEnd={() => {
+            setMoving(false);
+            // Far out, the grid does not change with the zoom: a zoom in goes on to the zones, a zoom out back to the grid.
+            const from = moveFrom.current;
+            moveFrom.current = null;
+            if (from === null || line || stepOf(cam.current.scale) !== 0 || Math.abs(cam.current.scale - from) < 0.001) return;
+            zoomTo(cam.current.scale > from ? 1 : 0, cam.current.scale > from ? (moveOver.current ?? undefined) : undefined);
+          }}
           onNodeDragStart={onNodeDragStart}
           onNodeDrag={onNodeDrag}
           onNodeDragStop={onNodeDragStop}
@@ -1723,6 +2569,7 @@ export function AppMap({
           </Text>
           {crumbs(trail, (i) => {
             setTrail(trail.slice(0, i + 1));
+            goTo.current = true;
             setSelection({ kind: 'node', id: trail[i] });
           })}
         </nav>
@@ -1733,6 +2580,46 @@ export function AppMap({
       </p>
 
       <Details view={view} hrefs={hrefs} target={details} onClose={() => setDetails(null)} role={role} />
+      {showPanel && panelId && (
+        <MapPlacePanel
+          view={view}
+          id={panelId}
+          role={role}
+          picture={hrefs?.picture}
+          onHover={setHoverArcs}
+          onGo={(id) => {
+            setHoverArcs(null);
+            goTo.current = true;
+            choose(id);
+          }}
+          onTry={() => setTryAt(tryStart())}
+          onFlow={(f) => {
+            setHoverArcs(null);
+            setMode(`flow:${f}`);
+          }}
+          onClose={() => {
+            setHoverArcs(null);
+            setPanelOpen(false);
+          }}
+        />
+      )}
+      {tryAt && (
+        <MapTry
+          key={tryAt}
+          view={view}
+          start={tryAt}
+          flow={flowId ?? undefined}
+          role={role}
+          onRole={setRole}
+          picture={hrefs?.picture}
+          onClose={() => setTryAt(null)}
+          onShow={(id) => {
+            setTryAt(null);
+            goTo.current = true;
+            choose(id);
+          }}
+        />
+      )}
 
       <BareModal open={search !== null} onClose={() => setSearch(null)} aria-label="Search the map">
         <CommandPalette
@@ -1741,6 +2628,7 @@ export function AppMap({
           onClose={() => setSearch(null)}
           onSelect={(value) => {
             setSearch(null);
+            goTo.current = true;
             const i = value.indexOf(':');
             const [kind, id] = [value.slice(0, i), value.slice(i + 1)];
             if (kind === 'flow') setMode(`flow:${id}`);
@@ -1748,8 +2636,9 @@ export function AppMap({
             else {
               setMode((m) => (m.startsWith('flow:') ? 'lantern' : m));
               const screen = byId.get(id)?.screen;
+              // A state found by name: its card shows it, and it is the selection, so the panel says what it does.
               if (screen) pickFace(screen, id);
-              else choose(id);
+              choose(id);
               // From far, a place found by name comes into view at the step of the screens.
               const b = step < 2 ? boxOf(d(id)) : undefined;
               if (b) zoomTo(2, { x: b.x + b.w / 2, y: b.y + b.h / 2 });
@@ -1762,9 +2651,11 @@ export function AppMap({
             <CommandGroup label="Places">
               {view.nodes
                 .filter((n) => matches(`${n.title} ${n.id}`, search ?? ''))
+                // The chosen role's places first: two screens named Atletas, the trainer's one first for a trainer.
+                .sort((p, q) => Number(!!role && placeRoles(q.id).includes(role)) - Number(!!role && placeRoles(p.id).includes(role)))
                 .slice(0, 30)
                 .map((n) => (
-                  <CommandItem key={n.id} value={`node:${n.id}`} icon={n.kind === 'action' ? '•' : n.kind === 'message' ? '✉' : '▭'} meta={KIND_WORD[n.kind]}>
+                  <CommandItem key={n.id} value={`node:${n.id}`} icon={n.kind === 'action' ? '•' : n.kind === 'message' ? '✉' : '▭'} meta={`${KIND_WORD[n.kind]}${surfaceTitle(n.id) ? ` · ${surfaceTitle(n.id)}` : ''}`}>
                     {n.title}
                   </CommandItem>
                 ))}
@@ -1810,8 +2701,22 @@ function Details({ view, hrefs, target, onClose, role }: { view: AppMapView; hre
       heading = n.title;
       kind = KIND_WORD[n.kind];
       // The screen itself: its screenshot when the map has one, else its wireframe, large.
+      // A screen with a picture for each view shows both, the intended view first (D-66).
+      const both = n.pictures?.phone && n.pictures.desktop && hrefs?.picture ? ([n.view === 'phone' ? 'phone' : 'desktop', n.view === 'phone' ? 'desktop' : 'phone'] as const) : null;
       picture =
-        n.picture && hrefs?.picture ? (
+        both && hrefs?.picture ? (
+          <span {...stylex.props(s.pictures)}>
+            {both.map((v, i) => (
+              <span key={v} {...stylex.props(s.pictureWrap, v === 'phone' ? s.phoneShot : s.desktopShot)}>
+                <img src={hrefs.picture!(n.pictures![v]!)} alt={`Screenshot of ${n.title} on a ${v}`} {...stylex.props(s.picture, s.pictureFit)} />
+                <Text variant="small" tone="muted">
+                  {v === 'phone' ? 'Phone' : 'Desktop'}
+                  {i === 0 ? ' · the view it is made for' : ''}
+                </Text>
+              </span>
+            ))}
+          </span>
+        ) : n.picture && hrefs?.picture ? (
           <img src={hrefs.picture(n.picture)} alt={`Screenshot of ${n.title}`} {...stylex.props(s.picture)} />
         ) : n.kind !== 'action' ? (
           <span {...stylex.props(s.pictureWrap)}>
@@ -1827,8 +2732,12 @@ function Details({ view, hrefs, target, onClose, role }: { view: AppMapView; hre
         value: n.address ? <InlineCode>{n.address}</InlineCode> : n.kind === 'state' ? `None: a state is reached by walking from ${title(n.screen!)}.` : 'None',
       });
       items.push({ term: 'Roles', value: n.roles.length ? n.roles.map(roleTitle).join(', ') : 'Everyone' });
+      if (n.kind === 'screen' || n.kind === 'state') items.push({ term: 'Made for', value: n.view === 'phone' ? 'A phone' : 'A desktop' });
       items.push({ term: 'Kind', value: n.error ? 'Error: it shows a failure' : 'Good' });
       if (n.states.length) items.push({ term: 'States', value: [n.title, ...n.states.map(title)].join(' · ') });
+      // A menu line is drawn only where it goes around the cards: the details always say where the menu goes.
+      const menu = [...new Set(view.arcs.filter((a) => a.menu && a.from === n.id).map((a) => `${a.name ?? title(a.to)} → ${title(a.to)}`))];
+      if (menu.length) items.push({ term: 'Menu', value: menu.join(' · ') });
       if (n.owner) items.push({ term: 'Owner', value: n.owner });
       if (info?.feature) {
         items.push({ term: 'Feature', value: hrefs?.feature ? <TextLink href={hrefs.feature(info.feature.id)}>{info.feature.title} →</TextLink> : info.feature.title });

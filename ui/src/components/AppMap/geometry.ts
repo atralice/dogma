@@ -32,7 +32,11 @@ export function arcPoints(from: Box, to: Box, lane = 0): Point[] {
   // neither card. It leaves at the right of the bottom edge: the name and the address are under the left of a card.
   if (from.shape === 'card' && to.shape === 'card' && Math.abs(a.x - c.x) < from.w + 40 && Math.abs(a.x - c.x) >= 24) {
     if (to.y > from.y + from.h + 40) return vertical([{ x: from.x + from.w - 18 + dy, y: from.y + from.h }, { x: c.x + dy, y: to.y }]);
-    if (to.y + to.h + 40 < from.y) return vertical([{ x: a.x + dy, y: from.y }, { x: to.x + to.w - 18 + dy, y: to.y + to.h }]);
+    // Up into a card: into its right side, low, as its name is under it.
+    if (to.y + to.h + 40 < from.y) {
+      const end = { x: to.x + to.w, y: to.y + to.h - 10 - Math.abs(dy) / 2 };
+      return [{ x: a.x + dy, y: from.y }, { x: end.x + 36, y: end.y + 24 }, end];
+    }
   }
   // In the same column: bow out to the right, so the line does not cross the cards between the two.
   if (Math.abs(a.x - c.x) < 24) {
@@ -86,3 +90,92 @@ const vertical = (points: Point[]) => {
 };
 /** A line that arcPoints routes from the bottom of a card to the top of another: it leaves and arrives up and down. */
 export const isVertical = (points: readonly Point[]) => verticalRoutes.has(points);
+/** Mark points as an upright line, as arcPoints does, after they are moved. */
+export const asVertical = (points: Point[]) => vertical(points);
+
+/**
+ * The curve that the map draws through the points of a line, as cubic pieces (start, control, control, end). Two points:
+ * an S that leaves and comes in level, or upright for a steep or upright line. More: a smooth curve through each point.
+ */
+export function curveOf(p: readonly Point[], vertical = false): Array<[Point, Point, Point, Point]> {
+  if (p.length < 2) return [];
+  if (p.length === 2) {
+    const [a, b] = p;
+    if (vertical || Math.abs(b.y - a.y) > Math.abs(b.x - a.x) * 1.4) {
+      const my = (a.y + b.y) / 2;
+      return [[a, { x: a.x, y: my }, { x: b.x, y: my }, b]];
+    }
+    const mx = (a.x + b.x) / 2;
+    return [[a, { x: mx, y: a.y }, { x: mx, y: b.y }, b]];
+  }
+  return p.slice(0, -1).map((p1, i) => {
+    const p0 = p[i - 1] ?? p1, p2 = p[i + 1], p3 = p[i + 2] ?? p2;
+    return [p1, { x: p1.x + (p2.x - p0.x) / 6, y: p1.y + (p2.y - p0.y) / 6 }, { x: p2.x - (p3.x - p1.x) / 6, y: p2.y - (p3.y - p1.y) / 6 }, p2];
+  });
+}
+
+/** Points along the drawn curve of a line, 12 to a piece. */
+function along(points: readonly Point[], vertical = false): Point[] {
+  const out: Point[] = [points[0]];
+  for (const [a, b, c, d] of curveOf(points, vertical))
+    for (let i = 1; i <= 12; i++) {
+      const t = i / 12, u = 1 - t;
+      out.push({ x: u * u * u * a.x + 3 * u * u * t * b.x + 3 * u * t * t * c.x + t * t * t * d.x, y: u * u * u * a.y + 3 * u * u * t * b.y + 3 * u * t * t * c.y + t * t * t * d.y });
+    }
+  return out;
+}
+
+/**
+ * A straight, level line that would cross a card on its way bows over the cards it crosses, as "sends the email" does
+ * on sheet 7. Other lines keep their points.
+ */
+/** The cards, with the name under each, that the straight line from a to b crosses. */
+function cardsOn(a: Point, b: Point, cards: readonly Box[], labelH: number) {
+  return cards.filter((c) => {
+    const [x0, x1, y0, y1] = [c.x - 4, c.x + c.w + 4, c.y - 4, c.y + c.h + labelH];
+    // Most cards are nowhere near the line: a card outside its box is not hit.
+    if (Math.max(a.x, b.x) <= x0 || Math.min(a.x, b.x) >= x1 || Math.max(a.y, b.y) <= y0 || Math.min(a.y, b.y) >= y1) return false;
+    for (let i = 1; i <= 15; i++) {
+      const [x, y] = [a.x + ((b.x - a.x) * i) / 16, a.y + ((b.y - a.y) * i) / 16];
+      if (x > x0 && x < x1 && y > y0 && y < y1) return true;
+    }
+    return false;
+  });
+}
+
+/** The cards that the drawn curve of a line crosses. */
+function cardsAlong(points: readonly Point[], cards: readonly Box[], labelH: number): Box[] {
+  const c = along(points, isVertical(points));
+  return [...new Set(c.slice(1).flatMap((q, i) => cardsOn(c[i], q, cards, labelH)))];
+}
+
+/** How many cards the drawn curve of a line crosses. */
+export function crossings(points: readonly Point[], cards: readonly Box[], labelH = 36) {
+  return cardsAlong(points, cards, labelH).length;
+}
+
+export function overCards(points: Array<{ x: number; y: number }>, cards: Box[], labelH = 36) {
+  if (points.length !== 2 && points.length !== 3) return points;
+  const [p, q] = [points[0], points[points.length - 1]];
+  // A line with a bend already (a way back to an earlier column) keeps it where it crosses nothing. The test is on the
+  // curve that the map draws, not on the straight lines between the points.
+  const bend = points.length === 3 ? points[1] : null;
+  const crossed = cardsAlong(points, cards, labelH);
+  if (!crossed.length) return points;
+  // Over the cards it crosses, or under them when that is nearer: the side whose bend crosses no card wins.
+  const mid = bend?.x ?? (p.x + q.x) / 2;
+  const over = { x: mid, y: Math.min(...crossed.map((b) => b.y)) - 34 };
+  const under = { x: mid, y: Math.max(...crossed.map((b) => b.y + b.h + labelH)) + 34 };
+  const cost = (w: Point) => cardsAlong([p, w, q], cards, labelH).length;
+  const level = Math.abs(q.y - p.y) <= Math.abs(q.x - p.x);
+  // Clear of every card between the two ends, when the nearer bends still cross one.
+  const between = cards.filter((c) => c.x + c.w > Math.min(p.x, q.x) && c.x < Math.max(p.x, q.x));
+  const top = { x: mid, y: Math.min(over.y, ...between.map((c) => c.y - 34)) };
+  const bottom = { x: mid, y: Math.max(under.y, ...between.map((c) => c.y + c.h + labelH + 34)) };
+  // The bend can also stand near either end, so the line drops onto its card past the cards in between.
+  // Or a quarter of the way along, where the cards in between leave a gap.
+  const near = [Math.max(p.x, q.x) - 60, Math.min(p.x, q.x) + 60, (3 * p.x + q.x) / 4, (p.x + 3 * q.x) / 4];
+  const sides = [over, under, top, bottom, ...near.flatMap((x) => [over, under, top, bottom].map((b) => ({ x, y: b.y })))].map((w) => ({ w, c: cost(w) }));
+  sides.sort((a, b) => a.c - b.c || (level ? a.w.y - b.w.y : Math.abs(a.w.y - (p.y + q.y) / 2) - Math.abs(b.w.y - (p.y + q.y) / 2)));
+  return [p, sides[0].w, q];
+}

@@ -20,7 +20,12 @@ export interface AppMapGraphNode {
   address?: string;
   main: boolean;
   feature?: string;
+  /** The picture of its intended view. */
   picture?: string;
+  /** Its picture for each view, when the map has more than one (D-66). */
+  pictures?: { phone?: string; desktop?: string };
+  /** The device it is made for (D-65). */
+  view?: 'phone' | 'desktop';
   owner?: string;
 }
 
@@ -59,8 +64,17 @@ export const CARD_W = 140;
 export const CARD_H = Math.round(CARD_W * 0.62);
 export const LABEL_H = 36;
 /** About how wide the name of an arc draws: its text, its input squares and a lock. The layout and the map share it. */
-export const nameWidth = (a: Pick<AppMapGraphArc, 'name' | 'inputs' | 'lock'>) =>
-  a.name ? Math.min(200, 28 + a.name.length * 7 + (a.lock.length ? 18 : 0)) : 0;
+export const nameWidth = (a: Pick<AppMapGraphArc, 'name' | 'inputs' | 'lock' | 'picture'>) => {
+  const text = a.name ? 28 + a.name.length * 7 + (a.lock.length ? 18 : 0) : 0;
+  // A screenshot of the control shows in place of the name, a little wider than the name would be (D-61).
+  return Math.min(220, a.picture ? text + 44 : text);
+};
+/** A screen made for a phone is a tall card, as a phone is (D-65). It fits the row of a card, with its name under it. */
+export const PHONE_W = 58;
+export const PHONE_H = 112;
+/** The size of the card of a place: a phone screen is tall, the rest are wide. */
+export const cardSize = (n: Pick<AppMapGraphNode, 'kind' | 'view'>) =>
+  (n.kind === 'screen' || n.kind === 'state') && n.view === 'phone' ? { w: PHONE_W, h: PHONE_H } : { w: CARD_W, h: CARD_H };
 /** Distance between two columns of places. */
 export const COL = 320;
 /** Where an action dot sits in the gap between two columns: past the middle, so the name of the arc into it has room. */
@@ -84,7 +98,9 @@ export interface SurfaceBand {
   /** A surface id, or `other` for places that no arc ties to a surface. */
   surface: string;
   title: string;
+  x: number;
   y: number;
+  width: number;
   height: number;
 }
 
@@ -111,6 +127,21 @@ export interface NodeDetails {
   feature?: { id: string; title: string; critical: boolean; control: string };
 }
 
+/**
+ * A place drawn one more time, near the places that lead to it, so that the layout does not turn around it (brief,
+ * Surfaces and zones): a place in another surface, or an error page that many screens share. It stays one node.
+ */
+export interface PlaceCopy {
+  /** `copy:<id>@<n>`: the key of its box. */
+  key: string;
+  /** The place it is a copy of. */
+  id: string;
+  box: Box;
+}
+
+/** The width of a copy: smaller than a card, so it reads as a pointer to the place. */
+export const COPY_W = 96;
+
 export interface AppMapView {
   details: Record<string, NodeDetails>;
   nodes: PlacedNode[];
@@ -120,6 +151,9 @@ export interface AppMapView {
   surfaceDoors: Record<string, string>;
   bands: SurfaceBand[];
   zones: ZoneFrame[];
+  copies: PlaceCopy[];
+  /** The copy that an arc lands on, by arc id, in place of the place itself. */
+  copyOf: Record<string, string>;
   width: number;
   height: number;
   flows: FlowLineView[];
@@ -128,10 +162,10 @@ export interface AppMapView {
 }
 
 /** Room on a flow line between two cards, and before each action dot: the name of the arc into a dot sits there. */
-const FLOW_GAP = 180;
-const FLOW_DOT_ROOM = 200;
+const FLOW_GAP = 150;
+const FLOW_DOT_ROOM = 170;
 /** Room between the last dot before a card and the card. */
-const FLOW_DOT_LEAD = 120;
+const FLOW_DOT_LEAD = 100;
 
 /**
  * Positions of a flow drawn as a line: its steps in order, left to right. Places that are not steps are not drawn.
@@ -156,10 +190,14 @@ export function flowLayout(view: AppMapView, flowId: string): { boxes: Record<st
     if (i > 0) {
       const seg = into(id);
       const dots = seg ? via(seg).length : 0;
-      x += CARD_W + (dots ? dots * FLOW_DOT_ROOM + FLOW_DOT_LEAD : FLOW_GAP);
+      // An action step is a dot: it takes the room of its name, not of a card.
+      const prev = view.nodes.find(nd => nd.id === steps[i - 1]);
+      x += (prev?.kind === 'action' ? CARD_W / 2 : CARD_W) + (dots ? dots * FLOW_DOT_ROOM + FLOW_DOT_LEAD : FLOW_GAP);
     }
     const n = view.nodes.find(nd => nd.id === id);
-    boxes[id] = n?.kind === 'action' ? { x: x + CARD_W / 2, y: y + CARD_H / 2, w: 0, h: 0, shape: 'dot' } : { x, y, w: CARD_W, h: CARD_H, shape: 'card' };
+    // A card has the shape it has on the map (a phone screen is tall), centred on the line of the flow.
+    const size = n ? cardSize(n) : { w: CARD_W, h: CARD_H };
+    boxes[id] = n?.kind === 'action' ? { x: x + CARD_W / 2, y: y + CARD_H / 2, w: 0, h: 0, shape: 'dot' } : { x: x + (CARD_W - size.w) / 2, y: y + CARD_H / 2 - size.h / 2, w: size.w, h: size.h, shape: 'card' };
   });
   for (const seg of flow.segments) {
     const a = boxes[seg.from], b = boxes[seg.to];
@@ -176,7 +214,7 @@ export function flowLayout(view: AppMapView, flowId: string): { boxes: Record<st
           : { x: lo + ((hi - lo) * (k + 1)) / (all.length + 1), y: y + CARD_H + LABEL_H + 40, w: 0, h: 0, shape: 'dot' };
     });
   }
-  return { boxes, width: x + CARD_W + PAD, height: y + CARD_H + LABEL_H + PAD + 60 };
+  return { boxes, width: x + CARD_W + PAD, height: y + CARD_H / 2 + PHONE_H / 2 + LABEL_H + PAD + 60 };
 }
 
 /** A way out of a place, for a walk: the arcs it takes (through an action to one of its outcomes) and where it lands. */
@@ -226,7 +264,8 @@ export function lastFlowStep(walk: ReadonlyArray<WalkStep> | null | undefined): 
 export function walkWays(view: AppMapView, flow: FlowLineView, at: string, role: string, step: number = flow.steps.indexOf(at)): WalkWay[] {
   const nodes = new Map(view.nodes.map(n => [n.id, n]));
   const moves = (from: string) => view.arcs.filter(a => a.from === from && a.kind === 'move' && !a.menu && nodes.has(a.to));
-  const shut = (a: AppMapGraphArc) => a.lock.length > 0 && !a.lock.includes(role);
+  // No role chosen: every way is open.
+  const shut = (a: AppMapGraphArc) => !!role && a.lock.length > 0 && !a.lock.includes(role);
   const ways: WalkWay[] = [];
   for (const a of moves(at)) {
     const n = nodes.get(a.to)!;
@@ -261,7 +300,7 @@ export function doorChecks(view: AppMapView): Map<string, string> {
  */
 export function checkWays(view: AppMapView, at: string, action: string, role: string): WalkWay[] {
   const nodes = new Map(view.nodes.map(n => [n.id, n]));
-  const shut = (lock: string[]) => lock.length > 0 && !lock.includes(role);
+  const shut = (lock: string[]) => !!role && lock.length > 0 && !lock.includes(role);
   const door = view.arcs.find(a => a.kind === 'door' && a.to === at);
   const outs = view.arcs.filter(a => a.from === action && a.kind === 'move' && nodes.has(a.to) && a.to !== at);
   return [
@@ -320,8 +359,10 @@ export interface MapLayers {
   sideEffects: boolean;
   /** The faint menu lines. A menu arc is never drawn as an arc: a menu is on most screens, so its arcs join everything. */
   menu: boolean;
+  /** In the lantern, the lines of the places that are not lit, dark. Off (the default): only what the selection touches. */
+  others?: boolean;
 }
-export const DEFAULT_MAP_LAYERS: MapLayers = { errors: true, sideEffects: true, menu: true };
+export const DEFAULT_MAP_LAYERS: MapLayers = { errors: true, sideEffects: true, menu: true, others: false };
 
 export type MapSelection = { kind: 'node'; id: string } | { kind: 'arc'; id: string };
 
@@ -434,6 +475,9 @@ export interface GroupFrame {
  * (sheet 2). An action dot that leads from the screen to its states sits between, and each arc from it goes to its own
  * row, so no arc crosses a card. The screen keeps its place. The frame covers what is under it while it is open.
  */
+/** The most states in one column of an open stack. */
+const STACK_ROWS = 5;
+
 export function openStack(view: AppMapView, screen: string, box: Box, hidden: ReadonlySet<string> = new Set(), after = -Infinity): { boxes: Record<string, Box>; frame: GroupFrame } {
   const n0 = view.nodes.find(x => x.id === screen)!;
   // A state that a layer hides takes no room in the frame.
@@ -442,16 +486,21 @@ export function openStack(view: AppMapView, screen: string, box: Box, hidden: Re
   // Past the action dots that the screen leads to, when a wide gap puts them past one column.
   const dots = view.arcs.filter(a => a.from === screen).map(a => view.nodes.find(x => x.id === a.to)).filter(x => x?.kind === 'action' && x.box).map(x => x!.box!.x);
   const x = Math.max(box.x + COL, after, ...dots.filter(d => d < box.x + 2 * COL).map(d => d + 54));
+  // Many states open in columns of at most STACK_ROWS, so a big stack is a block, not one long column.
   n.states.forEach((id, i) => {
-    boxes[id] = { x, y: box.y + i * ROW, w: CARD_W, h: CARD_H, shape: 'card' };
+    boxes[id] = { x: x + Math.floor(i / STACK_ROWS) * (CARD_W + 60), y: box.y + (i % STACK_ROWS) * ROW, w: CARD_W, h: CARD_H, shape: 'card' };
   });
-  const rows = Math.max(1, n.states.length);
-  return { boxes, frame: { id: `stack:${screen}`, label: `${n0.title} · ${n0.states.length + 1} states · select one, then close: the card shows it`, x: box.x - 24, y: box.y - 34, w: x - box.x + CARD_W + 48, h: (rows - 1) * ROW + CARD_H + LABEL_H + 58 } };
+  const rows = Math.max(1, Math.min(STACK_ROWS, n.states.length));
+  const cols = Math.max(1, Math.ceil(n.states.length / STACK_ROWS));
+  return { boxes, frame: { id: `stack:${screen}`, label: `${n0.title} · ${n0.states.length + 1} states`, x: box.x - 24, y: box.y - 34, w: x - box.x + cols * CARD_W + (cols - 1) * 60 + 48, h: (rows - 1) * ROW + CARD_H + LABEL_H + 58 } };
 }
 
 /** The draw id of a node while some stacks are open: a state in an open stack is drawn by itself. */
+const screenCache = new WeakMap<object, Map<string, string | undefined>>();
 export function drawnWith(view: AppMapView, open: ReadonlySet<string>, id: string): string {
-  const screen = view.nodes.find(n => n.id === id)?.screen ?? stackActions(view.nodes, view.arcs).get(id);
+  let screens = screenCache.get(view.nodes);
+  if (!screens) screenCache.set(view.nodes, (screens = new Map(view.nodes.map(n => [n.id, n.screen]))));
+  const screen = screens.get(id) ?? stackActions(view.nodes, view.arcs).get(id);
   return screen && !open.has(screen) ? screen : id;
 }
 
@@ -471,7 +520,9 @@ export function stackActions(nodes: readonly AppMapGraphNode[], arcs: readonly A
   for (const a of arcs) {
     if (!a.from || kind.get(a.to) !== 'action') continue;
     const screen = screenOf.get(a.from);
-    if (screen && arcs.some(b => b.from === a.to && screenOf.get(b.to) === screen && b.to !== screen)) out.set(a.to, screen);
+    // An error state is not a step of the stack: an action that comes back only to an error stays on the screen, in
+    // the tray of each screen that starts it (D-67).
+    if (screen && arcs.some(b => b.from === a.to && !b.error && screenOf.get(b.to) === screen && b.to !== screen)) out.set(a.to, screen);
   }
   stackActionCache.set(arcs, out);
   return out;
@@ -479,9 +530,10 @@ export function stackActions(nodes: readonly AppMapGraphNode[], arcs: readonly A
 
 const stayActionCache = new WeakMap<object, Set<string>>();
 /**
- * The actions that leave the person where they are: no arc leaves them, no door goes through them, and a place
- * starts them. The map draws no dot for them: the place that starts them holds them in its tray (D-62). An action
- * with a side effect keeps its dot, so its dotted line shows what it causes (D-63).
+ * The actions that leave the person where they are: no arc leaves them but to an error, no door goes through them, and
+ * a place starts them. The map draws no dot for them: the place that starts them holds them in its tray (D-62), and the
+ * row of the tray names the errors (D-67). An action with a side effect keeps its dot, so its dotted line shows what it
+ * causes (D-63).
  */
 export function stayActions(nodes: readonly AppMapGraphNode[], arcs: readonly AppMapGraphArc[]): Set<string> {
   const hit = stayActionCache.get(arcs);
@@ -491,7 +543,7 @@ export function stayActions(nodes: readonly AppMapGraphNode[], arcs: readonly Ap
   for (const n of nodes) {
     if (n.kind !== 'action') continue;
     const into = arcs.filter(a => a.to === n.id);
-    if (arcs.some(a => a.from === n.id) || into.some(a => a.kind === 'door' || !a.from)) continue;
+    if (arcs.some(a => a.from === n.id && !a.error) || into.some(a => a.kind === 'door' || !a.from)) continue;
     if (into.some(a => kind.get(a.from!) !== 'action')) out.add(n.id);
   }
   stayActionCache.set(arcs, out);
@@ -502,11 +554,94 @@ export function stayActions(nodes: readonly AppMapGraphNode[], arcs: readonly Ap
  * An open action: a box in the place of its dot, that says what the action does (sheet 4). The arcs come to the box and
  * leave from it. The box shows no modules: the map shows no code (D-177-1).
  */
+/**
+ * What an open action box says: the first sentence of what the action does, cut at about two lines. The details
+ * show all of it.
+ */
+export function actionBrief(what: string | undefined): string | undefined {
+  if (!what) return undefined;
+  const first = what.match(/^.*?[.!?](?=\s|$)/)?.[0] ?? what;
+  const cut = first.length > 120 ? `${first.slice(0, 120).replace(/\s+\S*$/, '')}…` : first;
+  return cut.length < what.trim().length && !cut.endsWith('…') ? `${cut} …` : cut;
+}
+
 export function openAction(view: AppMapView, id: string, dot: Box): { box: Box; frame: GroupFrame } {
   const n = view.nodes.find(x => x.id === id);
   const label = `Action · ${n?.title ?? id}`;
-  // Wide enough for the name in capitals and the close button.
-  const w = Math.max(240, Math.round(60 + label.length * 7.5)), h = 84;
+  const note = actionBrief(n?.what);
+  // Wide enough for the name in capitals and the close button; tall enough for what it does, at about 6.6 px a
+  // letter and 25 px a line of the small text, so the text stays inside the box.
+  const w = Math.max(320, Math.round(60 + label.length * 7.5));
+  const lines = Math.ceil(((note ?? '').length * 6.6) / (w - 32));
+  const h = Math.max(84, 52 + lines * 25);
   const box: Box = { x: dot.x - 12, y: dot.y - h / 2, w, h, shape: 'card' };
-  return { box, frame: { id: `action:${id}`, label, note: n?.what, x: box.x, y: box.y, w, h } };
+  return { box, frame: { id: `action:${id}`, label, note, x: box.x, y: box.y, w, h } };
+}
+
+/** One thing a person can do on a screen: a control, and where it takes them. */
+export interface ScreenWay {
+  arc: AppMapGraphArc;
+  name: string;
+  /** The place it lands on, when no action runs between. */
+  to?: string;
+  /** The action that runs first, with its outcomes: where the person goes when it works and when it fails. */
+  action?: AppMapGraphNode;
+  outcomes: Array<{ arc: AppMapGraphArc; to: string; error: boolean; stays: boolean }>;
+  /** Places that the action changes for other people (side effects). */
+  changes: string[];
+  locked: boolean;
+}
+
+/**
+ * What a person can do on a place, as if they used the app: each control with where it goes, the action between and
+ * its outcomes; the menu apart; and the ways in. A state has the controls of its screen too.
+ */
+export function screenWays(view: AppMapView, at: string, role: string): { ways: ScreenWay[]; menu: ScreenWay[]; into: Array<{ from: string; name: string }> } {
+  const nodes = new Map(view.nodes.map(n => [n.id, n]));
+  const screen = nodes.get(at)?.screen ?? at;
+  const here = new Set([screen, ...(nodes.get(screen)?.states ?? [])]);
+  const shut = (a: AppMapGraphArc) => !!role && a.lock.length > 0 && !a.lock.includes(role);
+  const seen = new Set<string>();
+  const ways: ScreenWay[] = [], menu: ScreenWay[] = [];
+  // A state's own controls first: they are what is new on the screen.
+  const own = (x: AppMapGraphArc) => (x.from === at ? 0 : 1);
+  for (const a of view.arcs.filter(x => x.kind === 'move' && (x.from === at || (x.from === screen && at !== screen)) && nodes.has(x.to)).sort((p, q) => own(p) - own(q))) {
+    const n = nodes.get(a.to)!;
+    const key = `${a.name ?? ''}>${a.to}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    const act = n.kind === 'action' ? n : undefined;
+    const outs = act ? view.arcs.filter(b => b.from === act.id && b.kind === 'move' && nodes.has(b.to)) : [];
+    const way: ScreenWay = {
+      arc: a,
+      name: a.name ?? n.title,
+      to: act ? undefined : a.to,
+      action: act,
+      outcomes: outs.map(b => ({ arc: b, to: b.to, error: b.error, stays: here.has(b.to) })).sort((p, q) => Number(p.error) - Number(q.error)),
+      changes: act ? [...new Set(view.arcs.filter(b => b.from === act.id && b.kind === 'side-effect').map(b => b.to))] : [],
+      // Locked by the arc, or because the place or the action it leads to is not for the role.
+      locked: shut(a) || (!!role && n.roles.length > 0 && !n.roles.includes(role)),
+    };
+    (a.menu ? menu : ways).push(way);
+  }
+  // The ways in: from a place, or from the places whose action sends the person here.
+  const into: Array<{ from: string; name: string }> = [];
+  for (const a of view.arcs.filter(x => x.kind === 'move' && here.has(x.to) && x.from && !here.has(x.from))) {
+    const f = nodes.get(a.from!);
+    if (!f) continue;
+    if (f.kind !== 'action') into.push({ from: f.id, name: a.name ?? f.title });
+    else for (const b of view.arcs.filter(x => x.kind === 'move' && x.to === f.id && x.from && !here.has(x.from) && nodes.get(x.from)?.kind !== 'action')) into.push({ from: b.from!, name: `${b.name ?? f.title} · ${f.title}` });
+  }
+  const once = new Map(into.map(x => [`${x.from}|${x.name}`, x]));
+  return { ways, menu, into: [...once.values()] };
+}
+
+/**
+ * The name of a control, split: what the screen shows ("Sem N", "‹"), and a note that tells it apart from a control
+ * with the same text ("encabezado de la semana"). A name with no note in parentheses is all text.
+ */
+export function controlName(name: string): { text: string; note?: string } {
+  const m = name.match(/^(.*?)\s*\(([^()]*)\)\s*$/);
+  if (!m || !m[1].trim()) return { text: name };
+  return { text: m[1].trim(), note: m[2].trim() };
 }

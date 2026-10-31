@@ -54,3 +54,5 @@ export * from './components/AppMap/geometry.js';
 export * from './components/AppMap/model.js';
 export * from './components/AppMap/layout.js';
 export * from './components/AppMap/AppMap.js';
+export * from './components/SystemMap/systemLayout.js';
+export * from './components/SystemMap/SystemMap.js';

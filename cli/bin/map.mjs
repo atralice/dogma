@@ -1811,6 +1811,7 @@ var require_picomatch2 = __commonJS({
 // ../packages/core/dist/types.js
 var SCHEMA_VERSION = 5;
 var PREVIOUS_SCHEMA_VERSION = 4;
+var VIEWS = ["phone", "desktop"];
 var NODE_KINDS = ["screen", "message", "third-party", "cli", "action"];
 var CONTROL_WEIGHTS = {
   cta: 10,
@@ -5394,10 +5395,10 @@ function gateLines(map2) {
 
 // ../packages/core/dist/validator.js
 var FIELDS = {
-  surfaces: ["id", "title", "what", "reach", "entry", "appears_in", "audiences", "owners", "deprecated"],
+  surfaces: ["id", "title", "what", "reach", "entry", "appears_in", "audiences", "owners", "deprecated", "view"],
   features: ["id", "surface", "title", "what", "reach", "entry", "modules", "tests", "appears_in", "audiences", "owners", "deprecated", "internal"],
   modules: ["id", "title", "paths", "deps", "reads", "writes", "calls", "owners"],
-  nodes: ["id", "kind", "title", "what", "surface", "zone", "roles", "error", "entry", "feature", "modules", "picture", "door", "arcs", "states", "owner", "channel"],
+  nodes: ["id", "kind", "title", "what", "surface", "zone", "roles", "error", "entry", "feature", "modules", "picture", "view", "door", "arcs", "states", "owner", "channel"],
   states: ["id", "title", "error", "picture", "arcs"],
   arcs: ["name", "to", "control", "weight", "kind", "inputs", "menu", "picture", "data"],
   door: ["address", "schedule", "main", "single_use", "action"],
@@ -5510,6 +5511,20 @@ function validate(map2, options = {}) {
       for (const w of steWarnings(text))
         warn(file, field, w);
   };
+  const checkPicture = (file, field, value) => {
+    if (value === void 0)
+      return;
+    const paths = isText(value) ? [value] : value && typeof value === "object" && !Array.isArray(value) ? Object.entries(value) : null;
+    if (!paths)
+      return err(file, field, "expected a path, or a map with phone and desktop paths");
+    for (const p of paths) {
+      const [key, path] = typeof p === "string" ? [null, p] : p;
+      if (key !== null && !VIEWS.includes(key))
+        err(file, `${field}.${key}`, `a picture has one of: ${VIEWS.join(", ")}`);
+      else if (!isText(path) || files && !pathExists(files, path))
+        err(file, key ? `${field}.${key}` : field, `"${String(path)}" does not exist`);
+    }
+  };
   const checkPaths = (file, field, value, required) => {
     if (value === void 0 || Array.isArray(value) && value.length === 0) {
       if (required)
@@ -5575,6 +5590,8 @@ function validate(map2, options = {}) {
     checkOwners(file, s.owners);
     checkSte(file, "what", s.what);
     checkSte(file, "reach", s.reach);
+    if (s.view !== void 0 && !VIEWS.includes(s.view))
+      err(file, "view", `expected one of: ${VIEWS.join(", ")}`);
   }
   for (const { file, data: f } of map2.features) {
     checkFields("features", file, f);
@@ -5765,8 +5782,9 @@ function validate(map2, options = {}) {
           if (!moduleIds.has(m))
             err(file, "modules", `unknown module "${m}"`);
     }
-    if (n.picture !== void 0 && (!isText(n.picture) || files && !pathExists(files, n.picture)))
-      err(file, "picture", `"${String(n.picture)}" does not exist`);
+    checkPicture(file, "picture", n.picture);
+    if (n.view !== void 0 && (kind !== "screen" || !VIEWS.includes(n.view)))
+      err(file, "view", `a screen has one of: ${VIEWS.join(", ")}`);
     if (kind === "third-party" && !isText(n.owner))
       err(file, "owner", "missing: the company that owns the page");
     if (n.owner !== void 0 && kind !== "third-party")
@@ -5825,8 +5843,7 @@ function validate(map2, options = {}) {
             err(file, `${f}.title`, "missing required field");
           if (state.error !== void 0 && typeof state.error !== "boolean")
             err(file, `${f}.error`, "expected true or false");
-          if (state.picture !== void 0 && (!isText(state.picture) || files && !pathExists(files, state.picture)))
-            err(file, `${f}.picture`, `"${String(state.picture)}" does not exist`);
+          checkPicture(file, `${f}.picture`, state.picture);
           checkArcs(file, `${f}.arcs`, "state", state.arcs);
         });
       }

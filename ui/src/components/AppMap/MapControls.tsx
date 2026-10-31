@@ -52,7 +52,7 @@ const s = stylex.create({
     left: 0,
     zIndex: 20,
     minWidth: 240,
-    maxHeight: 420,
+    maxHeight: 'min(560px, calc(100vh - 140px))',
     overflowY: 'auto',
     boxSizing: 'border-box',
     paddingBlock: 6,
@@ -265,10 +265,12 @@ export interface LayersControlProps extends StyleProps {
   /** The role the map shows. One at a time. */
   role?: string;
   onRole?: (id: string) => void;
+  /** How to read the map: what each kind of line and mark means. */
+  legend?: ReadonlyArray<{ sample: ReactNode; label: string }>;
 }
 
 /** Layers show or hide one kind of thing. Closed, a button with the count of layers that are on. The role is a choice, not a switch. */
-export function LayersControl({ layers, onToggle, roles, role, onRole, xstyle, className, style }: LayersControlProps) {
+export function LayersControl({ layers, onToggle, roles, role, onRole, legend, xstyle, className, style }: LayersControlProps) {
   const { open, setOpen, ref } = usePopover();
   const id = useId();
   const on = layers.filter(l => l.on).length;
@@ -281,6 +283,35 @@ export function LayersControl({ layers, onToggle, roles, role, onRole, xstyle, c
       </button>
       {open && (
         <div id={id} role="group" aria-label="Layers" {...stylex.props(s.panel)}>
+          {/* The role first: it changes what the whole map shows. */}
+          {roles.length > 0 && onRole && (
+            <>
+              <span {...stylex.props(text.label, s.heading)}>Role · one at a time</span>
+              <div role="radiogroup" aria-label="Role" {...stylex.props(s.roles)}>
+                <button type="button" role="radio" aria-checked={role === ''} onClick={() => onRole('')} {...stylex.props(s.role, role === '' && s.roleOn, shared.focusRingInset)}>
+                  All
+                </button>
+                {roles.map(r => (
+                  <button key={r.id} type="button" role="radio" aria-checked={r.id === role} onClick={() => onRole(r.id)} {...stylex.props(s.role, r.id === role && s.roleOn, shared.focusRingInset)}>
+                    {r.title}
+                  </button>
+                ))}
+              </div>
+              <div aria-hidden {...stylex.props(s.divider)} />
+            </>
+          )}
+          {legend && legend.length > 0 && (
+            <>
+              <span {...stylex.props(text.label, s.heading)}>How to read</span>
+              {legend.map(l => (
+                <div key={l.label} {...stylex.props(s.layer)}>
+                  <span aria-hidden {...stylex.props(s.sample)}>{l.sample}</span>
+                  <span {...stylex.props(s.layerName)}>{l.label}</span>
+                </div>
+              ))}
+              <div aria-hidden {...stylex.props(s.divider)} />
+            </>
+          )}
           <span {...stylex.props(text.label, s.heading)}>Layers</span>
           {layers.map(l => (
             <div key={l.id} {...stylex.props(s.layer)}>
@@ -291,19 +322,6 @@ export function LayersControl({ layers, onToggle, roles, role, onRole, xstyle, c
               </button>
             </div>
           ))}
-          {roles.length > 0 && onRole && (
-            <>
-              <div aria-hidden {...stylex.props(s.divider)} />
-              <span {...stylex.props(text.label, s.heading)}>Role · one at a time</span>
-              <div role="radiogroup" aria-label="Role" {...stylex.props(s.roles)}>
-                {roles.map(r => (
-                  <button key={r.id} type="button" role="radio" aria-checked={r.id === role} onClick={() => onRole(r.id)} {...stylex.props(s.role, r.id === role && s.roleOn, shared.focusRingInset)}>
-                    {r.title}
-                  </button>
-                ))}
-              </div>
-            </>
-          )}
         </div>
       )}
     </div>
@@ -343,4 +361,37 @@ export function MapButton({ children, shortcut, onClick, xstyle, className, styl
 /** The row the floating controls sit in. */
 export function MapControlBar({ children, xstyle, className, style }: StyleProps & { children: ReactNode }) {
   return <div {...sx([s.bar, xstyle], className, style)}>{children}</div>;
+}
+
+const rs = stylex.create({
+  group: { display: 'inline-flex', alignItems: 'center', height: 30, boxSizing: 'border-box', padding: 2, gap: 2, borderRadius: radius.md, borderWidth: 1, borderStyle: 'solid', borderColor: colors.lineStrong, backgroundColor: colors.panel },
+  label: { paddingInline: 6, fontSize: 12, color: colors.inkMuted, fontFamily: fonts.sans },
+  item: {
+    height: 24,
+    paddingInline: 9,
+    borderRadius: 5,
+    borderWidth: 0,
+    backgroundColor: { default: 'transparent', ':hover': colors.raised },
+    color: colors.ink,
+    fontFamily: fonts.sans,
+    fontSize: 12.5,
+    fontWeight: 500,
+    cursor: 'pointer',
+  },
+  on: { backgroundColor: { default: colors.accent, ':hover': colors.accent }, color: colors.onAccent },
+});
+
+/** The role the map shows, in the bar: it is the first choice a reader makes, so it is not hidden in a menu. */
+export function RoleSwitch({ roles, role, onRole, xstyle, className, style }: StyleProps & { roles: ReadonlyArray<{ id: string; title: string }>; role: string; onRole: (id: string) => void }) {
+  if (!roles.length) return null;
+  return (
+    <div role="radiogroup" aria-label="Role" {...sx([rs.group, xstyle], className, style)}>
+      <span {...stylex.props(rs.label)}>As</span>
+      {[{ id: '', title: 'Everyone' }, ...roles].map((r) => (
+        <button key={r.id} type="button" role="radio" aria-checked={r.id === role} onClick={() => onRole(r.id)} {...stylex.props(rs.item, r.id === role && rs.on, shared.focusRing)}>
+          {r.title}
+        </button>
+      ))}
+    </div>
+  );
 }

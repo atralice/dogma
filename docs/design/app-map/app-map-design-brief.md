@@ -61,7 +61,7 @@ An arc joins exactly two nodes. A door is the one exception: it starts outside t
 | Kind | Move: it takes the user to the node. Side effect: it causes something at the node, and the user does not go there. A side effect leaves from an action | Move: "Log in" to the dashboard. Side effect: the action sends the confirm email |
 | Inputs | What the arc needs, with no values. This is how the map shows a form. A click lists the inputs. A double-click opens the technical side, such as the module that validates them | "Create account" needs a name, an email and a password |
 | Lock | Read from the roles of the node that the arc lands on. A role that does not have that node cannot use the arc | Only the owner can use "Upgrade" |
-| Menu mark | Set by hand on the component. Every arc from a marked component is a menu arc. Most of the time the map shows only a faint menu line with the menu icon, for the selected place and for a place with no other line | "Projects" in the sidebar |
+| Menu mark | Set by hand on the component. Every arc from a marked component is a menu arc. Most of the time the map shows only a faint menu line with the menu icon, for the selected place and for a place with no other line. A menu line that would cross a card is not drawn; the details of the place say where its menu goes | "Projects" in the sidebar |
 | Data | Open space for facts that come later | How often people use the arc |
 
 A control has a weight, from how prominent it is. The width of the arc follows the weight. A first scale:
@@ -127,7 +127,7 @@ The map is always the same graph. A view is a way to display it: a view hides, g
 
 | View | What it does |
 | --- | --- |
-| Lantern (default) | Starts at a main door. Shows the selected node, its arcs and the nodes that they reach: one hop. The other nodes keep their place, dark |
+| Lantern (default) | Starts at a main door. Shows the selected node, its arcs and the nodes that they reach: one hop. The other nodes keep their place, dark. Their lines are hidden; the layer "Lines of other places" shows them, dark |
 | Whole map | Shows every node, lit |
 | Flow | Shows one named flow: its nodes in order, as a line |
 
@@ -139,7 +139,7 @@ A view selector changes the view. It lists the lantern, the whole map and every 
 
 Layers do not depend on the view. A layer shows or hides one kind of thing: errors, menu lines, side effects, the technical layer. The role is a choice, not a switch: the map shows one role at a time.
 
-A click selects and highlights. The selection moves no place, and the map moves only to bring the selection on the screen:
+The map opens with the selected place in the middle of the screen. A click selects and highlights. The selection moves no place, and the map moves only to bring the selection on the screen:
 
 - **a node**: the node, all arcs from it, and the nodes that they reach
 - **an arc**: the arc and the two nodes that it joins
@@ -148,14 +148,32 @@ A double-click opens:
 
 - **a dot** (an action on an arc or on a door): the group opens in place, and the view grows to include that part of the map
 - **a screen with states**: the stack opens in place
+
+An open group stays where it opens, and so does the camera. The places that the group covers move down, with the places under them in the same columns. When the surface grows, the surfaces under it move down too. An open box of an action shows the first sentence of what the action does. The details show all of it.
+
+Far out, the line between two surfaces has a name: the controls that go from one surface to the other, and the actions that change places in the other surface. When there is no room for a name, the name shows when the pointer is on the line.
 - **an arc with no dot**: a modal with the details of the arc
-- **a screen with no states**: a modal with its details. What the modal shows is not decided
+- **a screen with no states**: Try it opens at that screen. The details icon on a selected card shows its facts
+
+With no place in the address, the map opens far out, on the apps and their screens; a name there goes to its screen. A link to a place opens at the screens.
+
+Far out is the farthest zoom: the grid of the apps does not change with the zoom, so one zoom in goes to the zones. The grid fills the window, up to half again as large. Far out, two apps that lead to each other have one line, with an arrow at each end that a way goes to. The line goes from the box of one app to the box of the other: side to side between two apps next to each other, else through the gap between the rows. Each line has its own place on a box and its own track in a gap. Each line has a name on it: its first two ways, and how many more. All the ways show when the pointer is on the line. A person can drag the box of an app; a click on it zooms in. Open groups wait closed in while the map is far out.
+
+Until the person picks a place (or the address names one), every place is lit, no lines draw, and no panel opens: the map shows what the apps hold. At the zones, the names of the places are drawn at a size to read. Action dots and copies show only with a lit line. The zoom buttons zoom on the middle of what the person sees. With a role chosen, an app is the role's when its home is: the far view and the zones dim the same apps.
+
+In Try it, the controls on the screenshot are buttons: a click there takes the way, as in the app. The map finds each control picture on the screenshot, so a control that the screenshot does not show has no button; its way is in the list. The controls show while the pointer is on the screen, and a way in the list shows its control. The phone fits the window.
+
+The role is the first choice: it sits in the bar (As Everyone, Athletes, Trainers, Admins), not in a menu.
+
+A selected place has a panel on the right: its purpose in one line, the journeys (flows) that pass through it for the chosen role, which open on the map step by step; a small screenshot, what a person can do there and where each thing leads. A row lights its line on the map; a click goes there. The panel floats over the map, so the map does not move when it opens or closes. On a busy place (more than 6 named ways), the map draws its lines without names while the panel is open: the panel names them, and a row that the pointer is on names its line.
+
+**Try it** shows one screen as a person uses it: its screenshot in the device it is made for, what the person can do on it, and where each thing leads. For an action, it says what the app runs, where the person goes when it works and when it fails, and what it changes for other roles. A click goes there, as in the app, and Back goes back. The role is a choice here too: a way that the role cannot take is locked. A screen with states has a picker for what the screen shows. Try it can also follow a flow: it starts at the first step, says which step the person is at, and marks the way to the next step. An action in a flow is not a step of its own here: it runs inside the way that starts it.
 
 Zoom shows what a thing is made of. It has four steps:
 
 | Step | What the map shows |
 | --- | --- |
-| Far | The surfaces and their main doors |
+| Far | The surfaces and their main doors; each surface lists its screens by name, its home first |
 | Closer | The zones of one surface, and the screens that are in no zone |
 | Closer again | The screens of one zone, with their arcs |
 | Closest | The inside of one screen: its states. With the technical switch on, the modules under it |
@@ -172,6 +190,10 @@ Also in the lantern:
 - **Search** finds places, flows and doors by name.
 
 ## The technical layer
+
+**The System page (D-68).** The technical map is a page of its own, the System tab, not a layer of the app map. It shows the apps of the repo, the modules that they use, and the data sources and services. The apps are in the first column. A module is one column after the nearest box that uses it. The data sources and services are in the last column. By default, only the lines from the apps and the lines to the data sources and services show; a line between two modules shows when the pointer is on one of them. A click on a box opens its panel: what it uses, what uses it, and the data and services that it reaches. Modules show by title, with no file paths (D-69). Later, a product with more than one repo shows each repo on this page.
+
+The rest of this section is the layer that D-177-1 removed from the app map.
 
 Nothing technical shows by default. The technical switch shows the technical side of what is lit, and no more. The map never shows more of the code than of the app.
 

@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { stop } from '../../lib/stop.js';
 import { shared, text } from '../../lib/styles.js';
 import { sx, type StyleProps } from '../../lib/sx.js';
-import { colors, fonts, radius } from '../../tokens/tokens.stylex.js';
+import { colors, fonts, radius, shadows } from '../../tokens/tokens.stylex.js';
 
 // The smaller pieces of the app map: the action dot (sheet 4), the frames of a surface, a zone or an open group
 // (sheets 2 and 8), and the pointer (sheet 6).
@@ -41,7 +41,8 @@ const s = stylex.create({
   size: (left: number, top: number, width: number, height: number) => ({ left, top, width, height }),
   surface: { backgroundColor: colors.canvas, borderColor: colors.inkFaint, borderRadius: 14 },
   zone: { backgroundColor: colors.raised, borderColor: colors.line },
-  group: { borderStyle: 'dashed', borderColor: colors.inkFaint, backgroundColor: colors.canvas },
+  // An open group floats over the map, which does not move for it: a floating layer, so it has the overlay shadow.
+  group: { borderStyle: 'dashed', borderColor: colors.inkFaint, backgroundColor: colors.canvas, boxShadow: shadows.overlay },
   frameSelected: { borderColor: colors.accent, boxShadow: `0 0 0 4px ${colors.accentWash}` },
   frameLabel: {
     position: 'absolute',
@@ -76,8 +77,8 @@ const s = stylex.create({
     cursor: 'pointer',
   },
   frameLabelSize: (size: number) => ({ fontSize: size, lineHeight: `${Math.round(size * 1.3)}px`, top: size * 0.8 }),
-  // A surface far out: its name stands to the left of the band, where it covers no place.
-  frameLabelLeft: { left: 'auto', right: 'calc(100% + 0.8em)', top: 0, paddingInline: 0, textAlign: 'right' },
+  // A surface far out: its name stands over the band, where it covers no place and no surface beside it.
+  frameLabelLeft: { left: 0, top: 'auto', bottom: 'calc(100% + 0.25em)', paddingInline: 0, textAlign: 'left', whiteSpace: 'nowrap' },
   frameButton: { pointerEvents: 'auto', cursor: 'pointer', borderWidth: 0, padding: 0, textAlign: 'left' },
   pointer: {
     display: 'inline-flex',

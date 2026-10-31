@@ -7,7 +7,8 @@ import type { ControlView as ControlViewModel, DecisionsView as DecisionsViewMod
 import { RepoHeader } from '@/app/r/[owner]/[repo]/RepoHeader';
 import { InboxView } from '@/app/r/[owner]/[repo]/inbox/InboxView';
 import AppMapView from '@/app/r/[owner]/[repo]/map/AppMapView';
-import type { AppMapView as AppMapViewModel } from '@appmap/ui';
+import SystemView from '@/app/r/[owner]/[repo]/system/SystemView';
+import type { AppMapView as AppMapViewModel, SystemData } from '@appmap/ui';
 import DecisionsView from '@/app/r/[owner]/[repo]/decisions/DecisionsView';
 import { DecisionPageView, findDecision } from '@/app/r/[owner]/[repo]/decisions/[uid]/DecisionPageView';
 import ControlView from '@/app/r/[owner]/[repo]/control/ControlView';
@@ -29,6 +30,8 @@ type Data = {
   actor: EditActor | null;
   /** The app map, when the repo has .map/nodes/. */
   appMap: AppMapViewModel | null;
+  /** What the apps run on (D-68). */
+  system: SystemData;
   /** Core's onboarding prompt, for the home of a repo with no app map. */
   onboardPrompt: string;
   decisions: DecisionsViewModel;
@@ -63,6 +66,11 @@ const body =
   : page.startsWith('/decisions/') ? <DecisionPageView {...props} uid={page.slice('/decisions/'.length)} found={findDecision(data.decisions.all, page.slice('/decisions/'.length))} shown="main" />
   : page === '/decisions' ? <DecisionsView {...props} decisions={data.decisions} actor={data.actor} today={today} inbox={data.inbox ?? undefined} answerOnBranch={answerOnBranch} />
   : page === '/inbox' ? <InboxView {...props} dashboard={Promise.resolve(data.dashboard)} answer={answerOnBranch} />
+  : page === '/system' ? (
+    <main style={{ flex: '1 1 0', minHeight: 0 }}>
+      <SystemView {...props} system={data.system} />
+    </main>
+  )
   : page === '/tickets' ? <TicketsView {...props} tickets={data.tickets} contexts={data.ticketContexts} pulls={data.pulls} />
   // ?as=stakeholder shows the page as the stakeholder sees it: her take back, hand off and Send buttons.
   : page === '/control' ? <ControlView {...props} control={data.control} send={query.get('as') === 'stakeholder' ? sendControl : undefined} pending={null} />
@@ -73,6 +81,8 @@ const body =
     </main>
   );
 const home = !feature && !['/inbox', '/tickets', '/control', '/decisions'].includes(page) && !page.startsWith('/decisions/');
+// The System page is one screen too.
+const fill = home || page === '/system';
 
 // The theme toggle keeps its cookie here too, as in the app.
 const theme = parseTheme(document.cookie.match(new RegExp(`(?:^|; )${THEME_COOKIE}=([^;]*)`))?.[1]);
@@ -83,7 +93,7 @@ createRoot(document.getElementById('root')!).render(
     {/* ?as=invited shows the pages as a person invited with no GitHub account sees them (D-172-1). */}
     <RepoLinks production={null} invited={query.get('as') === 'invited'}>
       {/* As in the app, the home is one screen: the header, then the map fills the rest. */}
-      <div style={home ? { display: 'flex', flexDirection: 'column', height: '100vh' } : undefined}>
+      <div style={fill ? { display: 'flex', flexDirection: 'column', height: '100vh' } : undefined}>
         <RepoHeader owner={data.owner} repo={data.repo} config={data.config} />
         {body}
       </div>

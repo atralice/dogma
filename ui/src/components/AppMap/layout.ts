@@ -1,4 +1,4 @@
-import { BAND_GAP, CARD_H, CARD_W, COL, DOT_AT, DOT_GAP, LABEL_H, PAD, ROW, nameWidth, stackActions, stayActions, type AppMapGraphArc, type AppMapGraphNode, type AppMapView, type FlowLineView, type NodeDetails, type PlacedNode, type SurfaceBand, type ZoneFrame } from './model.js';
+import { BAND_GAP, CARD_H, CARD_W, COL, COPY_W, cardSize, DOT_AT, DOT_GAP, LABEL_H, PAD, ROW, nameWidth, stackActions, stayActions, type AppMapGraphArc, type AppMapGraphNode, type AppMapView, type FlowLineView, type NodeDetails, type PlacedNode, type SurfaceBand, type ZoneFrame } from './model.js';
 import type { Box } from './geometry.js';
 
 // The layout of the app map (docs/design/APP_MAP.md, section 6): a position for each place of a input. It is computed
@@ -17,6 +17,8 @@ export interface AppMapInput {
   flows: FlowLineView[];
   roles: Array<{ id: string; title: string }>;
   details: Record<string, NodeDetails>;
+  /** The surfaces in the order the start leads to them. The layout sets it. */
+  bandOrder?: string[];
 }
 
 const NO_ZONE = '';
@@ -125,7 +127,155 @@ function bandsOf(placed: string[], nodes: Map<string, AppMapGraphNode>, arcs: Ap
   return band;
 }
 
+/**
+ * The arcs that land on a copy of their place, and the copies (brief, Surfaces and zones: the map draws a place more
+ * than one time, so that the layout does not turn around it). An arc gets a copy when it goes to another surface, or to
+ * an error page that more than one screen leads to. Each screen (or action dot, through the screen before it) that leads
+ * there gets one copy in its own surface; the layout places the copy as a place of that surface.
+ */
+/** The places of the map: not a state (it is in its stack), an action in a stack or a tray, or a door's own dot. */
+function placedOf(input: AppMapInput, inStack: Map<string, string>, stays: Set<string>) {
+  const into = new Set(input.arcs.map(a => a.to));
+  return new Set(input.nodes.filter(n => n.kind !== 'state' && !(n.kind === 'action' && !into.has(n.id)) && !inStack.has(n.id) && !stays.has(n.id)).map(n => n.id));
+}
+
+/**
+ * An action that screens of two surfaces start, as the billing of a trainer and of an admin: its dot is in one of them.
+ * Each other surface gets a copy of the dot, with the outcomes of the action, so no arc goes from one surface to another.
+ * The copies of the places the outcomes land on come after (cardCopies).
+ */
+function actionCopies(input: AppMapInput): { input: AppMapInput; copyOf: Record<string, string>; arcs: AppMapGraphArc[] } {
+  const nodes = new Map(input.nodes.map(n => [n.id, n]));
+  const inStack = stackActions(input.nodes, input.arcs);
+  const holder = (id: string) => nodes.get(id)?.screen ?? inStack.get(id) ?? id;
+  const placed = placedOf(input, inStack, stayActions(input.nodes, input.arcs));
+  const startSurface = input.start ? nodes.get(input.start)?.surface : undefined;
+  const band = bandsOf([...placed], nodes, input.arcs, startSurface, holder);
+  const copyOf: Record<string, string> = {};
+  const extraNodes: AppMapGraphNode[] = [];
+  const extraArcs: AppMapGraphArc[] = [];
+  for (const act of input.nodes.filter(n => n.kind === 'action' && placed.has(n.id))) {
+    const home = band.get(act.id);
+    const ins = input.arcs.filter(a => a.from && !a.menu && a.kind !== 'door' && a.to === act.id && placed.has(holder(a.from)));
+    for (const other of new Set(ins.map(a => band.get(holder(a.from!))).filter((b): b is string => !!b && b !== home))) {
+      const key = `copy:${act.id}@${other}`;
+      extraNodes.push({ ...act, id: key, surface: other, zone: undefined, main: false });
+      for (const a of ins.filter(x => band.get(holder(x.from!)) === other)) copyOf[a.id] = key;
+      for (const a of input.arcs.filter(x => x.from === act.id)) extraArcs.push({ ...a, id: `${a.id}@${other}`, from: key });
+    }
+  }
+  return {
+    input: { ...input, nodes: [...input.nodes, ...extraNodes], arcs: [...input.arcs.map(a => (copyOf[a.id] ? { ...a, to: copyOf[a.id] } : a)), ...extraArcs] },
+    copyOf,
+    arcs: extraArcs,
+  };
+}
+
+function withCopies(input: AppMapInput): { input: AppMapInput; copyOf: Record<string, string> } {
+  const nodes = new Map(input.nodes.map(n => [n.id, n]));
+  const inStack = stackActions(input.nodes, input.arcs);
+  const holder = (id: string) => nodes.get(id)?.screen ?? inStack.get(id) ?? id;
+  const placed = placedOf(input, inStack, stayActions(input.nodes, input.arcs));
+  const startSurface = input.start ? nodes.get(input.start)?.surface : undefined;
+  const band = bandsOf([...placed], nodes, input.arcs, startSurface, holder);
+  /** The screen an arc starts from: an action dot stands for the place that leads to it. */
+  const anchorOf = (id: string, seen = new Set<string>()): string => {
+    if (nodes.get(id)?.kind !== 'action' || seen.has(id)) return id;
+    seen.add(id);
+    const a = input.arcs.find(x => x.from && !x.menu && x.to === id && holder(x.from) !== id);
+    return a ? anchorOf(holder(a.from!), seen) : id;
+  };
+  const isCard = (id: string) => placed.has(id) && nodes.get(id)?.kind !== 'action';
+  const candidates = input.arcs.filter(a => a.from && !a.menu && a.kind !== 'door' && placed.has(holder(a.from)) && isCard(holder(a.to)) && holder(a.from) !== holder(a.to));
+  const errorLeads = new Map<string, Set<string>>();
+  for (const a of candidates) {
+    const t = holder(a.to);
+    if (nodes.get(t)?.error) errorLeads.set(t, new Set([...(errorLeads.get(t) ?? []), anchorOf(holder(a.from!))]));
+  }
+  const copyOf: Record<string, string> = {};
+  const extra = new Map<string, AppMapGraphNode>();
+  for (const a of candidates) {
+    const [f, t] = [holder(a.from!), holder(a.to)];
+    const far = band.get(f) !== band.get(t);
+    const shared = (errorLeads.get(t)?.size ?? 0) > 1;
+    // A way back to the main door of a surface (its home) from a place that the home does not lead to: a copy of the
+    // home near the place, as the long line back would cross the surface.
+    const home = input.mainDoors.includes(t) && !far && !input.arcs.some(x => x.from && holder(x.from) === t && holder(x.to) === anchorOf(f));
+    if (!far && !shared && !home) continue;
+    // A place in another surface: one copy in each surface that leads to it. A shared error page: one copy for each
+    // screen that leads to it, next to that screen.
+    const key = far ? `copy:${t}@${band.get(f)}` : `copy:${t}@${anchorOf(f)}${home && !shared ? ':home' : ''}`;
+    copyOf[a.id] = key;
+    if (!extra.has(key)) {
+      const n = nodes.get(t)!;
+      extra.set(key, { ...n, id: key, screen: undefined, states: [], surface: band.get(f), zone: undefined, main: false });
+    }
+  }
+  // The order in which the start leads to the other surfaces, by the order of its arcs: login sends an athlete to Hoy
+  // first. The surfaces keep that order on the map, as the arcs between them are copies now.
+  const leadsTo: string[] = [];
+  for (const a of candidates) {
+    const [f, t] = [band.get(holder(a.from!)), band.get(holder(a.to))];
+    if (f === startSurface && t && t !== f && !leadsTo.includes(t)) leadsTo.push(t);
+  }
+  return {
+    input: { ...input, nodes: [...input.nodes, ...extra.values()], arcs: input.arcs.map(a => (copyOf[a.id] ? { ...a, to: copyOf[a.id] } : a)), bandOrder: leadsTo },
+    copyOf,
+  };
+}
+
+/** Room between two surfaces side by side: the frame of each, and the name of the next one. */
+const BAND_GAP_X = 200;
+
+/**
+ * Surfaces side by side, in rows, so the map is about as wide as a screen and each surface reads as one app next to
+ * the others. A surface keeps its own shape; the copies keep the arcs between surfaces short, so none needs to be under
+ * another. The order is the order of the bands: the start first.
+ */
+function packBands(packs: Array<{ ids: string[]; zones: ZoneFrame[]; band: SurfaceBand }>, boxes: Map<string, Box>) {
+  if (!packs.length) return;
+  const area = packs.reduce((s, p) => s + (p.band.width + BAND_GAP_X) * (p.band.height + BAND_GAP), 0);
+  const target = Math.max(...packs.map(p => p.band.width), Math.sqrt(area * 1.8));
+  // The first row leaves room over it for the names of its surfaces.
+  let x = PAD, y = PAD + 40, shelf = 0;
+  for (const p of packs) {
+    if (x > PAD && x + p.band.width > PAD + target) {
+      x = PAD;
+      // Room for the names of the next row over it: far out they are large.
+      y += shelf + BAND_GAP * 2;
+      shelf = 0;
+    }
+    const [dx, dy] = [x - p.band.x, y - p.band.y];
+    for (const id of p.ids) {
+      const b = boxes.get(id);
+      if (b) boxes.set(id, { ...b, x: b.x + dx, y: b.y + dy });
+    }
+    for (const z of p.zones) Object.assign(z, { x: z.x + dx, y: z.y + dy });
+    Object.assign(p.band, { x, y });
+    x += p.band.width + BAND_GAP_X;
+    shelf = Math.max(shelf, p.band.height);
+  }
+}
+
 export function layoutAppMap(input: AppMapInput): AppMapView {
+  const acts = actionCopies(input);
+  const { input: withCopy, copyOf: cards } = withCopies(acts.input);
+  const copyOf = { ...acts.copyOf, ...cards };
+  const view = layoutPlaces(withCopy);
+  // A copy has the shape of its place, smaller: a phone screen stays tall.
+  const copies = view.nodes
+    .filter(n => n.id.startsWith('copy:') && n.box)
+    .map(n => {
+      if (n.box!.shape === 'dot') return { key: n.id, id: n.id.slice(5, n.id.lastIndexOf('@')), box: n.box! };
+      const size = cardSize(n);
+      const [w, h] = size.w === CARD_W ? [COPY_W, Math.round(COPY_W * 0.62)] : [Math.round(size.w * 0.75), Math.round(size.h * 0.75)];
+      return { key: n.id, id: n.id.slice(5, n.id.lastIndexOf('@')), box: { ...n.box!, x: n.box!.x + (size.w - w) / 2, w, h } };
+    });
+  // The arcs out of a copy of an action are drawn as the arcs of the map: their ids end in `@<surface>`.
+  return { ...view, nodes: view.nodes.filter(n => !n.id.startsWith('copy:')), arcs: [...input.arcs, ...acts.arcs], copies, copyOf };
+}
+
+function layoutPlaces(input: AppMapInput): AppMapView {
   const nodes = new Map(input.nodes.map(n => [n.id, n]));
   const into = new Set(input.arcs.map(a => a.to));
   // A state is in its closed stack. An action that only a door goes through is the dot of that door, not a place.
@@ -144,7 +294,8 @@ export function layoutAppMap(input: AppMapInput): AppMapView {
   // next band is the one with the most arcs to the bands above it, so the arcs between surfaces stay short.
   const byKey = [...new Set(band.values())].sort((a, b) => {
     const key = (s: string) => (s === startSurface ? 0 : s === 'other' ? 3 : input.surfaceDoors[s] ? 1 : 2);
-    return key(a) - key(b) || (surfaceTitles.get(a) ?? a).localeCompare(surfaceTitles.get(b) ?? b);
+    const led = (s: string) => (input.bandOrder?.includes(s) ? input.bandOrder.indexOf(s) : Infinity);
+    return key(a) - key(b) || led(a) - led(b) || (surfaceTitles.get(a) ?? a).localeCompare(surfaceTitles.get(b) ?? b);
   });
   const links = (x: string, above: string[]) =>
     input.arcs.filter(a => {
@@ -153,7 +304,9 @@ export function layoutAppMap(input: AppMapInput): AppMapView {
       return (p === x && q !== undefined && above.includes(q)) || (q === x && p !== undefined && above.includes(p));
     }).length;
   const bandIds: string[] = [];
-  for (const rest = [...byKey]; rest.length; ) {
+  // With the order from the start, the bands keep it; else each next band is the one with the most arcs to those above.
+  if (input.bandOrder?.length) bandIds.push(...byKey);
+  for (const rest = bandIds.length ? [] : [...byKey]; rest.length; ) {
     const best = rest.reduce((m, x) => (links(x, bandIds) > links(m, bandIds) ? x : m), rest[0]);
     bandIds.push(best);
     rest.splice(rest.indexOf(best), 1);
@@ -219,7 +372,9 @@ export function layoutAppMap(input: AppMapInput): AppMapView {
   const colX: number[] = [PAD];
   for (let c = 1; c < nCols; c++) colX.push(colX[c - 1] + CARD_W + gaps[c - 1].width);
 
+  const packs: Array<{ ids: string[]; zones: ZoneFrame[]; band: SurfaceBand }> = [];
   for (const b of bandIds) {
+    const zoneStart = zones.length;
     const members = placedIds.filter(id => band.get(id) === b);
     const cards = members.filter(id => !isAction(id));
     const zoneOf = (id: string) => {
@@ -236,7 +391,8 @@ export function layoutAppMap(input: AppMapInput): AppMapView {
       const [c0, c1] = [Math.min(...cs), Math.max(...cs)];
       const rows = Math.max(...[...Array(c1 - c0 + 1)].map((_, k) => own.filter(id => col.get(id) === c0 + k).length));
       const zone = key.startsWith('zone:');
-      return { key, own, c0, c1, zone, h: (rows - 1) * ROW + CARD_H + LABEL_H + (zone ? ZONE_HEAD + ZONE_PAD : 0) };
+      const tall = Math.max(...own.map(id => cardSize(nodes.get(id)!).h));
+      return { key, own, c0, c1, zone, h: (rows - 1) * ROW + tall + LABEL_H + (zone ? ZONE_HEAD + ZONE_PAD : 0) };
     });
     const centre = new Map<string, number>();
     // Order: groups by their first column, then by the height of the places that lead in, as they are placed.
@@ -268,8 +424,9 @@ export function layoutAppMap(input: AppMapInput): AppMapView {
           return lead(p) - lead(q) || byTitle(nodes.get(p)!, nodes.get(q)!);
         });
         list.forEach((id, r) => {
-          boxes.set(id, { x: colX[c], y: oy + r * ROW, w: CARD_W, h: CARD_H, shape: 'card' });
-          centre.set(id, oy + r * ROW + CARD_H / 2);
+          const { w, h } = cardSize(nodes.get(id)!);
+          boxes.set(id, { x: colX[c], y: oy + r * ROW, w, h, shape: 'card' });
+          centre.set(id, oy + r * ROW + h / 2);
         });
       }
       if (g.zone) {
@@ -280,6 +437,48 @@ export function layoutAppMap(input: AppMapInput): AppMapView {
       bottom = Math.max(bottom, y + g.h);
       placedGroups.push({ g, y });
     }
+    // Fewer crossings: sweep the columns a few times, and in each group order the places of a column by the mean
+    // height of the places they join, both ways (the barycenter step of a layered layout). A group keeps its rows; only
+    // the order in them changes, and an order stays only when the arcs of the band cross less.
+    const inBand = new Set(cards);
+    const bandEdges = cardEdges.filter(([a, b]) => inBand.has(a) && inBand.has(b) && col.get(a) !== col.get(b));
+    const crossings = () => {
+      const seg = bandEdges.map(([a, b]) => {
+        const [p, q] = col.get(a)! < col.get(b)! ? [a, b] : [b, a];
+        return [col.get(p)!, centre.get(p)!, col.get(q)!, centre.get(q)!] as const;
+      });
+      let n = 0;
+      for (let i = 0; i < seg.length; i++)
+        for (let j = i + 1; j < seg.length; j++) {
+          const [a, b] = [seg[i], seg[j]];
+          if (a[0] !== b[0] || a[2] !== b[2]) continue;
+          if ((a[1] - b[1]) * (a[3] - b[3]) < 0) n++;
+        }
+      return n;
+    };
+    const slotsOf = (ids: string[]) => ids.map(id => boxes.get(id)!.y).sort((p, q) => p - q);
+    for (let sweep = 0; sweep < 4; sweep++) {
+      for (const pg of placedGroups) {
+        for (let c = pg.g.c0; c <= pg.g.c1; c++) {
+          const ids = pg.g.own.filter(id => col.get(id) === c);
+          if (ids.length < 2) continue;
+          const before = crossings();
+          const old = ids.map(id => [id, boxes.get(id)!, centre.get(id)!] as const);
+          const key = (id: string) => mean(cardEdges.filter(([x, y]) => (x === id || y === id) && x !== y).map(([x, y]) => centre.get(x === id ? y : x)).filter((v): v is number => v !== undefined), centre.get(id)!);
+          const slots = slotsOf(ids);
+          [...ids].sort((p, q) => key(p) - key(q) || centre.get(p)! - centre.get(q)!).forEach((id, r) => {
+            const b = boxes.get(id)!;
+            boxes.set(id, { ...b, y: slots[r] });
+            centre.set(id, slots[r] + b.h / 2);
+          });
+          if (crossings() >= before) for (const [id, b, cy] of old) {
+            boxes.set(id, b);
+            centre.set(id, cy);
+          }
+        }
+      }
+    }
+
     // A place on its own sits level with the middle of the places it leads to, when that spot is free: right to left,
     // so a place with many ways out is not at the top of them.
     for (let c = nCols - 1; c >= 0; c--) {
@@ -314,9 +513,14 @@ export function layoutAppMap(input: AppMapInput): AppMapView {
         bottom = Math.max(bottom, y + DOT_GAP);
       }
     }
-    bands.push({ surface: b, title: b === 'other' ? 'Other' : (surfaceTitles.get(b) ?? b), y: top, height: bottom - top });
+    const xs = members.map(id => boxes.get(id)!).filter(Boolean);
+    const x0 = Math.min(...xs.map(x => x.x)), x1 = Math.max(...xs.map(x => x.x + Math.max(x.w, 24)));
+    const surfaceBand = { surface: b, title: b === 'other' ? 'Other' : (surfaceTitles.get(b) ?? b), x: x0, y: top, width: x1 - x0, height: bottom - top };
+    bands.push(surfaceBand);
+    packs.push({ ids: members, zones: zones.slice(zoneStart), band: surfaceBand });
     top = bottom + BAND_GAP;
   }
+  packBands(packs, boxes);
 
   const placedNodes: PlacedNode[] = input.nodes.map(n => ({ ...n, box: boxes.get(n.id), wireframe: wireframeOf(n, input.arcs) }));
   const right = Math.max(PAD, ...[...boxes.values()].map(b => b.x + b.w));
@@ -329,8 +533,10 @@ export function layoutAppMap(input: AppMapInput): AppMapView {
     surfaceDoors: input.surfaceDoors,
     bands,
     zones,
+    copies: [],
+    copyOf: {},
     width: right + PAD,
-    height: top - BAND_GAP + PAD,
+    height: Math.max(PAD, ...bands.map(b => b.y + b.height)) + PAD,
     flows: input.flows,
     roles: input.roles,
     surfaces: input.surfaces,
