@@ -6176,7 +6176,8 @@ function formatCheck(map2, result) {
 }
 
 // ../packages/core/dist/agents.js
-var DEFAULT_CLI = "npx -y github:atralice/appmap";
+var PACKAGE_SPEC = "github:atralice/appmap";
+var DEFAULT_CLI = `npx -y ${PACKAGE_SPEC}`;
 var LOCAL_CLI_PATH = ".map/bin/map.mjs";
 var LOCAL_CLI = `node ${LOCAL_CLI_PATH}`;
 var AGENTS_START = "<!-- appmap:start -->";
@@ -6253,7 +6254,8 @@ function usageTemplate(rows = []) {
     ...rows.length ? rows.map((r, i) => `| ${i + 1} | ${r.start} | ${r.end} | ${r.tokens} | ${r.agentTime} | ${r.stepIns} |`) : ["| 1 | <YYYY-MM-DDTHH:MMZ> | <YYYY-MM-DDTHH:MMZ> | <whole number, or unknown: no transcript of this session was found> | <minutes, e.g. 42m> | <whole number> |"],
     "",
     // The agent pastes the table as it is: it never retypes the rows or writes unknown over a number (D-64).
-    ...rows.length ? ["Paste this table as it is. Do not retype it or change a number.", ""] : [],
+    // A comment, so the instruction does not show in the pull request.
+    ...rows.length ? ["<!-- Paste this table as it is. Do not retype it or change a number. -->", ""] : [],
     "Step-ins: each time the developer had to step in before the agent finished: answer a question, approve a permission, fix the direction, or restart. Counts and times only, never prompts or code.",
     USAGE_END
   ].join("\n");
@@ -6667,50 +6669,53 @@ people: []
 
 // src/version.ts
 var VERSION = "0.2.0";
-var BUILD_ID = true ? "37b79a6a" : "dev";
+var BUILD_ID = true ? "7a438838" : "dev";
 
 // src/update.ts
 import { execFileSync as execFileSync3, spawnSync } from "child_process";
-import { existsSync as existsSync4, readFileSync as readFileSync4, writeFileSync as writeFileSync2 } from "fs";
+import { readFileSync as readFileSync4, writeFileSync as writeFileSync2 } from "fs";
 import { tmpdir } from "os";
 import { dirname as dirname3, join as join3, resolve as resolve2 } from "path";
-var LATEST = ["npx", "-y", "--prefer-online", DEFAULT_CLI.replace("npx -y ", "")];
+var NPX = ["npx", "-y", "--prefer-online", PACKAGE_SPEC];
 var DAY = 24 * 3600 * 1e3;
-var cache = join3(tmpdir(), "appmap-latest-build.json");
+var CACHE = join3(tmpdir(), "appmap-latest-build.json");
 var parseBuild = (out) => out.match(/\(build ([0-9a-f]{8})\)/)?.[1] ?? null;
-function latestBuild() {
+var askLatest = () => parseBuild(execFileSync3(NPX[0], [...NPX.slice(1), "--version"], { encoding: "utf-8", timeout: 1e4, stdio: ["ignore", "pipe", "ignore"] }));
+function latestBuild(cache = CACHE, ask = askLatest, now = Date.now()) {
   try {
     const saved = JSON.parse(readFileSync4(cache, "utf-8"));
-    if (Date.now() - saved.at < DAY) return saved.build;
+    if (now - saved.at < DAY) return saved.build;
   } catch {
   }
   let build = null;
   try {
-    build = parseBuild(execFileSync3(LATEST[0], [...LATEST.slice(1), "--version"], { encoding: "utf-8", timeout: 2e4, stdio: ["ignore", "pipe", "ignore"] }));
+    build = ask();
   } catch {
   }
   try {
-    writeFileSync2(cache, JSON.stringify({ at: Date.now(), build }));
+    writeFileSync2(cache, JSON.stringify({ at: now, build }));
   } catch {
   }
   return build;
 }
+var staleMessage = (current, latest) => !latest || latest === current || current === "dev" ? null : `This repo's AppMap CLI (build ${current}) differs from the latest on main (build ${latest}). If yours is the older one, run \`${LOCAL_CLI} update\`, then commit ${LOCAL_CLI_PATH} and the AppMap block.`;
 function staleCliWarning(cwd) {
   const mapDir = findMapDir(cwd);
-  if (!mapDir || resolve2(bundlePath()) !== resolve2(join3(dirname3(mapDir), LOCAL_CLI_PATH)) || BUILD_ID === "dev") return null;
-  const latest = latestBuild();
-  if (!latest || latest === BUILD_ID) return null;
-  return `This repo's AppMap CLI (build ${BUILD_ID}) is not the latest (build ${latest}). Run \`${LOCAL_CLI} update\`, then commit ${LOCAL_CLI_PATH} and the AppMap block.`;
+  if (!mapDir || process.env.CI || resolve2(bundlePath()) !== resolve2(join3(dirname3(mapDir), LOCAL_CLI_PATH))) return null;
+  return staleMessage(BUILD_ID, latestBuild());
 }
 function update(cwd) {
-  if (!existsSync4(join3(cwd, ".map")) && !findMapDir(cwd)) throw new Error(`.map/ directory not found. To start one, run \`${DEFAULT_CLI} init\``);
-  const run = spawnSync(LATEST[0], [...LATEST.slice(1), "init"], { cwd, stdio: "inherit" });
+  const mapDir = findMapDir(cwd);
+  if (!mapDir) throw new Error(`.map/ directory not found. To start one, run \`${DEFAULT_CLI} init\``);
+  const run = spawnSync(NPX[0], [...NPX.slice(1), "init"], { cwd, stdio: "inherit" });
   try {
-    writeFileSync2(cache, JSON.stringify({ at: Date.now(), build: null }));
+    writeFileSync2(CACHE, JSON.stringify({ at: 0, build: null }));
   } catch {
   }
-  if (run.status === 0) console.log(`Was build ${BUILD_ID}. Commit ${LOCAL_CLI_PATH} and the AppMap block.`);
-  return run.status ?? 1;
+  if (run.status !== 0) return run.status ?? 1;
+  const now = parseBuild(spawnSync("node", [join3(dirname3(mapDir), LOCAL_CLI_PATH), "--version"], { encoding: "utf-8" }).stdout ?? "");
+  console.log(now === BUILD_ID ? `Already the latest (build ${BUILD_ID}).` : `Updated from build ${BUILD_ID} to build ${now}. Commit ${LOCAL_CLI_PATH} and the AppMap block.`);
+  return 0;
 }
 
 // src/git-fs.ts

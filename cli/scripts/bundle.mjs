@@ -3,19 +3,23 @@
 // CI rebuilds it and fails when the committed file is out of date.
 import { build } from 'esbuild';
 import { createHash } from 'crypto';
+import { createRequire } from 'module';
+import { join, relative } from 'path';
 import { readdirSync, readFileSync } from 'fs';
 import { fileURLToPath } from 'url';
 
 const cliDir = fileURLToPath(new URL('..', import.meta.url));
 
-// The build id: a hash of the CLI and core sources (not the tests), so a repo can tell that its copy is old.
+// The build id: a hash of the CLI and core sources (not the tests) and of the bundled packages' versions, so a repo can
+// tell that its copy is old.
 const sources = dir =>
-  readdirSync(dir, { withFileTypes: true, recursive: true })
-    .filter(e => e.isFile() && e.name.endsWith('.ts') && !e.parentPath.includes('/test'))
-    .map(e => `${e.parentPath}/${e.name}`)
-    .sort();
+  readdirSync(dir, { withFileTypes: true }).flatMap(e =>
+    e.isDirectory() ? (e.name === 'test' ? [] : sources(join(dir, e.name))) : e.name.endsWith('.ts') ? [join(dir, e.name)] : [],
+  );
+const require = createRequire(`${cliDir}../packages/core/package.json`);
 const hash = createHash('sha256');
-for (const f of [...sources(`${cliDir}src`), ...sources(`${cliDir}../packages/core/src`)]) hash.update(f.slice(cliDir.length)).update(readFileSync(f));
+for (const f of [...sources(`${cliDir}src`), ...sources(`${cliDir}../packages/core/src`)].sort()) hash.update(relative(cliDir, f)).update(readFileSync(f));
+for (const pkg of ['js-yaml', 'picomatch']) hash.update(`${pkg}@${require(`${pkg}/package.json`).version}`);
 const buildId = hash.digest('hex').slice(0, 8);
 
 await build({

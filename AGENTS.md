@@ -2,7 +2,7 @@
 ## AppMap
 
 This repo has an AppMap in `.map/`. It is an index of the code. The code is the documentation.
-Run map commands with `npx -y github:atralice/appmap <command>`. If you cannot run them, read the YAML files in `.map/`.
+Run map commands with `node cli/bin/map.mjs <command>`. If you cannot run them, read the YAML files in `.map/`.
 
 Find the code as you always do: search it and read it. Then:
 1. Before you change files, run `map check <file>...`. It shows who decides the files.
