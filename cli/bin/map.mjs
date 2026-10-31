@@ -6176,7 +6176,8 @@ function formatCheck(map2, result) {
 }
 
 // ../packages/core/dist/agents.js
-var DEFAULT_CLI = "npx -y github:atralice/appmap";
+var PACKAGE_SPEC = "github:atralice/appmap";
+var DEFAULT_CLI = `npx -y ${PACKAGE_SPEC}`;
 var LOCAL_CLI_PATH = ".map/bin/map.mjs";
 var LOCAL_CLI = `node ${LOCAL_CLI_PATH}`;
 var AGENTS_START = "<!-- appmap:start -->";
@@ -6199,7 +6200,7 @@ Never print, copy or write secret values. Refer to environment variables by name
 
 Decisions: \`.map/decisions/\` is a log of questions and answers (ids like D-12). A one-line comment in the code names the decision that the code follows, for example \`// A step names a node (D-42)\`. An answered decision is a rule; an open question is not. Do not change the behavior that an answered decision sets without saying so: record a new decision with \`supersedes: <old uid>\`. When one change ends several decisions, for example when it removes a feature, record one decision with \`supersedes: [<uid>, <uid>]\`. When your code follows a decision, add such a comment there. Never edit the answer in a decision file. Never write a reason that a person did not give. Do not record a proposal for a change that does not change behavior and is easy to reverse, for example when you remove code that nothing uses. Write it in the proof. Name a decision to a person with its id, title and answer in one line, never with a bare id. When you ask a person to answer a proposal, the person must be able to answer from your message alone: give the question in plain words, each option with what it changes in this app, and your recommendation with its reason. When you make a call that a person owns, or when the code cannot answer a question, do this. ${PROPOSAL_STEPS} The proposal goes to the person who decides that area. Only a person (or Jev) gives an \`answer\`. An answer with \`follow_up\` links the ticket for its code change: while that ticket is open, the code may not follow the answer yet.
 
-Proof: every change that you finish must have a proof bundle. Run \`map proof <part>...\` to get the template. Put it in the pull request description, not in the repo. It has three parts: a plain summary for a person who does not read code (in English), the proof bundle, and a usage summary (each agent session with start and end times, tokens, agent time and step-ins). With Claude Code, \`map proof\` fills in the usage table. With another tool, fill it in and write unknown for what your tool does not give. Attach screenshots with \`gh pr create --attach\` or \`gh pr comment --attach\`. When proof is missing, say so and say why.
+Proof: every change that you finish must have a proof bundle. Run \`map proof <part>...\` to get the template. Put it in the pull request description, not in the repo. It has three parts: a plain summary for a person who does not read code (in English), the proof bundle, and a usage summary (each agent session with start and end times, tokens, agent time and step-ins). \`map proof\` fills in the usage table from the session transcripts. Paste that table as it is: never retype it, and never write unknown over a number. Only when it has no rows (a tool without transcripts), fill in the row and write unknown for what your tool does not give. Attach screenshots with \`gh pr create --attach\` or \`gh pr comment --attach\`. When proof is missing, say so and say why.
 
 Map text: write \`.map/\` text in ASD-STE100 Simplified Technical English. Run \`map validate\` after you change \`.map/\`.
 ${AGENTS_END}`;
@@ -6250,8 +6251,11 @@ function usageTemplate(rows = []) {
     "",
     "| Session | Start | End | Tokens | Agent time | Step-ins |",
     "|---|---|---|---|---|---|",
-    ...rows.length ? rows.map((r, i) => `| ${i + 1} | ${r.start} | ${r.end} | ${r.tokens} | ${r.agentTime} | ${r.stepIns} |`) : ["| 1 | <YYYY-MM-DDTHH:MMZ> | <YYYY-MM-DDTHH:MMZ> | <whole number, or unknown> | <minutes, e.g. 42m> | <whole number> |"],
+    ...rows.length ? rows.map((r, i) => `| ${i + 1} | ${r.start} | ${r.end} | ${r.tokens} | ${r.agentTime} | ${r.stepIns} |`) : ["| 1 | <YYYY-MM-DDTHH:MMZ> | <YYYY-MM-DDTHH:MMZ> | <whole number, or unknown: no transcript of this session was found> | <minutes, e.g. 42m> | <whole number> |"],
     "",
+    // The agent pastes the table as it is: it never retypes the rows or writes unknown over a number (D-64).
+    // A comment, so the instruction does not show in the pull request.
+    ...rows.length ? ["<!-- Paste this table as it is. Do not retype it or change a number. -->", ""] : [],
     "Step-ins: each time the developer had to step in before the agent finished: answer a question, approve a permission, fix the direction, or restart. Counts and times only, never prompts or code.",
     USAGE_END
   ].join("\n");
@@ -6665,9 +6669,51 @@ people: []
 
 // src/version.ts
 var VERSION = "0.2.0";
+var BUILD_ID = true ? "1b198083" : "dev";
+
+// src/update.ts
+import { execFileSync as execFileSync3, spawnSync } from "child_process";
+import { readFileSync as readFileSync4, rmSync, writeFileSync as writeFileSync2 } from "fs";
+import { tmpdir } from "os";
+import { dirname as dirname3, join as join3, resolve as resolve2 } from "path";
+var NPX = ["npx", "-y", "--prefer-online", PACKAGE_SPEC];
+var DAY = 24 * 3600 * 1e3;
+var CACHE = join3(tmpdir(), "appmap-latest-build.json");
+var parseBuild = (out) => out.match(/\(build ([0-9a-f]{8})\)/)?.[1] ?? null;
+var askLatest = () => parseBuild(execFileSync3(NPX[0], [...NPX.slice(1), "--version"], { encoding: "utf-8", timeout: 1e4, stdio: ["ignore", "pipe", "ignore"] }));
+function latestBuild(cache = CACHE, ask = askLatest) {
+  try {
+    const saved = JSON.parse(readFileSync4(cache, "utf-8"));
+    if (Date.now() - saved.at < DAY) return saved.build;
+  } catch {
+  }
+  let build = null;
+  try {
+    build = ask();
+  } catch {
+  }
+  try {
+    writeFileSync2(cache, JSON.stringify({ at: Date.now(), build }));
+  } catch {
+  }
+  return build;
+}
+function staleCliWarning(cwd) {
+  const mapDir = findMapDir(cwd);
+  if (!mapDir || process.env.CI || resolve2(bundlePath()) !== resolve2(join3(dirname3(mapDir), LOCAL_CLI_PATH))) return null;
+  const latest = latestBuild();
+  return !latest || latest === BUILD_ID ? null : `This repo's AppMap CLI (build ${BUILD_ID}) differs from the latest on main (build ${latest}). If yours is the older one, run \`${LOCAL_CLI} update\`, then commit ${LOCAL_CLI_PATH} and the AppMap block.`;
+}
+function update(cwd) {
+  if (!findMapDir(cwd)) throw new Error(`.map/ directory not found. To start one, run \`${DEFAULT_CLI} init\``);
+  const run = spawnSync(NPX[0], [...NPX.slice(1), "init"], { cwd, stdio: "inherit" });
+  rmSync(CACHE, { force: true });
+  if (run.status === 0) console.log(`Was build ${BUILD_ID}. Run \`${LOCAL_CLI} --version\` for the new one, then commit ${LOCAL_CLI_PATH} and the AppMap block.`);
+  return run.status ?? 1;
+}
 
 // src/git-fs.ts
-import { execFileSync as execFileSync3 } from "child_process";
+import { execFileSync as execFileSync4 } from "child_process";
 var GitFS = class {
   constructor(root, rev) {
     this.root = root;
@@ -6676,7 +6722,7 @@ var GitFS = class {
   root;
   rev;
   git(...args) {
-    return execFileSync3("git", ["-C", this.root, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], maxBuffer: 64 * 1024 * 1024 });
+    return execFileSync4("git", ["-C", this.root, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], maxBuffer: 64 * 1024 * 1024 });
   }
   async readFile(path) {
     try {
@@ -6702,7 +6748,7 @@ var GitFS = class {
   }
 };
 function changedFiles(root, rev) {
-  const out = execFileSync3("git", ["-C", root, "diff", "--name-only", "--no-renames", rev, "HEAD"], { encoding: "utf8" });
+  const out = execFileSync4("git", ["-C", root, "diff", "--name-only", "--no-renames", rev, "HEAD"], { encoding: "utf8" });
   return out.split("\n").filter(Boolean);
 }
 
@@ -6714,6 +6760,7 @@ AppMap CLI v${VERSION} - Schema v${SCHEMA_VERSION}
 Usage:
   map init                           Set up AppMap in this repo, or update its copy of the CLI: copies
                                      the CLI to .map/bin/, starts .map/appmap.yaml, writes the AppMap block
+  map update                         Replace this repo's copy of the CLI with the latest one (runs init from the latest)
   map validate [--json] [--verbose]  Check .map/: fields, pointers, drift, control, credentials
                                      (--verbose lists every file that is not mapped yet)
   map check <file>... [--json]       Before a change: GO, ASK (continue and record proposals) or REFUSE
@@ -6760,7 +6807,7 @@ async function main() {
     process.exit(0);
   }
   if (args.includes("--version") || args.includes("-v")) {
-    console.log(VERSION);
+    console.log(`${VERSION} (build ${BUILD_ID})`);
     process.exit(0);
   }
   const [command, ...rest] = args;
@@ -6771,8 +6818,12 @@ async function main() {
     if (command === "init") {
       for (const line of await init(cwd)) console.log(`\u2713 ${line}`);
       console.log(`Next: map the code (see the appmap-onboard skill), then run \`${LOCAL_CLI} validate\`.`);
+    } else if (command === "update") {
+      process.exit(update(cwd));
     } else if (command === "validate") {
       const result = await validate2(cwd);
+      const stale = staleCliWarning(cwd);
+      if (stale) result.warnings.push(stale);
       if (json2) {
         console.log(JSON.stringify(result, null, 2));
       } else {

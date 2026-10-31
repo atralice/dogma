@@ -61,8 +61,11 @@ export function usageTemplate(rows: readonly UsageRow[] = []): string {
     '|---|---|---|---|---|---|',
     ...(rows.length
       ? rows.map((r, i) => `| ${i + 1} | ${r.start} | ${r.end} | ${r.tokens} | ${r.agentTime} | ${r.stepIns} |`)
-      : ['| 1 | <YYYY-MM-DDTHH:MMZ> | <YYYY-MM-DDTHH:MMZ> | <whole number, or unknown> | <minutes, e.g. 42m> | <whole number> |']),
+      : ['| 1 | <YYYY-MM-DDTHH:MMZ> | <YYYY-MM-DDTHH:MMZ> | <whole number, or unknown: no transcript of this session was found> | <minutes, e.g. 42m> | <whole number> |']),
     '',
+    // The agent pastes the table as it is: it never retypes the rows or writes unknown over a number (D-64).
+    // A comment, so the instruction does not show in the pull request.
+    ...(rows.length ? ['<!-- Paste this table as it is. Do not retype it or change a number. -->', ''] : []),
     'Step-ins: each time the developer had to step in before the agent finished: answer a question, approve a permission, fix the direction, or restart. Counts and times only, never prompts or code.',
     USAGE_END,
   ].join('\n');

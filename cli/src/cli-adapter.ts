@@ -22,7 +22,7 @@ import { branchUsage } from './usage.js';
 const NOT_FOUND = `.map/ directory not found (searched up from current directory). To start one, run \`${DEFAULT_CLI} init\``;
 
 /** The nearest `.map/` at or above `start`. */
-function findMapDir(start: string): string | null {
+export function findMapDir(start: string): string | null {
   for (let dir = start; ; dir = dirname(dir)) {
     if (existsSync(join(dir, '.map'))) return join(dir, '.map');
     if (dirname(dir) === dir) return null;
@@ -202,7 +202,7 @@ export async function writeAgentsBlock(cwd: string, file?: string, cli: string =
 }
 
 /** The bundled CLI: this file in the bundle, or cli/bin/map.mjs when it runs from the compiled sources. */
-function bundlePath(): string {
+export function bundlePath(): string {
   const self = fileURLToPath(import.meta.url);
   return self.endsWith('.mjs') ? self : resolve(dirname(self), '../bin/map.mjs');
 }
