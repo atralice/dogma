@@ -27,22 +27,19 @@ proposed:
 options:
   band-on-apps:
     gain: One map. A person sees the apps and what they use in one view.
-    cost: No modules, so a developer does not see how the code is cut.
-    when: Pick it when the people who read the map do not read code.
+    risk: No modules, so a developer does not see how the code is cut.
     example: Far out on the gb map, PostgreSQL and Sentry sit under the four apps, with a line from each app that uses them.
     reverse: { cost: easy, why: "The band is one part of the far view." }
   separate-page:
     gain: >-
       The app map stays a map of places and ways. The System page has room for modules, and later for more than one
       repo.
-    cost: A code view comes back, on its own page. It is one more page to keep.
-    when: Pick it when developers want to see how the code is cut and what it uses.
+    risk: A code view comes back, on its own page. It is one more page to keep.
     example: On the System page of gb, the Athlete app goes to the Athlete library, which uses the Database client, which reads and writes PostgreSQL.
     reverse: { cost: some-work, why: "Remove the page, its tab and the graph that it reads." }
   leave-out:
     gain: Nothing to build.
-    cost: The map does not show what the apps run on.
-    when: Pick it when no one asks what the system uses.
+    risk: The map does not show what the apps run on.
     example: The gb map shows the four apps and their screens, and nothing under them.
     reverse: { cost: easy, why: "Nothing to change." }
 answer:

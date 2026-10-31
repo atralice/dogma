@@ -24,7 +24,7 @@ export interface AppMapGraphNode {
   picture?: string;
   /** Its picture for each view, when the map has more than one (D-66). */
   pictures?: { phone?: string; desktop?: string };
-  /** The device it is made for (D-65). */
+  /** The device it is made for (D-70). */
   view?: 'phone' | 'desktop';
   owner?: string;
 }

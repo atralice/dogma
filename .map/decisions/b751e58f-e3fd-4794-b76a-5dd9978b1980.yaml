@@ -25,20 +25,17 @@ proposed:
 options:
   members-no-paths:
     gain: No file paths go to the browser. Invited people keep the pages that they use.
-    cost: A developer opens the repo to see the files of a module.
-    when: Pick it when the page is for developers who have the repo.
+    risk: A developer opens the repo to see the files of a module.
     example: On the System page of gb, "Payments library" uses "Database client". No paths show.
     reverse: { cost: easy, why: "A list of paths in the module box, or one more page in the invited list." }
   members-with-paths:
     gain: A developer sees the files of each module on the page.
-    cost: File paths go to the browser, which D-177-1 kept out.
-    when: Pick it when developers use the page to find code.
+    risk: File paths go to the browser, which D-177-1 kept out.
     example: '"Payments library" shows src/lib/payments/** under its title.'
     reverse: { cost: easy, why: "Take the list out of the module box." }
   everyone-no-paths:
     gain: An invited stakeholder also sees what the system runs on.
-    cost: A code view goes to people who do not read code.
-    when: Pick it when stakeholders ask about the system.
+    risk: A code view goes to people who do not read code.
     example: An invited person opens the System tab of gb and sees PostgreSQL and Sentry under the libraries.
     reverse: { cost: easy, why: "One entry in the list of invited pages." }
 answer:

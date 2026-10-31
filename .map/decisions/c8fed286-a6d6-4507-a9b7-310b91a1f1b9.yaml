@@ -5,7 +5,7 @@ question:
   type: choice
   instructions: >-
     Today a screen node has one picture. Antonio wants a phone picture and a desktop picture of each screen. The card
-    on the map shows the picture of the intended view (D-65), and the screen panel shows both. How does a node name
+    on the map shows the picture of the intended view (D-70), and the screen panel shows both. How does a node name
     its two pictures?
   criteria:
     picture-map: >-
@@ -26,20 +26,17 @@ proposed:
 options:
   picture-map:
     gain: One field. Old maps stay valid. The YAML shows each picture.
-    cost: The field has two shapes, so each tool that reads it must accept both.
-    when: Pick it when most screens get two pictures.
+    risk: The field has two shapes, so each tool that reads it must accept both.
     example: "athlete-today has picture: { phone: .map/pictures/athlete-today.phone.png, desktop: .map/pictures/athlete-today.desktop.png }."
     reverse: { cost: some-work, why: "Turn each map back into one path, and remove the second shape from the tools." }
   two-fields:
     gain: Each field has one shape.
-    cost: Which field is phone and which is desktop depends on the intended view, so a reader must find the view first.
-    when: Pick it when only a few screens get a second picture.
+    risk: Which field is phone and which is desktop depends on the intended view, so a reader must find the view first.
     example: athlete-today has picture for the phone and a second field for the desktop.
     reverse: { cost: easy, why: "Remove the second field." }
   file-name:
     gain: No schema change. The screenshot script writes two files, and the YAML stays the same.
-    cost: A hidden rule. The validator cannot say that a second picture is missing or wrong.
-    when: Pick it when the second picture is a nice extra.
+    risk: A hidden rule. The validator cannot say that a second picture is missing or wrong.
     example: athlete-today.png is the phone picture, and athlete-today.desktop.png sits next to it.
     reverse: { cost: easy, why: "Delete the extra files." }
 answer:

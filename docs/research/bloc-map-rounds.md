@@ -75,7 +75,7 @@ Screens: `bloc-round-3/s-athlete.png`, `s-athlete-profile.png`, `s-trainer.png`,
 
 ## Open decisions
 
-- **D-65 "The intended view of a screen".** Proposed: `view` on the surface, and a screen can override it.
+- **D-70 "The intended view of a screen".** Proposed: `view` on the surface, and a screen can override it.
 - **D-66 "A phone and a desktop picture of one screen".** Proposed: `picture` is a path or `{phone, desktop}`.
 - **D-67 "An action that can only fail also goes in the tray".** Proposed: tray-with-errors.
 

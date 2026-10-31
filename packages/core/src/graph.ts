@@ -33,7 +33,7 @@ export interface GraphNode {
   picture?: string;
   /** Its picture for each view, when the map has more than one (D-66). */
   pictures?: { phone?: string; desktop?: string };
-  /** The device it is made for: its own, else its surface's, else desktop (D-65). */
+  /** The device it is made for: its own, else its surface's, else desktop (D-70). */
   view: View;
   /** third-party: the company. */
   owner?: string;
