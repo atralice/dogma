@@ -68,6 +68,8 @@ const s = stylex.create({
   phoneBox: { width: 'fit-content', maxWidth: 340 },
   // A picture with the places of its controls over it: a click there does what the control does.
   shotBox: { position: 'relative', display: 'block', lineHeight: 0 },
+  // A fitted picture can be narrower than its frame: the box is as wide as the picture, so the spots stay on it.
+  shotBoxFit: { width: 'fit-content', maxWidth: '100%', marginInline: 'auto' },
   spot: (x: number, y: number, w: number, h: number) => ({ left: `${x * 100}%`, top: `${y * 100}%`, width: `${w * 100}%`, height: `${h * 100}%` }),
   spotButton: {
     position: 'absolute',
@@ -390,7 +392,8 @@ export function MapTry({ view, start, flow: firstFlow, role: mapRole, onRole, pi
           ) : (
             <div {...stylex.props(s.desktop)}>
               <div {...stylex.props(s.address)}>{screen.address ?? n.title}</div>
-              {shot ? <ShotWithSpots src={shot} alt={`Screenshot of ${n.title}`} controls={controls} hot={hot} onHot={setHot} onTake={takeId} /> : <PlacePicture kind={n.kind === 'state' || n.kind === 'action' ? 'screen' : n.kind} wireframe={n.wireframe ?? screen.wireframe} error={n.error} width={720} />}
+              {/* A map with no view on its screens can hold a phone picture here: it fits the window too. */}
+              {shot ? <ShotWithSpots src={shot} alt={`Screenshot of ${n.title}`} controls={controls} hot={hot} onHot={setHot} onTake={takeId} xstyle={s.phoneFit} fit /> : <PlacePicture kind={n.kind === 'state' || n.kind === 'action' ? 'screen' : n.kind} wireframe={n.wireframe ?? screen.wireframe} error={n.error} width={720} />}
             </div>
           )}
         </div>
@@ -519,7 +522,7 @@ function ShotWithSpots({ src, alt, controls, hot, onHot, onTake, fit, xstyle }: 
     // The controls are the same while their ids and pictures are.
   }, [src, key]);
   return (
-    <span ref={box} onMouseEnter={() => setOver(true)} onMouseLeave={() => setOver(false)} {...stylex.props(s.shotBox)}>
+    <span ref={box} onMouseEnter={() => setOver(true)} onMouseLeave={() => setOver(false)} {...stylex.props(s.shotBox, fit && s.shotBoxFit)}>
       <img src={src} alt={alt} decoding="async" {...stylex.props(s.shot, xstyle, room !== null && s.maxH(room))} />
       {controls.map((c) => {
         const sp = spots.get(c.id);
