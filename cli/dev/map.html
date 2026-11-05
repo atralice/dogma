@@ -69,7 +69,7 @@
 
   /* Level 1: surfaces. Hairlines, no shadows; the screenshot of the home screen is the cover of a surface. */
   .world { position: relative; display: flex; flex-direction: column; align-items: center; gap: 110px; padding: 16px 0 120px; }
-  .surfaces { display: flex; gap: 120px; align-items: flex-start; }
+  .surfaces { display: flex; flex-wrap: wrap; justify-content: center; max-width: 100%; gap: 64px 120px; align-items: flex-start; }
   .surface { cursor: pointer; position: relative; z-index: 1; width: 280px; background: var(--panel); border: 0; border-radius: 12px; box-shadow: var(--lift); overflow: hidden; text-align: left; transition: box-shadow .2s, transform .2s, opacity .25s; }
   .surface:hover { box-shadow: var(--lift-hover); transform: translateY(-2px); }
   .surface:focus-visible, .card:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -437,7 +437,8 @@ const waysIn = (id) => places.filter((p) => p.id !== id && forRole(p.roles)).fla
 const shown = (p) => forRole(p.roles);
 // The way in: a surface whose places anyone can open, with no log in. It is not a surface a person works in.
 // A surface that no way joins to the others (developer pages, for example): a link in the header, not a card.
-const isApart = (s) => !isGate(s) && !links().some((l) => l.a === s || l.b === s);
+// When no way joins any two surfaces (AppMap's own map), every surface is a card.
+const isApart = (s) => !isGate(s) && links().length > 0 && !links().some((l) => l.a === s || l.b === s);
 // The way in: the open surface that holds the app's start screen. Other open surfaces stay apart.
 const isGate = (s) => { const ps = places.filter((p) => p.surface === s); return ps.some((p) => p.id === M.start) && ps.every((p) => !p.roles?.length); };
 
