@@ -8,7 +8,7 @@ import { execFileSync } from 'child_process';
 import { createReadStream, existsSync, mkdirSync, readFileSync, writeFileSync } from 'fs';
 import type { IncomingMessage, ServerResponse } from 'http';
 import { homedir } from 'os';
-import { extname, join, resolve } from 'path';
+import { extname, join, resolve, sep } from 'path';
 import { fileURLToPath, pathToFileURL } from 'url';
 import { buildGraph, controlFor, flowNodes, flowsOf, loadMap, type AppMap } from '@appmap/core';
 import { NodeFSAdapter } from './fs-adapter.js';
@@ -145,7 +145,11 @@ export async function dev(appArg: string, port: number): Promise<void> {
         if (url.pathname === '/__map/' || url.pathname === '/__map/index.html') return send(res, join(here, 'map.html'));
         if (url.pathname === '/__map/data.json') return json(res, mapData(await load(), app));
         if (url.pathname === '/index.json') return json(res, storyIndex(await load()));
-        if (url.pathname.startsWith('/pictures/')) return send(res, join(app, decodeURIComponent(url.pathname.slice('/pictures/'.length))));
+        if (url.pathname.startsWith('/pictures/')) {
+          // Only files of the app: a path with .. stops here.
+          const file = resolve(app, decodeURIComponent(url.pathname.slice('/pictures/'.length)));
+          return file.startsWith(app + sep) ? send(res, file) : void ((res.statusCode = 404), res.end());
+        }
         if (url.pathname === '/__scene') {
           const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head>
 <body style="margin:0"><div id="scene-root"></div><script type="module" src="/@fs${join(here, 'scene.tsx')}"></script></body></html>`;

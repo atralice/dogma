@@ -6576,7 +6576,7 @@ function approvalLines(base, head, files) {
 
 // src/cli-adapter.ts
 import { execFileSync as execFileSync2 } from "child_process";
-import { chmodSync, copyFileSync, existsSync as existsSync3, mkdirSync, readdirSync as readdirSync3, readFileSync as readFileSync3, writeFileSync } from "fs";
+import { chmodSync, copyFileSync, cpSync, existsSync as existsSync3, mkdirSync, readdirSync as readdirSync3, readFileSync as readFileSync3, writeFileSync } from "fs";
 import { basename, dirname as dirname2, join as join2, relative, resolve, sep } from "path";
 import { fileURLToPath } from "url";
 
@@ -6859,6 +6859,7 @@ people: []
     copyFileSync(bundlePath(), local);
     chmodSync(local, 493);
     done.push(`Copied the CLI to ${LOCAL_CLI_PATH}. Run map commands with \`${LOCAL_CLI} <command>\``);
+    cpSync(resolve(dirname2(bundlePath()), "../dev"), join2(dirname2(dirname2(local)), "dev"), { recursive: true });
   }
   const [block, claude] = await writeAgentsBlock(root, void 0, LOCAL_CLI);
   done.push(`Wrote the AppMap block to ${relative(root, block)}`);
@@ -6868,7 +6869,7 @@ people: []
 
 // src/version.ts
 var VERSION = "0.2.0";
-var BUILD_ID = true ? "372d93d2" : "dev";
+var BUILD_ID = true ? "b12bb9ac" : "dev";
 
 // src/update.ts
 import { execFileSync as execFileSync3, spawnSync } from "child_process";
@@ -6955,7 +6956,7 @@ function changedFiles(root, rev) {
 import { execFileSync as execFileSync5 } from "child_process";
 import { createReadStream, existsSync as existsSync4, mkdirSync as mkdirSync2, readFileSync as readFileSync5, writeFileSync as writeFileSync3 } from "fs";
 import { homedir as homedir2 } from "os";
-import { extname, join as join4, resolve as resolve3 } from "path";
+import { extname, join as join4, resolve as resolve3, sep as sep2 } from "path";
 import { fileURLToPath as fileURLToPath2, pathToFileURL } from "url";
 var here = fileURLToPath2(new URL("../dev/", import.meta.url));
 var TOOLS = {
@@ -7066,7 +7067,10 @@ async function dev(appArg, port) {
         if (url.pathname === "/__map/" || url.pathname === "/__map/index.html") return send(res, join4(here, "map.html"));
         if (url.pathname === "/__map/data.json") return json2(res, mapData(await load3(), app));
         if (url.pathname === "/index.json") return json2(res, storyIndex(await load3()));
-        if (url.pathname.startsWith("/pictures/")) return send(res, join4(app, decodeURIComponent(url.pathname.slice("/pictures/".length))));
+        if (url.pathname.startsWith("/pictures/")) {
+          const file = resolve3(app, decodeURIComponent(url.pathname.slice("/pictures/".length)));
+          return file.startsWith(app + sep2) ? send(res, file) : void (res.statusCode = 404, res.end());
+        }
         if (url.pathname === "/__scene") {
           const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head>
 <body style="margin:0"><div id="scene-root"></div><script type="module" src="/@fs${join4(here, "scene.tsx")}"></script></body></html>`;

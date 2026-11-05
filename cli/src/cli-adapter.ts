@@ -1,5 +1,5 @@
 import { execFileSync } from 'child_process';
-import { chmodSync, copyFileSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'fs';
+import { chmodSync, copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'fs';
 import { basename, dirname, join, relative, resolve, sep } from 'path';
 import { fileURLToPath } from 'url';
 import {
@@ -237,6 +237,8 @@ export async function init(cwd: string): Promise<string[]> {
     copyFileSync(bundlePath(), local);
     chmodSync(local, 0o755);
     done.push(`Copied the CLI to ${LOCAL_CLI_PATH}. Run map commands with \`${LOCAL_CLI} <command>\``);
+    // map dev reads its pages and the Next.js stand-ins from dev/ next to the CLI (D-72).
+    cpSync(resolve(dirname(bundlePath()), '../dev'), join(dirname(dirname(local)), 'dev'), { recursive: true });
   }
   const [block, claude] = await writeAgentsBlock(root, undefined, LOCAL_CLI);
   done.push(`Wrote the AppMap block to ${relative(root, block)}`);
