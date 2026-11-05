@@ -876,6 +876,7 @@ test('init - copies the CLI into the repo, starts the map, and the block runs th
   assert.equal(done.length, 4);
   const local = join(root, '.map/bin/map.mjs');
   assert.equal(readFileSync(local, 'utf-8'), readFileSync(join(cliDir, 'bin/map.mjs'), 'utf-8'));
+  assert.ok(existsSync(join(root, '.map/dev/map.html')) && existsSync(join(root, '.map/dev/next/navigation.ts')), 'map dev of the copy finds its pages (D-72)');
   assert.ok(existsSync(join(root, '.map/appmap.yaml')));
   assert.ok(readFileSync(join(root, 'AGENTS.md'), 'utf-8').includes('Run map commands with `node .map/bin/map.mjs <command>`'));
   assert.equal(readFileSync(join(root, 'CLAUDE.md'), 'utf-8'), '@AGENTS.md\n');

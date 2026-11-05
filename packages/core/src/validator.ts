@@ -7,6 +7,7 @@ import { answerOptions, contradictionErrors, parseDecisionId, supersededUids } f
 import { globMatcher, pathExists, unmappedFiles } from './paths.js';
 import { findCredentials } from './secrets.js';
 import { steWarnings } from './ste.js';
+import { SCENES_DIR } from './scenes.js';
 
 export interface ValidationResult {
   errors: string[];
@@ -610,6 +611,13 @@ export function validate(map: AppMap, options: ValidateOptions = {}): Validation
     checkPerson('control.yaml', `${field}.recorded_by`, a?.recorded_by, false);
     if (!isDate(a?.at)) err('control.yaml', `${field}.at`, 'missing or not a YYYY-MM-DD date');
     checkSte('control.yaml', `${field}.text`, a?.text);
+  }
+
+  // A scene shows a state of the map (D-72): its map tag names a screen or a state.
+  for (const scene of map.scenes ?? []) {
+    const file = `${SCENES_DIR}/${scene.file}`;
+    if (!scene.stories.length) warn(file, 'stories', 'no story found: a story is `export const <Name>: Story = { ... };`');
+    for (const s of scene.stories) for (const id of s.states) if (!nodeKinds.has(id)) err(file, s.name, `map:${id} names no screen or state of the map`);
   }
 
   for (const { file, data } of map.raw) {
