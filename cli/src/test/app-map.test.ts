@@ -283,3 +283,36 @@ test('app map - a screen shows the picture of its view, from its surface or its 
   assert.ok(!result.errors.some((e) => e.includes('picture')), result.errors.join('\n'));
 });
 
+
+test('scenes - a story ends at the first line that ends with "};", and a map tag must name a screen or a state (D-72)', async () => {
+  const scene = `import SignUp from "@/app/signup/SignUp";
+const meta = { title: "Account/Sign up", component: SignUp, args: { plan: "free" } } satisfies Meta<typeof SignUp>;
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+export const Default: Story = { tags: ["map:sign-up"] };
+
+export const CheckEmail: Story = {
+  name: "Check your email",
+  tags: ["map:sign-up.check-email", "autodocs"],
+  play: async () => {
+    if (done) { return; };
+  },
+};
+
+export const Gone: Story = { tags: ["map:sign-up.gone"] };
+`;
+  const { map } = await load(repo({ ...APP, '.map/scenes/sign-up.stories.tsx': scene, '.map/scenes/empty.stories.tsx': 'export default {};\n' }));
+  const stories = map.scenes?.find(s => s.file === 'sign-up.stories.tsx')?.stories ?? [];
+  assert.deepEqual(stories.map(s => [s.id, s.name, s.states]), [
+    ['sign-up--default', 'Default', ['sign-up']],
+    ['sign-up--check-email', 'Check your email', ['sign-up.check-email']],
+    ['sign-up--gone', 'Gone', ['sign-up.gone']],
+  ]);
+  assert.equal(stories[0].componentPath, './src/app/signup/SignUp.tsx');
+  assert.equal(stories[0].title, 'Account/Sign up');
+
+  const result = await validate(repo({ ...APP, '.map/scenes/sign-up.stories.tsx': scene, '.map/scenes/empty.stories.tsx': 'export default {};\n' }));
+  assert.deepEqual(result.errors, ['scenes/sign-up.stories.tsx [Gone]: map:sign-up.gone names no screen or state of the map']);
+  assert.ok(result.warnings.some(w => w.startsWith('scenes/empty.stories.tsx [stories]')));
+});

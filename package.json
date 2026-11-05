@@ -23,6 +23,7 @@
     "map": "cli/bin/map.mjs"
   },
   "files": [
-    "cli/bin/map.mjs"
+    "cli/bin/map.mjs",
+    "cli/dev"
   ]
 }

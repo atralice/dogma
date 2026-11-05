@@ -5,6 +5,7 @@ import { validate, check, proof, writeAgentsBlock, hookDecision, load, init, def
 import { VERSION, BUILD_ID } from './version.js';
 import { staleCliWarning, update } from './update.js';
 import { GitFS, changedFiles } from './git-fs.js';
+import { dev } from './dev.js';
 
 function printHelp() {
   console.log(`
@@ -25,6 +26,9 @@ Usage:
                                      A proof bundle template for a change to these parts (none: a map-only change)
   map agents [--write] [--file <path>] [--cli <command>]
                                      The AppMap block for AGENTS.md or CLAUDE.md
+  map dev [<app folder>] [--port <n>] The map with live screens: the stories of .map/scenes render the
+                                     app's own components (default: this folder, port 4400). The first
+                                     run installs Vite into ~/.cache/appmap/dev
   map hook                           Claude Code PreToolUse hook: reads the hook JSON on stdin,
                                      tells the agent to record proposals (ASK) or blocks the edit
                                      (REFUSE); warns when the map does not load
@@ -131,6 +135,9 @@ async function main() {
       const cli = takeOption(rest, '--cli') ?? defaultCli(cwd);
       if (takeFlag(rest, '--write')) console.log(`✓ AppMap block written to ${(await writeAgentsBlock(cwd, file, cli)).join(' and ')}`);
       else console.log(agentsBlock(cli));
+    } else if (command === 'dev') {
+      const port = Number(takeOption(rest, '--port') ?? 4400);
+      await dev(rest[0] ?? cwd, port);
     } else if (command === 'hook') {
       let stdin = '';
       for await (const chunk of process.stdin) stdin += chunk;

@@ -185,6 +185,10 @@ An area of the app map: a named group of nodes about one subject, inside one sur
 | `id`, `title`, `surface` | yes | |
 | `what` | no | |
 
+### Scene: `.map/scenes/<name>.stories.tsx`
+
+A story file in the standard story format (CSF, TypeScript) that shows a screen or a state live, with the app's own components and mock props (D-72). The tag `map:<screen id>` or `map:<screen id>.<state id>` links a story to the map. `parameters.route` gives the address of the screen (`{ pathname, query }`), and `parameters.serverActions: "offline"` makes every server action fail; by default a server action returns `{ ok: true }`. A `play` step reaches a state that needs clicks. `.map/scenes/preview.tsx` holds what every scene shares, such as the app's CSS. `map dev` shows the stories, and `map validate` checks that each `map:` tag names a screen or a state. AppMap reads a story as text: it ends at the first line that ends with `};`.
+
 ## Decision
 
 A decision is a question with an answer, in the same shape as a TypeSafe Jev question, so a person or (later) Jev can answer it. Files are `.map/decisions/<uid>.yaml`.

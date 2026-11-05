@@ -1,0 +1,45 @@
+uid: 50fc5d50-5058-4afb-a054-974c49d528ec
+id: D-74
+title: Where the pictures of the map come from
+question:
+  type: choice
+  instructions: >-
+    The map shows a picture as the thumbnail of each screen and state. Today an app makes them with its own Playwright
+    scripts on its running app (in gb: e2e/helpers/map-states.ts). The scenes in .map/scenes now render each state
+    live (D-72). Where do the pictures come from?
+  criteria:
+    from-scenes: >-
+      AppMap opens the scene of each map: tag in a browser and saves a picture. A state with no scene keeps its old
+      picture, or has none.
+    app-scripts: Each app keeps its own scripts that take the pictures on its running app, with seed data and sign-in.
+scope: module:ui
+answer:
+  value: from-scenes
+  by: antonio
+  at: "2026-11-04"
+  said:
+    lang: en
+    text: I would just use pictures for the thumbnails, and the pictures should be taken from the live screen.
+  recorded_by: claude
+proposed:
+  value: from-scenes
+  by: claude
+  at: "2026-11-04"
+  why: >-
+    A picture then comes from the same build as the live screen, so it always matches the code. The app needs no
+    picture scripts, seed data or sign-in for it.
+options:
+  from-scenes:
+    gain: Pictures match the code on each build, and the app keeps no picture scripts.
+    risk: A state with no scene has no fresh picture. A scene with wrong mock data gives a wrong picture.
+    example: The build of a gb pull request saves a new picture of athlete-day.day-picker from its scene.
+    reverse: { cost: easy, why: "Run the app scripts again; the pictures are files." }
+  app-scripts:
+    gain: A picture shows the real app with real data.
+    risk: >-
+      Each app writes and keeps Playwright scripts, seed data and a sign-in for the pictures. The pictures get old when
+      nobody runs them.
+    example: gb runs script/map-screenshots.spec.ts on its running app, as today.
+    reverse: { cost: easy, why: "Nothing to change." }
+verify: >-
+  After a build of gb, each state with a scene has a picture from that build, and the gb picture scripts are not needed.

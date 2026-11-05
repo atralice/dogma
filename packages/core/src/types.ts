@@ -2,6 +2,8 @@
 // The map is a code index: parts (surfaces, features) and modules help agents find code.
 // Control records who decides what.
 
+import type { SceneFile } from './scenes.js';
+
 export const SCHEMA_VERSION = 5;
 /** The schema before modules (D-40). `loadMap` still reads it, so old commits and base maps load; `validate` asks to migrate. */
 export const PREVIOUS_SCHEMA_VERSION = 4;
@@ -428,6 +430,8 @@ export interface AppMap {
   sources?: LoadedFile<Source>[];
   /** Areas of the app map (D-40). */
   zones?: LoadedFile<Zone>[];
+  /** The scenes: story files that show a state live (D-72). */
+  scenes?: SceneFile[];
   control: Control;
   /** Raw parsed content of every file, for checks that scan all values (credentials). */
   raw: LoadedFile<unknown>[];

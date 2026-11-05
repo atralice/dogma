@@ -4896,6 +4896,30 @@ var {
   safeDump
 } = yaml;
 
+// ../packages/core/dist/scenes.js
+var SCENES_DIR = "scenes";
+var isSceneFile = (f) => f.endsWith(".stories.tsx");
+var kebab = (s) => s.replace(/([a-z0-9])([A-Z])/g, "$1-$2").toLowerCase();
+function parseScene(file, text) {
+  const base = file.replace(/\.stories\.tsx$/, "");
+  const title = text.match(/title:\s*"([^"]+)"/)?.[1] ?? base;
+  const component = text.match(/component:\s*(\w+)/)?.[1];
+  const from = component && text.match(new RegExp(`import\\s+${component}\\s+from\\s+"@/([^"]+)"`))?.[1];
+  const stories = [];
+  for (const m of text.matchAll(/^export const (\w+): Story = \{([\s\S]*?)\};\s*$/gm)) {
+    const tags = [...(m[2].match(/tags:\s*\[([^\]]*)\]/)?.[1] ?? "").matchAll(/"([^"]+)"/g)].map((t) => t[1]);
+    stories.push({
+      id: `${base}--${kebab(m[1])}`,
+      title,
+      name: m[2].match(/name:\s*"([^"]+)"/)?.[1] ?? m[1],
+      tags,
+      states: tags.filter((t) => t.startsWith("map:")).map((t) => t.slice(4)),
+      componentPath: from ? `./src/${from}.tsx` : void 0
+    });
+  }
+  return { file, stories };
+}
+
 // ../packages/core/dist/loader.js
 var message = (error) => error instanceof Error ? error.message : String(error);
 var parse = (content) => yaml.load(content, { schema: yaml.JSON_SCHEMA });
@@ -4935,6 +4959,7 @@ async function loadMap(fs, basePath = "") {
     v4 ? { items: [], errors: [] } : loadYamlDir(fs, at("zones"), "zones"),
     loadObjectFile(fs, at("control.yaml"), "control.yaml")
   ]);
+  const scenes = await Promise.all((await fs.readDir(at(SCENES_DIR))).filter(isSceneFile).sort().map(async (f) => parseScene(f, await fs.readFile(at(`${SCENES_DIR}/${f}`)) ?? "")));
   for (const r of [surfaces, features, modules, flows, decisions, nodes, sources, zones]) {
     errors.push(...r.errors);
     raw.push(...r.items);
@@ -4954,6 +4979,7 @@ async function loadMap(fs, basePath = "") {
     nodes: nodes.items,
     sources: sources.items,
     zones: zones.items,
+    scenes,
     control: control.value,
     raw,
     errors
@@ -5181,6 +5207,20 @@ function nodeFeatures(map2) {
   }
   return found;
 }
+function flowNodes(map2, flow) {
+  const ids = /* @__PURE__ */ new Set();
+  const deprecated = new Set(map2.features.filter((f) => f.data.deprecated).map((f) => f.data.id));
+  for (const { data: n } of map2.nodes ?? []) {
+    if (!n || typeof n.id !== "string" || typeof n.feature === "string" && deprecated.has(n.feature))
+      continue;
+    ids.add(n.id);
+    for (const st of Array.isArray(n.states) ? n.states : [])
+      if (st && typeof st.id === "string")
+        ids.add(`${n.id}.${st.id}`);
+  }
+  const steps = Array.isArray(flow.steps) ? flow.steps : [];
+  return steps.flatMap((s) => s && typeof s.node === "string" && ids.has(s.node) ? [{ node: s.node, optional: s.optional === true }] : []);
+}
 function flowFeatures(map2, flow) {
   const present = presentById(map2);
   const byNode = nodeFeatures(map2);
@@ -5304,6 +5344,124 @@ function checkFiles(map2, files) {
   return { verdict, files: checks, unmapped, alwaysAsk: alwaysAsk(map2) };
 }
 
+// ../packages/core/dist/graph.js
+var byTitle = (a, b) => a.title.localeCompare(b.title) || a.id.localeCompare(b.id);
+var list = (v) => Array.isArray(v) ? v.filter((x) => typeof x === "string") : [];
+function arcWeight(arc) {
+  if (typeof arc.weight === "number" && arc.weight > 0)
+    return arc.weight;
+  return arc.control && arc.control in CONTROL_WEIGHTS ? CONTROL_WEIGHTS[arc.control] : null;
+}
+function pictureOf(p, view) {
+  if (!p)
+    return {};
+  if (typeof p === "string")
+    return { picture: p };
+  return { picture: p[view] ?? p.phone ?? p.desktop, pictures: { phone: p.phone, desktop: p.desktop } };
+}
+function buildGraph(map2) {
+  const files = (map2.nodes ?? []).map((n) => n.data).filter((n) => !!n && typeof n.id === "string");
+  const surfaceView = new Map((map2.surfaces ?? []).map((f) => f.data).filter(Boolean).map((f) => [f.id, f.view]));
+  const nodes = [];
+  for (const n of files) {
+    const view = n.view ?? (n.surface ? surfaceView.get(n.surface) : void 0) ?? "desktop";
+    const states = Array.isArray(n.states) ? n.states.filter((s) => s && typeof s.id === "string") : [];
+    const base = {
+      surface: n.surface,
+      zone: n.zone,
+      roles: list(n.roles),
+      feature: n.feature
+    };
+    nodes.push({
+      id: n.id,
+      kind: n.kind,
+      title: n.title,
+      what: n.what,
+      states: states.map((s) => `${n.id}.${s.id}`),
+      ...base,
+      error: n.error === true,
+      address: n.door?.address,
+      main: n.door?.main === true,
+      ...pictureOf(n.picture, view),
+      view,
+      owner: n.owner
+    });
+    for (const s of states) {
+      nodes.push({ id: `${n.id}.${s.id}`, kind: "state", title: s.title, screen: n.id, states: [], ...base, error: s.error === true, main: false, ...pictureOf(s.picture, view), view });
+    }
+  }
+  const byId = new Map(nodes.map((n) => [n.id, n]));
+  const arcs = [];
+  const addArcs = (from, own) => {
+    if (!Array.isArray(own))
+      return;
+    own.forEach((a, i) => {
+      if (!a || typeof a.to !== "string" || !byId.has(a.to))
+        return;
+      const to = a.to;
+      const target = byId.get(to);
+      const check2 = byId.get(from)?.kind === "message" ? files.find((f) => f.id === to)?.door?.action : void 0;
+      arcs.push({
+        id: `${from}>${i}`,
+        from,
+        to,
+        name: a.name,
+        control: a.control,
+        weight: arcWeight(a),
+        kind: a.kind === "side-effect" ? "side-effect" : "move",
+        error: target.error,
+        lock: target.roles,
+        inputs: list(a.inputs),
+        menu: a.menu === true,
+        picture: a.picture,
+        via: check2 && byId.has(check2) ? check2 : void 0
+      });
+    });
+  };
+  for (const n of files) {
+    addArcs(n.id, n.arcs);
+    for (const s of Array.isArray(n.states) ? n.states : [])
+      if (s && typeof s.id === "string")
+        addArcs(`${n.id}.${s.id}`, s.arcs);
+  }
+  for (const n of files) {
+    const d = n.door;
+    if (!d || typeof d !== "object")
+      continue;
+    const target = byId.get(n.id);
+    arcs.push({
+      id: `door:${n.id}`,
+      from: null,
+      to: n.id,
+      weight: null,
+      kind: "door",
+      error: target.error,
+      lock: target.roles,
+      inputs: [],
+      menu: false,
+      via: d.action && byId.has(d.action) ? d.action : void 0,
+      address: d.address,
+      schedule: d.schedule,
+      main: d.main === true,
+      singleUse: d.single_use === true
+    });
+  }
+  const mains = nodes.filter((n) => n.main).sort(byTitle);
+  const surfaceDoors = {};
+  for (const n of mains)
+    if (n.surface && !surfaceDoors[n.surface])
+      surfaceDoors[n.surface] = n.id;
+  const configured = map2.config.start;
+  const start = configured && byId.get(configured)?.main ? configured : mains[0]?.id ?? null;
+  return {
+    nodes,
+    arcs,
+    mainDoors: mains.map((n) => n.id),
+    surfaceDoors,
+    start
+  };
+}
+
 // ../packages/core/dist/decisions.js
 var supersededUids = (d) => d.supersedes === void 0 ? [] : [d.supersedes].flat();
 function reduceDecisions(decisions) {
@@ -5379,10 +5537,10 @@ function contradictionErrors(map2) {
   return contradictions(map2).map((c) => `${c.file} [supersedes]: ${c.open.id} is an open question that replaces ${c.answered.id}, an answered decision (the change contradicts it). To accept the change, ${c.decider} answers ${c.open.id}. Otherwise the change is rejected: remove ${c.open.id} and the code that goes against ${c.answered.id}.`);
 }
 function contradictionLine(map2) {
-  const list = contradictions(map2);
-  if (list.length === 0)
+  const list2 = contradictions(map2);
+  if (list2.length === 0)
     return "**Contradicted decisions:** none";
-  return `**Contradicted decisions:** ${list.map((c) => `${c.open.id} replaces ${c.answered.id} (${c.answered.title}) and is open. ${c.decider} accepts it (answers ${c.open.id}) or rejects the change.`).join(" ")} \`map validate\` fails until then.`;
+  return `**Contradicted decisions:** ${list2.map((c) => `${c.open.id} replaces ${c.answered.id} (${c.answered.title}) and is open. ${c.decider} accepts it (answers ${c.open.id}) or rejects the change.`).join(" ")} \`map validate\` fails until then.`;
 }
 function openProposals(map2) {
   const log = reduceMapDecisions(map2);
@@ -5478,12 +5636,12 @@ function validate(map2, options = {}) {
     if (value === void 0)
       return;
     const known = key === "appears_in" ? appIds : audienceIds;
-    const list = key === "appears_in" ? "apps" : "audiences";
+    const list2 = key === "appears_in" ? "apps" : "audiences";
     if (!Array.isArray(value))
-      return err(file, key, `expected a list of ids from ${list} in appmap.yaml`);
+      return err(file, key, `expected a list of ids from ${list2} in appmap.yaml`);
     for (const v of value)
       if (typeof v !== "string" || !known.has(v))
-        err(file, key, `unknown ${list === "apps" ? "app" : "audience"} "${String(v)}" (add it to ${list} in appmap.yaml)`);
+        err(file, key, `unknown ${list2 === "apps" ? "app" : "audience"} "${String(v)}" (add it to ${list2} in appmap.yaml)`);
   };
   const checkPerson = (file, field, id, required = true) => {
     if (id === void 0 || id === null) {
@@ -6163,6 +6321,15 @@ function validate(map2, options = {}) {
       err("control.yaml", `${field}.at`, "missing or not a YYYY-MM-DD date");
     checkSte("control.yaml", `${field}.text`, a?.text);
   }
+  for (const scene of map2.scenes ?? []) {
+    const file = `${SCENES_DIR}/${scene.file}`;
+    if (!scene.stories.length)
+      warn(file, "stories", "no story found: a story is `export const <Name>: Story = { ... };`");
+    for (const s of scene.stories)
+      for (const id of s.states)
+        if (!nodeKinds.has(id))
+          err(file, s.name, `map:${id} names no screen or state of the map`);
+  }
   for (const { file, data } of map2.raw) {
     for (const c of findCredentials(data)) {
       err(file, c.path || "value", `looks like ${c.kind}. Record environment variable names only, never values`);
@@ -6701,7 +6868,7 @@ people: []
 
 // src/version.ts
 var VERSION = "0.2.0";
-var BUILD_ID = true ? "945fca32" : "dev";
+var BUILD_ID = true ? "372d93d2" : "dev";
 
 // src/update.ts
 import { execFileSync as execFileSync3, spawnSync } from "child_process";
@@ -6784,6 +6951,148 @@ function changedFiles(root, rev) {
   return out.split("\n").filter(Boolean);
 }
 
+// src/dev.ts
+import { execFileSync as execFileSync5 } from "child_process";
+import { createReadStream, existsSync as existsSync4, mkdirSync as mkdirSync2, readFileSync as readFileSync5, writeFileSync as writeFileSync3 } from "fs";
+import { homedir as homedir2 } from "os";
+import { extname, join as join4, resolve as resolve3 } from "path";
+import { fileURLToPath as fileURLToPath2, pathToFileURL } from "url";
+var here = fileURLToPath2(new URL("../dev/", import.meta.url));
+var TOOLS = {
+  vite: "7.3.7",
+  "@vitejs/plugin-react": "5.1.2",
+  "@testing-library/dom": "10.4.1",
+  "@testing-library/user-event": "14.6.1"
+};
+function tools() {
+  const dir = join4(process.env.XDG_CACHE_HOME ?? join4(homedir2(), ".cache"), "appmap", "dev");
+  const pkg = JSON.stringify({ private: true, dependencies: TOOLS }, null, 2);
+  if (existsSync4(join4(dir, "node_modules", ".package-lock.json")) && readFileSync5(join4(dir, "package.json"), "utf8") === pkg) return dir;
+  console.log(`Installing Vite for map dev into ${dir} (once)\u2026`);
+  mkdirSync2(dir, { recursive: true });
+  writeFileSync3(join4(dir, "package.json"), pkg);
+  execFileSync5("npm", ["install", "--no-audit", "--no-fund", "--loglevel=error"], { cwd: dir, stdio: "inherit" });
+  return dir;
+}
+function aliases(app) {
+  const file = join4(app, "tsconfig.json");
+  if (!existsSync4(file)) return [];
+  const text = readFileSync5(file, "utf8").replace(/^\s*\/\/.*$/gm, "");
+  const paths = JSON.parse(text).compilerOptions?.paths ?? {};
+  const escape = (s) => s.replace(/[.@]/g, "\\$&");
+  return Object.entries(paths).sort(([a], [b]) => Number(a.includes("*")) - Number(b.includes("*")) || b.length - a.length).map(([from, [to]]) => from.endsWith("/*") ? { find: new RegExp(`^${escape(from.slice(0, -1))}`), replacement: `${join4(app, to.slice(0, -1))}/` } : { find: new RegExp(`^${escape(from)}$`), replacement: join4(app, to) });
+}
+var standIn = (name, file) => ({ find: new RegExp(`^${name}$`), replacement: join4(here, "next", file) });
+var STAND_INS = [
+  standIn("next/navigation", "navigation.ts"),
+  standIn("next/link", "link.tsx"),
+  standIn("next/image", "image.tsx"),
+  standIn("next/font/local", "font.ts"),
+  standIn("next/font/google", "font.ts"),
+  standIn("next/dynamic", "dynamic.tsx"),
+  standIn("next/headers", "server.ts"),
+  standIn("next/cache", "server.ts"),
+  standIn("server-only", "server.ts"),
+  standIn("storybook/test", "test.ts")
+];
+var stubServerActions = (app) => ({
+  name: "appmap-stub-server-actions",
+  enforce: "pre",
+  transform(code, id) {
+    if (!id.startsWith(app) || id.includes("node_modules") || !/^\s*["']use server["']/.test(code)) return null;
+    const names = [...code.matchAll(/export\s+(?:async\s+)?(?:function|const|let)\s+(\w+)/g)].map((m) => m[1]);
+    return names.map((n) => `export const ${n} = (...a) => globalThis.__storyAction(${JSON.stringify(n)}, a);`).join("\n");
+  }
+});
+function mapData(map2, app) {
+  const graph = buildGraph(map2);
+  const people = new Map((map2.config.people ?? []).map((p) => [p.id, p.name]));
+  const entry = {};
+  const changed = {};
+  for (const { data: n } of map2.nodes ?? []) {
+    const files = Array.isArray(n?.entry) ? n.entry.filter((f) => typeof f === "string") : [];
+    if (!files.length) continue;
+    entry[n.id] = files;
+    try {
+      changed[n.id] = execFileSync5("git", ["-C", app, "log", "-1", "--format=%cs", "--", ...files], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+    } catch {
+    }
+  }
+  const features = Object.fromEntries(map2.features.map(({ data: f }) => [f.id, {
+    title: f.title,
+    owners: (f.owners ?? []).map((o) => people.get(o) ?? o),
+    critical: controlFor(map2, `feature:${f.id}`).critical,
+    decisions: map2.decisions.filter((d) => d.data.scope === `feature:${f.id}`).map((d) => ({ id: d.data.id, title: d.data.title, answer: d.data.answer ? String(d.data.answer.value) : "" }))
+  }]));
+  return {
+    ...graph,
+    name: map2.config.name,
+    surfaces: map2.surfaces.filter((s) => !s.data.deprecated).map((s) => ({ id: s.data.id, title: s.data.title })),
+    zones: (map2.zones ?? []).map((z) => ({ id: z.data.id, title: z.data.title, surface: z.data.surface })),
+    flows: flowsOf(map2).map((f) => ({ id: f.id, title: f.title, steps: flowNodes(map2, f).map((s) => s.node) })),
+    roles: (map2.config.audiences ?? []).map((a) => ({ id: a.id, title: a.title })),
+    entry,
+    changed,
+    features
+  };
+}
+function storyIndex(map2) {
+  const entries = {};
+  for (const scene of map2.scenes ?? []) for (const s of scene.stories) entries[s.id] = { id: s.id, type: "story", title: s.title, name: s.name, tags: s.tags, componentPath: s.componentPath };
+  return { v: 5, entries };
+}
+var TYPES = { ".html": "text/html", ".json": "application/json", ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp" };
+function send(res, file) {
+  if (!existsSync4(file)) return void (res.statusCode = 404, res.end());
+  res.setHeader("Content-Type", TYPES[extname(file)] ?? "application/octet-stream");
+  createReadStream(file).pipe(res);
+}
+var json2 = (res, value) => (res.setHeader("Content-Type", "application/json"), res.end(JSON.stringify(value)));
+async function dev(appArg, port) {
+  const app = resolve3(appArg);
+  const mapDir = join4(app, ".map");
+  if (!existsSync4(join4(mapDir, "appmap.yaml"))) throw new Error(`No AppMap in ${app}: run map init first.`);
+  const cache = tools();
+  const { createServer } = await import(pathToFileURL(join4(cache, "node_modules/vite/dist/node/index.js")).href);
+  const { default: react } = await import(pathToFileURL(join4(cache, "node_modules/@vitejs/plugin-react/dist/index.js")).href);
+  const load3 = () => loadMap(new NodeFSAdapter(), mapDir);
+  process.chdir(app);
+  const appmap = {
+    name: "appmap",
+    configureServer(server2) {
+      server2.middlewares.use(async (req, res, next) => {
+        const url = new URL(req.url ?? "/", "http://x");
+        if (url.pathname === "/") return void (res.writeHead(302, { Location: "/__map/" }), res.end());
+        if (url.pathname === "/__map/" || url.pathname === "/__map/index.html") return send(res, join4(here, "map.html"));
+        if (url.pathname === "/__map/data.json") return json2(res, mapData(await load3(), app));
+        if (url.pathname === "/index.json") return json2(res, storyIndex(await load3()));
+        if (url.pathname.startsWith("/pictures/")) return send(res, join4(app, decodeURIComponent(url.pathname.slice("/pictures/".length))));
+        if (url.pathname === "/__scene") {
+          const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head>
+<body style="margin:0"><div id="scene-root"></div><script type="module" src="/@fs${join4(here, "scene.tsx")}"></script></body></html>`;
+          res.setHeader("Content-Type", "text/html");
+          return res.end(await server2.transformIndexHtml(req.url ?? "/__scene", html));
+        }
+        next();
+      });
+    }
+  };
+  const testing = (name) => ({ find: new RegExp(`^${name.replace("/", "\\/")}$`), replacement: join4(cache, "node_modules", name) });
+  const server = await createServer({
+    configFile: false,
+    root: app,
+    appType: "custom",
+    plugins: [stubServerActions(app), react(), appmap],
+    resolve: { alias: [...STAND_INS, testing("@testing-library/dom"), testing("@testing-library/user-event"), ...aliases(app)], dedupe: ["react", "react-dom"] },
+    // No environment value reaches the browser (D-73): the build of the scenes may be hosted.
+    define: { "process.env.NODE_ENV": '"development"', "process.env": "{}" },
+    optimizeDeps: { entries: [".map/scenes/**/*.stories.tsx"] },
+    server: { port, strictPort: true, fs: { allow: [app, here, cache] } }
+  });
+  await server.listen();
+  console.log(`AppMap for ${app}: http://localhost:${port}/__map/`);
+}
+
 // src/index.ts
 function printHelp() {
   console.log(`
@@ -6804,6 +7113,9 @@ Usage:
                                      A proof bundle template for a change to these parts (none: a map-only change)
   map agents [--write] [--file <path>] [--cli <command>]
                                      The AppMap block for AGENTS.md or CLAUDE.md
+  map dev [<app folder>] [--port <n>] The map with live screens: the stories of .map/scenes render the
+                                     app's own components (default: this folder, port 4400). The first
+                                     run installs Vite into ~/.cache/appmap/dev
   map hook                           Claude Code PreToolUse hook: reads the hook JSON on stdin,
                                      tells the agent to record proposals (ASK) or blocks the edit
                                      (REFUSE); warns when the map does not load
@@ -6843,7 +7155,7 @@ async function main() {
     process.exit(0);
   }
   const [command, ...rest] = args;
-  const json2 = takeFlag(rest, "--json");
+  const json3 = takeFlag(rest, "--json");
   const verbose = takeFlag(rest, "--verbose");
   const cwd = process.cwd();
   try {
@@ -6856,7 +7168,7 @@ async function main() {
       const result = await validate2(cwd);
       const stale = staleCliWarning(cwd);
       if (stale) result.warnings.push(stale);
-      if (json2) {
+      if (json3) {
         console.log(JSON.stringify(result, null, 2));
       } else {
         for (const error of result.errors) console.error(error);
@@ -6874,7 +7186,7 @@ async function main() {
     } else if (command === "check") {
       if (rest.length === 0) throw new Error("map check needs at least one file");
       const { map: map2, result } = await check(cwd, rest);
-      console.log(json2 ? JSON.stringify(result, null, 2) : formatCheck(map2, result));
+      console.log(json3 ? JSON.stringify(result, null, 2) : formatCheck(map2, result));
       process.exit(result.verdict === "go" ? 0 : result.verdict === "ask" ? 2 : 3);
     } else if (command === "gate") {
       const baseRev = takeOption(rest, "--base");
@@ -6900,6 +7212,9 @@ async function main() {
       const cli = takeOption(rest, "--cli") ?? defaultCli(cwd);
       if (takeFlag(rest, "--write")) console.log(`\u2713 AppMap block written to ${(await writeAgentsBlock(cwd, file, cli)).join(" and ")}`);
       else console.log(agentsBlock(cli));
+    } else if (command === "dev") {
+      const port = Number(takeOption(rest, "--port") ?? 4400);
+      await dev(rest[0] ?? cwd, port);
     } else if (command === "hook") {
       let stdin = "";
       for await (const chunk of process.stdin) stdin += chunk;

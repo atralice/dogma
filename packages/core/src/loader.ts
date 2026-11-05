@@ -1,4 +1,5 @@
 import yaml from 'js-yaml';
+import { isSceneFile, parseScene, SCENES_DIR } from './scenes.js';
 import type {
   AppMapConfig,
   Surface,
@@ -61,6 +62,9 @@ export async function loadMap(fs: VirtualFS, basePath: string = ''): Promise<App
     v4 ? { items: [], errors: [] } : loadYamlDir<Zone>(fs, at('zones'), 'zones'),
     loadObjectFile<Control>(fs, at('control.yaml'), 'control.yaml'),
   ]);
+  const scenes = await Promise.all(
+    (await fs.readDir(at(SCENES_DIR))).filter(isSceneFile).sort().map(async f => parseScene(f, (await fs.readFile(at(`${SCENES_DIR}/${f}`))) ?? ''))
+  );
   for (const r of [surfaces, features, modules, flows, decisions, nodes, sources, zones]) {
     errors.push(...r.errors);
     raw.push(...r.items);
@@ -80,6 +84,7 @@ export async function loadMap(fs: VirtualFS, basePath: string = ''): Promise<App
     nodes: nodes.items,
     sources: sources.items,
     zones: zones.items,
+    scenes,
     control: control.value,
     raw,
     errors
