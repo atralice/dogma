@@ -14,6 +14,14 @@ question:
     tags-warning: The same checks, but a tag that names nothing gives only a warning.
     none: map validate does not read the scenes.
 scope: module:core
+answer:
+  value: tags-error
+  by: antonio
+  at: "2026-11-05"
+  said:
+    lang: en
+    text: Yes, accept both
+  recorded_by: claude
 proposed:
   value: tags-error
   by: claude

@@ -16,6 +16,14 @@ question:
       a hook.
     app-deps: The app installs Vite and the React plugin as its own dev dependencies.
 scope: module:cli
+answer:
+  value: cache
+  by: antonio
+  at: "2026-11-05"
+  said:
+    lang: en
+    text: Yes, accept both
+  recorded_by: claude
 proposed:
   value: cache
   by: claude
