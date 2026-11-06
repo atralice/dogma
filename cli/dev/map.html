@@ -580,7 +580,7 @@ function surfaceCard(s, i) {
   const names = (l) => l.map((p) => esc(p.title)).join(' · ');
   return `<div class="surface${off ? ' off' : ''}" style="--i:${i}" role="button" tabindex="0" data-node="${s.id}" data-surface="${s.id}">
     ${off ? '' : cover(home)}<div class="body">
-    <div class="head"><h2>${esc(s.title)}</h2>${home ? `<button class="lock" data-door="${home.id}">${LOCK}${esc(lock.map(roleTitle).join(' · '))}</button>` : ''}</div>
+    <div class="head"><h2>${esc(s.title)}</h2>${home ? `<button class="lock" data-door="${home.id}">${lock.length ? LOCK : OPEN}${esc(lock.map(roleTitle).join(' · '))}</button>` : ''}</div>
     ${off ? '' : `<div class="list">
       ${home ? `<div class="home"><span class="home-mark">⌂</span> ${esc(home.title)}</div>` : ''}
       ${zones.map(([t, l]) => `<i>${esc(t)}</i><span>${names(l)}</span>`).join('')}
