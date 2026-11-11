@@ -6754,6 +6754,12 @@ async function check(cwd, files) {
   const rel = files.map((f) => relative(root, resolve(cwd, f)).split(sep).join("/"));
   return { map: map2, result: checkFiles(map2, rel) };
 }
+function brokenMapWarning(map2) {
+  const fatal = map2.errors.filter((e) => e.fatal);
+  if (fatal.length === 0) return null;
+  const more = fatal.length > 1 ? `, +${fatal.length - 1} more` : "";
+  return `AppMap: the map does not load (${fatal[0].file}: ${fatal[0].error.split("\n")[0]}${more}). Critical marks are not checked. Run \`map validate\` and fix the map.`;
+}
 async function hookDecision(input) {
   const target = input.tool_input?.file_path ?? input.tool_input?.notebook_path;
   if (!target) return null;
@@ -6764,17 +6770,20 @@ async function hookDecision(input) {
   const rel = relative(root, file).split(sep).join("/");
   if (rel.startsWith("../")) return null;
   const map2 = await loadMap(new NodeFSAdapter(), mapDir);
-  const fatal = map2.errors.filter((e) => e.fatal);
-  if (fatal.length > 0) {
-    const more = fatal.length > 1 ? `, +${fatal.length - 1} more` : "";
-    const errors = `${fatal[0].file}: ${fatal[0].error.split("\n")[0]}${more}`;
-    const warning = `AppMap: the map does not load (${errors}). Critical marks are not checked. Run \`map validate\` and fix the map.`;
-    return {
-      systemMessage: warning,
-      hookSpecificOutput: { hookEventName: "PreToolUse", additionalContext: `${warning} Do not rely on AppMap control until the map loads.` }
-    };
+  const warn = (warning) => ({
+    systemMessage: warning,
+    hookSpecificOutput: { hookEventName: "PreToolUse", additionalContext: `${warning} Do not rely on AppMap control until the map loads.` }
+  });
+  const broken = brokenMapWarning(map2);
+  if (broken) return warn(broken);
+  let checked;
+  try {
+    checked = checkFiles(map2, [rel]);
+  } catch (error) {
+    const reason = (error instanceof Error ? error.message : String(error)).split("\n")[0];
+    return warn(`AppMap: the control check failed (${reason}). Critical marks are not checked. Run \`map validate\` and fix the map.`);
   }
-  const { verdict, files } = checkFiles(map2, [rel]);
+  const { verdict, files } = checked;
   if (verdict === "go") return null;
   const areas = files[0].control.marks.map((m) => m.subject).join(", ");
   if (verdict === "refuse") {
@@ -6869,7 +6878,7 @@ people: []
 
 // src/version.ts
 var VERSION = "0.2.0";
-var BUILD_ID = true ? "b12bb9ac" : "dev";
+var BUILD_ID = true ? "10194d43" : "dev";
 
 // src/update.ts
 import { execFileSync as execFileSync3, spawnSync } from "child_process";
@@ -7190,6 +7199,11 @@ async function main() {
     } else if (command === "check") {
       if (rest.length === 0) throw new Error("map check needs at least one file");
       const { map: map2, result } = await check(cwd, rest);
+      const broken = brokenMapWarning(map2);
+      if (broken) {
+        console.error(broken);
+        process.exit(1);
+      }
       console.log(json3 ? JSON.stringify(result, null, 2) : formatCheck(map2, result));
       process.exit(result.verdict === "go" ? 0 : result.verdict === "ask" ? 2 : 3);
     } else if (command === "gate") {

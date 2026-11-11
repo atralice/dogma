@@ -723,6 +723,27 @@ test('hook - a broken map allows the edit and warns the developer and the agent 
   assert.equal(json.hookSpecificOutput.permissionDecision, undefined);
 });
 
+test('check - a map that does not load gives no verdict: the load error, and exit code 1 (D-78)', () => {
+  const root = variant({ '.map/control.yaml': 'critical: [unclosed\n' });
+  for (const args of [['check', 'src/admin/tools.ts'], ['check', '--json', 'src/admin/tools.ts']]) {
+    const run = spawnSync('node', [cliPath, ...args], { cwd: root, encoding: 'utf8' });
+    assert.equal(run.status, 1);
+    assert.ok(run.stderr.includes('the map does not load (control.yaml:'));
+    assert.ok(run.stderr.includes('Run `map validate`'));
+    assert.equal(run.stdout.trim(), '');
+  }
+});
+
+test('hook - a map value that breaks the check allows the edit and warns, as a map that does not load (D-15)', async () => {
+  // `paths` must be a list. A string loads, and then the check throws.
+  const root = variant({ '.map/modules/billing.yaml': 'id: billing\ntitle: Billing library\npaths: src/lib/billing/**\nowners: [agos]\n' });
+  const out = await hookDecision({ tool_input: { file_path: join(root, 'src/lib/billing/cycle.ts') } });
+  assert.ok(out);
+  assert.equal(out.hookSpecificOutput.permissionDecision, undefined);
+  assert.ok(out.systemMessage?.includes('AppMap: the control check failed ('));
+  assert.ok(out.hookSpecificOutput.additionalContext?.includes('Critical marks are not checked'));
+});
+
 test('proof - template has markers and control, and asks which tests ran with no default command (D-181-4)', async () => {
   const text = await proof(repo(VALID), ['payments'], 'abc1234');
   assert.ok(text.startsWith(SUMMARY_START) && text.endsWith(USAGE_END));
