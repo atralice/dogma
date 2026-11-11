@@ -106,7 +106,7 @@ async function main() {
     } else if (command === 'check') {
       if (rest.length === 0) throw new Error('map check needs at least one file');
       const { map, result } = await check(cwd, rest);
-      // A map that does not load gives no verdict: a GO from it would be false (D-78).
+      // A map that does not load gives no verdict: a GO from it would be false.
       const broken = brokenMapWarning(map);
       if (broken) {
         console.error(broken);

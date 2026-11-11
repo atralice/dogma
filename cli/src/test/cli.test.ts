@@ -723,7 +723,7 @@ test('hook - a broken map allows the edit and warns the developer and the agent 
   assert.equal(json.hookSpecificOutput.permissionDecision, undefined);
 });
 
-test('check - a map that does not load gives no verdict: the load error, and exit code 1 (D-78)', () => {
+test('check - a map that does not load gives no verdict: the load error, and exit code 1', () => {
   const root = variant({ '.map/control.yaml': 'critical: [unclosed\n' });
   for (const args of [['check', 'src/admin/tools.ts'], ['check', '--json', 'src/admin/tools.ts']]) {
     const run = spawnSync('node', [cliPath, ...args], { cwd: root, encoding: 'utf8' });

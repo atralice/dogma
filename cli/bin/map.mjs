@@ -6878,7 +6878,7 @@ people: []
 
 // src/version.ts
 var VERSION = "0.2.0";
-var BUILD_ID = true ? "10194d43" : "dev";
+var BUILD_ID = true ? "aaeea0a3" : "dev";
 
 // src/update.ts
 import { execFileSync as execFileSync3, spawnSync } from "child_process";
