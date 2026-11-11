@@ -201,9 +201,15 @@ async function main() {
   const paths = (p: unknown): unknown[] => (p && typeof p === 'object' ? Object.values(p) : [p]);
   for (const pic of holders.flatMap((h) => [...paths(h.picture), ...(h.arcs ?? []).map((a) => a.picture)])) {
     if (typeof pic !== 'string') continue;
-    if (!pic || !existsSync(join(target, pic))) continue;
+    if (!pic) continue;
+    // With --branch, the pictures come from that branch, as the map does: the files on disk can be older.
+    let bytes: Buffer | undefined;
+    if (branchArg) {
+      try { bytes = execFileSync('git', ['-C', target, 'show', `${branchArg}:${pic}`], { stdio: ['ignore', 'pipe', 'ignore'], maxBuffer: 64 << 20 }); } catch { continue; }
+    } else if (!existsSync(join(target, pic))) continue;
     mkdirSync(join(outDir, 'pictures', pic, '..'), { recursive: true });
-    copyFileSync(join(target, pic), join(outDir, 'pictures', pic));
+    if (bytes) writeFileSync(join(outDir, 'pictures', pic), bytes);
+    else copyFileSync(join(target, pic), join(outDir, 'pictures', pic));
   }
   const base = join(outDir, 'r', owner, repo);
   const pages = [['', 'Map'], ['map', 'Map'], ['system', 'System'], ['inbox', 'Inbox'], ['decisions', 'Decisions'], ['tickets', 'Tickets'], ['control', 'Control']];
