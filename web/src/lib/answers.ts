@@ -1,4 +1,5 @@
-import { answerLabel, answerOptions, DEFAULT_PROMPTS, fillPrompt, type AnswerValue, type Decision } from '@appmap/core';
+import { answerLabel, answerOptions, assigneeFor, controlFor, DEFAULT_PROMPTS, fillPrompt, personName, type AnswerValue, type AppMap, type Decision, type Person } from '@appmap/core';
+import { signedInPerson, type SessionIdentity } from './signed-in-person';
 
 // An answer given in AppMap (spec 6c, "How an answer reaches the branch"). AppMap posts it on the pull request as a
 // review comment under its own identity, so GitHub holds the record at once. The developer then hands the after-review
@@ -50,6 +51,9 @@ export function checkAnswer(d: Decision, personId: string, input: AnswerInput, t
 
 const MARKER = /<!-- appmap:answer v1 (\{.*?\}) -->/gs;
 
+// A reason, a title or a name must not open a marker of its own: only the last line is data.
+const plain = (line: string) => line.replace(/<!--/g, '&lt;!--');
+
 /** The review comment: a line for people, and the answer as data for the agent and for AppMap to read back. */
 export function answerComment(a: AppAnswer, d: Decision, name: string): string {
   const lines = [`**${name} answered ${a.id}** (${d.title}) in AppMap.`];
@@ -58,8 +62,24 @@ export function answerComment(a: AppAnswer, d: Decision, name: string): string {
   if (a.refused) lines.push(`Refused the suggested option (${answerLabel(d, a.refused.value)}): ${a.refused.why}`);
   lines.push('', 'The agent writes this into the decision file. The merge gate stays red until then.');
   // `-->` in a reason must not end the comment early.
-  lines.push(`<!-- appmap:answer v1 ${JSON.stringify(a).replace(/--/g, '-\\u002d')} -->`);
-  return lines.join('\n');
+  return [...lines.map(plain), `<!-- appmap:answer v1 ${JSON.stringify(a).replace(/--/g, '-\\u002d')} -->`].join('\n');
+}
+
+/**
+ * Who may answer `d`, read from the default branch's map: a branch cannot name its own author as the decider.
+ * A decision that the default branch has keeps its decider there. A new decision in a part that the stakeholder
+ * decides is hers, whatever assignee the branch names, as the merge gate reads it (D-96-1).
+ */
+export function whoAnswers(base: AppMap, d: Decision, identity: SessionIdentity | null | undefined): { person: Person } | { error: string } {
+  const old = base.decisions.find((x) => x.data.uid === d.uid)?.data;
+  const hers = d.scope === 'global' || controlFor(base, d.scope).decides === 'stakeholder';
+  const decider = old ? assigneeFor(base, old) : hers && base.control.stakeholder ? base.control.stakeholder : assigneeFor(base, d);
+  // Only the person who decides answers: an agent proposes, a person answers (D-14).
+  const person = signedInPerson(base, identity);
+  if (!person || person.agent || person.id !== decider) {
+    return { error: `${personName(base, decider)} answers ${d.id}. You are not signed in as that person.` };
+  }
+  return { person };
 }
 
 /**
