@@ -1,13 +1,13 @@
 'use server';
 
-import { assigneeFor, personName, reduceMapDecisions } from '@appmap/core';
-import { signedInPerson, visitorKey } from './signed-in-person';
+import { reduceMapDecisions } from '@appmap/core';
+import { visitorKey } from './signed-in-person';
 import { requireRepoToken, requireUser } from './auth';
 import { github, json, repoPath } from './github';
 import { createAppInstallationToken, isAppMode } from './github-app';
-import { loadMapAt } from './map-service';
+import { defaultBranchOf, loadMapAt } from './map-service';
 import { requirePullsToken } from './tickets';
-import { answerComment, checkAnswer, type AnswerInput } from './answers';
+import { answerComment, checkAnswer, whoAnswers, type AnswerInput } from './answers';
 import { tryDb } from './db/client';
 import { repoId } from './db/db';
 
@@ -30,17 +30,17 @@ export async function answerOnBranch(owner: string, repo: string, pr: number, ui
     'Failed to read the pull request',
   );
   if (pull.state !== 'open') return { ok: false, error: `#${pr} is not open any more.` };
-  const { map } = await loadMapAt(owner, repo, await requireRepoToken(owner, repo, true), pull.head.ref, pull.head.sha);
+  const repoToken = await requireRepoToken(owner, repo, true);
+  const { map } = await loadMapAt(owner, repo, repoToken, pull.head.ref, pull.head.sha);
   const log = reduceMapDecisions(map);
   const d = log.byUid.get(uid);
   if (!d || log.supersededBy.has(uid)) return { ok: false, error: 'The branch does not have this question any more. Reload the page.' };
 
-  // Only the person who decides answers: an agent proposes, a person answers (D-14).
-  const person = signedInPerson(map, user);
-  const decider = assigneeFor(map, d);
-  if (!person || person.agent || person.id !== decider) {
-    return { ok: false, error: `${personName(map, decider)} answers ${d.id}. You are not signed in as that person.` };
-  }
+  // Who is who, and who decides, come from the default branch: the branch under review cannot change them for itself.
+  const { map: base } = await loadMapAt(owner, repo, repoToken, await defaultBranchOf(owner, repo, repoToken), null);
+  const who = whoAnswers(base, d, user);
+  if ('error' in who) return { ok: false, error: who.error };
+  const { person } = who;
   const answer = checkAnswer(d, person.id, input, new Date().toISOString().slice(0, 10));
   if ('error' in answer) return { ok: false, error: answer.error };
 
