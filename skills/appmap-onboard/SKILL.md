@@ -243,7 +243,7 @@ The stakeholder makes these calls. Before agents start, record them.
 
 1. **Propose critical candidates.** From the code, list the parts and modules that look critical: money (prices, payments, billing), sign-in and sessions, user data (personal data, deletion, exports, sharing), permissions, and destructive database migrations. For each candidate, give the evidence (the file) and say that it is a guess.
 2. **The developer walks the stakeholder through the list.** For each candidate, the stakeholder says whether it is critical. For each critical area, the stakeholder chooses who decides:
-   - `stakeholder`: the stakeholder decides. Agents do not stop: they record each call there as a proposal, and the stakeholder answers it before the merge.
+   - `stakeholder`: the stakeholder decides. Agents do not stop: they record each product call there as a proposal, and the stakeholder answers it before the merge. A product call is about what the app does, not the technology that builds it.
    - `developer`: the developer decides and approves from the proof.
    - `off-limits`: agents do not change it.
    Everything that is not critical is the developer's to decide.
@@ -298,7 +298,7 @@ If the developer uses Claude Code, offer the control hook. If `.claude/settings.
 
 The hook starts to work in the next Claude Code session. It does not see edits made through shell commands.
 
-Do not add a CI check by default: AppMap does not change the CI of the repo. Tell the developer that the merge gate exists, and add it only if the developer wants it. Agents do not stop in a critical area: they record each call as a proposal, and the person who decides answers it before the merge. The gate is a CI check that shows each open proposal on its pull request. It runs on every push to a pull request, whatever files it changes. If the developer wants it, write `.github/workflows/decisions-gate.yml`:
+Do not add a CI check by default: AppMap does not change the CI of the repo. Tell the developer that the merge gate exists, and add it only if the developer wants it. Agents do not stop in a critical area: they record each product call as a proposal, and the person who decides answers it before the merge. The gate is a CI check that shows each open proposal on its pull request. It runs on every push to a pull request, whatever files it changes. If the developer wants it, write `.github/workflows/decisions-gate.yml`:
 
 ```yaml
 name: Decisions gate

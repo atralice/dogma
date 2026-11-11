@@ -1,3 +1,4 @@
+import { PRODUCT_CALLS } from './product-calls.js';
 import type { AlwaysAskItem, AppMap, AppNode, CriticalMark, Decider, Feature, Flow, Label, Person, Surface, Module } from './types.js';
 import { entryHas, moduleHas } from './paths.js';
 import { flowFeatures, flowsOf } from './flows.js';
@@ -114,9 +115,10 @@ export const PROPOSAL_STEPS =
 /**
  * What an agent does on ASK (spec 5b). It does not stop: it makes its best call, continues, and records the call.
  * The person who decides answers each proposal before the merge. No ticket stops the agent (D-185-2).
+ * It records product calls only (D-77).
  */
 export const ASK_STEPS =
-  `Do not stop. Make your best call, continue, and record each call that you make in this area. ${PROPOSAL_STEPS} ` +
+  `Do not stop. Make your best call, continue, and record each product call that you make in this area. ${PRODUCT_CALLS} ${PROPOSAL_STEPS} ` +
   'A call that an answered decision already makes needs no proposal.';
 
 export interface FileCheck {
@@ -132,7 +134,7 @@ export interface FileCheck {
 }
 
 export interface CheckResult {
-  /** `refuse`: an off-limits area. `ask`: the stakeholder decides; record each call as a proposal (`ASK_STEPS`). `go`: the developer decides. */
+  /** `refuse`: an off-limits area. `ask`: the stakeholder decides; record each product call as a proposal (`ASK_STEPS`). `go`: the developer decides. */
   verdict: Verdict;
   files: FileCheck[];
   /** Files no module or entry points to. */
