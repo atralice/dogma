@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 
 import { agentsBlock, approvalLines, loadMap, gateLines, formatCheck, summarizeByDir, DEFAULT_CLI, LOCAL_CLI, SCHEMA_VERSION } from '@appmap/core';
-import { validate, check, proof, writeAgentsBlock, hookDecision, load, init, defaultCli } from './cli-adapter.js';
+import { validate, check, brokenMapWarning, proof, writeAgentsBlock, hookDecision, load, init, defaultCli } from './cli-adapter.js';
 import { VERSION, BUILD_ID } from './version.js';
 import { staleCliWarning, update } from './update.js';
 import { GitFS, changedFiles } from './git-fs.js';
@@ -106,6 +106,12 @@ async function main() {
     } else if (command === 'check') {
       if (rest.length === 0) throw new Error('map check needs at least one file');
       const { map, result } = await check(cwd, rest);
+      // A map that does not load gives no verdict: a GO from it would be false.
+      const broken = brokenMapWarning(map);
+      if (broken) {
+        console.error(broken);
+        process.exit(1);
+      }
       console.log(json ? JSON.stringify(result, null, 2) : formatCheck(map, result));
       // Exit codes let scripts and hooks act on the verdict: 0 go, 2 ask, 3 refuse.
       process.exit(result.verdict === 'go' ? 0 : result.verdict === 'ask' ? 2 : 3);

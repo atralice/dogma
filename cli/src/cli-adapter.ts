@@ -100,10 +100,18 @@ export interface HookOutput {
   };
 }
 
+/** The warning for a map with a file that does not load (D-15). Null when every file loads. */
+export function brokenMapWarning(map: AppMap): string | null {
+  const fatal = map.errors.filter(e => e.fatal);
+  if (fatal.length === 0) return null;
+  const more = fatal.length > 1 ? `, +${fatal.length - 1} more` : '';
+  return `AppMap: the map does not load (${fatal[0].file}: ${fatal[0].error.split('\n')[0]}${more}). Critical marks are not checked. Run \`map validate\` and fix the map.`;
+}
+
 /**
  * The Claude Code hook output for a file edit: `deny` blocks an edit in an off-limits area. In a critical area the
  * edit goes on, and the agent is told to record its product calls as proposals. Null lets the normal permission flow decide. Files outside a mapped repo return null.
- * A map that fails to load never blocks an edit: the hook allows it and warns the developer and the agent (D-15).
+ * A map that fails to load, or a value in it that breaks the check, never blocks an edit: the hook allows it and warns the developer and the agent (D-15).
  */
 export async function hookDecision(input: HookInput): Promise<HookOutput | null> {
   const target = input.tool_input?.file_path ?? input.tool_input?.notebook_path;
@@ -115,18 +123,22 @@ export async function hookDecision(input: HookInput): Promise<HookOutput | null>
   const rel = relative(root, file).split(sep).join('/');
   if (rel.startsWith('../')) return null;
   const map = await loadMap(new NodeFSAdapter(), mapDir);
-  const fatal = map.errors.filter(e => e.fatal);
-  if (fatal.length > 0) {
-    const more = fatal.length > 1 ? `, +${fatal.length - 1} more` : '';
-    const errors = `${fatal[0].file}: ${fatal[0].error.split('\n')[0]}${more}`;
-    const warning = `AppMap: the map does not load (${errors}). Critical marks are not checked. Run \`map validate\` and fix the map.`;
-    return {
-      systemMessage: warning,
-      hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: `${warning} Do not rely on AppMap control until the map loads.` },
-    };
-  }
+  // A map that fails to load or to check never blocks an edit: the hook allows it and warns (D-15).
+  const warn = (warning: string): HookOutput => ({
+    systemMessage: warning,
+    hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: `${warning} Do not rely on AppMap control until the map loads.` },
+  });
+  const broken = brokenMapWarning(map);
+  if (broken) return warn(broken);
 
-  const { verdict, files } = checkFiles(map, [rel]);
+  let checked: CheckResult;
+  try {
+    checked = checkFiles(map, [rel]);
+  } catch (error) {
+    const reason = (error instanceof Error ? error.message : String(error)).split('\n')[0];
+    return warn(`AppMap: the control check failed (${reason}). Critical marks are not checked. Run \`map validate\` and fix the map.`);
+  }
+  const { verdict, files } = checked;
   if (verdict === 'go') return null;
   const areas = files[0].control.marks.map(m => m.subject).join(', ');
   if (verdict === 'refuse') {
