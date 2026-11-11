@@ -1,12 +1,13 @@
 name: Web
 
-# The web build and tests, apart from Validate Schema: a pull request that changes only cli/, .map/ or skills/ skips them.
-# The web tests read this repo's .map/, so pushes to main also run them when .map/ changes.
+# The web build and tests, apart from Validate Schema: a pull request that changes only cli/ or skills/ skips them.
+# The web tests read this repo's .map/, so a change to .map/ runs them, on a pull request and on main.
 on:
   pull_request:
     # ready_for_review: a draft skips the jobs below, so the checks run when it is marked ready.
     types: [opened, synchronize, reopened, ready_for_review]
     paths:
+      - '.map/**'
       - 'web/**'
       - 'ui/**'
       - 'packages/core/**'
