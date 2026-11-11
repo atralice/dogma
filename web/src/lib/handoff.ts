@@ -69,8 +69,12 @@ export async function createHandoffCode(user: HandoffUser, previewOrigin: string
 // ponytail: in-memory replay guard, correct for one replica per preview; use a shared store if previews scale out.
 const usedCodes = new Map<string, number>();
 
-/** Preview side: the user in a code addressed to `ownOrigin`. Throws if forged, expired, misaddressed or reused. */
+/**
+ * Preview side: the user in a code addressed to `ownOrigin`. Throws if forged, expired, misaddressed or reused.
+ * Only a preview takes a code: the auth host signs codes and never takes one (D-77).
+ */
 export async function redeemHandoffCode(code: string, ownOrigin: string): Promise<HandoffUser> {
+  if (!authHostFor(ownOrigin)) throw new Error('This deploy is the auth host: it takes no handoff code');
   const { payload } = await jwtVerify(code, secret(), { audience: ownOrigin, algorithms: ['HS256'] });
   if (!payload.jti || typeof payload.login !== 'string') throw new Error('Invalid handoff code');
 

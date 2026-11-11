@@ -77,6 +77,28 @@ describe('handoff codes', () => {
     await assert.rejects(redeemHandoffCode(await sign('some-other-secret-at-least-32-bytes!!', now + 60), PREVIEW));
   });
 
+  test('the auth host takes no code', async () => {
+    const PROD = 'https://web-production-c47e8.up.railway.app';
+    const code = await new SignJWT({ login: 'atralice' })
+      .setProtectedHeader({ alg: 'HS256' })
+      .setAudience(PROD)
+      .setJti(crypto.randomUUID())
+      .setExpirationTime(Math.floor(Date.now() / 1000) + 60)
+      .sign(new TextEncoder().encode(process.env.HANDOFF_SECRET!));
+    await assert.rejects(redeemHandoffCode(code, PROD), /auth host/);
+  });
+
+  test('a deploy with no AUTH_BASE_URL takes no code', async () => {
+    const saved = process.env.AUTH_BASE_URL;
+    try {
+      const code = await createHandoffCode({ login: 'atralice' }, PREVIEW);
+      delete process.env.AUTH_BASE_URL;
+      await assert.rejects(redeemHandoffCode(code, PREVIEW), /auth host/);
+    } finally {
+      process.env.AUTH_BASE_URL = saved;
+    }
+  });
+
   test('fails closed without HANDOFF_SECRET', async () => {
     const saved = process.env.HANDOFF_SECRET;
     delete process.env.HANDOFF_SECRET;
