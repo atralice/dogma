@@ -53,7 +53,7 @@ test('tickets - one ticket gets one branch and "Closes #n"; no ticket is importa
   // Every "stop and ask" the agent reads is replaced: it works to the end. On ASK it records proposals and continues (spec 5b).
   assert.ok(prompt.includes('Do not use plan mode, do not end your turn with a question or an offer'));
   assert.ok(prompt.includes('these rules replace "stop and ask" in AGENTS.md and `map check`'));
-  assert.ok(prompt.includes('ASK (a critical part): do not stop. Make the change, and record each call that you make there as a proposal (rule 4).'));
+  assert.ok(prompt.includes('ASK (a critical part): do not stop. Make the change, and record each product call that you make there as a proposal (rule 4).'));
   assert.ok(!prompt.includes('permission prompt'));
   // The PR description carries the plain summary and the usage summary (spec 4d, 5f).
   assert.ok(prompt.includes('the plain summary for a person who does not read code, the proof bundle'));

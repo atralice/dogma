@@ -37,7 +37,7 @@ Measured against section 1. Each line names its parts in the map, so the prune d
 - **The map** in `.map/`: surfaces, features, flows, nodes and zones, modules, control, sources and decisions. Module: map-files.
 - **Onboarding.** An agent generates the map from the code, proposes the first round of control and adds the AGENTS block. Parts: onboard-skill, agents-block.
 - **Control.** Critical marks, who decides each area, the always-ask floor. An agent records a proposal and keeps going, on every ticket (D-185-2). The control hook runs `map hook` before each edit, from the repo's own `.claude/settings.json`. Parts: map-check, control-hook.
-- **Decisions.** Questions with answers, proposals from agents, supersede chains, the merge gate, links from every prompt and PR. A decision named to a person always carries its id, its title and its answer in one line, never a bare id (D-50, #163). Parts: map-gate, decisions-page.
+- **Decisions.** Questions with answers, proposals from agents, supersede chains, the merge gate, links from every prompt and PR. A decision is about what the product does, not the technology that builds it: the decisions alone are enough to build the app again with another technology (D-77). A decision named to a person always carries its id, its title and its answer in one line, never a bare id (D-50, #163). Parts: map-gate, decisions-page.
 - **Proof.** Tests, preview, screenshots and a plain summary in the PR description, from one template. Parts: proof-template.
 - **Prompts.** AppMap's default prompts for one ticket, several tickets (D-145-1) and after review. No repo copies and no workflow file (D-183-5, D-183-9). Parts: ticket-prompt.
 - **Validate.** The map is checked on every PR. Parts: map-validate.
@@ -870,7 +870,7 @@ Resolved on 2026-10-05:
 
 Resolved on 2026-10-07, refined on 2026-10-08 (PR #145):
 - **Flows first:** the repo home shows flows (what users can do, in user words). Features, zones and surfaces are one click deeper. Every feature is a step of at least one flow, or is marked internal (5a, D-145-4). Since #172 the home is the map, and the flows are on the map (D-172-2).
-- **Decisions stay as they are:** agents record only critical calls as proposals (D-14). About three proposals for each PR is fine. No auto-accepted entries (D-145-3).
+- **Decisions stay as they are:** agents record only critical product calls as proposals (D-14, D-77). About three proposals for each PR is fine. No auto-accepted entries (D-145-3).
 - **Decision links:** every decision named in a prompt, a PR or a page is a link to its page in AppMap. The prompt carries AppMap's address (6c, D-145-2).
 - **Grooming:** a grooming prompt scopes a ticket. The developer's agent writes the result into the ticket (5g).
 - **Batch build:** one branch and one PR for several tickets, commits grouped by ticket. Replaces stacked PRs (5k2, D-145-1).

@@ -110,7 +110,7 @@ export function brokenMapWarning(map: AppMap): string | null {
 
 /**
  * The Claude Code hook output for a file edit: `deny` blocks an edit in an off-limits area. In a critical area the
- * edit goes on, and the agent is told to record its calls as proposals. Null lets the normal permission flow decide. Files outside a mapped repo return null.
+ * edit goes on, and the agent is told to record its product calls as proposals. Null lets the normal permission flow decide. Files outside a mapped repo return null.
  * A map that fails to load, or a value in it that breaks the check, never blocks an edit: the hook allows it and warns the developer and the agent (D-15).
  */
 export async function hookDecision(input: HookInput): Promise<HookOutput | null> {
@@ -145,11 +145,11 @@ export async function hookDecision(input: HookInput): Promise<HookOutput | null>
     const reason = `AppMap: ${rel} is in an off-limits area (${areas}). Agents do not change it. Tell the developer.`;
     return { hookSpecificOutput: { hookEventName: 'PreToolUse', permissionDecision: 'deny', permissionDecisionReason: reason } };
   }
-  // ASK does not stop the agent (spec 5b): the edit goes on, and the agent records its calls as proposals that the
+  // ASK does not stop the agent (spec 5b): the edit goes on, and the agent records its product calls (D-77) as proposals that the
   // person who decides answers before the merge. No ticket stops the agent (D-185-2).
   const area = `${rel} is in a critical area (${areas}). ${deciderLabel(map, 'stakeholder')} decides it.`;
   return {
-    systemMessage: `AppMap: ${area} The agent continues and records its calls there as proposals.`,
+    systemMessage: `AppMap: ${area} The agent continues and records its product calls there as proposals.`,
     hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: `AppMap ASK: ${area} ${ASK_STEPS}` },
   };
 }

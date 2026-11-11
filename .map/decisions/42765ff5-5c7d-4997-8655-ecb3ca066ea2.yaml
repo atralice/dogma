@@ -1,0 +1,47 @@
+uid: 42765ff5-5c7d-4997-8655-ecb3ca066ea2
+id: D-77
+title: Which calls an agent records as decisions
+question:
+  type: choice
+  instructions: >-
+    An agent records each call that a person owns as a proposal. Some of these calls are about the technology, not
+    about the product. Which calls does an agent record?
+  criteria:
+    product-only: >-
+      Only a call about what the product does. A technical call gets a record only when it changes the product, and
+      the record says the product effect. The decisions alone are enough to build the app again with another technology.
+    every-call: Every call that a person owns, technical calls too.
+scope: global
+answer:
+  value: product-only
+  by: antonio
+  at: "2026-11-11"
+  said:
+    lang: en
+    text: >-
+      AppMap should mostly track product decisions. Maybe a technical decision only if the technology affect the
+      product. Lets say you built the product with technology A, and now you wanna build it only from decisions with
+      technology B, then it should be possible. It wont be possible if a decisions is tied to technology A, instead
+      of the product.
+  recorded_by: claude
+proposed:
+  value: product-only
+  by: claude
+  at: "2026-11-11"
+  why: Two proposals about a sign-in guard and an exit code told the owner nothing about the product.
+options:
+  product-only:
+    gain: The decision log says what the app does. A person can read it, and an agent can build the app again from it.
+    risk: An agent can call a product change technical and record nothing. The proof must still say each technical call.
+    example: An agent adds a sign-in guard and records nothing. An agent changes how long a person stays signed in, and it records that.
+    reverse:
+      cost: easy
+      why: The rule is one text in the core library.
+  every-call:
+    gain: Every call in a critical area has a record.
+    risk: The log fills with calls that a person who reads no code cannot answer.
+    example: An agent asks the owner which exit code a command gives on a broken file.
+    reverse:
+      cost: easy
+      why: Nothing changes.
+verify: An agent that makes a technical call in a critical area records no proposal and says the call in the proof.
