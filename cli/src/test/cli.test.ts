@@ -5,7 +5,7 @@ import { tmpdir } from 'os';
 import { join, dirname } from 'path';
 import { fileURLToPath } from 'url';
 import { execFileSync, spawnSync } from 'child_process';
-import { agentsBlock, coverageFor, featureScopes, reduceMapDecisions, DEFAULT_PROMPTS, fillPrompt, compareDecisionIds, decisionChain, parseDecisionId, gateLines, ASK_STEPS, PROPOSAL_STEPS, controlFor, controlLine, decisionLine as formatDecisionLine, formatCheck, upsertAgentsBlock, AGENTS_END, AGENTS_START, PROOF_END, PROOF_START, SUMMARY_START, SUMMARY_END, USAGE_START, USAGE_END } from '@appmap/core';
+import { agentsBlock, coverageFor, featureScopes, reduceMapDecisions, DEFAULT_PROMPTS, fillPrompt, compareDecisionIds, decisionChain, parseDecisionId, gateLines, ASK_STEPS, PROPOSAL_STEPS, PRODUCT_CALLS, controlFor, controlLine, decisionLine as formatDecisionLine, formatCheck, upsertAgentsBlock, AGENTS_END, AGENTS_START, PROOF_END, PROOF_START, SUMMARY_START, SUMMARY_END, USAGE_START, USAGE_END } from '@appmap/core';
 import { validate, check, proof, writeAgentsBlock, hookDecision, load, init } from '../cli-adapter.js';
 import { VERSION } from '../version.js';
 
@@ -671,7 +671,7 @@ test('hook - tells the agent to record proposals in kept areas, denies off-limit
   const context = ask?.hookSpecificOutput.additionalContext ?? '';
   assert.ok(context.includes('src/lib/billing/cycle.ts is in a critical area (module:billing). Agos (stakeholder) decides it.'));
   assert.ok(context.includes(ASK_STEPS));
-  assert.ok(ask?.systemMessage?.includes('The agent continues and records its calls there as proposals.'));
+  assert.ok(ask?.systemMessage?.includes('The agent continues and records its product calls there as proposals.'));
 
   const deny = await hookDecision({ cwd: root, tool_input: { file_path: 'src/admin/new-file.ts' } });
   assert.equal(deny?.hookSpecificOutput.permissionDecision, 'deny');
@@ -825,6 +825,8 @@ test('ASK - the hook, map check and the agents block give the same steps: record
   const block = agentsBlock('map');
   for (const text of [checkText, hook, block]) {
     assert.ok(text.includes(PROPOSAL_STEPS), text);
+    // Each text that tells an agent to record a call also says which calls: product calls only (D-77).
+    assert.ok(text.includes(PRODUCT_CALLS), text);
     assert.ok(!/important|stop and ask|wants to be involved/i.test(text), text);
   }
   assert.ok(!/important|stop and ask/i.test(controlLine(map, controlFor(map, 'module:billing'))));

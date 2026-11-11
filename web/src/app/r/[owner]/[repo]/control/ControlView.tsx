@@ -119,7 +119,7 @@ export default function ControlView({ owner, repo, control, invite, send, pendin
           <PanelHeader title="Who decides" meta={`${criticalCount} critical`} />
           <PanelBody>
             <Text as="p" variant="small" tone="muted" style={{ marginBottom: '12px' }}>
-              A critical part or module is one that a person decides. Agents record each call there as a question for that person, and the change cannot merge until that person answers.
+              A critical part or module is one that a person decides. Agents record each product call there as a question for that person, and the change cannot merge until that person answers.
             </Text>
             <div style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}>
               {areas.surfaces.map((s) => (

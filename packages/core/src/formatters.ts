@@ -8,7 +8,7 @@ import { answerLabel, assigneeFor } from './decisions.js';
 export function controlLine(map: AppMap, control: EffectiveControl): string {
   if (control.decides === 'off-limits') return 'Off limits. Refuse: agents do not change this area.';
   if (control.decides === 'stakeholder') {
-    return `Critical. ${deciderLabel(map, 'stakeholder')} decides. Do not stop: record each call that you make here as a proposal for them.`;
+    return `Critical. ${deciderLabel(map, 'stakeholder')} decides. Do not stop: record each product call that you make here as a proposal for them.`;
   }
   const who = deciderLabel(map, 'developer');
   const Who = who.charAt(0).toUpperCase() + who.slice(1);
