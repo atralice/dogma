@@ -199,22 +199,28 @@ export function answerProblems(before: readonly Decision[], after: readonly Deci
   }
   for (const d of after) {
     if (!d.answer || then.get(d.uid)?.answer) continue;
-    if (isAgent(d.answer.recorded_by) && !d.answer.said?.text?.trim()) lines.push(`${d.id} "${d.title}": an agent recorded the answer with no words of the person (answer.said).`);
+    if (isAgent(d.answer.by)) lines.push(`${d.id} "${d.title}": the answer is by an agent. Only a person gives an answer.`);
+    else if (!d.answer.said?.text?.trim()) lines.push(`${d.id} "${d.title}": the new answer has no words of the person (answer.said).`);
   }
   return lines;
 }
 
-/** Runs the check against one earlier commit of the blueprint. A base that is not a commit here gives no comparison. */
-export async function checkBlueprint(root: string, base: string | undefined): Promise<{ lines: string[]; compared: boolean }> {
+/**
+ * Runs the check: the decisions are valid (as `map validate` says), and the answers against one earlier commit of
+ * the blueprint. A base that is not a commit here gives no comparison.
+ */
+export async function checkBlueprint(root: string, base: string | undefined, decisionErrors: (root: string) => Promise<string[]>): Promise<{ lines: string[]; compared: boolean }> {
   const source = blueprintSource(root);
   if (!source) throw new Error('This repo has no blueprint.');
   const mapDir = join(resolve(root), '.map');
   const head = await loadMap(new NodeFSAdapter(), mapDir, source.fs);
   const agents = new Set((head.config.people ?? []).filter(p => p.agent).map(p => p.id));
   const known = base && !/^0+$/.test(base) && tryGit(root, 'rev-parse', '--verify', '--quiet', `${base}^{commit}`);
-  const before = known ? (await loadMap(new NodeFSAdapter(), mapDir, new GitDirFS(root, base!, 'decisions'))).decisions.map(d => d.data) : [];
-  const lines = [...head.errors.filter(e => e.file.startsWith('decisions')).map(e => `${e.file}: ${e.error}`)];
-  if (known) lines.push(...answerProblems(before, head.decisions.map(d => d.data), id => !!id && agents.has(id)));
+  const lines = await decisionErrors(root);
+  if (known) {
+    const before = (await loadMap(new NodeFSAdapter(), mapDir, new GitDirFS(root, base!, 'decisions'))).decisions.map(d => d.data);
+    lines.push(...answerProblems(before, head.decisions.map(d => d.data), id => !!id && agents.has(id)));
+  }
   return { lines, compared: !!known };
 }
 

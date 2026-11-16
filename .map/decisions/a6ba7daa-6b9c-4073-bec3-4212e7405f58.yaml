@@ -1,23 +1,16 @@
 uid: a6ba7daa-6b9c-4073-bec3-4212e7405f58
 id: D-80
-title: Whether a merge gate stops a change with an open proposal
-supersedes:
-  - 4973fc1e-9c42-400a-8092-e7357137f7d0
-  - 554e565c-701d-42be-ae0b-550771e07484
-  - 8c7d6408-b07e-4f09-83eb-0808444b5df3
-  - 07e4afd6-e453-40bd-bc65-85611ec505a6
-  - c4cc02bc-9f9f-4366-9f32-752f5334d914
-  - 9da05890-beaf-4a0a-b470-d41e34ae5cd6
+title: Whether a merge gate stops a change with an open proposal, in an app with a blueprint
 question:
   type: choice
   instructions: >-
     A merge gate fails each change while a decision has a proposal and no answer. It also fails a change to a part of
-    the stakeholder that has no decision of hers. The plans and the decisions now live apart from the code (D-78).
-    Does AppMap keep the merge gate?
+    the stakeholder that has no decision of hers. In an app with a blueprint, the plans and the decisions live apart
+    from the code (D-78). Does such an app keep the merge gate?
   criteria:
     no-gate: >-
       No. An open proposal stops no merge. The person who decides answers on the blueprint, and the stakeholder works
-      there only. Her answers are still her approval, and they stop no merge. Onboarding adds no check to the repo.
+      there only. Her answers are still her approval, and they stop no merge. An app with no blueprint keeps the gate.
     keep-gate: Yes. A change waits until each proposal has an answer, as before.
 scope: feature:map-gate
 answer:
@@ -45,7 +38,7 @@ options:
     example: An agent rounds a load to 2.5 kg, records the proposal, and merges. The owner answers "5 kg" the next day, and that answer starts a small follow-up change.
     reverse:
       cost: some-work
-      why: The gate command, its workflow and its tests come back.
+      why: The gate still exists for an app with no blueprint. It runs again for every app.
   keep-gate:
     gain: No code ships on a call that a person later changes.
     risk: Every change with a proposal waits, also when the person agrees with it.
@@ -53,4 +46,4 @@ options:
     reverse:
       cost: easy
       why: Nothing changes.
-verify: A pull request with an open proposal has no red check from AppMap and can merge.
+verify: In an app with a blueprint, a pull request with an open proposal has no red check from AppMap and can merge.

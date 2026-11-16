@@ -294,7 +294,7 @@ test('map blueprint move takes every decision of the map to a new blueprint in o
   assert.equal(cli(root, 'blueprint', 'move').status, 1);
 });
 
-test('map blueprint check reports an answer that changed or went away, and an answer by an agent with no words (D-81)', () => {
+test('map blueprint check reports an answer that changed or went away, an answer by an agent, and an answer with no words (D-81)', () => {
   const root = repo({ ...withAgent, [`.map/decisions/${U1}.yaml`]: decision(U1, 'D-1', 'First'), [`.map/decisions/${U2}.yaml`]: proposal(U2, 'D-2') });
   const folder = cli(root, 'blueprint', 'move').stdout.match(/blueprint: (.*)/)![1];
   const base = git(root, 'rev-parse', 'blueprint').trim();
@@ -309,7 +309,10 @@ test('map blueprint check reports an answer that changed or went away, and an an
   assert.equal(check().status, 0, check().stderr);
   // The same answer with no words of the person.
   write(folder, { [`decisions/${U2}.yaml`]: proposal(U2, 'D-2') + 'answer: { value: b, by: antonio, at: 2026-11-15, recorded_by: claude }\n' });
-  assert.match(check().stderr, /D-2 "Proposal D-2": an agent recorded the answer with no words of the person/);
+  assert.match(check().stderr, /D-2 "Proposal D-2": the new answer has no words of the person/);
+  // An answer by an agent: validate refuses it, and the check says so too.
+  write(folder, { [`decisions/${U2}.yaml`]: proposal(U2, 'D-2') + 'answer: { value: b, by: claude, at: 2026-11-15, said: { lang: en, text: "b" } }\n' });
+  assert.match(check().stderr, /claude is an agent/);
   // An old answer is edited, then the decision is removed.
   write(folder, { [`decisions/${U2}.yaml`]: said, [`decisions/${U1}.yaml`]: decision(U1, 'D-1', 'First').replace('value: a', 'value: b') });
   const edited = check();
@@ -317,4 +320,36 @@ test('map blueprint check reports an answer that changed or went away, and an an
   assert.match(edited.stderr, /D-1 "First": the answer changed\. An answer is never edited/);
   rmSync(join(folder, `decisions/${U1}.yaml`));
   assert.match(check().stderr, /D-1 "First": the answered decision was removed/);
+});
+
+test('the blueprint commands find the repo from a subfolder: no empty blueprint, the same move, the same check', async () => {
+  const files = { ...withAgent, [`.map/decisions/${U1}.yaml`]: decision(U1, 'D-1', 'First') };
+  // map blueprint refuses next to decisions in the map, also from a subfolder.
+  const a = repo(files);
+  const refused = cli(join(a, 'src/ui'), 'blueprint');
+  assert.equal(refused.status, 1);
+  assert.match(refused.stderr, /has 1 decision in \.map\/decisions\//);
+  assert.equal(blueprintRev(a), null);
+  // map blueprint move and check work from a subfolder as from the root.
+  const moved = cli(join(a, 'src/ui'), 'blueprint', 'move');
+  assert.equal(moved.status, 0, moved.stderr);
+  assert.match(moved.stdout, /Moved 1 decisions/);
+  assert.deepEqual((await load(a)).map.decisions.map(d => d.data.id), ['D-1']);
+  const base = git(a, 'rev-parse', 'blueprint').trim();
+  const folder = moved.stdout.match(/blueprint: (.*)/)![1];
+  rmSync(join(folder, `decisions/${U1}.yaml`));
+  const check = cli(join(a, 'src/ui'), 'blueprint', 'check', '--base', base);
+  assert.equal(check.status, 1);
+  assert.match(check.stderr, /D-1 "First": the answered decision was removed/);
+});
+
+test('map gate does nothing in a repo with a blueprint, and still fails on an open proposal in a repo with none (D-80)', () => {
+  const open = { ...withAgent, [`.map/decisions/${U1}.yaml`]: proposal(U1, 'D-1') };
+  const plain = repo(open);
+  assert.equal(cli(plain, 'gate').status, 1);
+  const moved = repo(open);
+  cli(moved, 'blueprint', 'move');
+  const run = cli(moved, 'gate');
+  assert.equal(run.status, 0, run.stderr);
+  assert.match(run.stdout, /does nothing in a repo with a blueprint.*\(D-80\)/);
 });

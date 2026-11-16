@@ -9,6 +9,7 @@ arcs:
   - { name: map init, to: cli-init, control: plain }
   - { name: map validate, to: cli-validate, control: plain }
   - { name: map check, to: cli-check, control: plain }
+  - { name: map gate, to: cli-gate, control: plain }
   - { name: map proof, to: cli-proof, control: plain }
   - { name: map agents, to: cli-agents, control: plain }
   - { name: map hook, to: control-hook, control: plain }

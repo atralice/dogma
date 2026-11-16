@@ -777,17 +777,30 @@ test('decisions - an open question that supersedes an answered decision fails va
   assert.equal(deep.errors.length, 1, 'one error per chain, at its head');
 });
 
-test('open proposals - a proposal with no answer is listed; map gate stops no merge (D-80)', async () => {
+test('gate - fails while a decision has a proposal and no answer; passes once it is answered or removed', async () => {
   const proposed = `{ value: "yes", by: claude, at: 2026-10-05, why: It is simpler. }`;
   const open = variant(dec(7, { proposed }));
   const { map } = await load(open);
   const lines = gateLines(map);
   assert.equal(lines.length, 1);
   assert.ok(lines[0].includes('D-7 Rule 7 is a proposal by Claude with no answer. Agos answers it'));
-  // The command is gone as a gate (D-80): a CI step that still calls it passes, and it says so.
-  const run = spawnSync('node', [cliPath, 'gate', '--base', 'HEAD^1'], { cwd: open, encoding: 'utf8' });
-  assert.equal(run.status, 0);
-  assert.match(run.stdout, /AppMap has no merge gate any more \(D-80\)/);
+  const run = (root: string) => spawnSync('node', [cliPath, 'gate'], { cwd: root, encoding: 'utf8' });
+  const failed = run(open);
+  assert.equal(failed.status, 1);
+  assert.ok(failed.stderr.includes('1 problem. The pull request cannot merge until each proposal has an answer and every map file loads.'));
+  // A decision file that does not load hides its proposal from the gate, so it fails the gate.
+  const broken = variant({ [`.map/decisions/${uid(9)}.yaml`]: 'uid: x\nproposed: [unclosed\n' });
+  assert.equal(run(broken).status, 1);
+  assert.ok(run(broken).stderr.includes(`decisions/${uid(9)}.yaml: does not load`));
+
+  // Answered with another option: the gate passes. So does an open question with no proposal (validate handles those).
+  const answered = variant(dec(7, { proposed, answer: '{ value: "no", by: agos, at: 2026-10-06 }' }));
+  assert.equal(run(answered).status, 0);
+  assert.ok(run(answered).stdout.includes('✓ No open proposals'));
+  assert.equal(run(variant(dec(7))).status, 0);
+  // Only the head of a chain counts: a proposal replaced by an answered decision is not open.
+  const replaced = variant({ ...dec(7, { proposed }), ...dec(8, { supersedes: uid(7), answer: '{ value: "yes", by: agos, at: 2026-10-06 }' }) });
+  assert.equal(run(replaced).status, 0);
 });
 
 test('proof - the plain summary and the usage summary sit between fixed markers, with a fixed table header', async () => {

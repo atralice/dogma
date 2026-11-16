@@ -5561,6 +5561,14 @@ function contradictionLine(map2) {
     return "**Contradicted decisions:** none";
   return `**Contradicted decisions:** ${list2.map((c) => `${c.open.id} replaces ${c.answered.id} (${c.answered.title}) and is open. ${c.decider} accepts it (answers ${c.open.id}) or rejects the change.`).join(" ")} \`map validate\` fails until then.`;
 }
+function openProposals(map2) {
+  const log = reduceMapDecisions(map2);
+  return map2.decisions.filter(({ data: d }) => d.proposed && !d.answer && !log.supersededBy.has(d.uid)).map(({ file, data: d }) => ({ file, decision: d, decider: personName(map2, assigneeFor(map2, d)) }));
+}
+function gateLines(map2) {
+  const broken = map2.errors.filter((e) => e.fatal).map((e) => `${e.file}: does not load (${e.error.split("\n")[0]}). The gate cannot check a map that does not load. Fix it, then run \`map validate\`.`);
+  return [...broken, ...openProposals(map2).map(({ file, decision: d, decider }) => `${file}: ${d.id} ${d.title} is a proposal by ${personName(map2, d.proposed.by)} with no answer. ${decider} answers it: the proposed option, or another one. To refuse the proposed option, add it to refused with the reason and answer with another option; the agent then changes the code to match the answer.`)];
+}
 
 // ../packages/core/dist/validator.js
 var FIELDS = {
@@ -6490,10 +6498,10 @@ function proofTemplate(map2, targets, commit, controlChanged2 = false, usage = [
           modules.add(z);
   }
   const control = strictest(subjects.flatMap((s) => controlFor(map2, s).marks));
-  const stakeholderDecides = `${deciderLabel(map2, "stakeholder")} decides. The developer gets the stakeholder's call before approval.`;
-  const critical = control.decides === "off-limits" ? "yes, off limits. Agents must not make this change." : control.decides === "stakeholder" ? `yes. ${stakeholderDecides}` : (
+  const stakeholderDecides2 = `${deciderLabel(map2, "stakeholder")} decides. The developer gets the stakeholder's call before approval.`;
+  const critical = control.decides === "off-limits" ? "yes, off limits. Agents must not make this change." : control.decides === "stakeholder" ? `yes. ${stakeholderDecides2}` : (
     // A change to control.yaml sets who decides, so the stakeholder approves it (D-56).
-    controlChanged2 ? `yes. The change sets who decides (control.yaml). ${stakeholderDecides}` : `${control.critical ? "yes" : "no"}. ${deciderLabel(map2, "developer")} approves from this proof.`
+    controlChanged2 ? `yes. The change sets who decides (control.yaml). ${stakeholderDecides2}` : `${control.critical ? "yes" : "no"}. ${deciderLabel(map2, "developer")} approves from this proof.`
   );
   const e2e = [...new Set(subjects.flatMap((s) => coverageFor(map2, s).tests))].sort();
   const partsLine = subjects.length ? subjects.map(title).join(", ") : "none: a change to the map or the repo setup only";
@@ -6522,6 +6530,71 @@ function proofTemplate(map2, targets, commit, controlChanged2 = false, usage = [
     "",
     usageTemplate(usage)
   ].join("\n");
+}
+
+// ../packages/core/dist/approvals.js
+var CONTROL_FILE = ".map/control.yaml";
+var RANK2 = { developer: 0, stakeholder: 1, "off-limits": 2 };
+function stakeholderDecides(base, d, trustAssignee) {
+  const { stakeholder } = base.control;
+  if (!stakeholder)
+    return false;
+  if (d.assignee === stakeholder)
+    return true;
+  if (d.assignee && trustAssignee)
+    return false;
+  return d.scope === "global" || controlFor(base, d.scope).decides === "stakeholder";
+}
+function stakeholderSubjects(base, files) {
+  const subjects = /* @__PURE__ */ new Set();
+  for (const f of checkFiles(base, files).files) {
+    for (const m of f.control.marks)
+      if (m.decides === "stakeholder")
+        subjects.add(m.subject);
+  }
+  return [...subjects].sort();
+}
+function stakeholderDecisions(base, head) {
+  const before = new Map(base.decisions.map(({ data }) => [data.uid, data]));
+  const after = new Set(head.decisions.map(({ data }) => data.uid));
+  const changed = head.decisions.map(({ data }) => data).filter((d) => {
+    const old = before.get(d.uid);
+    if (old && JSON.stringify(old) === JSON.stringify(d))
+      return false;
+    return stakeholderDecides(base, d, false) || !!old && stakeholderDecides(base, old, true);
+  });
+  const removed = [...before.values()].filter((d) => !after.has(d.uid) && stakeholderDecides(base, d, true));
+  return { changed, removed };
+}
+function weakenedControl(base, head) {
+  const headRank = /* @__PURE__ */ new Map();
+  for (const m of head.control.critical ?? [])
+    headRank.set(m.subject, Math.max(headRank.get(m.subject) ?? 0, RANK2[m.decides] ?? 0));
+  const subjects = new Set((base.control.critical ?? []).filter((m) => m.decides !== "developer" && (headRank.get(m.subject) ?? 0) < (RANK2[m.decides] ?? 0)).map((m) => m.subject));
+  const headAsk = new Set((head.control.always_ask ?? []).map((i) => JSON.stringify(i)));
+  const settings = head.control.stakeholder !== base.control.stakeholder || (base.control.always_ask ?? []).some((i) => !headAsk.has(JSON.stringify(i)));
+  return { subjects: [...subjects].sort(), settings };
+}
+function approvalLines(base, head, files) {
+  const { stakeholder, developer } = base.control;
+  if (!stakeholder || stakeholder === developer)
+    return [];
+  const weakened = files.includes(CONTROL_FILE) ? weakenedControl(base, head) : { subjects: [], settings: false };
+  const subjects = [.../* @__PURE__ */ new Set([...stakeholderSubjects(base, files), ...weakened.subjects])].sort();
+  const { changed, removed } = stakeholderDecisions(base, head);
+  const name = personName(base, stakeholder);
+  const lines = changed.filter((d) => d.answer && d.answer.by !== stakeholder).map((d) => `${d.id} ${d.title} has an answer by ${personName(base, d.answer.by)}, but ${name} decides it. Only ${name} answers it, in AppMap.`);
+  if (changed.length > 0 || subjects.length === 0 && removed.length === 0 && !weakened.settings)
+    return lines;
+  const what = [
+    subjects.length ? `changes ${subjects.map((s) => subjectTitle(base, s)).join(", ")}` : "",
+    removed.length ? `removes ${removed.map((d) => d.id).join(", ")}` : "",
+    weakened.settings ? "changes who decides what" : ""
+  ].filter(Boolean).join(" and ");
+  return [
+    ...lines,
+    `This pull request ${what}, which ${name} decides, but it has no decision that ${name} decides. Record each call in her parts as a proposal (map check gives the steps). ${name} answers it in AppMap.`
+  ];
 }
 
 // src/cli-adapter.ts
@@ -6559,6 +6632,39 @@ import { dirname, join, resolve } from "path";
 
 // src/git-fs.ts
 import { execFileSync } from "child_process";
+var GitFS = class {
+  constructor(root, rev) {
+    this.root = root;
+    this.rev = rev;
+  }
+  root;
+  rev;
+  git(...args) {
+    return execFileSync("git", ["-C", this.root, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], maxBuffer: 64 * 1024 * 1024 });
+  }
+  async readFile(path) {
+    try {
+      return this.git("show", `${this.rev}:${path}`);
+    } catch {
+      return null;
+    }
+  }
+  async exists(path) {
+    try {
+      this.git("cat-file", "-e", `${this.rev}:${path}`);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  async readDir(path) {
+    try {
+      return this.git("ls-tree", "--name-only", this.rev, `${path.replace(/\/$/, "")}/`).split("\n").filter(Boolean).map((p) => p.split("/").pop());
+    } catch {
+      return [];
+    }
+  }
+};
 var BLUEPRINT = "blueprint";
 function blueprintRev(root) {
   for (const rev of [`refs/heads/${BLUEPRINT}`, `refs/remotes/origin/${BLUEPRINT}`]) {
@@ -6615,6 +6721,10 @@ var GitDirFS = class {
     return dir === this.dir ? [...this.load().keys()].map((n) => n.slice(dir.length + 1)) : [];
   }
 };
+function changedFiles(root, rev) {
+  const out = execFileSync("git", ["-C", root, "diff", "--name-only", "--no-renames", rev, "HEAD"], { encoding: "utf8" });
+  return out.split("\n").filter(Boolean);
+}
 
 // src/blueprint.ts
 var FOLDER = ".blueprint";
@@ -6766,20 +6876,23 @@ function answerProblems(before, after, isAgent) {
   }
   for (const d of after) {
     if (!d.answer || then.get(d.uid)?.answer) continue;
-    if (isAgent(d.answer.recorded_by) && !d.answer.said?.text?.trim()) lines.push(`${d.id} "${d.title}": an agent recorded the answer with no words of the person (answer.said).`);
+    if (isAgent(d.answer.by)) lines.push(`${d.id} "${d.title}": the answer is by an agent. Only a person gives an answer.`);
+    else if (!d.answer.said?.text?.trim()) lines.push(`${d.id} "${d.title}": the new answer has no words of the person (answer.said).`);
   }
   return lines;
 }
-async function checkBlueprint(root, base) {
+async function checkBlueprint(root, base, decisionErrors) {
   const source = blueprintSource(root);
   if (!source) throw new Error("This repo has no blueprint.");
   const mapDir = join(resolve(root), ".map");
   const head = await loadMap(new NodeFSAdapter(), mapDir, source.fs);
   const agents = new Set((head.config.people ?? []).filter((p) => p.agent).map((p) => p.id));
   const known = base && !/^0+$/.test(base) && tryGit(root, "rev-parse", "--verify", "--quiet", `${base}^{commit}`);
-  const before = known ? (await loadMap(new NodeFSAdapter(), mapDir, new GitDirFS(root, base, "decisions"))).decisions.map((d) => d.data) : [];
-  const lines = [...head.errors.filter((e) => e.file.startsWith("decisions")).map((e) => `${e.file}: ${e.error}`)];
-  if (known) lines.push(...answerProblems(before, head.decisions.map((d) => d.data), (id) => !!id && agents.has(id)));
+  const lines = await decisionErrors(root);
+  if (known) {
+    const before = (await loadMap(new NodeFSAdapter(), mapDir, new GitDirFS(root, base, "decisions"))).decisions.map((d) => d.data);
+    lines.push(...answerProblems(before, head.decisions.map((d) => d.data), (id) => !!id && agents.has(id)));
+  }
   return { lines, compared: !!known };
 }
 function duplicateIds(folder) {
@@ -6931,6 +7044,11 @@ function findMapDir(start2) {
     if (existsSync4(join3(dir, ".map"))) return join3(dir, ".map");
     if (dirname3(dir) === dir) return null;
   }
+}
+function repoRoot(cwd) {
+  const mapDir = findMapDir(cwd);
+  if (!mapDir) throw new Error(NOT_FOUND);
+  return dirname3(mapDir);
 }
 async function load2(cwd) {
   const mapDir = findMapDir(cwd);
@@ -7098,7 +7216,7 @@ people: []
 
 // src/version.ts
 var VERSION = "0.2.0";
-var BUILD_ID = true ? "00573ced" : "dev";
+var BUILD_ID = true ? "527e07f3" : "dev";
 
 // src/update.ts
 import { execFileSync as execFileSync5, spawnSync } from "child_process";
@@ -7298,6 +7416,10 @@ Usage:
   map validate [--json] [--verbose]  Check .map/: fields, pointers, drift, control, credentials
                                      (--verbose lists every file that is not mapped yet)
   map check <file>... [--json]       Before a change: GO, ASK (continue and record proposals) or REFUSE
+  map gate [--base <rev>]            The merge gate for CI: fails while a decision has a proposal and
+                                     no answer (no open proposal reaches the default branch). With --base,
+                                     also fails when the changes since <rev> touch the stakeholder's parts
+                                     and have no decision that she decides
   map proof [target]... [--commit <sha>]
                                      A proof bundle template for a change to these parts (none: a map-only change)
   map agents [--write] [--file <path>] [--cli <command>]
@@ -7309,8 +7431,8 @@ Usage:
                                      Sends what changed in the blueprint folder to the blueprint branch
                                      (with files: only those, relative to the folder)
   map blueprint move                 Moves every decision of .map/decisions/ to a new blueprint, in one step
-  map blueprint check [--base <rev>] The check of the blueprint: an answer that changed or went away since <rev>,
-                                     and an answer that an agent recorded with no words of the person
+  map blueprint check [--base <rev>] The check of the blueprint: the decisions are valid, no answer changed or
+                                     went away since <rev>, and each new answer has the words of a person
   map dev [<app folder>] [--port <n>] The map with live screens: the stories of .map/scenes render the
                                      app's own components (default: this folder, port 4400). The first
                                      run installs Vite into ~/.cache/appmap/dev
@@ -7394,7 +7516,25 @@ async function main() {
       console.log(json3 ? JSON.stringify(result, null, 2) : formatCheck(map2, result));
       process.exit(result.verdict === "go" ? 0 : result.verdict === "ask" ? 2 : 3);
     } else if (command === "gate") {
-      console.log("map gate does nothing: AppMap has no merge gate any more (D-80). Remove this step from CI.");
+      const baseRev = takeOption(rest, "--base");
+      const { map: map2, root } = await load2(cwd);
+      if (map2.blueprint) {
+        console.log("map gate does nothing in a repo with a blueprint: an open proposal stops no merge (D-80). Remove this step from CI.");
+        process.exit(0);
+      }
+      const lines = gateLines(map2);
+      if (baseRev) {
+        const base = await loadMap(new GitFS(root, baseRev), ".map");
+        const broken = base.errors.filter((e) => e.fatal);
+        if (broken.length) lines.push(`The map at ${baseRev} does not load (${broken[0].file}: ${broken[0].error.split("\n")[0]}). The gate cannot check the parts of the stakeholder. In CI, check out with fetch-depth: 2.`);
+        else lines.push(...approvalLines(base, map2, changedFiles(root, baseRev)));
+      }
+      if (lines.length === 0) console.log("\u2713 No open proposals");
+      else {
+        for (const line of lines) console.error(line);
+        console.error(`\u2717 ${lines.length} ${lines.length === 1 ? "problem" : "problems"}. The pull request cannot merge until each proposal has an answer${baseRev ? ", each change in the parts of the stakeholder has a decision that she decides," : ""} and every map file loads.`);
+      }
+      process.exit(lines.length > 0 ? 1 : 0);
     } else if (command === "proof") {
       const commit = takeOption(rest, "--commit");
       console.log(await proof(cwd, rest, commit));
@@ -7405,9 +7545,10 @@ async function main() {
       else console.log(agentsBlock(cli, blueprintSource(cwd) !== void 0));
     } else if (command === "blueprint") {
       const cli = takeOption(rest, "--cli") ?? defaultCli(cwd);
-      if (rest[0] === "save") console.log(saveBlueprint(cwd, rest[1] ?? "", rest.slice(2)));
+      const root = repoRoot(cwd);
+      if (rest[0] === "save") console.log(saveBlueprint(root, rest[1] ?? "", rest.slice(2)));
       else if (rest[0] === "move") {
-        const { folder, moved } = moveToBlueprint(cwd, cli);
+        const { folder, moved } = moveToBlueprint(root, cli);
         console.log(`Moved ${moved} decisions to the blueprint: ${folder}`);
         console.log("Nothing is pushed, and nothing is committed on the code branch. Next:");
         console.log("1. Run map validate.");
@@ -7415,13 +7556,13 @@ async function main() {
         console.log("3. Run map agents --write, then commit the change on the code branch: .map/decisions/ is empty, and .map/appmap.yaml has `decisions: blueprint`.");
       } else if (rest[0] === "check") {
         const base = takeOption(rest, "--base");
-        const { lines, compared } = await checkBlueprint(cwd, base);
+        const { lines, compared } = await checkBlueprint(root, base, async (r) => (await validate2(r)).errors.filter((e) => e.startsWith("decisions")));
         for (const line of lines) console.error(line);
-        if (lines.length === 0) console.log(compared ? "\u2713 No answer changed, and no answer is without the words of a person" : "\u2713 The decisions load. No earlier commit to compare with");
+        if (lines.length === 0) console.log(compared ? "\u2713 No answer changed, and each new answer has the words of a person" : "\u2713 The decisions are valid. No earlier commit to compare with");
         process.exit(lines.length > 0 ? 1 : 0);
       } else if (rest.length > 0) throw new Error(`Unknown: map blueprint ${rest[0]}. Use map blueprint, map blueprint save "<message>", map blueprint move, or map blueprint check.`);
       else {
-        const { folder, started } = ensureBlueprint(cwd, cli);
+        const { folder, started } = ensureBlueprint(root, cli);
         if (started) console.log("Started the blueprint: a branch of its own for the plans and the decisions. Nothing is pushed yet.\nAdded `decisions: blueprint` to .map/appmap.yaml: commit that change with your code.");
         console.log(folder);
       }
