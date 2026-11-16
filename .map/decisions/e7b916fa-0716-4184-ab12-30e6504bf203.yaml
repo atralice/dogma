@@ -9,8 +9,8 @@ question:
   criteria:
     none: No proposal waits. When the answer is different from the proposal, the answer starts follow-up work.
     hard-only: >-
-      Only a proposal with an option that is hard to reverse waits for its answer. Every other proposal does not
-      wait.
+      Only a proposal that is hard to reverse waits for its answer: the option that the agent proposes, and builds,
+      has reverse cost "hard". Every other proposal does not wait.
     all: Every proposal waits for its answer, as with the merge gate.
 scope: global
 answer:
@@ -30,7 +30,7 @@ proposed:
   at: "2026-11-15"
   why: >-
     Follow-up work cannot bring back deleted data. In Bloc, 5 of 64 decisions have an option that is hard to reverse,
-    so the wait is rare.
+    and the proposed option is hard in fewer, so the wait is rare.
 options:
   none:
     gain: No change waits for a person.

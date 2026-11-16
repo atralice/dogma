@@ -47,6 +47,9 @@ function repo(main: Files, blueprint?: Files): string {
   git(root, 'add', '-A');
   git(root, 'commit', '-q', '-m', 'main');
   if (blueprint) {
+    // The mark in the map that says where the decisions are.
+    writeFileSync(join(root, '.map/appmap.yaml'), main['.map/appmap.yaml'] + 'decisions: blueprint\n');
+    git(root, 'commit', '-qam', 'mark');
     git(root, 'checkout', '-q', '--orphan', 'blueprint');
     git(root, 'rm', '-rfq', '.');
     write(root, blueprint);
@@ -150,8 +153,8 @@ test('map blueprint starts a branch with no code, in one folder that every workt
   // The branch shares no history with the code and has no code file.
   assert.equal(spawnSync('git', ['-C', root, 'merge-base', 'main', 'blueprint']).status, 1);
   assert.deepEqual(git(root, 'ls-tree', '-r', '--name-only', 'blueprint').trim().split('\n').sort(), ['README.md', 'decisions/.gitkeep', 'plans/.gitkeep']);
-  // The folder does not show as a change of the code.
-  assert.equal(git(root, 'status', '--porcelain'), '');
+  // The folder does not show as a change of the code. The only change is the mark in the map.
+  assert.equal(git(root, 'status', '--porcelain').trim(), 'M .map/appmap.yaml');
   // A second run, and a run from another worktree of the code, give the same folder and start nothing.
   git(root, 'worktree', 'add', '-q', '-b', 'feature', join(root, 'wt'));
   for (const cwd of [root, join(root, 'wt')]) {
@@ -228,9 +231,44 @@ test('in a repo with a blueprint, the check, the hook and the agents block send 
   }
   for (const text of await texts(plain, false)) assert.ok(text.includes(PROPOSAL_STEPS) && !text.includes('blueprint'), text);
   // Where the file goes, how it leaves, and the one case that waits for an answer.
-  for (const part of ['decisions/<uid>.yaml in the blueprint folder', 'map blueprint save', 'reverse cost hard, do not merge the change until the person answers', 'Every other proposal does not wait']) {
+  for (const part of ['decisions/<uid>.yaml in the blueprint folder', 'map blueprint save', 'If the option that you propose has reverse cost hard, do not merge the change until the person answers', 'Every other proposal does not wait']) {
     assert.ok(BLUEPRINT_PROPOSAL_STEPS.includes(part), part);
   }
   assert.ok(agentsBlock('map', true).includes('Only a proposal that is hard to reverse waits for the answer before the merge.'));
   assert.ok(agentsBlock('map', false).includes('The stakeholder answers each proposal before the merge.'));
+});
+
+test('map blueprint does not start an empty blueprint next to decisions in the map', async () => {
+  const root = repo({ ...mapFiles, [`.map/decisions/${U1}.yaml`]: decision(U1, 'D-1', 'In the map') });
+  const run = cli(root, 'blueprint');
+  assert.equal(run.status, 1);
+  assert.match(run.stderr, /has 1 decision in \.map\/decisions\/ and no blueprint branch.*Nothing was changed/s);
+  assert.equal(blueprintRev(root), null);
+  assert.deepEqual((await load(root)).map.decisions.map(d => d.data.id), ['D-1']);
+});
+
+test('a new blueprint gets its mark in the map; a blueprint with no mark fails validate', async () => {
+  const root = repo(mapFiles);
+  cli(root, 'blueprint');
+  assert.equal((await load(root)).map.config.decisions, 'blueprint');
+  assert.deepEqual((await validate(root)).errors, []);
+  write(root, { '.map/appmap.yaml': mapFiles['.map/appmap.yaml'] });
+  assert.match((await validate(root)).errors.join('\n'), /this repo has a blueprint, and the map does not say so/);
+});
+
+test('map blueprint save finds a taken id from a subfolder, and with files it sends only those', () => {
+  const { root, remote } = repoWithRemote(withAgent);
+  const folder = cli(root, 'blueprint').stdout.trim().split('\n').pop()!;
+  const U3 = '33333333-3333-4333-8333-333333333333';
+  write(folder, { [`decisions/${U1}.yaml`]: proposal(U1, 'D-1'), [`decisions/${U2}.yaml`]: proposal(U2, 'D-1') });
+  const clash = cli(join(root, 'src/ui'), 'blueprint', 'save', 'Two with one id');
+  assert.equal(clash.status, 1);
+  assert.match(clash.stderr, /Two decisions have the same id: D-1/);
+  // Another session has an unfinished file in the shared folder: a save with a file name leaves it there.
+  write(folder, { [`decisions/${U2}.yaml`]: proposal(U2, 'D-2'), [`decisions/${U3}.yaml`]: 'not finished' });
+  const one = cli(root, 'blueprint', 'save', 'Record D-2', `decisions/${U2}.yaml`);
+  assert.equal(one.status, 0, one.stderr);
+  const pushed = git(remote, 'ls-tree', '-r', '--name-only', 'blueprint');
+  assert.match(pushed, new RegExp(U2));
+  assert.doesNotMatch(pushed, new RegExp(U3));
 });

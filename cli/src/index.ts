@@ -30,7 +30,9 @@ Usage:
   map blueprint                      The plans and the decisions live on the blueprint branch, apart from the
                                      code. Makes a folder with that branch, gets its newest commits, and
                                      prints the path. With no blueprint yet, it starts one (nothing is pushed)
-  map blueprint save "<message>"     Sends what changed in the blueprint folder to the blueprint branch
+  map blueprint save "<message>" [<file>...]
+                                     Sends what changed in the blueprint folder to the blueprint branch
+                                     (with files: only those, relative to the folder)
   map dev [<app folder>] [--port <n>] The map with live screens: the stories of .map/scenes render the
                                      app's own components (default: this folder, port 4400). The first
                                      run installs Vite into ~/.cache/appmap/dev
@@ -148,13 +150,13 @@ async function main() {
       const file = takeOption(rest, '--file');
       const cli = takeOption(rest, '--cli') ?? defaultCli(cwd);
       if (takeFlag(rest, '--write')) console.log(`✓ AppMap block written to ${(await writeAgentsBlock(cwd, file, cli)).join(' and ')}`);
-      else console.log(agentsBlock(cli));
+      else console.log(agentsBlock(cli, blueprintSource(cwd) !== undefined));
     } else if (command === 'blueprint') {
-      if (rest[0] === 'save') console.log(await saveBlueprint(cwd, rest.slice(1).join(' ')));
+      if (rest[0] === 'save') console.log(saveBlueprint(cwd, rest[1] ?? '', rest.slice(2)));
       else if (rest.length > 0) throw new Error(`Unknown: map blueprint ${rest[0]}. Use map blueprint, or map blueprint save "<message>".`);
       else {
         const { folder, started } = ensureBlueprint(cwd);
-        if (started) console.log('Started the blueprint: a branch of its own for the plans and the decisions. Nothing is pushed yet.');
+        if (started) console.log('Started the blueprint: a branch of its own for the plans and the decisions. Nothing is pushed yet.\nAdded `decisions: blueprint` to .map/appmap.yaml: commit that change with your code.');
         console.log(folder);
       }
     } else if (command === 'dev') {

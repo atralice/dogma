@@ -5329,7 +5329,7 @@ function controlFor(map2, subject) {
   return strictest(marksFor(map2, subjects));
 }
 var PROPOSAL_STEPS = "Record the call as a proposal: add .map/decisions/<uid>.yaml, where <uid> is a new UUID. Give it uid, id (on a ticket: D-<ticket>-<n>, for example D-43-1 for issue 43, with raised_in: <ticket URL>; with no ticket: the next free D-number), title, question (type, instructions, and criteria with every option, also the ones that you did not choose), and scope (the part or module). Add proposed: { value, by: <your agent id from people>, at: <YYYY-MM-DD>, why }: your recommendation and its reason. Add a decision card in options: for each option, <option>: { gain, risk (what can go wrong), example (in this app, in plain words), reverse: { cost: easy | some-work | hard, why } }. Add verify: one line that says how we will know that the answer worked. The card explains the options; it is never the reason for a behavior. Do not propose an option that is in refused. Do not add an answer: only the person who decides gives it. Then run `map validate`.";
-var BLUEPRINT_PROPOSAL_STEPS = PROPOSAL_STEPS.replace("add .map/decisions/<uid>.yaml, where <uid> is a new UUID.", "add decisions/<uid>.yaml in the blueprint folder, where <uid> is a new UUID. `map blueprint` prints the path of that folder.").replace("Then run `map validate`.", 'Then run `map validate`, and then `map blueprint save "<what you recorded>"`: it sends the proposal to the blueprint branch. If the plan of this work is in the blueprint folder, add the id of the decision to it, under "Found during the build". If an option of the proposal has reverse cost hard, do not merge the change until the person answers. Every other proposal does not wait.');
+var BLUEPRINT_PROPOSAL_STEPS = PROPOSAL_STEPS.replace("add .map/decisions/<uid>.yaml, where <uid> is a new UUID.", "add decisions/<uid>.yaml in the blueprint folder, where <uid> is a new UUID. `map blueprint` prints the path of that folder.").replace("Then run `map validate`.", 'Then run `map validate`, and then `map blueprint save "<what you recorded>"`: it sends the proposal to the blueprint branch. If the plan of this work is in the blueprint folder, add the id of the decision to it, under "Found during the build". If the option that you propose has reverse cost hard, do not merge the change until the person answers. Every other proposal does not wait.');
 var proposalSteps = (blueprint = false) => blueprint ? BLUEPRINT_PROPOSAL_STEPS : PROPOSAL_STEPS;
 var askSteps = (blueprint = false) => `Do not stop. Make your best call, continue, and record each product call that you make in this area. ${PRODUCT_CALLS} ${proposalSteps(blueprint)} A call that an answered decision already makes needs no proposal.`;
 var ASK_STEPS = askSteps();
@@ -6785,7 +6785,14 @@ function ensureBlueprint(root) {
   if (local) git(main2, "worktree", "add", "--quiet", folder, BLUEPRINT);
   else if (remote) git(main2, "worktree", "add", "--quiet", "-b", BLUEPRINT, folder, `refs/remotes/origin/${BLUEPRINT}`);
   else {
-    git(main2, "worktree", "add", "--quiet", "--orphan", "-b", BLUEPRINT, folder);
+    const mapDir = join(resolve(root), ".map");
+    const inMap = existsSync2(join(mapDir, "decisions")) ? readdirSync2(join(mapDir, "decisions")).filter((f) => /\.ya?ml$/.test(f)).length : 0;
+    if (inMap > 0) throw new Error(`This repo has ${inMap} ${inMap === 1 ? "decision" : "decisions"} in .map/decisions/ and no blueprint branch. Starting an empty blueprint would hide them. The decisions must move to the blueprint in one step. Nothing was changed.`);
+    try {
+      git(main2, "worktree", "add", "--quiet", "--orphan", "-b", BLUEPRINT, folder);
+    } catch (e) {
+      throw new Error(`git could not start the ${BLUEPRINT} branch. map blueprint needs git 2.42 or later (this is ${tryGit(main2, "--version") ?? "an unknown version"}). ${e instanceof Error ? e.message.split("\n")[0] : ""}`);
+    }
     mkdirSync(join(folder, "plans"), { recursive: true });
     mkdirSync(join(folder, "decisions"), { recursive: true });
     writeFileSync(join(folder, "README.md"), README);
@@ -6793,22 +6800,28 @@ function ensureBlueprint(root) {
     writeFileSync(join(folder, "decisions", ".gitkeep"), "");
     git(folder, "add", "-A");
     git(folder, "commit", "--quiet", "-m", "Start the blueprint");
+    const config = join(mapDir, "appmap.yaml");
+    if (existsSync2(config) && !/^decisions:/m.test(readFileSync2(config, "utf8"))) appendFileSync(config, `${readFileSync2(config, "utf8").endsWith("\n") ? "" : "\n"}decisions: blueprint
+`);
     return { folder, started: true };
   }
   return { folder, started: false };
 }
-async function duplicateIds(root, folder) {
-  const mapDir = join(root, ".map");
-  const map2 = await loadMap(new NodeFSAdapter(), mapDir, new FolderFS(folder));
+function duplicateIds(folder) {
+  const dir = join(folder, "decisions");
   const seen = /* @__PURE__ */ new Map();
-  for (const d of map2.decisions) if (d.data.id) seen.set(d.data.id, (seen.get(d.data.id) ?? 0) + 1);
+  for (const file of readdirSync2(dir).filter((f) => /\.ya?ml$/.test(f))) {
+    const id = /^id:\s*["']?([^"'\s#]+)/m.exec(readFileSync2(join(dir, file), "utf8"))?.[1];
+    if (id) seen.set(id, (seen.get(id) ?? 0) + 1);
+  }
   return [...seen].filter(([, n]) => n > 1).map(([id]) => id);
 }
-async function saveBlueprint(root, message2) {
+function saveBlueprint(root, message2, paths = []) {
   const folder = blueprintFolder(root);
   if (!folder || !isCheckout(folder)) throw new Error("No blueprint folder here. Run map blueprint first.");
   if (!message2.trim()) throw new Error('map blueprint save needs a message: map blueprint save "<what you recorded>"');
-  git(folder, "add", "-A");
+  if (paths.length > 0) git(folder, "add", "--", ...paths);
+  else git(folder, "add", "-A");
   const staged = tryGit(folder, "diff", "--cached", "--quiet") === null;
   if (staged) git(folder, "commit", "--quiet", "-m", message2);
   const hasRemote = tryGit(folder, "remote", "get-url", "origin") !== null;
@@ -6824,7 +6837,7 @@ async function saveBlueprint(root, message2) {
     }
     if (tryGit(folder, "rev-parse", "HEAD") === remote) return "Nothing to save.";
   }
-  const clash = await duplicateIds(resolve(root), folder);
+  const clash = duplicateIds(folder);
   if (clash.length > 0) throw new Error(`Two decisions have the same id: ${clash.join(", ")}. Another change took the id first. Give your decision the next free id in ${join(folder, "decisions")}, change the code comments that name it, then run map blueprint save again. Nothing was pushed.`);
   git(folder, "push", "--quiet", "-u", "origin", BLUEPRINT);
   return `Saved to the ${BLUEPRINT} branch (${git(folder, "rev-parse", "--short", "HEAD")}).`;
@@ -6977,7 +6990,9 @@ function listFiles(root) {
 async function validate2(cwd) {
   if (!findMapDir(cwd)) return { errors: [NOT_FOUND], warnings: [], unmapped: [] };
   const { map: map2, root } = await load2(cwd);
-  return validate(map2, { files: listFiles(root) });
+  const result = validate(map2, { files: listFiles(root) });
+  if (map2.blueprint && map2.config.decisions !== "blueprint") result.errors.push("appmap.yaml [decisions]: this repo has a blueprint, and the map does not say so. Add `decisions: blueprint` to .map/appmap.yaml");
+  return result;
 }
 async function check(cwd, files) {
   const { map: map2, root } = await load2(cwd);
@@ -7108,7 +7123,7 @@ people: []
 
 // src/version.ts
 var VERSION = "0.2.0";
-var BUILD_ID = true ? "8bd9a047" : "dev";
+var BUILD_ID = true ? "5df99ed5" : "dev";
 
 // src/update.ts
 import { execFileSync as execFileSync5, spawnSync } from "child_process";
@@ -7319,7 +7334,9 @@ Usage:
   map blueprint                      The plans and the decisions live on the blueprint branch, apart from the
                                      code. Makes a folder with that branch, gets its newest commits, and
                                      prints the path. With no blueprint yet, it starts one (nothing is pushed)
-  map blueprint save "<message>"     Sends what changed in the blueprint folder to the blueprint branch
+  map blueprint save "<message>" [<file>...]
+                                     Sends what changed in the blueprint folder to the blueprint branch
+                                     (with files: only those, relative to the folder)
   map dev [<app folder>] [--port <n>] The map with live screens: the stories of .map/scenes render the
                                      app's own components (default: this folder, port 4400). The first
                                      run installs Vite into ~/.cache/appmap/dev
@@ -7425,13 +7442,13 @@ async function main() {
       const file = takeOption(rest, "--file");
       const cli = takeOption(rest, "--cli") ?? defaultCli(cwd);
       if (takeFlag(rest, "--write")) console.log(`\u2713 AppMap block written to ${(await writeAgentsBlock(cwd, file, cli)).join(" and ")}`);
-      else console.log(agentsBlock(cli));
+      else console.log(agentsBlock(cli, blueprintSource(cwd) !== void 0));
     } else if (command === "blueprint") {
-      if (rest[0] === "save") console.log(await saveBlueprint(cwd, rest.slice(1).join(" ")));
+      if (rest[0] === "save") console.log(saveBlueprint(cwd, rest[1] ?? "", rest.slice(2)));
       else if (rest.length > 0) throw new Error(`Unknown: map blueprint ${rest[0]}. Use map blueprint, or map blueprint save "<message>".`);
       else {
         const { folder, started } = ensureBlueprint(cwd);
-        if (started) console.log("Started the blueprint: a branch of its own for the plans and the decisions. Nothing is pushed yet.");
+        if (started) console.log("Started the blueprint: a branch of its own for the plans and the decisions. Nothing is pushed yet.\nAdded `decisions: blueprint` to .map/appmap.yaml: commit that change with your code.");
         console.log(folder);
       }
     } else if (command === "dev") {

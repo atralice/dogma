@@ -79,7 +79,10 @@ export function listFiles(root: string): string[] {
 export async function validate(cwd: string): Promise<ValidationResult> {
   if (!findMapDir(cwd)) return { errors: [NOT_FOUND], warnings: [], unmapped: [] };
   const { map, root } = await load(cwd);
-  return coreValidate(map, { files: listFiles(root) });
+  const result = coreValidate(map, { files: listFiles(root) });
+  // The mark makes a copy of the repo with no blueprint fail loud (a CI checkout, a new clone).
+  if (map.blueprint && map.config.decisions !== 'blueprint') result.errors.push('appmap.yaml [decisions]: this repo has a blueprint, and the map does not say so. Add `decisions: blueprint` to .map/appmap.yaml');
+  return result;
 }
 
 /** Control for files given relative to `cwd`. */

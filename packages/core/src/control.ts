@@ -121,7 +121,7 @@ export const BLUEPRINT_PROPOSAL_STEPS =
     'Then run `map validate`.',
     'Then run `map validate`, and then `map blueprint save "<what you recorded>"`: it sends the proposal to the blueprint branch. ' +
       'If the plan of this work is in the blueprint folder, add the id of the decision to it, under "Found during the build". ' +
-      'If an option of the proposal has reverse cost hard, do not merge the change until the person answers. Every other proposal does not wait.'
+      'If the option that you propose has reverse cost hard, do not merge the change until the person answers. Every other proposal does not wait.'
   );
 
 /** How an agent records a proposal in this repo: on the blueprint when the repo has one. */

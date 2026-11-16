@@ -3,7 +3,7 @@
 import { execFileSync } from 'child_process';
 import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'fs';
 import { dirname, join, resolve } from 'path';
-import { loadMap, type VirtualFS } from '@appmap/core';
+import type { VirtualFS } from '@appmap/core';
 import { NodeFSAdapter } from './fs-adapter.js';
 import { BLUEPRINT, blueprintRev, GitDirFS } from './git-fs.js';
 
@@ -96,7 +96,16 @@ export function ensureBlueprint(root: string): { folder: string; started: boolea
   if (local) git(main, 'worktree', 'add', '--quiet', folder, BLUEPRINT);
   else if (remote) git(main, 'worktree', 'add', '--quiet', '-b', BLUEPRINT, folder, `refs/remotes/origin/${BLUEPRINT}`);
   else {
-    git(main, 'worktree', 'add', '--quiet', '--orphan', '-b', BLUEPRINT, folder);
+    // A repo with decisions in its map moves them in one step (the migration). An empty blueprint next to them
+    // would make every command read no decisions.
+    const mapDir = join(resolve(root), '.map');
+    const inMap = existsSync(join(mapDir, 'decisions')) ? readdirSync(join(mapDir, 'decisions')).filter(f => /\.ya?ml$/.test(f)).length : 0;
+    if (inMap > 0) throw new Error(`This repo has ${inMap} ${inMap === 1 ? 'decision' : 'decisions'} in .map/decisions/ and no blueprint branch. Starting an empty blueprint would hide them. The decisions must move to the blueprint in one step. Nothing was changed.`);
+    try {
+      git(main, 'worktree', 'add', '--quiet', '--orphan', '-b', BLUEPRINT, folder);
+    } catch (e) {
+      throw new Error(`git could not start the ${BLUEPRINT} branch. map blueprint needs git 2.42 or later (this is ${tryGit(main, '--version') ?? 'an unknown version'}). ${e instanceof Error ? e.message.split('\n')[0] : ''}`);
+    }
     mkdirSync(join(folder, 'plans'), { recursive: true });
     mkdirSync(join(folder, 'decisions'), { recursive: true });
     writeFileSync(join(folder, 'README.md'), README);
@@ -104,30 +113,37 @@ export function ensureBlueprint(root: string): { folder: string; started: boolea
     writeFileSync(join(folder, 'decisions', '.gitkeep'), '');
     git(folder, 'add', '-A');
     git(folder, 'commit', '--quiet', '-m', 'Start the blueprint');
+    // The mark in the map says where the decisions are, so a copy of the repo with no blueprint fails loud.
+    const config = join(mapDir, 'appmap.yaml');
+    if (existsSync(config) && !/^decisions:/m.test(readFileSync(config, 'utf8'))) appendFileSync(config, `${readFileSync(config, 'utf8').endsWith('\n') ? '' : '\n'}decisions: blueprint\n`);
     return { folder, started: true };
   }
   return { folder, started: false };
 }
 
-/** The decision ids that more than one file of the folder has. */
-async function duplicateIds(root: string, folder: string): Promise<string[]> {
-  const mapDir = join(root, '.map');
-  const map = await loadMap(new NodeFSAdapter(), mapDir, new FolderFS(folder));
+/** The decision ids that more than one file of the folder has. It reads the files directly, so it works from any folder. */
+function duplicateIds(folder: string): string[] {
+  const dir = join(folder, 'decisions');
   const seen = new Map<string, number>();
-  for (const d of map.decisions) if (d.data.id) seen.set(d.data.id, (seen.get(d.data.id) ?? 0) + 1);
+  for (const file of readdirSync(dir).filter(f => /\.ya?ml$/.test(f))) {
+    const id = /^id:\s*["']?([^"'\s#]+)/m.exec(readFileSync(join(dir, file), 'utf8'))?.[1];
+    if (id) seen.set(id, (seen.get(id) ?? 0) + 1);
+  }
   return [...seen].filter(([, n]) => n > 1).map(([id]) => id);
 }
 
 /**
  * Sends what changed in the blueprint folder to the blueprint branch: one commit, put after the newest commits of the
  * remote, then a push. It stops before the push when two decisions have the same id, so a clash is an error here and
- * never a silent duplicate.
+ * never a silent duplicate. `paths` are relative to the blueprint folder.
  */
-export async function saveBlueprint(root: string, message: string): Promise<string> {
+export function saveBlueprint(root: string, message: string, paths: string[] = []): string {
   const folder = blueprintFolder(root);
   if (!folder || !isCheckout(folder)) throw new Error('No blueprint folder here. Run map blueprint first.');
   if (!message.trim()) throw new Error('map blueprint save needs a message: map blueprint save "<what you recorded>"');
-  git(folder, 'add', '-A');
+  // With paths, only those files leave: the folder is shared, and another session can have work in it.
+  if (paths.length > 0) git(folder, 'add', '--', ...paths);
+  else git(folder, 'add', '-A');
   const staged = tryGit(folder, 'diff', '--cached', '--quiet') === null;
   if (staged) git(folder, 'commit', '--quiet', '-m', message);
   const hasRemote = tryGit(folder, 'remote', 'get-url', 'origin') !== null;
@@ -143,7 +159,7 @@ export async function saveBlueprint(root: string, message: string): Promise<stri
     }
     if (tryGit(folder, 'rev-parse', 'HEAD') === remote) return 'Nothing to save.';
   }
-  const clash = await duplicateIds(resolve(root), folder);
+  const clash = duplicateIds(folder);
   if (clash.length > 0) throw new Error(`Two decisions have the same id: ${clash.join(', ')}. Another change took the id first. Give your decision the next free id in ${join(folder, 'decisions')}, change the code comments that name it, then run map blueprint save again. Nothing was pushed.`);
   git(folder, 'push', '--quiet', '-u', 'origin', BLUEPRINT);
   return `Saved to the ${BLUEPRINT} branch (${git(folder, 'rev-parse', '--short', 'HEAD')}).`;
