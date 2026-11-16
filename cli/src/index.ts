@@ -4,7 +4,7 @@ import { agentsBlock, approvalLines, loadMap, gateLines, formatCheck, summarizeB
 import { validate, check, brokenMapWarning, proof, writeAgentsBlock, hookDecision, load, init, defaultCli } from './cli-adapter.js';
 import { VERSION, BUILD_ID } from './version.js';
 import { staleCliWarning, update } from './update.js';
-import { GitFS, changedFiles } from './git-fs.js';
+import { GitFS, blueprintRev, changedFiles } from './git-fs.js';
 import { dev } from './dev.js';
 
 function printHelp() {
@@ -98,6 +98,9 @@ async function main() {
           console.log(`Not mapped yet: ${result.unmapped.length} code files that no module or entry points to: ${dirs.join(', ')}`);
           if (verbose) for (const f of result.unmapped) console.log(`  ${f}`);
         }
+        // Which copy of the decisions was read: a stale local branch is then easy to see.
+        const blueprint = blueprintRev(cwd);
+        if (blueprint) console.log(`Decisions: the blueprint branch (${blueprint.rev.replace(/^refs\/(heads|remotes)\//, '')} at ${blueprint.sha.slice(0, 7)})`);
         if (result.errors.length === 0) {
           console.log(result.warnings.length > 0 ? '✓ Validation passed with warnings' : '✓ Validation passed');
         }

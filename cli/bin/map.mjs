@@ -4923,7 +4923,7 @@ function parseScene(file, text) {
 // ../packages/core/dist/loader.js
 var message = (error) => error instanceof Error ? error.message : String(error);
 var parse = (content) => yaml.load(content, { schema: yaml.JSON_SCHEMA });
-async function loadMap(fs, basePath = "") {
+async function loadMap(fs, basePath = "", blueprint) {
   const at = (p) => basePath ? `${basePath}/${p}` : p;
   const errors = [];
   const raw = [];
@@ -4952,7 +4952,7 @@ async function loadMap(fs, basePath = "") {
     v4 ? loadYamlDir(fs, at("zones"), "zones") : loadYamlDir(fs, at("modules"), "modules"),
     loadYamlDir(fs, at("flows"), "flows"),
     // Decision files are named by uid, so a decision can be renumbered without renaming its file.
-    loadYamlDir(fs, at("decisions"), "decisions", "uid"),
+    blueprint ? loadYamlDir(blueprint, "decisions", "decisions", "uid") : loadYamlDir(fs, at("decisions"), "decisions", "uid"),
     // The app map. A v4 map has no nodes/ and no sources/, and its zones/ are modules.
     loadYamlDir(fs, at("nodes"), "nodes"),
     loadYamlDir(fs, at("sources"), "sources"),
@@ -4967,6 +4967,11 @@ async function loadMap(fs, basePath = "") {
   errors.push(...control.errors);
   if (control.file)
     raw.push(control.file);
+  if (blueprint) {
+    const left = (await fs.readDir(at("decisions"))).filter((f) => /\.ya?ml$/.test(f)).length;
+    if (left > 0)
+      errors.push({ file: "decisions", error: `the repo has a blueprint branch, so the ${left} ${left === 1 ? "file" : "files"} in the decisions folder of the map ${left === 1 ? "is" : "are"} not read. Move ${left === 1 ? "it" : "them"} to the blueprint branch`, fatal: false });
+  }
   if (v4)
     readV4(features.items, control.value, decisions.items);
   return {
@@ -6578,7 +6583,7 @@ function approvalLines(base, head, files) {
 }
 
 // src/cli-adapter.ts
-import { execFileSync as execFileSync2 } from "child_process";
+import { execFileSync as execFileSync3 } from "child_process";
 import { chmodSync, copyFileSync, cpSync, existsSync as existsSync3, mkdirSync, readdirSync as readdirSync3, readFileSync as readFileSync3, writeFileSync } from "fs";
 import { basename, dirname as dirname2, join as join2, relative, resolve, sep } from "path";
 import { fileURLToPath } from "url";
@@ -6605,8 +6610,102 @@ var NodeFSAdapter = class {
   }
 };
 
-// src/usage.ts
+// src/git-fs.ts
 import { execFileSync } from "child_process";
+var GitFS = class {
+  constructor(root, rev) {
+    this.root = root;
+    this.rev = rev;
+  }
+  root;
+  rev;
+  git(...args) {
+    return execFileSync("git", ["-C", this.root, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], maxBuffer: 64 * 1024 * 1024 });
+  }
+  async readFile(path) {
+    try {
+      return this.git("show", `${this.rev}:${path}`);
+    } catch {
+      return null;
+    }
+  }
+  async exists(path) {
+    try {
+      this.git("cat-file", "-e", `${this.rev}:${path}`);
+      return true;
+    } catch {
+      return false;
+    }
+  }
+  async readDir(path) {
+    try {
+      return this.git("ls-tree", "--name-only", this.rev, `${path.replace(/\/$/, "")}/`).split("\n").filter(Boolean).map((p) => p.split("/").pop());
+    } catch {
+      return [];
+    }
+  }
+};
+var BLUEPRINT = "blueprint";
+function blueprintRev(root) {
+  for (const rev of [`refs/heads/${BLUEPRINT}`, `refs/remotes/origin/${BLUEPRINT}`]) {
+    try {
+      const sha = execFileSync("git", ["-C", root, "rev-parse", "--verify", "--quiet", `${rev}^{commit}`], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+      if (sha) return { rev, sha };
+    } catch {
+    }
+  }
+  return null;
+}
+var GitDirFS = class {
+  constructor(root, rev, dir) {
+    this.root = root;
+    this.rev = rev;
+    this.dir = dir;
+  }
+  root;
+  rev;
+  dir;
+  files = null;
+  load() {
+    if (this.files) return this.files;
+    const files = /* @__PURE__ */ new Map();
+    const git = (args, input) => execFileSync("git", ["-C", this.root, ...args], { input, stdio: ["pipe", "pipe", "ignore"], maxBuffer: 256 * 1024 * 1024 });
+    try {
+      const names = git(["ls-tree", "-z", "--name-only", this.rev, `${this.dir}/`]).toString("utf8").split("\0").filter(Boolean);
+      if (names.length > 0) {
+        const out = git(["cat-file", "--batch"], names.map((n) => `${this.rev}:${n}`).join("\n") + "\n");
+        let at = 0;
+        for (const name of names) {
+          const eol = out.indexOf(10, at);
+          const [, type2, size] = out.subarray(at, eol).toString("utf8").split(" ");
+          at = eol + 1;
+          if (type2 === "missing") continue;
+          if (type2 === "blob") files.set(name, out.subarray(at, at + Number(size)).toString("utf8"));
+          at += Number(size) + 1;
+        }
+      }
+    } catch {
+    }
+    return this.files = files;
+  }
+  async readFile(path) {
+    return this.load().get(path) ?? null;
+  }
+  async exists(path) {
+    return this.load().has(path) || path.replace(/\/$/, "") === this.dir;
+  }
+  async readDir(path) {
+    const dir = path.replace(/\/$/, "");
+    return dir === this.dir ? [...this.load().keys()].map((n) => n.slice(dir.length + 1)) : [];
+  }
+};
+function changedFiles(root, rev) {
+  const out = execFileSync("git", ["-C", root, "diff", "--name-only", "--no-renames", rev, "HEAD"], { encoding: "utf8" });
+  return out.split("\n").filter(Boolean);
+}
+
+// src/usage.ts
+import { execFileSync as execFileSync2 } from "child_process";
 import { existsSync as existsSync2, readdirSync as readdirSync2, readFileSync as readFileSync2 } from "fs";
 import { homedir } from "os";
 import { dirname, join } from "path";
@@ -6674,7 +6773,7 @@ function sessionUsage(jsonl, branch, subagents = [], seen = /* @__PURE__ */ new 
 var slug = (path) => path.replace(/[^a-zA-Z0-9]/g, "-");
 function branchUsage(root) {
   try {
-    const git = (...args) => execFileSync("git", ["-C", root, ...args], { encoding: "utf-8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+    const git = (...args) => execFileSync2("git", ["-C", root, ...args], { encoding: "utf-8", stdio: ["ignore", "pipe", "ignore"] }).trim();
     const branch = git("rev-parse", "--abbrev-ref", "HEAD");
     const base = (() => {
       try {
@@ -6722,12 +6821,17 @@ function findMapDir(start) {
 async function load2(cwd) {
   const mapDir = findMapDir(cwd);
   if (!mapDir) throw new Error(NOT_FOUND);
-  return { map: await loadMap(new NodeFSAdapter(), mapDir), root: dirname2(mapDir) };
+  const root = dirname2(mapDir);
+  return { map: await loadMap(new NodeFSAdapter(), mapDir, blueprintFs(root)), root };
+}
+function blueprintFs(root) {
+  const at = blueprintRev(root);
+  return at ? new GitDirFS(root, at.rev, "decisions") : void 0;
 }
 var SKIP_DIRS = /* @__PURE__ */ new Set([".git", "node_modules", "dist", ".next", "build", "coverage"]);
 function listFiles(root) {
   try {
-    const git = (...args) => execFileSync2("git", ["-C", root, "ls-files", ...args, "-z"], {
+    const git = (...args) => execFileSync3("git", ["-C", root, "ls-files", ...args, "-z"], {
       encoding: "utf-8",
       stdio: ["ignore", "pipe", "ignore"],
       maxBuffer: 64 * 1024 * 1024
@@ -6772,7 +6876,7 @@ async function hookDecision(input) {
   const root = dirname2(mapDir);
   const rel = relative(root, file).split(sep).join("/");
   if (rel.startsWith("../")) return null;
-  const map2 = await loadMap(new NodeFSAdapter(), mapDir);
+  const map2 = await loadMap(new NodeFSAdapter(), mapDir, blueprintFs(root));
   const warn = (warning) => ({
     systemMessage: warning,
     hookSpecificOutput: { hookEventName: "PreToolUse", additionalContext: `${warning} Do not rely on AppMap control until the map loads.` }
@@ -6801,13 +6905,13 @@ async function hookDecision(input) {
 }
 function headCommit(root) {
   try {
-    return execFileSync2("git", ["-C", root, "rev-parse", "--short", "HEAD"], { encoding: "utf-8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+    return execFileSync3("git", ["-C", root, "rev-parse", "--short", "HEAD"], { encoding: "utf-8", stdio: ["ignore", "pipe", "ignore"] }).trim();
   } catch {
     return void 0;
   }
 }
 function controlChanged(root) {
-  const git = (...args) => execFileSync2("git", ["-C", root, ...args], { encoding: "utf-8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+  const git = (...args) => execFileSync3("git", ["-C", root, ...args], { encoding: "utf-8", stdio: ["ignore", "pipe", "ignore"] }).trim();
   try {
     if (git("ls-files", "--others", "--exclude-standard", "--", ".map/control.yaml")) return true;
     const base = git("merge-base", "HEAD", git("symbolic-ref", "--short", "refs/remotes/origin/HEAD"));
@@ -6847,7 +6951,7 @@ function bundlePath() {
 }
 function gitRoot(cwd) {
   try {
-    return execFileSync2("git", ["-C", cwd, "rev-parse", "--show-toplevel"], { encoding: "utf-8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+    return execFileSync3("git", ["-C", cwd, "rev-parse", "--show-toplevel"], { encoding: "utf-8", stdio: ["ignore", "pipe", "ignore"] }).trim();
   } catch {
     return void 0;
   }
@@ -6881,10 +6985,10 @@ people: []
 
 // src/version.ts
 var VERSION = "0.2.0";
-var BUILD_ID = true ? "abf52b1c" : "dev";
+var BUILD_ID = true ? "22c4d138" : "dev";
 
 // src/update.ts
-import { execFileSync as execFileSync3, spawnSync } from "child_process";
+import { execFileSync as execFileSync4, spawnSync } from "child_process";
 import { readFileSync as readFileSync4, rmSync, writeFileSync as writeFileSync2 } from "fs";
 import { tmpdir } from "os";
 import { dirname as dirname3, join as join3, resolve as resolve2 } from "path";
@@ -6892,7 +6996,7 @@ var NPX = ["npx", "-y", "--prefer-online", PACKAGE_SPEC];
 var DAY = 24 * 3600 * 1e3;
 var CACHE = join3(tmpdir(), "appmap-latest-build.json");
 var parseBuild = (out) => out.match(/\(build ([0-9a-f]{8})\)/)?.[1] ?? null;
-var askLatest = () => parseBuild(execFileSync3(NPX[0], [...NPX.slice(1), "--version"], { encoding: "utf-8", timeout: 1e4, stdio: ["ignore", "pipe", "ignore"] }));
+var askLatest = () => parseBuild(execFileSync4(NPX[0], [...NPX.slice(1), "--version"], { encoding: "utf-8", timeout: 1e4, stdio: ["ignore", "pipe", "ignore"] }));
 function latestBuild(cache = CACHE, ask = askLatest) {
   try {
     const saved = JSON.parse(readFileSync4(cache, "utf-8"));
@@ -6922,46 +7026,6 @@ function update(cwd) {
   rmSync(CACHE, { force: true });
   if (run.status === 0) console.log(`Was build ${BUILD_ID}. Run \`${LOCAL_CLI} --version\` for the new one, then commit ${LOCAL_CLI_PATH} and the AppMap block.`);
   return run.status ?? 1;
-}
-
-// src/git-fs.ts
-import { execFileSync as execFileSync4 } from "child_process";
-var GitFS = class {
-  constructor(root, rev) {
-    this.root = root;
-    this.rev = rev;
-  }
-  root;
-  rev;
-  git(...args) {
-    return execFileSync4("git", ["-C", this.root, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"], maxBuffer: 64 * 1024 * 1024 });
-  }
-  async readFile(path) {
-    try {
-      return this.git("show", `${this.rev}:${path}`);
-    } catch {
-      return null;
-    }
-  }
-  async exists(path) {
-    try {
-      this.git("cat-file", "-e", `${this.rev}:${path}`);
-      return true;
-    } catch {
-      return false;
-    }
-  }
-  async readDir(path) {
-    try {
-      return this.git("ls-tree", "--name-only", this.rev, `${path.replace(/\/$/, "")}/`).split("\n").filter(Boolean).map((p) => p.split("/").pop());
-    } catch {
-      return [];
-    }
-  }
-};
-function changedFiles(root, rev) {
-  const out = execFileSync4("git", ["-C", root, "diff", "--name-only", "--no-renames", rev, "HEAD"], { encoding: "utf8" });
-  return out.split("\n").filter(Boolean);
 }
 
 // src/dev.ts
@@ -7068,7 +7132,7 @@ async function dev(appArg, port) {
   const cache = tools();
   const { createServer } = await import(pathToFileURL(join4(cache, "node_modules/vite/dist/node/index.js")).href);
   const { default: react } = await import(pathToFileURL(join4(cache, "node_modules/@vitejs/plugin-react/dist/index.js")).href);
-  const load3 = () => loadMap(new NodeFSAdapter(), mapDir);
+  const load3 = () => loadMap(new NodeFSAdapter(), mapDir, blueprintFs(app));
   process.chdir(app);
   const appmap = {
     name: "appmap",
@@ -7194,6 +7258,8 @@ async function main() {
           console.log(`Not mapped yet: ${result.unmapped.length} code files that no module or entry points to: ${dirs.join(", ")}`);
           if (verbose) for (const f of result.unmapped) console.log(`  ${f}`);
         }
+        const blueprint = blueprintRev(cwd);
+        if (blueprint) console.log(`Decisions: the blueprint branch (${blueprint.rev.replace(/^refs\/(heads|remotes)\//, "")} at ${blueprint.sha.slice(0, 7)})`);
         if (result.errors.length === 0) {
           console.log(result.warnings.length > 0 ? "\u2713 Validation passed with warnings" : "\u2713 Validation passed");
         }
