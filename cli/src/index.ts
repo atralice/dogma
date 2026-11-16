@@ -1,11 +1,11 @@
 #!/usr/bin/env node
 
 import { agentsBlock, approvalLines, loadMap, gateLines, formatCheck, summarizeByDir, DEFAULT_CLI, LOCAL_CLI, SCHEMA_VERSION } from '@appmap/core';
-import { validate, check, brokenMapWarning, proof, writeAgentsBlock, hookDecision, load, init, defaultCli } from './cli-adapter.js';
+import { validate, check, brokenMapWarning, proof, writeAgentsBlock, hookDecision, load, init, defaultCli, repoRoot } from './cli-adapter.js';
 import { VERSION, BUILD_ID } from './version.js';
 import { staleCliWarning, update } from './update.js';
 import { GitFS, changedFiles } from './git-fs.js';
-import { blueprintSource, ensureBlueprint, saveBlueprint } from './blueprint.js';
+import { blueprintSource, checkBlueprint, ensureBlueprint, moveToBlueprint, saveBlueprint } from './blueprint.js';
 import { dev } from './dev.js';
 
 function printHelp() {
@@ -33,6 +33,9 @@ Usage:
   map blueprint save "<message>" [<file>...]
                                      Sends what changed in the blueprint folder to the blueprint branch
                                      (with files: only those, relative to the folder)
+  map blueprint move                 Moves every decision of .map/decisions/ to a new blueprint, in one step
+  map blueprint check [--base <rev>] The check of the blueprint: the decisions are valid, no answer changed or
+                                     went away since <rev>, and each new answer has the words of a person
   map dev [<app folder>] [--port <n>] The map with live screens: the stories of .map/scenes render the
                                      app's own components (default: this folder, port 4400). The first
                                      run installs Vite into ~/.cache/appmap/dev
@@ -128,6 +131,12 @@ async function main() {
     } else if (command === 'gate') {
       const baseRev = takeOption(rest, '--base');
       const { map, root } = await load(cwd);
+      // A repo with a blueprint has no merge gate (D-80): a code change cannot change an answer there. The command
+      // stays, so a CI step that still calls it does not fail.
+      if (map.blueprint) {
+        console.log('map gate does nothing in a repo with a blueprint: an open proposal stops no merge (D-80). Remove this step from CI.');
+        process.exit(0);
+      }
       const lines = gateLines(map);
       // With --base, a change in the stakeholder's parts must have a decision that she decides (D-96-2).
       if (baseRev) {
@@ -152,10 +161,26 @@ async function main() {
       if (takeFlag(rest, '--write')) console.log(`✓ AppMap block written to ${(await writeAgentsBlock(cwd, file, cli)).join(' and ')}`);
       else console.log(agentsBlock(cli, blueprintSource(cwd) !== undefined));
     } else if (command === 'blueprint') {
-      if (rest[0] === 'save') console.log(saveBlueprint(cwd, rest[1] ?? '', rest.slice(2)));
-      else if (rest.length > 0) throw new Error(`Unknown: map blueprint ${rest[0]}. Use map blueprint, or map blueprint save "<message>".`);
+      const cli = takeOption(rest, '--cli') ?? defaultCli(cwd);
+      // The repo root, also from a subfolder: the commands read and change `.map/` there.
+      const root = repoRoot(cwd);
+      if (rest[0] === 'save') console.log(saveBlueprint(root, rest[1] ?? '', rest.slice(2)));
+      else if (rest[0] === 'move') {
+        const { folder, moved } = moveToBlueprint(root, cli);
+        console.log(`Moved ${moved} decisions to the blueprint: ${folder}`);
+        console.log('Nothing is pushed, and nothing is committed on the code branch. Next:');
+        console.log('1. Run map validate.');
+        console.log('2. Run map blueprint save "<message>": it pushes the blueprint branch.');
+        console.log('3. Run map agents --write, then commit the change on the code branch: .map/decisions/ is empty, and .map/appmap.yaml has `decisions: blueprint`.');
+      } else if (rest[0] === 'check') {
+        const base = takeOption(rest, '--base');
+        const { lines, compared } = await checkBlueprint(root, base, async r => (await validate(r)).errors.filter(e => e.startsWith('decisions')));
+        for (const line of lines) console.error(line);
+        if (lines.length === 0) console.log(compared ? '✓ No answer changed, and each new answer has the words of a person' : '✓ The decisions are valid. No earlier commit to compare with');
+        process.exit(lines.length > 0 ? 1 : 0);
+      } else if (rest.length > 0) throw new Error(`Unknown: map blueprint ${rest[0]}. Use map blueprint, map blueprint save "<message>", map blueprint move, or map blueprint check.`);
       else {
-        const { folder, started } = ensureBlueprint(cwd);
+        const { folder, started } = ensureBlueprint(root, cli);
         if (started) console.log('Started the blueprint: a branch of its own for the plans and the decisions. Nothing is pushed yet.\nAdded `decisions: blueprint` to .map/appmap.yaml: commit that change with your code.');
         console.log(folder);
       }

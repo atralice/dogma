@@ -1,9 +1,9 @@
 // The blueprint (D-78): the plans and the decisions of a repo, on a branch of their own. One folder holds a checkout
 // of that branch for every worktree of the repo, so agents read and write plain files, and one place gives the ids.
 import { execFileSync } from 'child_process';
-import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'fs';
+import { appendFileSync, existsSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'fs';
 import { dirname, join, resolve } from 'path';
-import type { VirtualFS } from '@appmap/core';
+import { loadMap, type Decision, type VirtualFS } from '@appmap/core';
 import { NodeFSAdapter } from './fs-adapter.js';
 import { BLUEPRINT, blueprintRev, GitDirFS } from './git-fs.js';
 
@@ -72,7 +72,7 @@ AppMap reads this branch. Run \`map blueprint\` in the repo to get a folder with
  * Makes sure that the blueprint folder exists and has the newest blueprint, and returns its path. With no blueprint
  * branch here or on the remote, it starts one with no history in common with the code. It pushes nothing.
  */
-export function ensureBlueprint(root: string): { folder: string; started: boolean } {
+export function ensureBlueprint(root: string, cli: string): { folder: string; started: boolean } {
   const folder = blueprintFolder(root);
   if (!folder) throw new Error('map blueprint needs a git repo.');
   const main = dirname(folder);
@@ -85,40 +85,143 @@ export function ensureBlueprint(root: string): { folder: string; started: boolea
     return { folder, started: false };
   }
   if (existsSync(folder) && readdirSync(folder).length > 0) throw new Error(`${folder} exists and is not a checkout of the ${BLUEPRINT} branch. Move it away, then run map blueprint again.`);
-  // The folder is not a part of the code: keep it out of `git status` of every worktree, with no change to .gitignore.
-  const exclude = join(git(main, 'rev-parse', '--path-format=absolute', '--git-common-dir'), 'info', 'exclude');
-  if (!existsSync(exclude) || !readFileSync(exclude, 'utf8').split('\n').includes(`/${FOLDER}/`)) {
-    mkdirSync(dirname(exclude), { recursive: true });
-    appendFileSync(exclude, `/${FOLDER}/\n`);
-  }
+  excludeFolder(main);
   tryGit(main, 'worktree', 'prune');
   const local = tryGit(main, 'rev-parse', '--verify', '--quiet', `refs/heads/${BLUEPRINT}^{commit}`);
   if (local) git(main, 'worktree', 'add', '--quiet', folder, BLUEPRINT);
   else if (remote) git(main, 'worktree', 'add', '--quiet', '-b', BLUEPRINT, folder, `refs/remotes/origin/${BLUEPRINT}`);
   else {
-    // A repo with decisions in its map moves them in one step (the migration). An empty blueprint next to them
-    // would make every command read no decisions.
-    const mapDir = join(resolve(root), '.map');
-    const inMap = existsSync(join(mapDir, 'decisions')) ? readdirSync(join(mapDir, 'decisions')).filter(f => /\.ya?ml$/.test(f)).length : 0;
-    if (inMap > 0) throw new Error(`This repo has ${inMap} ${inMap === 1 ? 'decision' : 'decisions'} in .map/decisions/ and no blueprint branch. Starting an empty blueprint would hide them. The decisions must move to the blueprint in one step. Nothing was changed.`);
-    try {
-      git(main, 'worktree', 'add', '--quiet', '--orphan', '-b', BLUEPRINT, folder);
-    } catch (e) {
-      throw new Error(`git could not start the ${BLUEPRINT} branch. map blueprint needs git 2.42 or later (this is ${tryGit(main, '--version') ?? 'an unknown version'}). ${e instanceof Error ? e.message.split('\n')[0] : ''}`);
-    }
-    mkdirSync(join(folder, 'plans'), { recursive: true });
-    mkdirSync(join(folder, 'decisions'), { recursive: true });
-    writeFileSync(join(folder, 'README.md'), README);
-    writeFileSync(join(folder, 'plans', '.gitkeep'), '');
-    writeFileSync(join(folder, 'decisions', '.gitkeep'), '');
-    git(folder, 'add', '-A');
-    git(folder, 'commit', '--quiet', '-m', 'Start the blueprint');
-    // The mark in the map says where the decisions are, so a copy of the repo with no blueprint fails loud.
-    const config = join(mapDir, 'appmap.yaml');
-    if (existsSync(config) && !/^decisions:/m.test(readFileSync(config, 'utf8'))) appendFileSync(config, `${readFileSync(config, 'utf8').endsWith('\n') ? '' : '\n'}decisions: blueprint\n`);
+    // A repo with decisions in its map moves them in one step. An empty blueprint next to them would make every
+    // command read no decisions.
+    const inMap = mapDecisionFiles(root).length;
+    if (inMap > 0) throw new Error(`This repo has ${inMap} ${inMap === 1 ? 'decision' : 'decisions'} in .map/decisions/ and no blueprint branch. Starting an empty blueprint would hide them. Run \`map blueprint move\`: it moves them to the blueprint in one step. Nothing was changed.`);
+    start(root, main, folder, {}, 'Start the blueprint', cli);
     return { folder, started: true };
   }
   return { folder, started: false };
+}
+
+const mapDecisionFiles = (root: string): string[] => {
+  const dir = join(resolve(root), '.map', 'decisions');
+  return existsSync(dir) ? readdirSync(dir).filter(f => /\.ya?ml$/.test(f)).sort() : [];
+};
+
+/** The workflow that lives on the blueprint branch: the check of each push (D-81). It blocks nothing. */
+const workflow = (cli: string) => `# Checks each push to the blueprint: an answer that changed or went away, and an answer that an agent recorded with
+# no words of the person. It blocks nothing: a red run tells the people who watch the repo.
+name: Blueprint
+
+on:
+  push:
+    branches: [${BLUEPRINT}]
+
+jobs:
+  answers:
+    runs-on: ubuntu-latest
+    steps:
+      # The map and the CLI are on the default branch. The blueprint has no code.
+      - uses: actions/checkout@v4
+        with:
+          ref: \${{ github.event.repository.default_branch }}
+      - run: git fetch --no-tags origin +refs/heads/${BLUEPRINT}:refs/remotes/origin/${BLUEPRINT}
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: ${cli} blueprint check --base \${{ github.event.before }}
+`;
+
+/** Makes the blueprint branch with no history in common with the code, in `folder`, and marks the map. */
+function start(root: string, main: string, folder: string, decisions: Record<string, string>, message: string, cli: string): void {
+  try {
+    git(main, 'worktree', 'add', '--quiet', '--orphan', '-b', BLUEPRINT, folder);
+  } catch (e) {
+    throw new Error(`git could not start the ${BLUEPRINT} branch. map blueprint needs git 2.42 or later (this is ${tryGit(main, '--version') ?? 'an unknown version'}). ${e instanceof Error ? e.message.split('\n')[0] : ''}`);
+  }
+  mkdirSync(join(folder, 'plans'), { recursive: true });
+  mkdirSync(join(folder, 'decisions'), { recursive: true });
+  mkdirSync(join(folder, '.github', 'workflows'), { recursive: true });
+  writeFileSync(join(folder, 'README.md'), README);
+  writeFileSync(join(folder, '.github', 'workflows', 'blueprint.yml'), workflow(cli));
+  writeFileSync(join(folder, 'plans', '.gitkeep'), '');
+  writeFileSync(join(folder, 'decisions', '.gitkeep'), '');
+  for (const [name, content] of Object.entries(decisions)) writeFileSync(join(folder, 'decisions', name), content);
+  git(folder, 'add', '-A');
+  git(folder, 'commit', '--quiet', '-m', message);
+  // The mark in the map says where the decisions are, so a copy of the repo with no blueprint fails loud.
+  const config = join(resolve(root), '.map', 'appmap.yaml');
+  if (existsSync(config) && !/^decisions:/m.test(readFileSync(config, 'utf8'))) appendFileSync(config, `${readFileSync(config, 'utf8').endsWith('\n') ? '' : '\n'}decisions: blueprint\n`);
+}
+
+/**
+ * Moves every decision of the map to a new blueprint, in one step (D-78): the files go to the blueprint branch as one
+ * commit, and they leave `.map/decisions/` in this checkout. It pushes nothing and commits nothing on the code branch.
+ */
+export function moveToBlueprint(root: string, cli: string): { folder: string; moved: number } {
+  const folder = blueprintFolder(root);
+  if (!folder) throw new Error('map blueprint needs a git repo.');
+  const main = dirname(folder);
+  tryGit(main, 'fetch', '--quiet', 'origin', `${BLUEPRINT}:refs/remotes/origin/${BLUEPRINT}`);
+  if (blueprintRev(main) || isCheckout(folder)) throw new Error('This repo already has a blueprint. Move the files that are left in .map/decisions/ by hand: copy them to the decisions folder of the blueprint, then run map blueprint save.');
+  if (existsSync(folder) && readdirSync(folder).length > 0) throw new Error(`${folder} exists and is not a checkout of the ${BLUEPRINT} branch. Move it away, then run map blueprint move again.`);
+  const names = mapDecisionFiles(root);
+  if (names.length === 0) throw new Error('No decisions in .map/decisions/. Run map blueprint to start an empty blueprint.');
+  const dir = join(resolve(root), '.map', 'decisions');
+  const files = Object.fromEntries(names.map(n => [n, readFileSync(join(dir, n), 'utf8')]));
+  excludeFolder(main);
+  start(root, main, folder, files, `Move ${names.length} decisions from the map`, cli);
+  for (const n of names) rmSync(join(dir, n));
+  return { folder, moved: names.length };
+}
+
+/** The folder is not a part of the code: keep it out of `git status` of every worktree, with no change to .gitignore. */
+function excludeFolder(main: string): void {
+  const exclude = join(git(main, 'rev-parse', '--path-format=absolute', '--git-common-dir'), 'info', 'exclude');
+  if (!existsSync(exclude) || !readFileSync(exclude, 'utf8').split('\n').includes(`/${FOLDER}/`)) {
+    mkdirSync(dirname(exclude), { recursive: true });
+    appendFileSync(exclude, `/${FOLDER}/\n`);
+  }
+}
+
+/**
+ * The check of the blueprint (D-81): what changed in the answers since `base`. An answer is never edited: a changed
+ * answer is a new decision that supersedes the old one. An agent records an answer only with the words of the person.
+ */
+export function answerProblems(before: readonly Decision[], after: readonly Decision[], isAgent: (id: string | undefined) => boolean): string[] {
+  const lines: string[] = [];
+  const now = new Map(after.map(d => [d.uid, d]));
+  const then = new Map(before.map(d => [d.uid, d]));
+  for (const old of before) {
+    if (!old.answer) continue;
+    const d = now.get(old.uid);
+    if (!d) lines.push(`${old.id} "${old.title}": the answered decision was removed. An answered decision stays in the log.`);
+    else if (!d.answer) lines.push(`${old.id} "${old.title}": the answer was removed.`);
+    else if (JSON.stringify(d.answer) !== JSON.stringify(old.answer)) lines.push(`${old.id} "${old.title}": the answer changed. An answer is never edited: record a new decision with supersedes.`);
+  }
+  for (const d of after) {
+    if (!d.answer || then.get(d.uid)?.answer) continue;
+    if (isAgent(d.answer.by)) lines.push(`${d.id} "${d.title}": the answer is by an agent. Only a person gives an answer.`);
+    else if (!d.answer.said?.text?.trim()) lines.push(`${d.id} "${d.title}": the new answer has no words of the person (answer.said).`);
+  }
+  return lines;
+}
+
+/**
+ * Runs the check: the decisions are valid (as `map validate` says), and the answers against one earlier commit of
+ * the blueprint. A base that is not a commit here gives no comparison.
+ */
+export async function checkBlueprint(root: string, base: string | undefined, decisionErrors: (root: string) => Promise<string[]>): Promise<{ lines: string[]; compared: boolean }> {
+  const source = blueprintSource(root);
+  if (!source) throw new Error('This repo has no blueprint.');
+  const mapDir = join(resolve(root), '.map');
+  const head = await loadMap(new NodeFSAdapter(), mapDir, source.fs);
+  const agents = new Set((head.config.people ?? []).filter(p => p.agent).map(p => p.id));
+  const known = base && !/^0+$/.test(base) && tryGit(root, 'rev-parse', '--verify', '--quiet', `${base}^{commit}`);
+  const lines = await decisionErrors(root);
+  if (known) {
+    const before = (await loadMap(new NodeFSAdapter(), mapDir, new GitDirFS(root, base!, 'decisions'))).decisions.map(d => d.data);
+    lines.push(...answerProblems(before, head.decisions.map(d => d.data), id => !!id && agents.has(id)));
+  }
+  return { lines, compared: !!known };
 }
 
 /** The decision ids that more than one file of the folder has. It reads the files directly, so it works from any folder. */

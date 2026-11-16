@@ -36,6 +36,13 @@ export interface Loaded {
   root: string;
 }
 
+/** The folder that holds `.map/`, from any folder below it. */
+export function repoRoot(cwd: string): string {
+  const mapDir = findMapDir(cwd);
+  if (!mapDir) throw new Error(NOT_FOUND);
+  return dirname(mapDir);
+}
+
 export async function load(cwd: string): Promise<Loaded> {
   const mapDir = findMapDir(cwd);
   if (!mapDir) throw new Error(NOT_FOUND);

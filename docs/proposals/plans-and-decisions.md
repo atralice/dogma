@@ -151,14 +151,19 @@ AppMap adds no plan states, no steps of a process, and no groups of plans.
 
 ## Answered decisions that this changes
 
-When this is built, new decisions supersede these three, with the words of Toni as the answer:
+A repo with a blueprint has no merge gate (D-80). A repo with no blueprint keeps the gate, so these six answered
+decisions stay in force there:
 
 - D-72-1, "Which proposals fail the merge gate": every decision in the map of the branch.
 - D-39, "When the merge gate runs": on every push to a pull request, and main does not require it.
 - D-96-2, "How the stakeholder approves a pull request": she answers the decisions on the branch, and her answers are
   her approval.
+- D-96-1, "Which map changes need the approval of the stakeholder": each of them.
+- D-96-3, "What a new commit does to the approval of the stakeholder": her answers stay.
+- D-60, "Does onboarding add the merge gate to CI": onboarding offers it.
 
-Other decisions about the gate and the approval (D-92-1, D-92-2, D-96-1, D-96-3, D-60) need a check at that time.
+When every repo has a blueprint, the gate code goes, and one decision supersedes the six. Toni named the first three.
+The last three need his yes at that time.
 
 ## Answers from Toni, 2026-11-15
 
