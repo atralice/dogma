@@ -1,17 +1,8 @@
 import { test } from 'node:test';
 import { strict as assert } from 'node:assert';
-import { existsSync, readFileSync, readdirSync } from 'fs';
-import { join } from 'path';
-import { loadMap, type VirtualFS } from '@appmap/core';
 import { ticketContext, ticketParts } from '../ticket-context';
 import { buildTicketPrompt, doneWhen, filterTickets, pullsByIssue, type PickedTicket, type Ticket, type TicketFilter } from '../ticket-prompt';
-
-const disk: VirtualFS = {
-  readFile: async (p) => (existsSync(p) ? readFileSync(p, 'utf-8') : null),
-  exists: async (p) => existsSync(p),
-  readDir: async (p) => (existsSync(p) ? readdirSync(p) : []),
-};
-const loadOwnMap = () => loadMap(disk, join(__dirname, '..', '..', '..', '..', '.map'));
+import { ownMap as loadOwnMap } from './fake-github';
 
 const ticket = (number: number, title: string, body = ''): Ticket => ({ number, title, body, url: `https://github.com/atralice/appmap/issues/${number}`, labels: [], author: 'atralice', assignees: [], milestone: null });
 const pick = (t: Ticket): PickedTicket => ({ ticket: t, context: { parts: [], decisions: {} } });

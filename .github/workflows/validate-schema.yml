@@ -46,6 +46,8 @@ jobs:
         node: ${{ github.event_name == 'pull_request' && fromJSON('["26"]') || fromJSON('["22", "26"]') }}
     steps:
       - uses: actions/checkout@v4
+      # The decisions are on the blueprint branch (D-78). map validate and the tests read them there.
+      - run: git fetch --no-tags origin +refs/heads/blueprint:refs/remotes/origin/blueprint
       
       - uses: actions/setup-node@v4
         with:

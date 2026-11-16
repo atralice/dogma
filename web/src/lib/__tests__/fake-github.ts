@@ -1,17 +1,37 @@
-import { existsSync, readFileSync, readdirSync } from 'fs';
+import { execFileSync, execSync } from 'child_process';
+import { existsSync, mkdtempSync, readFileSync, readdirSync } from 'fs';
+import { tmpdir } from 'os';
 import { join } from 'path';
 import { loadMap, type AppMap, type VirtualFS } from '@appmap/core';
 import type { GitHubPull } from '../db/pulls';
 import type { GitHubReader } from '../db/rebuild';
 import type { CommitInfo, ReviewInfo } from '../db/sync';
 
-const disk: VirtualFS = {
+const repo = join(__dirname, '..', '..', '..', '..');
+export const disk: VirtualFS = {
   readFile: async (p) => (existsSync(p) ? readFileSync(p, 'utf-8') : null),
   exists: async (p) => existsSync(p),
   readDir: async (p) => (existsSync(p) ? readdirSync(p) : []),
 };
-/** This repo's own map, from disk: the fake answers every `mapAt` with it. */
-export const ownMap = (): Promise<AppMap> => loadMap(disk, join(__dirname, '..', '..', '..', '..', '.map'));
+
+let blueprintDir: string | undefined;
+/** This repo's decisions are on the blueprint branch (D-78). The tests unpack it one time; CI fetches it as origin/blueprint. */
+export function ownBlueprint(): VirtualFS {
+  if (!blueprintDir) {
+    const ref = ['refs/remotes/origin/blueprint', 'refs/heads/blueprint'].find((r) => {
+      try { execFileSync('git', ['rev-parse', '--verify', '-q', r], { cwd: repo, stdio: 'ignore' }); return true; } catch { return false; }
+    });
+    if (!ref) throw new Error('No blueprint branch. Run git fetch origin blueprint:refs/remotes/origin/blueprint');
+    const dir = mkdtempSync(join(tmpdir(), 'appmap-blueprint-'));
+    execSync(`git archive ${ref} decisions | tar -x -C "${dir}"`, { cwd: repo });
+    blueprintDir = dir;
+  }
+  const root = blueprintDir;
+  return { readFile: (p) => disk.readFile(join(root, p)), exists: (p) => disk.exists(join(root, p)), readDir: (p) => disk.readDir(join(root, p)) };
+}
+
+/** This repo's own map, from disk and the blueprint: the fake answers every `mapAt` with it. */
+export const ownMap = (): Promise<AppMap> => loadMap(disk, join(repo, '.map'), ownBlueprint());
 
 export const pull = (number: number, over: Partial<GitHubPull> = {}): GitHubPull => ({
   number,

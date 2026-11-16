@@ -34,6 +34,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+      # The decisions are on the blueprint branch (D-78). map validate and the tests read them there.
+      - run: git fetch --no-tags origin +refs/heads/blueprint:refs/remotes/origin/blueprint
 
       - uses: actions/setup-node@v4
         with:
