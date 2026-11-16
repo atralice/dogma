@@ -56,6 +56,7 @@ export function blueprintRev(root: string): { rev: string; sha: string } | null 
  */
 export class GitDirFS implements VirtualFS {
   private files: Map<string, string> | null = null;
+  private found = false;
   constructor(private root: string, private rev: string, private dir: string) {}
   private load(): Map<string, string> {
     if (this.files) return this.files;
@@ -64,6 +65,7 @@ export class GitDirFS implements VirtualFS {
       execFileSync('git', ['-C', this.root, ...args], { input, stdio: ['pipe', 'pipe', 'ignore'], maxBuffer: 256 * 1024 * 1024 });
     try {
       const names = git(['ls-tree', '-z', '--name-only', this.rev, `${this.dir}/`]).toString('utf8').split('\0').filter(Boolean);
+      this.found = true;
       if (names.length > 0) {
         // `cat-file --batch` answers each name with a header line, then the content and a newline. Sizes are in bytes.
         const out = git(['cat-file', '--batch'], names.map(n => `${this.rev}:${n}`).join('\n') + '\n');
@@ -86,7 +88,7 @@ export class GitDirFS implements VirtualFS {
     return this.load().get(path) ?? null;
   }
   async exists(path: string): Promise<boolean> {
-    return this.load().has(path) || path.replace(/\/$/, '') === this.dir;
+    return this.load().has(path) || (path.replace(/\/$/, '') === this.dir && this.found);
   }
   async readDir(path: string): Promise<string[]> {
     const dir = path.replace(/\/$/, '');

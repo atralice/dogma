@@ -4923,7 +4923,7 @@ function parseScene(file, text) {
 // ../packages/core/dist/loader.js
 var message = (error) => error instanceof Error ? error.message : String(error);
 var parse = (content) => yaml.load(content, { schema: yaml.JSON_SCHEMA });
-async function loadMap(fs, basePath = "", blueprint) {
+async function loadMap(fs, basePath = "", source) {
   const at = (p) => basePath ? `${basePath}/${p}` : p;
   const errors = [];
   const raw = [];
@@ -4945,6 +4945,7 @@ async function loadMap(fs, basePath = "", blueprint) {
       errors.push({ file: "appmap.yaml", error: "expected a mapping", fatal: true });
     return { config: { schema_version: 0, name: "" }, ...empty, raw, errors };
   }
+  const blueprint = typeof source === "function" ? source(config) : source;
   const v4 = config.schema_version === PREVIOUS_SCHEMA_VERSION;
   const [surfaces, features, modules, flows, decisions, nodes, sources, zones, control] = await Promise.all([
     loadYamlDir(fs, at("surfaces"), "surfaces"),
@@ -4969,6 +4970,9 @@ async function loadMap(fs, basePath = "", blueprint) {
     raw.push(control.file);
   if (!blueprint && config.decisions === "blueprint") {
     errors.push({ file: "appmap.yaml", error: "the decisions of this repo live on the blueprint branch, and this copy of the repo does not have it. Run `git fetch origin blueprint:refs/remotes/origin/blueprint`", fatal: true });
+  }
+  if (blueprint && !await blueprint.exists("decisions")) {
+    errors.push({ file: "appmap.yaml", error: "the decisions of this repo live on the blueprint branch, and that branch has no decisions folder", fatal: true });
   }
   if (blueprint) {
     const left = (await fs.readDir(at("decisions"))).filter((f) => /\.ya?ml$/.test(f)).length;
@@ -6682,12 +6686,14 @@ var GitDirFS = class {
   rev;
   dir;
   files = null;
+  found = false;
   load() {
     if (this.files) return this.files;
     const files = /* @__PURE__ */ new Map();
     const git2 = (args, input) => execFileSync("git", ["-C", this.root, ...args], { input, stdio: ["pipe", "pipe", "ignore"], maxBuffer: 256 * 1024 * 1024 });
     try {
       const names = git2(["ls-tree", "-z", "--name-only", this.rev, `${this.dir}/`]).toString("utf8").split("\0").filter(Boolean);
+      this.found = true;
       if (names.length > 0) {
         const out = git2(["cat-file", "--batch"], names.map((n) => `${this.rev}:${n}`).join("\n") + "\n");
         let at = 0;
@@ -6708,7 +6714,7 @@ var GitDirFS = class {
     return this.load().get(path) ?? null;
   }
   async exists(path) {
-    return this.load().has(path) || path.replace(/\/$/, "") === this.dir;
+    return this.load().has(path) || path.replace(/\/$/, "") === this.dir && this.found;
   }
   async readDir(path) {
     const dir = path.replace(/\/$/, "");
@@ -7123,7 +7129,7 @@ people: []
 
 // src/version.ts
 var VERSION = "0.2.0";
-var BUILD_ID = true ? "5df99ed5" : "dev";
+var BUILD_ID = true ? "dc001e36" : "dev";
 
 // src/update.ts
 import { execFileSync as execFileSync5, spawnSync } from "child_process";

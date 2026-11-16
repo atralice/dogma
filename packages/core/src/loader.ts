@@ -26,8 +26,9 @@ const parse = (content: string) => yaml.load(content, { schema: yaml.JSON_SCHEMA
 /**
  * Loads the map under `basePath`. Plans and decisions live apart from the code (D-78): with `blueprint`, the decisions
  * come from the `decisions/` folder of that file system (the blueprint branch), and the map's own folder is not read.
+ * A reader that cannot see the branches before the load gives a function: it gets the config and returns the blueprint.
  */
-export async function loadMap(fs: VirtualFS, basePath: string = '', blueprint?: VirtualFS): Promise<AppMap> {
+export async function loadMap(fs: VirtualFS, basePath: string = '', source?: VirtualFS | ((config: AppMapConfig) => VirtualFS | undefined)): Promise<AppMap> {
   const at = (p: string) => (basePath ? `${basePath}/${p}` : p);
   const errors: LoadError[] = [];
   const raw: LoadedFile<unknown>[] = [];
@@ -50,6 +51,7 @@ export async function loadMap(fs: VirtualFS, basePath: string = '', blueprint?: 
     return { config: { schema_version: 0, name: '' }, ...empty, raw, errors };
   }
 
+  const blueprint = typeof source === 'function' ? source(config) : source;
   // A v4 map keeps its areas of the code in zones/. In v5 they are modules, and zones/ holds the areas of the app map (D-40).
   const v4 = config.schema_version === PREVIOUS_SCHEMA_VERSION;
   // Missing directories and files read as empty. Everything loads in parallel; errors keep file order.
@@ -78,6 +80,10 @@ export async function loadMap(fs: VirtualFS, basePath: string = '', blueprint?: 
   // A repo that keeps its decisions on the blueprint must not read as a repo with no decisions (D-78).
   if (!blueprint && config.decisions === 'blueprint') {
     errors.push({ file: 'appmap.yaml', error: 'the decisions of this repo live on the blueprint branch, and this copy of the repo does not have it. Run `git fetch origin blueprint:refs/remotes/origin/blueprint`', fatal: true });
+  }
+  // A blueprint with no decisions folder is not a blueprint: no such branch, or the wrong one.
+  if (blueprint && !(await blueprint.exists('decisions'))) {
+    errors.push({ file: 'appmap.yaml', error: 'the decisions of this repo live on the blueprint branch, and that branch has no decisions folder', fatal: true });
   }
   // One source for decisions, never a mix: with a blueprint branch, files left in the map are reported and not read.
   if (blueprint) {

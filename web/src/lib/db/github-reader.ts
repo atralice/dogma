@@ -1,8 +1,8 @@
 import 'server-only';
-import { loadMap, type AppMap } from '@appmap/core';
+import type { AppMap } from '@appmap/core';
 import { github, githubAll, json, repoPath } from '../github';
 import { createAppInstallationToken, isAppMode, listAppInstallations, listInstallationRepos } from '../github-app';
-import { GitHubFS } from '../github-fs';
+import { loadRepoMap } from '../github-fs';
 import { MINUTE, ttlCache } from '../ttl-cache';
 import type { GitHubPull } from './pulls';
 import type { GitHubReader } from './rebuild';
@@ -43,7 +43,7 @@ export function appReader(): GitHubReader {
     },
     async mapAt(fullName, sha) {
       const [owner, repo] = split(fullName);
-      return maps(`${fullName}@${sha}`, 10 * MINUTE, async () => loadMap(new GitHubFS({ owner, repo, ref: sha, token: await token(fullName) }), '.map'));
+      return maps(`${fullName}@${sha}`, 10 * MINUTE, async () => loadRepoMap({ owner, repo, ref: sha, token: await token(fullName) }));
     },
     async commitPulls(fullName, sha) {
       const pulls = await json<Array<{ number: number; merged_at: string | null }>>(await github(`${path(fullName)}/commits/${sha}/pulls`, await token(fullName)), 'Failed to read the pull requests of a commit');

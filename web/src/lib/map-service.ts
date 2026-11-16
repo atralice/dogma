@@ -1,11 +1,12 @@
 import 'server-only';
-import { loadMap, validate, type AppMap } from '@appmap/core';
+import { validate, type AppMap } from '@appmap/core';
 import { github, json, repoPath } from './github';
-import { GitHubFS } from './github-fs';
+import { loadRepoMap } from './github-fs';
 import { resolveBranch } from './branch-name';
 import { MINUTE, ttlCache } from './ttl-cache';
 
-// Keyed by commit sha, so entries never go stale; the TTL and size cap only bound memory.
+// Keyed by commit sha, so the map itself never goes stale; the TTL and size cap bound memory. The decisions of a repo
+// with a blueprint come from another branch, so they can be up to the TTL late.
 // It holds the promise, so two loads of one sha in the same moment share one read.
 const maps = ttlCache<{ map: AppMap; warnings: string[] }>(100);
 // A repo's default branch rarely changes. Keyed by token too: in OAuth mode the repo call is the access check.
@@ -41,7 +42,7 @@ export async function branchSha(owner: string, repo: string, branch: string, tok
 
 /** The map at one ref. Without a sha there's no stable snapshot: read the branch and don't cache. */
 export function loadMapAt(owner: string, repo: string, token: string, branch: string, sha: string | null): Promise<{ map: AppMap; warnings: string[] }> {
-  const load = () => loadMap(new GitHubFS({ owner, repo, ref: sha ?? branch, token }), '.map').then(map => ({ map, warnings: flattenValidationResult(validate(map)) }));
+  const load = () => loadRepoMap({ owner, repo, ref: sha ?? branch, token }).then(map => ({ map, warnings: flattenValidationResult(validate(map)) }));
   return sha ? maps(`${owner}/${repo}@${sha}`.toLowerCase(), 5 * MINUTE, load) : load();
 }
 
