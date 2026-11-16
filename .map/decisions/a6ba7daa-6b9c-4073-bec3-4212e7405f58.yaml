@@ -1,0 +1,56 @@
+uid: a6ba7daa-6b9c-4073-bec3-4212e7405f58
+id: D-80
+title: Whether a merge gate stops a change with an open proposal
+supersedes:
+  - 4973fc1e-9c42-400a-8092-e7357137f7d0
+  - 554e565c-701d-42be-ae0b-550771e07484
+  - 8c7d6408-b07e-4f09-83eb-0808444b5df3
+  - 07e4afd6-e453-40bd-bc65-85611ec505a6
+  - c4cc02bc-9f9f-4366-9f32-752f5334d914
+  - 9da05890-beaf-4a0a-b470-d41e34ae5cd6
+question:
+  type: choice
+  instructions: >-
+    A merge gate fails each change while a decision has a proposal and no answer. It also fails a change to a part of
+    the stakeholder that has no decision of hers. The plans and the decisions now live apart from the code (D-78).
+    Does AppMap keep the merge gate?
+  criteria:
+    no-gate: >-
+      No. An open proposal stops no merge. The person who decides answers on the blueprint, and the stakeholder works
+      there only. Her answers are still her approval, and they stop no merge. Onboarding adds no check to the repo.
+    keep-gate: Yes. A change waits until each proposal has an answer, as before.
+scope: feature:map-gate
+answer:
+  value: no-gate
+  by: antonio
+  at: "2026-11-15"
+  said:
+    lang: en
+    text: >-
+      On which proposals fail the gate: "I dont quite like the merge gate really. Its too much friction. Maybe with
+      the separate branch we can do it better?" On when the gate runs: "same, I dont like the friction." On the
+      approval of the stakeholder: "I think the stake holders can work on the plan and decisions branch only".
+  recorded_by: claude
+proposed:
+  value: no-gate
+  by: claude
+  at: "2026-11-15"
+  why: >-
+    The owner changed 9 of 109 proposals in AppMap and 8 of 53 in Bloc. The gate stops every change to catch about
+    1 in 10. With the decisions apart from the code, a code change cannot change an answer.
+options:
+  no-gate:
+    gain: No change waits for a person, and no check shows red for an open question.
+    risk: Code can ship on a call that the person later changes. Nothing forces an agent to ask the stakeholder about her parts.
+    example: An agent rounds a load to 2.5 kg, records the proposal, and merges. The owner answers "5 kg" the next day, and that answer starts a small follow-up change.
+    reverse:
+      cost: some-work
+      why: The gate command, its workflow and its tests come back.
+  keep-gate:
+    gain: No code ships on a call that a person later changes.
+    risk: Every change with a proposal waits, also when the person agrees with it.
+    example: A pull request shows red for a day because the owner did not answer how a load is rounded.
+    reverse:
+      cost: easy
+      why: Nothing changes.
+verify: A pull request with an open proposal has no red check from AppMap and can merge.

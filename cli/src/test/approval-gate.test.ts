@@ -3,14 +3,10 @@ import { strict as assert } from 'node:assert';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'fs';
 import { tmpdir } from 'os';
 import { join, dirname } from 'path';
-import { execFileSync, spawnSync } from 'child_process';
-import { fileURLToPath } from 'url';
-import { approvalLines, loadMap, type AppMap } from '@appmap/core';
+import { approvalLines, type AppMap } from '@appmap/core';
 import { load } from '../cli-adapter.js';
-import { GitFS, changedFiles } from '../git-fs.js';
 
 type Files = Record<string, string>;
-const cliPath = join(dirname(fileURLToPath(import.meta.url)), '..', 'index.js');
 
 function write(root: string, files: Files) {
   for (const [path, content] of Object.entries(files)) {
@@ -90,46 +86,3 @@ test('approval - removing her decision needs her; naming another assignee does n
   assert.deepEqual(approvalLines(plain, await mapOf(mapFiles('agos', decision('assignee: antonio\n'))), ['src/lib/billing/fees.ts']), []);
 });
 
-test('approval gate - map gate --base reads the base map from git and the changes from git diff', async () => {
-  const root = repo(mapFiles());
-  const git = (...a: string[]) => execFileSync('git', ['-C', root, '-c', 'user.email=t@t', '-c', 'user.name=t', ...a], { stdio: 'ignore' });
-  git('init', '-q');
-  git('add', '.');
-  git('commit', '-qm', 'base');
-  // The branch removes her mark and changes billing: the base map still says billing is hers.
-  write(root, { 'src/lib/billing/fees.ts': 'x', '.map/control.yaml': 'developer: antonio\nstakeholder: agos\ncritical: []\n' });
-  git('add', '.');
-  git('commit', '-qm', 'branch');
-  assert.equal((await loadMap(new GitFS(root, 'HEAD^1'), '.map')).control.critical?.length, 1);
-  assert.deepEqual(changedFiles(root, 'HEAD^1').sort(), ['.map/control.yaml', 'src/lib/billing/fees.ts']);
-  const run = (...args: string[]) => spawnSync('node', [cliPath, 'gate', ...args], { cwd: root, encoding: 'utf8' });
-  const failed = run('--base', 'HEAD^1');
-  assert.equal(failed.status, 1);
-  assert.match(failed.stderr, /changes Billing library, which Agos decides/);
-  // Without --base (a run by hand), only the proposals count.
-  assert.equal(run().status, 0);
-  // A base with no map (for example a checkout that lacks it) fails, not passes.
-  const empty = execFileSync('git', ['-C', root, '-c', 'user.email=t@t', '-c', 'user.name=t', 'commit-tree', '4b825dc642cb6eb9a060e54bf8d69288fbee4904', '-m', 'no map'], { encoding: 'utf8' }).trim();
-  const noMap = run('--base', empty);
-  assert.equal(noMap.status, 1);
-  assert.match(noMap.stderr, /does not load .*fetch-depth: 2/);
-  // With her decision on the branch, the change passes the check; its open proposal then waits for her answer.
-  write(root, decision());
-  git('add', '.');
-  git('commit', '-qm', 'decision');
-  const withDecision = run('--base', 'HEAD~2');
-  assert.doesNotMatch(withDecision.stderr, /which Agos decides/);
-  assert.match(withDecision.stderr, /D-96-4 Fee first is a proposal by Claude with no answer/);
-  // The branch named the developer, so he answers it himself: that is not her approval.
-  write(root, decision('answer: { value: "yes", by: antonio, at: "2026-10-07" }\n'));
-  git('add', '.');
-  git('commit', '-qm', 'answer');
-  const self = run('--base', 'HEAD~3');
-  assert.equal(self.status, 1);
-  assert.match(self.stderr, /D-96-4 Fee first has an answer by Antonio, but Agos decides it\. Only Agos answers it, in AppMap\./);
-  // Her answer passes.
-  write(root, decision('answer: { value: "yes", by: agos, at: "2026-10-07" }\n'));
-  git('add', '.');
-  git('commit', '-qm', 'her answer');
-  assert.equal(run('--base', 'HEAD~4').status, 0);
-});
