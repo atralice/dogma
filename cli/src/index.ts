@@ -4,7 +4,8 @@ import { agentsBlock, approvalLines, loadMap, gateLines, formatCheck, summarizeB
 import { validate, check, brokenMapWarning, proof, writeAgentsBlock, hookDecision, load, init, defaultCli } from './cli-adapter.js';
 import { VERSION, BUILD_ID } from './version.js';
 import { staleCliWarning, update } from './update.js';
-import { GitFS, blueprintRev, changedFiles } from './git-fs.js';
+import { GitFS, changedFiles } from './git-fs.js';
+import { blueprintSource, ensureBlueprint, saveBlueprint } from './blueprint.js';
 import { dev } from './dev.js';
 
 function printHelp() {
@@ -26,6 +27,12 @@ Usage:
                                      A proof bundle template for a change to these parts (none: a map-only change)
   map agents [--write] [--file <path>] [--cli <command>]
                                      The AppMap block for AGENTS.md or CLAUDE.md
+  map blueprint                      The plans and the decisions live on the blueprint branch, apart from the
+                                     code. Makes a folder with that branch, gets its newest commits, and
+                                     prints the path. With no blueprint yet, it starts one (nothing is pushed)
+  map blueprint save "<message>" [<file>...]
+                                     Sends what changed in the blueprint folder to the blueprint branch
+                                     (with files: only those, relative to the folder)
   map dev [<app folder>] [--port <n>] The map with live screens: the stories of .map/scenes render the
                                      app's own components (default: this folder, port 4400). The first
                                      run installs Vite into ~/.cache/appmap/dev
@@ -99,8 +106,8 @@ async function main() {
           if (verbose) for (const f of result.unmapped) console.log(`  ${f}`);
         }
         // Which copy of the decisions was read: a stale local branch is then easy to see.
-        const blueprint = blueprintRev(cwd);
-        if (blueprint) console.log(`Decisions: the blueprint branch (${blueprint.rev.replace(/^refs\/(heads|remotes)\//, '')} at ${blueprint.sha.slice(0, 7)})`);
+        const blueprint = blueprintSource(cwd);
+        if (blueprint) console.log(`Decisions: ${blueprint.label}`);
         if (result.errors.length === 0) {
           console.log(result.warnings.length > 0 ? '✓ Validation passed with warnings' : '✓ Validation passed');
         }
@@ -143,7 +150,15 @@ async function main() {
       const file = takeOption(rest, '--file');
       const cli = takeOption(rest, '--cli') ?? defaultCli(cwd);
       if (takeFlag(rest, '--write')) console.log(`✓ AppMap block written to ${(await writeAgentsBlock(cwd, file, cli)).join(' and ')}`);
-      else console.log(agentsBlock(cli));
+      else console.log(agentsBlock(cli, blueprintSource(cwd) !== undefined));
+    } else if (command === 'blueprint') {
+      if (rest[0] === 'save') console.log(saveBlueprint(cwd, rest[1] ?? '', rest.slice(2)));
+      else if (rest.length > 0) throw new Error(`Unknown: map blueprint ${rest[0]}. Use map blueprint, or map blueprint save "<message>".`);
+      else {
+        const { folder, started } = ensureBlueprint(cwd);
+        if (started) console.log('Started the blueprint: a branch of its own for the plans and the decisions. Nothing is pushed yet.\nAdded `decisions: blueprint` to .map/appmap.yaml: commit that change with your code.');
+        console.log(folder);
+      }
     } else if (command === 'dev') {
       const port = Number(takeOption(rest, '--port') ?? 4400);
       await dev(rest[0] ?? cwd, port);

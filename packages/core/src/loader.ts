@@ -75,6 +75,10 @@ export async function loadMap(fs: VirtualFS, basePath: string = '', blueprint?: 
   }
   errors.push(...control.errors);
   if (control.file) raw.push(control.file);
+  // A repo that keeps its decisions on the blueprint must not read as a repo with no decisions (D-78).
+  if (!blueprint && config.decisions === 'blueprint') {
+    errors.push({ file: 'appmap.yaml', error: 'the decisions of this repo live on the blueprint branch, and this copy of the repo does not have it. Run `git fetch origin blueprint:refs/remotes/origin/blueprint`', fatal: true });
+  }
   // One source for decisions, never a mix: with a blueprint branch, files left in the map are reported and not read.
   if (blueprint) {
     const left = (await fs.readDir(at('decisions'))).filter(f => /\.ya?ml$/.test(f)).length;
@@ -95,6 +99,7 @@ export async function loadMap(fs: VirtualFS, basePath: string = '', blueprint?: 
     zones: zones.items,
     scenes,
     control: control.value,
+    ...(blueprint ? { blueprint: true } : {}),
     raw,
     errors
   };
