@@ -23,7 +23,11 @@ const message = (error: unknown) => (error instanceof Error ? error.message : St
 // JSON_SCHEMA keeps dates such as `2026-10-05` as strings instead of Date objects.
 const parse = (content: string) => yaml.load(content, { schema: yaml.JSON_SCHEMA });
 
-export async function loadMap(fs: VirtualFS, basePath: string = ''): Promise<AppMap> {
+/**
+ * Loads the map under `basePath`. Plans and decisions live apart from the code (D-78): with `blueprint`, the decisions
+ * come from the `decisions/` folder of that file system (the blueprint branch), and the map's own folder is not read.
+ */
+export async function loadMap(fs: VirtualFS, basePath: string = '', blueprint?: VirtualFS): Promise<AppMap> {
   const at = (p: string) => (basePath ? `${basePath}/${p}` : p);
   const errors: LoadError[] = [];
   const raw: LoadedFile<unknown>[] = [];
@@ -55,7 +59,7 @@ export async function loadMap(fs: VirtualFS, basePath: string = ''): Promise<App
     v4 ? loadYamlDir<Module>(fs, at('zones'), 'zones') : loadYamlDir<Module>(fs, at('modules'), 'modules'),
     loadYamlDir<Flow>(fs, at('flows'), 'flows'),
     // Decision files are named by uid, so a decision can be renumbered without renaming its file.
-    loadYamlDir<Decision>(fs, at('decisions'), 'decisions', 'uid'),
+    blueprint ? loadYamlDir<Decision>(blueprint, 'decisions', 'decisions', 'uid') : loadYamlDir<Decision>(fs, at('decisions'), 'decisions', 'uid'),
     // The app map. A v4 map has no nodes/ and no sources/, and its zones/ are modules.
     loadYamlDir<AppNode>(fs, at('nodes'), 'nodes'),
     loadYamlDir<Source>(fs, at('sources'), 'sources'),
@@ -71,6 +75,11 @@ export async function loadMap(fs: VirtualFS, basePath: string = ''): Promise<App
   }
   errors.push(...control.errors);
   if (control.file) raw.push(control.file);
+  // One source for decisions, never a mix: with a blueprint branch, files left in the map are reported and not read.
+  if (blueprint) {
+    const left = (await fs.readDir(at('decisions'))).filter(f => /\.ya?ml$/.test(f)).length;
+    if (left > 0) errors.push({ file: 'decisions', error: `the repo has a blueprint branch, so the ${left} ${left === 1 ? 'file' : 'files'} in the decisions folder of the map ${left === 1 ? 'is' : 'are'} not read. Move ${left === 1 ? 'it' : 'them'} to the blueprint branch`, fatal: false });
+  }
 
   if (v4) readV4(features.items, control.value, decisions.items);
 

@@ -12,6 +12,7 @@ import { extname, join, resolve, sep } from 'path';
 import { fileURLToPath, pathToFileURL } from 'url';
 import { buildGraph, controlFor, flowNodes, flowsOf, loadMap, type AppMap } from '@appmap/core';
 import { NodeFSAdapter } from './fs-adapter.js';
+import { blueprintFs } from './cli-adapter.js';
 
 // cli/dev: the map page, the scene page and the Next.js stand-ins. The bundle (cli/bin) and tsc's output (cli/dist)
 // both sit next to it.
@@ -132,7 +133,7 @@ export async function dev(appArg: string, port: number): Promise<void> {
   const cache = tools();
   const { createServer } = await import(pathToFileURL(join(cache, 'node_modules/vite/dist/node/index.js')).href);
   const { default: react } = await import(pathToFileURL(join(cache, 'node_modules/@vitejs/plugin-react/dist/index.js')).href);
-  const load = () => loadMap(new NodeFSAdapter(), mapDir);
+  const load = () => loadMap(new NodeFSAdapter(), mapDir, blueprintFs(app));
   // Tailwind and other PostCSS plugins look for sources from the folder they run in: the app's.
   process.chdir(app);
 

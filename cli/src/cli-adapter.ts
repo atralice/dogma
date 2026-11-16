@@ -17,6 +17,7 @@ import {
 } from '@appmap/core';
 import type { AppMap, CheckResult, ValidationResult } from '@appmap/core';
 import { NodeFSAdapter } from './fs-adapter.js';
+import { blueprintRev, GitDirFS } from './git-fs.js';
 import { branchUsage } from './usage.js';
 
 const NOT_FOUND = `.map/ directory not found (searched up from current directory). To start one, run \`${DEFAULT_CLI} init\``;
@@ -38,7 +39,14 @@ export interface Loaded {
 export async function load(cwd: string): Promise<Loaded> {
   const mapDir = findMapDir(cwd);
   if (!mapDir) throw new Error(NOT_FOUND);
-  return { map: await loadMap(new NodeFSAdapter(), mapDir), root: dirname(mapDir) };
+  const root = dirname(mapDir);
+  return { map: await loadMap(new NodeFSAdapter(), mapDir, blueprintFs(root)), root };
+}
+
+/** The decisions of the blueprint branch, when the repo has one. With no such branch, the map's own folder is read. */
+export function blueprintFs(root: string): GitDirFS | undefined {
+  const at = blueprintRev(root);
+  return at ? new GitDirFS(root, at.rev, 'decisions') : undefined;
 }
 
 const SKIP_DIRS = new Set(['.git', 'node_modules', 'dist', '.next', 'build', 'coverage']);
@@ -122,7 +130,7 @@ export async function hookDecision(input: HookInput): Promise<HookOutput | null>
   const root = dirname(mapDir);
   const rel = relative(root, file).split(sep).join('/');
   if (rel.startsWith('../')) return null;
-  const map = await loadMap(new NodeFSAdapter(), mapDir);
+  const map = await loadMap(new NodeFSAdapter(), mapDir, blueprintFs(root));
   // A map that fails to load or to check never blocks an edit: the hook allows it and warns (D-15).
   const warn = (warning: string): HookOutput => ({
     systemMessage: warning,
