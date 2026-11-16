@@ -1,4 +1,4 @@
-import type { VirtualFS } from '@appmap/core';
+import { loadMap, type AppMap, type VirtualFS } from '@appmap/core';
 import { github, json, repoPath } from './github';
 import { ttlCache } from './ttl-cache';
 
@@ -8,6 +8,8 @@ export interface GitHubFSOptions {
   /** A commit SHA, so every read comes from the same snapshot. */
   ref: string;
   token: string;
+  /** The one folder this FS reads. Default: `.map`. The blueprint branch has `decisions` at its top (D-78). */
+  root?: string;
 }
 
 // File contents by blob SHA. A blob SHA names one content forever, so a new commit fetches only the files it changed.
@@ -20,6 +22,17 @@ const DAY = 24 * 60 * 60 * 1000;
  * cached. A 404 reads as missing; anything else (401/403, rate limit, 5xx, network) throws, so auth or outage
  * problems aren't mistaken for an empty map.
  */
+/** The branch that holds the plans and the decisions of a repo (D-78). */
+export const BLUEPRINT = 'blueprint';
+
+/**
+ * The map of one commit. When the map says that its decisions live on the blueprint, they come from the head of
+ * that branch, whatever the commit of the map: the decisions are not a part of a code branch any more.
+ */
+export function loadRepoMap(options: GitHubFSOptions): Promise<AppMap> {
+  return loadMap(new GitHubFS(options), '.map', config => (config.decisions === 'blueprint' ? new GitHubFS({ ...options, ref: BLUEPRINT, root: 'decisions' }) : undefined));
+}
+
 export class GitHubFS implements VirtualFS {
   private index?: Promise<Map<string, string>>;
 
@@ -29,7 +42,7 @@ export class GitHubFS implements VirtualFS {
   private files(): Promise<Map<string, string>> {
     this.index ??= (async () => {
       const { owner, repo, ref, token } = this.options;
-      const root = '.map'; // the only folder this FS reads; paths outside it read as missing
+      const root = this.options.root ?? '.map'; // the only folder this FS reads; paths outside it read as missing
       const base = `${repoPath(owner, repo)}/git/trees`;
       const files = new Map<string, string>();
 
