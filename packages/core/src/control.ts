@@ -113,13 +113,29 @@ export const PROPOSAL_STEPS =
   'Do not add an answer: only the person who decides gives it. Then run `map validate`.';
 
 /**
+ * The same steps for a repo that keeps its plans and decisions on the blueprint (D-78). The proposal goes there, not
+ * in the code change. Only a proposal that is hard to reverse waits for its answer before the merge (D-79).
+ */
+export const BLUEPRINT_PROPOSAL_STEPS =
+  PROPOSAL_STEPS.replace('add .map/decisions/<uid>.yaml, where <uid> is a new UUID.', 'add decisions/<uid>.yaml in the blueprint folder, where <uid> is a new UUID. `map blueprint` prints the path of that folder.').replace(
+    'Then run `map validate`.',
+    'Then run `map validate`, and then `map blueprint save "<what you recorded>"`: it sends the proposal to the blueprint branch. ' +
+      'If the plan of this work is in the blueprint folder, add the id of the decision to it, under "Found during the build". ' +
+      'If an option of the proposal has reverse cost hard, do not merge the change until the person answers. Every other proposal does not wait.'
+  );
+
+/** How an agent records a proposal in this repo: on the blueprint when the repo has one. */
+export const proposalSteps = (blueprint = false) => (blueprint ? BLUEPRINT_PROPOSAL_STEPS : PROPOSAL_STEPS);
+
+/**
  * What an agent does on ASK (spec 5b). It does not stop: it makes its best call, continues, and records the call.
  * The person who decides answers each proposal before the merge. No ticket stops the agent (D-185-2).
  * It records product calls only (D-77).
  */
-export const ASK_STEPS =
-  `Do not stop. Make your best call, continue, and record each product call that you make in this area. ${PRODUCT_CALLS} ${PROPOSAL_STEPS} ` +
+export const askSteps = (blueprint = false) =>
+  `Do not stop. Make your best call, continue, and record each product call that you make in this area. ${PRODUCT_CALLS} ${proposalSteps(blueprint)} ` +
   'A call that an answered decision already makes needs no proposal.';
+export const ASK_STEPS = askSteps();
 
 export interface FileCheck {
   file: string;

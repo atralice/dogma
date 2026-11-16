@@ -71,6 +71,7 @@ export function validate(map: AppMap, options: ValidateOptions = {}): Validation
     err('appmap.yaml', 'schema_version', `expected ${SCHEMA_VERSION}, got ${config.schema_version ?? 'nothing'}`);
   }
   if (!isText(config.name)) err('appmap.yaml', 'name', 'missing required field');
+  if (config.decisions !== undefined && config.decisions !== 'blueprint') err('appmap.yaml', 'decisions', 'the only value is "blueprint": the decisions live on the blueprint branch');
   if (config.description !== undefined) {
     if (!isText(config.description)) err('appmap.yaml', 'description', 'must be a non-empty string');
     else if (config.description.length > 160) warn('appmap.yaml', 'description', 'longer than 160 characters (should be one sentence)');

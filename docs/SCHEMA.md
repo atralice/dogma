@@ -45,6 +45,7 @@ Every file under `surfaces/`, `features/`, `modules/`, `flows/`, `nodes/`, `sour
 | `apps` | no | `[{id, title}]`: the apps or clients the product has (web, admin, mobile, cli). Parts reference them in `appears_in`. |
 | `audiences` | no | `[{id, title}]`: the roles, the kinds of users of the product (gym member, coach, gym admin). Not the people who decide. Parts reference them in `audiences`. The web app shows them as roles. |
 | `start` | no | The node with a main door where the app map opens. Default: the first main door by title. |
+| `decisions` | no | `blueprint`: the decisions of this repo live on the `blueprint` branch, apart from the code (D-78). A copy of the repo with no such branch then fails to load, and does not read as a repo with no decisions. |
 | `people` | no | `[{id, name, role?, github?, agent?}]`. `github` is the person's GitHub login, so the web app can tell who is signed in. `agent: true` marks a coding agent: it can propose decisions, never make them. Owners and every `by`, `who`, `recorded_by` and `granted_by` field reference these ids. |
 
 Owners are people, not GitHub handles, and never come from CODEOWNERS.

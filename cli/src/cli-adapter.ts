@@ -13,11 +13,11 @@ import {
   DEFAULT_CLI,
   LOCAL_CLI,
   LOCAL_CLI_PATH,
-  ASK_STEPS
+  askSteps
 } from '@appmap/core';
 import type { AppMap, CheckResult, ValidationResult } from '@appmap/core';
 import { NodeFSAdapter } from './fs-adapter.js';
-import { blueprintRev, GitDirFS } from './git-fs.js';
+import { blueprintSource } from './blueprint.js';
 import { branchUsage } from './usage.js';
 
 const NOT_FOUND = `.map/ directory not found (searched up from current directory). To start one, run \`${DEFAULT_CLI} init\``;
@@ -43,11 +43,8 @@ export async function load(cwd: string): Promise<Loaded> {
   return { map: await loadMap(new NodeFSAdapter(), mapDir, blueprintFs(root)), root };
 }
 
-/** The decisions of the blueprint branch, when the repo has one. With no such branch, the map's own folder is read. */
-export function blueprintFs(root: string): GitDirFS | undefined {
-  const at = blueprintRev(root);
-  return at ? new GitDirFS(root, at.rev, 'decisions') : undefined;
-}
+/** The decisions of the blueprint, when the repo has one. With no blueprint, the map's own folder is read. */
+export const blueprintFs = (root: string) => blueprintSource(root)?.fs;
 
 const SKIP_DIRS = new Set(['.git', 'node_modules', 'dist', '.next', 'build', 'coverage']);
 
@@ -158,7 +155,7 @@ export async function hookDecision(input: HookInput): Promise<HookOutput | null>
   const area = `${rel} is in a critical area (${areas}). ${deciderLabel(map, 'stakeholder')} decides it.`;
   return {
     systemMessage: `AppMap: ${area} The agent continues and records its product calls there as proposals.`,
-    hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: `AppMap ASK: ${area} ${ASK_STEPS}` },
+    hookSpecificOutput: { hookEventName: 'PreToolUse', additionalContext: `AppMap ASK: ${area} ${askSteps(map.blueprint)}` },
   };
 }
 
@@ -209,10 +206,10 @@ export function defaultCli(cwd: string): string {
  * the repo has no CLAUDE.md, it also writes a CLAUDE.md that imports AGENTS.md, so Claude Code reads the block too.
  */
 export async function writeAgentsBlock(cwd: string, file?: string, cli: string = defaultCli(cwd)): Promise<string[]> {
-  const { root } = await load(cwd);
+  const { map, root } = await load(cwd);
   const path = agentsFile(root, file);
   const content = existsSync(path) ? readFileSync(path, 'utf-8') : '';
-  writeFileSync(path, upsertAgentsBlock(content, agentsBlock(cli)));
+  writeFileSync(path, upsertAgentsBlock(content, agentsBlock(cli, map.blueprint)));
   const claude = join(root, 'CLAUDE.md');
   if (!file && basename(path) === 'AGENTS.md' && !existsSync(claude)) {
     writeFileSync(claude, '@AGENTS.md\n');

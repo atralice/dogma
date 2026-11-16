@@ -1,5 +1,5 @@
 import type { AlwaysAskItem, AppMap, Decision } from './types.js';
-import { ASK_STEPS, attribution, deciderLabel, personName, type CheckResult, type EffectiveControl } from './control.js';
+import { askSteps, attribution, deciderLabel, personName, type CheckResult, type EffectiveControl } from './control.js';
 import { answerLabel, assigneeFor } from './decisions.js';
 
 // Compact text for agents and people. It reads as plain text in a terminal and as Markdown in the web app.
@@ -42,12 +42,12 @@ export function decisionLine(map: AppMap, d: Decision): string {
 
 const VERDICT_TEXT = {
   refuse: 'REFUSE. At least one file is in an off-limits area. Do not change it.',
-  ask: `ASK. The stakeholder decides at least one of these areas. ${ASK_STEPS}`,
+  ask: 'ASK. The stakeholder decides at least one of these areas.',
   go: 'GO. The developer decides these areas and approves from the proof.',
 } as const;
 
 export function formatCheck(map: AppMap, result: CheckResult): string {
-  const lines = [VERDICT_TEXT[result.verdict], ''];
+  const lines = [result.verdict === 'ask' ? `${VERDICT_TEXT.ask} ${askSteps(map.blueprint)}` : VERDICT_TEXT[result.verdict], ''];
   for (const c of result.files) {
     const where = [
       ...c.modules.map(z => `module ${z.id}`),

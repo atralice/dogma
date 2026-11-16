@@ -4967,6 +4967,9 @@ async function loadMap(fs, basePath = "", blueprint) {
   errors.push(...control.errors);
   if (control.file)
     raw.push(control.file);
+  if (!blueprint && config.decisions === "blueprint") {
+    errors.push({ file: "appmap.yaml", error: "the decisions of this repo live on the blueprint branch, and this copy of the repo does not have it. Run `git fetch origin blueprint:refs/remotes/origin/blueprint`", fatal: true });
+  }
   if (blueprint) {
     const left = (await fs.readDir(at("decisions"))).filter((f) => /\.ya?ml$/.test(f)).length;
     if (left > 0)
@@ -4986,6 +4989,7 @@ async function loadMap(fs, basePath = "", blueprint) {
     zones: zones.items,
     scenes,
     control: control.value,
+    ...blueprint ? { blueprint: true } : {},
     raw,
     errors
   };
@@ -5325,7 +5329,10 @@ function controlFor(map2, subject) {
   return strictest(marksFor(map2, subjects));
 }
 var PROPOSAL_STEPS = "Record the call as a proposal: add .map/decisions/<uid>.yaml, where <uid> is a new UUID. Give it uid, id (on a ticket: D-<ticket>-<n>, for example D-43-1 for issue 43, with raised_in: <ticket URL>; with no ticket: the next free D-number), title, question (type, instructions, and criteria with every option, also the ones that you did not choose), and scope (the part or module). Add proposed: { value, by: <your agent id from people>, at: <YYYY-MM-DD>, why }: your recommendation and its reason. Add a decision card in options: for each option, <option>: { gain, risk (what can go wrong), example (in this app, in plain words), reverse: { cost: easy | some-work | hard, why } }. Add verify: one line that says how we will know that the answer worked. The card explains the options; it is never the reason for a behavior. Do not propose an option that is in refused. Do not add an answer: only the person who decides gives it. Then run `map validate`.";
-var ASK_STEPS = `Do not stop. Make your best call, continue, and record each product call that you make in this area. ${PRODUCT_CALLS} ${PROPOSAL_STEPS} A call that an answered decision already makes needs no proposal.`;
+var BLUEPRINT_PROPOSAL_STEPS = PROPOSAL_STEPS.replace("add .map/decisions/<uid>.yaml, where <uid> is a new UUID.", "add decisions/<uid>.yaml in the blueprint folder, where <uid> is a new UUID. `map blueprint` prints the path of that folder.").replace("Then run `map validate`.", 'Then run `map validate`, and then `map blueprint save "<what you recorded>"`: it sends the proposal to the blueprint branch. If the plan of this work is in the blueprint folder, add the id of the decision to it, under "Found during the build". If an option of the proposal has reverse cost hard, do not merge the change until the person answers. Every other proposal does not wait.');
+var proposalSteps = (blueprint = false) => blueprint ? BLUEPRINT_PROPOSAL_STEPS : PROPOSAL_STEPS;
+var askSteps = (blueprint = false) => `Do not stop. Make your best call, continue, and record each product call that you make in this area. ${PRODUCT_CALLS} ${proposalSteps(blueprint)} A call that an answered decision already makes needs no proposal.`;
+var ASK_STEPS = askSteps();
 function checkFiles(map2, files) {
   const modules = map2.modules.map((z) => z.data);
   const features = map2.features.map((f) => f.data);
@@ -5605,6 +5612,8 @@ function validate(map2, options = {}) {
   }
   if (!isText(config.name))
     err("appmap.yaml", "name", "missing required field");
+  if (config.decisions !== void 0 && config.decisions !== "blueprint")
+    err("appmap.yaml", "decisions", 'the only value is "blueprint": the decisions live on the blueprint branch');
   if (config.description !== void 0) {
     if (!isText(config.description))
       err("appmap.yaml", "description", "must be a non-empty string");
@@ -6356,11 +6365,11 @@ function alwaysAskSection(map2, items) {
 }
 var VERDICT_TEXT = {
   refuse: "REFUSE. At least one file is in an off-limits area. Do not change it.",
-  ask: `ASK. The stakeholder decides at least one of these areas. ${ASK_STEPS}`,
+  ask: "ASK. The stakeholder decides at least one of these areas.",
   go: "GO. The developer decides these areas and approves from the proof."
 };
 function formatCheck(map2, result) {
-  const lines = [VERDICT_TEXT[result.verdict], ""];
+  const lines = [result.verdict === "ask" ? `${VERDICT_TEXT.ask} ${askSteps(map2.blueprint)}` : VERDICT_TEXT[result.verdict], ""];
   for (const c of result.files) {
     const where = [
       ...c.modules.map((z) => `module ${z.id}`),
@@ -6383,7 +6392,9 @@ var LOCAL_CLI_PATH = ".map/bin/map.mjs";
 var LOCAL_CLI = `node ${LOCAL_CLI_PATH}`;
 var AGENTS_START = "<!-- appmap:start -->";
 var AGENTS_END = "<!-- appmap:end -->";
-function agentsBlock(cli = DEFAULT_CLI) {
+function agentsBlock(cli = DEFAULT_CLI, blueprint = false) {
+  const answers = blueprint ? "The stakeholder answers on the blueprint. Only a proposal that is hard to reverse waits for the answer before the merge." : "The stakeholder answers each proposal before the merge.";
+  const log = blueprint ? "the `decisions/` folder of the blueprint is a log of questions and answers (ids like D-12), and its `plans/` folder holds the plans. The blueprint is a branch of its own, apart from the code: `map blueprint` makes a folder for it and prints the path." : "`.map/decisions/` is a log of questions and answers (ids like D-12).";
   return `${AGENTS_START}
 ## AppMap
 
@@ -6393,13 +6404,13 @@ Run map commands with \`${cli} <command>\`. If you cannot run them, read the YAM
 Find the code as you always do: search it and read it. Then:
 1. Before you change files, run \`map check <file>...\`. It shows who decides the files.
    - REFUSE: do not change the files. Tell the developer.
-   - ASK: do not stop. The stakeholder decides this area. Make your best call, continue, and record each product call that you make there as a proposal (see Decisions). The stakeholder answers each proposal before the merge.
+   - ASK: do not stop. The stakeholder decides this area. Make your best call, continue, and record each product call that you make there as a proposal (see Decisions). ${answers}
    - GO: continue.
 2. Read the always-ask list in the check. A change that does one of those things is a critical call: record it as a proposal, as for ASK.
 
 Never print, copy or write secret values. Refer to environment variables by name only.
 
-Decisions: \`.map/decisions/\` is a log of questions and answers (ids like D-12). A one-line comment in the code names the decision that the code follows, for example \`// A step names a node (D-42)\`. An answered decision is a rule; an open question is not. Do not change the behavior that an answered decision sets without saying so: record a new decision with \`supersedes: <old uid>\`. When one change ends several decisions, for example when it removes a feature, record one decision with \`supersedes: [<uid>, <uid>]\`. When your code follows a decision, add such a comment there. Never edit the answer in a decision file. Never write a reason that a person did not give. Do not record a proposal for a change that does not change behavior and is easy to reverse, for example when you remove code that nothing uses. Write it in the proof. Name a decision to a person with its id, title and answer in one line, never with a bare id. When you ask a person to answer a proposal, the person must be able to answer from your message alone: give the question in plain words, each option with what it changes in this app, and your recommendation with its reason. ${PRODUCT_CALLS} When you make a product call that a person owns, or when the code cannot answer a product question, do this. ${PROPOSAL_STEPS} The proposal goes to the person who decides that area. Only a person (or Jev) gives an \`answer\`. An answer with \`follow_up\` links the ticket for its code change: while that ticket is open, the code may not follow the answer yet.
+Decisions: ${log} A one-line comment in the code names the decision that the code follows, for example \`// A step names a node (D-42)\`. An answered decision is a rule; an open question is not. Do not change the behavior that an answered decision sets without saying so: record a new decision with \`supersedes: <old uid>\`. When one change ends several decisions, for example when it removes a feature, record one decision with \`supersedes: [<uid>, <uid>]\`. When your code follows a decision, add such a comment there. Never edit the answer in a decision file. Never write a reason that a person did not give. Do not record a proposal for a change that does not change behavior and is easy to reverse, for example when you remove code that nothing uses. Write it in the proof. Name a decision to a person with its id, title and answer in one line, never with a bare id. When you ask a person to answer a proposal, the person must be able to answer from your message alone: give the question in plain words, each option with what it changes in this app, and your recommendation with its reason. ${PRODUCT_CALLS} When you make a product call that a person owns, or when the code cannot answer a product question, do this. ${proposalSteps(blueprint)} The proposal goes to the person who decides that area. Only a person (or Jev) gives an \`answer\`. An answer with \`follow_up\` links the ticket for its code change: while that ticket is open, the code may not follow the answer yet.
 
 Proof: every change that you finish must have a proof bundle. Run \`map proof <part>...\` to get the template. Put it in the pull request description, not in the repo. It has three parts: a plain summary for a person who does not read code (in English), the proof bundle, and a usage summary (each agent session with start and end times, tokens, agent time and step-ins). \`map proof\` fills in the usage table from the session transcripts. Paste that table as it is: never retype it, and never write unknown over a number. Only when it has no rows (a tool without transcripts), fill in the row and write unknown for what your tool does not give. Attach screenshots with \`gh pr create --attach\` or \`gh pr comment --attach\`. When proof is missing, say so and say why.
 
@@ -6583,9 +6594,9 @@ function approvalLines(base, head, files) {
 }
 
 // src/cli-adapter.ts
-import { execFileSync as execFileSync3 } from "child_process";
-import { chmodSync, copyFileSync, cpSync, existsSync as existsSync3, mkdirSync, readdirSync as readdirSync3, readFileSync as readFileSync3, writeFileSync } from "fs";
-import { basename, dirname as dirname2, join as join2, relative, resolve, sep } from "path";
+import { execFileSync as execFileSync4 } from "child_process";
+import { chmodSync, copyFileSync, cpSync, existsSync as existsSync4, mkdirSync as mkdirSync2, readdirSync as readdirSync4, readFileSync as readFileSync4, writeFileSync as writeFileSync2 } from "fs";
+import { basename, dirname as dirname3, join as join3, relative, resolve as resolve2, sep } from "path";
 import { fileURLToPath } from "url";
 
 // src/fs-adapter.ts
@@ -6609,6 +6620,11 @@ var NodeFSAdapter = class {
     }
   }
 };
+
+// src/blueprint.ts
+import { execFileSync as execFileSync2 } from "child_process";
+import { appendFileSync, existsSync as existsSync2, mkdirSync, readFileSync as readFileSync2, readdirSync as readdirSync2, writeFileSync } from "fs";
+import { dirname, join, resolve } from "path";
 
 // src/git-fs.ts
 import { execFileSync } from "child_process";
@@ -6669,11 +6685,11 @@ var GitDirFS = class {
   load() {
     if (this.files) return this.files;
     const files = /* @__PURE__ */ new Map();
-    const git = (args, input) => execFileSync("git", ["-C", this.root, ...args], { input, stdio: ["pipe", "pipe", "ignore"], maxBuffer: 256 * 1024 * 1024 });
+    const git2 = (args, input) => execFileSync("git", ["-C", this.root, ...args], { input, stdio: ["pipe", "pipe", "ignore"], maxBuffer: 256 * 1024 * 1024 });
     try {
-      const names = git(["ls-tree", "-z", "--name-only", this.rev, `${this.dir}/`]).toString("utf8").split("\0").filter(Boolean);
+      const names = git2(["ls-tree", "-z", "--name-only", this.rev, `${this.dir}/`]).toString("utf8").split("\0").filter(Boolean);
       if (names.length > 0) {
-        const out = git(["cat-file", "--batch"], names.map((n) => `${this.rev}:${n}`).join("\n") + "\n");
+        const out = git2(["cat-file", "--batch"], names.map((n) => `${this.rev}:${n}`).join("\n") + "\n");
         let at = 0;
         for (const name of names) {
           const eol = out.indexOf(10, at);
@@ -6704,11 +6720,121 @@ function changedFiles(root, rev) {
   return out.split("\n").filter(Boolean);
 }
 
+// src/blueprint.ts
+var FOLDER = ".blueprint";
+var git = (cwd, ...args) => execFileSync2("git", ["-C", cwd, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
+var tryGit = (cwd, ...args) => {
+  try {
+    return git(cwd, ...args);
+  } catch {
+    return null;
+  }
+};
+function blueprintFolder(root) {
+  const common2 = tryGit(root, "rev-parse", "--path-format=absolute", "--git-common-dir");
+  return common2 ? join(dirname(common2), FOLDER) : null;
+}
+function isCheckout(folder) {
+  return existsSync2(join(folder, ".git")) && tryGit(folder, "symbolic-ref", "--short", "HEAD") === BLUEPRINT;
+}
+var FolderFS = class {
+  constructor(base) {
+    this.base = base;
+  }
+  base;
+  fs = new NodeFSAdapter();
+  readFile = (path) => this.fs.readFile(join(this.base, path));
+  exists = (path) => this.fs.exists(join(this.base, path));
+  readDir = (path) => this.fs.readDir(join(this.base, path));
+};
+function blueprintSource(root) {
+  const folder = blueprintFolder(root);
+  if (folder && isCheckout(folder)) return { fs: new FolderFS(folder), label: `the blueprint folder (${folder})` };
+  const at = blueprintRev(root);
+  if (!at) return void 0;
+  return { fs: new GitDirFS(root, at.rev, "decisions"), label: `the blueprint branch (${at.rev.replace(/^refs\/(heads|remotes)\//, "")} at ${at.sha.slice(0, 7)})` };
+}
+var README = `# Blueprint
+
+The plans and the decisions of this app. This branch has no code.
+
+- \`plans/\`: one file for each plan.
+- \`decisions/\`: one file for each decision, named by its uid.
+
+AppMap reads this branch. Run \`map blueprint\` in the repo to get a folder with these files.
+`;
+function ensureBlueprint(root) {
+  const folder = blueprintFolder(root);
+  if (!folder) throw new Error("map blueprint needs a git repo.");
+  const main2 = dirname(folder);
+  tryGit(main2, "fetch", "--quiet", "origin", `${BLUEPRINT}:refs/remotes/origin/${BLUEPRINT}`);
+  const remote = tryGit(main2, "rev-parse", "--verify", "--quiet", `refs/remotes/origin/${BLUEPRINT}^{commit}`);
+  if (isCheckout(folder)) {
+    if (remote) tryGit(folder, "merge", "--quiet", "--ff-only", `refs/remotes/origin/${BLUEPRINT}`);
+    return { folder, started: false };
+  }
+  if (existsSync2(folder) && readdirSync2(folder).length > 0) throw new Error(`${folder} exists and is not a checkout of the ${BLUEPRINT} branch. Move it away, then run map blueprint again.`);
+  const exclude = join(git(main2, "rev-parse", "--path-format=absolute", "--git-common-dir"), "info", "exclude");
+  if (!existsSync2(exclude) || !readFileSync2(exclude, "utf8").split("\n").includes(`/${FOLDER}/`)) {
+    mkdirSync(dirname(exclude), { recursive: true });
+    appendFileSync(exclude, `/${FOLDER}/
+`);
+  }
+  tryGit(main2, "worktree", "prune");
+  const local = tryGit(main2, "rev-parse", "--verify", "--quiet", `refs/heads/${BLUEPRINT}^{commit}`);
+  if (local) git(main2, "worktree", "add", "--quiet", folder, BLUEPRINT);
+  else if (remote) git(main2, "worktree", "add", "--quiet", "-b", BLUEPRINT, folder, `refs/remotes/origin/${BLUEPRINT}`);
+  else {
+    git(main2, "worktree", "add", "--quiet", "--orphan", "-b", BLUEPRINT, folder);
+    mkdirSync(join(folder, "plans"), { recursive: true });
+    mkdirSync(join(folder, "decisions"), { recursive: true });
+    writeFileSync(join(folder, "README.md"), README);
+    writeFileSync(join(folder, "plans", ".gitkeep"), "");
+    writeFileSync(join(folder, "decisions", ".gitkeep"), "");
+    git(folder, "add", "-A");
+    git(folder, "commit", "--quiet", "-m", "Start the blueprint");
+    return { folder, started: true };
+  }
+  return { folder, started: false };
+}
+async function duplicateIds(root, folder) {
+  const mapDir = join(root, ".map");
+  const map2 = await loadMap(new NodeFSAdapter(), mapDir, new FolderFS(folder));
+  const seen = /* @__PURE__ */ new Map();
+  for (const d of map2.decisions) if (d.data.id) seen.set(d.data.id, (seen.get(d.data.id) ?? 0) + 1);
+  return [...seen].filter(([, n]) => n > 1).map(([id]) => id);
+}
+async function saveBlueprint(root, message2) {
+  const folder = blueprintFolder(root);
+  if (!folder || !isCheckout(folder)) throw new Error("No blueprint folder here. Run map blueprint first.");
+  if (!message2.trim()) throw new Error('map blueprint save needs a message: map blueprint save "<what you recorded>"');
+  git(folder, "add", "-A");
+  const staged = tryGit(folder, "diff", "--cached", "--quiet") === null;
+  if (staged) git(folder, "commit", "--quiet", "-m", message2);
+  const hasRemote = tryGit(folder, "remote", "get-url", "origin") !== null;
+  if (!hasRemote) return staged ? 'Saved in the blueprint folder. This repo has no remote "origin", so nothing was pushed.' : "Nothing to save.";
+  tryGit(folder, "fetch", "--quiet", "origin", `${BLUEPRINT}:refs/remotes/origin/${BLUEPRINT}`);
+  const remote = tryGit(folder, "rev-parse", "--verify", "--quiet", `refs/remotes/origin/${BLUEPRINT}^{commit}`);
+  if (remote) {
+    try {
+      git(folder, "rebase", "--quiet", `refs/remotes/origin/${BLUEPRINT}`);
+    } catch {
+      tryGit(folder, "rebase", "--abort");
+      throw new Error(`The blueprint changed on the remote, and your change touches the same file. Open ${folder}, run \`git pull --rebase origin ${BLUEPRINT}\`, fix the file, then run map blueprint save again.`);
+    }
+    if (tryGit(folder, "rev-parse", "HEAD") === remote) return "Nothing to save.";
+  }
+  const clash = await duplicateIds(resolve(root), folder);
+  if (clash.length > 0) throw new Error(`Two decisions have the same id: ${clash.join(", ")}. Another change took the id first. Give your decision the next free id in ${join(folder, "decisions")}, change the code comments that name it, then run map blueprint save again. Nothing was pushed.`);
+  git(folder, "push", "--quiet", "-u", "origin", BLUEPRINT);
+  return `Saved to the ${BLUEPRINT} branch (${git(folder, "rev-parse", "--short", "HEAD")}).`;
+}
+
 // src/usage.ts
-import { execFileSync as execFileSync2 } from "child_process";
-import { existsSync as existsSync2, readdirSync as readdirSync2, readFileSync as readFileSync2 } from "fs";
+import { execFileSync as execFileSync3 } from "child_process";
+import { existsSync as existsSync3, readdirSync as readdirSync3, readFileSync as readFileSync3 } from "fs";
 import { homedir } from "os";
-import { dirname, join } from "path";
+import { dirname as dirname2, join as join2 } from "path";
 var parse2 = (jsonl) => jsonl.split("\n").flatMap((line) => {
   try {
     return line.trim() ? [JSON.parse(line)] : [];
@@ -6773,29 +6899,29 @@ function sessionUsage(jsonl, branch, subagents = [], seen = /* @__PURE__ */ new 
 var slug = (path) => path.replace(/[^a-zA-Z0-9]/g, "-");
 function branchUsage(root) {
   try {
-    const git = (...args) => execFileSync2("git", ["-C", root, ...args], { encoding: "utf-8", stdio: ["ignore", "pipe", "ignore"] }).trim();
-    const branch = git("rev-parse", "--abbrev-ref", "HEAD");
+    const git2 = (...args) => execFileSync3("git", ["-C", root, ...args], { encoding: "utf-8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+    const branch = git2("rev-parse", "--abbrev-ref", "HEAD");
     const base = (() => {
       try {
-        return git("symbolic-ref", "--short", "refs/remotes/origin/HEAD").replace(/^origin\//, "");
+        return git2("symbolic-ref", "--short", "refs/remotes/origin/HEAD").replace(/^origin\//, "");
       } catch {
         return null;
       }
     })();
     if (branch === "HEAD" || branch === base) return [];
-    const projects = join(process.env.CLAUDE_CONFIG_DIR ?? join(homedir(), ".claude"), "projects");
-    if (!existsSync2(projects)) return [];
-    const main2 = slug(dirname(git("rev-parse", "--path-format=absolute", "--git-common-dir")));
-    const worktrees = new Set(git("worktree", "list", "--porcelain").split("\n").flatMap((l) => l.startsWith("worktree ") ? [slug(l.slice(9))] : []));
-    const dirs = readdirSync2(projects).filter((d) => d === main2 || d.startsWith(`${main2}-`) || worktrees.has(d));
+    const projects = join2(process.env.CLAUDE_CONFIG_DIR ?? join2(homedir(), ".claude"), "projects");
+    if (!existsSync3(projects)) return [];
+    const main2 = slug(dirname2(git2("rev-parse", "--path-format=absolute", "--git-common-dir")));
+    const worktrees = new Set(git2("worktree", "list", "--porcelain").split("\n").flatMap((l) => l.startsWith("worktree ") ? [slug(l.slice(9))] : []));
+    const dirs = readdirSync3(projects).filter((d) => d === main2 || d.startsWith(`${main2}-`) || worktrees.has(d));
     const needle = `"gitBranch":"${branch}"`;
     const sessions = [];
-    for (const dir of dirs.map((d) => join(projects, d))) {
-      for (const file of readdirSync2(dir).filter((f) => f.endsWith(".jsonl"))) {
-        const text = readFileSync2(join(dir, file), "utf-8");
+    for (const dir of dirs.map((d) => join2(projects, d))) {
+      for (const file of readdirSync3(dir).filter((f) => f.endsWith(".jsonl"))) {
+        const text = readFileSync3(join2(dir, file), "utf-8");
         if (!text.includes(needle)) continue;
-        const subDir = join(dir, file.slice(0, -".jsonl".length), "subagents");
-        const subagents = existsSync2(subDir) ? readdirSync2(subDir).filter((f) => f.endsWith(".jsonl")).map((f) => readFileSync2(join(subDir, f), "utf-8")) : [];
+        const subDir = join2(dir, file.slice(0, -".jsonl".length), "subagents");
+        const subagents = existsSync3(subDir) ? readdirSync3(subDir).filter((f) => f.endsWith(".jsonl")).map((f) => readFileSync3(join2(subDir, f), "utf-8")) : [];
         const at = sessionUsage(text, branch, [], /* @__PURE__ */ new Set(), base ?? void 0)?.at;
         if (at !== void 0) sessions.push({ text, subagents, at });
       }
@@ -6813,38 +6939,35 @@ function branchUsage(root) {
 // src/cli-adapter.ts
 var NOT_FOUND = `.map/ directory not found (searched up from current directory). To start one, run \`${DEFAULT_CLI} init\``;
 function findMapDir(start) {
-  for (let dir = start; ; dir = dirname2(dir)) {
-    if (existsSync3(join2(dir, ".map"))) return join2(dir, ".map");
-    if (dirname2(dir) === dir) return null;
+  for (let dir = start; ; dir = dirname3(dir)) {
+    if (existsSync4(join3(dir, ".map"))) return join3(dir, ".map");
+    if (dirname3(dir) === dir) return null;
   }
 }
 async function load2(cwd) {
   const mapDir = findMapDir(cwd);
   if (!mapDir) throw new Error(NOT_FOUND);
-  const root = dirname2(mapDir);
+  const root = dirname3(mapDir);
   return { map: await loadMap(new NodeFSAdapter(), mapDir, blueprintFs(root)), root };
 }
-function blueprintFs(root) {
-  const at = blueprintRev(root);
-  return at ? new GitDirFS(root, at.rev, "decisions") : void 0;
-}
+var blueprintFs = (root) => blueprintSource(root)?.fs;
 var SKIP_DIRS = /* @__PURE__ */ new Set([".git", "node_modules", "dist", ".next", "build", "coverage"]);
 function listFiles(root) {
   try {
-    const git = (...args) => execFileSync3("git", ["-C", root, "ls-files", ...args, "-z"], {
+    const git2 = (...args) => execFileSync4("git", ["-C", root, "ls-files", ...args, "-z"], {
       encoding: "utf-8",
       stdio: ["ignore", "pipe", "ignore"],
       maxBuffer: 64 * 1024 * 1024
     }).split("\0").filter(Boolean);
-    const deleted = new Set(git("-d"));
-    return git("-co", "--exclude-standard").filter((f) => !deleted.has(f));
+    const deleted = new Set(git2("-d"));
+    return git2("-co", "--exclude-standard").filter((f) => !deleted.has(f));
   } catch {
     const files = [];
     const walk = (dir) => {
-      for (const entry of readdirSync3(dir, { withFileTypes: true })) {
+      for (const entry of readdirSync4(dir, { withFileTypes: true })) {
         if (entry.isDirectory()) {
-          if (!SKIP_DIRS.has(entry.name)) walk(join2(dir, entry.name));
-        } else files.push(relative(root, join2(dir, entry.name)).split(sep).join("/"));
+          if (!SKIP_DIRS.has(entry.name)) walk(join3(dir, entry.name));
+        } else files.push(relative(root, join3(dir, entry.name)).split(sep).join("/"));
       }
     };
     walk(root);
@@ -6858,7 +6981,7 @@ async function validate2(cwd) {
 }
 async function check(cwd, files) {
   const { map: map2, root } = await load2(cwd);
-  const rel = files.map((f) => relative(root, resolve(cwd, f)).split(sep).join("/"));
+  const rel = files.map((f) => relative(root, resolve2(cwd, f)).split(sep).join("/"));
   return { map: map2, result: checkFiles(map2, rel) };
 }
 function brokenMapWarning(map2) {
@@ -6870,10 +6993,10 @@ function brokenMapWarning(map2) {
 async function hookDecision(input) {
   const target = input.tool_input?.file_path ?? input.tool_input?.notebook_path;
   if (!target) return null;
-  const file = resolve(input.cwd ?? process.cwd(), target);
-  const mapDir = findMapDir(dirname2(file));
+  const file = resolve2(input.cwd ?? process.cwd(), target);
+  const mapDir = findMapDir(dirname3(file));
   if (!mapDir) return null;
-  const root = dirname2(mapDir);
+  const root = dirname3(mapDir);
   const rel = relative(root, file).split(sep).join("/");
   if (rel.startsWith("../")) return null;
   const map2 = await loadMap(new NodeFSAdapter(), mapDir, blueprintFs(root));
@@ -6900,22 +7023,22 @@ async function hookDecision(input) {
   const area = `${rel} is in a critical area (${areas}). ${deciderLabel(map2, "stakeholder")} decides it.`;
   return {
     systemMessage: `AppMap: ${area} The agent continues and records its product calls there as proposals.`,
-    hookSpecificOutput: { hookEventName: "PreToolUse", additionalContext: `AppMap ASK: ${area} ${ASK_STEPS}` }
+    hookSpecificOutput: { hookEventName: "PreToolUse", additionalContext: `AppMap ASK: ${area} ${askSteps(map2.blueprint)}` }
   };
 }
 function headCommit(root) {
   try {
-    return execFileSync3("git", ["-C", root, "rev-parse", "--short", "HEAD"], { encoding: "utf-8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+    return execFileSync4("git", ["-C", root, "rev-parse", "--short", "HEAD"], { encoding: "utf-8", stdio: ["ignore", "pipe", "ignore"] }).trim();
   } catch {
     return void 0;
   }
 }
 function controlChanged(root) {
-  const git = (...args) => execFileSync3("git", ["-C", root, ...args], { encoding: "utf-8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+  const git2 = (...args) => execFileSync4("git", ["-C", root, ...args], { encoding: "utf-8", stdio: ["ignore", "pipe", "ignore"] }).trim();
   try {
-    if (git("ls-files", "--others", "--exclude-standard", "--", ".map/control.yaml")) return true;
-    const base = git("merge-base", "HEAD", git("symbolic-ref", "--short", "refs/remotes/origin/HEAD"));
-    return git("diff", "--name-only", base, "--", ".map/control.yaml") !== "";
+    if (git2("ls-files", "--others", "--exclude-standard", "--", ".map/control.yaml")) return true;
+    const base = git2("merge-base", "HEAD", git2("symbolic-ref", "--short", "refs/remotes/origin/HEAD"));
+    return git2("diff", "--name-only", base, "--", ".map/control.yaml") !== "";
   } catch {
     return false;
   }
@@ -6925,57 +7048,57 @@ async function proof(cwd, targets, commit) {
   return proofTemplate(map2, targets, commit ?? headCommit(root), controlChanged(root), branchUsage(root));
 }
 function agentsFile(root, file) {
-  if (file) return resolve(root, file);
-  const found = ["AGENTS.md", "CLAUDE.md"].find((f) => existsSync3(join2(root, f)));
-  return join2(root, found ?? "AGENTS.md");
+  if (file) return resolve2(root, file);
+  const found = ["AGENTS.md", "CLAUDE.md"].find((f) => existsSync4(join3(root, f)));
+  return join3(root, found ?? "AGENTS.md");
 }
 function defaultCli(cwd) {
   const mapDir = findMapDir(cwd);
-  return mapDir && existsSync3(join2(dirname2(mapDir), LOCAL_CLI_PATH)) ? LOCAL_CLI : DEFAULT_CLI;
+  return mapDir && existsSync4(join3(dirname3(mapDir), LOCAL_CLI_PATH)) ? LOCAL_CLI : DEFAULT_CLI;
 }
 async function writeAgentsBlock(cwd, file, cli = defaultCli(cwd)) {
-  const { root } = await load2(cwd);
+  const { map: map2, root } = await load2(cwd);
   const path = agentsFile(root, file);
-  const content = existsSync3(path) ? readFileSync3(path, "utf-8") : "";
-  writeFileSync(path, upsertAgentsBlock(content, agentsBlock(cli)));
-  const claude = join2(root, "CLAUDE.md");
-  if (!file && basename(path) === "AGENTS.md" && !existsSync3(claude)) {
-    writeFileSync(claude, "@AGENTS.md\n");
+  const content = existsSync4(path) ? readFileSync4(path, "utf-8") : "";
+  writeFileSync2(path, upsertAgentsBlock(content, agentsBlock(cli, map2.blueprint)));
+  const claude = join3(root, "CLAUDE.md");
+  if (!file && basename(path) === "AGENTS.md" && !existsSync4(claude)) {
+    writeFileSync2(claude, "@AGENTS.md\n");
     return [path, claude];
   }
   return [path];
 }
 function bundlePath() {
   const self = fileURLToPath(import.meta.url);
-  return self.endsWith(".mjs") ? self : resolve(dirname2(self), "../bin/map.mjs");
+  return self.endsWith(".mjs") ? self : resolve2(dirname3(self), "../bin/map.mjs");
 }
 function gitRoot(cwd) {
   try {
-    return execFileSync3("git", ["-C", cwd, "rev-parse", "--show-toplevel"], { encoding: "utf-8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+    return execFileSync4("git", ["-C", cwd, "rev-parse", "--show-toplevel"], { encoding: "utf-8", stdio: ["ignore", "pipe", "ignore"] }).trim();
   } catch {
     return void 0;
   }
 }
 async function init(cwd) {
   const mapDir = findMapDir(cwd);
-  const root = mapDir ? dirname2(mapDir) : gitRoot(cwd) ?? cwd;
+  const root = mapDir ? dirname3(mapDir) : gitRoot(cwd) ?? cwd;
   const done = [];
-  const config = join2(root, ".map", "appmap.yaml");
-  if (!existsSync3(config)) {
-    mkdirSync(dirname2(config), { recursive: true });
-    writeFileSync(config, `schema_version: 5
+  const config = join3(root, ".map", "appmap.yaml");
+  if (!existsSync4(config)) {
+    mkdirSync2(dirname3(config), { recursive: true });
+    writeFileSync2(config, `schema_version: 5
 name: ${basename(root)}
 people: []
 `);
     done.push(`Started ${relative(root, config)}`);
   }
-  const local = join2(root, LOCAL_CLI_PATH);
-  if (resolve(bundlePath()) !== resolve(local)) {
-    mkdirSync(dirname2(local), { recursive: true });
+  const local = join3(root, LOCAL_CLI_PATH);
+  if (resolve2(bundlePath()) !== resolve2(local)) {
+    mkdirSync2(dirname3(local), { recursive: true });
     copyFileSync(bundlePath(), local);
     chmodSync(local, 493);
     done.push(`Copied the CLI to ${LOCAL_CLI_PATH}. Run map commands with \`${LOCAL_CLI} <command>\``);
-    cpSync(resolve(dirname2(bundlePath()), "../dev"), join2(dirname2(dirname2(local)), "dev"), { recursive: true });
+    cpSync(resolve2(dirname3(bundlePath()), "../dev"), join3(dirname3(dirname3(local)), "dev"), { recursive: true });
   }
   const [block, claude] = await writeAgentsBlock(root, void 0, LOCAL_CLI);
   done.push(`Wrote the AppMap block to ${relative(root, block)}`);
@@ -6985,21 +7108,21 @@ people: []
 
 // src/version.ts
 var VERSION = "0.2.0";
-var BUILD_ID = true ? "22c4d138" : "dev";
+var BUILD_ID = true ? "8bd9a047" : "dev";
 
 // src/update.ts
-import { execFileSync as execFileSync4, spawnSync } from "child_process";
-import { readFileSync as readFileSync4, rmSync, writeFileSync as writeFileSync2 } from "fs";
+import { execFileSync as execFileSync5, spawnSync } from "child_process";
+import { readFileSync as readFileSync5, rmSync, writeFileSync as writeFileSync3 } from "fs";
 import { tmpdir } from "os";
-import { dirname as dirname3, join as join3, resolve as resolve2 } from "path";
+import { dirname as dirname4, join as join4, resolve as resolve3 } from "path";
 var NPX = ["npx", "-y", "--prefer-online", PACKAGE_SPEC];
 var DAY = 24 * 3600 * 1e3;
-var CACHE = join3(tmpdir(), "appmap-latest-build.json");
+var CACHE = join4(tmpdir(), "appmap-latest-build.json");
 var parseBuild = (out) => out.match(/\(build ([0-9a-f]{8})\)/)?.[1] ?? null;
-var askLatest = () => parseBuild(execFileSync4(NPX[0], [...NPX.slice(1), "--version"], { encoding: "utf-8", timeout: 1e4, stdio: ["ignore", "pipe", "ignore"] }));
+var askLatest = () => parseBuild(execFileSync5(NPX[0], [...NPX.slice(1), "--version"], { encoding: "utf-8", timeout: 1e4, stdio: ["ignore", "pipe", "ignore"] }));
 function latestBuild(cache = CACHE, ask = askLatest) {
   try {
-    const saved = JSON.parse(readFileSync4(cache, "utf-8"));
+    const saved = JSON.parse(readFileSync5(cache, "utf-8"));
     if (Date.now() - saved.at < DAY) return saved.build;
   } catch {
   }
@@ -7009,14 +7132,14 @@ function latestBuild(cache = CACHE, ask = askLatest) {
   } catch {
   }
   try {
-    writeFileSync2(cache, JSON.stringify({ at: Date.now(), build }));
+    writeFileSync3(cache, JSON.stringify({ at: Date.now(), build }));
   } catch {
   }
   return build;
 }
 function staleCliWarning(cwd) {
   const mapDir = findMapDir(cwd);
-  if (!mapDir || process.env.CI || resolve2(bundlePath()) !== resolve2(join3(dirname3(mapDir), LOCAL_CLI_PATH))) return null;
+  if (!mapDir || process.env.CI || resolve3(bundlePath()) !== resolve3(join4(dirname4(mapDir), LOCAL_CLI_PATH))) return null;
   const latest = latestBuild();
   return !latest || latest === BUILD_ID ? null : `This repo's AppMap CLI (build ${BUILD_ID}) differs from the latest on main (build ${latest}). If yours is the older one, run \`${LOCAL_CLI} update\`, then commit ${LOCAL_CLI_PATH} and the AppMap block.`;
 }
@@ -7029,10 +7152,10 @@ function update(cwd) {
 }
 
 // src/dev.ts
-import { execFileSync as execFileSync5 } from "child_process";
-import { createReadStream, existsSync as existsSync4, mkdirSync as mkdirSync2, readFileSync as readFileSync5, writeFileSync as writeFileSync3 } from "fs";
+import { execFileSync as execFileSync6 } from "child_process";
+import { createReadStream, existsSync as existsSync5, mkdirSync as mkdirSync3, readFileSync as readFileSync6, writeFileSync as writeFileSync4 } from "fs";
 import { homedir as homedir2 } from "os";
-import { extname, join as join4, resolve as resolve3, sep as sep2 } from "path";
+import { extname, join as join5, resolve as resolve4, sep as sep2 } from "path";
 import { fileURLToPath as fileURLToPath2, pathToFileURL } from "url";
 var here = fileURLToPath2(new URL("../dev/", import.meta.url));
 var TOOLS = {
@@ -7042,24 +7165,24 @@ var TOOLS = {
   "@testing-library/user-event": "14.6.1"
 };
 function tools() {
-  const dir = join4(process.env.XDG_CACHE_HOME ?? join4(homedir2(), ".cache"), "appmap", "dev");
+  const dir = join5(process.env.XDG_CACHE_HOME ?? join5(homedir2(), ".cache"), "appmap", "dev");
   const pkg = JSON.stringify({ private: true, dependencies: TOOLS }, null, 2);
-  if (existsSync4(join4(dir, "node_modules", ".package-lock.json")) && readFileSync5(join4(dir, "package.json"), "utf8") === pkg) return dir;
+  if (existsSync5(join5(dir, "node_modules", ".package-lock.json")) && readFileSync6(join5(dir, "package.json"), "utf8") === pkg) return dir;
   console.log(`Installing Vite for map dev into ${dir} (once)\u2026`);
-  mkdirSync2(dir, { recursive: true });
-  writeFileSync3(join4(dir, "package.json"), pkg);
-  execFileSync5("npm", ["install", "--no-audit", "--no-fund", "--loglevel=error"], { cwd: dir, stdio: "inherit" });
+  mkdirSync3(dir, { recursive: true });
+  writeFileSync4(join5(dir, "package.json"), pkg);
+  execFileSync6("npm", ["install", "--no-audit", "--no-fund", "--loglevel=error"], { cwd: dir, stdio: "inherit" });
   return dir;
 }
 function aliases(app) {
-  const file = join4(app, "tsconfig.json");
-  if (!existsSync4(file)) return [];
-  const text = readFileSync5(file, "utf8").replace(/^\s*\/\/.*$/gm, "");
+  const file = join5(app, "tsconfig.json");
+  if (!existsSync5(file)) return [];
+  const text = readFileSync6(file, "utf8").replace(/^\s*\/\/.*$/gm, "");
   const paths = JSON.parse(text).compilerOptions?.paths ?? {};
   const escape = (s) => s.replace(/[.@]/g, "\\$&");
-  return Object.entries(paths).sort(([a], [b]) => Number(a.includes("*")) - Number(b.includes("*")) || b.length - a.length).map(([from, [to]]) => from.endsWith("/*") ? { find: new RegExp(`^${escape(from.slice(0, -1))}`), replacement: `${join4(app, to.slice(0, -1))}/` } : { find: new RegExp(`^${escape(from)}$`), replacement: join4(app, to) });
+  return Object.entries(paths).sort(([a], [b]) => Number(a.includes("*")) - Number(b.includes("*")) || b.length - a.length).map(([from, [to]]) => from.endsWith("/*") ? { find: new RegExp(`^${escape(from.slice(0, -1))}`), replacement: `${join5(app, to.slice(0, -1))}/` } : { find: new RegExp(`^${escape(from)}$`), replacement: join5(app, to) });
 }
-var standIn = (name, file) => ({ find: new RegExp(`^${name}$`), replacement: join4(here, "next", file) });
+var standIn = (name, file) => ({ find: new RegExp(`^${name}$`), replacement: join5(here, "next", file) });
 var STAND_INS = [
   standIn("next/navigation", "navigation.ts"),
   standIn("next/link", "link.tsx"),
@@ -7091,7 +7214,7 @@ function mapData(map2, app) {
     if (!files.length) continue;
     entry[n.id] = files;
     try {
-      changed[n.id] = execFileSync5("git", ["-C", app, "log", "-1", "--format=%cs", "--", ...files], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+      changed[n.id] = execFileSync6("git", ["-C", app, "log", "-1", "--format=%cs", "--", ...files], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
     } catch {
     }
   }
@@ -7120,18 +7243,18 @@ function storyIndex(map2) {
 }
 var TYPES = { ".html": "text/html", ".json": "application/json", ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp" };
 function send(res, file) {
-  if (!existsSync4(file)) return void (res.statusCode = 404, res.end());
+  if (!existsSync5(file)) return void (res.statusCode = 404, res.end());
   res.setHeader("Content-Type", TYPES[extname(file)] ?? "application/octet-stream");
   createReadStream(file).pipe(res);
 }
 var json2 = (res, value) => (res.setHeader("Content-Type", "application/json"), res.end(JSON.stringify(value)));
 async function dev(appArg, port) {
-  const app = resolve3(appArg);
-  const mapDir = join4(app, ".map");
-  if (!existsSync4(join4(mapDir, "appmap.yaml"))) throw new Error(`No AppMap in ${app}: run map init first.`);
+  const app = resolve4(appArg);
+  const mapDir = join5(app, ".map");
+  if (!existsSync5(join5(mapDir, "appmap.yaml"))) throw new Error(`No AppMap in ${app}: run map init first.`);
   const cache = tools();
-  const { createServer } = await import(pathToFileURL(join4(cache, "node_modules/vite/dist/node/index.js")).href);
-  const { default: react } = await import(pathToFileURL(join4(cache, "node_modules/@vitejs/plugin-react/dist/index.js")).href);
+  const { createServer } = await import(pathToFileURL(join5(cache, "node_modules/vite/dist/node/index.js")).href);
+  const { default: react } = await import(pathToFileURL(join5(cache, "node_modules/@vitejs/plugin-react/dist/index.js")).href);
   const load3 = () => loadMap(new NodeFSAdapter(), mapDir, blueprintFs(app));
   process.chdir(app);
   const appmap = {
@@ -7140,16 +7263,16 @@ async function dev(appArg, port) {
       server2.middlewares.use(async (req, res, next) => {
         const url = new URL(req.url ?? "/", "http://x");
         if (url.pathname === "/") return void (res.writeHead(302, { Location: "/__map/" }), res.end());
-        if (url.pathname === "/__map/" || url.pathname === "/__map/index.html") return send(res, join4(here, "map.html"));
+        if (url.pathname === "/__map/" || url.pathname === "/__map/index.html") return send(res, join5(here, "map.html"));
         if (url.pathname === "/__map/data.json") return json2(res, mapData(await load3(), app));
         if (url.pathname === "/index.json") return json2(res, storyIndex(await load3()));
         if (url.pathname.startsWith("/pictures/")) {
-          const file = resolve3(app, decodeURIComponent(url.pathname.slice("/pictures/".length)));
+          const file = resolve4(app, decodeURIComponent(url.pathname.slice("/pictures/".length)));
           return file.startsWith(app + sep2) ? send(res, file) : void (res.statusCode = 404, res.end());
         }
         if (url.pathname === "/__scene") {
           const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head>
-<body style="margin:0"><div id="scene-root"></div><script type="module" src="/@fs${join4(here, "scene.tsx")}"></script></body></html>`;
+<body style="margin:0"><div id="scene-root"></div><script type="module" src="/@fs${join5(here, "scene.tsx")}"></script></body></html>`;
           res.setHeader("Content-Type", "text/html");
           return res.end(await server2.transformIndexHtml(req.url ?? "/__scene", html));
         }
@@ -7157,7 +7280,7 @@ async function dev(appArg, port) {
       });
     }
   };
-  const testing = (name) => ({ find: new RegExp(`^${name.replace("/", "\\/")}$`), replacement: join4(cache, "node_modules", name) });
+  const testing = (name) => ({ find: new RegExp(`^${name.replace("/", "\\/")}$`), replacement: join5(cache, "node_modules", name) });
   const server = await createServer({
     configFile: false,
     root: app,
@@ -7193,6 +7316,10 @@ Usage:
                                      A proof bundle template for a change to these parts (none: a map-only change)
   map agents [--write] [--file <path>] [--cli <command>]
                                      The AppMap block for AGENTS.md or CLAUDE.md
+  map blueprint                      The plans and the decisions live on the blueprint branch, apart from the
+                                     code. Makes a folder with that branch, gets its newest commits, and
+                                     prints the path. With no blueprint yet, it starts one (nothing is pushed)
+  map blueprint save "<message>"     Sends what changed in the blueprint folder to the blueprint branch
   map dev [<app folder>] [--port <n>] The map with live screens: the stories of .map/scenes render the
                                      app's own components (default: this folder, port 4400). The first
                                      run installs Vite into ~/.cache/appmap/dev
@@ -7258,8 +7385,8 @@ async function main() {
           console.log(`Not mapped yet: ${result.unmapped.length} code files that no module or entry points to: ${dirs.join(", ")}`);
           if (verbose) for (const f of result.unmapped) console.log(`  ${f}`);
         }
-        const blueprint = blueprintRev(cwd);
-        if (blueprint) console.log(`Decisions: the blueprint branch (${blueprint.rev.replace(/^refs\/(heads|remotes)\//, "")} at ${blueprint.sha.slice(0, 7)})`);
+        const blueprint = blueprintSource(cwd);
+        if (blueprint) console.log(`Decisions: ${blueprint.label}`);
         if (result.errors.length === 0) {
           console.log(result.warnings.length > 0 ? "\u2713 Validation passed with warnings" : "\u2713 Validation passed");
         }
@@ -7299,6 +7426,14 @@ async function main() {
       const cli = takeOption(rest, "--cli") ?? defaultCli(cwd);
       if (takeFlag(rest, "--write")) console.log(`\u2713 AppMap block written to ${(await writeAgentsBlock(cwd, file, cli)).join(" and ")}`);
       else console.log(agentsBlock(cli));
+    } else if (command === "blueprint") {
+      if (rest[0] === "save") console.log(await saveBlueprint(cwd, rest.slice(1).join(" ")));
+      else if (rest.length > 0) throw new Error(`Unknown: map blueprint ${rest[0]}. Use map blueprint, or map blueprint save "<message>".`);
+      else {
+        const { folder, started } = ensureBlueprint(cwd);
+        if (started) console.log("Started the blueprint: a branch of its own for the plans and the decisions. Nothing is pushed yet.");
+        console.log(folder);
+      }
     } else if (command === "dev") {
       const port = Number(takeOption(rest, "--port") ?? 4400);
       await dev(rest[0] ?? cwd, port);

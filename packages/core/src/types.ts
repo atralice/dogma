@@ -38,6 +38,8 @@ export interface AppMapConfig {
   audiences?: Label[];
   /** The node with a main door where the app map opens. Default: the first main door by title. */
   start?: string;
+  /** `blueprint`: the decisions of this repo live on the blueprint branch (D-78). A load with no blueprint then fails. */
+  decisions?: 'blueprint';
 }
 
 /** A product area a user enters. Surfaces group features. */
@@ -433,6 +435,8 @@ export interface AppMap {
   /** The scenes: story files that show a state live (D-72). */
   scenes?: SceneFile[];
   control: Control;
+  /** True when the decisions came from the blueprint branch (D-78). */
+  blueprint?: boolean;
   /** Raw parsed content of every file, for checks that scan all values (credentials). */
   raw: LoadedFile<unknown>[];
   errors: LoadError[];
