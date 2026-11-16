@@ -9,7 +9,7 @@
 import { build } from 'esbuild';
 import { copyFileSync, existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'fs';
 import { join, resolve } from 'path';
-import { loadMap, ONBOARD_PROMPT, personByGithub, systemMap, type VirtualFS } from '@appmap/core';
+import { loadMap, ONBOARD_PROMPT, personByGithub, systemMap, type AppMapConfig, type VirtualFS } from '@appmap/core';
 import { execFileSync } from 'child_process';
 import { buildAppMapView } from '@/lib/app-map';
 import { buildControlView, buildDecisionsView, buildFeatureView, type FeatureView } from '@/lib/glance';
@@ -64,8 +64,17 @@ const gitFS = (ref: string): VirtualFS => ({
   },
 });
 
+/** The decisions of a repo with the mark `decisions: blueprint` (D-78): the local blueprint branch, else the fetched one. */
+const blueprint = (config: AppMapConfig): VirtualFS | undefined => {
+  if (config.decisions !== 'blueprint') return undefined;
+  const ref = ['refs/heads/blueprint', 'refs/remotes/origin/blueprint'].find((r) => {
+    try { git('rev-parse', '--verify', '-q', r); return true; } catch { return false; }
+  });
+  return ref ? gitFS(ref) : undefined;
+};
+
 async function main() {
-  const map = branchArg ? await loadMap(gitFS(branchArg), '.map') : await loadMap(diskFS, join(target, '.map'));
+  const map = branchArg ? await loadMap(gitFS(branchArg), '.map', blueprint) : await loadMap(diskFS, join(target, '.map'), blueprint);
   const fatal = map.errors.filter((e) => e.fatal);
   if (fatal.length) throw new Error(`Can't load ${target}/.map: ${fatal.map((e) => `${e.file}: ${e.error}`).join('; ')}`);
   const [owner, repo] = (map.config.github ?? `local/${map.config.name}`).split('/');
@@ -249,7 +258,7 @@ async function mapAtSha(sha: string, fallback: Awaited<ReturnType<typeof loadMap
     } catch {
       git('fetch', '-q', 'origin', sha);
     }
-    return await loadMap(gitFS(sha), '.map');
+    return await loadMap(gitFS(sha), '.map', blueprint);
   } catch {
     return fallback;
   }

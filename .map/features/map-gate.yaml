@@ -1,10 +1,9 @@
 id: map-gate
 surface: cli
 title: Merge Gate
-what: A CI check that runs on each push to a pull request, whatever files it changes (D-39). It does not run on pushes to the main branch. It fails while a decision on the branch has a proposal and no answer. It reads the decision files. A pull request that changes a part of the stakeholder must also have a decision that she decides. Her answers are her approval. The map of the base branch says what her parts are. The main branch does not require the check. The developer reads it and merges every pull request.
-reach: Push to a pull request. The "Open proposals" check runs `map gate`.
+what: A CI check that runs on each push to a pull request, whatever files it changes (D-39). It does not run on pushes to the main branch. It fails while a decision on the branch has a proposal and no answer. It reads the decision files. A pull request that changes a part of the stakeholder must also have a decision that she decides. Her answers are her approval. The map of the base branch says what her parts are. The main branch does not require the check. The developer reads it and merges every pull request. In a repo with a blueprint, the gate does nothing (D-80). This repo has a blueprint, so it does not run the gate.
+reach: Push to a pull request in a repo with no blueprint. The "Open proposals" check of that repo runs `map gate`.
 entry:
-  - .github/workflows/open-proposals.yml
   - packages/core/src/decisions.ts
   - packages/core/src/approvals.ts
   - cli/src/git-fs.ts
