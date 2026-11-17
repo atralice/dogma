@@ -99,6 +99,10 @@ export function answerLabel(d: Decision, value: AnswerValue | undefined): string
   return answerOptions(d).find(o => String(o.value) === String(value))?.label ?? String(value);
 }
 
+/** A proposal that the merge waits for: the option that it proposes has reverse cost hard (D-79). */
+export const waitsForAnswer = (d: Decision): boolean =>
+  !d.answer && !!d.proposed && d.options?.[String(d.proposed.value)]?.reverse?.cost === 'hard';
+
 /** Who must answer: the explicit assignee, else whoever decides the scope (the global owner for global ones). */
 export function assigneeFor(map: AppMap, d: Decision): string | undefined {
   if (d.assignee) return d.assignee;

@@ -1,7 +1,7 @@
 # Proposal: plans and decisions on the `blueprint` branch
 
-Status: a proposal, 2026-11-15. Toni selected the direction (option C). It is not built. Nothing in the code or in
-`.map/` changed.
+Status: built, 2026-11-17. Toni selected the direction (option C) on 2026-11-15. Pull requests #216 to #220 and
+the local view build it. The decisions of this repo are on the `blueprint` branch (D-78 to D-87).
 
 Source: the use of plans and decisions in Bloc (`/Users/atralice/Projects/gb`, 85 plan files, 64 decisions), and a
 count of the 132 decisions of AppMap on `origin/main`.

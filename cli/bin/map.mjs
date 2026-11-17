@@ -853,12 +853,12 @@ var require_parse = __commonJS({
       }
       return depth;
     };
-    var analyzeRepeatedExtglob = (body, options) => {
+    var analyzeRepeatedExtglob = (body2, options) => {
       if (options.maxExtglobRecursion === false) {
         return { risky: false };
       }
       const max = typeof options.maxExtglobRecursion === "number" ? options.maxExtglobRecursion : constants.DEFAULT_MAX_EXTGLOB_RECURSION;
-      const branches = splitTopLevel(body).map((branch) => branch.trim());
+      const branches = splitTopLevel(body2).map((branch) => branch.trim());
       if (branches.length > 1) {
         if (branches.some((branch) => branch === "") || branches.some((branch) => /^[*?]+$/.test(branch)) || hasRepeatedCharPrefixOverlap(branches)) {
           return { risky: true };
@@ -1029,8 +1029,8 @@ var require_parse = __commonJS({
       };
       const extglobClose = (token) => {
         const literal = input.slice(token.startIndex, state.index + 1);
-        const body = input.slice(token.startIndex + 2, state.index);
-        const analysis = analyzeRepeatedExtglob(body, opts);
+        const body2 = input.slice(token.startIndex + 2, state.index);
+        const analysis = analyzeRepeatedExtglob(body2, opts);
         if ((token.type === "plus" || token.type === "star") && analysis.risky) {
           const safeOutput = analysis.safeOutput ? (token.output ? "" : ONE_CHAR) + (opts.capture ? `(${analysis.safeOutput})` : analysis.safeOutput) : void 0;
           const open = tokens[token.tokensIndex];
@@ -5290,6 +5290,9 @@ function labelsFor(map2, feature, key) {
   const labels = (key === "appears_in" ? map2.config.apps : map2.config.audiences) ?? [];
   return ids.map((id) => labels.find((l) => l.id === id)).filter((l) => l !== void 0);
 }
+function personByGithub(map2, login) {
+  return login ? map2.config.people?.find((p) => p.github?.toLowerCase() === login.toLowerCase()) : void 0;
+}
 function personName(map2, id) {
   return person(map2, id)?.name ?? id ?? "nobody";
 }
@@ -5532,6 +5535,7 @@ function answerOptions(d) {
     return criteria.map((label, i) => ({ value: i + 1, label }));
   return [];
 }
+var waitsForAnswer = (d) => !d.answer && !!d.proposed && d.options?.[String(d.proposed.value)]?.reverse?.cost === "hard";
 function assigneeFor(map2, d) {
   if (d.assignee)
     return d.assignee;
@@ -6190,29 +6194,29 @@ function validate(map2, options = {}) {
         err(file, "options", "expected option value \u2192 { gain, risk, example, reverse }");
       else {
         const values = answerOptions(d).map((o) => String(o.value));
-        for (const [value, card] of Object.entries(d.options)) {
+        for (const [value, card2] of Object.entries(d.options)) {
           const field = `options.${value}`;
           if (values.length && !values.includes(value))
             err(file, field, `"${value}" is not an option of this question (expected one of: ${values.join(", ")})`);
-          if (!card || typeof card !== "object") {
+          if (!card2 || typeof card2 !== "object") {
             err(file, field, "expected { gain, risk, example, reverse }");
             continue;
           }
           for (const key of ["gain", "risk", "example"]) {
-            if (!isText(card[key]))
+            if (!isText(card2[key]))
               err(file, `${field}.${key}`, "missing required field");
             else
-              checkSte(file, `${field}.${key}`, card[key]);
+              checkSte(file, `${field}.${key}`, card2[key]);
           }
-          for (const key of Object.keys(card))
+          for (const key of Object.keys(card2))
             if (!["gain", "risk", "example", "reverse"].includes(key))
               warn(file, `${field}.${key}`, key === "cost" || key === "when" ? "old card field (D-65): cost is now risk, when is gone" : "unknown field (quote text that has a comma)");
-          for (const key of Object.keys(card.reverse ?? {}))
+          for (const key of Object.keys(card2.reverse ?? {}))
             if (key !== "cost" && key !== "why")
               warn(file, `${field}.reverse.${key}`, "unknown field (quote text that has a comma)");
-          if (!REVERSE_COSTS.includes(card.reverse?.cost))
+          if (!REVERSE_COSTS.includes(card2.reverse?.cost))
             err(file, `${field}.reverse.cost`, `expected one of: ${REVERSE_COSTS.join(", ")}`);
-          if (!isText(card.reverse?.why))
+          if (!isText(card2.reverse?.why))
             err(file, `${field}.reverse.why`, "missing: one line on why");
         }
         for (const v of values)
@@ -7216,7 +7220,7 @@ people: []
 
 // src/version.ts
 var VERSION = "0.2.0";
-var BUILD_ID = true ? "527e07f3" : "dev";
+var BUILD_ID = true ? "56c45fb0" : "dev";
 
 // src/update.ts
 import { execFileSync as execFileSync5, spawnSync } from "child_process";
@@ -7253,18 +7257,175 @@ function staleCliWarning(cwd) {
 }
 function update(cwd) {
   if (!findMapDir(cwd)) throw new Error(`.map/ directory not found. To start one, run \`${DEFAULT_CLI} init\``);
-  const run = spawnSync(NPX[0], [...NPX.slice(1), "init"], { cwd, stdio: "inherit" });
+  const run2 = spawnSync(NPX[0], [...NPX.slice(1), "init"], { cwd, stdio: "inherit" });
   rmSync2(CACHE, { force: true });
-  if (run.status === 0) console.log(`Was build ${BUILD_ID}. Run \`${LOCAL_CLI} --version\` for the new one, then commit ${LOCAL_CLI_PATH} and the AppMap block.`);
-  return run.status ?? 1;
+  if (run2.status === 0) console.log(`Was build ${BUILD_ID}. Run \`${LOCAL_CLI} --version\` for the new one, then commit ${LOCAL_CLI_PATH} and the AppMap block.`);
+  return run2.status ?? 1;
 }
 
 // src/dev.ts
-import { execFileSync as execFileSync6 } from "child_process";
-import { createReadStream, existsSync as existsSync5, mkdirSync as mkdirSync3, readFileSync as readFileSync6, writeFileSync as writeFileSync4 } from "fs";
+import { execFileSync as execFileSync7 } from "child_process";
+import { createReadStream, existsSync as existsSync6, mkdirSync as mkdirSync3, readFileSync as readFileSync7, writeFileSync as writeFileSync5 } from "fs";
 import { homedir as homedir2 } from "os";
-import { extname, join as join5, resolve as resolve4, sep as sep2 } from "path";
+import { extname, join as join6, resolve as resolve4, sep as sep2 } from "path";
 import { fileURLToPath as fileURLToPath2, pathToFileURL } from "url";
+
+// src/blueprint-view.ts
+import { execFile, execFileSync as execFileSync6 } from "child_process";
+import { existsSync as existsSync5, readFileSync as readFileSync6, readdirSync as readdirSync5, writeFileSync as writeFileSync4 } from "fs";
+import { join as join5 } from "path";
+import { promisify } from "util";
+var run = promisify(execFile);
+var tryGit2 = (cwd, ...args) => {
+  try {
+    return execFileSync6("git", ["-C", cwd, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] });
+  } catch {
+    return null;
+  }
+};
+function blueprintCheckout(root) {
+  const folder = blueprintFolder(root);
+  return folder && existsSync5(join5(folder, ".git")) && tryGit2(folder, "symbolic-ref", "--short", "HEAD")?.trim() === "blueprint" ? folder : null;
+}
+function planFiles(root) {
+  const md = (n) => n.endsWith(".md") && n !== "README.md";
+  const folder = blueprintCheckout(root);
+  if (folder) {
+    const dir = join5(folder, "plans");
+    if (!existsSync5(dir)) return [];
+    return readdirSync5(dir).filter(md).sort().map((n) => ({ name: n.slice(0, -3), text: readFileSync6(join5(dir, n), "utf8") }));
+  }
+  const at = blueprintRev(root);
+  const names = at ? tryGit2(root, "ls-tree", "--name-only", `${at.rev}:plans`) : null;
+  if (!at || !names) return [];
+  return names.split("\n").filter(md).sort().map((n) => ({ name: n.slice(0, -3), text: tryGit2(root, "show", `${at.rev}:plans/${n}`) ?? "" }));
+}
+function pullsByPlan(pulls) {
+  const out = /* @__PURE__ */ new Map();
+  for (const { body: body2, ...pr } of pulls) {
+    for (const m of (body2 ?? "").matchAll(/^Plan:\s*`?([\w.-]+?)(?:\.md)?`?\s*$/gim)) {
+      const list2 = out.get(m[1]) ?? [];
+      if (!list2.some((p) => p.number === pr.number)) list2.push(pr);
+      out.set(m[1], list2);
+    }
+  }
+  return out;
+}
+function planStatus(abandoned, pulls) {
+  if (abandoned) return "abandoned";
+  if (!pulls) return "unknown";
+  const live = pulls.filter((p) => p.state !== "closed");
+  if (live.length === 0) return "not started";
+  return live.some((p) => p.state === "open") ? "in work" : "shipped";
+}
+function decisionIds(text) {
+  return [...new Set([...text.matchAll(/(?<![\w-])D-(?:[A-Z]+-)?\d+(?:-\d+)?(?![\w-])/g)].map((m) => m[0]))];
+}
+function parsePlan(name, text) {
+  const heading = text.match(/^#\s+(.+)$/m)?.[1].trim() ?? name;
+  const numbered = heading.match(/^Plan\s+(\d+)\s*:\s*(.+)$/i);
+  return {
+    name,
+    number: numbered?.[1] ?? name.match(/^(\d+)-/)?.[1] ?? "",
+    title: numbered?.[2] ?? heading,
+    dependsOn: text.match(/Depends on\**\s*:\**\s*(.+)$/im)?.[1].trim() ?? "",
+    abandoned: text.match(/^Abandoned:\s*(.+)$/m)?.[1].trim() ?? null,
+    decisions: decisionIds(text)
+  };
+}
+async function planPulls(app) {
+  try {
+    const { stdout } = await run("gh", ["pr", "list", "--state", "all", "--limit", "500", "--search", '"Plan:" in:body', "--json", "number,state,url,title,body"], { cwd: app });
+    const rows = JSON.parse(stdout);
+    return pullsByPlan(rows.map((r) => ({ ...r, state: r.state === "MERGED" ? "merged" : r.state === "OPEN" ? "open" : "closed" })));
+  } catch {
+    return null;
+  }
+}
+var logins = /* @__PURE__ */ new Map();
+async function viewer(map2, app) {
+  if (!logins.has(app)) logins.set(app, run("gh", ["api", "user", "--jq", ".login"], { cwd: app }).then((r) => r.stdout.trim() || null, () => null));
+  const login = await logins.get(app);
+  const p = personByGithub(map2, login ?? void 0);
+  return { login, person: p && !p.agent ? { id: p.id, name: p.name } : null };
+}
+var card = (map2, d, plans) => ({
+  uid: d.uid,
+  id: d.id,
+  title: d.title,
+  instructions: d.question.instructions,
+  scope: d.scope,
+  options: answerOptions(d).map((o) => ({ value: String(o.value), label: o.label, card: d.options?.[String(o.value)] ?? null })),
+  refused: (d.refused ?? []).map((r) => String(r.value)),
+  proposed: d.proposed ? { value: String(d.proposed.value), by: personName(map2, d.proposed.by), why: d.proposed.why ?? "" } : null,
+  answer: d.answer ? { value: String(d.answer.value), by: personName(map2, d.answer.by), at: d.answer.at, said: d.answer.said?.text ?? d.answer.why ?? "" } : null,
+  waits: waitsForAnswer(d),
+  decider: personName(map2, assigneeFor(map2, d)),
+  verify: d.verify ?? "",
+  plans: plans.get(d.id) ?? []
+});
+function decisionsData(map2, root) {
+  const plans = /* @__PURE__ */ new Map();
+  for (const f of planFiles(root)) for (const id of decisionIds(f.text)) plans.set(id, [...plans.get(id) ?? [], f.name]);
+  const log = reduceMapDecisions(map2);
+  const current = log.current.filter((d) => !log.supersededBy.has(d.uid));
+  const open = current.filter((d) => !d.answer).sort((a, b) => Number(waitsForAnswer(b)) - Number(waitsForAnswer(a)));
+  const answered = map2.decisions.map((f) => f.data).filter((d) => d.answer).reverse();
+  return {
+    name: map2.config.name,
+    writable: !!blueprintCheckout(root),
+    open: open.map((d) => card(map2, d, plans)),
+    answered: answered.map((d) => ({ ...card(map2, d, plans), superseded: log.supersededBy.has(d.uid) }))
+  };
+}
+function plansData(map2, root, pulls) {
+  const byId = new Map(map2.decisions.map((f) => [f.data.id, f.data]));
+  return planFiles(root).map(({ name, text }) => {
+    const p = parsePlan(name, text);
+    const prs = pulls ? pulls.get(name) ?? [] : null;
+    return {
+      ...p,
+      text,
+      status: planStatus(!!p.abandoned, prs),
+      pulls: prs ?? [],
+      decisions: p.decisions.map((id) => {
+        const d = byId.get(id);
+        return { id, title: d?.title ?? "", answer: d?.answer ? String(d.answer.value) : null, known: !!d };
+      })
+    };
+  });
+}
+function answerBlock(d, input, by, at) {
+  const option = answerOptions(d).find((o) => String(o.value) === input.value);
+  if (!option) throw new Error(`"${input.value}" is not an option of ${d.id}.`);
+  if ((d.refused ?? []).some((r) => String(r.value) === input.value)) throw new Error(`The option "${input.value}" of ${d.id} was refused.`);
+  if (!input.text.trim()) throw new Error("Write your words: the answer keeps them.");
+  const value = typeof option.value === "number" ? option.value : input.value;
+  return yaml.dump({ answer: { value, by, at, said: { lang: input.lang || "en", text: input.text.trim() } } }, { lineWidth: -1 });
+}
+function writeAnswer(map2, root, input, by, today) {
+  if (!by) throw new Error("Your GitHub login is not a person in the people of the map. Only a person answers.");
+  const person2 = map2.config.people?.find((p) => p.id === by.id);
+  if (!person2 || person2.agent) throw new Error("Only a person answers. An agent only proposes.");
+  const folder = blueprintCheckout(root);
+  if (!folder) throw new Error("No blueprint folder here. Run map blueprint, then answer again.");
+  const file = map2.decisions.find((f) => f.data.uid === input.uid);
+  if (!file) throw new Error("No decision with that uid.");
+  const path = join5(folder, "decisions", `${input.uid}.yaml`);
+  if (!existsSync5(path)) throw new Error(`The decision file is not in the blueprint folder: ${path}`);
+  const text = readFileSync6(path, "utf8");
+  const now = yaml.load(text);
+  if (now.answer) throw new Error(`${now.id} has an answer already. An answer is never changed: record a new decision with supersedes.`);
+  const block = answerBlock(now, input, person2.id, today);
+  writeFileSync4(path, `${text}${text.endsWith("\n") ? "" : "\n"}${block}`);
+  try {
+    return saveBlueprint(root, `Answer ${now.id}: ${input.value} (${person2.name})`, [join5("decisions", `${input.uid}.yaml`)]);
+  } catch (e) {
+    throw new Error(`The answer is in the blueprint folder, but it did not leave this computer: ${e.message} Run map blueprint save to send it.`);
+  }
+}
+
+// src/dev.ts
 var here = fileURLToPath2(new URL("../dev/", import.meta.url));
 var TOOLS = {
   vite: "7.3.7",
@@ -7273,24 +7434,24 @@ var TOOLS = {
   "@testing-library/user-event": "14.6.1"
 };
 function tools() {
-  const dir = join5(process.env.XDG_CACHE_HOME ?? join5(homedir2(), ".cache"), "appmap", "dev");
+  const dir = join6(process.env.XDG_CACHE_HOME ?? join6(homedir2(), ".cache"), "appmap", "dev");
   const pkg = JSON.stringify({ private: true, dependencies: TOOLS }, null, 2);
-  if (existsSync5(join5(dir, "node_modules", ".package-lock.json")) && readFileSync6(join5(dir, "package.json"), "utf8") === pkg) return dir;
+  if (existsSync6(join6(dir, "node_modules", ".package-lock.json")) && readFileSync7(join6(dir, "package.json"), "utf8") === pkg) return dir;
   console.log(`Installing Vite for map dev into ${dir} (once)\u2026`);
   mkdirSync3(dir, { recursive: true });
-  writeFileSync4(join5(dir, "package.json"), pkg);
-  execFileSync6("npm", ["install", "--no-audit", "--no-fund", "--loglevel=error"], { cwd: dir, stdio: "inherit" });
+  writeFileSync5(join6(dir, "package.json"), pkg);
+  execFileSync7("npm", ["install", "--no-audit", "--no-fund", "--loglevel=error"], { cwd: dir, stdio: "inherit" });
   return dir;
 }
 function aliases(app) {
-  const file = join5(app, "tsconfig.json");
-  if (!existsSync5(file)) return [];
-  const text = readFileSync6(file, "utf8").replace(/^\s*\/\/.*$/gm, "");
+  const file = join6(app, "tsconfig.json");
+  if (!existsSync6(file)) return [];
+  const text = readFileSync7(file, "utf8").replace(/^\s*\/\/.*$/gm, "");
   const paths = JSON.parse(text).compilerOptions?.paths ?? {};
   const escape = (s) => s.replace(/[.@]/g, "\\$&");
-  return Object.entries(paths).sort(([a], [b]) => Number(a.includes("*")) - Number(b.includes("*")) || b.length - a.length).map(([from, [to]]) => from.endsWith("/*") ? { find: new RegExp(`^${escape(from.slice(0, -1))}`), replacement: `${join5(app, to.slice(0, -1))}/` } : { find: new RegExp(`^${escape(from)}$`), replacement: join5(app, to) });
+  return Object.entries(paths).sort(([a], [b]) => Number(a.includes("*")) - Number(b.includes("*")) || b.length - a.length).map(([from, [to]]) => from.endsWith("/*") ? { find: new RegExp(`^${escape(from.slice(0, -1))}`), replacement: `${join6(app, to.slice(0, -1))}/` } : { find: new RegExp(`^${escape(from)}$`), replacement: join6(app, to) });
 }
-var standIn = (name, file) => ({ find: new RegExp(`^${name}$`), replacement: join5(here, "next", file) });
+var standIn = (name, file) => ({ find: new RegExp(`^${name}$`), replacement: join6(here, "next", file) });
 var STAND_INS = [
   standIn("next/navigation", "navigation.ts"),
   standIn("next/link", "link.tsx"),
@@ -7322,7 +7483,7 @@ function mapData(map2, app) {
     if (!files.length) continue;
     entry[n.id] = files;
     try {
-      changed[n.id] = execFileSync6("git", ["-C", app, "log", "-1", "--format=%cs", "--", ...files], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
+      changed[n.id] = execFileSync7("git", ["-C", app, "log", "-1", "--format=%cs", "--", ...files], { encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
     } catch {
     }
   }
@@ -7351,18 +7512,32 @@ function storyIndex(map2) {
 }
 var TYPES = { ".html": "text/html", ".json": "application/json", ".png": "image/png", ".jpg": "image/jpeg", ".webp": "image/webp" };
 function send(res, file) {
-  if (!existsSync5(file)) return void (res.statusCode = 404, res.end());
+  if (!existsSync6(file)) return void (res.statusCode = 404, res.end());
   res.setHeader("Content-Type", TYPES[extname(file)] ?? "application/octet-stream");
   createReadStream(file).pipe(res);
 }
 var json2 = (res, value) => (res.setHeader("Content-Type", "application/json"), res.end(JSON.stringify(value)));
+function sameOrigin(origin, host) {
+  if (!origin || !host) return false;
+  try {
+    return new URL(origin).host === host;
+  } catch {
+    return false;
+  }
+}
+var body = (req) => new Promise((ok, fail) => {
+  let text = "";
+  req.on("data", (c) => text += c);
+  req.on("end", () => ok(text));
+  req.on("error", fail);
+});
 async function dev(appArg, port) {
   const app = resolve4(appArg);
-  const mapDir = join5(app, ".map");
-  if (!existsSync5(join5(mapDir, "appmap.yaml"))) throw new Error(`No AppMap in ${app}: run map init first.`);
+  const mapDir = join6(app, ".map");
+  if (!existsSync6(join6(mapDir, "appmap.yaml"))) throw new Error(`No AppMap in ${app}: run map init first.`);
   const cache = tools();
-  const { createServer } = await import(pathToFileURL(join5(cache, "node_modules/vite/dist/node/index.js")).href);
-  const { default: react } = await import(pathToFileURL(join5(cache, "node_modules/@vitejs/plugin-react/dist/index.js")).href);
+  const { createServer } = await import(pathToFileURL(join6(cache, "node_modules/vite/dist/node/index.js")).href);
+  const { default: react } = await import(pathToFileURL(join6(cache, "node_modules/@vitejs/plugin-react/dist/index.js")).href);
   const load3 = () => loadMap(new NodeFSAdapter(), mapDir, blueprintFs(app));
   process.chdir(app);
   const appmap = {
@@ -7370,9 +7545,34 @@ async function dev(appArg, port) {
     configureServer(server2) {
       server2.middlewares.use(async (req, res, next) => {
         const url = new URL(req.url ?? "/", "http://x");
-        if (url.pathname === "/") return void (res.writeHead(302, { Location: "/__map/" }), res.end());
-        if (url.pathname === "/__map/" || url.pathname === "/__map/index.html") return send(res, join5(here, "map.html"));
-        if (url.pathname === "/__map/data.json") return json2(res, mapData(await load3(), app));
+        if (url.pathname === "/") return void (res.writeHead(302, { Location: (await load3()).blueprint ? "/__map/decisions" : "/__map/" }), res.end());
+        if (url.pathname === "/__map/" || url.pathname === "/__map/index.html") return send(res, join6(here, "map.html"));
+        if (url.pathname === "/__map/data.json") {
+          const map2 = await load3();
+          return json2(res, { ...mapData(map2, app), blueprint: !!map2.blueprint });
+        }
+        if (url.pathname === "/__map/decisions" || url.pathname === "/__map/plans") return send(res, join6(here, "blueprint.html"));
+        if (url.pathname === "/__map/decisions.json") {
+          const map2 = await load3();
+          return json2(res, { ...decisionsData(map2, app), viewer: await viewer(map2, app) });
+        }
+        if (url.pathname === "/__map/plans.json") {
+          const map2 = await load3();
+          return json2(res, { name: map2.config.name, plans: plansData(map2, app, await planPulls(app)) });
+        }
+        if (url.pathname === "/__map/answer" && req.method === "POST") {
+          if (!sameOrigin(req.headers.origin, req.headers.host)) return void (res.statusCode = 403, res.end());
+          try {
+            const map2 = await load3();
+            const input = JSON.parse(await body(req));
+            const { person: person2 } = await viewer(map2, app);
+            const today = (/* @__PURE__ */ new Date()).toISOString().slice(0, 10);
+            return json2(res, { ok: true, message: writeAnswer(map2, app, { uid: String(input.uid), value: String(input.value), text: String(input.text ?? ""), lang: String(input.lang ?? "") }, person2, today) });
+          } catch (e) {
+            res.statusCode = 400;
+            return json2(res, { ok: false, message: e.message });
+          }
+        }
         if (url.pathname === "/index.json") return json2(res, storyIndex(await load3()));
         if (url.pathname.startsWith("/pictures/")) {
           const file = resolve4(app, decodeURIComponent(url.pathname.slice("/pictures/".length)));
@@ -7380,7 +7580,7 @@ async function dev(appArg, port) {
         }
         if (url.pathname === "/__scene") {
           const html = `<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"></head>
-<body style="margin:0"><div id="scene-root"></div><script type="module" src="/@fs${join5(here, "scene.tsx")}"></script></body></html>`;
+<body style="margin:0"><div id="scene-root"></div><script type="module" src="/@fs${join6(here, "scene.tsx")}"></script></body></html>`;
           res.setHeader("Content-Type", "text/html");
           return res.end(await server2.transformIndexHtml(req.url ?? "/__scene", html));
         }
@@ -7388,7 +7588,7 @@ async function dev(appArg, port) {
       });
     }
   };
-  const testing = (name) => ({ find: new RegExp(`^${name.replace("/", "\\/")}$`), replacement: join5(cache, "node_modules", name) });
+  const testing = (name) => ({ find: new RegExp(`^${name.replace("/", "\\/")}$`), replacement: join6(cache, "node_modules", name) });
   const server = await createServer({
     configFile: false,
     root: app,

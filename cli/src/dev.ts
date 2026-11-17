@@ -1,6 +1,7 @@
 // map dev (D-72): AppMap's own server for one app, with no change to the app. It builds the app's components with Vite,
 // from the app's own folder, and serves:
 //   /__map/       the map, and /__map/data.json, read from .map on each request
+//   /__map/decisions, /__map/plans   the blueprint (D-78): it opens first in a repo with a blueprint
 //   /__scene?id=  one story of .map/scenes, live (dev/scene.tsx)
 //   /index.json   the stories, in Storybook's index format, so the map finds them
 //   /pictures/    the pictures of .map/pictures
@@ -13,6 +14,7 @@ import { fileURLToPath, pathToFileURL } from 'url';
 import { buildGraph, controlFor, flowNodes, flowsOf, loadMap, type AppMap } from '@appmap/core';
 import { NodeFSAdapter } from './fs-adapter.js';
 import { blueprintFs } from './cli-adapter.js';
+import { decisionsData, planPulls, plansData, viewer, writeAnswer } from './blueprint-view.js';
 
 // cli/dev: the map page, the scene page and the Next.js stand-ins. The bundle (cli/bin) and tsc's output (cli/dist)
 // both sit next to it.
@@ -126,6 +128,22 @@ function send(res: ServerResponse, file: string) {
 }
 const json = (res: ServerResponse, value: unknown) => (res.setHeader('Content-Type', 'application/json'), res.end(JSON.stringify(value)));
 
+/** A write comes only from a page of this server: another site in the browser cannot send one. */
+export function sameOrigin(origin: string | undefined, host: string | undefined): boolean {
+  if (!origin || !host) return false;
+  try {
+    return new URL(origin).host === host;
+  } catch {
+    return false;
+  }
+}
+const body = (req: IncomingMessage) => new Promise<string>((ok, fail) => {
+  let text = '';
+  req.on('data', c => (text += c));
+  req.on('end', () => ok(text));
+  req.on('error', fail);
+});
+
 export async function dev(appArg: string, port: number): Promise<void> {
   const app = resolve(appArg);
   const mapDir = join(app, '.map');
@@ -142,9 +160,35 @@ export async function dev(appArg: string, port: number): Promise<void> {
     configureServer(server: { middlewares: { use: Function }; transformIndexHtml: (url: string, html: string) => Promise<string> }) {
       server.middlewares.use(async (req: IncomingMessage, res: ServerResponse, next: () => void) => {
         const url = new URL(req.url ?? '/', 'http://x');
-        if (url.pathname === '/') return void (res.writeHead(302, { Location: '/__map/' }), res.end());
+        // In a repo with a blueprint, the Decisions page opens first (D-83).
+        if (url.pathname === '/') return void (res.writeHead(302, { Location: (await load()).blueprint ? '/__map/decisions' : '/__map/' }), res.end());
         if (url.pathname === '/__map/' || url.pathname === '/__map/index.html') return send(res, join(here, 'map.html'));
-        if (url.pathname === '/__map/data.json') return json(res, mapData(await load(), app));
+        if (url.pathname === '/__map/data.json') {
+          const map = await load();
+          return json(res, { ...mapData(map, app), blueprint: !!map.blueprint });
+        }
+        if (url.pathname === '/__map/decisions' || url.pathname === '/__map/plans') return send(res, join(here, 'blueprint.html'));
+        if (url.pathname === '/__map/decisions.json') {
+          const map = await load();
+          return json(res, { ...decisionsData(map, app), viewer: await viewer(map, app) });
+        }
+        if (url.pathname === '/__map/plans.json') {
+          const map = await load();
+          return json(res, { name: map.config.name, plans: plansData(map, app, await planPulls(app)) });
+        }
+        if (url.pathname === '/__map/answer' && req.method === 'POST') {
+          if (!sameOrigin(req.headers.origin, req.headers.host)) return void ((res.statusCode = 403), res.end());
+          try {
+            const map = await load();
+            const input = JSON.parse(await body(req));
+            const { person } = await viewer(map, app);
+            const today = new Date().toISOString().slice(0, 10);
+            return json(res, { ok: true, message: writeAnswer(map, app, { uid: String(input.uid), value: String(input.value), text: String(input.text ?? ''), lang: String(input.lang ?? '') }, person, today) });
+          } catch (e) {
+            res.statusCode = 400;
+            return json(res, { ok: false, message: (e as Error).message });
+          }
+        }
         if (url.pathname === '/index.json') return json(res, storyIndex(await load()));
         if (url.pathname.startsWith('/pictures/')) {
           // Only files of the app: a path with .. stops here.
