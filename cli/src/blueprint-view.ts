@@ -6,7 +6,7 @@ import { join } from 'path';
 import { promisify } from 'util';
 import yaml from 'js-yaml';
 import {
-  answerOptions, assigneeFor, personByGithub, personName, reduceMapDecisions, waitsForAnswer,
+  answerOptions, assigneeFor, compareDecisionIds, personByGithub, personName, reduceMapDecisions, waitsForAnswer,
   type AppMap, type Decision,
 } from '@appmap/core';
 import { blueprintFolder, saveBlueprint } from './blueprint.js';
@@ -135,7 +135,9 @@ export function decisionsData(map: AppMap, root: string) {
   const log = reduceMapDecisions(map);
   const current = log.current.filter(d => !log.supersededBy.has(d.uid));
   const open = current.filter(d => !d.answer).sort((a, b) => Number(waitsForAnswer(b)) - Number(waitsForAnswer(a)));
-  const answered = map.decisions.map(f => f.data).filter(d => d.answer).reverse();
+  const answered = map.decisions.map(f => f.data).filter(d => d.answer)
+    // The newest answer first. A date in YAML with no quotes loads as a Date: both forms read the same.
+    .sort((a, b) => +new Date(String(b.answer!.at)) - +new Date(String(a.answer!.at)) || compareDecisionIds(b.id, a.id));
   return {
     name: map.config.name,
     writable: !!blueprintCheckout(root),

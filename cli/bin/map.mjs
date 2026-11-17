@@ -5504,6 +5504,19 @@ function parseDecisionId(id) {
   const m = typeof id === "string" ? DECISION_ID.exec(id) : null;
   return m ? { ticket: m[1], n: Number(m[2]) } : null;
 }
+function compareDecisionIds(a, b) {
+  const pa = parseDecisionId(a), pb = parseDecisionId(b);
+  if (!pa || !pb)
+    return pa ? -1 : pb ? 1 : a.localeCompare(b);
+  if (pa.ticket !== pb.ticket) {
+    if (!pa.ticket)
+      return -1;
+    if (!pb.ticket)
+      return 1;
+    return pa.ticket.localeCompare(pb.ticket, "en", { numeric: true });
+  }
+  return pa.n - pb.n;
+}
 function decisionChain(log, uid) {
   const walked = /* @__PURE__ */ new Set();
   let head = log.byUid.get(uid);
@@ -6402,7 +6415,7 @@ var AGENTS_START = "<!-- appmap:start -->";
 var AGENTS_END = "<!-- appmap:end -->";
 function agentsBlock(cli = DEFAULT_CLI, blueprint = false) {
   const answers = blueprint ? "The stakeholder answers on the blueprint. Only a proposal that is hard to reverse waits for the answer before the merge." : "The stakeholder answers each proposal before the merge.";
-  const log = blueprint ? "the `decisions/` folder of the blueprint is a log of questions and answers (ids like D-12), and its `plans/` folder holds the plans. The blueprint is a branch of its own, apart from the code: `map blueprint` makes a folder for it and prints the path." : "`.map/decisions/` is a log of questions and answers (ids like D-12).";
+  const log = blueprint ? "the `decisions/` folder of the blueprint is a log of questions and answers (ids like D-12), and its `plans/` folder holds the plans. The blueprint is a branch of its own, apart from the code: `map blueprint` makes a folder for it and prints the path. When the work follows a plan of the blueprint, add the line `Plan: <file name of the plan>` to the pull request description, for example `Plan: 007-search`." : "`.map/decisions/` is a log of questions and answers (ids like D-12).";
   return `${AGENTS_START}
 ## AppMap
 
@@ -7220,7 +7233,7 @@ people: []
 
 // src/version.ts
 var VERSION = "0.2.0";
-var BUILD_ID = true ? "56c45fb0" : "dev";
+var BUILD_ID = true ? "18138b24" : "dev";
 
 // src/update.ts
 import { execFileSync as execFileSync5, spawnSync } from "child_process";
@@ -7370,7 +7383,7 @@ function decisionsData(map2, root) {
   const log = reduceMapDecisions(map2);
   const current = log.current.filter((d) => !log.supersededBy.has(d.uid));
   const open = current.filter((d) => !d.answer).sort((a, b) => Number(waitsForAnswer(b)) - Number(waitsForAnswer(a)));
-  const answered = map2.decisions.map((f) => f.data).filter((d) => d.answer).reverse();
+  const answered = map2.decisions.map((f) => f.data).filter((d) => d.answer).sort((a, b) => +new Date(String(b.answer.at)) - +new Date(String(a.answer.at)) || compareDecisionIds(b.id, a.id));
   return {
     name: map2.config.name,
     writable: !!blueprintCheckout(root),
@@ -7520,7 +7533,8 @@ var json2 = (res, value) => (res.setHeader("Content-Type", "application/json"), 
 function sameOrigin(origin, host) {
   if (!origin || !host) return false;
   try {
-    return new URL(origin).host === host;
+    const from = new URL(origin);
+    return from.host === host && ["localhost", "127.0.0.1", "[::1]"].includes(from.hostname);
   } catch {
     return false;
   }
@@ -7558,7 +7572,8 @@ async function dev(appArg, port) {
         }
         if (url.pathname === "/__map/plans.json") {
           const map2 = await load3();
-          return json2(res, { name: map2.config.name, plans: plansData(map2, app, await planPulls(app)) });
+          const pulls = planFiles(app).length ? await planPulls(app) : /* @__PURE__ */ new Map();
+          return json2(res, { name: map2.config.name, plans: plansData(map2, app, pulls) });
         }
         if (url.pathname === "/__map/answer" && req.method === "POST") {
           if (!sameOrigin(req.headers.origin, req.headers.host)) return void (res.statusCode = 403, res.end());

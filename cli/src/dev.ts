@@ -14,7 +14,7 @@ import { fileURLToPath, pathToFileURL } from 'url';
 import { buildGraph, controlFor, flowNodes, flowsOf, loadMap, type AppMap } from '@appmap/core';
 import { NodeFSAdapter } from './fs-adapter.js';
 import { blueprintFs } from './cli-adapter.js';
-import { decisionsData, planPulls, plansData, viewer, writeAnswer } from './blueprint-view.js';
+import { decisionsData, planFiles, planPulls, plansData, viewer, writeAnswer } from './blueprint-view.js';
 
 // cli/dev: the map page, the scene page and the Next.js stand-ins. The bundle (cli/bin) and tsc's output (cli/dist)
 // both sit next to it.
@@ -132,7 +132,9 @@ const json = (res: ServerResponse, value: unknown) => (res.setHeader('Content-Ty
 export function sameOrigin(origin: string | undefined, host: string | undefined): boolean {
   if (!origin || !host) return false;
   try {
-    return new URL(origin).host === host;
+    const from = new URL(origin);
+    // A site that points its own name at this computer gets the same origin and host: only a local name counts.
+    return from.host === host && ['localhost', '127.0.0.1', '[::1]'].includes(from.hostname);
   } catch {
     return false;
   }
@@ -174,7 +176,9 @@ export async function dev(appArg: string, port: number): Promise<void> {
         }
         if (url.pathname === '/__map/plans.json') {
           const map = await load();
-          return json(res, { name: map.config.name, plans: plansData(map, app, await planPulls(app)) });
+          // gh is slow: with no plan, the page does not wait for it.
+          const pulls = planFiles(app).length ? await planPulls(app) : new Map();
+          return json(res, { name: map.config.name, plans: plansData(map, app, pulls) });
         }
         if (url.pathname === '/__map/answer' && req.method === 'POST') {
           if (!sameOrigin(req.headers.origin, req.headers.host)) return void ((res.statusCode = 403), res.end());

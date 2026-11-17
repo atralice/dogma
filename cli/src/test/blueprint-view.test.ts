@@ -149,4 +149,18 @@ test('only a page of the server itself can send an answer', () => {
   assert.equal(sameOrigin('https://evil.example', 'localhost:6006'), false);
   assert.equal(sameOrigin(undefined, 'localhost:6006'), false);
   assert.equal(sameOrigin('null', 'localhost:6006'), false);
+  assert.equal(sameOrigin('http://127.0.0.1:6006', '127.0.0.1:6006'), true);
+  // A site whose own name points at this computer: the origin and the host match, and it is still refused.
+  assert.equal(sameOrigin('http://evil.example:6006', 'evil.example:6006'), false);
+});
+
+test('an answer that cannot leave the computer says so, and the answer stays in the blueprint folder', async () => {
+  const { root, folder } = blueprintRepo();
+  const { map } = await load(root);
+  git(folder, 'remote', 'set-url', 'origin', join(tmpdir(), 'appmap-no-such-remote'));
+  assert.throws(
+    () => writeAnswer(map, root, { uid: U2, value: 'b', text: 'B.', lang: 'en' }, { id: 'antonio' }, '2026-11-17'),
+    /did not leave this computer.*map blueprint save/s,
+  );
+  assert.match(readFileSync(join(folder, 'decisions', `${U2}.yaml`), 'utf8'), /^answer:/m);
 });

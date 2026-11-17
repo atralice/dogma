@@ -64,11 +64,11 @@
   .msg.bad { color: var(--crit); }
   .note { margin-top: 10px; padding: 8px 12px; border-radius: 8px; background: var(--raised); color: var(--muted); font-size: 12px; }
   input[type=search] { width: 100%; padding: 7px 10px; border: 1px solid var(--line); border-radius: 6px; background: var(--panel); margin-bottom: 8px; }
-  .row { display: grid; grid-template-columns: 90px 1fr auto; gap: 12px; padding: 8px 4px; border-bottom: 1px solid var(--line); cursor: pointer; align-items: baseline; }
+  .row { display: grid; grid-template-columns: 70px minmax(0, 1fr) minmax(0, 40%); gap: 12px; padding: 8px 4px; border-bottom: 1px solid var(--line); cursor: pointer; align-items: baseline; }
   .row:hover { background: var(--raised); }
-  .row .ans { color: var(--muted); font-size: 12px; text-align: right; }
+  .row .ans { color: var(--muted); font-size: 12px; text-align: right; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
   .row.old { opacity: .55; }
-  .more { padding: 4px 4px 16px 106px; color: var(--muted); font-size: 12px; border-bottom: 1px solid var(--line); }
+  .more { padding: 4px 4px 16px 86px; color: var(--muted); font-size: 12px; border-bottom: 1px solid var(--line); }
   .more p { margin: 4px 0; }
   table { width: 100%; border-collapse: collapse; }
   th { text-align: left; font-weight: 500; color: var(--faint); font-size: 12px; padding: 6px 8px; border-bottom: 1px solid var(--line-strong); }
@@ -215,8 +215,10 @@ function renderPlans({ name, plans: P }) {
     return;
   }
   const decisions = (p) => {
+    const answered = p.decisions.filter((d) => d.known && d.answer).length;
     const waiting = p.decisions.filter((d) => d.known && !d.answer).length;
-    return `${p.decisions.length - waiting} answered${waiting ? `, <b>${waiting} waiting</b>` : ''}`;
+    const unknown = p.decisions.length - answered - waiting;
+    return `${answered} answered${waiting ? `, <b>${waiting} waiting</b>` : ''}${unknown ? `, ${unknown} not found` : ''}`;
   };
   main.innerHTML = `<h1>Plans</h1><p class="sub">The status comes from the pull requests that name each plan. Only "Abandoned" is written by hand.</p>
     <table><thead><tr><th>#</th><th>Plan</th><th>Status</th><th>Pull requests</th><th>Decisions</th><th>Needs</th></tr></thead><tbody>
