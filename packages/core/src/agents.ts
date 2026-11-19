@@ -24,7 +24,7 @@ export function agentsBlock(cli: string = DEFAULT_CLI, blueprint = false): strin
     ? 'The stakeholder answers on the blueprint. Only a proposal that is hard to reverse waits for the answer before the merge.'
     : 'The stakeholder answers each proposal before the merge.';
   const log = blueprint
-    ? 'the `decisions/` folder of the blueprint is a log of questions and answers (ids like D-12), and its `plans/` folder holds the plans. The blueprint is a branch of its own, apart from the code: `map blueprint` makes a folder for it and prints the path.'
+    ? 'the `decisions/` folder of the blueprint is a log of questions and answers (ids like D-12), and its `plans/` folder holds the plans. The blueprint is a branch of its own, apart from the code: `map blueprint` makes a folder for it and prints the path. When the work follows a plan of the blueprint, add the line `Plan: <file name of the plan>` to the pull request description, for example `Plan: 007-search`.'
     : '`.map/decisions/` is a log of questions and answers (ids like D-12).';
   return `${AGENTS_START}
 ## AppMap

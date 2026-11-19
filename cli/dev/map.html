@@ -320,6 +320,7 @@
 </head>
 <body>
 <header>
+  <span id="blueprint" hidden><a class="toComponents" href="/__map/decisions">Decisions</a> <a class="toComponents" href="/__map/plans">Plans</a></span>
   <div class="nav"><button id="back" aria-label="Back">←</button><button id="up" aria-label="Up">↑</button></div>
   <nav class="levels" id="levels"></nav>
   <div class="seg" id="roles"></div>
@@ -342,6 +343,8 @@ let M, byId, places, waysOut, doorOf, role = '', route = null;
 const storyIndex = fetch('/index.json').then((r) => (r.ok ? r.json() : null)).catch(() => null);
 Promise.all([fetch('data.json').then((r) => r.json()), storyIndex]).then(([d, index]) => {
   M = d;
+  // A repo with a blueprint (D-78): the Decisions and Plans pages are one click away.
+  document.getElementById('blueprint').hidden = !M.blueprint;
   for (const e of Object.values(index?.entries ?? {})) {
     for (const t of e.tags ?? []) if (t.startsWith('map:')) stories.set(t.slice(4), e.id);
     const file = e.componentPath?.replace(/^\.\//, '');
