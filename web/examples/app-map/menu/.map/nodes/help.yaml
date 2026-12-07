@@ -1,6 +1,0 @@
-id: help
-kind: screen
-surface: web
-title: Help
-door:
-  address: /help

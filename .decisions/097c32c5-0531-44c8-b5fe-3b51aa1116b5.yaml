@@ -1,0 +1,49 @@
+uid: 097c32c5-0531-44c8-b5fe-3b51aa1116b5
+id: D-64
+title: Who fills in the usage table of the proof
+question:
+  type: choice
+  instructions: >-
+    The usage table in each pull request has a row for each agent session: start, end, tokens, agent time and
+    step-ins. The agent cannot see these numbers, so it writes unknown in each cell. Claude Code keeps a transcript of
+    each session on the computer, with times, tokens, prompts and permissions. Who fills in the table?
+  criteria:
+    map-proof: >-
+      map proof reads the Claude Code transcripts of the branch on this computer and fills in one row for each session.
+      Tokens are input, output and cache writes, with no cache reads. Agent time adds up each prompt of the person to
+      the last entry before the next prompt. Step-ins are the prompts after the first, the questions of the agent, and
+      the permissions that the person gave or refused. It writes counts and times only. With another tool, the
+      template stays for the agent to fill in.
+    agent: The agent fills in the table, as now. It writes unknown when it cannot find a number.
+    remove: The usage table leaves the proof.
+scope: feature:proof-template
+answer:
+  value: map-proof
+  by: antonio
+  at: "2026-10-23"
+  recorded_by: claude
+proposed:
+  value: map-proof
+  by: claude
+  at: "2026-10-23"
+  why: >-
+    The agent writes unknown in every cell now, so the table tells nothing. The transcripts have all the numbers, and
+    reading them needs no setting and sends nothing.
+options:
+  map-proof:
+    gain: Real numbers in each pull request with no work from the agent, and they can be read back from the pull requests later.
+    risk: >-
+      The CLI reads files outside the repo, in the Claude Code folder. The numbers follow the transcript format of
+      Claude Code, which can change. A session counts only the part that it did on the branch.
+    example: Antonio opens a pull request and sees "1 | 2026-10-23T17:55Z | 2026-10-23T18:40Z | 182000 | 31m | 2".
+    reverse: { cost: easy, why: "Remove the reader; the template comes back." }
+  agent:
+    gain: No code to keep.
+    risk: The table shows unknown in each cell, as in the pull requests now.
+    example: The pull request shows "1 | unknown | unknown | unknown | unknown | 0".
+    reverse: { cost: easy, why: "Add the reader later." }
+  remove:
+    gain: A shorter proof.
+    risk: No record of the cost of each change.
+    example: The pull request has the plain summary and the proof, and no usage table.
+    reverse: { cost: easy, why: "Add the table again." }

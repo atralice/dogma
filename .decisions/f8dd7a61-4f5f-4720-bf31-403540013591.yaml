@@ -1,0 +1,42 @@
+uid: f8dd7a61-4f5f-4720-bf31-403540013591
+id: D-145-2
+title: Links to decisions
+question:
+  type: choice
+  instructions: >-
+    Prompts, pull request descriptions and AppMap pages name decisions by id (D-14). A person wants to click the id and
+    open the decision in AppMap. The CLI and the agents do not know the address of AppMap. How does text that is
+    written outside the web app get the link?
+  criteria:
+    prompt-carries-origin: The web app puts its own address in each prompt that it builds. The agent copies the links from the prompt. The CLI on its own prints the id and the file path.
+    appmap-yaml-field: A new field app in .map/appmap.yaml holds the address of AppMap. The CLI, the gate and agents always print AppMap links.
+    github-file: The link opens the decision file on GitHub. No address is necessary.
+scope: feature:decisions-page
+raised_in: https://github.com/atralice/appmap/pull/145
+answer:
+  value: prompt-carries-origin
+  by: antonio
+  at: "2026-10-08"
+  recorded_by: claude
+follow_up: https://github.com/atralice/appmap/issues/147
+proposed:
+  value: prompt-carries-origin
+  by: claude
+  at: "2026-10-08"
+  why: It adds no setting. Most decisions that a person reads are in a pull request that an AppMap prompt started.
+options:
+  prompt-carries-origin:
+    gain: No new setting. The links always use the address of the AppMap that built the prompt.
+    risk: Output of the CLI on its own has no AppMap link.
+    example: The ticket prompt says "Link decisions as https://<AppMap>/r/atralice/appmap/decisions/<uid>", and the pull request description lists D-14 as a link.
+    reverse: { cost: easy, why: "Add the field later. The link shape stays the same." }
+  appmap-yaml-field:
+    gain: Every tool prints the link, also with no AppMap prompt.
+    risk: A new setting in each repo. It must change when the address of AppMap changes.
+    example: "app: https://appmap.example.com in .map/appmap.yaml, and map decisions prints a link for each decision."
+    reverse: { cost: easy, why: "Remove the field. Tools fall back to the id and the file path." }
+  github-file:
+    gain: No address and no setting.
+    risk: The link opens YAML on GitHub, not the decision page in AppMap.
+    example: D-14 links to .map/decisions/26fdaecf-....yaml on GitHub.
+    reverse: { cost: easy, why: "Change the link shape in the prompt and the CLI." }

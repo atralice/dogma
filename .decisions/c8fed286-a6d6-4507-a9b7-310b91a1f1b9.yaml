@@ -1,0 +1,46 @@
+uid: c8fed286-a6d6-4507-a9b7-310b91a1f1b9
+id: D-66
+title: A phone and a desktop picture of one screen
+question:
+  type: choice
+  instructions: >-
+    Today a screen node has one picture. Antonio wants a phone picture and a desktop picture of each screen. The card
+    on the map shows the picture of the intended view (D-71), and the screen panel shows both. How does a node name
+    its two pictures?
+  criteria:
+    picture-map: >-
+      The picture field takes a path or a map with phone and desktop paths. A path alone is the picture of the intended
+      view, so the maps of today stay valid.
+    two-fields: The node keeps picture for the intended view and gets a new field for the picture of the other view.
+    file-name: >-
+      The node keeps one picture field. The map finds the other picture by its file name, for example
+      athlete-today.desktop.png next to athlete-today.png.
+scope: module:core
+proposed:
+  value: picture-map
+  by: claude
+  at: "2026-10-23"
+  why: >-
+    One field holds all pictures of a screen, so tools read one place. The maps of today stay valid with no change.
+    A file-name rule is a hidden rule: a reader of the YAML cannot see the second picture.
+options:
+  picture-map:
+    gain: One field. Old maps stay valid. The YAML shows each picture.
+    risk: The field has two shapes, so each tool that reads it must accept both.
+    example: "athlete-today has picture: { phone: .map/pictures/athlete-today.phone.png, desktop: .map/pictures/athlete-today.desktop.png }."
+    reverse: { cost: some-work, why: "Turn each map back into one path, and remove the second shape from the tools." }
+  two-fields:
+    gain: Each field has one shape.
+    risk: Which field is phone and which is desktop depends on the intended view, so a reader must find the view first.
+    example: athlete-today has picture for the phone and a second field for the desktop.
+    reverse: { cost: easy, why: "Remove the second field." }
+  file-name:
+    gain: No schema change. The screenshot script writes two files, and the YAML stays the same.
+    risk: A hidden rule. The validator cannot say that a second picture is missing or wrong.
+    example: athlete-today.png is the phone picture, and athlete-today.desktop.png sits next to it.
+    reverse: { cost: easy, why: "Delete the extra files." }
+answer:
+  value: picture-map
+  by: antonio
+  at: "2026-10-23"
+  recorded_by: claude

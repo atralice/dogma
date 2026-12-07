@@ -1,6 +1,0 @@
-id: map-pack
-surface: cli
-title: Map Pack
-what: The old command map pack, a slice of the map for a part. It left with ticket 177 (D-177-4). Agents work from the files, the AGENTS.md block and map check.
-deprecated: true
-owners: [antonio]

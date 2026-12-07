@@ -1,0 +1,45 @@
+uid: 9f7fce0d-a528-4383-a045-4868dad5cc21
+id: D-181-4
+title: The tools catalog
+question:
+  type: choice
+  instructions: >-
+    .map/tools.yaml lists the tools that agents may use, with grants, and map doctor checks them on a machine. The
+    Control page shows and grants them. Its proof block names the test command and the preview and screenshot tools
+    that map proof asks for. Does the catalog stay, and where does the proof get its commands?
+  criteria:
+    remove: >-
+      tools.yaml, map doctor, the Tools panel and the tool grants leave. The proof template asks which tests ran, and
+      the agent finds the tests as it finds the rest of the code. No new setting.
+    remove-proof-in-appmap: The catalog leaves, and a proof block in appmap.yaml keeps the test command.
+    keep: The catalog stays.
+scope: feature:map-doctor
+raised_in: https://github.com/atralice/appmap/issues/181
+answer:
+  value: remove
+  by: antonio
+  at: "2026-10-19"
+  recorded_by: claude
+proposed:
+  value: remove
+  by: claude
+  at: "2026-10-19"
+  why: >-
+    It is the registry job, which Antonio removed. A proof setting with no catalog is a new setting, and agents find the
+    tests in the repo.
+options:
+  remove:
+    gain: No catalog to keep, no grants, no doctor. AppMap is rails and a window.
+    risk: Agents get no list of granted tools from AppMap, and the proof has no default test command.
+    example: An agent reads package.json, runs the tests, and writes them in the proof.
+    reverse: { cost: some-work, why: "The catalog, doctor and panel come back from git history; each repo writes its file again." }
+  remove-proof-in-appmap:
+    gain: The proof keeps a known test command.
+    risk: A new setting in appmap.yaml.
+    example: appmap.yaml has proof tests npm test.
+    reverse: { cost: easy, why: "Remove the field." }
+  keep:
+    gain: Agents know which tools they may use.
+    risk: A catalog, grants and a command to keep.
+    example: The Control page grants the staging database to agents.
+    reverse: { cost: easy, why: "Remove it later." }

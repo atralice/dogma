@@ -1,0 +1,43 @@
+uid: 26024e6c-0f73-410c-9ce8-28d22334f651
+id: D-85
+title: Which status a plan has
+question:
+  type: choice
+  instructions: >-
+    The Plans page shows a status for each plan. AppMap works out "not started", "in work" and "shipped" from the
+    pull requests that name the plan. Which statuses does a plan have?
+  criteria:
+    three: Not started, in work and shipped. AppMap works out all three.
+    three-and-abandoned: The three, and "Abandoned", which a person writes one time in the plan, with the reason.
+    three-abandoned-and-blocked: The three, "Abandoned", and "Blocked".
+scope: global
+answer:
+  value: three-and-abandoned
+  by: antonio
+  at: "2026-11-15"
+  said:
+    lang: en
+    text: '"3- nope, maybe abandon, maybe blocked", then "maybe remove the blocked.."'
+  recorded_by: claude
+proposed:
+  value: three
+  by: claude
+  at: "2026-11-15"
+  why: Each value comes from the pull requests, so it cannot go stale.
+options:
+  three:
+    gain: No person writes a status, so no status goes stale.
+    risk: A plan that nobody will do looks like "not started" for ever.
+    example: The leaderboards plan was dropped, and it still shows "not started".
+    reverse: { cost: easy, why: A new value is one rule in the view. }
+  three-and-abandoned:
+    gain: A dropped plan shows as dropped, with its reason, so nobody plans it again by mistake.
+    risk: A person must remember to write the line.
+    example: 'The leaderboards plan has "Abandoned: the coaches did not want it", and the Plans page shows that.'
+    reverse: { cost: easy, why: The view reads one line of the plan file. }
+  three-abandoned-and-blocked:
+    gain: A plan that waits for something shows it.
+    risk: A person writes "Blocked", and it stays after the block goes, so the status is wrong.
+    example: The payments plan says "Blocked" for a month after the bank answered.
+    reverse: { cost: easy, why: The view reads one line of the plan file. }
+verify: A plan with an "Abandoned" line shows "Abandoned" on the Plans page, and no plan shows "Blocked".

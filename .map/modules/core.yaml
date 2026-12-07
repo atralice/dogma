@@ -1,4 +1,0 @@
-id: core
-title: Core library
-paths: [packages/core/src/**]
-owners: [antonio]

@@ -1,6 +1,0 @@
-id: not-found
-kind: screen
-surface: mission-control
-title: "404"
-what: "The default page of Next.js: no access, or no such part."
-error: true

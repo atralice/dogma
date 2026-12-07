@@ -1,8 +1,0 @@
-id: invitation-link
-kind: message
-title: Invitation link
-what: "The developer copies the link and sends it. It works once, for 7 days."
-channel: other
-modules: [web-auth]
-arcs:
-  - { name: Invitation link, to: sign-in.invite, control: link }

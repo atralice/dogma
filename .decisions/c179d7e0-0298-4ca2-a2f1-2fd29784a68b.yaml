@@ -1,0 +1,39 @@
+uid: c179d7e0-0298-4ca2-a2f1-2fd29784a68b
+id: D-67
+title: An action that can only fail also goes in the tray
+question:
+  type: choice
+  instructions: >-
+    D-62 puts an action that leaves the person on the same screen in the tray of that screen. Today the rule takes
+    only an action with no arcs. Many actions stay on the screen when they work, and have one arc to an error page when
+    they fail. In gb, about 20 actions of the week editors are like this. Each one gets a dot and a long line to the
+    error page, so the editors are hard to read. What does the map do with such an action?
+  criteria:
+    tray-with-errors: >-
+      An action with no arc out but to errors goes in the tray. Its row in the tray names the errors, for example
+      "can fail: Error".
+    dot: The action keeps its dot and its error line, as today.
+scope: module:ui
+proposed:
+  value: tray-with-errors
+  by: claude
+  at: "2026-10-23"
+  why: >-
+    Antonio asked for a map where the nodes and the arcs are clear. With this rule the trainer part of the gb map loses
+    about 20 dots and their lines, and each error still shows in the tray row.
+options:
+  tray-with-errors:
+    gain: A busy screen has one chip in place of many dots and lines. The error is still on the map, in the row.
+    risk: The error is text in the tray, not a line to the error page. A click on the error page does not light the action.
+    example: 'On Semana in gb, "Agregar ejercicio" is a row of the tray with "can fail: Error".'
+    reverse: { cost: easy, why: "One condition in the rule and the row text." }
+  dot:
+    gain: Each error is a line that you can follow to the error page.
+    risk: The week editors of gb have about 20 dots and long lines that cross.
+    example: On Semana in gb, "Agregar ejercicio" keeps a dot with a dashed line to Error.
+    reverse: { cost: easy, why: "Nothing to change." }
+answer:
+  value: tray-with-errors
+  by: antonio
+  at: "2026-10-23"
+  recorded_by: claude

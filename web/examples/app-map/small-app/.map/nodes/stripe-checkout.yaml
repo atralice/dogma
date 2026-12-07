@@ -1,6 +1,0 @@
-id: stripe-checkout
-kind: third-party
-title: Stripe Checkout
-owner: Stripe
-arcs:
-  - to: invoice

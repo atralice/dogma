@@ -1,0 +1,46 @@
+uid: d36cd4c3-4d53-4be9-89c0-b4a8b797359e
+id: D-175-2
+title: Usage data and the Measure page
+supersedes: ba45a87b-2eec-4b75-9483-d6e5f200e35c
+question:
+  type: choice
+  instructions: >-
+    D-49 collects all the usage data that the hooks and GitHub give, and the Measure page shows it. Ticket 175 removes
+    the plugin, so its usage hooks leave. Does AppMap keep collecting usage and keep the Measure page?
+  criteria:
+    remove: >-
+      Usage collection (map usage, the usage endpoint) and the Measure page leave. The usage table in the proof of each
+      pull request stays.
+    github-only: The Measure page stays, with the numbers from GitHub only.
+    hooks-in-settings: The usage hooks move to the repo settings, and the Measure page stays.
+scope: feature:measure-page
+raised_in: https://github.com/atralice/appmap/issues/175
+answer:
+  value: remove
+  by: antonio
+  at: "2026-10-18"
+  recorded_by: claude
+  why: It should not read GitHub.
+proposed:
+  value: remove
+  by: claude
+  at: "2026-10-18"
+  why: >-
+    With no plugin and no GitHub, the page has no data. Cost and speed change no control and no decision, and the usage
+    table in each pull request still shows the cost of that change.
+options:
+  remove:
+    gain: No collector, endpoint or page to keep. The window shows only what a person judges or decides.
+    risk: No chart of cost and speed across changes.
+    example: Antonio opens the window and sees the Map, Decisions, Tickets and Control. The cost of one change is in its pull request.
+    reverse: { cost: some-work, why: "The page and the collector come back from git history; the data from the gap is lost." }
+  github-only:
+    gain: Some numbers stay with no plugin.
+    risk: The page reads GitHub.
+    example: Measure shows pull requests merged per week from the GitHub sync.
+    reverse: { cost: easy, why: "Remove the page later." }
+  hooks-in-settings:
+    gain: Usage by step and model stays.
+    risk: Hooks and an endpoint to keep, and a token in each repo.
+    example: The repo settings send session counts to AppMap.
+    reverse: { cost: easy, why: "Remove the hooks later." }

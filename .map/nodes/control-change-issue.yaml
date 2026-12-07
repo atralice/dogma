@@ -1,6 +1,0 @@
-id: control-change-issue
-kind: message
-title: Control change issue
-what: A GitHub issue. The developer sees it in Needs you on the home.
-channel: github
-modules: [web-control]

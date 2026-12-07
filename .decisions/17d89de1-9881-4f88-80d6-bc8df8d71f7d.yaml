@@ -1,0 +1,36 @@
+uid: 17d89de1-9881-4f88-80d6-bc8df8d71f7d
+id: D-185-1
+title: One list of what waits for you
+question:
+  type: choice
+  instructions: >-
+    The home shows two lists of what waits for a person: the Waiting on you strip (reviews and decisions, with their age) and Needs you (decisions and approvals). Do both stay?
+  criteria:
+    one-list: >-
+      The strip merges into Needs you. One list, and each item shows how long it waits.
+    two-lists: >-
+      Both lists stay.
+scope: feature:map-page
+raised_in: https://github.com/atralice/appmap/issues/185
+answer:
+  value: one-list
+  by: antonio
+  at: "2026-10-19"
+  recorded_by: claude
+proposed:
+  value: one-list
+  by: claude
+  at: "2026-10-19"
+  why: >-
+    The two lists show the same work twice.
+options:
+  one-list:
+    gain: One place to look.
+    risk: None.
+    example: Antonio sees review 171, waiting 2 h, in Needs you.
+    reverse: { cost: some-work, why: "The strip comes back from git history." }
+  two-lists:
+    gain: A short strip at the top.
+    risk: The same items twice.
+    example: The strip and Needs you both list review 171.
+    reverse: { cost: easy, why: "Merge them later." }

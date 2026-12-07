@@ -1,6 +1,0 @@
-id: branch-view
-surface: mission-control
-title: Branch View
-what: The old branch picker and branch bar, which showed the map of another branch. They left with ticket 179 (D-179-1). A decision page still opens a proposal from its branch.
-deprecated: true
-owners: [antonio]

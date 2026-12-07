@@ -1,6 +1,0 @@
-id: email
-title: Email
-paths:
-  - src/email/**
-calls:
-  - postmark

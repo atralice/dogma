@@ -1,9 +1,0 @@
-id: pay
-title: Pay an invoice
-what: A member logs in, opens an invoice and pays it with Stripe.
-steps:
-  - node: log-in
-  - node: dashboard
-  - node: invoices
-  - node: invoice
-  - node: stripe-checkout

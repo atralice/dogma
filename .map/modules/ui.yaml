@@ -1,3 +1,0 @@
-id: ui
-title: UI components
-paths: ["ui/src/**", ui/stylex.config.ts, ui/vite.config.ts, ui/vitest.config.ts, ui/vitest.setup.ts]

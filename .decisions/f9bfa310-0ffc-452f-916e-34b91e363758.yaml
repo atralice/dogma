@@ -1,0 +1,35 @@
+uid: f9bfa310-0ffc-452f-916e-34b91e363758
+id: D-84
+title: When an answer from the local view leaves the computer
+question:
+  type: choice
+  instructions: After a person presses Answer in the local view, when does the answer go to the blueprint branch on GitHub?
+  criteria:
+    at-once: The view pushes the answer to the blueprint branch at once.
+    later: The view keeps the answer on the computer. The person or an agent pushes it later.
+scope: global
+answer:
+  value: at-once
+  by: antonio
+  at: "2026-11-15"
+  said:
+    lang: en
+    text: '"2- at once"'
+  recorded_by: claude
+proposed:
+  value: at-once
+  by: claude
+  at: "2026-11-15"
+  why: The agent that waits on a hard-to-reverse proposal sees the answer immediately.
+options:
+  at-once:
+    gain: Agents and other people see the answer at once.
+    risk: A wrong click sends an answer. A new decision must replace it.
+    example: Toni answers "Who sees the payments page", and the agent that waits on it continues a minute later.
+    reverse: { cost: easy, why: The view can keep the answer and push it later. }
+  later:
+    gain: The person can collect answers and send them together.
+    risk: An answer stays on one computer, and nobody else sees it.
+    example: Toni answers three proposals, forgets to push, and the agent still waits the next day.
+    reverse: { cost: easy, why: The view can push at once. }
+verify: An answer from the local view is on the blueprint branch on GitHub within one minute.

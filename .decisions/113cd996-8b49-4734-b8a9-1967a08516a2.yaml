@@ -1,0 +1,137 @@
+uid: 113cd996-8b49-4734-b8a9-1967a08516a2
+id: D-88
+title: What AppMap is, with decisions only
+supersedes:
+  - 0135a1fc-4a1b-4306-8b6f-81de9ba2a468 # D-181-5
+  - 0480b7f2-ce9f-4b2d-98f3-0aaa53a43c89 # D-181-1
+  - 07e4afd6-e453-40bd-bc65-85611ec505a6 # D-96-1
+  - 0b13adf8-addd-4926-a649-afd2753e5ea6 # D-43
+  - 0e501ae6-9fd9-4ad6-aa0b-d76bc018ddc3 # D-62
+  - 11efce57-0c42-4837-85b8-ed48cac718f8 # D-47
+  - 134b0aa3-47a2-4e9a-9ee0-8cb32e4f6880 # D-42
+  - 17308b3a-e678-4282-9941-21461a467ec6 # D-11
+  - 17d89de1-9881-4f88-80d6-bc8df8d71f7d # D-185-1
+  - 182fa96e-7555-452b-a3a1-fef1b51a782f # D-22
+  - 186a5d3c-bc6c-4b47-b553-e51002a75e7d # D-185-2
+  - 1ae7e8ab-fc01-48e6-8cc1-97db180acfc5 # D-13
+  - 1db699fb-1d31-43d3-a59d-56ab5a83f696 # D-12
+  - 1f264497-7e08-45af-946d-92ef2ac24f09 # D-185-3
+  - 217bf6c3-eb4b-43f3-91b9-c2712ab4dc91 # D-35
+  - 2199b478-5319-4a12-8d6e-0144d1acf4f4 # D-172-1
+  - 2687939e-0734-450f-ac2f-c04be73b461d # D-183-5
+  - 2952e801-126f-42ad-b681-75a5579e79e7 # D-177-3
+  - 2dc9372e-ceb0-49a9-bfa1-a13c0554ee2d # D-26
+  - 2df44c36-14dd-483b-8427-f6385a62ed0f # D-37
+  - 31f64793-7e2d-410f-b103-2625aa895ba4 # D-6
+  - 33c4bb91-8b18-4632-b29d-c06dbb123a03 # D-81
+  - 3be63953-bd96-434a-92b8-c181d2367c9d # D-5
+  - 3be9e5d1-df4c-422f-a49b-5f1491f08984 # D-32
+  - 412b3461-2a1d-4532-ad3a-5a941b389e6d # D-48
+  - 43d8b7ef-755f-4568-8ea6-19863be31d37 # D-181-3
+  - 45111024-dd4f-49c3-9576-a4b6c617c2f6 # D-95-1
+  - 463c184c-f7b8-41c4-9752-062338f73dc3 # D-148-1
+  - 46bf43a2-0379-4f28-ba9e-2a962df0a154 # D-3
+  - 4973fc1e-9c42-400a-8092-e7357137f7d0 # D-72-1
+  - 4d75706c-a726-4645-b0c7-9fd6e5ffbd6a # D-179-1
+  - 50fc5d50-5058-4afb-a054-974c49d528ec # D-74
+  - 547c2151-2fa3-46d7-8010-6db3892ee619 # D-183-1
+  - 554e565c-701d-42be-ae0b-550771e07484 # D-39
+  - 5ea23847-55a9-4424-83d2-ef11064604d8 # D-164-2
+  - 5f480dad-c914-4277-8274-c9349a850277 # D-183-10
+  - 5f95cf87-c1ba-40c1-8d25-9e9ea8619e5a # D-181-2
+  - 64faab42-86a6-40a2-b2d1-c85a6099765b # D-45
+  - 685bc15a-518f-4c43-8aa7-b40d6c5bc880 # D-8
+  - 69aa9b55-63a6-4b93-864d-8e5283c23c37 # D-68
+  - 6b097dfc-9d3c-4d54-8cfc-0685cd9d4b63 # D-164-1
+  - 6d5a4b03-ab34-4a4c-b18c-2b1cdd4db38e # D-54
+  - 72f58149-f3e0-435d-a643-21d55e934c01 # D-72
+  - 72f88048-6ad8-4dae-9ea2-2cac0b92337c # D-23
+  - 78dd808b-3d90-47da-a19d-87e4251c8b63 # D-141-2
+  - 793959a9-b969-4ac9-a0e1-b6f47652259b # D-73
+  - 7958d95e-c562-45d7-89f6-dc1e2c982436 # D-76
+  - 7dead949-5546-424a-8693-4fda060fa26d # D-75
+  - 7f74f318-41e2-4bfd-a271-77dfd88a3942 # D-183-2
+  - 844fc8c6-4aa6-4bc8-b338-055c5f6580ac # D-57
+  - 8c7d6408-b07e-4f09-83eb-0808444b5df3 # D-96-2
+  - 95a74895-b575-451e-b96e-30c599b6507b # D-2
+  - 96229099-7fd0-4bf8-8307-747fcf69c92f # D-183-4
+  - 9a905a15-0028-4acc-8194-7d478baf54d5 # D-93-2
+  - 9da05890-beaf-4a0a-b470-d41e34ae5cd6 # D-60
+  - 9e8e7e55-489e-4827-ada0-c0ce906b40f2 # D-93-3
+  - 9f7fce0d-a528-4383-a045-4868dad5cc21 # D-181-4
+  - a18949a6-059e-4951-afa0-531faaf67ecb # D-55
+  - a216b74d-ebac-42f3-805f-b30234cf67a0 # D-56
+  - a6ba7daa-6b9c-4073-bec3-4212e7405f58 # D-80
+  - a93946d9-9407-4ac5-b962-25323f7fd1eb # D-183-9
+  - b28a2bdf-1f24-47d3-a150-73ec6fde5dae # D-4
+  - b751e58f-e3fd-4794-b76a-5dd9978b1980 # D-69
+  - bc10534b-1a45-4588-be14-12483bd7aa4b # D-25
+  - bf4f04ec-0d0c-46d3-a187-c06e52bfe52f # D-183-6
+  - c179d7e0-0298-4ca2-a2f1-2fd29784a68b # D-67
+  - c4c3ca99-16a6-4f00-8b13-bc2afbf6e0bf # D-177-4
+  - c4cc02bc-9f9f-4366-9f32-752f5334d914 # D-96-3
+  - c8fed286-a6d6-4507-a9b7-310b91a1f1b9 # D-66
+  - ca8ab0a1-59c7-42e9-a914-a525dbb3eb72 # D-183-8
+  - ce1d5c3a-f37e-4c8e-880d-3fcfabbccb12 # D-30
+  - cef5afb4-42ec-4ebb-85f9-971e57f23df4 # D-177-2
+  - d0aa8a47-45c7-4db9-a74b-6ec0024e78e2 # D-71
+  - d145ef17-3d71-48a6-9f9c-ffda8f31daa2 # D-70
+  - d36cd4c3-4d53-4be9-89c0-b4a8b797359e # D-175-2
+  - d377b424-770f-458e-814b-f477fffac1f9 # D-40
+  - d3976b12-73b4-4bea-9c13-a0618c95ef6e # D-172-2
+  - d6b9da0a-96f1-495f-8275-9c43ecceffdc # D-15
+  - dd64b3b1-da8f-4c90-8309-653736ce0147 # D-183-3
+  - e2e06680-e265-468e-83ed-d13352e0b400 # D-183-7
+  - e5c6aa74-1e4b-4b97-8467-2c321adfc936 # D-31
+  - e93dbba2-2c86-4266-968e-efa6a03ec96c # D-38
+  - eb113c74-d897-4d85-9f5e-30b0a503fb5b # D-145-1
+  - ebbcf19a-3be7-4fda-b1ba-153d0f65f759 # D-175-4
+  - eff103ca-9575-46ff-b223-837c4e63afb8 # D-175-1
+  - f3b9fa4d-3d8c-45c0-a605-0bc104ea4a0a # D-63
+  - f8dd7a61-4f5f-4720-bf31-403540013591 # D-145-2
+  - fb6c1553-3b60-4343-b02a-e123bbe66eea # D-61
+  - fbc917d0-099f-4690-a458-051c313608d6 # D-9
+  - fc2c1f5c-d074-42a0-a920-35f0b5a790bc # D-41
+  - fee28bdd-ffa7-4b80-a315-75789bb066a0 # D-17
+  - 26024e6c-0f73-410c-9ce8-28d22334f651 # D-85
+question:
+  type: choice
+  instructions: >-
+    AppMap had a map of the code, control of who decides each part, proof for each change, a web app and a command
+    line tool. The developer used only the decisions. What does AppMap keep?
+  criteria:
+    decisions-only: >-
+      AppMap is a pattern to design and build an app from decisions: how the decisions are stored and linked, and
+      one skill that tells agents how to work with them. The map, the control, the proof, the web app and the command
+      line tool leave.
+    keep-all: AppMap stays as it is.
+scope: global
+proposed:
+  value: decisions-only
+  by: claude
+  at: "2026-12-07"
+  why: The developer said that the decisions are the only part that he used in other apps.
+options:
+  decisions-only:
+    gain: An app gets the pattern with one skill and plain files. There is nothing to install and nothing to keep in step with the code.
+    risk: No tool checks a decision file, stops an edit, or stops a merge. An agent that does not load the skill records nothing.
+    example: In a new app, an agent chooses how a refund works. It writes one file in .decisions/ and asks the developer. No map and no check run.
+    reverse: { cost: some-work, why: "The removed code comes back from git, but its hosted services and its build must be set up again." }
+  keep-all:
+    gain: Nothing changes.
+    risk: About 66000 lines stay for parts that nobody uses.
+    example: As today.
+    reverse: { cost: easy, why: "Nothing to undo." }
+verify: A new app uses the pattern with the skill and the files only, and no agent asks for a removed tool.
+answer:
+  value: decisions-only
+  by: antonio
+  at: "2026-12-07"
+  said:
+    lang: en
+    text: >-
+      I think the only good thing about appMap are the decisions. I think we should rethinkg the whole project. and
+      just leave: the pattern to design an build systems based on decisions. [...] a skill to let the agents know and
+      work with this system. maybe a nice dashboard to show the decisions... Not much else. [...] (later message:)
+      strip this one. history is kept in commits
+  recorded_by: claude

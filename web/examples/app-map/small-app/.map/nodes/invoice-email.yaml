@@ -1,8 +1,0 @@
-id: invoice-email
-kind: message
-title: 'Email: new invoice'
-channel: email
-arcs:
-  - name: See the invoice
-    to: invoice
-    control: button

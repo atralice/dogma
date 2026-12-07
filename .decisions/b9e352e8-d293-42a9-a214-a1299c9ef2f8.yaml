@@ -1,0 +1,38 @@
+uid: b9e352e8-d293-42a9-a214-a1299c9ef2f8
+id: D-89
+title: Where the decisions of an app live, with decisions only
+supersedes: aaeaec38-bda0-4cf3-9265-17d307d2ddcb
+question:
+  type: choice
+  instructions: >-
+    D-78 put the plans and the decisions of an app on a branch of their own, apart from the code. AppMap now keeps
+    only the decisions (D-88). Where do the decisions of an app live?
+  criteria:
+    folder-in-repo: In the folder .decisions/ of the app, on the same branch as the code. One file for each decision.
+    branch-apart: On a branch of their own, as D-78 says.
+scope: global
+proposed:
+  value: folder-in-repo
+  by: claude
+  at: "2026-12-07"
+  why: A folder needs no command and no second checkout, so a small app can start with one file.
+options:
+  folder-in-repo:
+    gain: A decision and the code that follows it are in one change. An agent reads the decisions with no setup.
+    risk: A code change can also change an answer, and nothing stops it. Two branches can give the same id to two decisions.
+    example: An agent records a proposal and builds it in one pull request. The developer reads the file in that pull request.
+    reverse: { cost: easy, why: "Move the files to a branch again." }
+  branch-apart:
+    gain: A code change cannot change an answer.
+    risk: Each app needs a second branch and a command to reach it.
+    example: An agent runs a command to get the folder of the branch, writes the file there, and saves it apart from the code.
+    reverse: { cost: easy, why: "Move the files to a folder." }
+verify: An agent in a new app finds and reads the decisions with no command to install.
+answer:
+  value: folder-in-repo
+  by: antonio
+  at: "2026-12-07"
+  said:
+    lang: en
+    text: yeah, a .decisions
+  recorded_by: claude

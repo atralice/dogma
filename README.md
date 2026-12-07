@@ -1,69 +1,26 @@
 # AppMap
 
-AppMap is rails for agents, generated from the code, and one window where a person who reads no code sees what the app is, what changed, what needs them, and what it costs and how fast it goes. Agents do the work. The tracker owns the future. The definition, the features that stay and the non-goals are sections 1 to 3 of the product spec.
+AppMap is a pattern to design and build an app from decisions.
 
-## Documentation
+- A **decision** is a product question, its options, and an answer from a person.
+- An agent makes its best call, records it as a **proposal**, builds it, and asks.
+- An answered decision is a rule. A comment in the code names the decision that the code follows: `(D-12)`.
 
-- **Product Specification:** [`docs/PRODUCT_SPEC.md`](./docs/PRODUCT_SPEC.md) — the single source of truth for what AppMap is and how it works
-- **Schema Reference:** [`docs/SCHEMA.md`](./docs/SCHEMA.md) — what the code reads and checks (schema v4)
+There is nothing to install. The pattern is plain files and one skill.
 
-## Onboard a repo
+## What is here
 
-Paste this into Claude Code (or another agent) in the repo. It needs `gh` with access to `atralice/appmap`, and nothing else:
+- [`skills/decisions/SKILL.md`](./skills/decisions/SKILL.md): the skill. It has the file format, the links and the rules for agents.
+- [`.decisions/`](./.decisions): the decisions of AppMap itself, as an example. Most of them are history.
 
-```
-Set up AppMap in this repo. Read the onboarding skill with `gh api repos/atralice/appmap/contents/skills/appmap-onboard/SKILL.md -H 'Accept: application/vnd.github.raw'` and follow it.
-```
+## Use it in a repo
 
-The skill ([`skills/appmap-onboard/SKILL.md`](./skills/appmap-onboard/SKILL.md)) drafts the map, validates it, lists what it checked and what it guessed, records the first round of control, and adds the AppMap block to `AGENTS.md` or `CLAUDE.md`. It never commits or pushes.
+Install the skill [`skills/decisions`](./skills/decisions) with your skill tool. Or paste this into your agent in the repo (it needs `gh` with access to `atralice/appmap`):
 
-## Running locally
-
-**Prerequisites:** Node 22 or later
-
-**CLI** (no install needed, see [`cli/README.md`](./cli/README.md)):
-```bash
-npx -y github:atralice/appmap init       # in any repo: copies the CLI to .map/bin/
-node .map/bin/map.mjs validate          # then run the repo's copy
-node cli/bin/map.mjs check <file>     # in this repo
+```text
+Set up decisions in this repo. Read the skill with `gh api repos/atralice/appmap/contents/skills/decisions/SKILL.md -H 'Accept: application/vnd.github.raw'` and follow "Set up a repo".
 ```
 
-**Core + CLI from source:**
-```bash
-npm ci
-npm run build:core
-cd cli && npm test
-npm run bundle:cli   # from the root: rebuild cli/bin/map.mjs, then commit it
-```
+## History
 
-**Web app (Next.js 16, React 19):**
-```bash
-cp web/.env.example web/.env.local
-# Edit web/.env.local: set GitHub OAuth/App credentials, and NEXTAUTH_SECRET
-npm run dev --workspace=@appmap/web
-# Open http://localhost:3000
-```
-
-**UI components:**
-```bash
-cd ui
-npm run gallery  # http://localhost:5178
-```
-
-## Testing
-
-```bash
-cd cli && npm test                    # CLI tests
-npm test --workspace=@appmap/web      # Web tests
-cd ui && npm test                     # UI tests
-```
-
-## Deploying
-
-Railway runs:
-- **web:** build `npm run build:web`, start `npm run start:web`
-- **ui-gallery:** build `npm run gallery:build`, start `npm run gallery:serve`
-
-## License
-
-Private — all rights reserved.
+Before December 2026, AppMap also had a map of the code, control, proof bundles, plans, a web app and a command line tool. The developer used only the decisions, so the rest left (D-88, What AppMap is, with decisions only: decisions only). The old code is in the git history.

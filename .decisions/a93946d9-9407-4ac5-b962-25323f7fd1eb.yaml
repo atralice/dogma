@@ -1,0 +1,37 @@
+uid: a93946d9-9407-4ac5-b962-25323f7fd1eb
+id: D-183-9
+title: Where a project names the steps of its work
+supersedes: ad3c4027-308e-42c9-9c4a-88175c442f74
+question:
+  type: choice
+  instructions: >-
+    D-107-1 lets a project name its workflow steps and the model of each in .map/workflow.yaml, and the work prompt lists them. Ticket 183 cuts AppMap to the minimum. Does workflow.yaml stay?
+  criteria:
+    remove: >-
+      workflow.yaml leaves. The work prompt has no step list.
+    workflow-file: >-
+      workflow.yaml stays, as D-107-1 says.
+scope: feature:ticket-prompt
+raised_in: https://github.com/atralice/appmap/issues/183
+answer:
+  value: remove
+  by: antonio
+  at: "2026-10-19"
+  recorded_by: claude
+proposed:
+  value: remove
+  by: claude
+  at: "2026-10-19"
+  why: >-
+    It is a setting on top of the prompts, and AppMap no longer counts usage by step.
+options:
+  remove:
+    gain: No file and no step list to keep.
+    risk: A team cannot tell agents which model to use for each step.
+    example: The ticket prompt has rules and the proof, and no step list.
+    reverse: { cost: some-work, why: "The file and its checks come back from git history." }
+  workflow-file:
+    gain: A team names a model for each step.
+    risk: A setting to keep.
+    example: plan uses one model and build another.
+    reverse: { cost: easy, why: "Remove it later." }

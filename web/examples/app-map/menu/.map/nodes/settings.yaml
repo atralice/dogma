@@ -1,8 +1,0 @@
-id: settings
-kind: screen
-surface: web
-title: Settings
-door:
-  address: /settings
-arcs:
-  - {name: Projects, to: projects, control: plain, menu: true}

@@ -1,7 +1,0 @@
-id: web-auth
-title: Web sign-in
-paths: [web/src/lib/auth.ts, web/src/lib/handoff.ts, web/src/lib/invites.ts, web/src/lib/invited-pages.ts, web/src/lib/invite-actions.ts, web/src/lib/signed-in-person.ts, "web/src/app/auth/**", "web/src/app/api/auth/**", "web/src/app/api/handoff/**", web/src/proxy.ts, "web/src/types/**"]
-deps: [core, web-db, web-github]
-reads: [database]
-writes: [database]
-calls: [github-api]

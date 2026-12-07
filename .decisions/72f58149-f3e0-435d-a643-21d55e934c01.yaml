@@ -1,0 +1,98 @@
+uid: 72f58149-f3e0-435d-a643-21d55e934c01
+id: D-72
+title: How the map shows a screen live
+question:
+  type: choice
+  instructions: >-
+    The map shows a screenshot of a screen and of each state. The developer wants to see the real screen and click
+    it, as in Storybook, with the map as the navigation. It must run on one server, with no change to the app. Three
+    spikes show Día with mock data. The first is a route of the app in a frame of the map. The second is Storybook in
+    the app. The third is AppMap's own server (prototypes/map-dev): it builds the app's components from scenes in
+    .map/scenes. Where does a live screen come from?
+  criteria:
+    map-dev: >-
+      AppMap has its own server (map dev). It builds the app's components with Vite, from the app's folder, and
+      serves the map. A scene file in .map/scenes, in the standard story format (CSF), gives the props of each state
+      of a screen; its tag names the map state, for example map:athlete-day.day-picker. A play step reaches a state that
+      needs clicks. AppMap gives small stand-ins for the Next.js router, links, fonts, images and server actions. The app
+      does not change: without .map, the app works the same.
+    storybook: >-
+      The app has Storybook. A story is one state of a screen: its tag names the map state, for example
+      map:athlete-day.day-picker. A play function reaches a state that needs clicks. Storybook serves the AppMap page at
+      /map/index.html: the map comes first, and its screen view shows the story of the chosen state. A navigation of the
+      router mock goes back to the map. Storybook is the one server. The hosted map keeps the pictures.
+    app-harness: >-
+      A route in the app's own dev build shows the real component of a screen with mock props. The map frames it and
+      sends it the state to show. A fake router sends each navigation to the map. In development only, the route needs no
+      sign-in and allows the local map as its frame.
+    preview-iframe: >-
+      The hosted map opens the app's preview deploy in an iframe at the address of the screen. The person signs in to
+      the preview. The app needs seed data for each state.
+    pictures-only: The map shows only pictures. No live screen.
+scope: module:ui
+answer:
+  value: map-dev
+  by: antonio
+  at: "2026-11-03"
+  said:
+    lang: en
+    text: Yes, record it
+  recorded_by: claude
+proposed:
+  value: map-dev
+  by: claude
+  at: "2026-11-03"
+  why: >-
+    The map-dev spike shows five states of Día and two components on one server, with no change to the app code and
+    no Storybook. The developer wants the app to stay the same without .map, and finds Storybook too big for this
+    job. The scenes use the standard story format, so another tool can read them later.
+options:
+  map-dev:
+    gain: >-
+      One server, and no file of AppMap in the app outside .map. The real components run with props: no sign-in and
+      no database. The scenes are standard CSF, so Storybook or Ladle can read them too.
+    risk: >-
+      AppMap keeps the Next.js stand-ins (about 100 lines) and must follow Next.js changes. The map shows client
+      components only: a server page shows its client view. Each state needs a scene, and a state with no scene shows
+      its picture. An agent writes the scenes.
+    example: >-
+      node prototypes/map-dev/server.mjs ../gb opens the gb map at localhost:4400. On Día, the screen view shows the live
+      scene. A tap on Día 2 in the day picker shows "→ Día /1/2", and a tap on a set saves it and starts Descanso.
+    reverse: { cost: easy, why: "Delete .map/scenes and stop map dev. The map shows pictures." }
+  storybook:
+    gain: >-
+      One server and one tool that developers know. The stories are the recipes and also tests. The router mock and the
+      action log come from Storybook. The add-on is small: it reads .map and follows the router.
+    risk: >-
+      The app adds Storybook and its config (a Vite build next to the Next.js build). Server actions need a stub in the
+      Vite build. Each state needs a story, and a state with no story shows only its name. A stakeholder on the hosted map
+      does not see it.
+    example: >-
+      In gb, localhost:6006/map/index.html shows the map. On Día, the screen view shows the live story. A click on Elegir
+      Día opens that story, and a tap on Día 2 shows "→ Día /1/2". The state "The set form shows an error" taps a set
+      and Guardar by itself.
+    reverse: { cost: easy, why: "Remove Storybook, its config and the stories. The map shows pictures." }
+  app-harness:
+    gain: >-
+      The real screen, with local state, runs in one click in the map. No sign-in, no preview deploy and no hosting by
+      AppMap.
+    risk: >-
+      Two servers. It uses internal contexts of Next.js, and a new Next version can break them. A <Link> skips the
+      router, so the harness must catch link clicks. The app opens one route and one frame rule in development.
+    example: On the local map, Día shows the live gb screen in a frame, and the map sends it the state to show.
+    reverse: { cost: easy, why: "Delete the preview route, its mock builder and the two dev rules." }
+  preview-iframe:
+    gain: The full app runs with real data, and a stakeholder on the hosted map can see it.
+    risk: >-
+      The app must allow framing, keep a preview deploy up, and give a sign-in to the viewer. Each state needs seed
+      data or clicks. AppMap must store the preview address of each app: a new setting.
+    example: The Día node on the hosted map opens the gb preview at /1/1 in a frame, after a sign-in.
+    reverse: { cost: some-work, why: "Remove the frame and the preview address setting." }
+  pictures-only:
+    gain: No new code. It works for every person, also with no running app.
+    risk: The map cannot show a state with no picture, and a person cannot click the screen.
+    example: The Día node shows athlete-day.phone.png and the picture of each state, as today.
+    reverse: { cost: easy, why: "Nothing to change." }
+verify: >-
+  A developer runs map dev on gb and plays each state that has a scene. Each navigation names the right screen of the
+  map, and gb's own code has no change.

@@ -1,0 +1,38 @@
+uid: 2952e801-126f-42ad-b681-75a5579e79e7
+id: D-177-3
+title: When a change contradicts a decision, with no feature actions
+supersedes: cfee4498-049e-4099-96d5-e28bfed227a1
+question:
+  type: choice
+  instructions: >-
+    D-34 warns about a change that contradicts a decision at three steps: when someone suggests it, when the developer
+    hands it to an agent, and in the pull request. D-177-2 removes Suggest a change and Hand to an agent. Where does
+    AppMap warn now?
+  criteria:
+    pr-only: >-
+      In the pull request only. A pull request with an open question that supersedes an answered decision cannot pass
+      (map validate and the merge gate). Agents record the superseding decision as AGENTS.md says.
+    restore-steps: The warnings come back on Tickets.
+scope: feature:map-validate
+raised_in: https://github.com/atralice/appmap/issues/177
+answer:
+  value: pr-only
+  by: antonio
+  at: "2026-10-18"
+  recorded_by: claude
+proposed:
+  value: pr-only
+  by: claude
+  at: "2026-10-18"
+  why: The two other steps were on the feature actions, which leave. The pull request check is the one that blocks.
+options:
+  pr-only:
+    gain: One place that blocks, with no form to fill.
+    risk: Nobody is warned before the agent works.
+    example: A pull request changes a rule of D-42 and adds a decision that supersedes it; it waits for Antonio's answer.
+    reverse: { cost: some-work, why: "A warning on Tickets is new code." }
+  restore-steps:
+    gain: An early warning.
+    risk: New code on Tickets.
+    example: The ticket prompt lists the decisions that the ticket can contradict.
+    reverse: { cost: easy, why: "Remove the warning." }

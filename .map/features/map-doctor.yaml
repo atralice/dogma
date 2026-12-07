@@ -1,6 +1,0 @@
-id: map-doctor
-surface: cli
-title: Map Doctor
-what: The old command that showed which catalog tools were ready on a machine. It left with ticket 181 (D-181-4).
-deprecated: true
-owners: [antonio]

@@ -1,9 +1,0 @@
-id: log-in
-kind: screen
-title: Log in
-surface: web
-door:
-  address: /login
-  main: false
-arcs: []
-states: []

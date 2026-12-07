@@ -1,0 +1,37 @@
+uid: e2e06680-e265-468e-83ed-d13352e0b400
+id: D-183-7
+title: How a project gets the templates, with defaults only
+supersedes: 1d299337-6f55-455d-b2fa-c11c71fc4fa9
+question:
+  type: choice
+  instructions: >-
+    D-149-2 falls back to the defaults when a repo has no template, and map prompts --write copies them. D-183-5 keeps only the defaults. How does a project get them?
+  criteria:
+    always-defaults: >-
+      Every project uses the defaults. A new AppMap version updates them.
+    fallback: >-
+      The fallback stays, as D-149-2 says.
+scope: feature:ticket-prompt
+raised_in: https://github.com/atralice/appmap/issues/183
+answer:
+  value: always-defaults
+  by: antonio
+  at: "2026-10-19"
+  recorded_by: claude
+proposed:
+  value: always-defaults
+  by: claude
+  at: "2026-10-19"
+  why: >-
+    It follows D-183-5.
+options:
+  always-defaults:
+    gain: No copy to update.
+    risk: No local change.
+    example: A new AppMap version changes the ticket prompt in every repo.
+    reverse: { cost: easy, why: "Add the fallback again." }
+  fallback:
+    gain: A local copy.
+    risk: It drifts.
+    example: A repo keeps an old prompt.
+    reverse: { cost: easy, why: "Remove it later." }

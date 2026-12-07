@@ -1,0 +1,35 @@
+uid: a216b74d-ebac-42f3-805f-b30234cf67a0
+id: D-56
+title: A change to control.yaml in the proof
+question:
+  type: choice
+  instructions: >-
+    `map proof` said "Critical: no" for a change that sets who decides the critical parts. What does the proof say when a change edits `.map/control.yaml`?
+  criteria:
+    critical: >-
+      The proof says "Critical: yes": the change sets who decides, and the stakeholder decides it.
+    by-parts: >-
+      The proof uses only the parts that the change names, as before.
+scope: feature:proof-template
+answer:
+  value: critical
+  by: antonio
+  at: "2026-10-20"
+  recorded_by: claude
+proposed:
+  value: critical
+  by: claude
+  at: "2026-10-20"
+  why: >-
+    Who decides is the stakeholder's call. A proof that says "no" lets the developer approve a change to it alone.
+options:
+  critical:
+    gain: A change to who decides always goes to the stakeholder.
+    risk: A small fix in control.yaml, such as a typo, also asks the stakeholder.
+    example: 'The Funes setup adds control.yaml, and its proof says "Critical: yes".'
+    reverse: { cost: easy, why: "Remove the control.yaml check from the proof." }
+  by-parts:
+    gain: The proof stays as before.
+    risk: The developer can approve a change to who decides alone.
+    example: 'The Funes setup proof says "Critical: no".'
+    reverse: { cost: easy, why: "Add the check." }

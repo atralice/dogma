@@ -1,0 +1,19 @@
+uid: c15463b2-7359-43d5-95b6-abb4755fab3e
+id: D-18
+title: Decisions are questions
+question:
+  type: noul
+  instructions: >-
+    Is a decision a typed question (yes/no, choice or score, like a Jev question) with an answer, assigned to the person
+    who must answer it?
+scope: global
+answer:
+  value: "yes"
+  by: antonio
+  at: "2026-10-03"
+  said:
+    lang: en
+    text: >-
+      maybe decisions could be Nouls (yes/no) or Choice ... So its basically like a jev call but to a human, same
+      interface.
+  recorded_by: claude

@@ -1,8 +1,0 @@
-id: map-check
-surface: cli
-title: Map Check
-what: Tells an agent what to do before it changes files. The answer is go, ask, or refuse. On ask, the agent continues and records proposals. It also shows the modules, features, surfaces and flows of each file.
-reach: Run `map check <file>...`.
-entry: [packages/core/src/control.ts]
-modules: [cli, core]
-owners: [antonio]

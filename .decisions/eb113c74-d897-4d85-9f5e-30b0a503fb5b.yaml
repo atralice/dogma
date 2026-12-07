@@ -1,0 +1,36 @@
+uid: eb113c74-d897-4d85-9f5e-30b0a503fb5b
+id: D-145-1
+title: Work on several tickets
+question:
+  type: choice
+  instructions: >-
+    The developer picks two or more tickets on the Tickets page. Today the prompt makes a stack: one branch and one pull
+    request for each ticket, and each pull request targets the branch before it. How does the agent do work on several
+    tickets?
+  criteria:
+    one-branch: 'One branch and one pull request for all the tickets. Commits are grouped by ticket, and the pull request has one "Closes #N" for each ticket.'
+    stacked: One branch and one pull request for each ticket, stacked in the order given. This is the prompt today.
+scope: feature:ticket-prompt
+raised_in: https://github.com/atralice/appmap/pull/145
+answer:
+  value: one-branch
+  by: antonio
+  at: "2026-10-08"
+  recorded_by: claude
+follow_up: https://github.com/atralice/appmap/issues/146
+proposed:
+  value: one-branch
+  by: claude
+  at: "2026-10-08"
+  why: Antonio gave this direction on 2026-10-07. One pull request is one review, one preview and one merge.
+options:
+  one-branch:
+    gain: One review, one preview and one merge for the tickets. No rebase or base change after each merge.
+    risk: A ticket cannot merge before the others. To drop a ticket, the agent must remove its changes from the branch.
+    example: Antonio picks 150 and 151. The agent opens one pull request that closes both.
+    reverse: { cost: easy, why: "Change the prompt back to the stacked template." }
+  stacked:
+    gain: Each ticket gets its own review and merge.
+    risk: After each merge, the next pull request must change its base and merge main. Antonio found this hard to manage.
+    example: Antonio picks 150 and 151. The agent opens two pull requests, and 151 targets the branch of 150.
+    reverse: { cost: easy, why: "Change the prompt to the one-branch template." }

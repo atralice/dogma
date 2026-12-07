@@ -1,4 +1,0 @@
-id: web-shell
-title: Web shell
-paths: [web/src/app/page.tsx, web/src/app/RepoListClient.tsx, web/src/app/ThemeProvider.tsx, web/src/app/ThemeToggle.tsx, web/src/app/layout.tsx, web/src/app/error.tsx, web/src/app/reset.css, web/src/lib/theme.ts, "web/src/app/r/*/*/RepoHeader.tsx", "web/src/app/r/*/*/MapStatusScreen.tsx", "web/src/app/r/*/*/EmptyMapState.tsx", "web/src/app/r/*/*/PromptActions.tsx", "web/src/app/r/*/*/InlineText.tsx", "web/src/app/r/*/*/usePendingEdits.ts", "web/src/app/r/*/*/layout.tsx", "web/src/app/r/*/*/RepoLinks.tsx", web/src/lib/appmap-origin.ts, web/next.config.ts, web/scripts/test-setup.cjs]
-deps: [core, ui, web-auth, web-github]

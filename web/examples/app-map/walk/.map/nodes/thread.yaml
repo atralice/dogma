@@ -1,9 +1,0 @@
-id: thread
-kind: screen
-surface: web
-title: Thread
-door:
-  address: /inbox/:id
-arcs:
-  - {name: Reply, to: compose, control: button}
-  - {name: Archive, to: archive, control: link}

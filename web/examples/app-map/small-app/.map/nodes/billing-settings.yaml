@@ -1,8 +1,0 @@
-id: billing-settings
-kind: screen
-title: Billing settings
-surface: web
-roles:
-  - owner
-door:
-  address: /app/settings/billing

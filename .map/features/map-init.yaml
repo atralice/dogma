@@ -1,9 +1,0 @@
-id: map-init
-surface: cli
-title: Map Init
-what: Sets up AppMap in a repo. It copies the CLI into .map/bin/, starts .map/appmap.yaml when there is none, and writes the agents block. Run it again to update the copy of the CLI.
-reach: Run `npx -y github:atralice/appmap init` in the repo.
-entry: [cli/src/cli-adapter.ts]
-modules: [cli]
-audiences: [developer, agent]
-owners: [antonio]

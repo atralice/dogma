@@ -1,0 +1,29 @@
+uid: 92d79190-49e5-486f-8577-96a919124f49
+id: D-87
+title: Whether a pull request that closed with no merge counts for the status of a plan
+question:
+  type: noul
+  instructions: >-
+    A plan has the status "in work" while a pull request that names it is open, and "shipped" when all of them
+    merged. Does a pull request that closed with no merge count?
+  criteria: >-
+    yes: it counts, so a plan with only closed pull requests shows a status of its own, for example "stopped".
+    no: it does not count, so a plan with only closed pull requests shows "not started".
+scope: module:cli
+proposed:
+  value: "no"
+  by: claude
+  at: "2026-11-17"
+  why: A closed pull request shipped nothing. "Abandoned" already shows a plan that nobody will do.
+options:
+  "yes":
+    gain: The page shows that somebody started the plan and stopped.
+    risk: It adds a fifth status, and Toni asked for few.
+    example: The first try at leaderboards closed, and the plan shows "stopped".
+    reverse: { cost: easy, why: One rule in the view. }
+  "no":
+    gain: The status stays at four values.
+    risk: A plan with a closed try looks like nobody touched it.
+    example: The first try at leaderboards closed, and the plan shows "not started" with the closed pull request in its row.
+    reverse: { cost: easy, why: One rule in the view. }
+verify: A plan with only a closed pull request shows "not started", and its row still lists that pull request.

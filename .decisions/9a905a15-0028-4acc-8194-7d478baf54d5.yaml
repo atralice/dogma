@@ -1,0 +1,47 @@
+uid: 9a905a15-0028-4acc-8194-7d478baf54d5
+id: D-93-2
+title: How a person with no GitHub account signs in
+question:
+  type: choice
+  instructions: A person with no GitHub account signs in to AppMap. How does that person sign in, with no new setting for the deployment?
+  criteria:
+    invite-link: The developer makes a one-time link in AppMap and sends it. The link works once, for 7 days. The session lasts 30 days. To sign in again, the person gets a new link.
+    email-link: AppMap sends a sign-in link by email each time. This needs an email service and its settings.
+    password: The invitation link sets a password. The person signs in with an email address and the password. This needs a password reset.
+    google: The person signs in with a Google account. This needs a Google OAuth app and its settings.
+scope: feature:sign-in
+raised_in: https://github.com/atralice/appmap/issues/93
+answer:
+  value: invite-link
+  by: antonio
+  at: "2026-10-07"
+  recorded_by: claude
+proposed:
+  value: invite-link
+  by: claude
+  at: "2026-10-07"
+  why: >-
+    It needs no new setting and no email service. The database keeps only a person id and a hash of the link code, with
+    no email address and no password. A rebuild ends the sessions, and the developer invites people again, as spec
+    section 4d says.
+options:
+  invite-link:
+    gain: No new setting, no email service and no password to keep. The developer controls each sign-in.
+    risk: The developer sends a new link when the session ends, after 30 days or after a rebuild. Anyone with an unused link can use it.
+    example: Antonio selects "Invite Agos without GitHub" on the Control page and sends the link to Agos in a chat.
+    reverse: { cost: easy, why: "Another sign-in can come next to it. The invitation tables stay useful." }
+  email-link:
+    gain: The person signs in alone, each time, with no developer.
+    risk: An email service, its secret and its settings. The database keeps email addresses.
+    example: Agos types her email address and gets a link in her inbox.
+    reverse: { cost: some-work, why: "Remove the email provider and its settings." }
+  password:
+    gain: The person signs in alone, with no email service.
+    risk: Passwords to keep safe, and a reset that needs the developer or an email service.
+    example: Agos signs in with her email address and a password that she set from the invitation.
+    reverse: { cost: some-work, why: "Remove the password hashes and the reset." }
+  google:
+    gain: The person signs in with an account that they already have.
+    risk: A Google OAuth app and its settings, and the person must have a Google account.
+    example: Agos selects Sign in with Google.
+    reverse: { cost: some-work, why: "Remove the provider and its settings." }

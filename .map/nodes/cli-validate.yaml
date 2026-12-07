@@ -1,5 +1,0 @@
-id: cli-validate
-kind: action
-title: map validate
-feature: map-validate
-modules: [cli, core]

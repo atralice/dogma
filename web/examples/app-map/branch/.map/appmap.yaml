@@ -1,4 +1,0 @@
-schema_version: 5
-name: branch
-description: A branch at an action
-start: log-in

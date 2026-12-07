@@ -1,8 +1,0 @@
-id: auth
-title: Auth
-paths:
-  - src/auth/**
-deps:
-  - session
-reads:
-  - database

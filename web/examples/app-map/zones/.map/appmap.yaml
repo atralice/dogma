@@ -1,9 +1,0 @@
-schema_version: 5
-name: zones
-description: Zones
-audiences:
-  - id: member
-    title: Member
-  - id: owner
-    title: Owner
-start: dashboard
