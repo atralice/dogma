@@ -61,7 +61,7 @@ answer:
       1- global unique
       2- local sequential, and easy to read.
 
-      I lean towards 3.
+      I lean towards 3. [3: 4 characters of the uid, letters included]
 
       When talking to an agent, I want to say:
       2, not "4e22-2"
