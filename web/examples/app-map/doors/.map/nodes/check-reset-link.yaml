@@ -1,7 +1,0 @@
-id: check-reset-link
-kind: action
-title: Check the reset link
-what: Checks that the link is new and not used.
-arcs:
-  - {to: reset-password}
-  - {name: Used or expired, to: reset-password.expired}

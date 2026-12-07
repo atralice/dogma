@@ -1,8 +1,0 @@
-id: agent
-title: Coding Agent
-what: AppMap skills that run in the developer's coding agent, in the repo.
-reach: Paste an AppMap prompt into a coding agent in the repo.
-entry: [skills/appmap-onboard/SKILL.md]
-appears_in: [agent]
-audiences: [developer]
-owners: [antonio]

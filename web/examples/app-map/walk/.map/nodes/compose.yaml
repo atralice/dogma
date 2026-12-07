@@ -1,8 +1,0 @@
-id: compose
-kind: screen
-surface: web
-title: Compose
-door:
-  address: /compose
-arcs:
-  - {name: Send, to: send, control: cta, inputs: [to, text]}

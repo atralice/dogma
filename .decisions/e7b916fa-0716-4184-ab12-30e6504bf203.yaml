@@ -1,0 +1,56 @@
+uid: e7b916fa-0716-4184-ab12-30e6504bf203
+id: D-79
+title: Which proposals wait for an answer before the merge, in an app with a blueprint
+question:
+  type: choice
+  instructions: >-
+    In an app with a blueprint, an agent makes its best call, builds, and records a proposal on the blueprint. A code
+    change cannot change an answer there. Which proposals must have an answer before the change merges?
+  criteria:
+    none: No proposal waits. When the answer is different from the proposal, the answer starts follow-up work.
+    hard-only: >-
+      Only a proposal that is hard to reverse waits for its answer: the option that the agent proposes, and builds,
+      has reverse cost "hard". Every other proposal does not wait.
+    all: Every proposal waits for its answer, as with the merge gate.
+scope: global
+answer:
+  value: hard-only
+  by: antonio
+  at: "2026-11-15"
+  said:
+    lang: en
+    text: >-
+      On the merge gate: "I dont quite like the merge gate really. Its too much friction." On the question "Does any
+      proposal wait for your answer before the merge?", with option B "a proposal that is hard to reverse waits":
+      "1: B."
+  recorded_by: claude
+proposed:
+  value: hard-only
+  by: claude
+  at: "2026-11-15"
+  why: >-
+    Follow-up work cannot bring back deleted data. In Bloc, 5 of 64 decisions have an option that is hard to reverse,
+    and the proposed option is hard in fewer, so the wait is rare.
+options:
+  none:
+    gain: No change waits for a person.
+    risk: A change that cannot be undone ships before the person answers.
+    example: An agent proposes to delete the payments of a removed athlete and merges. The owner then answers that payments are never deleted, and the rows are gone.
+    reverse:
+      cost: easy
+      why: The rule is one sentence in the text for agents.
+  hard-only:
+    gain: Almost no change waits, and a change that cannot be undone has an answer first.
+    risk: The reverse cost measures rework, not harm. A proposal that shows data to more people can have cost easy, and it does not wait.
+    example: A proposal to round a load to 2.5 kg merges at once. A proposal to delete payments waits for the owner.
+    reverse:
+      cost: easy
+      why: The rule is one sentence in the text for agents.
+  all:
+    gain: No code ships on a call that a person later changes.
+    risk: Every change with a proposal waits. The owner changed about 1 proposal in 10, so 9 waits in 10 protect nothing.
+    example: A pull request shows red until the owner answers how a load is rounded.
+    reverse:
+      cost: easy
+      why: Nothing changes.
+verify: In an app with a blueprint, an agent merges a change with an easy proposal and holds a change with a hard one until the answer is there.

@@ -1,0 +1,37 @@
+uid: f53523cb-b95a-4ef4-ac31-cc122da34b9e
+id: D-145-5
+title: Where prompt templates live
+question:
+  type: choice
+  instructions: >-
+    AppMap builds prompts from templates: single ticket, batch build, involved mode, after review and grooming. Today
+    they are in the code of AppMap (web/src/lib/ticket-prompt.ts). Where do the templates live?
+  criteria:
+    appmap-code: In the code of AppMap. The workflow of the project (spec 5k2) adds its rules on top.
+    repo-files: In files in the repo of each project, versioned with its code. AppMap reads them.
+scope: feature:ticket-prompt
+raised_in: https://github.com/atralice/appmap/pull/145
+answer:
+  value: repo-files
+  by: antonio
+  at: "2026-10-08"
+  recorded_by: claude
+follow_up: https://github.com/atralice/appmap/issues/149
+proposed:
+  value: appmap-code
+  by: claude
+  at: "2026-10-08"
+  why: >-
+    It adds no new kind of file. The workflow of the project already gives each repo its own rules. The refine box
+    lets the developer change a prompt before each handoff.
+options:
+  appmap-code:
+    gain: No new kind of file. Each project gets better templates when AppMap changes.
+    risk: A project cannot change the full text of a template, only add rules.
+    example: Antonio changes the batch template in ticket-prompt.ts, and every repo gets it.
+    reverse: { cost: some-work, why: "Move each template to a file and add a loader." }
+  repo-files:
+    gain: Each project owns its templates, and changes go through review.
+    risk: A new kind of file, a loader and validation. Projects do not get changes to the default templates.
+    example: .map/prompts/batch.md in Bloc has its own rules for the pull request.
+    reverse: { cost: some-work, why: "Remove the files and the loader." }

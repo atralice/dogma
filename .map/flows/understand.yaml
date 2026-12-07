@@ -1,8 +1,0 @@
-id: understand
-title: Understand the product
-what: A person finds what the app does and how it is built, from the map to a feature.
-reach: Sign in, then select a repository.
-steps:
-  - node: map
-  - node: feature
-owners: [antonio]

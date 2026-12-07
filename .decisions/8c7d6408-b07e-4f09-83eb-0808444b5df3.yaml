@@ -1,0 +1,34 @@
+uid: 8c7d6408-b07e-4f09-83eb-0808444b5df3
+id: D-96-2
+title: How the stakeholder approves a pull request
+supersedes: acfa35c1-4bb5-4ccb-9518-db18cf94268e
+question:
+  type: choice
+  instructions: A pull request that changes a part that the stakeholder decides can merge only after she approves it in AppMap. How does she approve it?
+  criteria:
+    answers-only: She answers the decisions on the branch that she decides. Her answers are her approval. The merge gate fails when a pull request changes her parts and has no decision that she decides. The gate reads only files.
+    gate-reads-reviews: She also approves the pull request as a whole. AppMap posts her approval as a review by its GitHub App, and the merge gate reads the reviews.
+scope: feature:map-gate
+raised_in: https://github.com/atralice/appmap/issues/96
+answer:
+  value: answers-only
+  by: antonio
+  at: "2026-10-07"
+  why: We are making this too complex.
+  recorded_by: claude
+proposed:
+  value: answers-only
+  by: claude
+  at: "2026-10-07"
+  why: Her decisions are the decision part of the pull request, and she already answers them in AppMap. The gate needs no GitHub API, no App login and no rules for new commits.
+options:
+  answers-only:
+    gain: One way to approve. The gate reads files only, with no setting and no network access.
+    risk: She approves the calls that the agent recorded, not the pull request as a whole. The agent must record a decision for each change in her parts.
+    example: An agent changes the Billing library and records D-96-4 "Show the fee before payment?". Agos answers it in AppMap. Then the gate passes.
+    reverse: { cost: some-work, why: "The approval code of pull request 131 is in git history and can come back." }
+  gate-reads-reviews:
+    gain: She has one button for the whole pull request.
+    risk: A second way to approve, with a setting for the App login, rules for new commits and calls to the GitHub API.
+    example: Agos opens a card for pull request 131 and selects Approve.
+    reverse: { cost: some-work, why: "Remove the approval code from core, the CLI, the workflow and the web app." }

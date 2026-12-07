@@ -1,6 +1,0 @@
-id: measure-page
-surface: mission-control
-title: Measure Page
-what: The old page of usage numbers. It left with ticket 175 (D-175-2). The usage table in the proof of each pull request stays.
-deprecated: true
-owners: [antonio]

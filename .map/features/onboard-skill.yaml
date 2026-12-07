@@ -1,8 +1,0 @@
-id: onboard-skill
-surface: agent
-title: Onboarding Skill
-what: Drafts parts and modules, lists what it checked and what it guessed, and records the first round of control.
-reach: Paste the onboarding prompt into an agent in the repo.
-entry: [skills/appmap-onboard/SKILL.md]
-modules: [skills]
-owners: [antonio]

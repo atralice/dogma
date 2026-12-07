@@ -1,8 +1,0 @@
-id: confirm-email
-kind: message
-title: 'Email: confirm'
-channel: email
-arcs:
-  - name: Confirm
-    to: dashboard
-    control: button

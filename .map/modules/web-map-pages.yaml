@@ -1,4 +1,0 @@
-id: web-map-pages
-title: Web map pages
-paths: ["web/src/app/r/*/*/map/**", "web/src/app/r/*/*/picture/**", "web/src/app/r/*/*/f/**", web/src/lib/app-map.ts, web/src/lib/picture.ts, web/src/lib/flows.ts, web/src/lib/map-edits.ts]
-deps: [core, ui, web-github]

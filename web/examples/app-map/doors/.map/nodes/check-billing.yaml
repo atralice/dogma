@@ -1,8 +1,0 @@
-id: check-billing
-kind: action
-title: Check billing
-what: Checks the session, then that the person is an owner.
-arcs:
-  - {to: billing}
-  - {name: No session, to: log-in}
-  - {name: Not an owner, to: billing.no-access}

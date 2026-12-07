@@ -1,6 +1,0 @@
-id: claude-plugin
-surface: agent
-title: Claude Code Plugin
-what: The old Claude Code plugin, with the MCP server, the work skill, the control hook and the usage hooks. It left with ticket 175 (D-175-1). The control hook runs from the repo's own .claude/settings.json.
-deprecated: true
-owners: [antonio]

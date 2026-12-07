@@ -1,4 +1,0 @@
-id: cli
-title: CLI package
-paths: [cli/src/index.ts, cli/src/cli-adapter.ts, cli/src/fs-adapter.ts, cli/src/git-fs.ts, cli/src/blueprint.ts, cli/src/blueprint-view.ts, cli/src/usage.ts, cli/src/version.ts, cli/src/dev.ts, "cli/dev/**", "cli/src/test/**", "cli/bin/**", "cli/scripts/**"]
-deps: [core]

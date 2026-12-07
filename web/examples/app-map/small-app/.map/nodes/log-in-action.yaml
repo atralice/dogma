@@ -1,9 +1,0 @@
-id: log-in-action
-kind: action
-title: Log in
-modules:
-  - auth
-  - session
-arcs:
-  - to: dashboard
-  - to: log-in.wrong-password

@@ -1,6 +1,0 @@
-id: feature-actions
-surface: mission-control
-title: Feature Actions
-what: The old actions of the feature page, Ask about this, Suggest a change and Hand to an agent. They left with ticket 177 (D-177-2). Work goes to agents from Tickets.
-deprecated: true
-owners: [antonio]

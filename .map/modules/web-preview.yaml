@@ -1,4 +1,0 @@
-id: web-preview
-title: Web local preview
-paths: ["web/scripts/preview/**", "web/scripts/screenshots/**", "web/examples/**"]
-deps: [core, web-db, web-map-pages]

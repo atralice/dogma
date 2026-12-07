@@ -1,6 +1,0 @@
-id: flow-page
-surface: mission-control
-title: Flow Page
-what: The old page of a flow, with its steps in a table. It left with ticket 181 (D-181-1). The map draws each flow as a line.
-deprecated: true
-owners: [antonio]

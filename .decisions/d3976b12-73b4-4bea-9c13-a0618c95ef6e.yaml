@@ -1,0 +1,41 @@
+uid: d3976b12-73b4-4bea-9c13-a0618c95ef6e
+id: D-172-2
+title: Internal features when the home is the map
+supersedes: 3cdce818-9821-4fa7-9930-de8fe866369b
+question:
+  type: choice
+  instructions: >-
+    D-145-4 requires that each feature is a step of a flow or has internal true, and says that the home lists internal
+    features under "Behind the scenes". Ticket 172 makes the home the app map, and the flow cards leave. Only database,
+    local-preview and theme-toggle have no place on the map. What does map validate require, and where do people see
+    internal features?
+  criteria:
+    rule-no-list: >-
+      Map validate keeps the rule of D-145-4: each feature is a step of a flow, or has internal true. People see no
+      list of internal features. They stay in the map files for agents.
+    list-under-map: The same rule, and a short "Behind the scenes" list of links under the map on the home.
+scope: feature:map-validate
+raised_in: https://github.com/atralice/appmap/issues/172
+answer:
+  value: rule-no-list
+  by: antonio
+  at: "2026-10-18"
+  recorded_by: claude
+proposed:
+  value: rule-no-list
+  by: claude
+  at: "2026-10-18"
+  why: >-
+    The window is for a person who reads no code. The three features with no place on the map are tools for the
+    developer and the agents, and the theme toggle shows in the top bar.
+options:
+  rule-no-list:
+    gain: The home is only the map. Nothing to keep under it.
+    risk: A person cannot open the page of database, local-preview or theme-toggle from the window.
+    example: Antonio opens the home and sees the map. The database feature is in .map/features/ for agents.
+    reverse: { cost: easy, why: "The list comes back from git history." }
+  list-under-map:
+    gain: Every feature has a link in the window.
+    risk: A second list under the map, and the page scrolls past the map to reach it.
+    example: Under the map, "Behind the scenes" links to Database, Local preview and Theme toggle.
+    reverse: { cost: easy, why: "Remove the list." }

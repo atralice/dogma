@@ -1,5 +1,0 @@
-id: send
-kind: action
-title: Send
-arcs:
-  - {to: inbox}

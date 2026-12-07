@@ -1,0 +1,44 @@
+uid: 45111024-dd4f-49c3-9576-a4b6c617c2f6
+id: D-95-1
+title: How the control changes of the stakeholder reach git
+question:
+  type: choice
+  instructions: >-
+    The stakeholder takes back, hands off, marks or un-marks a part, or adds an always-ask item, in the web app. The web
+    app never writes to the repository. How does her change reach .map/control.yaml, and how does the pull request that
+    writes it pass the merge gate?
+  criteria:
+    issue-with-her-answer: AppMap opens a GitHub issue as its App, with her name, the time and a prompt. The agent of the developer writes control.yaml and a decision with her answer yes, from the issue.
+    issue-with-proposal: AppMap opens the same issue. The agent writes control.yaml and a proposal with no answer. She answers the proposal in AppMap on the pull request.
+    appmap-opens-pr: AppMap opens the pull request itself, as its App, with the change in control.yaml.
+scope: feature:overseer-view
+raised_in: https://github.com/atralice/appmap/issues/95
+answer:
+  value: issue-with-her-answer
+  by: antonio
+  at: "2026-10-07"
+  recorded_by: claude
+proposed:
+  value: issue-with-her-answer
+  by: claude
+  at: "2026-10-07"
+  why: >-
+    She makes the call once, in AppMap, and GitHub keeps it with her name and the time in the issue. The agent copies her
+    call into the map, as it copies an answer that she gives on a pull request. The web app does not write to the
+    repository, and she does not answer the same thing two times.
+options:
+  issue-with-her-answer:
+    gain: One step for her. The issue on GitHub keeps her call with her name and the time.
+    risk: An agent writes answer.by with her id. She sees no question about it. Only the issue shows that she made the call.
+    example: Agos selects Hand off on Core library and Send. Antonio sends the prompt to his agent. The pull request has D-140-1 with her answer yes.
+    reverse: { cost: easy, why: "Change one prompt line from an answer to a proposal." }
+  issue-with-proposal:
+    gain: No agent writes in her name. She answers a question in AppMap, as for each other decision.
+    risk: Two steps for her. She sends the change, and later answers the proposal on the pull request.
+    example: Agos sends Hand off Core library. Later, Needs you asks her "Do these control changes apply?" and she answers yes.
+    reverse: { cost: easy, why: "Change one prompt line from a proposal to an answer." }
+  appmap-opens-pr:
+    gain: No agent and no developer step before the pull request.
+    risk: The web app writes to the repository. That goes against the rule that only agents write to their branches.
+    example: Agos selects Send, and a pull request by the AppMap App appears.
+    reverse: { cost: some-work, why: "Remove the write code and the Contents (write) permission of the App." }

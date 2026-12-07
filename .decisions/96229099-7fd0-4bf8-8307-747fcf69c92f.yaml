@@ -1,0 +1,37 @@
+uid: 96229099-7fd0-4bf8-8307-747fcf69c92f
+id: D-183-4
+title: The not-in-the-ticket line in the proof
+supersedes: 58c28378-554f-4aca-9720-98cfa4c7952d
+question:
+  type: choice
+  instructions: >-
+    D-141-3 adds a Not in the ticket line to the proof, from the Map parts of the ticket. D-183-2 removes the Map parts. Does the line stay?
+  criteria:
+    remove: >-
+      The line leaves the proof template.
+    keep: >-
+      The line stays.
+scope: feature:proof-template
+raised_in: https://github.com/atralice/appmap/issues/183
+answer:
+  value: remove
+  by: antonio
+  at: "2026-10-19"
+  recorded_by: claude
+proposed:
+  value: remove
+  by: claude
+  at: "2026-10-19"
+  why: >-
+    It read the Map parts of a groomed ticket, which no longer exist.
+options:
+  remove:
+    gain: A shorter proof.
+    risk: The agent does not list modules past the ticket.
+    example: The proof has no Not in the ticket line.
+    reverse: { cost: easy, why: "Add the line again." }
+  keep:
+    gain: A list of modules past the ticket.
+    risk: It has no source.
+    example: The proof lists web-db.
+    reverse: { cost: easy, why: "Remove it later." }

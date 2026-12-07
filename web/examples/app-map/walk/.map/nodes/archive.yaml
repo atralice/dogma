@@ -1,6 +1,0 @@
-id: archive
-kind: screen
-surface: web
-title: Archive
-door:
-  address: /archive

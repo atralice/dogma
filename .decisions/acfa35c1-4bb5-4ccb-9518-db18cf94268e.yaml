@@ -1,0 +1,38 @@
+uid: acfa35c1-4bb5-4ccb-9518-db18cf94268e
+id: D-92-1
+title: How a merge waits for the approval of the stakeholder
+question:
+  type: choice
+  instructions: A pull request that changes a part that the stakeholder decides can merge only after she approves it in AppMap. She has no GitHub account. AppMap records her approval as a review by the AppMap GitHub App on the pull request. Which check stops the merge until that review is there? See docs/design/STAKEHOLDER_APPROVAL.md.
+  criteria:
+    app-approves: The AppMap GitHub App posts an approving review for her. The main branch requires one approval.
+    app-check-run: AppMap posts a check run "Stakeholder approval" on each new commit. The main branch requires that check.
+    gate-reads-reviews: The merge gate (map gate in CI) also reads the reviews of the pull request. It fails until the stakeholder approval is there. The main branch already requires the gate.
+scope: feature:map-gate
+raised_in: https://github.com/atralice/appmap/issues/92
+answer:
+  value: gate-reads-reviews
+  by: antonio
+  at: "2026-10-06"
+  recorded_by: claude
+proposed:
+  value: gate-reads-reviews
+  by: claude
+  at: "2026-10-06"
+  why: The gate check is already required on main, and her review in AppMap starts the gate by itself. The rule stays in core next to the proposal rule. It reads only git and GitHub, so it works when AppMap is down and after a database rebuild. The other two options need AppMap to be up for each pull request, and the developer cannot approve their own pull request, so a required approval stops every pull request.
+options:
+  app-approves:
+    gain: GitHub shows a green approval for her on the pull request.
+    risk: The developer opens each pull request with their own login and cannot approve it, so the required approval stops every pull request. It is not known if GitHub counts an approval from an app. An approval from AppMap looks like a code approval.
+    example: The pull request shows "AppMap approved these changes". The text says that Agos approved the decision part.
+    reverse: { cost: some-work, why: "Remove the approval rule from main and change the web app to post a comment review." }
+  app-check-run:
+    gain: A new push stops the merge at once. No workflow is necessary.
+    risk: The rule is in the web app, not in core. The app needs the checks write permission. When AppMap is down or does not get a webhook, every pull request waits. A database rebuild must post the checks again.
+    example: The pull request shows the check "Stakeholder approval" as pending until Agos approves in AppMap.
+    reverse: { cost: some-work, why: "Remove the required check and the code that posts it." }
+  gate-reads-reviews:
+    gain: One required check, which is already there. The rule is in core. No server and no database are necessary to merge. Her review in AppMap should start the gate by itself. Verify this in ticket 96, because no review from the app has started the gate yet.
+    risk: map gate reads GitHub, not only files. The workflow needs read access to pull requests and the name of the app.
+    example: The check "No open proposals" fails with "This pull request changes Sign In. Agos approves the decision part in AppMap." After she approves, it passes.
+    reverse: { cost: easy, why: "Remove the approval step from map gate. The old gate stays." }

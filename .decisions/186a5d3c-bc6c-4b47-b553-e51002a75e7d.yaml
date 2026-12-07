@@ -1,0 +1,36 @@
+uid: 186a5d3c-bc6c-4b47-b553-e51002a75e7d
+id: D-185-2
+title: Important tickets
+question:
+  type: choice
+  instructions: >-
+    An important ticket makes the agent stop and ask the developer before a critical call. The Tickets page has an important mark, the involved prompt says how to stop, and the AGENTS block and the ASK text name the exception. Does it stay?
+  criteria:
+    remove: >-
+      The important mark, the involved prompt and the exception leave. On ASK an agent always keeps going and records a proposal for the person who decides.
+    keep: >-
+      Important tickets stay.
+scope: feature:ticket-prompt
+raised_in: https://github.com/atralice/appmap/issues/185
+answer:
+  value: remove
+  by: antonio
+  at: "2026-10-19"
+  recorded_by: claude
+proposed:
+  value: remove
+  by: claude
+  at: "2026-10-19"
+  why: >-
+    One rule for every ticket: record and continue. The person answers each proposal before the merge.
+options:
+  remove:
+    gain: One control rule, with no mode.
+    risk: No way to make an agent stop and ask before a call.
+    example: An agent on a payments ticket records its call as a proposal and finishes.
+    reverse: { cost: some-work, why: "The mark and the prompt come back from git history." }
+  keep:
+    gain: A person can ask to be in the loop for one ticket.
+    risk: A mode, a prompt and an exception in every rule text.
+    example: Antonio marks the payments ticket important, and the agent stops before each call.
+    reverse: { cost: easy, why: "Remove it later." }

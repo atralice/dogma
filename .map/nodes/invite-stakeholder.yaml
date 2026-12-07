@@ -1,9 +1,0 @@
-id: invite-stakeholder
-kind: action
-title: Invite the stakeholder
-entry: [web/src/lib/invite-actions.ts]
-feature: sign-in
-modules: [web-auth]
-arcs:
-  - { to: control.invite-link }
-  - { name: makes a one-time link, to: invitation-link, kind: side-effect }

@@ -1,6 +1,0 @@
-id: log-in
-kind: screen
-surface: web
-title: Log in
-door:
-  address: /login

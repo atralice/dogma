@@ -1,9 +1,0 @@
-id: check-session
-kind: action
-title: Check the session
-entry: [web/src/lib/auth.ts]
-feature: sign-in
-modules: [web-auth]
-arcs:
-  - { to: sign-in }
-  - { to: map }

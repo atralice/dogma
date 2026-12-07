@@ -1,0 +1,33 @@
+uid: 5e36ec17-f6bb-4e0f-be94-ddde818d4566
+id: D-33
+title: Where a suggested change goes
+question:
+  type: choice
+  instructions: >-
+    On a feature page, "Suggest a change" makes a request with the feature context. Where does the request go first?
+  criteria:
+    github-link: >-
+      A new GitHub issue in the repo, filled in from a link. The person reviews it and submits it with their own
+      GitHub account. A copy button gives the text for any other tracker.
+    github-app: >-
+      AppMap creates the GitHub issue itself. The GitHub App needs Issues write permission.
+    trackers: AppMap creates the ticket in the client's tracker (Linear, Jira) through an integration.
+    developer: AppMap sends the request to the developer, for example by email, and the developer makes the ticket.
+scope: feature:feature-actions
+proposed:
+  value: github-link
+  by: claude
+  at: "2026-10-04"
+  why: >-
+    Tickets stay in the client's tracker, and Bloc and AppMap use GitHub issues. A link needs no new permission and
+    the person sees the text before it goes out. Other trackers can come when a client needs them.
+answer:
+  value: github-link
+  by: antonio
+  at: "2026-10-04"
+  said:
+    lang: en
+    text: >-
+      The stakeholders can suggest changes. We'll build that part of the app later I guess. We'll add different
+      integrations. atm only github issues.
+  recorded_by: claude

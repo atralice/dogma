@@ -1,6 +1,0 @@
-id: admin-account
-kind: screen
-title: Account
-surface: admin
-door:
-  address: /admin/accounts/:id

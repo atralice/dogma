@@ -1,7 +1,0 @@
-id: weekly-digest
-kind: action
-title: Weekly digest
-door:
-  schedule: every Monday, 08:00
-arcs:
-  - {to: digest-email, kind: side-effect}

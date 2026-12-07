@@ -1,6 +1,0 @@
-id: overseer-view
-surface: mission-control
-title: Overseer View
-what: The old page of the stakeholder. Who decides each part, take back, hand off and always ask are on the Control page now, and Needs you is on the home (ticket 172).
-deprecated: true
-owners: [antonio]

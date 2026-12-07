@@ -1,0 +1,46 @@
+uid: 2199b478-5319-4a12-8d6e-0144d1acf4f4
+id: D-172-1
+title: What an invited person sees
+supersedes: 8e3b9267-3718-40b6-bbee-95d08d85c242
+question:
+  type: choice
+  instructions: >-
+    D-93-1 lets an invitation open a private repository, but only the overseer view. Ticket 172 removes the overseer
+    view: the home is the app map, and one window serves every person (D-46). What does a person who signs in with an
+    invitation, with no GitHub account, see?
+  criteria:
+    same-window: >-
+      The same window, with fewer areas. The person lands on the Map and opens the flow and feature pages, Decisions
+      and Control. Also when the repository is private. No GitHub links and no code.
+    map-and-decisions: The Map and Decisions only. No Control and no Tickets.
+    keep-overseer: The overseer view stays for invited persons only. The developer's home becomes the Map.
+scope: feature:sign-in
+raised_in: https://github.com/atralice/appmap/issues/172
+answer:
+  value: same-window
+  by: antonio
+  at: "2026-10-18"
+  recorded_by: claude
+proposed:
+  value: same-window
+  by: claude
+  at: "2026-10-18"
+  why: >-
+    The spec says one window, not one per role, and an outside stakeholder sees the same window with fewer areas
+    (D-46). The stakeholder's control changes move to the Control page, so an invited stakeholder needs it.
+options:
+  same-window:
+    gain: One window for every person. Nothing to build or keep only for invited persons.
+    risk: An invited person sees the decisions, part names and plain summaries on more pages than before.
+    example: Agos opens her invitation link for a private client app and sees its Map, then answers a decision on the Decisions page.
+    reverse: { cost: some-work, why: "One path check in the invitation code limits the pages again." }
+  map-and-decisions:
+    gain: An invited person sees less.
+    risk: The stakeholder cannot take back or hand off an area, because those changes are on the Control page.
+    example: Agos sees the Map and Decisions tabs, and Control is not found for her.
+    reverse: { cost: easy, why: "Add or remove a page in the list of pages for invited persons." }
+  keep-overseer:
+    gain: Invited persons keep the page they know.
+    risk: Two windows. The spec asks for one, and the overseer view repeats Needs you, What changed and Control.
+    example: Agos opens her link and sees the Overseer view. Antonio sees the Map.
+    reverse: { cost: easy, why: "The overseer view is in git history." }

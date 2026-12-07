@@ -1,0 +1,17 @@
+uid: 26fdaecf-4325-4f9f-a13d-6aa9cb9e5170
+id: D-14
+title: Agents only propose
+question:
+  type: noul
+  instructions: Can an agent only propose an answer to a decision, and never give one?
+scope: global
+proposed:
+  value: "yes"
+  by: claude
+  at: "2026-10-03"
+  why: The spec says an agent never writes a reason without a person behind it.
+answer:
+  value: "yes"
+  by: antonio
+  at: "2026-10-03"
+  why: We can't keep track of all the micro decisions an agent makes when building. We can't let the agent decide on everything, since it can drift from what we want. We only record critical decisions, so the answer is yes.

@@ -1,0 +1,44 @@
+uid: d377b424-770f-458e-814b-f477fffac1f9
+id: D-40
+title: Module and zone
+question:
+  type: choice
+  instructions: What does the map call an area of the code, and what does it call an area of the app map?
+  criteria:
+    module-and-zone: An area of the code is a module. A zone is an area of the app map. Schema v5.
+    zone-and-area: An area of the code stays a zone. An area of the app map gets another word.
+    module-on-page-only: The files and the CLI keep zone. Only the app map page says module.
+scope: global
+supersedes: 9cc394d0-df77-42c1-bdf2-5b584d607539
+proposed:
+  value: module-and-zone
+  by: claude
+  at: "2026-10-10"
+  why: The design brief gives one name to one thing, and it rejects the other two options.
+options:
+  module-and-zone:
+    gain: One word for one thing, in the files, the CLI and the page.
+    risk: About 150 files and the CLI bundle change. AppMap's own map migrates to schema v5.
+    example: control.yaml marks module:core. The Tickets zone holds the screens about tickets.
+    reverse:
+      cost: some-work
+      why: A rename back is the same work again.
+  zone-and-area:
+    gain: No migration.
+    risk: The code area does not have the name that the brief gives it.
+    example: Features keep zones. The map groups screens in areas.
+    reverse:
+      cost: easy
+      why: Only the new word changes.
+  module-on-page-only:
+    gain: No migration.
+    risk: Two words for one thing.
+    example: The file says zone and the page says module.
+    reverse:
+      cost: easy
+      why: Only page text changes.
+answer:
+  value: module-and-zone
+  by: antonio
+  at: "2026-10-10"
+  recorded_by: claude

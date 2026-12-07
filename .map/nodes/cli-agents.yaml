@@ -1,5 +1,0 @@
-id: cli-agents
-kind: action
-title: map agents
-feature: agents-block
-modules: [cli, core]

@@ -1,6 +1,0 @@
-id: map-decisions
-surface: cli
-title: Map Decisions
-what: The old map decisions command, which listed the current decisions or the history of one. It left with ticket 185 (D-185-3). Agents read .map/decisions/, and people use the Decisions page.
-deprecated: true
-owners: [antonio]

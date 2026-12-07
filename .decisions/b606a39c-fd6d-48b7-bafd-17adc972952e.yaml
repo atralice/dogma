@@ -1,0 +1,41 @@
+uid: b606a39c-fd6d-48b7-bafd-17adc972952e
+id: D-149-3
+title: What map validate checks in a prompt template
+question:
+  type: choice
+  instructions: >-
+    A project can change its prompt templates. What does map validate check in each file in .map/prompts/?
+  criteria:
+    strict: An error for an unknown file name, a required placeholder that is missing, and an unknown placeholder. A credential is an error, as in other map files.
+    warnings: The same checks, but as warnings. map validate does not fail.
+    none: No checks. AppMap fills the placeholders that it finds.
+scope: feature:map-validate
+raised_in: https://github.com/atralice/appmap/issues/149
+answer:
+  value: strict
+  by: antonio
+  at: "2026-10-12"
+  recorded_by: claude
+proposed:
+  value: strict
+  by: claude
+  at: "2026-10-12"
+  why: >-
+    A template without the ticket or without the involved part gives an agent a prompt with no task, or with no stop
+    for an important ticket. An error shows this in review, before an agent gets the prompt.
+options:
+  strict:
+    gain: A broken template fails CI before an agent uses it.
+    risk: A project must keep each required placeholder.
+    example: ticket.md without {{ticket}} fails map validate.
+    reverse: { cost: easy, why: "Change the errors to warnings." }
+  warnings:
+    gain: A project can try new templates and CI stays green.
+    risk: A broken template can reach the agent.
+    example: ticket.md without {{involved}} shows a warning, and the important flag has no effect.
+    reverse: { cost: easy, why: "Change the warnings to errors." }
+  none:
+    gain: No rules to learn.
+    risk: A typo in a placeholder shows in the prompt as text.
+    example: "{{tiket}} goes to the agent as it is."
+    reverse: { cost: easy, why: "Add the checks." }

@@ -1,9 +1,0 @@
-schema_version: 5
-name: message
-description: A side effect and a message
-audiences:
-  - id: member
-    title: Member
-  - id: owner
-    title: Owner
-start: team

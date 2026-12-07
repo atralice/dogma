@@ -1,9 +1,0 @@
-id: open-invoice
-kind: action
-title: Check access and fetch
-modules:
-  - billing
-arcs:
-  - to: invoice
-  - to: log-in
-  - to: not-found

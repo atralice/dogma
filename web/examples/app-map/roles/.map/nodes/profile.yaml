@@ -1,6 +1,0 @@
-id: profile
-kind: screen
-title: Profile
-surface: web
-door:
-  address: /app/settings/profile

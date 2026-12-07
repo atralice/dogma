@@ -1,9 +1,0 @@
-id: agents-block
-surface: cli
-title: Agents Block
-what: Writes the AppMap block into AGENTS.md or CLAUDE.md. The block tells agents how to use the map.
-reach: Run `map agents --write`.
-entry: [packages/core/src/agents.ts]
-modules: [cli, core]
-audiences: [agent]
-owners: [antonio]

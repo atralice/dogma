@@ -1,6 +1,0 @@
-id: repo-glance
-surface: mission-control
-title: Repo Glance
-what: The old home page of a repository, with the flows as cards and the internal features under Behind the scenes. The home is the Map now (ticket 172).
-deprecated: true
-owners: [antonio]

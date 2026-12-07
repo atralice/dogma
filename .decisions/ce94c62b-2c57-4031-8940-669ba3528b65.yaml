@@ -1,0 +1,40 @@
+uid: ce94c62b-2c57-4031-8940-669ba3528b65
+id: D-90
+title: Where a person reads and answers decisions, with decisions only
+supersedes:
+  - cf36c240-da98-4d56-a49c-bd0c813cabc6 # D-82
+  - 3f04a9bb-2cb5-48b2-b498-36991e35cef1 # D-83
+  - f9bfa310-0ffc-452f-916e-34b91e363758 # D-84
+  - 26024e6c-0f73-410c-9ce8-28d22334f651 # D-85
+  - 38ec8fdb-337e-4e58-bdc4-f6ccb668b82a # D-86
+  - 92d79190-49e5-486f-8577-96a919124f49 # D-87
+question:
+  type: choice
+  instructions: >-
+    D-82 to D-87 gave a local page where a person reads plans and answers decisions. AppMap now keeps only the
+    decisions (D-88). Where does a person read a proposal and answer it?
+  criteria:
+    in-the-agent-tool: >-
+      In the tool where the person talks to the agent. The agent shows the question, each option and its proposal
+      with the question feature of that tool, or as fixed text when the tool has none. AppMap has no page. A person
+      who wants a page asks an agent to make one from the files.
+    own-page: AppMap keeps a page that lists the decisions and takes the answers.
+scope: global
+proposed:
+  value: in-the-agent-tool
+  by: claude
+  at: "2026-12-07"
+  why: >-
+    Claude Code already shows a question with options, and fixed text works in each other tool. There is nothing to
+    build and nothing to keep. The developer said that agents can make a dashboard fast when one is necessary.
+options:
+  in-the-agent-tool:
+    gain: No page to build, run or keep. The person answers where the work is.
+    risk: The question looks different in each tool. There is no one place that lists each open proposal.
+    example: An agent proposes how a refund works. The developer sees three options with a recommendation, picks one, and the agent writes the answer in the file.
+    reverse: { cost: easy, why: "The old page comes back from git, or an agent makes a new one from the files." }
+  own-page:
+    gain: One place lists each open proposal, with the same look for each person.
+    risk: A page to build and keep for each app.
+    example: The developer opens a local page and sees the proposals that wait, first in the list.
+    reverse: { cost: easy, why: "Remove the page." }

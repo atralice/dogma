@@ -1,0 +1,148 @@
+---
+name: decisions
+description: Design and build an app from recorded product decisions. Each decision is a question with options, a proposal from the agent and an answer from a person, in one file in `.decisions/`. Use before you change what an app does for its users, when the code cannot answer a product question, when the user asks to record, answer, list or change a decision, when you see a comment such as `(D-12)` in code, and to set up `.decisions/` in a repo.
+---
+
+# Decisions
+
+An app is the sum of its product decisions. This skill tells you how to store them, link them and follow them.
+
+- A **decision** is a question, its options, and an answer from a person.
+- A **proposal** is a decision that has your recommendation and no answer yet.
+- An answered decision is a rule. A proposal is not a rule.
+
+## The rules
+
+1. **Only a person gives an answer.** You propose. Never write `answer` from your own call.
+2. **Record only a product call.** A product call says what the app does for the people and agents who use it. Write it in product words, with no technology names. The test: the decision is still true when the app is built again with another technology. For a technical call that changes the product, record the product effect. Do not record any other technical call.
+3. **Do not stop the work for a proposal.** Make your best call, record it, build it, and ask. The only proposal that waits for its answer before the merge is one where the option that you build is hard to reverse.
+4. **Never edit an answer.** To change one, record a new decision that supersedes the old one.
+5. **Never write a reason that a person did not give.**
+6. Do not record a change that does not change behavior and is easy to reverse. Say it in the pull request description.
+
+## The file
+
+One file for each decision: `.decisions/<uid>.yaml`. `<uid>` is a new UUID.
+
+```yaml
+uid: 7c1f0c0e-3f0a-4a57-9b0e-2f6f1f0c9a11
+id: D-12
+title: What a refund gives back
+question:
+  type: choice              # choice (named options) or noul (yes or no)
+  instructions: A customer cancels an order after it ships. What does the customer get back?
+  criteria:                 # every option, also the ones that you did not choose
+    full: The full price.
+    minus-shipping: The price without the shipping cost.
+scope: orders               # a short free tag for the area of the app, or global
+proposed:
+  value: minus-shipping
+  by: claude                # your agent name
+  at: "2026-12-07"
+  why: The shop pays the carrier and cannot get that money back.
+options:                    # the decision card: one entry for each option
+  full:
+    gain: The rule is simple for the customer.
+    risk: The shop loses the shipping cost on each return.
+    example: A customer returns a 40 dollar order that cost 6 dollars to ship. The shop gives back 40 dollars.
+    reverse: { cost: easy, why: "One rule in one place." }   # easy | some-work | hard
+  minus-shipping:
+    gain: A return costs the shop nothing.
+    risk: A customer can find the rule unfair.
+    example: The same customer gets back 34 dollars.
+    reverse: { cost: easy, why: "One rule in one place." }
+answer:                     # only after a person answers
+  value: minus-shipping
+  by: toni
+  at: "2026-12-07"
+  said: { lang: en, text: "minus shipping, yes" }   # the words of the person
+  recorded_by: claude
+```
+
+Optional fields:
+
+- `supersedes: <uid>` or `supersedes: [<uid>, <uid>]`: this decision replaces those.
+- `raised_in: <URL>`: the ticket or pull request where the question came up.
+- `verify: <one line>`: how we will know that the answer worked.
+- `follow_up: <ticket URL>`, in `answer`: the ticket for the code change. While it is open, the code may not follow the answer yet.
+
+The card explains the options. It is never the reason for a behavior.
+
+## Ids
+
+- With a ticket: `D-<ticket>-<n>`, for example `D-43-1` for issue 43. Add `raised_in`.
+- With no ticket: the next free `D-<n>`. To find it, run `grep -h '^id:' .decisions/*.yaml`.
+- The `uid` never changes. Links between decisions use the `uid`. People and code use the `id`.
+
+## The links
+
+- **Code to decision.** Where code follows a decision, add a one-line comment that names it: `// A refund keeps the shipping cost (D-12)`. This is the main link. To find the code of a decision, search for its id.
+- **Decision to decision.** `supersedes` makes a chain. The newest decision of a chain is the current one. The others are history.
+- **Decision to ticket.** `raised_in`.
+
+## Before you change the app
+
+1. List the current decisions with the command in "To list the decisions". Read the ones for your area, and the ones that the comments in the code name.
+2. Ignore a decision whose `uid` is in the `supersedes` of another decision. It is history.
+3. Follow each answered decision. Add the comment where your code follows it.
+4. If your change goes against an answered decision, say so. Record a new decision that supersedes it, with your proposal. When one change ends several decisions, for example when it removes a feature, record one decision that supersedes all of them.
+
+## When you make a product call
+
+1. Write the file as a proposal: all fields above, without `answer`.
+2. Continue the work with your proposed option. If its `reverse.cost` is `hard`, do not merge until the person answers.
+3. Ask the person (see below). Commit the file with the code that follows it.
+
+## How to ask a person
+
+The person must be able to answer from your message alone.
+
+- If your tool has a feature to ask a question with options, use it. An example is `AskUserQuestion` in Claude Code. Give one choice for each option. Put your recommended option first and mark it. Put the example of the card in the description of each choice.
+- If your tool has none, write this text:
+
+```text
+D-12 · What a refund gives back
+A customer cancels an order after it ships. What does the customer get back?
+
+1. minus-shipping (recommended): The price without the shipping cost.
+   Example: a 40 dollar order that cost 6 dollars to ship gives back 34 dollars.
+   Risk: a customer can find the rule unfair. Easy to change later.
+2. full: The full price.
+   Example: the same order gives back 40 dollars.
+   Risk: the shop loses the shipping cost on each return. Easy to change later.
+
+I recommend 1: the shop pays the carrier and cannot get that money back.
+```
+
+Never name a decision to a person with a bare id. Give the id, the title and the answer in one line: "D-12, What a refund gives back: the price without shipping."
+
+## When the person answers
+
+1. Add `answer` to the file: the value, who, the date, and `said` with their own words. Change nothing else in the file.
+2. If the answer is not the option that you built, change the code to match the answer.
+3. If the person refuses your option and names no other, ask which option they want. A refusal alone is not an answer.
+
+## To list the decisions
+
+This command prints each current decision as `id | title | answer`. It leaves out the decisions that another decision supersedes. A line with no answer is a proposal that waits.
+
+```bash
+old=$(grep -hv '^uid:' .decisions/*.yaml | grep -oE '[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}'); for f in .decisions/*.yaml; do case "$old" in *"$(basename "$f" .yaml)"*) ;; *) echo "$(grep -m1 '^id:' "$f" | cut -c5-) | $(grep -m1 '^title:' "$f" | cut -c8-) | $(grep -A1 '^answer:' "$f" | grep value | cut -d: -f2-)" ;; esac; done
+```
+
+If the person wants a page or a dashboard, make one from the files. This skill has none.
+
+## Set up a repo
+
+1. Make the folder `.decisions/`.
+2. Add this block to `AGENTS.md` (or `CLAUDE.md`):
+
+```markdown
+## Decisions
+
+The product decisions of this app are in `.decisions/`, one file each. An answered decision is a rule.
+Before you change what the app does, load the `decisions` skill and follow it.
+A comment such as `(D-12)` in the code names the decision that the code follows.
+```
+
+3. Do not invent old decisions from the code. Record decisions from now on, when real work raises them.
