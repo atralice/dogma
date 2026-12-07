@@ -26,7 +26,7 @@ One file for each decision: `.decisions/<uid>.yaml`. `<uid>` is a new UUID.
 
 ```yaml
 uid: 7c1f0c0e-3f0a-4a57-9b0e-2f6f1f0c9a11
-id: D-12
+id: D-7c1f-1
 title: What a refund gives back
 question:
   type: choice              # choice (named options) or noul (yes or no)
@@ -70,14 +70,31 @@ The card explains the options. It is never the reason for a behavior. Each new d
 
 ## Ids
 
-- With a ticket: `D-<ticket>-<n>`, for example `D-43-1` for issue 43. Add `raised_in`.
-- With no ticket: the next free `D-<n>`. To find it, run `grep -rh '^id:' .decisions`. If the folder is empty, the first id is `D-1`.
-- Two branches can give the same id to two decisions. After a merge, run `grep -rh '^id:' .decisions | sort | uniq -d`. If it prints an id, give a new id to the newer decision and correct its comments in the code.
-- The `uid` never changes. Links between decisions use the `uid`. People and code use the `id`.
+The id is `D-<prefix>-<n>`, for example `D-7c1f-1`. Two branches do not get the same prefix, so their ids do not collide. (D-5fb9-1)
+
+- With a ticket, the prefix is the ticket number: `D-43-1` for issue 43. Add `raised_in`.
+- With no ticket, the prefix is the first 4 characters of the `uid` of the first decision that your branch adds. Each later decision of the branch with no ticket uses the same prefix.
+- If the 4 characters are all digits, make a new `uid`. A prefix of digits looks like a ticket number.
+- `<n>` is the next free number for the prefix. To find it, run `grep -rh '^id: D-<prefix>-' .decisions`. If it prints nothing, `<n>` is 1.
+
+To find the ids that your branch added, do these steps:
+
+1. Run `git fetch origin`.
+2. Run the command below. If the default branch of the repo is not `main`, replace `origin/main` with its name.
+
+```bash
+{ git diff --name-only --diff-filter=A origin/main -- .decisions; git ls-files --others --exclude-standard .decisions; } | xargs grep -h '^id:'
+```
+
+3. If it prints an id with a `uid` prefix, use that prefix. If not, your decision is the first of the branch with no ticket.
+
+- An old decision can have an id with no prefix, such as `D-12`. Do not change it.
+- A duplicate id is rare. To find one after a merge, run `grep -rh '^id:' .decisions | sort | uniq -d`. If it prints an id, give a new id to the newer decision and correct its comments in the code.
+- The `uid` never changes. Links between decisions use the `uid`. Files and code use the `id`.
 
 ## The links
 
-- **Code to decision.** Where code follows a decision, add a one-line comment that names it: `// A refund keeps the shipping cost (D-12)`. This is the main link (D-51). To find the code of a decision, search for its id.
+- **Code to decision.** Where code follows a decision, add a one-line comment that names it: `// A refund keeps the shipping cost (D-7c1f-1)`. This is the main link (D-51). To find the code of a decision, search for its id.
 - **Decision to decision.** `supersedes` makes a chain. The newest decision of a chain is the current one. The others are history.
 - **Decision to ticket.** `raised_in`.
 
@@ -102,7 +119,7 @@ The person must be able to answer from your message alone. (D-59)
 - If your tool has none, write this text:
 
 ```text
-D-12 · What a refund gives back
+Decision 1 · What a refund gives back
 A customer cancels an order after it ships. What does the customer get back?
 
 1. minus-shipping (recommended): The price without the shipping cost.
@@ -112,10 +129,18 @@ A customer cancels an order after it ships. What does the customer get back?
    Example: the same order gives back 40 dollars.
    Risk: the shop loses the shipping cost on each return. Easy to change later.
 
-I recommend 1: the shop pays the carrier and cannot get that money back.
+I recommend option 1: the shop pays the carrier and cannot get that money back.
 ```
 
-Never name a decision to a person with a bare id. Give the id, the title and the answer in one line (D-50): "D-12, What a refund gives back: the price without shipping."
+Never name a decision to a person with a bare id or a bare number. Give the title and the answer in the same line (D-50).
+
+- In a chat, name a decision that your branch added with its short number. The short number is the `<n>` of the id: "1, What a refund gives back: the price without shipping." (D-5fb9-1)
+- The short number stands for the id only in the chat. Thus a line with the short number, the title and the answer obeys D-50.
+- If two decisions of your branch have the same `<n>`, use the full id for both.
+- For any other decision, use the full id: "D-43-1, Who can cancel an order: only the buyer."
+- In a commit, a pull request, a ticket, a decision file or the code, always use the full id. This text stays after the branch is gone.
+- If the person says a number alone, it means the decision with that short number that your branch added. If your branch has none, it means the old id `D-<n>`.
+- If the person replies with a number alone to your question with options, the number is the option.
 
 ## When the person answers
 
