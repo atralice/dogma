@@ -38,3 +38,11 @@ options:
     risk: A page to build and keep for each app.
     example: The developer opens a local page and sees the proposals that wait, first in the list.
     reverse: { cost: easy, why: "Remove the page." }
+answer:
+  value: in-the-agent-tool
+  by: antonio
+  at: "2026-12-07"
+  said:
+    lang: en
+    text: "D-90: in the agent tool, no page"
+  recorded_by: claude
