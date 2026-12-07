@@ -31,3 +31,11 @@ options:
     risk: The code goes against the answer until someone does the ticket. An app with no tickets cannot do this.
     example: The agent records "full refund", opens a ticket, and merges code that still keeps the shipping cost.
     reverse: { cost: easy, why: "Change two sentences in the skill." }
+answer:
+  value: same-work
+  by: antonio
+  at: "2026-12-07"
+  said:
+    lang: en
+    text: same-work
+  recorded_by: claude
