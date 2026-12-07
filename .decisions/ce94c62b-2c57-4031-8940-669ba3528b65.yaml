@@ -5,7 +5,6 @@ supersedes:
   - cf36c240-da98-4d56-a49c-bd0c813cabc6 # D-82
   - 3f04a9bb-2cb5-48b2-b498-36991e35cef1 # D-83
   - f9bfa310-0ffc-452f-916e-34b91e363758 # D-84
-  - 26024e6c-0f73-410c-9ce8-28d22334f651 # D-85
   - 38ec8fdb-337e-4e58-bdc4-f6ccb668b82a # D-86
   - 92d79190-49e5-486f-8577-96a919124f49 # D-87
 question:
@@ -38,6 +37,7 @@ options:
     risk: A page to build and keep for each app.
     example: The developer opens a local page and sees the proposals that wait, first in the list.
     reverse: { cost: easy, why: "Remove the page." }
+verify: A person answers a proposal in the agent tool from one message, with no other page open.
 answer:
   value: in-the-agent-tool
   by: antonio

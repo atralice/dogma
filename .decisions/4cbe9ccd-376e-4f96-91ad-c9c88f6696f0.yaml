@@ -1,0 +1,33 @@
+uid: 4cbe9ccd-376e-4f96-91ad-c9c88f6696f0
+id: D-91
+title: Where the code changes when an answer is not the option that was built
+supersedes: 1b1e40e7-8e91-43b6-8fd5-6a9ddd042fd5 # D-20
+question:
+  type: choice
+  instructions: >-
+    D-20 says that a ticket holds each code change that an answer needs, and that the pull request that records the
+    answer changes no code. Now an agent builds its proposal and asks in the same work. When the person answers with
+    another option, where does the code change?
+  criteria:
+    same-work: >-
+      The agent changes the code to match the answer in the same work. A ticket holds the change only when the agent
+      cannot make it now. The answer then links that ticket.
+    always-ticket: A ticket holds each such change, as D-20 says. The work that records the answer changes no code.
+scope: decisions
+proposed:
+  value: same-work
+  by: claude
+  at: "2026-12-07"
+  why: The agent that asked has the context of the change, and a small app can have no tickets.
+verify: After an answer that is not the built option, the code matches the answer in the same pull request, or the answer links a ticket.
+options:
+  same-work:
+    gain: The code and the answer agree when the work merges. An app with no tickets can use the pattern.
+    risk: A large change after an answer makes the pull request larger than the person expected.
+    example: An agent builds "refund without shipping". The developer answers "full refund". The agent changes the rule in the same pull request.
+    reverse: { cost: easy, why: "Change two sentences in the skill." }
+  always-ticket:
+    gain: The record of the answer stays small and apart from the code.
+    risk: The code goes against the answer until someone does the ticket. An app with no tickets cannot do this.
+    example: The agent records "full refund", opens a ticket, and merges code that still keeps the shipping cost.
+    reverse: { cost: easy, why: "Change two sentences in the skill." }

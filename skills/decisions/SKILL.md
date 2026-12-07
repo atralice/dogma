@@ -13,9 +13,9 @@ An app is the sum of its product decisions. This skill tells you how to store th
 
 ## The rules
 
-1. **Only a person gives an answer.** You propose. Never write `answer` from your own call.
-2. **Record only a product call.** A product call says what the app does for the people and agents who use it. Write it in product words, with no technology names. The test: the decision is still true when the app is built again with another technology. For a technical call that changes the product, record the product effect. Do not record any other technical call.
-3. **Do not stop the work for a proposal.** Make your best call, record it, build it, and ask. The only proposal that waits for its answer before the merge is one where the option that you build is hard to reverse.
+1. **Only a person gives an answer.** You propose. Never write `answer` from your own call. (D-14)
+2. **Record only a product call.** A product call says what the app does for the people and agents who use it. Write it in product words, with no technology names. The test: the decision is still true when the app is built again with another technology. For a technical call that changes the product, record the product effect. Do not record any other technical call. (D-77)
+3. **Do not stop the work for a proposal.** Make your best call, record it, build it, and ask. The only proposal that waits for its answer before the merge is one where the option that you build is hard to reverse. (D-79)
 4. **Never edit an answer.** To change one, record a new decision that supersedes the old one.
 5. **Never write a reason that a person did not give.**
 6. Do not record a change that does not change behavior and is easy to reverse. Say it in the pull request description.
@@ -40,6 +40,7 @@ proposed:
   by: claude                # your agent name
   at: "2026-12-07"
   why: The shop pays the carrier and cannot get that money back.
+verify: The shop loses no money on a return in the next month.   # how we will know that the answer worked
 options:                    # the decision card: one entry for each option
   full:
     gain: The rule is simple for the customer.
@@ -61,22 +62,22 @@ answer:                     # only after a person answers
 
 Optional fields:
 
-- `supersedes: <uid>` or `supersedes: [<uid>, <uid>]`: this decision replaces those.
+- `supersedes: <uid>` or `supersedes: [<uid>, <uid>]`: this decision replaces those. (D-58)
 - `raised_in: <URL>`: the ticket or pull request where the question came up.
-- `verify: <one line>`: how we will know that the answer worked.
-- `follow_up: <ticket URL>`, in `answer`: the ticket for the code change. While it is open, the code may not follow the answer yet.
+- `follow_up: <ticket URL>`, in `answer`: the ticket for a code change that you cannot make now. While it is open, the code may not follow the answer yet.
 
-The card explains the options. It is never the reason for a behavior.
+The card explains the options. It is never the reason for a behavior. Each new decision has the card and the `verify` line. (D-65)
 
 ## Ids
 
 - With a ticket: `D-<ticket>-<n>`, for example `D-43-1` for issue 43. Add `raised_in`.
-- With no ticket: the next free `D-<n>`. To find it, run `grep -h '^id:' .decisions/*.yaml`.
+- With no ticket: the next free `D-<n>`. To find it, run `grep -rh '^id:' .decisions`. If the folder is empty, the first id is `D-1`.
+- Two branches can give the same id to two decisions. After a merge, run `grep -rh '^id:' .decisions | sort | uniq -d`. If it prints an id, give a new id to the newer decision and correct its comments in the code.
 - The `uid` never changes. Links between decisions use the `uid`. People and code use the `id`.
 
 ## The links
 
-- **Code to decision.** Where code follows a decision, add a one-line comment that names it: `// A refund keeps the shipping cost (D-12)`. This is the main link. To find the code of a decision, search for its id.
+- **Code to decision.** Where code follows a decision, add a one-line comment that names it: `// A refund keeps the shipping cost (D-12)`. This is the main link (D-51). To find the code of a decision, search for its id.
 - **Decision to decision.** `supersedes` makes a chain. The newest decision of a chain is the current one. The others are history.
 - **Decision to ticket.** `raised_in`.
 
@@ -95,7 +96,7 @@ The card explains the options. It is never the reason for a behavior.
 
 ## How to ask a person
 
-The person must be able to answer from your message alone.
+The person must be able to answer from your message alone. (D-59)
 
 - If your tool has a feature to ask a question with options, use it. An example is `AskUserQuestion` in Claude Code. Give one choice for each option. Put your recommended option first and mark it. Put the example of the card in the description of each choice.
 - If your tool has none, write this text:
@@ -114,20 +115,20 @@ A customer cancels an order after it ships. What does the customer get back?
 I recommend 1: the shop pays the carrier and cannot get that money back.
 ```
 
-Never name a decision to a person with a bare id. Give the id, the title and the answer in one line: "D-12, What a refund gives back: the price without shipping."
+Never name a decision to a person with a bare id. Give the id, the title and the answer in one line (D-50): "D-12, What a refund gives back: the price without shipping."
 
 ## When the person answers
 
 1. Add `answer` to the file: the value, who, the date, and `said` with their own words. Change nothing else in the file.
-2. If the answer is not the option that you built, change the code to match the answer.
+2. If the answer is not the option that you built, change the code to match the answer in the same work. If you cannot change it now, make a ticket and add `follow_up` to the answer. (D-91)
 3. If the person refuses your option and names no other, ask which option they want. A refusal alone is not an answer.
 
 ## To list the decisions
 
-This command prints each current decision as `id | title | answer`. It leaves out the decisions that another decision supersedes. A line with no answer is a proposal that waits.
+This command prints each current decision as `id | title | answer`. It leaves out each decision that an answered decision supersedes. A line with no answer is a proposal that waits. A decision that only a proposal supersedes stays in the list, because it is the rule until a person answers.
 
 ```bash
-old=$(grep -hv '^uid:' .decisions/*.yaml | grep -oE '[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}'); for f in .decisions/*.yaml; do case "$old" in *"$(basename "$f" .yaml)"*) ;; *) echo "$(grep -m1 '^id:' "$f" | cut -c5-) | $(grep -m1 '^title:' "$f" | cut -c8-) | $(grep -A1 '^answer:' "$f" | grep value | cut -d: -f2-)" ;; esac; done
+old=$(grep -rl '^answer:' .decisions | xargs grep -hv '^uid:' | grep -oE '[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}'); find .decisions -name '*.yaml' | sort | while read -r f; do case "$old" in *"$(basename "$f" .yaml)"*) ;; *) echo "$(grep -m1 '^id:' "$f" | cut -c5-) | $(grep -m1 '^title:' "$f" | cut -c8-) | $(grep -A1 '^answer:' "$f" | grep value | cut -d: -f2-)" ;; esac; done
 ```
 
 If the person wants a page or a dashboard, make one from the files. This skill has none.

@@ -7,7 +7,7 @@ question:
   criteria:
     options-map: In a new field options, keyed by the option ids of question.criteria. The question keeps the Jev shape.
     rich-criteria: In question.criteria. Each option becomes an object with a label and the card fields.
-scope: feature:map-validate
+scope: decisions
 raised_in: https://github.com/atralice/appmap/issues/74
 answer:
   value: options-map

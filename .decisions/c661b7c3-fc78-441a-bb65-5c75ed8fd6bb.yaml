@@ -10,7 +10,7 @@ question:
       supersedes takes one uid or a list of uids. One decision ends every decision about what it removes.
     one-each: >-
       supersedes takes one uid. Each old decision gets its own new decision, as before.
-scope: feature:map-validate
+scope: decisions
 answer:
   value: list
   by: antonio

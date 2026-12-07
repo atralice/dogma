@@ -7,7 +7,7 @@ question:
   criteria:
     d-number: D-12, with an internal UUID so the number can change.
     slug: A short slug and a title.
-scope: feature:decisions-page
+scope: decisions
 answer:
   value: d-number
   by: antonio

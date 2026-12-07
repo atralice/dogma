@@ -14,7 +14,7 @@ question:
     trailer-only: Only the commit trailer. The code has no comment.
     comment-only: Only the code comment. The commit has no trailer.
     files-only: No pointers. The decision is only in .map/decisions/, as it is today.
-scope: feature:agents-block
+scope: decisions
 proposed:
   value: trailer-and-comment
   by: claude

@@ -27,6 +27,7 @@ options:
     risk: Each app needs a second branch and a command to reach it.
     example: An agent runs a command to get the folder of the branch, writes the file there, and saves it apart from the code.
     reverse: { cost: easy, why: "Move the files to a folder." }
+verify: An agent in a new app finds and reads the decisions with no command to install.
 answer:
   value: folder-in-repo
   by: antonio

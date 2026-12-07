@@ -23,4 +23,4 @@ Set up decisions in this repo. Read the skill with `gh api repos/atralice/appmap
 
 ## History
 
-Before December 2026, AppMap also had a map of the code, control, proof bundles, a web app and a command line tool. The developer used only the decisions, so the rest left (D-88, What AppMap is, with decisions only: decisions only). The old code is in the git history.
+Before December 2026, AppMap also had a map of the code, control, proof bundles, plans, a web app and a command line tool. The developer used only the decisions, so the rest left (D-88, What AppMap is, with decisions only: decisions only). The old code is in the git history.

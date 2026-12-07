@@ -93,6 +93,7 @@ supersedes:
   - fbc917d0-099f-4690-a458-051c313608d6 # D-9
   - fc2c1f5c-d074-42a0-a920-35f0b5a790bc # D-41
   - fee28bdd-ffa7-4b80-a315-75789bb066a0 # D-17
+  - 26024e6c-0f73-410c-9ce8-28d22334f651 # D-85
 question:
   type: choice
   instructions: >-
@@ -121,6 +122,7 @@ options:
     risk: About 66000 lines stay for parts that nobody uses.
     example: As today.
     reverse: { cost: easy, why: "Nothing to undo." }
+verify: A new app uses the pattern with the skill and the files only, and no agent asks for a removed tool.
 answer:
   value: decisions-only
   by: antonio

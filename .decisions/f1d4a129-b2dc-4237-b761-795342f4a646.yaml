@@ -12,7 +12,7 @@ question:
       Remove when from each option. Rename cost to risk: what can go wrong with this option. The cost to undo an
       option stays in reverse. Add one verify line to the decision, next to proposed: how we will know that the chosen
       answer worked. It is optional in old decisions that already have an answer. No other fields.
-scope: feature:map-validate
+scope: decisions
 answer:
   value: risk-verify
   by: antonio
