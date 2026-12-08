@@ -29,7 +29,7 @@ options:
     gain: The person knows what to expect before the first question comes.
     risk: Three lines that a person who knows the pattern does not need.
     example: >-
-      The agent writes: "Decisions are set up. When I make a product call, I build my best option and ask you. Reply
+      The agent writes: "Decisions are set up. When I make a product call, I ask you at the end of the work. Reply
       with the number of an option. You do not need to open the files."
     reverse: { cost: easy, why: "Remove one step from the skill." }
   nothing:

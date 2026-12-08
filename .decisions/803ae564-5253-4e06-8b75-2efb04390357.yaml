@@ -1,0 +1,31 @@
+uid: 803ae564-5253-4e06-8b75-2efb04390357
+id: D-bd5f-3
+title: Which proposals wait for an answer before the merge
+question:
+  type: choice
+  instructions: >-
+    Today only a proposal that is hard to reverse waits for its answer before the merge. Which proposals must have an
+    answer before the merge?
+  criteria:
+    all: Every proposal has its answer before the merge.
+    hard-only: Only a proposal that is hard to reverse waits for its answer. This is the rule today.
+scope: global
+supersedes: e7b916fa-0716-4184-ab12-30e6504bf203
+verify: No pull request merges with a proposal that has no answer.
+options:
+  all:
+    gain: Each rule in the main branch has an answer from a person.
+    risk: A pull request waits when the person does not answer.
+    example: A branch has two proposals that are easy to reverse. The pull request merges after the person answers both.
+    reverse: { cost: easy, why: "One rule in the skill." }
+  hard-only:
+    gain: A pull request with easy proposals merges at once.
+    risk: The main branch has proposals with no answer, and agents follow them as if they were rules.
+    example: The same pull request merges before the person answers, and the two proposals wait in the main branch.
+    reverse: { cost: easy, why: "Nothing to undo." }
+answer:
+  value: all
+  by: antonio
+  at: "2026-12-08"
+  said: { lang: en, text: "no, I think everything should be answered before merging." }
+  recorded_by: claude
