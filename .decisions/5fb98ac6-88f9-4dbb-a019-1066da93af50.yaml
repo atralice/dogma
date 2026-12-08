@@ -56,12 +56,13 @@ answer:
   at: "2026-12-07"
   said:
     lang: en
+    # In the chat, option 3 was "4 characters of the uid, letters included". This is the uid-prefix option.
     text: |-
       We want:
       1- global unique
       2- local sequential, and easy to read.
 
-      I lean towards 3. [3: 4 characters of the uid, letters included]
+      I lean towards 3.
 
       When talking to an agent, I want to say:
       2, not "4e22-2"
