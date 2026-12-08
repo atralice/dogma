@@ -1,0 +1,53 @@
+uid: 2bdc3939-c462-4d09-ab9c-5a9dd211219b
+id: D-2bdc-1
+title: One id prefix for each branch
+question:
+  type: choice
+  instructions: >-
+    A new id is D-<prefix>-<n>. With a ticket, the prefix is the ticket number. Two branches for the same ticket can
+    then write the same id, and the first decision of a branch for a ticket can be number 3 in the chat. What is the
+    prefix when the branch has a ticket?
+  criteria:
+    uid-always: >-
+      The prefix is always the first 4 characters of the uid of the first decision of the branch, also with a ticket.
+      The ticket stays in raised_in. <n> counts 1, 2, 3 in the branch, and the chat uses <n>. Old ids do not change.
+    ticket-next-free: >-
+      With a ticket, the prefix is the ticket number and <n> is the next free number for that ticket. The chat uses
+      <n>, so a branch can start at 3.
+    ticket-branch-count: >-
+      With a ticket, the prefix is the ticket number and <n> is the next free number for that ticket. The chat uses a
+      separate count 1, 2, 3 of the decisions of the branch.
+scope: decisions
+supersedes: 5fb98ac6-88f9-4dbb-a019-1066da93af50
+proposed:
+  value: uid-always
+  by: claude
+  at: "2026-12-07"
+  why: >-
+    It is one rule for every branch. Two branches do not share a prefix, so their ids do not collide, and the chat
+    numbers start at 1 in each branch.
+verify: In the next ten branches, the chat numbers start at 1 and no merge needs a new id for a decision.
+options:
+  uid-always:
+    gain: One rule. No collision between two branches for one ticket. The chat numbers are 1, 2, 3 in each branch.
+    risk: The id does not show the ticket. A person reads raised_in to find it.
+    example: >-
+      A branch for issue 43 adds D-2bdc-1 and D-2bdc-2, both with raised_in set to issue 43. In the chat they are
+      1 and 2.
+    reverse: { cost: easy, why: "Change the id rule in the skill. Ids that exist stay valid." }
+  ticket-next-free:
+    gain: The id shows the ticket.
+    risk: Two open branches for one ticket write the same id. A branch can start at 3 in the chat.
+    example: main has D-43-1 and D-43-2. A new branch for issue 43 adds D-43-3, and the chat shows 3.
+    reverse: { cost: easy, why: "Nothing to undo." }
+  ticket-branch-count:
+    gain: The id shows the ticket, and the chat numbers start at 1.
+    risk: The chat number and the number in the id are different, so 1 in the chat can be D-43-3. Two open branches for one ticket still write the same id.
+    example: A new branch for issue 43 adds D-43-3. The chat shows it as 1.
+    reverse: { cost: easy, why: "Change the chat rule in the skill." }
+answer:
+  value: uid-always
+  by: antonio
+  at: "2026-12-07"
+  said: { lang: en, text: "uid-always (Recommended)" }
+  recorded_by: claude

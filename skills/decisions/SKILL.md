@@ -70,26 +70,26 @@ The card explains the options. It is never the reason for a behavior. Each new d
 
 ## Ids
 
-The id is `D-<prefix>-<n>`, for example `D-7c1f-1`. Two branches do not get the same prefix, so their ids do not collide. (D-5fb9-1)
+The id is `D-<prefix>-<n>`, for example `D-7c1f-1`. Each branch has its own prefix, so the ids of two branches do not collide. (D-2bdc-1)
 
-- With a ticket, the prefix is the ticket number: `D-43-1` for issue 43. Add `raised_in`.
-- With no ticket, the prefix is the first 4 characters of the `uid` of the first decision that your branch adds. Each later decision of the branch with no ticket uses the same prefix.
-- If the 4 characters are all digits, make a new `uid`. A prefix of digits looks like a ticket number.
-- `<n>` is the next free number for the prefix. To find it, run `grep -rh '^id: D-<prefix>-' .decisions`. If it prints nothing, `<n>` is 1.
+- The prefix is the first 4 characters of the `uid` of the first decision that your branch adds. Each later decision of the branch uses the same prefix.
+- If the 4 characters are all digits, make a new `uid`. A prefix of digits looks like an old id with a ticket number, such as `D-43-1`.
+- `<n>` is 1 for the first decision of the branch, then 2, then 3.
+- If the decision comes from a ticket, add `raised_in`. The ticket number is not part of the id.
 
 To find the ids that your branch added, do these steps:
 
 1. Run `git fetch origin`.
-2. Run the command below. If the default branch of the repo is not `main`, replace `origin/main` with its name.
+2. Run the command below. If the default branch of the repo is not `main`, replace `origin/main` with its name. If the repo has no remote, replace `origin/main` with the commit where your branch starts.
 
 ```bash
 { git diff --name-only --diff-filter=A origin/main -- .decisions; git ls-files --others --exclude-standard .decisions; } | xargs grep -h '^id:'
 ```
 
-3. If it prints an id with a `uid` prefix, use that prefix. If not, your decision is the first of the branch with no ticket.
+3. If it prints no id, your decision is the first of the branch. If it prints ids, use their prefix and the next number.
 
-- An old decision can have an id with no prefix, such as `D-12`. Do not change it.
-- A duplicate id is rare. To find one after a merge, run `grep -rh '^id:' .decisions | sort | uniq -d`. If it prints an id, give a new id to the newer decision and correct its comments in the code.
+- An old decision can have an id in an old form, such as `D-12` or `D-43-1`. Do not change it.
+- Two open branches can get the same prefix, but this is rare. To find one after a merge, run `grep -rh '^id:' .decisions | sort | uniq -d`. If it prints an id, give a new id to the newer decision and correct its comments in the code.
 - The `uid` never changes. Links between decisions use the `uid`. Files and code use the `id`.
 
 ## The links
@@ -134,10 +134,9 @@ I recommend option 1: the shop pays the carrier and cannot get that money back.
 
 Never name a decision to a person with a bare id or a bare number. Give the title and the answer in the same line (D-50).
 
-- In a chat, name a decision that your branch added with its short number. The short number is the `<n>` of the id: "1, What a refund gives back: the price without shipping." (D-5fb9-1)
+- In a chat, name a decision that your branch added with its short number. The short number is the `<n>` of the id: "1, What a refund gives back: the price without shipping." (D-2bdc-1)
 - The short number stands for the id only in the chat. Thus a line with the short number, the title and the answer obeys D-50.
-- If two decisions of your branch have the same `<n>`, use the full id for both.
-- For any other decision, use the full id: "D-43-1, Who can cancel an order: only the buyer."
+- For any other decision, use the full id: "D-9a3e-2, Who can cancel an order: only the buyer."
 - In a commit, a pull request, a ticket, a decision file or the code, always use the full id. This text stays after the branch is gone.
 - If the person says a number alone, it means the decision with that short number that your branch added. If your branch has none, it means the old id `D-<n>`.
 - If the person replies with a number alone to your question with options, the number is the option.
