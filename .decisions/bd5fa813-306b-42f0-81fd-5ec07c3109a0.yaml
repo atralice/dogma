@@ -1,0 +1,47 @@
+uid: bd5fa813-306b-42f0-81fd-5ec07c3109a0
+id: D-bd5f-1
+title: How a person gets Dogma
+question:
+  type: choice
+  instructions: >-
+    Dogma is one skill and a folder of files. The repo is private, so a person outside it cannot install the skill.
+    How does a person get Dogma?
+  criteria:
+    public-repo: >-
+      The repo is public. A person installs the skill with the skills tool, for example
+      "npx skills add atralice/dogma --skill decisions". Dogma has no package.
+    npm-init: >-
+      An npm package @atralice/dogma has an init command. The command copies the skill into the repo and sets up
+      .decisions/. The repo can stay private.
+    skill-only-package: An npm package holds only the skill file, with no command.
+scope: global
+proposed:
+  value: public-repo
+  by: claude
+  at: "2026-12-08"
+  why: >-
+    The skills tool installs a skill from a public repo, so Dogma needs no code and no releases. This keeps the rule
+    that there is nothing to install.
+verify: A person with no access to the repo before installs the skill with one command and sets up a repo.
+options:
+  public-repo:
+    gain: No code and no releases. One command installs the skill.
+    risk: The decisions of Dogma and the full git history become public.
+    example: A developer runs "npx skills add atralice/dogma --skill decisions", then asks the agent to set up decisions.
+    reverse: { cost: hard, why: "A person can copy a public repo. To make it private again does not take back the copies." }
+  npm-init:
+    gain: One command does the full setup, and the repo can stay private.
+    risk: A command line tool to maintain, with releases. D-88 removed the command line tool.
+    example: A developer runs "npx @atralice/dogma init" in the repo.
+    reverse: { cost: some-work, why: "Deprecate the package on npm." }
+  skill-only-package:
+    gain: The skill has versions on npm.
+    risk: No agent tool reads a skill from node_modules, so the person must copy the file.
+    example: A developer runs "npm install @atralice/dogma" and copies the skill file into the repo.
+    reverse: { cost: some-work, why: "Deprecate the package on npm." }
+answer:
+  value: public-repo
+  by: antonio
+  at: "2026-12-08"
+  said: { lang: en, text: "Public repo" }
+  recorded_by: claude

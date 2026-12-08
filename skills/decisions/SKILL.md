@@ -171,3 +171,7 @@ A comment such as `(D-12)` in the code names the decision that the code follows.
 ```
 
 3. Do not invent old decisions from the code. Record decisions from now on, when real work raises them.
+4. Tell the person these three things in short lines, then continue with their work (D-bd5f-2):
+   - When you make a product call, you build your best option and ask them.
+   - They reply with the number of an option.
+   - They do not need to open the files.

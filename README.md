@@ -15,11 +15,21 @@ There is nothing to install. The pattern is plain files and one skill.
 
 ## Use it in a repo
 
-Install the skill [`skills/decisions`](./skills/decisions) with your skill tool. Or paste this into your agent in the repo (it needs `gh` with access to `atralice/dogma`):
+1. Install the skill in your repo (D-bd5f-1):
 
-```text
-Set up decisions in this repo. Read the skill with `gh api repos/atralice/dogma/contents/skills/decisions/SKILL.md -H 'Accept: application/vnd.github.raw'` and follow "Set up a repo".
-```
+   ```bash
+   npx skills add atralice/dogma --skill decisions
+   ```
+
+2. Tell your agent:
+
+   ```text
+   Set up decisions in this repo.
+   ```
+
+The agent makes `.decisions/`, adds a block to `AGENTS.md`, and tells you how it asks you for answers.
+
+If your agent tool has no skills, give it the file [`skills/decisions/SKILL.md`](./skills/decisions/SKILL.md) and ask it to follow "Set up a repo".
 
 ## History
 
