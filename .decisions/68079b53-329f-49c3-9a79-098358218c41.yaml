@@ -42,3 +42,9 @@ options:
     risk: The setup does not ask, so a new person does not learn that the level exists.
     example: Ana has no level in her instructions, so her agent uses at-end.
     reverse: { cost: easy, why: "Change one line in the skill." }
+answer:
+  value: repo-only
+  by: antonio
+  at: "2026-12-08"
+  said: { lang: en, text: "repo-only" }
+  recorded_by: claude

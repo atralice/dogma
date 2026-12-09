@@ -42,3 +42,9 @@ options:
     risk: The agent invents a decision from the code, which the skill forbids, and the work stops for a lesson.
     example: The agent reads the code, asks "Can a user delete their account?", and records the answer.
     reverse: { cost: easy, why: "Remove one step from the skill. Delete the example decisions." }
+answer:
+  value: three-lines
+  by: antonio
+  at: "2026-12-08"
+  said: { lang: en, text: "three-lines (Recommended)" }
+  recorded_by: claude

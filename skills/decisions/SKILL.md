@@ -15,7 +15,7 @@ An app is the sum of its product decisions. This skill tells you how to store th
 
 1. **Only a person gives an answer.** You propose. Never write `answer` from your own call. (D-14)
 2. **Record only a product call.** A product call says what the app does for the people and agents who use it. Write it in product words, with no technology names. The test: the decision is still true when the app is built again with another technology. For a technical call that changes the product, record the product effect. Do not record any other technical call. (D-77)
-3. **Each proposal has its answer before the merge.** (D-bd5f-3) The level of the person says when you ask: at the end of the work, or at once. See "When to ask". (D-bd5f-4)
+3. **Each proposal has its answer before the merge.** (D-bd5f-3) The level of the repo says when you ask: at the end of the work, or at once. See "When to ask". (D-bd5f-4)
 4. **Never edit an answer.** To change one, record a new decision that supersedes the old one.
 5. **Never write a reason that a person did not give.**
 6. Do not record a change that does not change behavior and is easy to reverse. Say it in the pull request description.
@@ -114,16 +114,12 @@ To find the ids that your branch added, do these steps:
 
 ## When to ask
 
-The level of the person says when you ask. There are two levels (D-bd5f-4):
+The level of the repo says when you ask. There are two levels (D-bd5f-4):
 
 - `at-end`: make your best call, record it, build it and continue. When the work is done, ask each open proposal of the branch, one after the other.
 - `at-once`: when you make a product call, stop and ask the person. Continue when they answer.
 
-To find the level (D-bd5f-5):
-
-1. If the instructions of the person name a level, use it.
-2. If not, use the level in the decisions block of `AGENTS.md` (or `CLAUDE.md`).
-3. If there is no level, use `at-end`.
+The level is in the decisions block of `AGENTS.md` (or `CLAUDE.md`). It is one level for the whole repo. (D-bd5f-5) If the block has no level, use `at-end`.
 
 ## How to ask a person
 
@@ -177,7 +173,7 @@ If the person wants a page or a dashboard, make one from the files. This skill h
 2. Ask the person which level they want, as in "How to ask a person" (D-bd5f-5):
    - `at-end` (recommended): I build my best call, continue, and ask you when the work is done.
    - `at-once`: I stop and ask you at each product call.
-3. Add this block to `AGENTS.md` (or `CLAUDE.md`), with the level of the person:
+3. Add this block to `AGENTS.md` (or `CLAUDE.md`), with the level that the person picked:
 
 ```markdown
 ## Decisions
@@ -193,4 +189,4 @@ Decisions level: at-end
    - When you make a product call, you ask them, at the time that their level says.
    - They reply with the number of an option.
    - They do not need to open the files.
-   - To change the level only for themselves, they add `Decisions level: at-once` (or `at-end`) to their own agent instructions.
+   - To change the level, they change the `Decisions level` line in `AGENTS.md`.
