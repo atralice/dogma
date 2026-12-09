@@ -15,7 +15,7 @@ An app is the sum of its product decisions. This skill tells you how to store th
 
 1. **Only a person gives an answer.** You propose. Never write `answer` from your own call. (D-14)
 2. **Record only a product call.** A product call says what the app does for the people and agents who use it. Write it in product words, with no technology names. The test: the decision is still true when the app is built again with another technology. For a technical call that changes the product, record the product effect. Do not record any other technical call. (D-77)
-3. **Each proposal has its answer before the merge.** (D-bd5f-3) The level of the repo says when you ask: at the end of the work, or at once. See "When to ask". (D-bd5f-4)
+3. **Finish the work, then ask.** Do not stop the work for a proposal. Make your best call, record it and build it. When the work is done, ask each open proposal. (D-bd5f-6) Each proposal has its answer before the merge. (D-bd5f-3)
 4. **Never edit an answer.** To change one, record a new decision that supersedes the old one.
 5. **Never write a reason that a person did not give.**
 6. Do not record a change that does not change behavior and is easy to reverse. Say it in the pull request description.
@@ -108,18 +108,10 @@ To find the ids that your branch added, do these steps:
 ## When you make a product call
 
 1. Write the file as a proposal: all fields above, without `answer`.
-2. If the level is `at-once`, ask the person now and wait for the answer. Then build the answer.
-3. If the level is `at-end`, build your proposed option and continue the work. Ask when the work is done.
-4. Commit the file with the code that follows it. Do not merge until each proposal of the branch has its answer.
-
-## When to ask
-
-The level of the repo says when you ask. There are two levels (D-bd5f-4):
-
-- `at-end`: make your best call, record it, build it and continue. When the work is done, ask each open proposal of the branch, one after the other.
-- `at-once`: when you make a product call, stop and ask the person. Continue when they answer.
-
-The level is in the decisions block of `AGENTS.md` (or `CLAUDE.md`). It is one level for the whole repo. (D-bd5f-5) If the block has no level, use `at-end`.
+2. Build your proposed option and continue the work.
+3. Commit the file with the code that follows it.
+4. When the work is done, ask the person each open proposal of the branch, one after the other (see below).
+5. Do not merge until each proposal of the branch has its answer.
 
 ## How to ask a person
 
@@ -170,10 +162,7 @@ If the person wants a page or a dashboard, make one from the files. This skill h
 ## Set up a repo
 
 1. Make the folder `.decisions/`.
-2. Ask the person which level they want, as in "How to ask a person" (D-bd5f-5):
-   - `at-end` (recommended): I build my best call, continue, and ask you when the work is done.
-   - `at-once`: I stop and ask you at each product call.
-3. Add this block to `AGENTS.md` (or `CLAUDE.md`), with the level that the person picked:
+2. Add this block to `AGENTS.md` (or `CLAUDE.md`):
 
 ```markdown
 ## Decisions
@@ -181,12 +170,10 @@ If the person wants a page or a dashboard, make one from the files. This skill h
 The product decisions of this app are in `.decisions/`, one file each. An answered decision is a rule.
 Before you change what the app does, load the `decisions` skill and follow it.
 A comment such as `(D-12)` in the code names the decision that the code follows.
-Decisions level: at-end
 ```
 
-4. Do not invent old decisions from the code. Record decisions from now on, when real work raises them.
-5. Tell the person these things in short lines, then continue with their work (D-bd5f-2):
-   - When you make a product call, you ask them, at the time that their level says.
+3. Do not invent old decisions from the code. Record decisions from now on, when real work raises them.
+4. Tell the person these three things in short lines, then continue with their work (D-bd5f-2):
+   - When you make a product call, you build your best option and ask them when the work is done.
    - They reply with the number of an option.
    - They do not need to open the files.
-   - To change the level, they change the `Decisions level` line in `AGENTS.md`.
