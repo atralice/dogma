@@ -28,6 +28,7 @@ options:
     example: Ana and Ben both get each question at the end of the work.
     reverse: { cost: easy, why: "Add a level to the skill." }
 answer:
+  # The person described two ways to ask and did not pick an option. The agent took the value from that description.
   value: person-picks
   by: antonio
   at: "2026-12-08"

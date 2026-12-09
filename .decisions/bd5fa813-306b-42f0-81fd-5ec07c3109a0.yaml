@@ -20,8 +20,7 @@ proposed:
   by: claude
   at: "2026-12-08"
   why: >-
-    The skills tool installs a skill from a public repo, so Dogma needs no code and no releases. This keeps the rule
-    that there is nothing to install.
+    The skills tool installs a skill from a public repo, so Dogma needs no code, no package and no releases.
 verify: A person with no access to the repo before installs the skill with one command and sets up a repo.
 options:
   public-repo:

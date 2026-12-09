@@ -31,7 +31,13 @@ answer:
   at: "2026-12-08"
   said:
     lang: en
-    text: >-
-      I think you alwasys want the agent to finish work and not wait fo your. [...] Idk, maybe plan this for later.
-      REmove the options in setup
+    text: |-
+      I think you alwasys want the agent to finish work and not wait fo your.
+
+
+      I think the config should be level. How many decisions you want to have?
+      If you want every little details as a decision, youll get a bunch. Maybe you want somethign in the middle.
+      Or you want it only for super important decisions?
+
+      Idk, maybe plan this for later. REmove the options in setup
   recorded_by: claude

@@ -29,6 +29,8 @@ There is no package and no app. The pattern is plain files and one skill.
 
 The agent makes `.decisions/`, adds a block to `AGENTS.md`, and tells you how it asks you for answers.
 
+The command puts the skill in the repo, for example in `.claude/skills/decisions/`. Commit that folder, so that your team has the skill too.
+
 If your agent tool has no skills, give it the file [`skills/decisions/SKILL.md`](./skills/decisions/SKILL.md) and ask it to follow "Set up a repo".
 
 ## History
