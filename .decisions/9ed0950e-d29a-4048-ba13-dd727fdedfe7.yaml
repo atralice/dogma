@@ -1,0 +1,43 @@
+uid: 9ed0950e-d29a-4048-ba13-dd727fdedfe7
+id: D-bd5f-6
+title: The agent finishes the work, then asks
+question:
+  type: choice
+  instructions: >-
+    A repo has a level: at-end or at-once. With at-once, the agent stops at each product call and waits for the
+    person. Does the agent ever stop the work to ask?
+  criteria:
+    always-at-end: >-
+      No. The agent makes its best call, records it, builds it and continues. When the work is done, it asks each
+      open proposal. There are no levels, and the setup does not ask for one.
+    repo-level: The setup asks for a level, and the repo keeps it in AGENTS.md. This is the rule before this decision.
+scope: global
+supersedes: [2a101abe-088f-41a2-81a8-14a1860b26c4, 68079b53-329f-49c3-9a79-098358218c41]
+verify: In the next ten branches, no agent stops the work to ask before the work is done.
+options:
+  always-at-end:
+    gain: The work never waits for the person. The setup has one question less.
+    risk: When the person answers another option, the agent changes work that it already built.
+    example: The agent builds three product calls, finishes the work, and then asks the person all three.
+    reverse: { cost: easy, why: "Add the level back to the skill." }
+  repo-level:
+    gain: A team that wants each question at once can have it.
+    risk: The setup asks a question, and the skill has two ways to ask.
+    example: 'The repo has "Decisions level: at-once", so the agent stops at the first product call.'
+    reverse: { cost: easy, why: "Nothing to undo." }
+answer:
+  value: always-at-end
+  by: antonio
+  at: "2026-12-08"
+  said:
+    lang: en
+    text: |-
+      I think you alwasys want the agent to finish work and not wait fo your.
+
+
+      I think the config should be level. How many decisions you want to have?
+      If you want every little details as a decision, youll get a bunch. Maybe you want somethign in the middle.
+      Or you want it only for super important decisions?
+
+      Idk, maybe plan this for later. REmove the options in setup
+  recorded_by: claude

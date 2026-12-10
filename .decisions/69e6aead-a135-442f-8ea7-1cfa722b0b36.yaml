@@ -1,0 +1,50 @@
+uid: 69e6aead-a135-442f-8ea7-1cfa722b0b36
+id: D-bd5f-2
+title: What a new person learns when an agent sets up a repo
+question:
+  type: choice
+  instructions: >-
+    A person installs the skill and asks an agent to set up decisions in a repo. The person does not know the pattern
+    yet. What does the agent tell the person after the setup?
+  criteria:
+    three-lines: >-
+      Three short lines: the agent proposes and builds, and the person answers. The agent asks with options, and the
+      person replies with a number. The person does not need to open the files. Then the agent continues with the
+      real work of the person.
+    nothing: The agent says only that the setup is done.
+    example-decision: >-
+      The agent records one example decision from the code of the repo and asks the person to answer it, as a first
+      lesson.
+scope: global
+proposed:
+  value: three-lines
+  by: claude
+  at: "2026-12-08"
+  why: >-
+    The person learns the three things that they do, and the work does not stop. An example decision goes against the
+    rule that the agent does not invent old decisions from the code.
+verify: A new person answers the first real proposal with a number, and asks no question about how it works.
+options:
+  three-lines:
+    gain: The person knows what to expect before the first question comes.
+    risk: Three lines that a person who knows the pattern does not need.
+    example: >-
+      The agent writes: "Decisions are set up. When I make a product call, I ask you at the end of the work. Reply
+      with the number of an option. You do not need to open the files."
+    reverse: { cost: easy, why: "Remove one step from the skill." }
+  nothing:
+    gain: The shortest setup.
+    risk: The first proposal comes as a surprise, and the person does not know that the agent builds before the answer.
+    example: The agent writes "Decisions are set up." and stops.
+    reverse: { cost: easy, why: "Nothing to undo." }
+  example-decision:
+    gain: The person answers a real question at once.
+    risk: The agent invents a decision from the code, which the skill forbids, and the work stops for a lesson.
+    example: The agent reads the code, asks "Can a user delete their account?", and records the answer.
+    reverse: { cost: easy, why: "Remove one step from the skill. Delete the example decisions." }
+answer:
+  value: three-lines
+  by: antonio
+  at: "2026-12-08"
+  said: { lang: en, text: "three-lines (Recommended)" }
+  recorded_by: claude

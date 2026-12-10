@@ -6,7 +6,7 @@ Dogma is a pattern to design and build an app from decisions. The Greek word *do
 - An agent makes its best call, records it as a **proposal**, builds it, and asks.
 - An answered decision is a rule. A comment in the code names the decision that the code follows: `(D-12)`.
 
-There is nothing to install. The pattern is plain files and one skill.
+There is no package and no app. The pattern is plain files and one skill.
 
 ## What is here
 
@@ -15,11 +15,23 @@ There is nothing to install. The pattern is plain files and one skill.
 
 ## Use it in a repo
 
-Install the skill [`skills/decisions`](./skills/decisions) with your skill tool. Or paste this into your agent in the repo (it needs `gh` with access to `atralice/dogma`):
+1. Install the skill in your repo (D-bd5f-1):
 
-```text
-Set up decisions in this repo. Read the skill with `gh api repos/atralice/dogma/contents/skills/decisions/SKILL.md -H 'Accept: application/vnd.github.raw'` and follow "Set up a repo".
-```
+   ```bash
+   npx skills add atralice/dogma --skill decisions
+   ```
+
+2. Tell your agent:
+
+   ```text
+   Set up decisions in this repo.
+   ```
+
+The agent makes `.decisions/`, adds a block to `AGENTS.md`, and tells you how it asks you for answers.
+
+The command puts the skill in the repo, for example in `.claude/skills/decisions/`. Commit that folder, so that your team has the skill too.
+
+If your agent tool has no skills, give it the file [`skills/decisions/SKILL.md`](./skills/decisions/SKILL.md) and ask it to follow "Set up a repo".
 
 ## History
 

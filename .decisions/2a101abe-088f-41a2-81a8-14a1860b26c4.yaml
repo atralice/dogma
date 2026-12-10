@@ -1,0 +1,40 @@
+uid: 2a101abe-088f-41a2-81a8-14a1860b26c4
+id: D-bd5f-4
+title: When the agent asks a person to answer
+question:
+  type: choice
+  instructions: >-
+    An agent makes a product call during its work. Some people want the agent to stop and ask. Other people want the
+    agent to keep going and ask at the end. When does the agent ask?
+  criteria:
+    person-picks: >-
+      Two levels, and the person picks one. at-end: the agent makes its best call, records it, builds it and keeps
+      going. When the work is done, it asks the person each open proposal. at-once: the agent stops and asks the
+      person when it makes the call.
+    one-level: The agent always asks in the same way, for every person.
+scope: global
+verify: A person who picks at-end gets no question until the work is done.
+options:
+  person-picks:
+    gain: Each person works at the pace that they like.
+    risk: The person must pick a level, and the skill has two ways to ask.
+    example: >-
+      Ana picks at-end. Her agent builds three product calls and then asks her all three. Ben picks at-once. His agent
+      stops at the first call and asks him.
+    reverse: { cost: easy, why: "Remove one level from the skill." }
+  one-level:
+    gain: One way to ask. Nothing to pick.
+    risk: A person who wants the other pace cannot have it.
+    example: Ana and Ben both get each question at the end of the work.
+    reverse: { cost: easy, why: "Add a level to the skill." }
+answer:
+  # The person described two ways to ask and did not pick an option. The agent took the value from that description.
+  value: person-picks
+  by: antonio
+  at: "2026-12-08"
+  said:
+    lang: en
+    text: >-
+      The difference is that if the agent makes the decisions, then keeps going, and once finished it asks the
+      human, or they stop to ask the human.
+  recorded_by: claude
