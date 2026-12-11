@@ -2,7 +2,7 @@
 
 The product decisions of this app are in `.decisions/`, one file each. An answered decision is a rule.
 Before you change what the app does, read `skills/decisions/SKILL.md` and follow it.
-A comment such as `(D-12)` in the code names the decision that the code follows.
+A comment or a test name such as `(D-12)` in the code names the decision that the code follows.
 
 This repo is the home of that skill. The product here is the pattern: the file format, the links and the rules in the skill. A change to them is a product call.
 

@@ -1,6 +1,6 @@
 ---
 name: decisions
-description: Design and build an app from recorded product decisions. Each decision is a question with options, a proposal from the agent and an answer from a person, in one file in `.decisions/`. Use before you change what an app does for its users, when the code cannot answer a product question, when the user asks to record, answer, list or change a decision, when you see a comment such as `(D-12)` in code, and to set up `.decisions/` in a repo.
+description: Design and build an app from recorded product decisions. Each decision is a question with options, a proposal from the agent and an answer from a person, in one file in `.decisions/`. Use before you change what an app does for its users, when the code cannot answer a product question, when the user asks to record, answer, list or change a decision, when you see a comment or a test name such as `(D-12)` in code, and to set up `.decisions/` in a repo.
 ---
 
 # Decisions
@@ -85,7 +85,7 @@ git fetch -q origin; { git diff --name-only --diff-filter=A origin/main -- .deci
 ```
 
 - An old decision can have an id in an old form, such as `D-12` or `D-43-1`. Do not change it.
-- Two open branches can get the same prefix, but this is rare. To find one after a merge, run `grep -h '^id:' .decisions/*.yaml | sort | uniq -d`. If it prints an id, give a new id to the newer decision and correct its comments and its tests in the code.
+- Two open branches can get the same prefix, but this is rare. To find one after a merge, run `grep -h '^id:' .decisions/*.yaml | sort | uniq -d`. If it prints an id, give a new id to the newer decision. Then correct its comments and its tests in the code.
 - The `uid` never changes. Links between decisions use the `uid`. Text and code use the `id`.
 
 ## The links
@@ -99,7 +99,7 @@ git fetch -q origin; { git diff --name-only --diff-filter=A origin/main -- .deci
 
 1. List the current decisions with the command in "To list the decisions". Read the ones for your area, and the ones that the comments in the code name.
 2. Follow each answered decision. Add the comment where your code follows it.
-3. An answer with an open `follow_up` ticket is not in the code yet. Build it only if it is your task. When you build it, also write its test (see step 3 of "When you make a product call").
+3. An answer with an open `follow_up` ticket is not in the code yet. Build it only if it is your task. When you build it, also write its test, as "When you make a product call" says.
 4. If your change goes against an answered decision, say so. Record a new decision that supersedes it, with your proposal. When one change ends several decisions, for example when it removes a feature, record one decision that supersedes all of them.
 
 ## When you make a product call
@@ -111,7 +111,9 @@ git fetch -q origin; { git diff --name-only --diff-filter=A origin/main -- .deci
 5. Commit the file with the code that follows it.
 6. When the work is done, ask the person each open proposal of the branch, one after the other (see below). Merge only after each one has its answer.
 
-Do not add tests for decisions that you do not build. When your decision supersedes another, remove or change the test of the old decision.
+Do not go back to add tests for all the old decisions. When you change code that follows an old decision, you can add a test with its id.
+
+When your decision supersedes another, change or remove the comments and the tests that name the old decision.
 
 ## How to ask a person
 
@@ -145,7 +147,7 @@ Never name a decision to a person with a bare id or a bare number. Give the titl
 ## When the person answers
 
 1. Add `answer` to the file: the value, who, the date, and `said` with their own words. Change nothing else in the file.
-2. If the answer is not the option that you built, change the code and its test to match the answer in the same work. If you cannot change it now, make a ticket and add `follow_up` to the answer. (D-91)
+2. If the answer is not the option that you built, change the code and its test to match the answer in the same work. If you cannot change it now, make a ticket and add `follow_up` to the answer. Then remove the id from the test of the built option, because that test does not prove the answer. (D-91)
 3. If the person refuses your option and names no other, ask which option they want. A refusal alone is not an answer.
 4. If the decision supersedes other decisions, move their files to `.decisions/replaced/` in the same work. Add `replaced_by` as the first line of each, with the `uid` and the `id` of this decision. Change nothing else in them. (D-943e-1)
 
@@ -179,7 +181,7 @@ If the person wants a page or a dashboard, make one from the files. This skill h
 
 The product decisions of this app are in `.decisions/`, one file each. An answered decision is a rule.
 Before you change what the app does, load the `decisions` skill and follow it.
-A comment such as `(D-12)` in the code names the decision that the code follows.
+A comment or a test name such as `(D-12)` in the code names the decision that the code follows.
 ```
 
 3. Do not invent old decisions from the code. Record decisions from now on, when real work raises them.

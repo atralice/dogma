@@ -5,7 +5,7 @@ Dogma is a pattern to design and build an app from decisions. The Greek word *do
 - A **decision** is a product question, its options, and an answer from a person.
 - An agent makes its best call, records it as a **proposal**, builds it, and asks.
 - An answered decision is a rule. A comment in the code names the decision that the code follows: `(D-12)`.
-- A test with the same id proves that the code follows the decision.
+- In a repo with tests, a test with the same id proves that the code follows the decision.
 
 There is no package and no app. The pattern is plain files and one skill.
 

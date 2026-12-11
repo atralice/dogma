@@ -10,8 +10,9 @@ question:
     test-with-id: >-
       When an agent builds a decision, it writes a test that proves the chosen option. The test uses the case of the
       example on the card. The id of the decision is in the name of the test, or in a comment on it. In a repo with
-      no tests, or for a decision with nothing to test, the agent writes none and says so in the pull request
-      description. Agents do not add tests for old decisions.
+      no tests, or for a decision with nothing to test, the agent writes none. It says so in the pull request
+      description. An agent does not go back to add tests for all the old decisions. When it changes code that
+      follows an old decision, it can add a test with that id.
     test-field: >-
       The agent writes the same test. The decision file has a field that names the test.
     comment-only: Only the comment in the code names the decision. This is the rule today.
@@ -48,5 +49,9 @@ answer:
   value: test-with-id
   by: antonio
   at: "2026-12-11"
-  said: { lang: en, text: "test-with-id (Recommended)" }
+  said:
+    lang: en
+    text: >-
+      test-with-id (Recommended) [...] (later answer, on the question "can an agent add a test with the id for an
+      old decision, one that it does not build?":) when-it-changes-the-code (Recommended)
   recorded_by: claude
