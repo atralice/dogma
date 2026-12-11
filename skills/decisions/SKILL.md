@@ -157,10 +157,10 @@ When the person makes such a decision, record it with its `answer`. Do not build
 
 ## To list the decisions
 
-This command prints each current decision as `id | title | answer`. It leaves out each decision that an answered decision supersedes. A line with no answer is a proposal that waits. A decision that only a proposal supersedes stays in the list, because it is the rule until a person answers.
+This command prints each current decision as `id | title | answer`. It does not read `.decisions/replaced/`. A line with no answer is a proposal that waits. A decision that a proposal supersedes stays in the list, because it is the rule until a person answers.
 
 ```bash
-find .decisions -maxdepth 1 -name '*.yaml' -exec awk 'FNR==1{f=FILENAME} /^[a-z_]+:/{k=$1} /^uid:/{u[f]=$2} /^id:/{i[f]=$2} /^title:/{t[f]=substr($0,8)} k=="answer:"&&/^  value:/{a[f]=substr($0,10)} k=="supersedes:"{sub(/#.*/,"");s[f]=s[f]" "$0} END{for(f in a)o=o s[f];for(f in i)if(!index(o,u[f]))print i[f]" | "t[f]" | "a[f]}' {} +
+find .decisions -maxdepth 1 -name '*.yaml' -exec awk 'FNR==1{if(i)print i" | "t" | "a;i=t=a=""} /^[a-z_]+:/{k=$1} /^id:/{i=$2} /^title:/{t=substr($0,8)} k=="answer:"&&/^  value:/{a=substr($0,10)} END{if(i)print i" | "t" | "a}' {} +
 ```
 
 ## Set up a repo
