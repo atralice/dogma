@@ -29,7 +29,7 @@ uid: 7c1f0c0e-3f0a-4a57-9b0e-2f6f1f0c9a11
 id: D-7c1f-1
 title: What a refund gives back
 question:
-  type: choice              # choice (named options) or noul (yes or no)
+  type: choice              # choice (named options) or noul (yes or no, with no criteria; write "yes" and "no" in quotes)
   instructions: A customer cancels an order after it ships. What does the customer get back?
   criteria:                 # every option, also the ones that you did not choose
     full: The full price.
