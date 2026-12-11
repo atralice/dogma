@@ -1,0 +1,61 @@
+uid: e7d1ca56-0c77-4211-a6fb-7575bb86e085
+id: D-e7d1-1
+title: How an agent records a technical call that limits the product
+question:
+  type: choice
+  instructions: >-
+    D-77 says that a technical call gets a record only when it changes the product, and that a decision has no
+    technology names. Some technical calls do not change the product now, but they limit what the product can do.
+    Does an agent record such a call, and how does the file read?
+  criteria:
+    a-product-effect: >-
+      The agent records a technical call when a user can see its effect, now or later. The title, the question and
+      the options say the product effect, in product words. The agent can name the technology in the why and in the
+      risk of an option.
+    b-technical-call: >-
+      The agent records the same calls. The title, the question and the options say the technical call. The limit for
+      the user is in the risk of each option.
+    as-d-77: A technical call gets a record only when it changes the product now. No field names a technology.
+scope: global
+supersedes: 42765ff5-5c7d-4997-8655-ecb3ca066ea2
+proposed:
+  value: a-product-effect
+  by: claude
+  at: "2026-12-10"
+  why: >-
+    The person answers a question about the product, and the technical cause is still on the card.
+verify: >-
+  In the next ten decisions that come from a technical call, a person who reads no code can answer each one, and the
+  card names the technical cause.
+options:
+  a-product-effect:
+    gain: A person who reads no code can answer. The card shows why the limit exists.
+    risk: When the app is built again with another technology, the why of a decision can be out of date.
+    example: >-
+      An agent keeps a workout only on the server. It records "Whether an athlete can log a set with no signal", with
+      the options needs-signal and works-offline. The why names the storage choice.
+    reverse: { cost: easy, why: "Change one rule in the skill. The files that exist stay valid." }
+  b-technical-call:
+    gain: The record shows the technical call as the agent made it.
+    risk: A person who reads no code cannot answer. The decision is not true when the app is built again with another technology.
+    example: >-
+      The same agent records "Where the app keeps a workout", with the options server-only and on-the-phone. The
+      risk of server-only says that an athlete cannot log a set with no signal.
+    reverse: { cost: easy, why: "Change one rule in the skill. The files that exist stay valid." }
+  as-d-77:
+    gain: Nothing changes.
+    risk: A technical call limits the product, and no decision shows the limit or its cause.
+    example: The same agent records nothing, because the athlete sees no change today. Later nobody knows why the app needs a signal.
+    reverse: { cost: easy, why: "Nothing to undo." }
+answer:
+  value: a-product-effect
+  by: antonio
+  at: "2026-12-10"
+  said:
+    lang: en
+    text: >-
+      I think there could be some technology decisions that will affect how the product would work (ie, you can't do
+      something in the product because you chose certain technology or implementation), in that case those tech
+      decisions should be logged. [...] (later message, on the options A and B:) Yeah, I prefer A but allowing
+      technology names in the why and the risk.
+  recorded_by: claude

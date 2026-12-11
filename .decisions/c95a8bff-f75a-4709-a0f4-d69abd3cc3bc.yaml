@@ -1,0 +1,52 @@
+uid: c95a8bff-f75a-4709-a0f4-d69abd3cc3bc
+id: D-e7d1-2
+title: How a decision for work that is not built yet is recorded
+question:
+  type: choice
+  instructions: >-
+    A person answers a decision during some work, but the code for it is not part of that work. Today an answer links
+    a ticket only when the answer is not the option that the agent built (D-91). How does the file show that the code
+    does not follow the answer yet?
+  criteria:
+    follow-up-ticket: >-
+      The agent does not build it. It makes a ticket for the code and adds follow_up to the answer, as for an answer
+      that is not the built option. A decision with no follow_up is in the code.
+    status-field: Each decision has a status field that says if the code follows it.
+    no-record: The agent records a decision only for work that it builds. A decision for later work waits for that work.
+scope: decisions
+proposed:
+  value: follow-up-ticket
+  by: claude
+  at: "2026-12-10"
+  why: The file already has the field, and the ticket says what is left.
+verify: >-
+  In the next five decisions for work that is not built yet, each answer links a ticket, and no agent builds outside
+  its task.
+options:
+  follow-up-ticket:
+    gain: No new field. A reader finds each answer that the code does not follow yet with a search for follow_up.
+    risk: An app with no tickets cannot record such a decision.
+    example: >-
+      During work on payments, the developer decides that a coach can export the payments. The agent records the
+      answer, makes a ticket for the export and writes its link in follow_up.
+    reverse: { cost: easy, why: "Change two sentences in the skill." }
+  status-field:
+    gain: The file says the status without a ticket.
+    risk: Someone must edit the status when the code is done, and a file that is not edited says a wrong status.
+    example: The same decision has the status "not built". An agent that builds the export later must change it.
+    reverse: { cost: some-work, why: "Remove the field from each file that has it." }
+  no-record:
+    gain: Each decision in the folder is in the code.
+    risk: The answer of the person is lost until the later work starts.
+    example: The developer says that a coach can export the payments. No file records it.
+    reverse: { cost: easy, why: "Nothing to undo." }
+answer:
+  value: follow-up-ticket
+  by: antonio
+  at: "2026-12-10"
+  said:
+    lang: en
+    text: >-
+      (on the question "Do you want follow_up to cover each answered decision whose code is not in that PR?") ok, i
+      want to cover the case that we make a decision for something that is not implemented yet.
+  recorded_by: claude
