@@ -77,16 +77,11 @@ The id is `D-<prefix>-<n>`, for example `D-7c1f-1`. Each branch has its own pref
 - `<n>` is 1 for the first decision of the branch, then 2, then 3.
 - If the decision comes from a ticket, add `raised_in`. The ticket number is not part of the id.
 
-To find the ids that your branch added, do these steps:
-
-1. Run `git fetch origin`.
-2. Run the command below. If the default branch of the repo is not `main`, replace `origin/main` with its name. If the repo has no remote, replace `origin/main` with the commit where your branch starts.
+This command prints the ids that your branch added. If it prints none, your decision is the first of the branch. If it prints ids, use their prefix and the next number. If the default branch is not `main`, replace `main` in the command. If the repo has no remote, replace `origin/main` with the commit where your branch starts.
 
 ```bash
-{ git diff --name-only --diff-filter=A origin/main -- .decisions; git ls-files --others --exclude-standard .decisions; } | xargs grep -h '^id:'
+git fetch -q origin; { git diff --name-only --diff-filter=A origin/main -- .decisions; git ls-files --others --exclude-standard .decisions; } | xargs grep -h '^id:'
 ```
-
-3. If it prints no id, your decision is the first of the branch. If it prints ids, use their prefix and the next number.
 
 - An old decision can have an id in an old form, such as `D-12` or `D-43-1`. Do not change it.
 - Two open branches can get the same prefix, but this is rare. To find one after a merge, run `grep -rh '^id:' .decisions | sort | uniq -d`. If it prints an id, give a new id to the newer decision and correct its comments in the code.
