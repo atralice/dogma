@@ -14,7 +14,7 @@ An app is the sum of its product decisions. This skill tells you how to store th
 ## The rules
 
 1. **Only a person gives an answer.** You propose. Never write `answer` from your own call. (D-14)
-2. **Record only a product call.** A product call says what the app does for the people and agents who use it. Write the title, the question and the options in product words, with no technology names. The test: the decision is still true when the app is built again with another technology. A technical call gets a record in two cases only. It changes what a user gets now, or it limits what the product can do later. Record the product effect, and name the technology only in a `why` or a `risk`. (D-e7d1-1)
+2. **Record only a product call.** A product call says what the app does for the people and agents who use it. Write the title, the question and the options in product words, with no technology names. The check: the decision is still true when the app is built again with another technology. A technical call gets a record in two cases only. It changes what a user gets now, or it limits what the product can do later. Record the product effect, and name the technology only in a `why` or a `risk`. (D-e7d1-1)
 3. **Finish the work, then ask.** Do not stop the work for a proposal. Make your best call, record it and build it. When the work is done, ask each open proposal. (D-bd5f-6) Each proposal has its answer before the merge. (D-bd5f-3)
 4. **Never edit an answer.** To change one, record a new decision that supersedes the old one.
 5. **Never write a reason that a person did not give.**
@@ -85,12 +85,13 @@ git fetch -q origin; { git diff --name-only --diff-filter=A origin/main -- .deci
 ```
 
 - An old decision can have an id in an old form, such as `D-12` or `D-43-1`. Do not change it.
-- Two open branches can get the same prefix, but this is rare. To find one after a merge, run `grep -h '^id:' .decisions/*.yaml | sort | uniq -d`. If it prints an id, give a new id to the newer decision and correct its comments in the code.
+- Two open branches can get the same prefix, but this is rare. To find one after a merge, run `grep -h '^id:' .decisions/*.yaml | sort | uniq -d`. If it prints an id, give a new id to the newer decision and correct its comments and its tests in the code.
 - The `uid` never changes. Links between decisions use the `uid`. Text and code use the `id`.
 
 ## The links
 
 - **Code to decision.** Where code follows a decision, add a one-line comment that names it: `// A refund keeps the shipping cost (D-7c1f-1)`. This is the main link (D-51). To find the code of a decision, search for its id.
+- **Test to decision.** A test that proves a decision has the id in its name, or in a comment on it: `a refund keeps the shipping cost (D-7c1f-1)`. To find the proof of a decision, search for its id. (D-c5e0-1)
 - **Decision to decision.** `supersedes` makes a chain. The newest decision of a chain is the current one. When it gets its answer, the older files move to `.decisions/replaced/`. They are history, not rules.
 - **Decision to ticket.** `raised_in` and `follow_up`.
 
@@ -105,8 +106,12 @@ git fetch -q origin; { git diff --name-only --diff-filter=A origin/main -- .deci
 
 1. Write the file as a proposal: all fields above, without `answer`.
 2. Build your proposed option and continue the work.
-3. Commit the file with the code that follows it.
-4. When the work is done, ask the person each open proposal of the branch, one after the other (see below). Merge only after each one has its answer.
+3. Write a test that proves your proposed option. Use the case of its `example`. Put the id in the name of the test, or in a comment on it. (D-c5e0-1)
+4. If the repo has no tests, or the decision has nothing to test, write no test. Say so in the pull request description.
+5. Commit the file with the code that follows it.
+6. When the work is done, ask the person each open proposal of the branch, one after the other (see below). Merge only after each one has its answer.
+
+Do not add tests for decisions that you do not build. When your decision supersedes another, remove or change the test of the old decision.
 
 ## How to ask a person
 
@@ -140,7 +145,7 @@ Never name a decision to a person with a bare id or a bare number. Give the titl
 ## When the person answers
 
 1. Add `answer` to the file: the value, who, the date, and `said` with their own words. Change nothing else in the file.
-2. If the answer is not the option that you built, change the code to match the answer in the same work. If you cannot change it now, make a ticket and add `follow_up` to the answer. (D-91)
+2. If the answer is not the option that you built, change the code and its test to match the answer in the same work. If you cannot change it now, make a ticket and add `follow_up` to the answer. (D-91)
 3. If the person refuses your option and names no other, ask which option they want. A refusal alone is not an answer.
 4. If the decision supersedes other decisions, move their files to `.decisions/replaced/` in the same work. Add `replaced_by` as the first line of each, with the `uid` and the `id` of this decision. Change nothing else in them. (D-943e-1)
 
