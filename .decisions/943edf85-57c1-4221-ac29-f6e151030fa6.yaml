@@ -51,3 +51,9 @@ options:
       D-e7d1-1 supersedes D-77. When D-e7d1-1 gets its answer, the agent moves the file of D-77 to
       .decisions/replaced/. Its first line is "replaced_by: e7d1ca56-0c77-4211-a6fb-7575bb86e085 # D-e7d1-1".
     reverse: { cost: easy, why: "Move the files back and remove the first line." }
+answer:
+  value: move-and-mark
+  by: antonio
+  at: "2026-12-11"
+  said: { lang: en, text: "1, move-and-mark" }
+  recorded_by: claude
