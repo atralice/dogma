@@ -97,10 +97,10 @@ git fetch -q origin; { git diff --name-only --diff-filter=A origin/main -- .deci
 
 ## Before you change the app
 
-1. List the current decisions with the command in "To list the decisions". Read the ones for your area, and the ones that the comments in the code name.
-2. Follow each answered decision. Add the comment where your code follows it.
+1. List the current decisions with the command in "To list the decisions". Read the ones for your area, and the ones that the comments and the tests in the code name.
+2. Follow each answered decision. Add the comment where your code follows it. When you change code that follows a decision that has no test, you can add a test with its id. Do not go back to add tests for all the decisions that have none.
 3. An answer with an open `follow_up` ticket is not in the code yet. Build it only if it is your task. When you build it, also write its test, as "When you make a product call" says.
-4. If your change goes against an answered decision, say so. Record a new decision that supersedes it, with your proposal. When one change ends several decisions, for example when it removes a feature, record one decision that supersedes all of them.
+4. If your change fails a test that has a decision id, read that decision. Do not change what the test expects only to make the test pass. If your change goes against an answered decision, say so. Record a new decision that supersedes it, with your proposal. When one change ends several decisions, for example when it removes a feature, record one decision that supersedes all of them.
 
 ## When you make a product call
 
@@ -111,9 +111,7 @@ git fetch -q origin; { git diff --name-only --diff-filter=A origin/main -- .deci
 5. Commit the file with the code that follows it.
 6. When the work is done, ask the person each open proposal of the branch, one after the other (see below). Merge only after each one has its answer.
 
-Do not go back to add tests for all the old decisions. When you change code that follows an old decision, you can add a test with its id.
-
-When your decision supersedes another, change or remove the comments and the tests that name the old decision.
+When your decision supersedes another, change or remove the comments and the tests that name the other decision.
 
 ## How to ask a person
 
@@ -147,7 +145,7 @@ Never name a decision to a person with a bare id or a bare number. Give the titl
 ## When the person answers
 
 1. Add `answer` to the file: the value, who, the date, and `said` with their own words. Change nothing else in the file.
-2. If the answer is not the option that you built, change the code and its test to match the answer in the same work. If you cannot change it now, make a ticket and add `follow_up` to the answer. Then remove the id from the test of the built option, because that test does not prove the answer. (D-91)
+2. If the answer is not the option that you built, change the code and its test to match the answer. Do this in the same work. If you cannot change them now, make a ticket and add `follow_up` to the answer. (D-91) Then remove the id from the comment and the test of the built option. The code does not follow the answer yet.
 3. If the person refuses your option and names no other, ask which option they want. A refusal alone is not an answer.
 4. If the decision supersedes other decisions, move their files to `.decisions/replaced/` in the same work. Add `replaced_by` as the first line of each, with the `uid` and the `id` of this decision. Change nothing else in them. (D-943e-1)
 
