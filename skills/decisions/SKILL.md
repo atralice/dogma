@@ -100,7 +100,7 @@ To find the ids that your branch added, do these steps:
 
 ## Before you change the app
 
-1. List the current decisions with the command in "To list the decisions". Read the ones for your area, and the ones that the comments in the code name. The list leaves out the history.
+1. List the current decisions with the command in "To list the decisions". Read the ones for your area, and the ones that the comments in the code name.
 2. Follow each answered decision. Add the comment where your code follows it.
 3. An answer with an open `follow_up` ticket is not in the code yet. Build it only if it is your task.
 4. If your change goes against an answered decision, say so. Record a new decision that supersedes it, with your proposal. When one change ends several decisions, for example when it removes a feature, record one decision that supersedes all of them.
