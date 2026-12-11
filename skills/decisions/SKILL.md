@@ -165,7 +165,7 @@ When the person makes such a decision, do these steps (D-e7d1-2):
 This command prints each current decision as `id | title | answer`. It leaves out each decision that an answered decision supersedes. A line with no answer is a proposal that waits. A decision that only a proposal supersedes stays in the list, because it is the rule until a person answers.
 
 ```bash
-old=$(grep -rl '^answer:' .decisions | xargs grep -hv '^uid:' | grep -oE '[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}'); find .decisions -name '*.yaml' | sort | while read -r f; do case "$old" in *"$(basename "$f" .yaml)"*) ;; *) echo "$(grep -m1 '^id:' "$f" | cut -c5-) | $(grep -m1 '^title:' "$f" | cut -c8-) | $(grep -A1 '^answer:' "$f" | grep value | cut -d: -f2-)" ;; esac; done
+find .decisions -name '*.yaml' -exec awk 'FNR==1{f=FILENAME} /^[a-z_]+:/{k=$1} /^uid:/{u[f]=$2} /^id:/{i[f]=$2} /^title:/{t[f]=substr($0,8)} k=="answer:"&&/^  value:/{a[f]=substr($0,10)} k=="supersedes:"{sub(/#.*/,"");s[f]=s[f]" "$0} END{for(f in a)o=o s[f];for(f in i)if(!index(o,u[f]))print i[f]" | "t[f]" | "a[f]}' {} +
 ```
 
 If the person wants a page or a dashboard, make one from the files. This skill has none.
