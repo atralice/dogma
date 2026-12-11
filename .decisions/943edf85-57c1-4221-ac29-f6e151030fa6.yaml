@@ -20,8 +20,7 @@ proposed:
     An agent or a person who opens .decisions/ or searches it sees only what is true now. The folder of Dogma gets
     82 percent smaller.
 verify: >-
-  In the next month, no agent follows a decision that is no longer current, and no person asks for a deleted decision
-  that git log cannot show.
+  In the next month, no agent follows an old decision. No person asks for a deleted decision that git log cannot show.
 options:
   delete-on-answer:
     gain: The folder has only the rules and the proposals. A search of the folder finds no old rule.
