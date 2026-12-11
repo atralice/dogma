@@ -95,7 +95,7 @@ To find the ids that your branch added, do these steps:
 ## The links
 
 - **Code to decision.** Where code follows a decision, add a one-line comment that names it: `// A refund keeps the shipping cost (D-7c1f-1)`. This is the main link (D-51). To find the code of a decision, search for its id.
-- **Decision to decision.** `supersedes` makes a chain. The newest decision of a chain is the current one. The others are history.
+- **Decision to decision.** `supersedes` makes a chain. The newest decision of a chain is the current one. When it gets its answer, the older files leave the folder. To read an old decision, run `git log -p -S 'id: D-12' -- .decisions`.
 - **Decision to ticket.** `raised_in` and `follow_up`.
 
 ## Before you change the app
@@ -146,6 +146,7 @@ Never name a decision to a person with a bare id or a bare number. Give the titl
 1. Add `answer` to the file: the value, who, the date, and `said` with their own words. Change nothing else in the file.
 2. If the answer is not the option that you built, change the code to match the answer in the same work. If you cannot change it now, make a ticket and add `follow_up` to the answer. (D-91)
 3. If the person refuses your option and names no other, ask which option they want. A refusal alone is not an answer.
+4. If the decision supersedes other decisions, delete their files in the same work. The git history keeps them. (D-943e-1)
 
 ## A decision for later work
 

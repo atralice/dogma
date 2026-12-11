@@ -1,0 +1,38 @@
+uid: 943edf85-57c1-4221-ac29-f6e151030fa6
+id: D-943e-1
+title: What happens to a decision that an answered decision replaces
+question:
+  type: choice
+  instructions: >-
+    A new decision supersedes an old one. Today the old file stays in .decisions/ as history. In Dogma, 135 of 157
+    files are history, with 4942 of 6016 lines. What happens to the old file when the new decision gets its answer?
+  criteria:
+    delete-on-answer: >-
+      The agent deletes the old file in the same work that records the answer. The git history keeps the file.
+      .decisions/ has only the current decisions and the proposals.
+    keep: The old file stays in .decisions/ as history. This is the rule today.
+scope: decisions
+proposed:
+  value: delete-on-answer
+  by: claude
+  at: "2026-12-10"
+  why: >-
+    An agent or a person who opens .decisions/ or searches it sees only what is true now. The folder of Dogma gets
+    82 percent smaller.
+verify: >-
+  In the next month, no agent follows a decision that is no longer current, and no person asks for a deleted decision
+  that git log cannot show.
+options:
+  delete-on-answer:
+    gain: The folder has only the rules and the proposals. A search of the folder finds no old rule.
+    risk: >-
+      A person who wants the reasons of an old decision must use git log. A supersedes uid or an old id in the code
+      points to a file that is only in the git history.
+    example: >-
+      D-e7d1-1 supersedes D-77. When D-e7d1-1 gets its answer, the agent deletes the file of D-77 in the same commit.
+    reverse: { cost: easy, why: "git checkout gets each deleted file back." }
+  keep:
+    gain: Each old decision and its reasons are one file away.
+    risk: The folder grows with each change of a rule, and a search of the folder also finds old rules.
+    example: Dogma keeps 135 old files next to its 22 current decisions.
+    reverse: { cost: easy, why: "Delete the old files later." }
