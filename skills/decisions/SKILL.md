@@ -22,7 +22,7 @@ An app is the sum of its product decisions. This skill tells you how to store th
 
 ## The file
 
-One file for each decision: `.decisions/<uid>.yaml`. `<uid>` is a new UUID.
+One file for each decision: `.decisions/<uid>.yaml`. `<uid>` is a new UUID in lower case, for example from `uuidgen | tr A-F a-f`.
 
 ```yaml
 uid: 7c1f0c0e-3f0a-4a57-9b0e-2f6f1f0c9a11
