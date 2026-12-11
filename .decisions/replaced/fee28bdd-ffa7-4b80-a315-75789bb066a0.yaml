@@ -1,0 +1,16 @@
+replaced_by: 113cd996-8b49-4734-b8a9-1967a08516a2 # D-88
+uid: fee28bdd-ffa7-4b80-a315-75789bb066a0
+id: D-17
+title: Jev in this round
+question:
+  type: choice
+  instructions: How far does Jev go in this round?
+  criteria:
+    format-only: Decisions use the Jev question shape. Nothing calls Jev yet.
+    wire-now: An Ask Jev action calls TypeSafe from the server.
+scope: feature:decisions-page
+answer:
+  value: format-only
+  by: antonio
+  at: "2026-10-03"
+  recorded_by: claude

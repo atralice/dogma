@@ -1,0 +1,19 @@
+replaced_by: 113cd996-8b49-4734-b8a9-1967a08516a2 # D-88
+uid: 95a74895-b575-451e-b96e-30c599b6507b
+id: D-2
+title: Where the map lives
+question:
+  type: choice
+  instructions: Where does the map live?
+  criteria:
+    repo-text-files: Text files under .map/ in the product repository.
+    database: A database behind an API.
+    wiki: A wiki.
+scope: global
+answer:
+  value: repo-text-files
+  by: antonio
+  at: "2026-09-21"
+  why: >-
+    Every change has a commit and a review. Any agent can read the files without network access or credentials. Map
+    changes go in the same pull request as the code.

@@ -1,0 +1,35 @@
+replaced_by: 113cd996-8b49-4734-b8a9-1967a08516a2 # D-88
+uid: 43d8b7ef-755f-4568-8ea6-19863be31d37
+id: D-181-3
+title: The Changes panel of the feature page
+question:
+  type: choice
+  instructions: >-
+    The feature page shows the open pull requests and the recent merges that touch its modules, from the GitHub sync.
+    What changed on the home shows what merged, by feature. Does the panel stay?
+  criteria:
+    remove: The panel leaves. What changed on the home stays.
+    keep: The panel stays.
+scope: feature:feature-page
+raised_in: https://github.com/atralice/appmap/issues/181
+answer:
+  value: remove
+  by: antonio
+  at: "2026-10-19"
+  recorded_by: claude
+proposed:
+  value: remove
+  by: claude
+  at: "2026-10-19"
+  why: What changed already lists merges by feature, and the panel names pull requests by module, a code view.
+options:
+  remove:
+    gain: The feature page shows the feature and its decisions only.
+    risk: No list of the pull requests in progress on one feature.
+    example: Antonio reads what merged on Sign In in What changed.
+    reverse: { cost: some-work, why: "The panel comes back from git history." }
+  keep:
+    gain: Work in progress on a feature in one place.
+    risk: A second list of changes.
+    example: The Sign In page shows two open pull requests.
+    reverse: { cost: easy, why: "Remove it later." }

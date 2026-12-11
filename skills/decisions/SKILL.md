@@ -22,14 +22,14 @@ An app is the sum of its product decisions. This skill tells you how to store th
 
 ## The file
 
-One file for each decision: `.decisions/<uid>.yaml`. `<uid>` is a new UUID.
+One file for each decision: `.decisions/<uid>.yaml`. `<uid>` is a new UUID in lower case, for example from `uuidgen | tr A-F a-f`.
 
 ```yaml
 uid: 7c1f0c0e-3f0a-4a57-9b0e-2f6f1f0c9a11
 id: D-7c1f-1
 title: What a refund gives back
 question:
-  type: choice              # choice (named options) or noul (yes or no)
+  type: choice              # choice (named options) or noul (yes or no; write "yes" and "no" in quotes)
   instructions: A customer cancels an order after it ships. What does the customer get back?
   criteria:                 # every option, also the ones that you did not choose
     full: The full price.
@@ -64,7 +64,8 @@ Optional fields:
 
 - `supersedes: <uid>` or `supersedes: [<uid>, <uid>]`: this decision replaces those. (D-58)
 - `raised_in: <URL>`: the ticket or pull request where the question came up.
-- `follow_up: <ticket URL>`, in `answer`: the ticket for code that does not follow the answer yet. While the ticket is open, the code may not follow the answer.
+- `follow_up: <ticket URL>`, in `answer`: the ticket for the code that does not follow the answer yet.
+- `replaced_by: <uid> # <id>`, as the first line: the decision that replaces this one. Only a file in `.decisions/replaced/` has it. (D-943e-1)
 
 The card explains the options. It is never the reason for a behavior. Each new decision has the card and the `verify` line. (D-65)
 
@@ -77,42 +78,35 @@ The id is `D-<prefix>-<n>`, for example `D-7c1f-1`. Each branch has its own pref
 - `<n>` is 1 for the first decision of the branch, then 2, then 3.
 - If the decision comes from a ticket, add `raised_in`. The ticket number is not part of the id.
 
-To find the ids that your branch added, do these steps:
-
-1. Run `git fetch origin`.
-2. Run the command below. If the default branch of the repo is not `main`, replace `origin/main` with its name. If the repo has no remote, replace `origin/main` with the commit where your branch starts.
+This command prints the ids that your branch added. If it prints none, your decision is the first of the branch. If it prints ids, use their prefix and the next number. If the default branch is not `main`, replace `main` in the command. If the repo has no remote, replace `origin/main` with the commit where your branch starts.
 
 ```bash
-{ git diff --name-only --diff-filter=A origin/main -- .decisions; git ls-files --others --exclude-standard .decisions; } | xargs grep -h '^id:'
+git fetch -q origin; { git diff --name-only --diff-filter=A origin/main -- .decisions ':!.decisions/replaced'; git ls-files --others --exclude-standard .decisions ':!.decisions/replaced'; } | xargs grep -h '^id:'
 ```
 
-3. If it prints no id, your decision is the first of the branch. If it prints ids, use their prefix and the next number.
-
 - An old decision can have an id in an old form, such as `D-12` or `D-43-1`. Do not change it.
-- Two open branches can get the same prefix, but this is rare. To find one after a merge, run `grep -rh '^id:' .decisions | sort | uniq -d`. If it prints an id, give a new id to the newer decision and correct its comments in the code.
-- The `uid` never changes. Links between decisions use the `uid`. Files and code use the `id`.
+- Two open branches can get the same prefix, but this is rare. To find one after a merge, run `grep -h '^id:' .decisions/*.yaml | sort | uniq -d`. If it prints an id, give a new id to the newer decision and correct its comments in the code.
+- The `uid` never changes. Links between decisions use the `uid`. Text and code use the `id`.
 
 ## The links
 
 - **Code to decision.** Where code follows a decision, add a one-line comment that names it: `// A refund keeps the shipping cost (D-7c1f-1)`. This is the main link (D-51). To find the code of a decision, search for its id.
-- **Decision to decision.** `supersedes` makes a chain. The newest decision of a chain is the current one. The others are history.
-- **Decision to ticket.** `raised_in`.
+- **Decision to decision.** `supersedes` makes a chain. The newest decision of a chain is the current one. When it gets its answer, the older files move to `.decisions/replaced/`. They are history, not rules.
+- **Decision to ticket.** `raised_in` and `follow_up`.
 
 ## Before you change the app
 
 1. List the current decisions with the command in "To list the decisions". Read the ones for your area, and the ones that the comments in the code name.
-2. Ignore a decision whose `uid` is in the `supersedes` of another decision. It is history.
-3. Follow each answered decision. Add the comment where your code follows it.
-4. An answer with an open `follow_up` ticket is not in the code yet. Build it only if it is your task.
-5. If your change goes against an answered decision, say so. Record a new decision that supersedes it, with your proposal. When one change ends several decisions, for example when it removes a feature, record one decision that supersedes all of them.
+2. Follow each answered decision. Add the comment where your code follows it.
+3. An answer with an open `follow_up` ticket is not in the code yet. Build it only if it is your task.
+4. If your change goes against an answered decision, say so. Record a new decision that supersedes it, with your proposal. When one change ends several decisions, for example when it removes a feature, record one decision that supersedes all of them.
 
 ## When you make a product call
 
 1. Write the file as a proposal: all fields above, without `answer`.
 2. Build your proposed option and continue the work.
 3. Commit the file with the code that follows it.
-4. When the work is done, ask the person each open proposal of the branch, one after the other (see below).
-5. Do not merge until each proposal of the branch has its answer.
+4. When the work is done, ask the person each open proposal of the branch, one after the other (see below). Merge only after each one has its answer.
 
 ## How to ask a person
 
@@ -137,8 +131,7 @@ I recommend option 1: the shop pays the carrier and cannot get that money back.
 
 Never name a decision to a person with a bare id or a bare number. Give the title and the answer in the same line (D-50).
 
-- In a chat, name a decision that your branch added with its short number. The short number is the `<n>` of the id: "1, What a refund gives back: the price without shipping." (D-2bdc-1)
-- The short number stands for the id only in the chat. Thus a line with the short number, the title and the answer obeys D-50.
+- In a chat, name a decision that your branch added with its short number, the `<n>` of the id: "1, What a refund gives back: the price without shipping." (D-2bdc-1)
 - For any other decision, use the full id: "D-9a3e-2, Who can cancel an order: only the buyer."
 - In a commit, a pull request, a ticket, a decision file or the code, always use the full id. This text stays after the branch is gone.
 - If the person says a number alone, it means the decision with that short number that your branch added. If your branch has none, it means the old id `D-<n>`.
@@ -149,6 +142,7 @@ Never name a decision to a person with a bare id or a bare number. Give the titl
 1. Add `answer` to the file: the value, who, the date, and `said` with their own words. Change nothing else in the file.
 2. If the answer is not the option that you built, change the code to match the answer in the same work. If you cannot change it now, make a ticket and add `follow_up` to the answer. (D-91)
 3. If the person refuses your option and names no other, ask which option they want. A refusal alone is not an answer.
+4. If the decision supersedes other decisions, move their files to `.decisions/replaced/` in the same work. Add `replaced_by` as the first line of each, with the `uid` and the `id` of this decision. Change nothing else in them. (D-943e-1)
 
 ## A decision for later work
 
@@ -165,14 +159,14 @@ When the person makes such a decision, do these steps (D-e7d1-2):
 This command prints each current decision as `id | title | answer`. It leaves out each decision that an answered decision supersedes. A line with no answer is a proposal that waits. A decision that only a proposal supersedes stays in the list, because it is the rule until a person answers.
 
 ```bash
-old=$(grep -rl '^answer:' .decisions | xargs grep -hv '^uid:' | grep -oE '[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}'); find .decisions -name '*.yaml' | sort | while read -r f; do case "$old" in *"$(basename "$f" .yaml)"*) ;; *) echo "$(grep -m1 '^id:' "$f" | cut -c5-) | $(grep -m1 '^title:' "$f" | cut -c8-) | $(grep -A1 '^answer:' "$f" | grep value | cut -d: -f2-)" ;; esac; done
+find .decisions -maxdepth 1 -name '*.yaml' -exec awk 'FNR==1{f=FILENAME} /^[a-z_]+:/{k=$1} /^uid:/{u[f]=$2} /^id:/{i[f]=$2} /^title:/{t[f]=substr($0,8)} k=="answer:"&&/^  value:/{a[f]=substr($0,10)} k=="supersedes:"{sub(/#.*/,"");s[f]=s[f]" "$0} END{for(f in a)o=o s[f];for(f in i)if(!index(o,u[f]))print i[f]" | "t[f]" | "a[f]}' {} +
 ```
 
 If the person wants a page or a dashboard, make one from the files. This skill has none.
 
 ## Set up a repo
 
-1. Make the folder `.decisions/`.
+1. Make the folder `.decisions/`. Add the line `.decisions/replaced/` to the file `.ignore` at the root of the repo, so that searches with ripgrep skip old decisions.
 2. Add this block to `AGENTS.md` (or `CLAUDE.md`):
 
 ```markdown

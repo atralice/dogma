@@ -1,0 +1,44 @@
+replaced_by: dd64b3b1-da8f-4c90-8309-653736ce0147 # D-183-3
+uid: bc6b7c23-5094-440f-9582-d5ebb22e47f2
+id: D-141-1
+title: What a ticket expects when it names no part
+question:
+  type: choice
+  instructions: >-
+    AppMap flags the modules that a pull request touches and its ticket does not name (#141). A groomed ticket has a
+    Map parts section. For other tickets, AppMap can only guess the parts from the text. Which parts does the flag
+    compare with?
+  criteria:
+    groomed-only: Only the Map parts of a groomed ticket. A ticket that is not groomed gets no flag.
+    guess: The Map parts, or the guess from the ticket text. A ticket with no guess gets no flag.
+    flag-all: The Map parts or the guess. A ticket with neither shows each module as not in the ticket.
+scope: feature:developer-dashboard
+raised_in: https://github.com/atralice/appmap/issues/141
+answer:
+  value: groomed-only
+  by: antonio
+  at: "2026-10-12"
+  recorded_by: claude
+proposed:
+  value: groomed-only
+  by: claude
+  at: "2026-10-12"
+  why: >-
+    A guess from the ticket text is a hint for the agent, not a limit, so a flag from it is often wrong. A groomed
+    ticket says where the work goes, and the developer agreed to it.
+options:
+  groomed-only:
+    gain: Each flag compares with parts that a person agreed to.
+    risk: Tickets that are not groomed get no check.
+    example: The ticket "Sign In fails on Safari" is not groomed, so a change to Web GitHub shows no flag.
+    reverse: { cost: easy, why: "Use the guess too." }
+  guess:
+    gain: More tickets get the check.
+    risk: A partial guess flags modules that the ticket never ruled out.
+    example: The same ticket guesses Sign In, so a change to Web GitHub shows "not in the ticket".
+    reverse: { cost: easy, why: "Use the Map parts only." }
+  flag-all:
+    gain: The strictest check.
+    risk: Each module of a vague ticket shows as a flag.
+    example: The ticket "Fix the typo" shows a flag for each module of the change.
+    reverse: { cost: easy, why: "Change one condition." }

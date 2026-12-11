@@ -1,0 +1,16 @@
+replaced_by: 6b097dfc-9d3c-4d54-8cfc-0685cd9d4b63 # D-164-1
+uid: 6f18f1b6-50cc-40e5-9b29-b2156997743a
+id: D-10
+title: Map views
+question:
+  type: noul
+  instructions: Does the map show features by surface, by the app they appear in, and by the audience that sees them?
+scope: feature:map-page
+answer:
+  value: "yes"
+  by: antonio
+  at: "2026-10-03"
+  said:
+    lang: en
+    text: the one you showed me seemed to plain, like its just a list of features, and the surface
+  recorded_by: claude

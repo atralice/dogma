@@ -1,0 +1,16 @@
+replaced_by: 113cd996-8b49-4734-b8a9-1967a08516a2 # D-88
+uid: 72f88048-6ad8-4dae-9ea2-2cac0b92337c
+id: D-23
+title: Pick a ticket in progress
+question:
+  type: choice
+  instructions: On the Tickets page, can the developer pick a ticket that has an open pull request?
+  criteria:
+    block: No. The pick box is off for that ticket.
+    warn: Yes, and the work prompt shows a warning.
+scope: feature:ticket-prompt
+answer:
+  value: block
+  by: antonio
+  at: "2026-10-03"
+  recorded_by: claude

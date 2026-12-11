@@ -1,0 +1,33 @@
+replaced_by: 113cd996-8b49-4734-b8a9-1967a08516a2 # D-88
+uid: 4973fc1e-9c42-400a-8092-e7357137f7d0
+id: D-72-1
+title: Which proposals fail the merge gate
+question:
+  type: choice
+  instructions: The merge gate fails a pull request while a decision has a proposal and no answer. Which decisions does it read?
+  criteria:
+    all-heads: Every decision in the map of the branch. An old proposal with no answer on the default branch also fails the gate.
+    branch-only: Only the decisions that the branch adds or changes, compared with the base branch, as on the branch view (D-21).
+scope: feature:map-gate
+answer:
+  value: all-heads
+  by: antonio
+  at: "2026-10-05"
+  recorded_by: claude
+proposed:
+  value: all-heads
+  by: claude
+  at: "2026-10-04"
+  why: The gate then reads only the files, with no git history and no base branch, so it works the same in every CI. The default branch can have no open proposal, so on it both options give the same result. A repo with old proposals answers them once, at onboarding.
+raised_in: https://github.com/atralice/appmap/issues/72
+options:
+  all-heads:
+    gain: The gate reads only the files. It needs no git history and no base branch, so it works the same in every CI.
+    risk: A repo with old proposals on its default branch fails every pull request until a person answers them.
+    example: A pull request that adds D-72-1 with no answer fails. When Antonio answers D-72-1, it passes.
+    reverse: { cost: easy, why: "The gate is one function. A change of the filter is a small pull request." }
+  branch-only:
+    gain: Old proposals on the default branch do not block new pull requests.
+    risk: The gate needs the base branch and git history in CI, and an old proposal can stay open for a long time.
+    example: A pull request that changes only the Control page passes, even when main has an open proposal.
+    reverse: { cost: some-work, why: "The CI job must fetch the base branch, and the command needs a new option." }

@@ -1,0 +1,59 @@
+uid: 943edf85-57c1-4221-ac29-f6e151030fa6
+id: D-943e-1
+title: What happens to a decision that an answered decision replaces
+question:
+  type: choice
+  instructions: >-
+    A new decision supersedes an old one. Today the old file stays in .decisions/ as history. In Dogma, 135 of 157
+    files are history, with 4942 of 6016 lines. What happens to the old file when the new decision gets its answer?
+  criteria:
+    delete-on-answer: >-
+      The agent deletes the old file in the same work that records the answer. The git history keeps the file.
+      .decisions/ has only the current decisions and the proposals.
+    keep: The old file stays in .decisions/ as history. This is the rule today.
+    move-and-mark: >-
+      The agent moves the old file to .decisions/replaced/ in the same work that records the answer. It adds one
+      first line to the old file: replaced_by, with the uid and the id of the new decision. The list of decisions
+      reads only the top folder. Searches with ripgrep skip the folder.
+scope: decisions
+proposed:
+  value: move-and-mark
+  by: claude
+  at: "2026-12-11"
+  why: >-
+    An agent or a person who reads the top folder sees only what is true now. An old decision stays in the repo, so
+    nobody needs git log to find it. If an agent opens an old file by mistake, the first line says that it is not a
+    rule.
+verify: >-
+  In the next month, no agent follows an old decision. No person needs git log to find an old decision.
+options:
+  delete-on-answer:
+    gain: The folder has only the rules and the proposals. A search of the folder finds no old rule.
+    risk: >-
+      A person who wants the reasons of an old decision must use git log. A supersedes uid or an old id in the code
+      points to a file that is only in the git history.
+    example: >-
+      D-e7d1-1 supersedes D-77. When D-e7d1-1 gets its answer, the agent deletes the file of D-77 in the same commit.
+    reverse: { cost: easy, why: "git checkout gets each deleted file back." }
+  keep:
+    gain: Each old decision and its reasons are one file away.
+    risk: The folder grows with each change of a rule, and a search of the folder also finds old rules.
+    example: Dogma keeps 135 old files next to its 22 current decisions.
+    reverse: { cost: easy, why: "Move the old files later." }
+  move-and-mark:
+    gain: >-
+      The top folder has only the rules and the proposals. Each old decision stays in the repo, and its first line
+      says that it is not a rule.
+    risk: >-
+      The repo keeps all old files. A plain grep -r still finds them, and only the replaced_by line warns the reader.
+      An old file gets one new line, after its answer.
+    example: >-
+      D-e7d1-1 supersedes D-77. When D-e7d1-1 gets its answer, the agent moves the file of D-77 to
+      .decisions/replaced/. Its first line is "replaced_by: e7d1ca56-0c77-4211-a6fb-7575bb86e085 # D-e7d1-1".
+    reverse: { cost: easy, why: "Move the files back and remove the first line." }
+answer:
+  value: move-and-mark
+  by: antonio
+  at: "2026-12-11"
+  said: { lang: en, text: "1, move-and-mark" }
+  recorded_by: claude

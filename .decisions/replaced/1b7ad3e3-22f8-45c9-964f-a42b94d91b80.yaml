@@ -1,0 +1,23 @@
+replaced_by: 5ea23847-55a9-4424-83d2-ef11064604d8 # D-164-2
+uid: 1b7ad3e3-22f8-45c9-964f-a42b94d91b80
+id: D-28
+title: Time scale of the number trends
+question:
+  type: choice
+  instructions: On the Repo Glance page, what does one step of the trend under each number show?
+  criteria:
+    change: The map at each of the last commits that changed .map/ on the branch.
+    week: The map at the end of each of the last weeks.
+    both: A control that changes between map changes and weeks.
+scope: feature:repo-glance
+proposed:
+  value: change
+  by: claude
+  at: "2026-10-03"
+  why: Each map change gives one point, so a young repository also shows a trend. Weeks show the pace better, but this repository is two weeks old, so a week trend has only two or three points. A commit that changed .map/ is the merge when pull requests merge with squash.
+answer:
+  value: change
+  by: antonio
+  at: "2026-10-04"
+  why: It works for now.
+  recorded_by: claude

@@ -1,0 +1,36 @@
+replaced_by: 113cd996-8b49-4734-b8a9-1967a08516a2 # D-88
+uid: a18949a6-059e-4951-afa0-531faaf67ecb
+id: D-55
+title: The e2e warning in a repo with no e2e tests
+question:
+  type: choice
+  instructions: >-
+    `map validate` warns when a critical part has no e2e tests. Funes is a Mac app with no e2e tests, so the warnings stay and nobody can clear them. When does AppMap warn?
+  criteria:
+    only-with-e2e: >-
+      AppMap warns only when the map lists e2e tests somewhere. A repo with no e2e tests gets no e2e warnings.
+    always: >-
+      AppMap warns for each critical part with no e2e tests, in every repo.
+scope: feature:map-validate
+answer:
+  value: only-with-e2e
+  by: antonio
+  at: "2026-10-20"
+  recorded_by: claude
+proposed:
+  value: only-with-e2e
+  by: claude
+  at: "2026-10-20"
+  why: >-
+    A warning that nobody can clear is noise. When a repo lists e2e tests, a critical part with no e2e tests is a real gap.
+options:
+  only-with-e2e:
+    gain: No warnings that nobody can clear. The rule needs no setting.
+    risk: A repo with no e2e tests gets no reminder to add them.
+    example: Funes has no e2e warnings. AppMap, which has e2e tests, still warns for a critical part with none.
+    reverse: { cost: easy, why: "Remove the check for e2e tests in the map." }
+  always:
+    gain: Each repo sees each critical part with no e2e tests.
+    risk: Repos with no e2e tests always have warnings.
+    example: Funes has two e2e warnings in each validate.
+    reverse: { cost: easy, why: "Add the check back." }

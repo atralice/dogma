@@ -1,0 +1,31 @@
+replaced_by: 113cd996-8b49-4734-b8a9-1967a08516a2 # D-88
+uid: bc10534b-1a45-4588-be14-12483bd7aa4b
+id: D-25
+title: How tests connect to parts
+question:
+  type: choice
+  instructions: How does the map know which e2e tests check a feature?
+  criteria:
+    map-points: Each feature lists its e2e test files in a tests field.
+    tags: Each test has a tag with the feature id, and AppMap reads the tags from the test files.
+    globs: Each feature or zone has path globs for its test files.
+    both: A flow can list e2e tests, and they check each feature in the flow. A feature can also list its own e2e tests.
+scope: global
+proposed:
+  value: map-points
+  by: claude
+  at: "2026-10-03"
+  why: >-
+    The map is a code index, and map validate can check each file like an entry. The web app reads one file at a time
+    from GitHub and has no file list, so it cannot find tags or match globs.
+answer:
+  value: both
+  by: antonio
+  at: "2026-10-04"
+  said:
+    lang: en
+    text: >-
+      Maybe e2e should be linked to flows? That would link it to features, an we can take it from there. Then: Both
+      flows and features.
+  recorded_by: claude
+follow_up: https://github.com/atralice/appmap/issues/57

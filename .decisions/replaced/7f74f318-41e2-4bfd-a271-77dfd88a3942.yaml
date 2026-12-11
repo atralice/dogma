@@ -1,0 +1,38 @@
+replaced_by: 113cd996-8b49-4734-b8a9-1967a08516a2 # D-88
+uid: 7f74f318-41e2-4bfd-a271-77dfd88a3942
+id: D-183-2
+title: Grooming
+supersedes: cc2d679f-3056-45e9-8107-ec8a7a2be500
+question:
+  type: choice
+  instructions: >-
+    D-151-1 puts the result of grooming in a Map parts section of the issue. Ticket 183 removes grooming. Does AppMap still read a Map parts section?
+  criteria:
+    guess-only: >-
+      The Groom mode and its prompt leave. Tickets guesses the parts from the ticket text and reads no Map parts section.
+    read-section: >-
+      Only the Groom mode leaves. A Map parts section that a person writes still sets the parts.
+scope: feature:ticket-prompt
+raised_in: https://github.com/atralice/appmap/issues/183
+answer:
+  value: guess-only
+  by: antonio
+  at: "2026-10-19"
+  recorded_by: claude
+proposed:
+  value: guess-only
+  by: claude
+  at: "2026-10-19"
+  why: >-
+    One way to find the parts of a ticket, with no format to keep.
+options:
+  guess-only:
+    gain: No section format, no grooming step.
+    risk: A wrong guess is not corrected by the ticket.
+    example: A ticket that says Sign In gets the part Sign In.
+    reverse: { cost: some-work, why: "The reader comes back from git history." }
+  read-section:
+    gain: A person can set the parts by hand.
+    risk: A format to keep and a flag that depends on it.
+    example: An issue lists feature:sign-in under Map parts.
+    reverse: { cost: easy, why: "Remove it later." }

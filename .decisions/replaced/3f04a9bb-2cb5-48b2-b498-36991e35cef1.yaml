@@ -1,0 +1,36 @@
+replaced_by: ce94c62b-2c57-4031-8940-669ba3528b65 # D-90
+uid: 3f04a9bb-2cb5-48b2-b498-36991e35cef1
+id: D-83
+title: Which page the local view opens first
+question:
+  type: choice
+  instructions: The local view has three pages, Decisions, Plans and Map. Which page opens first?
+  criteria:
+    decisions: The Decisions page. The proposals that wait for an answer are at the top.
+    map: The Map page, as today.
+scope: global
+answer:
+  value: decisions
+  by: antonio
+  at: "2026-11-15"
+  said:
+    lang: en
+    text: '"1- decisions"'
+  recorded_by: claude
+proposed:
+  value: decisions
+  by: claude
+  at: "2026-11-15"
+  why: Decisions are what Toni uses most, and the page shows what waits for him.
+options:
+  decisions:
+    gain: The person sees at once what waits for an answer.
+    risk: A person who wants the map clicks one more time.
+    example: Toni opens the view and sees "Waiting for an answer (2)" at the top.
+    reverse: { cost: easy, why: One line in the view selects the first page. }
+  map:
+    gain: Nothing changes for a person who knows the map view.
+    risk: A proposal that waits for an answer is one click away, and the person can miss it.
+    example: Toni opens the view on the map and goes to Decisions by hand.
+    reverse: { cost: easy, why: One line in the view selects the first page. }
+verify: The local view of a repo with a blueprint opens on the Decisions page.

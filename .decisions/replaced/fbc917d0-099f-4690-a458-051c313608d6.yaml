@@ -1,0 +1,18 @@
+replaced_by: 113cd996-8b49-4734-b8a9-1967a08516a2 # D-88
+uid: fbc917d0-099f-4690-a458-051c313608d6
+id: D-9
+title: Edits become prompts
+question:
+  type: noul
+  instructions: Do edits in the web app become a prompt for the developer's agent? The web app never writes to the repo.
+scope: feature:edit-as-prompt
+answer:
+  value: "yes"
+  by: antonio
+  at: "2026-10-03"
+  said:
+    lang: en
+    text: >-
+      the changes really are writing down in a prompt what the changes are, then a cta to open a harness with said
+      prompt
+  recorded_by: claude

@@ -1,0 +1,72 @@
+replaced_by: 2bdc3939-c462-4d09-ab9c-5a9dd211219b # D-2bdc-1
+uid: 5fb98ac6-88f9-4dbb-a019-1066da93af50
+id: D-5fb9-1
+title: Decision ids that do not collide between branches
+question:
+  type: choice
+  instructions: >-
+    With no ticket, the id of a decision is the next free number. Two branches can take the same number, and a merge
+    then needs a repair. A person wants to name a decision in a chat with a short number. How does a decision get
+    its id, and how does a person name it in a chat?
+  criteria:
+    uid-prefix: >-
+      The id is D-<prefix>-<n>. With a ticket, the prefix is the ticket number. With no ticket, the prefix is the
+      first 4 characters of the uid of the first decision of the branch. <n> counts 1, 2, 3 in the branch. In a
+      chat, the agent and the person use only <n>, and the agent gives the title with it. A number alone means the
+      decision of the current branch. If the branch has none with that number, it means the old id D-<n>. Old ids
+      do not change.
+    numbers: No change. The id is the next free number, and a repair step corrects a duplicate after a merge.
+    pull-request: With no ticket, the prefix is the number of the pull request.
+    word: With no ticket, the prefix is a word that the agent picks.
+scope: decisions
+supersedes: add1585d-2920-4904-b9fb-01767a9cb52f
+proposed:
+  value: uid-prefix
+  by: claude
+  at: "2026-12-07"
+  why: >-
+    The uid comes from a random source, so two branches do not get the same prefix. The agent picks nothing and
+    looks nothing up.
+verify: After the next ten merges, no two decisions have the same id, and no merge needs a new id for a decision.
+options:
+  uid-prefix:
+    gain: Two branches do not get the same id, and the person says only a short number in a chat.
+    risk: The full id is hard to say. Two open branches can get the same prefix about 1 time in 65,000.
+    example: >-
+      A branch adds three decisions. Their ids are D-4e22-1, D-4e22-2 and D-4e22-3. The person says "for 2, only
+      the buyer", and the agent reads it as D-4e22-2.
+    reverse: { cost: easy, why: "Change the id rule in the skill. Ids that exist stay valid." }
+  numbers:
+    gain: Short ids in the order of their creation.
+    risk: Two branches take the same number. A duplicate that nobody finds gives two rules with one id.
+    example: Two branches both add D-92. After the merge, an agent gives D-93 to the newer one and corrects the comments in the code.
+    reverse: { cost: easy, why: "Nothing to undo." }
+  pull-request:
+    gain: Each pull request has its own number, so no collision is possible.
+    risk: The number does not exist before the pull request is open, so the first decision must wait for it.
+    example: The decisions of pull request 223 are D-223-1 and D-223-2.
+    reverse: { cost: easy, why: "Change the id rule in the skill. Ids that exist stay valid." }
+  word:
+    gain: The id is easy to say and to remember.
+    risk: Agents pick the same words, so two branches can get the same prefix.
+    example: The decisions of a branch are D-falcon-1 and D-falcon-2.
+    reverse: { cost: easy, why: "Change the id rule in the skill. Ids that exist stay valid." }
+answer:
+  value: uid-prefix
+  by: antonio
+  at: "2026-12-07"
+  said:
+    lang: en
+    # In the chat, option 3 was "4 characters of the uid, letters included". This is the uid-prefix option.
+    text: |-
+      We want:
+      1- global unique
+      2- local sequential, and easy to read.
+
+      I lean towards 3.
+
+      When talking to an agent, I want to say:
+      2, not "4e22-2"
+
+      Yes, record it
+  recorded_by: claude

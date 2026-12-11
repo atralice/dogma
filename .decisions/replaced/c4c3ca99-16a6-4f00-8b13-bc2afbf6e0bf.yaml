@@ -1,0 +1,36 @@
+replaced_by: 113cd996-8b49-4734-b8a9-1967a08516a2 # D-88
+uid: c4c3ca99-16a6-4f00-8b13-bc2afbf6e0bf
+id: D-177-4
+title: The pack of a part
+question:
+  type: choice
+  instructions: >-
+    map pack gives a slice of the map for a part: code pointers, control, decisions, tools and proof. D-53 found that
+    agents do as well with the files, the code comments and map check. The ticket and grooming prompts still ask for
+    packs. Does map pack stay?
+  criteria:
+    remove: map pack leaves. The prompts stop asking for it. The ticket prompt keeps the parts, control and decisions of a ticket.
+    keep: map pack stays.
+scope: feature:map-pack
+raised_in: https://github.com/atralice/appmap/issues/177
+answer:
+  value: remove
+  by: antonio
+  at: "2026-10-18"
+  recorded_by: claude
+proposed:
+  value: remove
+  by: claude
+  at: "2026-10-18"
+  why: D-53 showed no gain from a pack read, and the ticket prompt already carries the context of each part.
+options:
+  remove:
+    gain: One less command and one less step in each prompt.
+    risk: A person on the command line has no one-page summary of a part.
+    example: The ticket prompt names Sign In, its control line and its decisions, and the agent searches the code.
+    reverse: { cost: some-work, why: "The packer comes back from git history." }
+  keep:
+    gain: A compact slice of the map for a part.
+    risk: A command and a step that D-53 found add nothing.
+    example: An agent runs map pack sign-in before the work.
+    reverse: { cost: easy, why: "Remove it later." }
