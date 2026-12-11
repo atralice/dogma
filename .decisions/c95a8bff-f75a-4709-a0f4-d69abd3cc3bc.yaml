@@ -32,7 +32,7 @@ options:
     risk: Some work has no clear place in the code for the TODO. The file alone does not show that the code is not there.
     example: >-
       In a repo with no tickets, the developer decides that a coach can export the payments. The agent records the
-      answer and adds "TODO (D-e7d1-2): a coach can export the payments" in the payments code.
+      answer and adds "TODO (D-9a3e-1): a coach can export the payments" in the payments code.
     reverse: { cost: easy, why: "Change two sentences in the skill." }
   follow-up-ticket:
     gain: No new field. A reader finds each answer that the code does not follow yet with a search for follow_up.

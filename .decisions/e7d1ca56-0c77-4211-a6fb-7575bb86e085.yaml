@@ -9,9 +9,9 @@ question:
     Does an agent record such a call, and how does the file read?
   criteria:
     a-product-effect: >-
-      The agent records a technical call when a user can see its effect, now or later. The title, the question and
-      the options say the product effect, in product words. The agent can name the technology in the why and in the
-      risk of an option.
+      The agent records a technical call when it changes what a user gets now, or when it limits what the product
+      can do later. The title, the question and the options say the product effect, in product words. The agent can
+      name the technology in the why and in the risk of an option.
     b-technical-call: >-
       The agent records the same calls. The title, the question and the options say the technical call. The limit for
       the user is in the risk of each option.

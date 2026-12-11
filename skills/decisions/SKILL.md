@@ -14,7 +14,7 @@ An app is the sum of its product decisions. This skill tells you how to store th
 ## The rules
 
 1. **Only a person gives an answer.** You propose. Never write `answer` from your own call. (D-14)
-2. **Record only a product call.** A product call says what the app does for the people and agents who use it. Write the title, the question and the options in product words, with no technology names. The test: the decision is still true when the app is built again with another technology. Record a technical call only when it changes what a user gets now, or limits what the product can do later. Record the product effect, and name the technology only in a `why` or a `risk`. (D-e7d1-1)
+2. **Record only a product call.** A product call says what the app does for the people and agents who use it. Write the title, the question and the options in product words, with no technology names. The test: the decision is still true when the app is built again with another technology. A technical call gets a record in two cases only. It changes what a user gets now, or it limits what the product can do later. Record the product effect, and name the technology only in a `why` or a `risk`. (D-e7d1-1)
 3. **Finish the work, then ask.** Do not stop the work for a proposal. Make your best call, record it and build it. When the work is done, ask each open proposal. (D-bd5f-6) Each proposal has its answer before the merge. (D-bd5f-3)
 4. **Never edit an answer.** To change one, record a new decision that supersedes the old one.
 5. **Never write a reason that a person did not give.**
