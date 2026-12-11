@@ -1,0 +1,21 @@
+replaced_by: 4cbe9ccd-376e-4f96-91ad-c9c88f6696f0 # D-91
+uid: 1b1e40e7-8e91-43b6-8fd5-6a9ddd042fd5
+id: D-20
+title: Answers that need code changes
+question:
+  type: noul
+  instructions: >-
+    When an answer needs a code change, does a ticket hold the change? The pull request that records the answer links
+    the ticket and changes no code.
+scope: global
+answer:
+  value: "yes"
+  by: antonio
+  at: "2026-10-03"
+  said:
+    lang: en
+    text: >-
+      Lets say a Decision taken derives in code changes. I think in that case, we should open a ticket what will hold
+      the decision itself and the code changes. and maybe in the PR we are merging we should mark the decision as
+      marked, but not implement, and maybe a link to the ticket.
+  recorded_by: claude

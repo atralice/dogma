@@ -1,0 +1,51 @@
+replaced_by: 113cd996-8b49-4734-b8a9-1967a08516a2 # D-88
+uid: d145ef17-3d71-48a6-9f9c-ffda8f31daa2
+id: D-70
+title: How the usage table counts a turn and idle time
+supersedes: 097c32c5-0531-44c8-b5fe-3b51aa1116b5
+question:
+  type: choice
+  instructions: >-
+    D-64 sets the usage table of the proof: tokens, agent time and step-ins from the Claude Code transcripts. Two
+    numbers were wrong. A session that made its branch in the middle of a turn lost that work, because the branch name
+    in the transcript lags behind. The agent time of a long session grew by days. A turn ran to the last entry
+    before the next prompt, and a timer or a wait for the person fills that gap. Which rule counts the work of a
+    branch?
+  criteria:
+    turn-by-end-and-idle-cap: >-
+      A turn is a prompt of the person and all that follows it. A turn belongs to the branch of its last entry; the
+      default branch never owns a turn. The table counts the whole turns of the branch: tokens as in D-64 (input,
+      output, cache writes, no cache reads), subagent messages in the turn times included. Agent time adds the time
+      from entry to entry, and a wait of more than 30 minutes is not counted. Step-ins are the prompts after the
+      first one on the branch, the questions, and the permissions that the person gave or refused.
+    keep-d64: >-
+      Only the entries that show the branch count, and agent time runs from each prompt to the last entry before the
+      next prompt. Work before the branch was made is lost, and a long wait is counted.
+scope: feature:proof-template
+answer:
+  value: turn-by-end-and-idle-cap
+  by: antonio
+  at: "2026-10-31"
+  recorded_by: claude
+proposed:
+  value: turn-by-end-and-idle-cap
+  by: claude
+  at: "2026-10-31"
+  why: >-
+    It gave 6 and 7 minutes for the two pull requests of one 15-minute session (#200 and #201) where D-64 gave 1 minute
+    for one of them. The 30-minute cap removes the days of waiting. A turn that touches two branches goes to the branch
+    where it ends, so no time counts twice.
+options:
+  turn-by-end-and-idle-cap:
+    gain: A person agrees with the numbers of a session that moves between branches or runs for days.
+    risk: >-
+      A turn that does work for two branches counts only for the last one. A tool that runs more than 30 minutes with
+      no entry loses the time over the first 30 minutes.
+    example: A session explores for 7 minutes, makes a worktree and a branch, and opens the pull request. All 7 minutes are in the row of that pull request.
+    reverse: { cost: easy, why: "Change the rule in cli/src/usage.ts; the proof text of past pull requests stays as it was." }
+  keep-d64:
+    gain: A simple rule that is easy to explain.
+    risk: A session that moves between branches shows too little; a long session shows too much.
+    example: A pull request for 15 minutes of work shows 1 minute, and another shows 11 hours.
+    reverse: { cost: easy, why: "Change the rule in cli/src/usage.ts." }
+verify: map proof on a branch that a session made in the middle of a turn shows the minutes that the person saw.

@@ -1,0 +1,69 @@
+replaced_by: 152500e0-93a5-40eb-9994-778c3a8cfdac # D-53
+uid: 2f8bc970-fe09-403d-8c96-00c6e147d3a5
+id: D-52
+title: How agents get the decisions for their work
+question:
+  type: choice
+  instructions: >-
+    Today the agents block tells agents to read the pack before a task: `map pack`, then `map pack <id>`. The pack
+    gives the part's code, control and decisions. In the benchmark of 2026-10-12 and 2026-10-13, the pack did not make
+    agents faster or better, and it made each run cost more. Decisions are the one result that only the AppMap side
+    gave. How do agents get the decisions for their work? The map stays for people and for control. Packs stay for
+    Mission Control and its pack button.
+  criteria:
+    decisions-in-check: >-
+      The agents block and the work skill drop the step "read the pack first". `map check <file>...` and the control
+      hook show the answered decisions whose scope covers the changed files, with the id, the title and the answer.
+    pack-optional: The step stays, as an option. The agents block says "read the pack when you need context".
+    pack-first: No change. Agents read the pack before every task.
+    no-index: Remove the map for agents and for control. Decisions are only in .map/decisions/.
+scope: global
+proposed:
+  value: decisions-in-check
+  by: claude
+  at: "2026-10-13"
+  why: >-
+    The control hook already runs `map check` before every edit, so decisions come at the moment that the agent
+    changes code in their scope, with no reading first. In the benchmark, the agents with AppMap found the code with
+    grep, as the agents without it did, and paid more: 27% more on Bloc, and more turns on both Twenty bugs. The map
+    and control stay as they are, so D-3 "Map is a code index" and D-46 "What AppMap is" keep their answers.
+options:
+  decisions-in-check:
+    gain: Agents see the decisions that apply to the code they change, at the moment they change it. They do not pay for a pack read on every task.
+    risk: An agent sees a decision only when it edits a file in its scope. It does not see a decision before it plans the work.
+    example: >-
+      An agent edits packages/core/src/flows.ts. The hook says GO or ASK, as today, and lists "D-42 Flow steps on the
+      app map: A step names a node".
+    reverse:
+      cost: easy
+      why: Put the pack step back in the agents block and the work skill.
+  pack-optional:
+    gain: Agents that want context can still read it. The cost goes away for agents that do not.
+    risk: In the benchmark, agents did not use a tool that was not part of their habits. They would likely skip the pack, and the decisions in it.
+    example: The agents block says "Run map pack when you need context about a part". The agent does not run it.
+    reverse:
+      cost: easy
+      why: Change one line in the agents block.
+  pack-first:
+    gain: Nothing changes. Agents see the part's decisions before they plan.
+    risk: Each task pays for the pack read. In the benchmark this did not make agents faster or better.
+    example: An agent runs map pack, then map pack workout-day, then starts to read the code.
+    reverse:
+      cost: easy
+      why: Nothing to undo.
+  no-index:
+    gain: Less to maintain.
+    risk: Control and the map for people lose the modules and entries that they use. This goes against D-46 "What AppMap is".
+    example: map check cannot say ASK for a file in a critical module, because no module points to the file.
+    reverse:
+      cost: hard
+      why: The map must be drawn again.
+answer:
+  value: decisions-in-check
+  by: antonio
+  at: "2026-10-13"
+  said:
+    lang: en
+    text: decisions-in-check
+  recorded_by: claude
+follow_up: https://github.com/atralice/appmap/issues/168

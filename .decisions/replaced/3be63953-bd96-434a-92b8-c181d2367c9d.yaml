@@ -1,0 +1,16 @@
+replaced_by: 113cd996-8b49-4734-b8a9-1967a08516a2 # D-88
+uid: 3be63953-bd96-434a-92b8-c181d2367c9d
+id: D-5
+title: Control in one file
+question:
+  type: choice
+  instructions: Where do critical marks, delegation and always-ask items live?
+  criteria:
+    one-file: One file, .map/control.yaml.
+    access-dir: A directory, .map/access/, with one file for each kind of record.
+scope: module:map-files
+answer:
+  value: one-file
+  by: antonio
+  at: "2026-10-03"
+  recorded_by: claude

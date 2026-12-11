@@ -1,0 +1,50 @@
+replaced_by: 113cd996-8b49-4734-b8a9-1967a08516a2 # D-88
+uid: d0aa8a47-45c7-4db9-a74b-6ec0024e78e2
+id: D-71
+title: The intended view of a screen
+question:
+  type: choice
+  instructions: >-
+    A person uses some screens on a phone and other screens on a desktop. In gb, an athlete trains on a phone, and an
+    admin works on a desktop. The map does not know this, so the screenshots of a phone app look empty on the map.
+    Where does the map record the view that a screen is made for?
+  criteria:
+    surface-view: >-
+      A surface has an optional view field, phone or desktop. Its screens use that view. A node can set its own view
+      when it is different from its surface.
+    node-view: Each screen node has an optional view field. A screen with no view is desktop.
+    audience-view: Each audience in appmap.yaml has an optional view field. A screen uses the view of its first role.
+scope: module:core
+proposed:
+  value: surface-view
+  by: claude
+  at: "2026-10-23"
+  why: >-
+    Antonio said that some views have an intended view, for example admin on a desktop and training on a phone. In gb
+    the view follows the surface: the athlete app is a phone app, and the admin app is a desktop app. One line on each
+    surface sets all of its screens, and a node changes it only for an exception.
+options:
+  surface-view:
+    gain: One line for each surface. A node can still be an exception.
+    risk: Two places can set the view, so a reader must look at the node and then at the surface.
+    example: >-
+      In gb, surfaces/athlete.yaml and surfaces/auth.yaml have view phone. surfaces/admin.yaml and
+      surfaces/trainer.yaml have view desktop.
+    reverse: { cost: easy, why: "Remove the field. The map uses desktop again." }
+  node-view:
+    gain: One place only, on the screen itself.
+    risk: The same line repeats on each screen of a phone app.
+    example: In gb, each of the 8 athlete screens has view phone.
+    reverse: { cost: easy, why: "Remove the field from the nodes." }
+  audience-view:
+    gain: The view follows the person, so a new screen gets it with no work.
+    risk: >-
+      A screen that two roles share gets the view of its first role. In gb, the athlete screens also have the admin
+      role.
+    example: In gb, the athlete audience has view phone, and the admin audience has view desktop.
+    reverse: { cost: easy, why: "Remove the field from the audiences." }
+answer:
+  value: surface-view
+  by: antonio
+  at: "2026-10-23"
+  recorded_by: claude

@@ -11,7 +11,7 @@ There is no package and no app. The pattern is plain files and one skill.
 ## What is here
 
 - [`skills/decisions/SKILL.md`](./skills/decisions/SKILL.md): the skill. It has the file format, the links and the rules for agents.
-- [`.decisions/`](./.decisions): the current decisions of Dogma itself, as an example. The old ones are in the git history.
+- [`.decisions/`](./.decisions): the decisions of Dogma itself, as an example. The old ones are in `.decisions/replaced/`.
 
 ## Use it in a repo
 

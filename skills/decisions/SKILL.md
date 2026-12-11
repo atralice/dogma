@@ -65,6 +65,7 @@ Optional fields:
 - `supersedes: <uid>` or `supersedes: [<uid>, <uid>]`: this decision replaces those. (D-58)
 - `raised_in: <URL>`: the ticket or pull request where the question came up.
 - `follow_up: <ticket URL>`, in `answer`: the ticket for the code that does not follow the answer yet.
+- `replaced_by: <uid> # <id>`, as the first line: the decision that replaces this one. Only a file in `.decisions/replaced/` has it. (D-943e-1)
 
 The card explains the options. It is never the reason for a behavior. Each new decision has the card and the `verify` line. (D-65)
 
@@ -80,17 +81,17 @@ The id is `D-<prefix>-<n>`, for example `D-7c1f-1`. Each branch has its own pref
 This command prints the ids that your branch added. If it prints none, your decision is the first of the branch. If it prints ids, use their prefix and the next number. If the default branch is not `main`, replace `main` in the command. If the repo has no remote, replace `origin/main` with the commit where your branch starts.
 
 ```bash
-git fetch -q origin; { git diff --name-only --diff-filter=A origin/main -- .decisions; git ls-files --others --exclude-standard .decisions; } | xargs grep -h '^id:'
+git fetch -q origin; { git diff --name-only --diff-filter=A origin/main -- .decisions ':!.decisions/replaced'; git ls-files --others --exclude-standard .decisions ':!.decisions/replaced'; } | xargs grep -h '^id:'
 ```
 
 - An old decision can have an id in an old form, such as `D-12` or `D-43-1`. Do not change it.
-- Two open branches can get the same prefix, but this is rare. To find one after a merge, run `grep -rh '^id:' .decisions | sort | uniq -d`. If it prints an id, give a new id to the newer decision and correct its comments in the code.
+- Two open branches can get the same prefix, but this is rare. To find one after a merge, run `grep -h '^id:' .decisions/*.yaml | sort | uniq -d`. If it prints an id, give a new id to the newer decision and correct its comments in the code.
 - The `uid` never changes. Links between decisions use the `uid`. Text and code use the `id`.
 
 ## The links
 
 - **Code to decision.** Where code follows a decision, add a one-line comment that names it: `// A refund keeps the shipping cost (D-7c1f-1)`. This is the main link (D-51). To find the code of a decision, search for its id.
-- **Decision to decision.** `supersedes` makes a chain. The newest decision of a chain is the current one. When it gets its answer, the older files leave the folder. To read an old decision, run `git log -p -S 'id: D-12' -- .decisions`.
+- **Decision to decision.** `supersedes` makes a chain. The newest decision of a chain is the current one. When it gets its answer, the older files move to `.decisions/replaced/`. They are history, not rules.
 - **Decision to ticket.** `raised_in` and `follow_up`.
 
 ## Before you change the app
@@ -141,7 +142,7 @@ Never name a decision to a person with a bare id or a bare number. Give the titl
 1. Add `answer` to the file: the value, who, the date, and `said` with their own words. Change nothing else in the file.
 2. If the answer is not the option that you built, change the code to match the answer in the same work. If you cannot change it now, make a ticket and add `follow_up` to the answer. (D-91)
 3. If the person refuses your option and names no other, ask which option they want. A refusal alone is not an answer.
-4. If the decision supersedes other decisions, delete their files in the same work. The git history keeps them. (D-943e-1)
+4. If the decision supersedes other decisions, move their files to `.decisions/replaced/` in the same work. Add `replaced_by` as the first line of each, with the `uid` and the `id` of this decision. Change nothing else in them. (D-943e-1)
 
 ## A decision for later work
 
@@ -158,14 +159,14 @@ When the person makes such a decision, do these steps (D-e7d1-2):
 This command prints each current decision as `id | title | answer`. It leaves out each decision that an answered decision supersedes. A line with no answer is a proposal that waits. A decision that only a proposal supersedes stays in the list, because it is the rule until a person answers.
 
 ```bash
-find .decisions -name '*.yaml' -exec awk 'FNR==1{f=FILENAME} /^[a-z_]+:/{k=$1} /^uid:/{u[f]=$2} /^id:/{i[f]=$2} /^title:/{t[f]=substr($0,8)} k=="answer:"&&/^  value:/{a[f]=substr($0,10)} k=="supersedes:"{sub(/#.*/,"");s[f]=s[f]" "$0} END{for(f in a)o=o s[f];for(f in i)if(!index(o,u[f]))print i[f]" | "t[f]" | "a[f]}' {} +
+find .decisions -maxdepth 1 -name '*.yaml' -exec awk 'FNR==1{f=FILENAME} /^[a-z_]+:/{k=$1} /^uid:/{u[f]=$2} /^id:/{i[f]=$2} /^title:/{t[f]=substr($0,8)} k=="answer:"&&/^  value:/{a[f]=substr($0,10)} k=="supersedes:"{sub(/#.*/,"");s[f]=s[f]" "$0} END{for(f in a)o=o s[f];for(f in i)if(!index(o,u[f]))print i[f]" | "t[f]" | "a[f]}' {} +
 ```
 
 If the person wants a page or a dashboard, make one from the files. This skill has none.
 
 ## Set up a repo
 
-1. Make the folder `.decisions/`.
+1. Make the folder `.decisions/`. Add the line `.decisions/replaced/` to the file `.ignore` at the root of the repo, so that searches with ripgrep skip old decisions.
 2. Add this block to `AGENTS.md` (or `CLAUDE.md`):
 
 ```markdown

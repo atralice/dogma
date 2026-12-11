@@ -1,0 +1,20 @@
+replaced_by: 113cd996-8b49-4734-b8a9-1967a08516a2 # D-88
+uid: 6b097dfc-9d3c-4d54-8cfc-0685cd9d4b63
+id: D-164-1
+title: The lanes and the map views leave
+question:
+  type: noul
+  instructions: >-
+    Does the Implementation page with its lanes and views (surfaces, flows, roles, apps) leave the window, so the app
+    map is the one map? This supersedes D-10 Map views.
+scope: feature:map-page
+supersedes: 6f18f1b6-50cc-40e5-9b29-b2156997743a
+raised_in: https://github.com/atralice/appmap/issues/164
+answer:
+  value: "yes"
+  by: antonio
+  at: "2026-10-12"
+  said:
+    lang: en
+    text: All are ok to go.
+  recorded_by: claude

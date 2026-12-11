@@ -11,16 +11,21 @@ question:
       The agent deletes the old file in the same work that records the answer. The git history keeps the file.
       .decisions/ has only the current decisions and the proposals.
     keep: The old file stays in .decisions/ as history. This is the rule today.
+    move-and-mark: >-
+      The agent moves the old file to .decisions/replaced/ in the same work that records the answer. It adds one
+      first line to the old file: replaced_by, with the uid and the id of the new decision. The list of decisions
+      reads only the top folder. Searches with ripgrep skip the folder.
 scope: decisions
 proposed:
-  value: delete-on-answer
+  value: move-and-mark
   by: claude
-  at: "2026-12-10"
+  at: "2026-12-11"
   why: >-
-    An agent or a person who opens .decisions/ or searches it sees only what is true now. The folder of Dogma gets
-    82 percent smaller.
+    An agent or a person who reads the top folder sees only what is true now. An old decision stays in the repo, so
+    nobody needs git log to find it. If an agent opens an old file by mistake, the first line says that it is not a
+    rule.
 verify: >-
-  In the next month, no agent follows an old decision. No person asks for a deleted decision that git log cannot show.
+  In the next month, no agent follows an old decision. No person needs git log to find an old decision.
 options:
   delete-on-answer:
     gain: The folder has only the rules and the proposals. A search of the folder finds no old rule.
@@ -34,4 +39,15 @@ options:
     gain: Each old decision and its reasons are one file away.
     risk: The folder grows with each change of a rule, and a search of the folder also finds old rules.
     example: Dogma keeps 135 old files next to its 22 current decisions.
-    reverse: { cost: easy, why: "Delete the old files later." }
+    reverse: { cost: easy, why: "Move the old files later." }
+  move-and-mark:
+    gain: >-
+      The top folder has only the rules and the proposals. Each old decision stays in the repo, and its first line
+      says that it is not a rule.
+    risk: >-
+      The repo keeps all old files. A plain grep -r still finds them, and only the replaced_by line warns the reader.
+      An old file gets one new line, after its answer.
+    example: >-
+      D-e7d1-1 supersedes D-77. When D-e7d1-1 gets its answer, the agent moves the file of D-77 to
+      .decisions/replaced/. Its first line is "replaced_by: e7d1ca56-0c77-4211-a6fb-7575bb86e085 # D-e7d1-1".
+    reverse: { cost: easy, why: "Move the files back and remove the first line." }

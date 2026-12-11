@@ -1,0 +1,32 @@
+replaced_by: 113cd996-8b49-4734-b8a9-1967a08516a2 # D-88
+uid: 64faab42-86a6-40a2-b2d1-c85a6099765b
+id: D-45
+title: The check of a door in the app map graph
+question:
+  type: choice
+  instructions: The map draws the check of a door (door.action). It must know, for each arc, the action that the arc goes through. The core graph removed that field, because nothing read it. Where does the map get it?
+  criteria:
+    via-in-core: The core graph gives an arc its via again. A door arc has the action of the door. A link in a message has the action of the door of the place it opens.
+    derive-in-ui: The core graph stays as it is. The design system reads door.action itself, from the map files that the page already has.
+scope: module:core
+answer:
+  value: via-in-core
+  by: antonio
+  at: "2026-10-11"
+  recorded_by: claude
+proposed:
+  value: via-in-core
+  by: claude
+  at: "2026-10-11"
+  why: The graph is the one place where the map derives what it draws, so the CLI, the web app and the preview agree. The field is six lines, and the map reads it now.
+options:
+  via-in-core:
+    gain: One place derives the check of a door. Every reader of the graph gets the same answer.
+    risk: The core graph has one more field, in a critical module.
+    example: The Map page and the local preview both show the dot of Open a repository on the door of Map.
+    reverse: { cost: easy, why: "Remove one field and two lines that set it." }
+  derive-in-ui:
+    gain: The core graph does not change.
+    risk: The design system reads the map files a second time, and the rule for a link in a message lives in two places.
+    example: The Map page reads the door of each place again to find its check.
+    reverse: { cost: some-work, why: "The design system gets a second reader of the map files." }

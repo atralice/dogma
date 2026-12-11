@@ -1,0 +1,45 @@
+replaced_by: 113cd996-8b49-4734-b8a9-1967a08516a2 # D-88
+uid: 554e565c-701d-42be-ae0b-550771e07484
+id: D-39
+title: When the merge gate runs
+supersedes: 21e2ea2a-9d79-4b67-95bd-6008472a6065
+question:
+  type: choice
+  instructions: >-
+    The merge gate (map gate) checks that each proposal has an answer. It also checks that a change in the parts of the stakeholder
+    has a decision that she answered. D-72-2 runs it only when a person submits a review, and main required it. Nobody
+    used it that way, and the required check blocked merges. When does the gate run, and does main require it?
+  criteria:
+    every-push-not-required: The gate runs on every push to a pull request, as a step of the Validate Schema check. A pull request with an open proposal shows red. Main does not require it, so the developer decides the merge.
+    every-push-required: The gate runs on every push to a pull request, and main requires the check. A pull request with an open proposal cannot merge.
+    on-review: Keep D-72-2. The gate runs once, when a person submits a review, and main requires it.
+scope: feature:map-gate
+answer:
+  value: every-push-not-required
+  by: antonio
+  at: "2026-10-07"
+  recorded_by: claude
+follow_up: https://github.com/atralice/appmap/issues/142
+proposed:
+  value: every-push-not-required
+  by: claude
+  at: "2026-10-07"
+  why: >-
+    The developer sees an open proposal on every pull request with no extra step, and nothing blocks a merge. The
+    developer always merges by hand, so a red check is enough.
+options:
+  every-push-not-required:
+    gain: Open proposals show on each pull request at once, with no review step. No required check blocks a merge.
+    risk: A pull request with an open proposal can merge if the developer does not look at the red check.
+    example: An agent records D-150-1 and pushes. The Validate Schema check of the pull request is red until Agos answers.
+    reverse: { cost: easy, why: "Make the check required again in the branch protection of main." }
+  every-push-required:
+    gain: A pull request with an open proposal cannot merge.
+    risk: Each push with an open proposal fails a required check, also while the work is in progress.
+    example: Antonio cannot merge pull request 150 until Agos answers D-150-1.
+    reverse: { cost: easy, why: "Remove the check from the branch protection of main." }
+  on-review:
+    gain: The check runs once, before the merge, so pushes in progress do not fail.
+    risk: The check waits for a review, and blocks a merge until a person reviews again after each push.
+    example: Antonio pushes a fix, and the check waits as Expected until he submits a review.
+    reverse: { cost: easy, why: "Change the workflow trigger back to reviews." }

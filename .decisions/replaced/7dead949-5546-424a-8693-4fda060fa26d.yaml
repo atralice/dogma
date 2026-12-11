@@ -1,0 +1,52 @@
+replaced_by: 113cd996-8b49-4734-b8a9-1967a08516a2 # D-88
+uid: 7dead949-5546-424a-8693-4fda060fa26d
+id: D-75
+title: Where map dev gets Vite
+question:
+  type: choice
+  instructions: >-
+    map dev (D-72) builds the app's components with Vite and the React plugin. The CLI is one bundled file that npx runs
+    with nothing else installed, and Vite cannot go in that file. The app must not change (D-72). Where does map dev get
+    Vite?
+  criteria:
+    cache: >-
+      On its first run, map dev installs Vite, the React plugin and Testing Library at fixed versions into a cache folder
+      of the user (~/.cache/appmap/dev). Later runs use the cache. Other commands install nothing new.
+    cli-deps: >-
+      Vite and the other packages are dependencies of the AppMap package. Every npx run installs them, also map check in
+      a hook.
+    app-deps: The app installs Vite and the React plugin as its own dev dependencies.
+scope: module:cli
+answer:
+  value: cache
+  by: antonio
+  at: "2026-11-05"
+  said:
+    lang: en
+    text: Yes, accept both
+  recorded_by: claude
+proposed:
+  value: cache
+  by: claude
+  at: "2026-11-05"
+  why: >-
+    Only map dev needs Vite. The cache keeps check, validate and the hooks as fast as today, and the app does not change.
+options:
+  cache:
+    gain: Commands other than map dev stay small and fast. The app does not change.
+    risk: >-
+      The first map dev needs the network and takes about half a minute. A broken cache folder needs a manual delete.
+    example: A developer runs map dev on gb for the first time; it installs Vite into ~/.cache/appmap/dev, then opens the map.
+    reverse: { cost: easy, why: "Move the packages to the AppMap dependencies and drop the install step." }
+  cli-deps:
+    gain: No install step in map dev, and npm handles the versions.
+    risk: Every npx run downloads Vite and its build tools, also each map check in a hook and in CI.
+    example: Claude Code runs map check before an edit in gb, and npx first installs Vite.
+    reverse: { cost: easy, why: "Move the packages out of the dependencies." }
+  app-deps:
+    gain: The app's own package manager installs Vite once.
+    risk: The app changes for AppMap, against D-72, and the app's Vite version can differ from the one map dev needs.
+    example: gb adds vite and @vitejs/plugin-react to its devDependencies.
+    reverse: { cost: some-work, why: "Remove the packages from each app." }
+verify: >-
+  A developer with no cache runs map dev on gb: it installs once, the map opens, and a second run starts with no install.

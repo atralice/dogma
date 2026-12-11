@@ -1,0 +1,17 @@
+replaced_by: 844fc8c6-4aa6-4bc8-b338-055c5f6580ac # D-57
+uid: e0928af4-2ec8-4025-ac75-76ee0f300c8c
+id: D-7
+title: How agents run the CLI
+question:
+  type: choice
+  instructions: How do agents run the map CLI with nothing installed?
+  criteria:
+    npx-github: npx from the GitHub repo.
+    npm-package: A published npm package.
+    in-prompt: The skill checks the map in the prompt, with no CLI.
+scope: module:cli
+answer:
+  value: npx-github
+  by: antonio
+  at: "2026-10-03"
+  recorded_by: claude

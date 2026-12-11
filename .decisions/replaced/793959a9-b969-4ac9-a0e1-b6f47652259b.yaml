@@ -1,0 +1,47 @@
+replaced_by: 113cd996-8b49-4734-b8a9-1967a08516a2 # D-88
+uid: 793959a9-b969-4ac9-a0e1-b6f47652259b
+id: D-73
+title: Whether the hosted map shows live screens
+question:
+  type: choice
+  instructions: >-
+    The local map (map dev, D-72) shows the live screen of a state from a scene in .map/scenes. The hosted map shows
+    pictures. A scene needs no server, no database and no sign-in: server actions are mocks. Does the hosted map show
+    the live screens too?
+  criteria:
+    static-build: >-
+      On each push, a build step builds the scenes and the map to static files with Vite, one copy for each branch.
+      The hosted map serves that copy on its own origin, behind its sign-in. The live screen, its actions and its
+      navigation work as on the local map.
+    pictures-only: The hosted map keeps the pictures. Only map dev shows live screens.
+scope: module:ui
+answer:
+  value: static-build
+  by: antonio
+  at: "2026-11-04"
+  said:
+    lang: en
+    text: I think the hosted map should get the live screen. Shouldn't it?
+  recorded_by: claude
+proposed:
+  value: static-build
+  by: claude
+  at: "2026-11-04"
+  why: >-
+    A scene needs no server, so a static build is enough. A person who does not run the app sees and clicks the real
+    screen, and the build makes the pictures too (D-74).
+options:
+  static-build:
+    gain: Every person who opens the hosted map can click the real screen of each state, with no running app.
+    risk: >-
+      Each push runs one more Vite build. The bundle holds the client code of the app, so the hosted map must keep it
+      behind sign-in. An environment value must never go into the bundle.
+    example: A stakeholder opens Día on the hosted map of a gb pull request and opens the day picker in the live screen.
+    reverse: { cost: some-work, why: "Remove the build step and the hosted scene files; the map falls back to pictures." }
+  pictures-only:
+    gain: No build step and no app code on the hosted map.
+    risk: A person on the hosted map cannot click a screen, and a picture can be older than the code.
+    example: The hosted map shows the picture of Día, as today.
+    reverse: { cost: easy, why: "Nothing to change." }
+verify: >-
+  On the hosted map of a gb pull request, Día shows its live screen, and a tap on Día 2 names the right screen.

@@ -1,0 +1,36 @@
+replaced_by: 5f480dad-c914-4277-8274-c9349a850277 # D-183-10
+uid: d0e13f71-0a7e-4611-a089-cb0f032573ff
+id: D-175-3
+title: How usage knows its workflow step, with no usage collection
+supersedes: e4b4af5d-7cd5-4a53-a4a0-1fbf30d11e2b
+question:
+  type: choice
+  instructions: >-
+    D-107-2 has the prompt tell the agent to run map step, so the usage events split the tokens by step. D-175-2
+    removes usage collection. Does map step stay?
+  criteria:
+    remove: map step and the step file leave, and the prompts no longer ask for it. The workflow steps in workflow.yaml stay.
+    keep: map step stays for a later use.
+scope: feature:claude-plugin
+raised_in: https://github.com/atralice/appmap/issues/175
+answer:
+  value: remove
+  by: antonio
+  at: "2026-10-18"
+  recorded_by: claude
+proposed:
+  value: remove
+  by: claude
+  at: "2026-10-18"
+  why: Only the usage collection read the step file, so the command does nothing after D-175-2.
+options:
+  remove:
+    gain: The prompts get one step shorter, and the CLI loses a command that nothing reads.
+    risk: None now.
+    example: The ticket prompt lists the workflow steps with no "run map step" line.
+    reverse: { cost: easy, why: "The command comes back from git history." }
+  keep:
+    gain: Nothing to remove.
+    risk: Every prompt asks the agent to run a command that has no effect.
+    example: The agent runs map step build, and nothing reads the file.
+    reverse: { cost: easy, why: "Remove the command later." }

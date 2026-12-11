@@ -1,0 +1,43 @@
+replaced_by: a93946d9-9407-4ac5-b962-25323f7fd1eb # D-183-9
+uid: ad3c4027-308e-42c9-9c4a-88175c442f74
+id: D-107-1
+title: Where a project names the model of each step
+question:
+  type: choice
+  instructions: >-
+    A project names the model that runs each step of its agent workflow: plan, build, review and after-steps (#107).
+    Where does it write this?
+  criteria:
+    workflow-file: A new file, .map/workflow.yaml, with the steps in order, each with an id, a model and after-steps.
+    template-front-matter: A models field at the top of the ticket templates in .map/prompts/.
+    appmap-yaml: A workflow field in .map/appmap.yaml.
+scope: feature:ticket-prompt
+raised_in: https://github.com/atralice/appmap/issues/107
+proposed:
+  value: workflow-file
+  by: claude
+  at: "2026-10-12"
+  why: >-
+    The workflow is its own thing, with steps that later get more fields (spec 5k2). One file keeps it apart from the
+    prompt text, and map validate checks it.
+answer:
+  value: workflow-file
+  by: antonio
+  at: "2026-10-12"
+  recorded_by: claude
+options:
+  workflow-file:
+    gain: One place for the workflow, which map validate checks.
+    risk: A new kind of map file.
+    example: .map/workflow.yaml names a model for plan and another for build.
+    reverse: { cost: easy, why: "Move the steps to another file." }
+  template-front-matter:
+    gain: No new file.
+    risk: Each ticket template repeats the models.
+    example: ticket.md starts with models and plan.
+    reverse: { cost: some-work, why: "Move the models out of each template." }
+  appmap-yaml:
+    gain: No new file.
+    risk: appmap.yaml grows with a part that changes often.
+    example: appmap.yaml gets workflow and models.
+    reverse: { cost: easy, why: "Move the field to its own file." }

@@ -1,0 +1,43 @@
+replaced_by: 7f74f318-41e2-4bfd-a271-77dfd88a3942 # D-183-2
+uid: cc2d679f-3056-45e9-8107-ec8a7a2be500
+id: D-151-1
+title: Where the grooming result sits in the issue
+question:
+  type: choice
+  instructions: >-
+    Grooming writes a goal and the map parts into the issue body (spec 5g). The Tickets page then reads the map parts
+    from there. Where in the issue body does the result go, and how does AppMap read it?
+  criteria:
+    sections: Two Markdown sections, "## Goal" and "## Map parts". The map parts section has one kind:id on each line. AppMap reads the ids in that section.
+    marker: A hidden block between <!-- appmap:groomed --> markers, with the goal and the ids. People do not see it on GitHub.
+    labels: A tracker label for each map part, such as part:feature:sign-in. The body keeps only the goal.
+scope: feature:ticket-prompt
+raised_in: https://github.com/atralice/appmap/issues/151
+answer:
+  value: sections
+  by: antonio
+  at: "2026-10-12"
+  recorded_by: claude
+proposed:
+  value: sections
+  by: claude
+  at: "2026-10-12"
+  why: >-
+    A person reads and edits the result on GitHub like any other part of the ticket, and the build prompt already reads
+    sections in the same way (Done when). It needs no labels and no hidden text.
+options:
+  sections:
+    gain: People see and edit the goal and the parts in the issue. The same parser reads Done when.
+    risk: A person can write the section by hand with an id that the map does not have. AppMap drops that id.
+    example: Issue 151 gets "## Map parts" with feature:ticket-prompt on one line.
+    reverse: { cost: easy, why: "Change the parser and the grooming template." }
+  marker:
+    gain: The result is easy for AppMap to find, and it does not change the text people see.
+    risk: People cannot see or edit the parts on GitHub without the raw text.
+    example: The body ends with a hidden appmap:groomed block.
+    reverse: { cost: easy, why: "Read the sections instead." }
+  labels:
+    gain: The tracker can filter tickets by part.
+    risk: Many labels in each repo, and labels have no order or goal.
+    example: Issue 151 gets the label part:feature:ticket-prompt.
+    reverse: { cost: some-work, why: "Remove the labels from each issue." }

@@ -1,0 +1,36 @@
+replaced_by: 0135a1fc-4a1b-4306-8b6f-81de9ba2a468 # D-181-5
+uid: 9186abfe-9aaf-42c7-b0b2-5da403a07005
+id: D-46
+title: What AppMap is
+question:
+  type: choice
+  instructions: >-
+    What is AppMap, and who is its user? The answer sets which features stay and which leave (spec sections 1 to 3).
+  criteria:
+    rails-and-window: >-
+      Rails for agents, generated from the code, a registry of the sources that agents may connect to, and one window
+      where a person who reads no code keeps track. One user. An outside stakeholder sees the same window with fewer
+      areas.
+    developer-and-stakeholder: >-
+      Two users, as in the specification of October 4: a developer who reads code and merges, and a stakeholder who
+      reads no code and approves from proof. Two views.
+    rails-only: >-
+      Files, the CLI and the skills only. No window.
+scope: global
+answer:
+  value: rails-and-window
+  by: antonio
+  at: "2026-10-12"
+  said:
+    lang: en
+    text: |-
+      At first I wanted it to be a tool to help vibecoder, in the sense that agents goes so fast implementing stuff, that is hard to keep track what you are building, and its easy to derail. So, its that, like ruby on rails, but agents on rails.
+      I think three roles will merge into a single person that can do everything: developer/engineer, designer, product owner. I would like to build for that new user. I do understand that there are stakeholders outside of this role. So we need to take them into account as well.
+      I think I like generating the rails from the code with agents, so it makes agents faster (we need to benchmark this) and it make it easier for a human to keep track of the work.
+      I dont read code anymore, I dont think anyone will read code in the future.
+      I think we should include some metrics, we do want to know how much we are spending, the speed we are going, etc..
+      I think appMap could be the registry of every data source we have, so agents can connect to them (in a safe fashion). We dont want to store data ourselves.
+      One think I find really cool is the appMap. I think thats the best way for humans to visualize what the app really is.
+      Same windows.
+      Yes, open the PR with these two lists.
+  recorded_by: claude

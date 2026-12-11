@@ -1,0 +1,20 @@
+replaced_by: 5f95cf87-c1ba-40c1-8d25-9e9ea8619e5a # D-181-2
+uid: 641b3bdc-0829-42b5-8085-88d33f77887a
+id: D-19
+title: Decide with an agent
+question:
+  type: noul
+  instructions: >-
+    Are open decisions made in a session with any agent harness? A prompt lists them; the agent explains and suggests;
+    it records only the answers of the person.
+scope: feature:decisions-page
+answer:
+  value: "yes"
+  by: antonio
+  at: "2026-10-03"
+  said:
+    lang: en
+    text: >-
+      for decisions I think its easier to go to claude (or any harness really) with the decisions to be made and a small
+      prompt to guide it. Some of the decisions I can make, some I need more context, or suggestions.
+  recorded_by: claude
