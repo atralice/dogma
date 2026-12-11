@@ -51,3 +51,9 @@ options:
     risk: The answer of the person is lost until the later work starts.
     example: The developer says that a coach can export the payments. No file records it.
     reverse: { cost: easy, why: "Nothing to undo." }
+answer:
+  value: follow-up-ticket
+  by: antonio
+  at: "2026-12-10"
+  said: { lang: en, text: "2, follow-up-ticket" }
+  recorded_by: claude

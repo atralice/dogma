@@ -103,7 +103,7 @@ To find the ids that your branch added, do these steps:
 1. List the current decisions with the command in "To list the decisions". Read the ones for your area, and the ones that the comments in the code name.
 2. Ignore a decision whose `uid` is in the `supersedes` of another decision. It is history.
 3. Follow each answered decision. Add the comment where your code follows it.
-4. An answer with an open `follow_up` ticket, or with a `TODO` comment that names it, is not in the code yet. Build it only if it is your task.
+4. An answer with an open `follow_up` ticket is not in the code yet. Build it only if it is your task.
 5. If your change goes against an answered decision, say so. Record a new decision that supersedes it, with your proposal. When one change ends several decisions, for example when it removes a feature, record one decision that supersedes all of them.
 
 ## When you make a product call
@@ -157,9 +157,8 @@ Only a person raises a decision for work that is not part of your task. Do not p
 When the person makes such a decision, do these steps (D-e7d1-2):
 
 1. Record the decision with its `answer`. Do not build it.
-2. If the repo has a ticket tracker, make a ticket for the code. Add `follow_up` with the link of the ticket to the answer.
-3. If the repo has no ticket tracker, add a comment where the code will go: `// TODO (D-7c1f-1): a refund keeps the shipping cost`.
-4. When you build the work later, replace the TODO with the usual comment.
+2. Make a ticket for the code.
+3. Add `follow_up` with the link of the ticket to the answer.
 
 ## To list the decisions
 
