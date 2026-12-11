@@ -1,0 +1,57 @@
+uid: c5e0002f-8147-4d9c-a5d0-414a424f93e7
+id: D-c5e0-1
+title: How we know that the code follows a decision
+question:
+  type: choice
+  instructions: >-
+    A decision has an answer, and a comment in the code names it. The comment does not show that the app does what
+    the answer says. How does a person know that the code follows a decision, and that it still does later?
+  criteria:
+    test-with-id: >-
+      When an agent builds a decision, it writes a test that proves the chosen option. The test uses the case of the
+      example on the card. The id of the decision is in the name of the test, or in a comment on it. In a repo with
+      no tests, or for a decision with nothing to test, the agent writes none. It says so in the pull request
+      description. An agent does not go back to add tests for all the old decisions. When it changes code that
+      follows an old decision, it can add a test with that id.
+    test-field: >-
+      The agent writes the same test. The decision file has a field that names the test.
+    comment-only: Only the comment in the code names the decision. This is the rule today.
+scope: decisions
+proposed:
+  value: test-with-id
+  by: claude
+  at: "2026-12-11"
+  why: >-
+    The id is already the link from the code to the decision. A test with the same id needs no new field, and it
+    fails when the behavior changes.
+verify: >-
+  In the next ten decisions that an agent builds in a repo with tests, a search for the id finds a test. That test
+  fails when someone changes the behavior.
+options:
+  test-with-id:
+    gain: A search for the id finds the proof. A change that breaks a decision fails a test that names the decision.
+    risk: A repo with no tests gets nothing. A weak test can pass when the behavior is wrong.
+    example: >-
+      The decision "How a load is rounded" has the id D-7c1f-1 and the example "A load of 61 kg shows as 60 kg". The
+      agent writes the test "a load is rounded to 2.5 kg (D-7c1f-1)", which gives 61 and expects 60.
+    reverse: { cost: easy, why: "Remove one rule from the skill. The tests that exist stay valid." }
+  test-field:
+    gain: The decision file shows where its test is.
+    risk: The field is wrong after someone moves or renames the test. An answered file does not change.
+    example: The same decision file has a line that names the test file. Someone moves the test, and the line points to nothing.
+    reverse: { cost: some-work, why: "Remove the field from each file that has it." }
+  comment-only:
+    gain: Nothing changes. An agent writes tests as the repo already does.
+    risk: Nobody knows which test proves which decision. A change can break a decision and no test says its name.
+    example: The same decision has only the comment in the code. Someone changes the rounding to 1 kg, and nothing names the decision that broke.
+    reverse: { cost: easy, why: "Nothing to undo." }
+answer:
+  value: test-with-id
+  by: antonio
+  at: "2026-12-11"
+  said:
+    lang: en
+    text: >-
+      test-with-id (Recommended) [...] (later answer, on the question "can an agent add a test with the id for an
+      old decision, one that it does not build?":) when-it-changes-the-code (Recommended)
+  recorded_by: claude

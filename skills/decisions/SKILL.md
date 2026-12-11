@@ -1,6 +1,6 @@
 ---
 name: decisions
-description: Design and build an app from recorded product decisions. Each decision is a question with options, a proposal from the agent and an answer from a person, in one file in `.decisions/`. Use before you change what an app does for its users, when the code cannot answer a product question, when the user asks to record, answer, list or change a decision, when you see a comment such as `(D-12)` in code, and to set up `.decisions/` in a repo.
+description: Design and build an app from recorded product decisions. Each decision is a question with options, a proposal from the agent and an answer from a person, in one file in `.decisions/`. Use before you change what an app does for its users, when the code cannot answer a product question, when the user asks to record, answer, list or change a decision, when you see a comment or a test name such as `(D-12)` in code, and to set up `.decisions/` in a repo.
 ---
 
 # Decisions
@@ -14,7 +14,7 @@ An app is the sum of its product decisions. This skill tells you how to store th
 ## The rules
 
 1. **Only a person gives an answer.** You propose. Never write `answer` from your own call. (D-14)
-2. **Record only a product call.** A product call says what the app does for the people and agents who use it. Write the title, the question and the options in product words, with no technology names. The test: the decision is still true when the app is built again with another technology. A technical call gets a record in two cases only. It changes what a user gets now, or it limits what the product can do later. Record the product effect, and name the technology only in a `why` or a `risk`. (D-e7d1-1)
+2. **Record only a product call.** A product call says what the app does for the people and agents who use it. Write the title, the question and the options in product words, with no technology names. The check: the decision is still true when the app is built again with another technology. A technical call gets a record in two cases only. It changes what a user gets now, or it limits what the product can do later. Record the product effect, and name the technology only in a `why` or a `risk`. (D-e7d1-1)
 3. **Finish the work, then ask.** Do not stop the work for a proposal. Make your best call, record it and build it. When the work is done, ask each open proposal. (D-bd5f-6) Each proposal has its answer before the merge. (D-bd5f-3)
 4. **Never edit an answer.** To change one, record a new decision that supersedes the old one.
 5. **Never write a reason that a person did not give.**
@@ -85,28 +85,33 @@ git fetch -q origin; { git diff --name-only --diff-filter=A origin/main -- .deci
 ```
 
 - An old decision can have an id in an old form, such as `D-12` or `D-43-1`. Do not change it.
-- Two open branches can get the same prefix, but this is rare. To find one after a merge, run `grep -h '^id:' .decisions/*.yaml | sort | uniq -d`. If it prints an id, give a new id to the newer decision and correct its comments in the code.
+- Two open branches can get the same prefix, but this is rare. To find one after a merge, run `grep -h '^id:' .decisions/*.yaml | sort | uniq -d`. If it prints an id, give a new id to the newer decision. Then correct its comments and its tests in the code.
 - The `uid` never changes. Links between decisions use the `uid`. Text and code use the `id`.
 
 ## The links
 
 - **Code to decision.** Where code follows a decision, add a one-line comment that names it: `// A refund keeps the shipping cost (D-7c1f-1)`. This is the main link (D-51). To find the code of a decision, search for its id.
+- **Test to decision.** A test that proves a decision has the id in its name, or in a comment on it: `a refund keeps the shipping cost (D-7c1f-1)`. To find the proof of a decision, search for its id. (D-c5e0-1)
 - **Decision to decision.** `supersedes` makes a chain. The newest decision of a chain is the current one. When it gets its answer, the older files move to `.decisions/replaced/`. They are history, not rules.
 - **Decision to ticket.** `raised_in` and `follow_up`.
 
 ## Before you change the app
 
-1. List the current decisions with the command in "To list the decisions". Read the ones for your area, and the ones that the comments in the code name.
-2. Follow each answered decision. Add the comment where your code follows it.
-3. An answer with an open `follow_up` ticket is not in the code yet. Build it only if it is your task.
-4. If your change goes against an answered decision, say so. Record a new decision that supersedes it, with your proposal. When one change ends several decisions, for example when it removes a feature, record one decision that supersedes all of them.
+1. List the current decisions with the command in "To list the decisions". Read the ones for your area, and the ones that the comments and the tests in the code name.
+2. Follow each answered decision. Add the comment where your code follows it. When you change code that follows a decision that has no test, you can add a test with its id. Do not go back to add tests for all the decisions that have none.
+3. An answer with an open `follow_up` ticket is not in the code yet. Build it only if it is your task. When you build it, also write its test, as "When you make a product call" says.
+4. If your change fails a test that has a decision id, read that decision. Do not change what the test expects only to make the test pass. If your change goes against an answered decision, say so. Record a new decision that supersedes it, with your proposal. When one change ends several decisions, for example when it removes a feature, record one decision that supersedes all of them.
 
 ## When you make a product call
 
 1. Write the file as a proposal: all fields above, without `answer`.
 2. Build your proposed option and continue the work.
-3. Commit the file with the code that follows it.
-4. When the work is done, ask the person each open proposal of the branch, one after the other (see below). Merge only after each one has its answer.
+3. Write a test that proves your proposed option. Use the case of its `example`. Put the id in the name of the test, or in a comment on it. (D-c5e0-1)
+4. If the repo has no tests, or the decision has nothing to test, write no test. Say so in the pull request description.
+5. Commit the file with the code that follows it.
+6. When the work is done, ask the person each open proposal of the branch, one after the other (see below). Merge only after each one has its answer.
+
+When your decision supersedes another, change or remove the comments and the tests that name the other decision.
 
 ## How to ask a person
 
@@ -140,7 +145,7 @@ Never name a decision to a person with a bare id or a bare number. Give the titl
 ## When the person answers
 
 1. Add `answer` to the file: the value, who, the date, and `said` with their own words. Change nothing else in the file.
-2. If the answer is not the option that you built, change the code to match the answer in the same work. If you cannot change it now, make a ticket and add `follow_up` to the answer. (D-91)
+2. If the answer is not the option that you built, change the code and its test to match the answer. Do this in the same work. If you cannot change them now, make a ticket and add `follow_up` to the answer. (D-91)
 3. If the person refuses your option and names no other, ask which option they want. A refusal alone is not an answer.
 4. If the decision supersedes other decisions, move their files to `.decisions/replaced/` in the same work. Add `replaced_by` as the first line of each, with the `uid` and the `id` of this decision. Change nothing else in them. (D-943e-1)
 
@@ -148,21 +153,15 @@ Never name a decision to a person with a bare id or a bare number. Give the titl
 
 Only a person raises a decision for work that is not part of your task. Do not propose one. (D-e7d1-3)
 
-When the person makes such a decision, do these steps (D-e7d1-2):
-
-1. Record the decision with its `answer`. Do not build it.
-2. Make a ticket for the code.
-3. Add `follow_up` with the link of the ticket to the answer.
+When the person makes such a decision, record it with its `answer`. Do not build it. Make a ticket for the code. Add `follow_up` with the link of the ticket to the answer. (D-e7d1-2)
 
 ## To list the decisions
 
-This command prints each current decision as `id | title | answer`. It leaves out each decision that an answered decision supersedes. A line with no answer is a proposal that waits. A decision that only a proposal supersedes stays in the list, because it is the rule until a person answers.
+This command prints each current decision as `id | title | answer`. It does not read `.decisions/replaced/`. A line with no answer is a proposal that waits. A decision that a proposal supersedes stays in the list, because it is the rule until a person answers.
 
 ```bash
-find .decisions -maxdepth 1 -name '*.yaml' -exec awk 'FNR==1{f=FILENAME} /^[a-z_]+:/{k=$1} /^uid:/{u[f]=$2} /^id:/{i[f]=$2} /^title:/{t[f]=substr($0,8)} k=="answer:"&&/^  value:/{a[f]=substr($0,10)} k=="supersedes:"{sub(/#.*/,"");s[f]=s[f]" "$0} END{for(f in a)o=o s[f];for(f in i)if(!index(o,u[f]))print i[f]" | "t[f]" | "a[f]}' {} +
+find .decisions -maxdepth 1 -name '*.yaml' -exec awk 'FNR==1{if(i)print i" | "t" | "a;i=t=a=""} /^[a-z_]+:/{k=$1} /^id:/{i=$2} /^title:/{t=substr($0,8)} k=="answer:"&&/^  value:/{a=substr($0,10)} END{if(i)print i" | "t" | "a}' {} +
 ```
-
-If the person wants a page or a dashboard, make one from the files. This skill has none.
 
 ## Set up a repo
 
@@ -174,7 +173,7 @@ If the person wants a page or a dashboard, make one from the files. This skill h
 
 The product decisions of this app are in `.decisions/`, one file each. An answered decision is a rule.
 Before you change what the app does, load the `decisions` skill and follow it.
-A comment such as `(D-12)` in the code names the decision that the code follows.
+A comment or a test name such as `(D-12)` in the code names the decision that the code follows.
 ```
 
 3. Do not invent old decisions from the code. Record decisions from now on, when real work raises them.
