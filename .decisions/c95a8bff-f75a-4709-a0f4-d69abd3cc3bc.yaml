@@ -5,24 +5,35 @@ question:
   type: choice
   instructions: >-
     A person answers a decision during some work, but the code for it is not part of that work. Today an answer links
-    a ticket only when the answer is not the option that the agent built (D-91). How does the file show that the code
+    a ticket only when the answer is not the option that the agent built (D-91). How does the repo show that the code
     does not follow the answer yet?
   criteria:
+    ticket-or-todo: >-
+      The agent does not build it. If the repo has a ticket tracker, the agent makes a ticket for the code and adds
+      follow_up to the answer. If the repo has none, the agent adds a TODO comment that names the decision, at the
+      place in the code where the work will go.
     follow-up-ticket: >-
       The agent does not build it. It makes a ticket for the code and adds follow_up to the answer, as for an answer
-      that is not the built option. A decision with no follow_up is in the code.
+      that is not the built option.
     status-field: Each decision has a status field that says if the code follows it.
     no-record: The agent records a decision only for work that it builds. A decision for later work waits for that work.
 scope: decisions
 proposed:
-  value: follow-up-ticket
+  value: ticket-or-todo
   by: claude
   at: "2026-12-10"
-  why: The file already has the field, and the ticket says what is left.
+  why: A repo with no tickets can use the pattern, and a search for the id of the decision finds the TODO.
 verify: >-
-  In the next five decisions for work that is not built yet, each answer links a ticket, and no agent builds outside
-  its task.
+  In the next five decisions for work that is not built yet, each one has a ticket link or a TODO comment. No agent
+  builds outside its task.
 options:
+  ticket-or-todo:
+    gain: Each repo can record such a decision. The TODO goes away when an agent builds the work, so it cannot be out of date.
+    risk: Some work has no clear place in the code for the TODO. The file alone does not show that the code is not there.
+    example: >-
+      In a repo with no tickets, the developer decides that a coach can export the payments. The agent records the
+      answer and adds "TODO (D-e7d1-2): a coach can export the payments" in the payments code.
+    reverse: { cost: easy, why: "Change two sentences in the skill." }
   follow-up-ticket:
     gain: No new field. A reader finds each answer that the code does not follow yet with a search for follow_up.
     risk: An app with no tickets cannot record such a decision.
@@ -40,13 +51,3 @@ options:
     risk: The answer of the person is lost until the later work starts.
     example: The developer says that a coach can export the payments. No file records it.
     reverse: { cost: easy, why: "Nothing to undo." }
-answer:
-  value: follow-up-ticket
-  by: antonio
-  at: "2026-12-10"
-  said:
-    lang: en
-    text: >-
-      (on the question "Do you want follow_up to cover each answered decision whose code is not in that PR?") ok, i
-      want to cover the case that we make a decision for something that is not implemented yet.
-  recorded_by: claude
