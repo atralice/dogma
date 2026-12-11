@@ -44,3 +44,9 @@ options:
     risk: Nobody knows which test proves which decision. A change can break a decision and no test says its name.
     example: The same decision has only the comment in the code. Someone changes the rounding to 1 kg, and nothing names the decision that broke.
     reverse: { cost: easy, why: "Nothing to undo." }
+answer:
+  value: test-with-id
+  by: antonio
+  at: "2026-12-11"
+  said: { lang: en, text: "test-with-id (Recommended)" }
+  recorded_by: claude
