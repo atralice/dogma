@@ -1,0 +1,59 @@
+uid: c95a8bff-f75a-4709-a0f4-d69abd3cc3bc
+id: D-e7d1-2
+title: How a decision for work that is not built yet is recorded
+question:
+  type: choice
+  instructions: >-
+    A person answers a decision during some work, but the code for it is not part of that work. Today an answer links
+    a ticket only when the answer is not the option that the agent built (D-91). How does the repo show that the code
+    does not follow the answer yet?
+  criteria:
+    ticket-or-todo: >-
+      The agent does not build it. If the repo has a ticket tracker, the agent makes a ticket for the code and adds
+      follow_up to the answer. If the repo has none, the agent adds a TODO comment that names the decision, at the
+      place in the code where the work will go.
+    follow-up-ticket: >-
+      The agent does not build it. It makes a ticket for the code and adds follow_up to the answer, as for an answer
+      that is not the built option.
+    status-field: Each decision has a status field that says if the code follows it.
+    no-record: The agent records a decision only for work that it builds. A decision for later work waits for that work.
+scope: decisions
+proposed:
+  value: ticket-or-todo
+  by: claude
+  at: "2026-12-10"
+  why: A repo with no tickets can use the pattern, and a search for the id of the decision finds the TODO.
+verify: >-
+  In the next five decisions for work that is not built yet, each one has a ticket link or a TODO comment. No agent
+  builds outside its task.
+options:
+  ticket-or-todo:
+    gain: Each repo can record such a decision. The TODO goes away when an agent builds the work, so it cannot be out of date.
+    risk: Some work has no clear place in the code for the TODO. The file alone does not show that the code is not there.
+    example: >-
+      In a repo with no tickets, the developer decides that a coach can export the payments. The agent records the
+      answer and adds "TODO (D-9a3e-1): a coach can export the payments" in the payments code.
+    reverse: { cost: easy, why: "Change two sentences in the skill." }
+  follow-up-ticket:
+    gain: No new field. A reader finds each answer that the code does not follow yet with a search for follow_up.
+    risk: An app with no tickets cannot record such a decision.
+    example: >-
+      During work on payments, the developer decides that a coach can export the payments. The agent records the
+      answer, makes a ticket for the export and writes its link in follow_up.
+    reverse: { cost: easy, why: "Change two sentences in the skill." }
+  status-field:
+    gain: The file says the status without a ticket.
+    risk: Someone must edit the status when the code is done, and a file that is not edited says a wrong status.
+    example: The same decision has the status "not built". An agent that builds the export later must change it.
+    reverse: { cost: some-work, why: "Remove the field from each file that has it." }
+  no-record:
+    gain: Each decision in the folder is in the code.
+    risk: The answer of the person is lost until the later work starts.
+    example: The developer says that a coach can export the payments. No file records it.
+    reverse: { cost: easy, why: "Nothing to undo." }
+answer:
+  value: follow-up-ticket
+  by: antonio
+  at: "2026-12-10"
+  said: { lang: en, text: "2, follow-up-ticket" }
+  recorded_by: claude

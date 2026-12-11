@@ -1,0 +1,43 @@
+uid: 6174793b-a433-4c5e-b30e-d67fca341a62
+id: D-e7d1-3
+title: Who can raise a decision for work outside the task
+question:
+  type: choice
+  instructions: >-
+    A decision can be for work that is not part of the task of the agent (D-e7d1-2). The agent does not build that
+    work. Who can raise such a decision?
+  criteria:
+    person-only: >-
+      Only the person. The agent records the decision when the person makes it. The agent does not propose a call
+      that is outside its task.
+    agent-too: >-
+      The person, and also the agent. The agent can propose a call that is outside its task. It records the proposal,
+      does not build it, and asks when the work is done.
+scope: decisions
+proposed:
+  value: person-only
+  by: claude
+  at: "2026-12-10"
+  why: A proposal for work outside the task is a question that nobody asked, and each one costs the person an answer.
+verify: In the next ten branches, no agent records a proposal for work that is outside its task.
+options:
+  person-only:
+    gain: Each proposal of a branch is about the work of that branch. The person gets few questions.
+    risk: An agent sees a product question in a different area and no file records it.
+    example: >-
+      An agent corrects a bug in payments and sees that the app has no rule for a late payment. It records nothing
+      about that. The developer can ask it to record a decision.
+    reverse: { cost: easy, why: "Change one sentence in the skill." }
+  agent-too:
+    gain: A product question that an agent sees is not lost.
+    risk: The person gets questions about work that is not planned. The folder gets proposals with no code.
+    example: >-
+      The same agent records a proposal "What the app does with a late payment", does not build it, and asks the
+      developer when the bug is corrected.
+    reverse: { cost: easy, why: "Change one sentence in the skill." }
+answer:
+  value: person-only
+  by: antonio
+  at: "2026-12-10"
+  said: { lang: en, text: "only a human can raise a decision for later work." }
+  recorded_by: claude

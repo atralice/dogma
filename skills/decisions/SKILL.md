@@ -14,7 +14,7 @@ An app is the sum of its product decisions. This skill tells you how to store th
 ## The rules
 
 1. **Only a person gives an answer.** You propose. Never write `answer` from your own call. (D-14)
-2. **Record only a product call.** A product call says what the app does for the people and agents who use it. Write it in product words, with no technology names. The test: the decision is still true when the app is built again with another technology. For a technical call that changes the product, record the product effect. Do not record any other technical call. (D-77)
+2. **Record only a product call.** A product call says what the app does for the people and agents who use it. Write the title, the question and the options in product words, with no technology names. The test: the decision is still true when the app is built again with another technology. A technical call gets a record in two cases only. It changes what a user gets now, or it limits what the product can do later. Record the product effect, and name the technology only in a `why` or a `risk`. (D-e7d1-1)
 3. **Finish the work, then ask.** Do not stop the work for a proposal. Make your best call, record it and build it. When the work is done, ask each open proposal. (D-bd5f-6) Each proposal has its answer before the merge. (D-bd5f-3)
 4. **Never edit an answer.** To change one, record a new decision that supersedes the old one.
 5. **Never write a reason that a person did not give.**
@@ -64,7 +64,7 @@ Optional fields:
 
 - `supersedes: <uid>` or `supersedes: [<uid>, <uid>]`: this decision replaces those. (D-58)
 - `raised_in: <URL>`: the ticket or pull request where the question came up.
-- `follow_up: <ticket URL>`, in `answer`: the ticket for a code change that you cannot make now. While it is open, the code may not follow the answer yet.
+- `follow_up: <ticket URL>`, in `answer`: the ticket for code that does not follow the answer yet. While the ticket is open, the code may not follow the answer.
 
 The card explains the options. It is never the reason for a behavior. Each new decision has the card and the `verify` line. (D-65)
 
@@ -103,7 +103,8 @@ To find the ids that your branch added, do these steps:
 1. List the current decisions with the command in "To list the decisions". Read the ones for your area, and the ones that the comments in the code name.
 2. Ignore a decision whose `uid` is in the `supersedes` of another decision. It is history.
 3. Follow each answered decision. Add the comment where your code follows it.
-4. If your change goes against an answered decision, say so. Record a new decision that supersedes it, with your proposal. When one change ends several decisions, for example when it removes a feature, record one decision that supersedes all of them.
+4. An answer with an open `follow_up` ticket is not in the code yet. Build it only if it is your task.
+5. If your change goes against an answered decision, say so. Record a new decision that supersedes it, with your proposal. When one change ends several decisions, for example when it removes a feature, record one decision that supersedes all of them.
 
 ## When you make a product call
 
@@ -148,6 +149,16 @@ Never name a decision to a person with a bare id or a bare number. Give the titl
 1. Add `answer` to the file: the value, who, the date, and `said` with their own words. Change nothing else in the file.
 2. If the answer is not the option that you built, change the code to match the answer in the same work. If you cannot change it now, make a ticket and add `follow_up` to the answer. (D-91)
 3. If the person refuses your option and names no other, ask which option they want. A refusal alone is not an answer.
+
+## A decision for later work
+
+Only a person raises a decision for work that is not part of your task. Do not propose one. (D-e7d1-3)
+
+When the person makes such a decision, do these steps (D-e7d1-2):
+
+1. Record the decision with its `answer`. Do not build it.
+2. Make a ticket for the code.
+3. Add `follow_up` with the link of the ticket to the answer.
 
 ## To list the decisions
 
