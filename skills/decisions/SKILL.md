@@ -145,7 +145,7 @@ Never name a decision to a person with a bare id or a bare number. Give the titl
 ## When the person answers
 
 1. Add `answer` to the file: the value, who, the date, and `said` with their own words. Change nothing else in the file.
-2. If the answer is not the option that you built, change the code and its test to match the answer. Do this in the same work. If you cannot change them now, make a ticket and add `follow_up` to the answer. (D-91) Then remove the id from the comment and the test of the built option. The code does not follow the answer yet.
+2. If the answer is not the option that you built, change the code and its test to match the answer. Do this in the same work. If you cannot change them now, make a ticket and add `follow_up` to the answer. (D-91)
 3. If the person refuses your option and names no other, ask which option they want. A refusal alone is not an answer.
 4. If the decision supersedes other decisions, move their files to `.decisions/replaced/` in the same work. Add `replaced_by` as the first line of each, with the `uid` and the `id` of this decision. Change nothing else in them. (D-943e-1)
 
@@ -153,11 +153,7 @@ Never name a decision to a person with a bare id or a bare number. Give the titl
 
 Only a person raises a decision for work that is not part of your task. Do not propose one. (D-e7d1-3)
 
-When the person makes such a decision, do these steps (D-e7d1-2):
-
-1. Record the decision with its `answer`. Do not build it.
-2. Make a ticket for the code.
-3. Add `follow_up` with the link of the ticket to the answer.
+When the person makes such a decision, record it with its `answer`. Do not build it. Make a ticket for the code. Add `follow_up` with the link of the ticket to the answer. (D-e7d1-2)
 
 ## To list the decisions
 
@@ -166,8 +162,6 @@ This command prints each current decision as `id | title | answer`. It leaves ou
 ```bash
 find .decisions -maxdepth 1 -name '*.yaml' -exec awk 'FNR==1{f=FILENAME} /^[a-z_]+:/{k=$1} /^uid:/{u[f]=$2} /^id:/{i[f]=$2} /^title:/{t[f]=substr($0,8)} k=="answer:"&&/^  value:/{a[f]=substr($0,10)} k=="supersedes:"{sub(/#.*/,"");s[f]=s[f]" "$0} END{for(f in a)o=o s[f];for(f in i)if(!index(o,u[f]))print i[f]" | "t[f]" | "a[f]}' {} +
 ```
-
-If the person wants a page or a dashboard, make one from the files. This skill has none.
 
 ## Set up a repo
 
