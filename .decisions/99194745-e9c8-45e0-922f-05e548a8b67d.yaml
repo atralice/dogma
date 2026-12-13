@@ -1,0 +1,51 @@
+uid: 99194745-e9c8-45e0-922f-05e548a8b67d
+id: D-02b2-2
+title: The shape of the question and its options in a decision file
+supersedes:
+  - 995c3e34-914d-4e24-a900-b62be4e940b5 # D-74-1
+  - c15463b2-7359-43d5-95b6-abb4755fab3e # D-18
+question:
+  type: choice
+  instructions: >-
+    A decision file has a question with a type, instructions and criteria. A second map, options, has the card of
+    each option. The name of each option is in the file two times. What shape does a new file have?
+  criteria:
+    one-map: >-
+      A decision stays a question with options and an answer from a person. The question is one line of text. The
+      file has one map, options. Each option has a line "is", which says what the option does, and then its card. A
+      yes or no question has the options "yes" and "no". The file has no type. A file from before this decision
+      does not change.
+    two-maps: >-
+      The question keeps its type, its instructions and its criteria. The map options keeps the card. This is the
+      rule today.
+scope: decisions
+proposed:
+  value: one-map
+  by: claude
+  at: "2026-12-13"
+  why: >-
+    The proposal of D-74-1 kept two maps to keep the question shape of Jev (D-17). D-88 replaced D-17, and no step
+    reads the type now. Toni asked for this cut after a review of the skill.
+verify: >-
+  In the next ten decisions, each option name is in its file one time, and no agent asks which type to write.
+options:
+  one-map:
+    gain: Each option and its card are in one place. A new file is about 4 lines shorter.
+    risk: The files have two shapes, the old one and the new one. An agent that reads the decisions must know the two.
+    example: >-
+      The file has "question: A customer cancels an order after it ships. What does the customer get back?". Under
+      options, the option full has "is: The full price." and then its gain, risk, example and reverse.
+    reverse: { cost: easy, why: "The files that exist do not change. Later files can use the old shape again." }
+  two-maps:
+    gain: All the files have one shape. Nothing changes.
+    risk: The name of each option is in the file two times, and no step reads the type.
+    example: >-
+      Under question, criteria has "full: The full price.". Under options, the option full has its gain, risk,
+      example and reverse.
+    reverse: { cost: easy, why: "Nothing to undo." }
+answer:
+  value: one-map
+  by: antonio
+  at: "2026-12-13"
+  said: { lang: en, text: "one-map (Recommended)" }
+  recorded_by: claude

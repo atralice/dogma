@@ -28,36 +28,31 @@ One file for each decision: `.decisions/<uid>.yaml`. `<uid>` is a new UUID in lo
 uid: 7c1f0c0e-3f0a-4a57-9b0e-2f6f1f0c9a11
 id: D-7c1f-1
 title: What a refund gives back
-question:
-  type: choice              # choice (named options) or noul (yes or no; write "yes" and "no" in quotes)
-  instructions: A customer cancels an order after it ships. What does the customer get back?
-  criteria:                 # every option, also the ones that you did not choose
-    full: The full price.
-    minus-shipping: The price without the shipping cost.
-scope: orders               # a short free tag for the area of the app, or global
+question: A customer cancels an order after it ships. What does the customer get back?
 proposed:
   value: minus-shipping
   by: claude                # your agent name
   at: "2026-12-07"
   why: The shop pays the carrier and cannot get that money back.
 verify: The shop loses no money on a return in the next month.   # how we will know that the answer worked
-options:                    # the decision card: one entry for each option
+options:                    # every option, also the ones that you did not choose. For yes or no: "yes" and "no", in quotes
   full:
+    is: The full price.     # what the option does. The lines below it are the decision card
     gain: The rule is simple for the customer.
     risk: The shop loses the shipping cost on each return.
     example: A customer returns a 40 dollar order that cost 6 dollars to ship. The shop gives back 40 dollars.
-    reverse: { cost: easy, why: "One rule in one place." }   # easy | some-work | hard
+    reverse: easy           # the cost to undo it: easy | some-work | hard
   minus-shipping:
+    is: The price without the shipping cost.
     gain: A return costs the shop nothing.
     risk: A customer can find the rule unfair.
     example: The same customer gets back 34 dollars.
-    reverse: { cost: easy, why: "One rule in one place." }
+    reverse: easy
 answer:                     # only after a person answers
   value: minus-shipping
   by: toni
   at: "2026-12-07"
-  said: { lang: en, text: "minus shipping, yes" }   # the words of the person
-  recorded_by: claude
+  said: "minus shipping, yes"   # the words of the person
 ```
 
 Optional fields:
@@ -69,9 +64,11 @@ Optional fields:
 
 The card explains the options. It is never the reason for a behavior. Each new decision has the card and the `verify` line. (D-65)
 
+An old file can have an older format. Its `question` is a map with `type`, `instructions` and `criteria`. (D-02b2-2) It has `scope` and `recorded_by`, and its `said` and `reverse` are maps. (D-02b2-3) Do not change its format.
+
 ## Ids
 
-The id is `D-<prefix>-<n>`, for example `D-7c1f-1`. Each branch has its own prefix, so the ids of two branches do not collide. (D-2bdc-1)
+The id is `D-<prefix>-<n>`, for example `D-7c1f-1`. Each branch has its own prefix, so the ids of two branches do not collide. (D-02b2-1)
 
 - The prefix is the first 4 characters of the `uid` of the first decision that your branch adds. Each later decision of the branch uses the same prefix.
 - If the 4 characters are all digits, make a new `uid`. A prefix of digits looks like an old id with a ticket number, such as `D-43-1`.
@@ -136,7 +133,7 @@ I recommend option 1: the shop pays the carrier and cannot get that money back.
 
 Never name a decision to a person with a bare id or a bare number. Give the title and the answer in the same line (D-50).
 
-- In a chat, name a decision that your branch added with its short number, the `<n>` of the id: "1, What a refund gives back: the price without shipping." (D-2bdc-1)
+- In a chat, name a decision that your branch added with its short number, the `<n>` of the id: "1, What a refund gives back: the price without shipping." (D-02b2-1)
 - For any other decision, use the full id: "D-9a3e-2, Who can cancel an order: only the buyer."
 - In a commit, a pull request, a ticket, a decision file or the code, always use the full id. This text stays after the branch is gone.
 - If the person says a number alone, it means the decision with that short number that your branch added. If your branch has none, it means the old id `D-<n>`.

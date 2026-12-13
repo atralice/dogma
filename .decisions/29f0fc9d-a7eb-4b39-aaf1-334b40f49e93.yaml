@@ -1,0 +1,47 @@
+uid: 29f0fc9d-a7eb-4b39-aaf1-334b40f49e93
+id: D-02b2-3
+title: The four fields of a decision file that no step reads
+question:
+  type: choice
+  instructions: >-
+    A decision file has four fields that no step of the skill reads. Three are scope, the language of the words of
+    the person, and the name of the agent that recorded the answer. The fourth is the reason for the cost to undo
+    an option. Does a new file keep them?
+  criteria:
+    remove-four: >-
+      A new file has none of the four fields. The words of the person are one line of text. The cost to undo an
+      option is one word: easy, some-work or hard. A file from before this decision does not change.
+    keep: A new file keeps the four fields. This is the rule today.
+scope: decisions
+proposed:
+  value: remove-four
+  by: claude
+  at: "2026-12-13"
+  why: >-
+    No step of the skill reads these fields, and the question to the person shows only the cost to undo an option.
+    Toni asked for this cut after a review of the skill.
+verify: >-
+  In the next ten decisions, no person and no agent asks for one of the four fields.
+options:
+  remove-four:
+    gain: An agent writes four fields less for each decision. A new file is about 4 lines shorter.
+    risk: >-
+      The file no longer says which agent recorded the answer, or why an option is hard to undo. Only the git
+      history says who recorded it.
+    example: >-
+      The answer has "said: minus shipping, yes", and each option has "reverse: easy". The file has no scope and no
+      recorded_by.
+    reverse: { cost: easy, why: "The fields can come back in new files. The old files still have them." }
+  keep:
+    gain: All the files have the same fields. Nothing changes.
+    risk: An agent writes four fields that no step reads.
+    example: >-
+      The answer has "said" with "lang: en" and the text, and "recorded_by: claude". The file has "scope: orders".
+      Each option has "reverse" with a cost and a reason.
+    reverse: { cost: easy, why: "Nothing to undo." }
+answer:
+  value: remove-four
+  by: antonio
+  at: "2026-12-13"
+  said: { lang: en, text: "remove-four (Recommended)" }
+  recorded_by: claude
