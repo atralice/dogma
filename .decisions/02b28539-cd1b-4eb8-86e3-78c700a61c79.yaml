@@ -42,3 +42,9 @@ options:
       equal ids.
     example: The second decision of a branch has the id D-7c1f-2, and the agent says "decision 2" in the chat.
     reverse: { cost: easy, why: "Nothing to undo." }
+answer:
+  value: branch-count
+  by: antonio
+  at: "2026-12-13"
+  said: { lang: en, text: "branch-count" }
+  recorded_by: claude
