@@ -29,7 +29,6 @@ uid: 7c1f0c0e-3f0a-4a57-9b0e-2f6f1f0c9a11
 id: D-7c1f0c0e
 title: What a refund gives back
 question: A customer cancels an order after it ships. What does the customer get back?
-scope: orders               # a short free tag for the area of the app, or global
 proposed:
   value: minus-shipping
   by: claude                # your agent name
@@ -42,19 +41,18 @@ options:                    # every option, also the ones that you did not choos
     gain: The rule is simple for the customer.
     risk: The shop loses the shipping cost on each return.
     example: A customer returns a 40 dollar order that cost 6 dollars to ship. The shop gives back 40 dollars.
-    reverse: { cost: easy, why: "One rule in one place." }   # easy | some-work | hard
+    reverse: easy           # the cost to undo it: easy | some-work | hard
   minus-shipping:
     is: The price without the shipping cost.
     gain: A return costs the shop nothing.
     risk: A customer can find the rule unfair.
     example: The same customer gets back 34 dollars.
-    reverse: { cost: easy, why: "One rule in one place." }
+    reverse: easy
 answer:                     # only after a person answers
   value: minus-shipping
   by: toni
   at: "2026-12-07"
-  said: { lang: en, text: "minus shipping, yes" }   # the words of the person
-  recorded_by: claude
+  said: "minus shipping, yes"   # the words of the person
 ```
 
 Optional fields:
@@ -66,7 +64,7 @@ Optional fields:
 
 The card explains the options. It is never the reason for a behavior. Each new decision has the card and the `verify` line. (D-65)
 
-An old file can have an older format. Its `question` is a map with `type`, `instructions` and `criteria`. Do not change it. (D-02b2-2)
+An old file can have an older format. Its `question` is a map with `type`, `instructions` and `criteria`. (D-02b2-2) It has `scope` and `recorded_by`, and its `said` and `reverse` are maps. (D-02b2-3) Do not change it.
 
 ## Ids
 
