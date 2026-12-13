@@ -28,12 +28,7 @@ One file for each decision: `.decisions/<uid>.yaml`. `<uid>` is a new UUID in lo
 uid: 7c1f0c0e-3f0a-4a57-9b0e-2f6f1f0c9a11
 id: D-7c1f0c0e
 title: What a refund gives back
-question:
-  type: choice              # choice (named options) or noul (yes or no; write "yes" and "no" in quotes)
-  instructions: A customer cancels an order after it ships. What does the customer get back?
-  criteria:                 # every option, also the ones that you did not choose
-    full: The full price.
-    minus-shipping: The price without the shipping cost.
+question: A customer cancels an order after it ships. What does the customer get back?
 scope: orders               # a short free tag for the area of the app, or global
 proposed:
   value: minus-shipping
@@ -41,13 +36,15 @@ proposed:
   at: "2026-12-07"
   why: The shop pays the carrier and cannot get that money back.
 verify: The shop loses no money on a return in the next month.   # how we will know that the answer worked
-options:                    # the decision card: one entry for each option
+options:                    # every option, also the ones that you did not choose. For yes or no: "yes" and "no", in quotes
   full:
+    is: The full price.     # what the option does. The lines below it are the decision card
     gain: The rule is simple for the customer.
     risk: The shop loses the shipping cost on each return.
     example: A customer returns a 40 dollar order that cost 6 dollars to ship. The shop gives back 40 dollars.
     reverse: { cost: easy, why: "One rule in one place." }   # easy | some-work | hard
   minus-shipping:
+    is: The price without the shipping cost.
     gain: A return costs the shop nothing.
     risk: A customer can find the rule unfair.
     example: The same customer gets back 34 dollars.
@@ -68,6 +65,8 @@ Optional fields:
 - `replaced_by: <uid> # <id>`, as the first line: the decision that replaces this one. Only a file in `.decisions/replaced/` has it. (D-943e-1)
 
 The card explains the options. It is never the reason for a behavior. Each new decision has the card and the `verify` line. (D-65)
+
+An old file can have an older format. Its `question` is a map with `type`, `instructions` and `criteria`. Do not change it. (D-02b2-2)
 
 ## Ids
 
