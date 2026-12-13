@@ -64,7 +64,7 @@ Optional fields:
 
 The card explains the options. It is never the reason for a behavior. Each new decision has the card and the `verify` line. (D-65)
 
-An old file can have an older format. Its `question` is a map with `type`, `instructions` and `criteria`. (D-02b2-2) It has `scope` and `recorded_by`, and its `said` and `reverse` are maps. (D-02b2-3) Do not change it.
+An old file can have an older format. Its `question` is a map with `type`, `instructions` and `criteria`. (D-02b2-2) It has `scope` and `recorded_by`, and its `said` and `reverse` are maps. (D-02b2-3) Do not change its format.
 
 ## Ids
 
