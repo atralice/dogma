@@ -43,3 +43,9 @@ options:
       Under question, criteria has "full: The full price.". Under options, the option full has its gain, risk,
       example and reverse.
     reverse: { cost: easy, why: "Nothing to undo." }
+answer:
+  value: one-map
+  by: antonio
+  at: "2026-12-13"
+  said: { lang: en, text: "one-map (Recommended)" }
+  recorded_by: claude
