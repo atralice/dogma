@@ -1,6 +1,6 @@
 ---
 name: decisions
-description: Design and build an app from recorded product decisions. Each decision is a question with options, a proposal from the agent and an answer from a person, in one file in `.decisions/`. Use before you change what an app does for its users, when the code cannot answer a product question, when the user asks to record, answer, list or change a decision, when you see a comment or a test name such as `(D-12)` in code, and to set up `.decisions/` in a repo.
+description: Design and build an app from recorded product decisions. Each decision is a question with options, a proposal from the agent and an answer from a person, in one file in `.decisions/`. Use before you change what an app does for its users, when the code cannot answer a product question, when the user asks to record, answer, list or change a decision, when you see a comment or a test name such as `(D-7c1f0c0e)` in code, and to set up `.decisions/` in a repo.
 ---
 
 # Decisions
@@ -26,7 +26,7 @@ One file for each decision: `.decisions/<uid>.yaml`. `<uid>` is a new UUID in lo
 
 ```yaml
 uid: 7c1f0c0e-3f0a-4a57-9b0e-2f6f1f0c9a11
-id: D-7c1f-1
+id: D-7c1f0c0e
 title: What a refund gives back
 question:
   type: choice              # choice (named options) or noul (yes or no; write "yes" and "no" in quotes)
@@ -71,27 +71,15 @@ The card explains the options. It is never the reason for a behavior. Each new d
 
 ## Ids
 
-The id is `D-<prefix>-<n>`, for example `D-7c1f-1`. Each branch has its own prefix, so the ids of two branches do not collide. (D-2bdc-1)
+The id is `D-` and the first 8 characters of the `uid`, for example `D-7c1f0c0e`. (D-02b2-1)
 
-- The prefix is the first 4 characters of the `uid` of the first decision that your branch adds. Each later decision of the branch uses the same prefix.
-- If the 4 characters are all digits, make a new `uid`. A prefix of digits looks like an old id with a ticket number, such as `D-43-1`.
-- `<n>` is 1 for the first decision of the branch, then 2, then 3.
-- If the decision comes from a ticket, add `raised_in`. The ticket number is not part of the id.
-
-This command prints the ids that your branch added. If it prints none, your decision is the first of the branch. If it prints ids, use their prefix and the next number. If the default branch is not `main`, replace `main` in the command. If the repo has no remote, replace `origin/main` with the commit where your branch starts.
-
-```bash
-git fetch -q origin; { git diff --name-only --diff-filter=A origin/main -- .decisions ':!.decisions/replaced'; git ls-files --others --exclude-standard .decisions ':!.decisions/replaced'; } | xargs grep -h '^id:'
-```
-
-- An old decision can have an id in an old form, such as `D-12` or `D-43-1`. Do not change it.
-- Two open branches can get the same prefix, but this is rare. To find one after a merge, run `grep -h '^id:' .decisions/*.yaml | sort | uniq -d`. If it prints an id, give a new id to the newer decision. Then correct its comments and its tests in the code.
+- An old decision can have an id in an old form, such as `D-12` or `D-2bdc-1`. Do not change it.
 - The `uid` never changes. Links between decisions use the `uid`. Text and code use the `id`.
 
 ## The links
 
-- **Code to decision.** Where code follows a decision, add a one-line comment that names it: `// A refund keeps the shipping cost (D-7c1f-1)`. This is the main link (D-51). To find the code of a decision, search for its id.
-- **Test to decision.** A test that proves a decision has the id in its name, or in a comment on it: `a refund keeps the shipping cost (D-7c1f-1)`. To find the proof of a decision, search for its id. (D-c5e0-1)
+- **Code to decision.** Where code follows a decision, add a one-line comment that names it: `// A refund keeps the shipping cost (D-7c1f0c0e)`. This is the main link (D-51). To find the code of a decision, search for its id.
+- **Test to decision.** A test that proves a decision has the id in its name, or in a comment on it: `a refund keeps the shipping cost (D-7c1f0c0e)`. To find the proof of a decision, search for its id. (D-c5e0-1)
 - **Decision to decision.** `supersedes` makes a chain. The newest decision of a chain is the current one. When it gets its answer, the older files move to `.decisions/replaced/`. They are history, not rules.
 - **Decision to ticket.** `raised_in` and `follow_up`.
 
@@ -134,12 +122,9 @@ A customer cancels an order after it ships. What does the customer get back?
 I recommend option 1: the shop pays the carrier and cannot get that money back.
 ```
 
-Never name a decision to a person with a bare id or a bare number. Give the title and the answer in the same line (D-50).
+Never name a decision to a person with a bare id or a bare number. Give the id, the title and the answer in one line: "D-9a3e5b21, Who can cancel an order: only the buyer." (D-50)
 
-- In a chat, name a decision that your branch added with its short number, the `<n>` of the id: "1, What a refund gives back: the price without shipping." (D-2bdc-1)
-- For any other decision, use the full id: "D-9a3e-2, Who can cancel an order: only the buyer."
-- In a commit, a pull request, a ticket, a decision file or the code, always use the full id. This text stays after the branch is gone.
-- If the person says a number alone, it means the decision with that short number that your branch added. If your branch has none, it means the old id `D-<n>`.
+- When you ask in a chat, number your questions 1, 2, 3, as "Decision 1" above shows. Each number is valid only for that message. (D-02b2-1)
 - If the person replies with a number alone to your question with options, the number is the option.
 
 ## When the person answers
@@ -173,7 +158,7 @@ find .decisions -maxdepth 1 -name '*.yaml' -exec awk 'FNR==1{if(i)print i" | "t"
 
 The product decisions of this app are in `.decisions/`, one file each. An answered decision is a rule.
 Before you change what the app does, load the `decisions` skill and follow it.
-A comment or a test name such as `(D-12)` in the code names the decision that the code follows.
+A comment or a test name such as `(D-7c1f0c0e)` in the code names the decision that the code follows.
 ```
 
 3. Do not invent old decisions from the code. Record decisions from now on, when real work raises them.

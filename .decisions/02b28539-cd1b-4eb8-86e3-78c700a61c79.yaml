@@ -1,0 +1,44 @@
+uid: 02b28539-cd1b-4eb8-86e3-78c700a61c79
+id: D-02b2-1
+title: How a new decision gets its id
+supersedes: 2bdc3939-c462-4d09-ab9c-5a9dd211219b # D-2bdc-1
+question:
+  type: choice
+  instructions: >-
+    An id is D-<prefix>-<n>. Each branch has its own prefix, and <n> counts the decisions of the branch. An agent
+    runs a git command to find the prefix and the number. How does a new decision get its id?
+  criteria:
+    uid-start: >-
+      The id is D- and the first 8 characters of the uid, for example D-7c1f0c0e. An agent needs no command to make
+      it. In a chat, an agent numbers its questions 1, 2, 3 in the message that asks them. Each number is valid only
+      for that message. An id from before this decision does not change.
+    branch-count: >-
+      The id stays D-<prefix>-<n>, with one prefix for each branch. The chat uses <n> as the short number of a
+      decision. This is the rule today.
+scope: decisions
+proposed:
+  value: uid-start
+  by: claude
+  at: "2026-12-13"
+  why: >-
+    The uid is already unique, so a part of it is enough for the id. Toni asked for this cut after a review of the
+    skill.
+verify: >-
+  In the next ten decisions, no agent runs a command to make an id, and no two decisions have the same id.
+options:
+  uid-start:
+    gain: An agent makes an id in one step, with no git command. The skill loses the rules for the prefix and the count.
+    risk: >-
+      An id is 3 characters longer in a comment. The number of a decision in a chat is valid only in the message
+      that asks it.
+    example: >-
+      A new decision has the uid 7c1f0c0e-3f0a-4a57-9b0e-2f6f1f0c9a11 and the id D-7c1f0c0e. The comment in the code
+      is "A refund keeps the shipping cost (D-7c1f0c0e)".
+    reverse: { cost: easy, why: "An id that exists never changes. The old rule can come back for new decisions." }
+  branch-count:
+    gain: An id is short, and the short number in the chat is the number in the id.
+    risk: >-
+      An agent runs a git command for each new id. The skill keeps a rule for a prefix of digits and a check for
+      equal ids.
+    example: The second decision of a branch has the id D-7c1f-2, and the agent says "decision 2" in the chat.
+    reverse: { cost: easy, why: "Nothing to undo." }
