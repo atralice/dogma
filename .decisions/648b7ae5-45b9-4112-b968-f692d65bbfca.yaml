@@ -1,0 +1,43 @@
+uid: 648b7ae5-45b9-4112-b968-f692d65bbfca
+id: D-648b-1
+title: Where a person learns how Dogma works
+question: >-
+  Today the first page of the repo is the only text that explains Dogma. A person reads it there, before the
+  install. Where does a person learn how Dogma works?
+proposed:
+  value: page-with-skill
+  by: claude
+  at: "2026-12-14"
+  why: >-
+    Toni liked that AEL, a tool for coding agents, has a page of its own that explains how it works. A page that
+    is kept with the skill changes in the same change as the skill.
+verify: A person who reads only the page installs the skill and sets up a repo, and asks no question about how Dogma works.
+options:
+  page-with-skill:
+    is: >-
+      Dogma has one web page of its own. The page shows one decision from the proposal to the answer, the rules,
+      and how to install the skill. The text of the page is kept in the repo, with the skill. The page does not
+      list or answer the decisions of an app, so D-90 keeps its answer.
+    gain: A person sees how a decision works before the install. A change to the skill can change the page in the same change.
+    risk: The page is one more text to keep true when the skill changes.
+    example: >-
+      A developer opens the page and selects option 2 in the example question. The page shows the answer in the
+      file and the change in the code. Then the developer copies the install command.
+    reverse: easy
+  page-on-totono-site:
+    is: The site of Totono has a page for Dogma. The text of the page is kept with that site.
+    gain: A person finds Dogma next to the other tools of Totono.
+    risk: The page is not in the repo of the skill, so a change to the skill does not change the page in the same change.
+    example: A developer opens the site of Totono, selects Dogma, and reads the same explanation there.
+    reverse: easy
+  repo-only:
+    is: Dogma has no page. The first page of the repo explains Dogma, as today.
+    gain: There is nothing to build and nothing to keep.
+    risk: A person sees no example of a question and its answer before the install.
+    example: A developer reads the text of the repo and runs the install command.
+    reverse: easy
+answer:
+  value: page-on-totono-site
+  by: antonio
+  at: "2026-12-15"
+  said: "page-on-totono-site"
