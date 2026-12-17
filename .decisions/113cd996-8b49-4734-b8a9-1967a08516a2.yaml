@@ -105,7 +105,7 @@ question:
       one skill that tells agents how to work with them. The map, the control, the proof, the web app and the command
       line tool leave.
     keep-all: AppMap stays as it is.
-scope: global
+scope: all
 proposed:
   value: decisions-only
   by: claude

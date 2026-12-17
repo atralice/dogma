@@ -16,7 +16,7 @@ question:
       The agent records the same calls. The title, the question and the options say the technical call. The limit for
       the user is in the risk of each option.
     as-d-77: A technical call gets a record only when it changes the product now. No field names a technology.
-scope: global
+scope: recording
 supersedes: 42765ff5-5c7d-4997-8655-ecb3ca066ea2
 proposed:
   value: a-product-effect

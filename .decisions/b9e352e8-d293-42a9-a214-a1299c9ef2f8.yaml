@@ -10,7 +10,7 @@ question:
   criteria:
     folder-in-repo: In the folder .decisions/ of the app, on the same branch as the code. One file for each decision.
     branch-apart: On a branch of their own, as D-78 says.
-scope: global
+scope: file
 proposed:
   value: folder-in-repo
   by: claude

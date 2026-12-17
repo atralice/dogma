@@ -1,0 +1,40 @@
+uid: ba0e26e2-9753-4527-a171-a5b4e5ded3c7
+id: D-ba0e-1
+title: How a rule grows when a new decision adds to it
+scope: links
+question: >-
+  A decision says that a refund gives back the price without shipping. Later, the shop decides that a refund also
+  gives back the tax. The two decisions are about the same rule. How does an agent record the second one?
+proposed:
+  value: full-rule
+  by: claude
+  at: "2026-12-17"
+  why: >-
+    An agent that reads one file must get the whole rule. With a link between two files, an agent can read one file,
+    miss the other, and build the wrong thing.
+verify: In the next ten decisions that add to a rule, no agent builds from a part of the rule.
+options:
+  full-rule:
+    is: >-
+      If the old answer is not complete without the new one, the new decision says the full rule again and
+      supersedes the old decision. If the old answer is still complete alone, the new decision is separate and has
+      no link to it.
+    gain: One file always has the whole rule. The decisions need no new link.
+    risk: A person answers again when a rule grows, and the new file repeats a part of the old one.
+    example: >-
+      The new decision says "A refund gives back the price and the tax, without shipping". The old file moves to
+      .decisions/replaced/. The decision "A customer has 30 days to return an item" is separate.
+    reverse: easy
+  parent-link:
+    is: The new decision has only the new part, and a field that names the decision that it adds to.
+    gain: A new file is short, and the person answers only the new part.
+    risk: An agent that reads only the first file does not know that the rule has a second part.
+    example: >-
+      The decision "A refund gives back the tax" names the decision "A refund gives back the price without
+      shipping". An agent must read the two files to know what a refund gives back.
+    reverse: some-work
+answer:
+  value: full-rule
+  by: antonio
+  at: "2026-12-17"
+  said: "Amazing. Lets do it."

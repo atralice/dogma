@@ -17,7 +17,7 @@ question:
       that is not the built option.
     status-field: Each decision has a status field that says if the code follows it.
     no-record: The agent records a decision only for work that it builds. A decision for later work waits for that work.
-scope: decisions
+scope: recording
 proposed:
   value: ticket-or-todo
   by: claude

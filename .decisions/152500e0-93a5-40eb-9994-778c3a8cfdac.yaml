@@ -16,7 +16,7 @@ question:
     decisions-in-check: Map check and the control hook show the answered decisions for the changed files (D-52).
     end-check: One check at the end of the task, for example in map proof, lists the decisions for the changed files.
     pack-first: Agents read the pack of the part before the task, as before D-52.
-scope: global
+scope: file
 proposed:
   value: files-and-comments
   by: claude
