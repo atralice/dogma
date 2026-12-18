@@ -15,7 +15,7 @@ question:
       The agent moves the old file to .decisions/replaced/ in the same work that records the answer. It adds one
       first line to the old file: replaced_by, with the uid and the id of the new decision. The list of decisions
       reads only the top folder. Searches with ripgrep skip the folder.
-scope: decisions
+scope: links
 proposed:
   value: move-and-mark
   by: claude

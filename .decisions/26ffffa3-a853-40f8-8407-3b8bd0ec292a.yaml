@@ -10,7 +10,7 @@ question:
   criteria:
     pr-description: In the pull request description only. The decision log has only critical calls (D-14). This is the rule today.
     auto-accepted: In the decision log as auto-accepted entries, which do not block the merge.
-scope: global
+scope: recording
 raised_in: https://github.com/atralice/appmap/pull/145
 answer:
   value: pr-description

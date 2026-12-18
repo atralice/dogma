@@ -13,7 +13,7 @@ question:
     agent-too: >-
       The person, and also the agent. The agent can propose a call that is outside its task. It records the proposal,
       does not build it, and asks when the work is done.
-scope: decisions
+scope: recording
 proposed:
   value: person-only
   by: claude

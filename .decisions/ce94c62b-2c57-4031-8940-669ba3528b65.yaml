@@ -18,7 +18,7 @@ question:
       with the question feature of that tool, or as fixed text when the tool has none. AppMap has no page. A person
       who wants a page asks an agent to make one from the files.
     own-page: AppMap keeps a page that lists the decisions and takes the answers.
-scope: global
+scope: asking
 proposed:
   value: in-the-agent-tool
   by: claude

@@ -4,7 +4,7 @@ title: Agents only propose
 question:
   type: noul
   instructions: Can an agent only propose an answer to a decision, and never give one?
-scope: global
+scope: all
 proposed:
   value: "yes"
   by: claude

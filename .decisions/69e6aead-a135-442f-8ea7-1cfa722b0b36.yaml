@@ -15,7 +15,7 @@ question:
     example-decision: >-
       The agent records one example decision from the code of the repo and asks the person to answer it, as a first
       lesson.
-scope: global
+scope: setup
 proposed:
   value: three-lines
   by: claude

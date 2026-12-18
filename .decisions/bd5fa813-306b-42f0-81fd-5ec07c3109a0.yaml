@@ -14,7 +14,7 @@ question:
       An npm package @atralice/dogma has an init command. The command copies the skill into the repo and sets up
       .decisions/. The repo can stay private.
     skill-only-package: An npm package holds only the skill file, with no command.
-scope: global
+scope: setup
 proposed:
   value: public-repo
   by: claude

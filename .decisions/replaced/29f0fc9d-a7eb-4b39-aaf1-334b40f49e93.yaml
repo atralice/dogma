@@ -1,3 +1,4 @@
+replaced_by: 2f6a0a46-e175-4397-822f-7eadbafbe0e4 # D-ba0e-2
 uid: 29f0fc9d-a7eb-4b39-aaf1-334b40f49e93
 id: D-02b2-3
 title: The four fields of a decision file that no step reads
@@ -12,7 +13,7 @@ question:
       A new file has none of the four fields. The words of the person are one line of text. The cost to undo an
       option is one word: easy, some-work or hard. A file from before this decision does not change.
     keep: A new file keeps the four fields. This is the rule today.
-scope: decisions
+scope: file
 proposed:
   value: remove-four
   by: claude
