@@ -16,7 +16,7 @@ An app is the sum of its product decisions. This skill tells you how to store th
 1. **Only a person gives an answer.** You propose. Never write `answer` from your own call. (D-14)
 2. **Record only a product call.** A product call says what the app does for the people and agents who use it. Write the title, the question and the options in product words, with no technology names. The check: the decision is still true when the app is built again with another technology. A technical call gets a record in two cases only. It changes what a user gets now, or it limits what the product can do later. Record the product effect, and name the technology only in a `why` or a `risk`. (D-e7d1-1)
 3. **Finish the work, then ask.** Do not stop the work for a proposal. Make your best call, record it and build it. When the work is done, ask each open proposal. (D-bd5f-6) Each proposal has its answer before the merge. (D-bd5f-3)
-4. **Never edit an answer.** To change one or to add to one, record a new decision. See "When a rule grows".
+4. **Never edit an answer.** To change one, record a new decision that supersedes the old one. To add to one, see "When a rule grows".
 5. **Never write a reason that a person did not give.**
 6. Do not record a change that does not change behavior and is easy to reverse. Say it in the pull request description.
 
@@ -28,7 +28,7 @@ One file for each decision: `.decisions/<uid>.yaml`. `<uid>` is a new UUID in lo
 uid: 7c1f0c0e-3f0a-4a57-9b0e-2f6f1f0c9a11
 id: D-7c1f-1
 title: What a refund gives back
-scope: refunds             # one product word, or "all"
+scope: refunds             # one product word, or all
 question: A customer cancels an order after it ships. What does the customer get back?
 proposed:
   value: minus-shipping
@@ -71,10 +71,11 @@ An old file can have an older format. Its `question` is a map with `type`, `inst
 
 The scope is the part of the product that the decision is about. It tells an agent which files to read. (D-ba0e-2)
 
-- Use one product word, for example `refunds` or `sign-in`. Do not use the name of a module, a file or a screen.
+- Each new decision has a scope.
+- Use one product word, for example `refunds` or `sign-in`. Write it in lower case, with no quotes and no spaces. Do not use the name of a module, a file or a screen.
 - Before you make a new scope, look at the list of decisions. If a scope there is correct, use it.
 - Use `all` only for a rule that each part of the product must follow.
-- If a file has no scope, or has the old scope `global`, read it as `all`.
+- An old file can have no scope, or the old scope `global`. Read it as `all`. The list shows it as `all`.
 - The scope is not part of the answer. If a scope is wrong, or is the name of a code module, correct it.
 
 ## Ids
@@ -177,7 +178,7 @@ When the person makes such a decision, record it with its `answer`. Do not build
 This command prints each current decision as `scope | id | title | answer`, in the order of the scopes. It does not read `.decisions/replaced/`. A line with no answer is a proposal that waits. A decision that a proposal supersedes stays in the list, because it is the rule until a person answers.
 
 ```bash
-find .decisions -maxdepth 1 -name '*.yaml' -exec awk 'FNR==1{if(i)print s" | "i" | "t" | "a;i=t=a="";s="all"} /^[a-z_]+:/{k=$1} /^id:/{i=$2} /^title:/{t=substr($0,8)} /^scope:/{s=$2} k=="answer:"&&/^  value:/{a=substr($0,10)} END{if(i)print s" | "i" | "t" | "a}' {} + | sort
+find .decisions -maxdepth 1 -name '*.yaml' -exec awk 'FNR==1{if(i)print s" | "i" | "t" | "a;i=t=a="";s="all"} /^[a-z_]+:/{k=$1} /^id:/{i=$2} /^title:/{t=substr($0,8)} /^scope:/{v=$2;gsub(/"/,"",v);if(v!=""&&v!="global"&&v!~/^#/)s=v} k=="answer:"&&/^  value:/{a=substr($0,10)} END{if(i)print s" | "i" | "t" | "a}' {} + | sort
 ```
 
 ## Set up a repo
