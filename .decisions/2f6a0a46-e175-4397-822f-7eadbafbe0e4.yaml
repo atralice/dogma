@@ -46,3 +46,8 @@ options:
     risk: In a large product, an agent opens many files that do not help, or chooses only from the titles.
     example: An agent changes the refund of an order and chooses the files to open from 500 titles with no groups.
     reverse: some-work
+answer:
+  value: scope
+  by: antonio
+  at: "2026-12-18"
+  said: "Use scope"
