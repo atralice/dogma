@@ -72,7 +72,7 @@ An old file can have an older format. Its `question` is a map with `type`, `inst
 The scope is the part of the product that the decision is about. It tells an agent which files to read. (D-ba0e-2)
 
 - Each new decision has a scope.
-- Use one product word, for example `refunds` or `sign-in`. Write it in lower case, with no quotes and no spaces. Do not use the name of a module, a file or a screen.
+- Use one product word, for example `refunds` or `shipping`. Write it in lower case, with no quotes and no spaces. Do not use the name of a module, a file or a screen.
 - Before you make a new scope, look at the list of decisions. If a scope there is correct, use it.
 - Use `all` only for a rule that each part of the product must follow.
 - An old file can have no scope, or the old scope `global`. Read it as `all`. The list shows it as `all`.
@@ -178,7 +178,7 @@ When the person makes such a decision, record it with its `answer`. Do not build
 This command prints each current decision as `scope | id | title | answer`, in the order of the scopes. It does not read `.decisions/replaced/`. A line with no answer is a proposal that waits. A decision that a proposal supersedes stays in the list, because it is the rule until a person answers.
 
 ```bash
-find .decisions -maxdepth 1 -name '*.yaml' -exec awk 'FNR==1{if(i)print s" | "i" | "t" | "a;i=t=a="";s="all"} /^[a-z_]+:/{k=$1} /^id:/{i=$2} /^title:/{t=substr($0,8)} /^scope:/{v=tolower($2);gsub(/["\047]/,"",v);if(v!=""&&v!="global"&&v!~/^#/)s=v} k=="answer:"&&/^  value:/{a=substr($0,10)} END{if(i)print s" | "i" | "t" | "a}' {} + | sort
+find .decisions -maxdepth 1 -name '*.yaml' -exec awk '{sub(/\r$/,"")} FNR==1{if(i)print s" | "i" | "t" | "a;i=t=a="";s="all"} /^[a-z_]+:/{k=$1} /^id:/{i=$2} /^title:/{t=substr($0,8)} /^scope:/{v=tolower($2);gsub(/["\047]/,"",v);if(v!=""&&v!="global"&&v!~/^#/)s=v} k=="answer:"&&/^  value:/{a=substr($0,10)} END{if(i)print s" | "i" | "t" | "a}' {} + | sort
 ```
 
 ## Set up a repo

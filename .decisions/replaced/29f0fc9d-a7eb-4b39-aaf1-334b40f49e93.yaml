@@ -13,7 +13,7 @@ question:
       A new file has none of the four fields. The words of the person are one line of text. The cost to undo an
       option is one word: easy, some-work or hard. A file from before this decision does not change.
     keep: A new file keeps the four fields. This is the rule today.
-scope: file
+scope: decisions
 proposed:
   value: remove-four
   by: claude
