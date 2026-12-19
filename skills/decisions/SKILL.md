@@ -178,7 +178,7 @@ When the person makes such a decision, record it with its `answer`. Do not build
 This command prints each current decision as `scope | id | title | answer`, in the order of the scopes. It does not read `.decisions/replaced/`. A line with no answer is a proposal that waits. A decision that a proposal supersedes stays in the list, because it is the rule until a person answers.
 
 ```bash
-find .decisions -maxdepth 1 -name '*.yaml' -exec awk 'FNR==1{if(i)print s" | "i" | "t" | "a;i=t=a="";s="all"} /^[a-z_]+:/{k=$1} /^id:/{i=$2} /^title:/{t=substr($0,8)} /^scope:/{v=$2;gsub(/"/,"",v);if(v!=""&&v!="global"&&v!~/^#/)s=v} k=="answer:"&&/^  value:/{a=substr($0,10)} END{if(i)print s" | "i" | "t" | "a}' {} + | sort
+find .decisions -maxdepth 1 -name '*.yaml' -exec awk 'FNR==1{if(i)print s" | "i" | "t" | "a;i=t=a="";s="all"} /^[a-z_]+:/{k=$1} /^id:/{i=$2} /^title:/{t=substr($0,8)} /^scope:/{v=$2;gsub(/["\047]/,"",v);if(v!=""&&v!="global"&&v!~/^#/)s=v} k=="answer:"&&/^  value:/{a=substr($0,10)} END{if(i)print s" | "i" | "t" | "a}' {} + | sort
 ```
 
 ## Set up a repo
