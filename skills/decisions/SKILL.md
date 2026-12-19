@@ -16,7 +16,7 @@ An app is the sum of its product decisions. This skill tells you how to store th
 1. **Only a person gives an answer.** You propose. Never write `answer` from your own call. (D-14)
 2. **Record only a product call.** A product call says what the app does for the people and agents who use it. Write the title, the question and the options in product words, with no technology names. The check: the decision is still true when the app is built again with another technology. A technical call gets a record in two cases only. It changes what a user gets now, or it limits what the product can do later. Record the product effect, and name the technology only in a `why` or a `risk`. (D-e7d1-1)
 3. **Finish the work, then ask.** Do not stop the work for a proposal. Make your best call, record it and build it. When the work is done, ask each open proposal. (D-bd5f-6) Each proposal has its answer before the merge. (D-bd5f-3)
-4. **Never edit an answer.** To change one, record a new decision that supersedes the old one.
+4. **Never edit an answer.** To change one, record a new decision that supersedes the old one. To add to one, see "When a rule grows".
 5. **Never write a reason that a person did not give.**
 6. Do not record a change that does not change behavior and is easy to reverse. Say it in the pull request description.
 
@@ -28,6 +28,7 @@ One file for each decision: `.decisions/<uid>.yaml`. `<uid>` is a new UUID in lo
 uid: 7c1f0c0e-3f0a-4a57-9b0e-2f6f1f0c9a11
 id: D-7c1f-1
 title: What a refund gives back
+scope: refunds             # one product word, or all
 question: A customer cancels an order after it ships. What does the customer get back?
 proposed:
   value: minus-shipping
@@ -64,7 +65,18 @@ Optional fields:
 
 The card explains the options. It is never the reason for a behavior. Each new decision has the card and the `verify` line. (D-65)
 
-An old file can have an older format. Its `question` is a map with `type`, `instructions` and `criteria`. (D-02b2-2) It has `scope` and `recorded_by`, and its `said` and `reverse` are maps. (D-02b2-3) Do not change its format.
+An old file can have an older format. Its `question` is a map with `type`, `instructions` and `criteria`. (D-02b2-2) It has `recorded_by`, and its `said` and `reverse` are maps. (D-ba0e-2) Do not change its format.
+
+## The scope
+
+The scope is the part of the product that the decision is about. It tells an agent which files to read. (D-ba0e-2)
+
+- Each new decision has a scope.
+- Use one product word, for example `refunds` or `shipping`. Write it in lower case, with no quotes and no spaces. Do not use the name of a module, a file or a screen.
+- Before you make a new scope, look at the list of decisions. If a scope there is correct, use it.
+- Use `all` only for a rule that each part of the product must follow.
+- An old file can have no scope, or the old scope `global`. Read it as `all`. The list shows it as `all`.
+- The scope is not part of the answer. If a scope is wrong, or is the name of a code module, correct it.
 
 ## Ids
 
@@ -92,9 +104,18 @@ git fetch -q origin; { git diff --name-only --diff-filter=A origin/main -- .deci
 - **Decision to decision.** `supersedes` makes a chain. The newest decision of a chain is the current one. When it gets its answer, the older files move to `.decisions/replaced/`. They are history, not rules.
 - **Decision to ticket.** `raised_in` and `follow_up`.
 
+## When a rule grows
+
+A new decision can add to a rule that has an answer. Ask: is the old answer still complete when a person reads it alone? (D-ba0e-1)
+
+- **No.** Write the full rule again in the new decision, and supersede the old one. Example: the shop decides to give back the tax too. The new decision says "A refund gives back the price and the tax, without shipping." An exception to a rule is also this case.
+- **Yes.** Write a separate decision with the same scope. Example: how many days a customer has to return an item.
+
+When you ask the person, say which part is new. Do not write only the new part with a link to the old decision.
+
 ## Before you change the app
 
-1. List the current decisions with the command in "To list the decisions". Read the ones for your area, and the ones that the comments and the tests in the code name.
+1. List the current decisions with the command in "To list the decisions". Read all the titles. Then open the files of your scope, the files of `all`, and the ones that the comments and the tests in the code name. If a title in a different scope is about your task, open that file too.
 2. Follow each answered decision. Add the comment where your code follows it. When you change code that follows a decision that has no test, you can add a test with its id. Do not go back to add tests for all the decisions that have none.
 3. An answer with an open `follow_up` ticket is not in the code yet. Build it only if it is your task. When you build it, also write its test, as "When you make a product call" says.
 4. If your change fails a test that has a decision id, read that decision. Do not change what the test expects only to make the test pass. If your change goes against an answered decision, say so. Record a new decision that supersedes it, with your proposal. When one change ends several decisions, for example when it removes a feature, record one decision that supersedes all of them.
@@ -154,10 +175,10 @@ When the person makes such a decision, record it with its `answer`. Do not build
 
 ## To list the decisions
 
-This command prints each current decision as `id | title | answer`. It does not read `.decisions/replaced/`. A line with no answer is a proposal that waits. A decision that a proposal supersedes stays in the list, because it is the rule until a person answers.
+This command prints each current decision as `scope | id | title | answer`, in the order of the scopes. It does not read `.decisions/replaced/`. A line with no answer is a proposal that waits. A decision that a proposal supersedes stays in the list, because it is the rule until a person answers.
 
 ```bash
-find .decisions -maxdepth 1 -name '*.yaml' -exec awk 'FNR==1{if(i)print i" | "t" | "a;i=t=a=""} /^[a-z_]+:/{k=$1} /^id:/{i=$2} /^title:/{t=substr($0,8)} k=="answer:"&&/^  value:/{a=substr($0,10)} END{if(i)print i" | "t" | "a}' {} +
+find .decisions -maxdepth 1 -name '*.yaml' -exec awk '{sub(/\r$/,"")} FNR==1{if(i)print s" | "i" | "t" | "a;i=t=a="";s="all"} /^[a-z_]+:/{k=$1} /^id:/{i=$2} /^title:/{t=substr($0,8)} /^scope:/{v=tolower($2);gsub(/["\047]/,"",v);if(v!=""&&v!="global"&&v!~/^#/)s=v} k=="answer:"&&/^  value:/{a=substr($0,10)} END{if(i)print s" | "i" | "t" | "a}' {} + | sort
 ```
 
 ## Set up a repo

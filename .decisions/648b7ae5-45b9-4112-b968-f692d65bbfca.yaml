@@ -1,6 +1,7 @@
 uid: 648b7ae5-45b9-4112-b968-f692d65bbfca
 id: D-648b-1
 title: Where a person learns how Dogma works
+scope: setup
 question: >-
   Today the first page of the repo is the only text that explains Dogma. A person reads it there, before the
   install. Where does a person learn how Dogma works?

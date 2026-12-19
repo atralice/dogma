@@ -15,7 +15,7 @@ question:
     branch-count: >-
       The id stays D-<prefix>-<n>, with one prefix for each branch. The chat uses <n> as the short number of a
       decision. This is the rule today.
-scope: decisions
+scope: file
 proposed:
   value: uid-start
   by: claude

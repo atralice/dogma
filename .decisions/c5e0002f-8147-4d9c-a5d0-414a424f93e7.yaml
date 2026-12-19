@@ -16,7 +16,7 @@ question:
     test-field: >-
       The agent writes the same test. The decision file has a field that names the test.
     comment-only: Only the comment in the code names the decision. This is the rule today.
-scope: decisions
+scope: links
 proposed:
   value: test-with-id
   by: claude

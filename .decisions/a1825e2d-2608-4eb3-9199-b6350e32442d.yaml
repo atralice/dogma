@@ -10,7 +10,7 @@ question:
     id-title-answer: "The id, the title and the answer in one line, for example \"D-14 Agents only propose: yes\". Never a bare id."
     id-and-title: The id and the title. The person opens the page for the answer.
     id-only: The id, as a link to its page.
-scope: global
+scope: asking
 proposed:
   value: id-title-answer
   by: claude

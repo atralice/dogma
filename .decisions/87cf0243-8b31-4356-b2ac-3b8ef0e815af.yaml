@@ -11,7 +11,7 @@ question:
     full-question: The question in plain words, each option with what it changes in this app, and the recommendation with its reason. The person answers from the message alone.
     id-title-recommendation: The id, the title and the recommended option. The person opens the decision file or page for the rest.
     link-only: A link to the page of the decision.
-scope: global
+scope: asking
 proposed:
   value: full-question
   by: claude

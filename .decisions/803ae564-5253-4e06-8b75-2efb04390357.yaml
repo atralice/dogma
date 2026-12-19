@@ -9,7 +9,7 @@ question:
   criteria:
     all: Every proposal has its answer before the merge.
     hard-only: Only a proposal that is hard to reverse waits for its answer. This is the rule today.
-scope: global
+scope: asking
 supersedes: e7b916fa-0716-4184-ab12-30e6504bf203
 verify: No pull request merges with a proposal that has no answer.
 options:

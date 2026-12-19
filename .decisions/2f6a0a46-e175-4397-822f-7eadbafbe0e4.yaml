@@ -1,0 +1,53 @@
+uid: 2f6a0a46-e175-4397-822f-7eadbafbe0e4
+id: D-ba0e-2
+title: How decisions are grouped, and the fields of a file that stay out
+scope: file
+supersedes: 29f0fc9d-a7eb-4b39-aaf1-334b40f49e93 # D-02b2-3
+question: >-
+  In a large product, most decisions have nothing to do with the task of the agent. A decision about shipping does
+  not help an agent that changes the sign-in. D-02b2-3 removed four fields that no step read, and one of them was
+  the group of the decision. How does an agent know which decisions to read?
+proposed:
+  value: scope
+  by: claude
+  at: "2026-12-17"
+  why: >-
+    Toni asked for groups, so that an agent does not read each decision, and asked if scope or surface is the better
+    word. A rule such as a refund applies on many screens, in emails and in the support tools. Surface makes a
+    reader think of one screen. Scope says what the rule is about, and the old files already have that field.
+verify: >-
+  In the next ten tasks, an agent opens only the files of its scope and of "all", and it misses no decision that
+  applies to the task.
+options:
+  scope:
+    is: >-
+      A file has the field scope, with one product word, for example refunds. The word "all" is for a rule that each
+      part of the product must follow. The list shows the scope first. An agent reads all the titles, and opens the
+      files of its scope and of "all". The scope is not part of the answer, so an agent can correct it. The other
+      three fields stay out: the language of the words of the person, the name of the agent that recorded the answer,
+      and the reason for the cost to undo an option.
+    gain: An agent reads a small part of the files. The word is correct for a rule that applies in many places.
+    risk: A wrong scope hides a file from an agent that reads the titles too fast.
+    example: >-
+      An agent changes the refund of an order. It reads the list, then opens the files with the scope refunds and
+      the scope all. It does not open the files with the scope sign-in.
+    reverse: easy
+  surface:
+    is: The same field and the same rules, with the name surface. The word names a place in the product.
+    gain: A person knows at once which screen or page the decision is about.
+    risk: A rule that applies in many places has no clear surface, so two agents can choose different words for it.
+    example: >-
+      The decision about refunds has the surface order-page. An agent that changes the refund email looks for the
+      surface email and does not open it.
+    reverse: easy
+  no-group:
+    is: A file has no group, and the four fields stay out. This is the rule today.
+    gain: An agent writes one field less.
+    risk: In a large product, an agent opens many files that do not help, or chooses only from the titles.
+    example: An agent changes the refund of an order and chooses the files to open from 500 titles with no groups.
+    reverse: some-work
+answer:
+  value: scope
+  by: antonio
+  at: "2026-12-18"
+  said: "Use scope"

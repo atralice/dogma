@@ -18,7 +18,7 @@ question:
     two-maps: >-
       The question keeps its type, its instructions and its criteria. The map options keeps the card. This is the
       rule today.
-scope: decisions
+scope: file
 proposed:
   value: one-map
   by: claude

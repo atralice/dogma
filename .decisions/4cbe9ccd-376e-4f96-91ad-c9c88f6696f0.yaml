@@ -13,7 +13,7 @@ question:
       The agent changes the code to match the answer in the same work. A ticket holds the change only when the agent
       cannot make it now. The answer then links that ticket.
     always-ticket: A ticket holds each such change, as D-20 says. The work that records the answer changes no code.
-scope: decisions
+scope: asking
 proposed:
   value: same-work
   by: claude
